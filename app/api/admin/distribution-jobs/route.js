@@ -8,6 +8,7 @@ import {
   listDistributionJobs,
   NO_STORE,
   reissueDistributionJobToken,
+  summarizeDistributionExecutors,
 } from '../../../../lib/distribution/jobs'
 
 export const runtime = 'edge'
@@ -33,7 +34,8 @@ export async function GET(req) {
       query: url.searchParams.get('q') || url.searchParams.get('query') || '',
     })
     const executors = await listDistributionJobExecutorLabels(db)
-    return Response.json({ ...listed, page, pageSize, executors }, { headers: NO_STORE })
+    const executorStats = await summarizeDistributionExecutors(db)
+    return Response.json({ ...listed, page, pageSize, executors, executorStats }, { headers: NO_STORE })
   } catch (error) {
     return distributionJobErrorResponse(error, 'List distribution jobs')
   }

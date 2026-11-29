@@ -93,6 +93,32 @@ export default async function YearSummaryArticlePage({ params }) {
     sameAs: article.href,
   }
 
+  const body = (
+    <>
+      <article className="prose-tuaran">
+        <div dangerouslySetInnerHTML={{ __html: html }} />
+      </article>
+
+      <p className="mt-10 border-t border-[#eee] pt-4 text-xs text-[var(--site-faint)] dark:border-gray-800">
+        原文首发于掘金：
+        <a href={article.href} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+          {article.href.replace(/^https?:\/\//, '')}
+        </a>
+      </p>
+
+      <nav className="mt-6 grid gap-3 sm:grid-cols-2" aria-label="上一篇与下一篇">
+        <SiblingLink article={older} label="更早一篇" />
+        <SiblingLink article={newer} label="更新一篇" align="right" />
+      </nav>
+
+      <p className="mt-6 text-sm">
+        <Link href="/articles/year-summary" className="underline underline-offset-4">
+          返回{YEAR_SUMMARY_COLUMN.title}
+        </Link>
+      </p>
+    </>
+  )
+
   return (
     <div className="mx-auto w-full max-w-[1120px] px-4 py-6 sm:py-8">
       <Script id={`year-summary-jsonld-${article.id}`} type="application/ld+json" strategy="beforeInteractive">
@@ -109,29 +135,11 @@ export default async function YearSummaryArticlePage({ params }) {
         summaryLabel={YEAR_SUMMARY_COLUMN.title}
       />
 
-      <ArticleReadingLayout toc={<ArticleToc items={tocItems} />}>
-        <article className="prose-tuaran">
-          <div dangerouslySetInnerHTML={{ __html: html }} />
-        </article>
-
-        <p className="mt-10 border-t border-[#eee] pt-4 text-xs text-[var(--site-faint)] dark:border-gray-800">
-          原文首发于掘金：
-          <a href={article.href} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-            {article.href.replace(/^https?:\/\//, '')}
-          </a>
-        </p>
-
-        <nav className="mt-6 grid gap-3 sm:grid-cols-2" aria-label="上一篇与下一篇">
-          <SiblingLink article={older} label="更早一篇" />
-          <SiblingLink article={newer} label="更新一篇" align="right" />
-        </nav>
-
-        <p className="mt-6 text-sm">
-          <Link href="/articles/year-summary" className="underline underline-offset-4">
-            返回{YEAR_SUMMARY_COLUMN.title}
-          </Link>
-        </p>
-      </ArticleReadingLayout>
+      {tocItems.length >= 2 ? (
+        <ArticleReadingLayout toc={<ArticleToc items={tocItems} />}>{body}</ArticleReadingLayout>
+      ) : (
+        <div className="article-body w-full max-w-3xl">{body}</div>
+      )}
     </div>
   )
 }

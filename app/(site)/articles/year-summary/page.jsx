@@ -32,7 +32,7 @@ export const metadata = {
   alternates: {
     canonical: '/articles/year-summary',
   },
-  keywords: ['涂阿燃', 'tuaran', '年中总结', '年终总结', '掘金专栏'],
+  keywords: ['涂阿燃', 'tuaran', '年中总结', '年终总结'],
   robots: {
     index: true,
     follow: true,
@@ -70,27 +70,23 @@ function YearSummaryArticle({ article }) {
         <span>{article.readTime}</span>
       </div>
       <h3 className="mt-3 text-xl font-semibold leading-snug text-neutral-900 dark:text-neutral-50">
-        <a
-          href={article.href}
-          target="_blank"
-          rel="noreferrer"
-          className="no-external-arrow hover:text-purple-700 dark:hover:text-blue-300"
+        <Link
+          href={`/articles/year-summary/${article.id}`}
+          className="hover:text-purple-700 dark:hover:text-blue-300"
         >
           {article.title}
-        </a>
+        </Link>
       </h3>
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-neutral-600 dark:text-neutral-300">
         <span>{formatNumber(article.views)} 阅读</span>
         <span>{formatNumber(article.diggs)} 点赞</span>
         <span>{formatNumber(article.comments)} 评论</span>
-        <a
-          href={article.href}
-          target="_blank"
-          rel="noreferrer"
-          className="no-external-arrow ml-auto font-semibold text-neutral-900 underline-offset-4 hover:text-purple-700 hover:underline dark:text-neutral-100 dark:hover:text-blue-300"
+        <Link
+          href={`/articles/year-summary/${article.id}`}
+          className="ml-auto font-semibold text-neutral-900 underline-offset-4 hover:text-purple-700 hover:underline dark:text-neutral-100 dark:hover:text-blue-300"
         >
-          查看原文
-        </a>
+          阅读全文
+        </Link>
       </div>
     </article>
   )
@@ -128,7 +124,7 @@ export default function YearSummaryPage() {
         '@type': 'ListItem',
         position: index + 1,
         name: article.title,
-        url: article.href,
+        url: `${SITE_URL}/articles/year-summary/${article.id}`,
       })),
     },
   }
@@ -155,14 +151,6 @@ export default function YearSummaryPage() {
               <Link href="/diary" className="font-semibold text-neutral-900 underline-offset-4 hover:text-purple-700 hover:underline dark:text-neutral-100 dark:hover:text-blue-300">
                 浮生日记
               </Link>
-              <a
-                href={YEAR_SUMMARY_COLUMN.sourceHref}
-                target="_blank"
-                rel="noreferrer"
-                className="no-external-arrow font-semibold text-neutral-900 underline-offset-4 hover:text-purple-700 hover:underline dark:text-neutral-100 dark:hover:text-blue-300"
-              >
-                {YEAR_SUMMARY_COLUMN.sourceLabel}
-              </a>
               <span className="text-neutral-500 dark:text-neutral-400">更新于 {YEAR_SUMMARY_COLUMN.updatedAt}</span>
             </p>
           </div>

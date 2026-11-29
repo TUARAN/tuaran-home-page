@@ -1,9 +1,7 @@
 export const YEAR_SUMMARY_COLUMN = {
   title: '年中年终总结',
   subtitle: '从 2020 年中到 2025 年终的阶段性记录。',
-  sourceLabel: '掘金专栏',
-  sourceHref: 'https://juejin.cn/column/6974768531241959431',
-  updatedAt: '2026-07-03',
+  updatedAt: '2026-11-29',
 }
 
 export const YEAR_SUMMARY_ARTICLES = [

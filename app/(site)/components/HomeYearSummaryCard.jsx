@@ -1,5 +1,7 @@
 import Link from 'next/link'
+import { IconTimeline } from '@tabler/icons-react'
 
+import { HomeSectionIconGlyph, HomeSectionIconLink } from './HomeSectionIconAction'
 import { T } from './LocaleProvider'
 import {
   YEAR_SUMMARY_ARTICLES,
@@ -23,15 +25,15 @@ export default function HomeYearSummaryCard() {
             <T zh={YEAR_SUMMARY_COLUMN.subtitle} en="Mid-2020 through year-end 2025." />
           </p>
         </div>
-        <Link href="/articles/year-summary" className="home-section-more no-underline">
-          <T zh="时间线" en="Timeline" /> →
-        </Link>
+        <HomeSectionIconLink href="/articles/year-summary" aria-label="查看年度回顾时间线" title="时间线">
+          <HomeSectionIconGlyph icon={IconTimeline} />
+        </HomeSectionIconLink>
       </div>
       <div className="home-work-card-list">
         {preview.map((article) => (
           <Link
             key={article.id}
-            href={`/articles/year-summary#summary-${article.id}`}
+            href={`/articles/year-summary/${article.id}`}
             className="home-work-card"
             data-analytics-event="entry_click"
             data-analytics-surface="home_year_summary"

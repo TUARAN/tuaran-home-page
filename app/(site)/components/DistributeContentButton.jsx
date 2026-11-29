@@ -25,6 +25,7 @@ function DistributeIcon() {
 export default function DistributeContentButton({ category, slug }) {
   const { loading, isOwner } = useSessionAccount()
   const contentKey = resolveDistributionContentKey(category, slug)
+  const isShort = category === 'feed'
 
   if (loading || !isOwner || !contentKey) return null
 
@@ -32,10 +33,10 @@ export default function DistributeContentButton({ category, slug }) {
     <a
       href={adminArticleDistributionHref(contentKey)}
       className="article-action-button owner-only-action px-3 py-1 text-xs"
-      title="前往后台分发智能体页，为当前文章建分发任务"
+      title={isShort ? '前往后台分发智能体，建短文同步任务' : '前往后台分发智能体，为当前文章建长文任务'}
     >
       <DistributeIcon />
-      <span>文章分发</span>
+      <span>{isShort ? '短文分发' : '文章分发'}</span>
     </a>
   )
 }

@@ -1,11 +1,13 @@
 'use client'
 
 import Link from 'next/link'
+import { IconRadar } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { selectHomeOpinionPosts } from '../../../lib/home/homeOpinionSignals'
 import { getSentimentBucket } from '../../../lib/publicOpinion/publicOpinionData'
 import { Skeleton } from '../../components/loading/LoadingPrimitives'
 import HomeSectionCouplet from './HomeSectionCouplet'
+import { HomeSectionIconGlyph, HomeSectionIconLink } from './HomeSectionIconAction'
 import { T } from './LocaleProvider'
 
 const STANCES = {
@@ -129,9 +131,9 @@ export default function HomeOpinionSignals() {
           {showCollectionStatus ? <CollectionStatus updated={updated} /> : null}
         </div>
         <div className="home-primary-heading-actions">
-          <Link href="/public-opinion" className="home-section-more no-underline">
-            <T zh="查看全部" en="View all" /> <span aria-hidden="true">→</span>
-          </Link>
+          <HomeSectionIconLink href="/public-opinion" aria-label="查看全部热点观察" title="查看全部">
+            <HomeSectionIconGlyph icon={IconRadar} />
+          </HomeSectionIconLink>
         </div>
         <div className="home-primary-heading-copy">
           <HomeSectionCouplet section="opinion" />

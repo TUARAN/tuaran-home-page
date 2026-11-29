@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { IconFlame } from '@tabler/icons-react'
 
 import {
   formatStarCount,
@@ -8,6 +9,7 @@ import {
   selectHomeGithubTrendingItems,
 } from '../../../lib/page-data/githubTrending'
 import HomeSectionCouplet from './HomeSectionCouplet'
+import { HomeSectionIconGlyph, HomeSectionIconLink } from './HomeSectionIconAction'
 import { T } from './LocaleProvider'
 
 export default async function HomeGithubTrending() {
@@ -32,16 +34,17 @@ export default async function HomeGithubTrending() {
             </h2>
             <HomeSectionCouplet section="githubTrending" />
           </div>
-          <Link
+          <HomeSectionIconLink
             href={GITHUB_TRENDING_PATH}
-            className="home-section-more no-underline"
+            aria-label="查看全部 GitHub 热门"
+            title="查看全部"
             data-analytics-event="entry_click"
             data-analytics-surface="home_github_trending"
             data-analytics-destination-kind="page"
             data-analytics-destination-id={GITHUB_TRENDING_PATH}
           >
-            <T zh="查看全部" en="View all" /> →
-          </Link>
+            <HomeSectionIconGlyph icon={IconFlame} />
+          </HomeSectionIconLink>
         </div>
         <ol className="home-github-trending-list">
           {items.map((item) => {

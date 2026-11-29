@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 
 import { formatUsd } from '../../../../lib/us-stock/usStockBasket'
-import { latestSnapshot } from '../../../../lib/us-stock/usStockLedger'
+import { latestSnapshot, snapshotShortLabel } from '../../../../lib/us-stock/usStockLedger'
 import { positionBook } from '../../../../lib/us-stock/usStockPosition'
 
 function shareLabel(weight) {
@@ -22,7 +22,8 @@ function signedQty(row) {
 }
 
 export default function UsStockBook({ detail = false, linked = false }) {
-  const book = positionBook(latestSnapshot())
+  const snapshot = latestSnapshot()
+  const book = positionBook(snapshot)
   const segments = book.rows.map((row) => {
     const body = (
       <>
@@ -44,9 +45,17 @@ export default function UsStockBook({ detail = false, linked = false }) {
     )
   })
 
+  if (!book.rows.length) {
+    return (
+      <p className="mt-4 rounded-2xl border border-dashed border-[var(--site-line)] px-4 py-6 text-sm leading-6 text-[var(--site-muted)]">
+        {snapshot.asOf} 抄录：五笔 USDT 永续逐仓已全部平仓，当前无持仓。
+      </p>
+    )
+  }
+
   return (
     <div>
-      <div className="hidden overflow-hidden rounded-2xl border border-[var(--site-line)] bg-[var(--site-panel)] sm:flex" aria-label="2026-09-26 仓位名义占比">
+      <div className="hidden overflow-hidden rounded-2xl border border-[var(--site-line)] bg-[var(--site-panel)] sm:flex" aria-label={`${snapshotShortLabel(snapshot)}名义占比`}>
         {segments}
       </div>
       <ul className="space-y-2 sm:hidden">

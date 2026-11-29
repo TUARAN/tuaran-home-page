@@ -15,6 +15,12 @@ import {
   rangeReturn,
   sliceBars,
 } from '../../../../lib/us-stock/usStockBasket.js'
+import {
+  latestPositionSnapshot,
+  latestSnapshot,
+  snapshotLedgerLabel,
+  snapshotShortLabel,
+} from '../../../../lib/us-stock/usStockLedger.js'
 import UsStockBook from './UsStockBook'
 import UsStockReview from './UsStockReview'
 
@@ -180,6 +186,10 @@ export default function UsStockTape() {
   const indexDayReturn = latestIndex && previousIndex
     ? (latestIndex.value - previousIndex.value) / previousIndex.value
     : null
+  const ledgerSnapshot = latestSnapshot()
+  const weightSnapshot = latestPositionSnapshot() ?? ledgerSnapshot
+  const ledgerAsOf = weightSnapshot?.asOf || '最新抄录'
+  const basketMeta = snapshotShortLabel(weightSnapshot)
 
   return (
     <main className="mx-auto w-full max-w-[1360px] px-4 pb-20 pt-6 sm:px-6 lg:px-8 lg:pt-8">
@@ -189,22 +199,18 @@ export default function UsStockTape() {
           <div>
             <h1 className="font-serif text-4xl font-semibold tracking-tight text-[var(--site-ink)]">五只美股走势</h1>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--site-muted)]">
-              日 K 与成交量按最近一个已收盘交易日绘制，涨为红色，跌为绿色。组合指数按 2026-09-26 仓位的毛名义加权，Twilio 空头权重为负。
+              日 K 与成交量按最近一个已收盘交易日绘制，涨为红色，跌为绿色。组合指数按 {ledgerAsOf} 仓位的毛名义加权，Twilio 空头权重为负。
             </p>
           </div>
           <Link href="/web3" className="text-xs font-semibold text-[var(--site-ink)] no-underline hover:underline">返回市场与 Web3</Link>
         </div>
-        <div className="mt-5">
-          <UsStockBook detail />
-          <UsStockReview />
-        </div>
       </header>
 
-      <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
+      <div className="mt-6 flex gap-2 overflow-x-auto pb-1">
         <QuoteButton
           active={basketMode}
           title="组合"
-          meta="9/26 仓位"
+          meta={basketMeta}
           price={latestIndex ? latestIndex.value.toFixed(2) : '--'}
           changeLabel={formatSignedRatio(indexDayReturn)}
           changeValue={indexDayReturn}
@@ -266,8 +272,20 @@ export default function UsStockTape() {
       </section>
 
       <p className="mt-4 text-xs leading-6 text-[var(--site-faint)]">
-        日线来自 Nasdaq 公开行情。组合指数起点为 100，权重用 2026-09-26 仓位的毛名义，Twilio 按空头记负权重；某只还没有前一交易日收盘时，该笔当日不计入。SpaceX 使用纳斯达克代码 SPCX。K 线由 TradingView Lightweight Charts 绘制。仓位数字按当日逐仓账户抄录。公开记录不构成开户、下单或投资建议。
+        日线来自 Nasdaq 公开行情。组合指数起点为 100，权重用 {ledgerAsOf} 仓位的毛名义，Twilio 按空头记负权重；某只还没有前一交易日收盘时，该笔当日不计入。SpaceX 使用纳斯达克代码 SPCX。K 线由 TradingView Lightweight Charts 绘制。
       </p>
+
+      <section id="position-ledger" className="mt-12 scroll-mt-28 border-t border-[var(--site-line)] pt-8">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 className="font-serif text-2xl font-semibold text-[var(--site-ink)]">逐仓抄录</h2>
+          <p className="font-mono text-xs text-[var(--site-faint)]">{snapshotLedgerLabel(ledgerSnapshot)}</p>
+        </div>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--site-muted)]">
+          仓位数字按币安 USDT 永续逐仓账户手工抄录，与上方行情图分开更新。公开记录不构成开户、下单或投资建议。
+        </p>
+        <UsStockReview />
+        <UsStockBook detail />
+      </section>
     </main>
   )
 }

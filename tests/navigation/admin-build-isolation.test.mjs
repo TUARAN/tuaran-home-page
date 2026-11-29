@@ -53,6 +53,13 @@ test('build verification keeps both Workers below repository safety budgets', ()
   assert.match(publicVerifierSource, /unexpectedly contains Admin routes/)
 })
 
+test('prebuild runs edge runtime audit before next build', async () => {
+  const packageJson = JSON.parse(
+    await readFile(new URL('../../package.json', import.meta.url), 'utf8'),
+  )
+  assert.match(packageJson.scripts.prebuild, /audit-edge-runtime-pages\.mjs/)
+})
+
 test('archived world cup page stays prerendered so it does not enter the public Worker', async () => {
   const source = await readFile(
     new URL('../../app/(site)/archives/agent-world-cup/page.jsx', import.meta.url),
@@ -71,10 +78,11 @@ test('admin build verification follows the merged long compass entry point', () 
 })
 
 test('search-param admin pages run on the Edge worker and stay covered by build verification', async () => {
-  const [settingsPage, siteHealthPage, usersPage] = await Promise.all([
+  const [settingsPage, siteHealthPage, usersPage, contentWeeklyPage] = await Promise.all([
     readFile(new URL('../../app/(admin)/admin/settings/page.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../../app/(admin)/admin/site-health/page.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../../app/(admin)/admin/users/page.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../app/(admin)/admin/content-weekly/page.jsx', import.meta.url), 'utf8'),
   ])
 
   for (const [route, source] of [
@@ -86,8 +94,13 @@ test('search-param admin pages run on the Edge worker and stay covered by build 
     assert.match(adminVerifierSource, new RegExp(`ALLOWED_DYNAMIC_ADMIN_PAGES[\\s\\S]*['"]${route}['"]`))
   }
 
-  assert.match(usersPage, /export const runtime = 'edge'/)
-  assert.match(adminVerifierSource, /ALLOWED_DYNAMIC_ADMIN_PAGES[\s\S]*['"]\/admin\/users['"]/)
+  for (const [route, source] of [
+    ['/admin/users', usersPage],
+    ['/admin/content-weekly', contentWeeklyPage],
+  ]) {
+    assert.match(source, /export const runtime = 'edge'/)
+    assert.match(adminVerifierSource, new RegExp(`ALLOWED_DYNAMIC_ADMIN_PAGES[\\s\\S]*['"]${route}['"]`))
+  }
 })
 
 test('admin build verification excludes loopback companion APIs from Worker routes', () => {

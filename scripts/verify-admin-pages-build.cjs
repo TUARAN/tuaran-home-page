@@ -38,6 +38,7 @@ const REQUIRED_PRERENDERED_ROUTES = [
 const ALLOWED_DYNAMIC_ADMIN_PAGES = new Set([
   '/admin/article-distribution',
   '/admin/articles/[id]/edit',
+  '/admin/content-weekly',
   '/admin/logs',
   '/admin/planning',
   '/admin/settings',

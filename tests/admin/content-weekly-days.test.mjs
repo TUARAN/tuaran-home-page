@@ -13,10 +13,12 @@ test('parseContentWeeklyDays honors today and cumulative ranges', () => {
 })
 
 test('content weekly page passes initialDays from searchParams', async () => {
-  const page = await readFile(
-    new URL('../../app/(admin)/admin/content-weekly/page.jsx', import.meta.url),
-    'utf8',
-  )
+  const [page, verifierSource] = await Promise.all([
+    readFile(new URL('../../app/(admin)/admin/content-weekly/page.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../scripts/verify-admin-pages-build.cjs', import.meta.url), 'utf8'),
+  ])
   assert.match(page, /parseContentWeeklyDays/)
   assert.match(page, /initialDays=\{initialDays\}/)
+  assert.match(page, /export const runtime = 'edge'/)
+  assert.match(verifierSource, /ALLOWED_DYNAMIC_ADMIN_PAGES[\s\S]*['"]\/admin\/content-weekly['"]/)
 })

@@ -1,10 +1,10 @@
 ---
 name: 2aran-distributor
 description: >
-  阿燃分发智能体（2aran-distributor）。用 ego lite 把 2aran.com 长文、短文（观点/沸点/推文）或自备 Markdown 发到掘金、CSDN、X、小红书、知乎、今日头条、51CTO、微博等外部平台。
-  Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/短帖同步到自己的内容平台账号。
+  阿燃分发智能体（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
+  Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/观点帖同步到自己的内容平台账号。
 metadata:
-  version: "1.5.0"
+  version: "1.5.1"
 ---
 
 # 2aran-distributor
@@ -13,7 +13,7 @@ metadata:
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.5.0`；两者不一致时先停下，从站内重新下载 SKILL.md 或请站长更新 skill。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.5.1`；两者不一致时先停下，从站内重新下载 SKILL.md 或请站长更新 skill。
 - 任务列出的平台在下方没有手册时，先问任务创建者：跳过，还是边探索边发布。探索发布时同样遵守全部安全规则，并在回报里给出这个平台的手册草稿（入口、登录判断、步骤、核对、成功标志）。
 - 按任务里的平台顺序逐个处理：一个平台发布并核对完，再开始下一个。
 
@@ -33,12 +33,12 @@ metadata:
 - 同一平台发布失败后，先到平台的草稿箱和文章列表确认有没有留下内容，再决定是否重试，避免重复发布。
 - 只处理任务里列出的平台。
 
-## 内容处理 · 短文
+## 内容处理 · 观点帖
 
-- 任务 `contentShape` 为 `short` 时走本节，并与对应平台的 `mode: short` 手册配合；长文仍走「内容处理」长文规则。
+- 任务 `contentShape` 为 `short` 时表示观点帖（沸点、推文、想法、微博、微头条等），不叫「短文章」。与对应平台 `mode: short` 手册配合；长文仍走「内容处理」长文规则。
 - 正文以领取 JSON 的 `variants.<platformId>.text` 为准，不要改写任务措辞；无 `authorIntroHtml`，不要粘三行 blockquote。
 - 文内「本站」改成「我的个人站」。`appendSourceLink` 为 true 时文末可能已含 `原文：<url>`，勿重复追加。
-- 短任务按平台手册核对字数与链接；图片仅当 `media` 非空且手册要求时处理。
+- 观点帖按各平台手册核对字数与链接；图片仅当 `media` 非空且手册要求时处理。
 - 回报 `articleUrl` 仍为各平台公开帖链（推文 status、沸点 pin、想法等）。
 
 ## 内容处理
@@ -289,9 +289,9 @@ await page.keyboard.paste({ text: paste.text, html: paste.html });
 - 核对：发布后在 https://weibo.com/ 个人主页「文章」列表，或编辑器「已发布」列表，按标题匹配；`#/draft/<id>` 仅草稿不能记 published。打开成稿链核对标题与首段。
 - 成功标志：前台可见头条文章链（形如 `https://weibo.com/ttarticle/p/show?id=...` 或列表给出的文章 URL）；`articleUrl` 填该读者链，勿只填 `card.weibo.com/article/v5/editor#/draft/...`。
 
-### 短文形态手册
+### 观点帖手册
 
-### 掘金 · 短文（`juejin`，2026-11-29 实测）
+### 掘金 · 观点帖（`juejin`，2026-11-29 实测）
 
 - 入口：https://juejin.cn/pin
 - 登录判断：页面弹出登录框，或右上角出现「登录」按钮，就是未登录。
@@ -315,7 +315,7 @@ if (el) {
 - 核对：在 https://juejin.cn/pin 或个人沸点列表按正文前 20–40 字匹配；编辑器页未点发布不能记 published。
 - 成功标志：沸点详情 URL 形如 `https://juejin.cn/pin/<id>` 或在列表中可打开的沸点链；`articleUrl` 填该读者链。
 
-### X · 短文（`twitter`，2026-11-29 实测）
+### X · 观点帖（`twitter`，2026-11-29 实测）
 
 - 入口：https://x.com/compose/post
 - 登录判断：跳到 x.com/i/flow/login 或出现「Sign in」，就是未登录。
@@ -326,7 +326,7 @@ if (el) {
 - 核对：发布后跳转 `https://x.com/<账号>/status/<id>` 或在个人时间线见到该段文字。
 - 成功标志：任务台 `articleUrl` 填 `/status/<id>` 完整链；勿把 `/compose/post` 当已发布。
 
-### 知乎 · 短文（`zhihu`，2026-11-29 实测）
+### 知乎 · 观点帖（`zhihu`，2026-11-29 实测）
 
 - 入口：https://www.zhihu.com/
 - 登录判断：跳到 www.zhihu.com/signin，就是未登录。
@@ -338,7 +338,7 @@ if (el) {
 - 核对：在个人主页「想法」列表按正文片段匹配；仍在编辑页不算 published。
 - 成功标志：想法详情链 `https://www.zhihu.com/pin/<id>` 或列表给出的公开 URL。
 
-### 微博 · 短文（`weibo`，2026-11-29 实测）
+### 微博 · 观点帖（`weibo`，2026-11-29 实测）
 
 - 入口：https://weibo.com/
 - 登录判断：跳到登录页或发文要求登录，就是未登录。
@@ -349,7 +349,7 @@ if (el) {
 - 核对：个人主页时间线出现该正文片段；草稿箱仅有则为 draft。
 - 成功标志：微博详情 `https://weibo.com/<uid>/<mid>` 或前台可见 permalink。
 
-### 头条 · 短文（`toutiao`，2026-11-29 实测）
+### 头条 · 观点帖（`toutiao`，2026-11-29 实测）
 
 - 入口：https://mp.toutiao.com/profile_v4/weitoutiao/publish
 - 登录判断：跳到 mp.toutiao.com/auth/page/login，就是未登录。
@@ -374,7 +374,7 @@ if (el) {
 ## 任务台模式
 
 - 任务给出「任务地址」和「token」时用任务台模式；任务直接带 Markdown 原文时是离线任务，跳过本节，处理完在对话里回报。
-- 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。长文 JSON：title、url、summary、tags、platformIds、`contentShape: article`、markdown、`authorIntroHtml`、`xhsTiptapPaste`（含 xiaohongshu 时）、harnessVersion、results。短文 JSON：`contentShape: short`、body、variants、media、platformModes、appendSourceLink，无 markdown/authorIntroHtml。长文：Markdown 平台用 markdown；富文本先 authorIntroHtml 再正文 HTML；小红书长文只用 `xhsTiptapPaste`。短文：按各平台 short 手册用 `variants` 填编辑器。
+- 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。长文 JSON：title、url、summary、tags、platformIds、`contentShape: article`、markdown、`authorIntroHtml`、`xhsTiptapPaste`（含 xiaohongshu 时）、harnessVersion、results。观点帖 JSON：`contentShape: short`、body、variants、media、platformModes、appendSourceLink，无 markdown/authorIntroHtml。长文：Markdown 平台用 markdown；富文本先 authorIntroHtml 再正文 HTML；小红书长文只用 `xhsTiptapPaste`。观点帖：按各平台 short 手册用 `variants` 填对应产品编辑器（沸点/推文/想法等）。
 - harnessVersion 与本 skill 版本不一致时先停下，请站长更新 skill。
 - results 里已有「published / reviewing / draft」结果的平台不要重复发布，先问站长。
 - 每个平台处理完立刻回报，不要等全部结束。用 heredoc 把 JSON 从标准输入传给 curl，避免引号转义：`curl -sS -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" --data-binary @- <任务地址>`，请求体 `{"action":"result","platformId":"juejin","status":"published","articleUrl":"…","notes":"…","playbookDeviation":"…"}`。`articleUrl` 填手册「成功标志」里的公开成稿址；各平台编辑器/compose/drafts 链仅在 `status: draft` 且手册核对确认未成稿时使用。

@@ -3,11 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { IconCheck, IconClipboard, IconExternalLink, IconRobot, IconSearch } from '@tabler/icons-react'
 
-import { FEED_ITEMS } from '../../../(site)/feed/data'
 import { DISTRIBUTOR_SKILL_NAME, HARNESS_VERSION } from '../../../../lib/distribution/harness'
-import { DISTRIBUTION_PLAYBOOKS, DISTRIBUTION_SHORT_PLAYBOOKS } from '../../../../lib/distribution/playbooks'
-import { DISTRIBUTION_PLATFORMS } from '../../../../lib/distribution/platforms'
-import { feedItemToShortDraft } from '../../../../lib/distribution/shortPrep'
+import { DISTRIBUTION_PLAYBOOKS, DISTRIBUTION_SHORT_AGENT_PLATFORM_IDS, DISTRIBUTION_SHORT_PLAYBOOKS } from '../../../../lib/distribution/playbooks'
+import { DISTRIBUTION_PLATFORMS, getDistributionPlatform } from '../../../../lib/distribution/platforms'
+import { shortPlatformRowLabel } from '../../../../lib/distribution/shortPlatformLabels'
 import { buildDistributionClaimPrompt } from '../../../../lib/distribution/taskPrompt'
 import { copyPlainText } from '../../../../lib/content/contentClipboard'
 import AdminButton from '../../components/ui/AdminButton'
@@ -25,18 +24,26 @@ const ARTICLE_PLATFORM_ROWS = DISTRIBUTION_PLATFORMS.map((platform) => ({
 }))
 const ARTICLE_READY_IDS = ARTICLE_PLATFORM_ROWS.filter((row) => row.playbook).map((row) => row.id)
 
-const SHORT_PLATFORM_ROWS = DISTRIBUTION_PLATFORMS.map((platform) => ({
-  ...platform,
-  playbook: DISTRIBUTION_SHORT_PLAYBOOKS[platform.id] || null,
-})).filter((row) => row.playbook)
+const SHORT_PLATFORM_ROWS = DISTRIBUTION_SHORT_AGENT_PLATFORM_IDS.map((id) => ({
+  id,
+  label: shortPlatformRowLabel(id),
+  shortLabel: shortPlatformRowLabel(id),
+  home: getDistributionPlatform(id)?.home,
+  playbook: DISTRIBUTION_SHORT_PLAYBOOKS[id],
+}))
 const SHORT_READY_IDS = SHORT_PLATFORM_ROWS.map((row) => row.id)
+const SHORT_SOURCE_TABS = [
+  ['feed', '灵感流'],
+  ['opinion', '首页舆情'],
+  ['rss', 'RSS 精选'],
+]
 
 const CREATE_ERRORS = {
   MIGRATION_REQUIRED: '任务表未建：请在 Cloudflare 执行迁移 0139 / 0141。',
   PLATFORMS_REQUIRED: '至少选一个平台。',
   MARKDOWN_TOO_LARGE: '正文超过 40 万字符，无法建任务。',
-  BODY_TEXT_REQUIRED: '短文正文不能为空。',
-  BODY_TEXT_TOO_LARGE: '短文超过上限，无法建任务。',
+  BODY_TEXT_REQUIRED: '观点帖正文不能为空。',
+  BODY_TEXT_TOO_LARGE: '正文超过上限，无法建任务。',
 }
 
 function contentKeyFromLocation(fallback = '') {
@@ -46,7 +53,7 @@ function contentKeyFromLocation(fallback = '') {
 
 function initialContentMode(contentKey, searchShape = '') {
   if (searchShape === 'short' || searchShape === 'article') return searchShape
-  return String(contentKey || '').startsWith('feed:') ? 'short' : 'article'
+  return /^(feed|opinion|rss):/.test(String(contentKey || '')) ? 'short' : 'article'
 }
 
 function shapeFromLocation(fallbackKey = '') {
@@ -62,10 +69,9 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   const [selectedKey, setSelectedKey] = useState('')
   const [selectedPlatforms, setSelectedPlatforms] = useState(ARTICLE_READY_IDS)
   const [shortSource, setShortSource] = useState('feed')
-  const [selectedFeedId, setSelectedFeedId] = useState(FEED_ITEMS[0]?.id || '')
-  const [manualTitle, setManualTitle] = useState('')
-  const [manualUrl, setManualUrl] = useState('https://2aran.com/feed')
-  const [manualBody, setManualBody] = useState('')
+  const [shortCatalog, setShortCatalog] = useState({ feed: [], opinion: [], rss: [] })
+  const [shortCatalogError, setShortCatalogError] = useState('')
+  const [selectedShortId, setSelectedShortId] = useState('')
   const [appendSourceLink, setAppendSourceLink] = useState(true)
   const [message, setMessage] = useState({ tone: 'neutral', text: '选内容源和平台，建任务后把领取指令交给本机智能体。' })
   const [loading, setLoading] = useState(false)
@@ -79,22 +85,39 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     [items, selectedKey],
   )
 
-  const selectedFeed = useMemo(
-    () => FEED_ITEMS.find((item) => item.id === selectedFeedId) || null,
-    [selectedFeedId],
+  const shortOptions = useMemo(
+    () => shortCatalog[shortSource] || [],
+    [shortCatalog, shortSource],
   )
 
-  const feedDraft = useMemo(() => {
-    if (!selectedFeed || typeof window === 'undefined') return null
-    return feedItemToShortDraft(selectedFeed, window.location.origin)
-  }, [selectedFeed])
+  const selectedShortOption = useMemo(
+    () => shortOptions.find((item) => item.id === selectedShortId) || null,
+    [shortOptions, selectedShortId],
+  )
+
+  const shortDraft = selectedShortOption?.draft || null
 
   const canCreate = useMemo(() => {
     if (!selectedPlatforms.length) return false
     if (contentMode === 'article') return Boolean(selectedItem)
-    if (shortSource === 'feed') return Boolean(feedDraft?.bodyText)
-    return Boolean(manualTitle.trim() && manualBody.trim() && /^https?:\/\//.test(manualUrl.trim()))
-  }, [contentMode, selectedItem, selectedPlatforms, shortSource, feedDraft, manualTitle, manualBody, manualUrl])
+    return Boolean(shortDraft?.bodyText)
+  }, [contentMode, selectedItem, selectedPlatforms, shortDraft])
+
+  const loadShortCatalog = useCallback(async () => {
+    setShortCatalogError('')
+    try {
+      const response = await fetch('/api/admin/distribution-short-sources', { cache: 'no-store' })
+      const payload = await response.json()
+      if (!response.ok) throw new Error(payload?.error || `HTTP ${response.status}`)
+      setShortCatalog({
+        feed: payload.feed || [],
+        opinion: payload.opinion || [],
+        rss: payload.rss || [],
+      })
+    } catch (error) {
+      setShortCatalogError(error.message || '观点来源读取失败')
+    }
+  }, [])
 
   const loadItems = useCallback(async (search = '', preferredContentKey = '') => {
     setLoading(true)
@@ -107,7 +130,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
       const nextItems = (payload.items || []).filter((item) => ['article', 'research'].includes(item.type) && /^\/articles\//.test(item.href))
       setItems(nextItems)
       setSelectedKey((current) => {
-        if (preferredContentKey && !preferredContentKey.startsWith('feed:')) {
+        if (preferredContentKey && !/^(feed|opinion|rss):/.test(preferredContentKey)) {
           return nextItems.some((item) => item.contentKey === preferredContentKey) ? preferredContentKey : ''
         }
         return nextItems.some((item) => item.contentKey === current) ? current : (nextItems[0]?.contentKey || '')
@@ -124,18 +147,25 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     const shape = shapeFromLocation(targetContentKey)
     setContentMode(shape)
     setSelectedPlatforms(shape === 'short' ? SHORT_READY_IDS : ARTICLE_READY_IDS)
-    if (targetContentKey.startsWith('feed:')) {
-      const feedId = targetContentKey.slice('feed:'.length)
-      setShortSource('feed')
-      setSelectedFeedId(feedId)
+    const prefix = targetContentKey.includes(':') ? targetContentKey.split(':')[0] : ''
+    if (['feed', 'opinion', 'rss'].includes(prefix)) {
+      setShortSource(prefix)
+      setSelectedShortId(targetContentKey.slice(`${prefix}:`.length))
     }
     setQuery(targetContentKey)
     loadItems(targetContentKey, targetContentKey)
-  }, [loadItems, requestedContentKey])
+    if (shape === 'short') loadShortCatalog()
+  }, [loadItems, loadShortCatalog, requestedContentKey])
 
   useEffect(() => {
     setSelectedPlatforms(contentMode === 'short' ? SHORT_READY_IDS : ARTICLE_READY_IDS)
-  }, [contentMode])
+    if (contentMode === 'short') loadShortCatalog()
+  }, [contentMode, loadShortCatalog])
+
+  useEffect(() => {
+    const options = shortCatalog[shortSource] || []
+    setSelectedShortId((current) => (options.some((item) => item.id === current) ? current : (options[0]?.id || '')))
+  }, [shortCatalog, shortSource])
 
   function togglePlatform(id) {
     setSelectedPlatforms((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
@@ -156,7 +186,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   async function createJob() {
     if (!canCreate) return
     setLoading(true)
-    setMessage({ tone: 'neutral', text: contentMode === 'short' ? '正在建短文分发任务…' : '正在读取文章正文并建任务…' })
+    setMessage({ tone: 'neutral', text: contentMode === 'short' ? '正在建观点帖分发任务…' : '正在读取文章正文并建任务…' })
     try {
       let payload
       let titleForPrompt = ''
@@ -165,37 +195,16 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
 
       if (contentMode === 'short') {
         contentShape = 'short'
-        if (shortSource === 'feed') {
-          if (!feedDraft) throw new Error('灵感条目无效')
-          payload = {
-            action: 'create',
-            contentShape: 'short',
-            appendSourceLink,
-            platformIds: selectedPlatforms,
-            ...feedDraft,
-          }
-          titleForPrompt = feedDraft.title
-          sizeHint = `${feedDraft.bodyText.length.toLocaleString('zh-CN')} 字`
-        } else {
-          const title = manualTitle.trim()
-          const url = manualUrl.trim()
-          const bodyText = manualBody.trim()
-          payload = {
-            action: 'create',
-            contentShape: 'short',
-            contentKey: '',
-            title,
-            url,
-            summary: bodyText.slice(0, 120),
-            tags: [],
-            bodyText,
-            media: [],
-            appendSourceLink,
-            platformIds: selectedPlatforms,
-          }
-          titleForPrompt = title
-          sizeHint = `${bodyText.length.toLocaleString('zh-CN')} 字`
+        if (!shortDraft) throw new Error('请选择一个有效的观点来源条目')
+        payload = {
+          action: 'create',
+          contentShape: 'short',
+          appendSourceLink,
+          platformIds: selectedPlatforms,
+          ...shortDraft,
         }
+        titleForPrompt = shortDraft.title
+        sizeHint = `${shortDraft.bodyText.length.toLocaleString('zh-CN')} 字`
       } else {
         const article = await readArticle(selectedItem)
         payload = { action: 'create', contentKey: selectedItem.contentKey, platformIds: selectedPlatforms, ...article }
@@ -219,7 +228,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
       }))
       setJobsVersion((value) => value + 1)
       setMessage(copied
-        ? { tone: 'success', text: `已建${contentShape === 'short' ? '短文' : ''}任务并复制领取指令（正文约 ${sizeHint}）。粘贴给本机 Claude Desktop 或 Codex 即可开始。` }
+        ? { tone: 'success', text: `已建${contentShape === 'short' ? '观点帖' : ''}任务并复制领取指令（正文约 ${sizeHint}）。粘贴给本机 Claude Desktop 或 Codex 即可开始。` }
         : { tone: 'warning', text: '任务已建，但复制失败。请在下方任务台点「复制领取指令」。' })
     } catch (error) {
       setMessage({ tone: 'danger', text: error.message || '建任务失败。' })
@@ -244,7 +253,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   return (
     <AdminPage
       title="分发智能体"
-      description="把站内长文或短文（观点 / 沸点 / 推文）交给本机智能体，用你自己浏览器里的平台登录态发布；结果逐平台回到这里。"
+      description="长文走专栏；观点帖走沸点、推文、想法、微博、微头条等各平台自有形态。结果逐平台回到任务台。"
       actions={(
         <AdminButton
           type="button"
@@ -259,11 +268,11 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     >
       <div className="grid min-w-0 max-w-full gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div className="space-y-5">
-          <Section title="0. 内容形态" description="长文走专栏/文章编辑器；短文走沸点、推文、想法、微头条等（对齐历史分发大师「观点」线）。">
+          <Section title="0. 内容形态" description="长文对应各站「文章/专栏」；观点帖对应沸点、推文、想法、微博、微头条等，不叫短文章。">
             <div className="flex flex-wrap gap-2">
               {[
                 ['article', '长文 · 文章 / 调研'],
-                ['short', '短文 · 观点 / 沸点 / 短帖'],
+                ['short', '观点帖 · 多平台动态'],
               ].map(([id, label]) => (
                 <button
                   key={id}
@@ -316,12 +325,9 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
               ) : null}
             </Section>
           ) : (
-            <Section title="1. 短文来源" description="首期支持灵感流条目或手输短文；文末可附带站内原文链（领取 JSON 的 variants 已按平台裁字）。">
+            <Section title="1. 观点来源" description="与首页同源：灵感流、舆情观察、RSS 精选（AI HOT + 阮一峰）。领取 JSON 的 variants 已按各平台字数裁剪。">
               <div className="mb-3 flex flex-wrap gap-2">
-                {[
-                  ['feed', '灵感流'],
-                  ['manual', '手输短文'],
-                ].map(([id, label]) => (
+                {SHORT_SOURCE_TABS.map(([id, label]) => (
                   <button
                     key={id}
                     type="button"
@@ -332,59 +338,36 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
                     {label}
                   </button>
                 ))}
+                <AdminButton type="button" size="sm" onClick={loadShortCatalog} disabled={loading}>刷新来源</AdminButton>
               </div>
-              {shortSource === 'feed' ? (
-                <>
-                  <select
-                    value={selectedFeedId}
-                    onChange={(event) => setSelectedFeedId(event.target.value)}
-                    className="h-11 w-full rounded-lg border border-[#d8dad0] bg-white px-3 text-sm dark:border-[#2d3744] dark:bg-[#10161f]"
-                  >
-                    {FEED_ITEMS.map((item) => (
-                      <option key={item.id} value={item.id}>{item.title} · {item.type}</option>
-                    ))}
-                  </select>
-                  {feedDraft ? (
-                    <p className="mb-0 mt-3 text-xs leading-6 text-[#67695d] dark:text-gray-400">
-                      {feedDraft.contentKey} · 约 {feedDraft.bodyText.length} 字
-                      {' · '}
-                      <a href={feedDraft.url} target="_blank" rel="noreferrer" className="hover:underline">预览</a>
-                    </p>
-                  ) : null}
-                </>
-              ) : (
-                <div className="space-y-3">
-                  <input
-                    value={manualTitle}
-                    onChange={(event) => setManualTitle(event.target.value)}
-                    placeholder="标题（用于任务台展示）"
-                    className="h-10 w-full rounded-lg border border-[#d8dad0] bg-white px-3 text-sm dark:border-[#2d3744] dark:bg-[#10161f]"
-                  />
-                  <input
-                    value={manualUrl}
-                    onChange={(event) => setManualUrl(event.target.value)}
-                    placeholder="原文 URL（https://…）"
-                    className="h-10 w-full rounded-lg border border-[#d8dad0] bg-white px-3 text-sm dark:border-[#2d3744] dark:bg-[#10161f]"
-                  />
-                  <textarea
-                    value={manualBody}
-                    onChange={(event) => setManualBody(event.target.value)}
-                    placeholder="短文正文"
-                    rows={6}
-                    className="w-full rounded-lg border border-[#d8dad0] bg-white px-3 py-2 text-sm dark:border-[#2d3744] dark:bg-[#10161f]"
-                  />
-                </div>
-              )}
+              {shortCatalogError ? <p className="mb-2 text-xs text-rose-600 dark:text-rose-300">{shortCatalogError}</p> : null}
+              <select
+                value={selectedShortId}
+                onChange={(event) => setSelectedShortId(event.target.value)}
+                className="h-11 w-full rounded-lg border border-[#d8dad0] bg-white px-3 text-sm dark:border-[#2d3744] dark:bg-[#10161f]"
+              >
+                {shortOptions.length ? null : <option value="">暂无条目，点「刷新来源」</option>}
+                {shortOptions.map((item) => (
+                  <option key={item.id} value={item.id}>{item.title} · {item.subtitle}</option>
+                ))}
+              </select>
+              {shortDraft ? (
+                <p className="mb-0 mt-3 text-xs leading-6 text-[#67695d] dark:text-gray-400">
+                  {shortDraft.contentKey} · 约 {shortDraft.bodyText.length} 字
+                  {' · '}
+                  <a href={shortDraft.url} target="_blank" rel="noreferrer" className="hover:underline">打开参考</a>
+                </p>
+              ) : null}
               <label className="mt-3 flex items-center gap-2 text-xs text-[#53554d] dark:text-gray-300">
                 <input type="checkbox" checked={appendSourceLink} onChange={(event) => setAppendSourceLink(event.target.checked)} />
-                文末附带「原文：」站内链（Issue #703 默认开启，可关）
+                文末附带「原文：」链接（默认开启，可关）
               </label>
             </Section>
           )}
 
           <Section
             title="2. 选择平台"
-            description={`有实测手册的平台才能选（当前 ${readyCount} 个）；${contentMode === 'short' ? '短文' : '长文'}与另一形态的平台列表不同。`}
+            description={`有实测手册的平台才能选（当前 ${readyCount} 个）；${contentMode === 'short' ? '观点帖各平台名称见卡片' : '长文'}与另一形态互斥。`}
           >
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {platformRows.map((row) => {
@@ -400,7 +383,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
                     className={`rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-55 ${checked ? 'border-[#7f8863] bg-[#f1f2ea] dark:border-[#82906a] dark:bg-[#151c26]' : 'border-[#d8dad0] bg-white hover:border-[#a6aa9a] dark:border-[#2d3744] dark:bg-[#10161f]'}`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 text-sm font-semibold">{row.label}{contentMode === 'short' ? ' · 短' : ''}</span>
+                      <span className="min-w-0 flex-1 text-sm font-semibold">{row.label}</span>
                       {checked ? <IconCheck size={16} /> : null}
                     </div>
                     <p className="mb-0 mt-2 text-[11px] text-[#7b7d72] dark:text-gray-500">

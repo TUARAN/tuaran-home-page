@@ -1,3 +1,4 @@
+import { parseContentWeeklyDays } from '../../../../lib/admin/contentWeeklyDays.mjs'
 import AdminPageGate from '../../components/AdminPageGate'
 import ContentWeeklyClient from './ContentWeeklyClient'
 
@@ -11,14 +12,17 @@ export const metadata = {
   },
 }
 
-export default async function AdminContentWeeklyPage() {
+export default async function AdminContentWeeklyPage({ searchParams }) {
+  const params = await searchParams
+  const initialDays = parseContentWeeklyDays(params?.days)
+
   return (
     <AdminPageGate
       label="数据统计"
       returnTo="/admin/content-weekly"
       description="按今日、7 天、30 天、90 天和历史累计查看站点访问、有效阅读与边缘流量，仅站长本人可见。"
     >
-      <ContentWeeklyClient />
+      <ContentWeeklyClient initialDays={initialDays} />
     </AdminPageGate>
   )
 }

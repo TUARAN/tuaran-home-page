@@ -7,6 +7,7 @@ import { RESULT_STATUS_LABELS } from '../../../../lib/distribution/harness'
 import { CONTENT_SHAPE_FILTER_OPTIONS, contentShapeLabel, platformModeLabel } from '../../../../lib/distribution/shapes'
 import { shortPlatformProduct } from '../../../../lib/distribution/shortPlatformLabels'
 import { DISTRIBUTION_PLATFORMS, distributionPlatformShortLabel } from '../../../../lib/distribution/platforms'
+import { executorLabel, jobExecutors } from '../../../../lib/distribution/executors'
 import { buildDistributionClaimPrompt } from '../../../../lib/distribution/taskPrompt'
 import { copyPlainText } from '../../../../lib/content/contentClipboard'
 import AdminButton from '../../components/ui/AdminButton'
@@ -83,6 +84,7 @@ function JobDetailDialog({ job, busy, onClose, onAct }) {
     ['领取', formatTime(job.claimedAt)],
     ['结束', formatTime(job.finishedAt)],
     ['harness', job.harnessVersion],
+    ['执行者', jobExecutors(job).join('；')],
     ['领取指令有效期', isActive(job) && job.tokenExpiresAt ? `${formatTime(job.tokenExpiresAt)} 前` : ''],
     ['内容键', job.contentKey],
     ['形态', job.contentShape ? contentShapeLabel(job.contentShape) : ''],
@@ -157,6 +159,7 @@ function JobDetailDialog({ job, busy, onClose, onAct }) {
                     <span className="text-[11px] text-[#82847a] dark:text-gray-500">
                       {platformModeLabel(mode, platformId)}
                       {result?.reportedAt ? ` · ${formatTime(result.reportedAt)} 回报` : ''}
+                      {executorLabel(result || {}) ? ` · ${executorLabel(result)}` : ''}
                     </span>
                   </div>
                   {result?.articleUrl ? (
@@ -208,7 +211,7 @@ export default function DistributionJobsPanel() {
   const [jobs, setJobs] = useState([])
   const [state, setState] = useState({ loading: true, error: '', notice: '' })
   const [busyId, setBusyId] = useState('')
-  const [filters, setFilters] = useState({ status: '', platform: '', shape: '', query: '' })
+  const [filters, setFilters] = useState({ status: '', platform: '', shape: '', executor: '', query: '' })
   const [detailId, setDetailId] = useState('')
 
   const load = useCallback(async () => {
@@ -231,12 +234,15 @@ export default function DistributionJobsPanel() {
     return DISTRIBUTION_PLATFORMS.filter((platform) => used.has(platform.id))
   }, [jobs])
 
+  const executorOptions = useMemo(() => [...new Set(jobs.flatMap(jobExecutors))].sort(), [jobs])
+
   const visibleJobs = useMemo(() => {
     const query = filters.query.trim().toLowerCase()
     return jobs.filter((job) => {
       if (filters.status && job.status !== filters.status) return false
       if (filters.platform && !job.platformIds.includes(filters.platform)) return false
       if (filters.shape && (job.contentShape || 'article') !== filters.shape) return false
+      if (filters.executor && !jobExecutors(job).includes(filters.executor)) return false
       if (query && !`${job.title} ${job.url} ${job.bodyPreview || ''} ${(job.tags || []).join(' ')}`.toLowerCase().includes(query)) return false
       return true
     })
@@ -342,6 +348,21 @@ export default function DistributionJobsPanel() {
       },
     },
     {
+      key: 'executor',
+      header: '执行者',
+      hideSm: true,
+      width: '9.5rem',
+      render: (job) => {
+        const labels = jobExecutors(job)
+        if (!labels.length) return <span className="text-[11px] text-[#82847a] dark:text-gray-500">—</span>
+        return (
+          <p className="m-0 truncate text-[11px] text-[#53554d] dark:text-gray-300" title={labels.join('\n')}>
+            {labels[0]}{labels.length > 1 ? ` +${labels.length - 1}` : ''}
+          </p>
+        )
+      },
+    },
+    {
       key: 'status',
       header: '状态',
       width: '6.25rem',
@@ -359,12 +380,12 @@ export default function DistributionJobsPanel() {
     },
   ]
 
-  const filtered = filters.status || filters.platform || filters.shape || filters.query.trim()
+  const filtered = filters.status || filters.platform || filters.shape || filters.executor || filters.query.trim()
 
   return (
     <Section
       title="智能体任务台"
-      description="长文与观点帖任务及逐平台回报。列表可按形态筛选；详情含观点帖预览与各平台成稿链。"
+      description="长文与观点帖任务及逐平台回报。列表可按形态、执行者（智能体 · 模型）筛选；详情含观点帖预览、各平台成稿链与执行者。"
       actions={(
         <AdminButton type="button" size="sm" onClick={load} disabled={state.loading}>
           <IconRefresh size={15} /> 刷新
@@ -387,6 +408,12 @@ export default function DistributionJobsPanel() {
                 <option value="">全部平台</option>
                 {platformOptions.map((platform) => <option key={platform.id} value={platform.id}>{platform.shortLabel}</option>)}
               </select>
+              {executorOptions.length ? (
+                <select aria-label="按执行者筛选" className={`${controlClass} w-full min-w-0 sm:w-auto`} value={filters.executor} onChange={(event) => setFilter('executor', event.target.value)}>
+                  <option value="">全部执行者</option>
+                  {executorOptions.map((label) => <option key={label} value={label}>{label}</option>)}
+                </select>
+              ) : null}
               <input
                 type="search"
                 aria-label="按标题搜索"
@@ -396,7 +423,7 @@ export default function DistributionJobsPanel() {
                 onChange={(event) => setFilter('query', event.target.value)}
               />
               {filtered ? (
-                <button type="button" className="text-[12px] text-[#67695d] underline-offset-2 hover:underline dark:text-gray-400" onClick={() => setFilters({ status: '', platform: '', shape: '', query: '' })}>
+                <button type="button" className="text-[12px] text-[#67695d] underline-offset-2 hover:underline dark:text-gray-400" onClick={() => setFilters({ status: '', platform: '', shape: '', executor: '', query: '' })}>
                   清除筛选
                 </button>
               ) : null}

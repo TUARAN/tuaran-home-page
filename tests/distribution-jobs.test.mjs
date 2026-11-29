@@ -23,6 +23,7 @@ async function createD1() {
   const sqlite = new DatabaseSync(':memory:')
   sqlite.exec(await readFile(new URL('../migrations/0139_distribution_agent_jobs.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0141_distribution_jobs_short.sql', import.meta.url), 'utf8'))
+  sqlite.exec(await readFile(new URL('../migrations/0142_distribution_agent_model.sql', import.meta.url), 'utf8'))
   return {
     sqlite,
     prepare(sql) {
@@ -89,10 +90,15 @@ test('智能体领取、逐平台回报、收尾后 token 失效', async () => {
   assert.match(claimed.authorIntroHtml, /<blockquote>[\s\S]*<p>涂阿燃 ·/)
   assert.equal((claimed.authorIntroHtml.match(/<blockquote/g) || []).length, 1)
 
-  await assert.rejects(reportDistributionResult(db, id, token, { platformId: 'zhihu', status: 'published' }, 3_000), /PLATFORM_NOT_IN_JOB/)
-  await assert.rejects(reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'done' }, 3_000), /INVALID_RESULT_STATUS/)
-  await reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'failed', notes: '超时' }, 3_000)
-  await reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'reviewing', articleUrl: 'https://juejin.cn/post/1', playbookDeviation: '按钮改名' }, 4_000)
+  const codex = { agent: 'Codex', model: 'gpt-5.5' }
+  const claude = { agent: 'Claude Code', model: 'claude-opus-5-5' }
+  await assert.rejects(reportDistributionResult(db, id, token, { platformId: 'zhihu', status: 'published', ...codex }, 3_000), /PLATFORM_NOT_IN_JOB/)
+  await assert.rejects(reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'done', ...codex }, 3_000), /INVALID_RESULT_STATUS/)
+  await assert.rejects(reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'failed', model: 'gpt-5.5' }, 3_000), /AGENT_REQUIRED/)
+  await assert.rejects(reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'failed', agent: 'Codex', model: '  ' }, 3_000), /MODEL_REQUIRED/)
+  await reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'failed', notes: '超时', ...codex }, 3_000)
+  const reported = await reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'reviewing', articleUrl: 'https://juejin.cn/post/1', playbookDeviation: '按钮改名', ...claude }, 4_000)
+  assert.deepEqual(reported, { ok: true, platformId: 'juejin', status: 'reviewing', ...claude })
 
   const [listed] = await listDistributionJobs(db)
   assert.equal(listed.contentShape, 'article')
@@ -100,6 +106,10 @@ test('智能体领取、逐平台回报、收尾后 token 失效', async () => {
   assert.equal(listed.results.length, 1)
   assert.equal(listed.results[0].status, 'reviewing')
   assert.equal(listed.results[0].playbookDeviation, '按钮改名')
+  assert.equal(listed.results[0].agent, 'Claude Code', '重报覆盖为最新执行者')
+  assert.equal(listed.results[0].model, 'claude-opus-5-5')
+  assert.equal(listed.agentClient, 'Claude Code')
+  assert.equal(listed.agentModel, 'claude-opus-5-5')
   assert.equal(listed.markdown, undefined, '列表不带正文')
 
   assert.deepEqual(await finishDistributionJob(db, id, token, 5_000), { ok: true, status: 'partial' })
@@ -191,4 +201,27 @@ test('领取指令只带任务地址和 token，不带正文', () => {
   assert.ok(buildDistributionClaimPrompt({ jobId: 'abc', token: 'tok', title: '短', contentShape: 'short' }).includes('形态：观点帖'))
   assert.ok(!prompt.includes('markdown'))
   assert.ok(buildDistributionClaimPrompt({ jobId: 'abc', token: 't' }).includes(`${SITE_ORIGIN}/api/distribution/agent/jobs/abc`))
+})
+
+test('执行者标签：逐平台去重，缺逐平台记录时退回任务级字段（#711）', async () => {
+  const { executorLabel, jobExecutors } = await import('../lib/distribution/executors.js')
+  assert.equal(executorLabel({ agent: 'Codex', model: 'gpt-5.5' }), 'Codex · gpt-5.5')
+  assert.equal(executorLabel({ agent: '', model: '' }), '')
+  assert.deepEqual(jobExecutors({
+    results: [
+      { agent: 'Codex', model: 'gpt-5.5' },
+      { agent: 'Claude Code', model: 'claude-opus-5-5' },
+      { agent: 'Codex', model: 'gpt-5.5' },
+    ],
+  }), ['Codex · gpt-5.5', 'Claude Code · claude-opus-5-5'])
+  assert.deepEqual(jobExecutors({ results: [{ agent: '', model: '' }], agentClient: 'Cursor', agentModel: 'unknown' }), ['Cursor · unknown'])
+  assert.deepEqual(jobExecutors({ results: [] }), [])
+})
+
+test('harness 要求回报 agent 与 model（#711）', async () => {
+  const { AGENT_JOB_MODE_RULES, REPORT_FIELDS } = await import('../lib/distribution/harness.js')
+  const rules = AGENT_JOB_MODE_RULES.join('\n')
+  assert.match(rules, /"agent":"Claude Code","model":"claude-opus-5-5"/)
+  assert.match(rules, /AGENT_REQUIRED/)
+  assert.ok(REPORT_FIELDS.some((field) => field.startsWith('执行者')))
 })

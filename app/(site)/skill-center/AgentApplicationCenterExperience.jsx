@@ -86,10 +86,8 @@ function PreviewSkillCard({ skill, index }) {
   return (
     <article className={styles.skillCard}>
       <Link href={`/skill-center/${skill.id}`} className={styles.cardArtLink} aria-label={`查看 ${skill.title}`}>
-        <div className={styles.artTile} style={{ '--art-bg': art.bg, '--art-ink': art.ink }}>
-          <span className={styles.artDot} />
+        <div className={`${styles.artTile} ${styles.artTileCard}`} style={{ '--art-bg': art.bg, '--art-ink': art.ink }}>
           <Icon stroke={1.45} />
-          <span className={styles.artLine} />
           <small>{skill.outputCount}</small>
         </div>
       </Link>

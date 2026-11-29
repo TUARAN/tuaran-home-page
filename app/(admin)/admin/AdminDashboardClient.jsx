@@ -107,18 +107,25 @@ function TodayContentRankList({ rows, loading }) {
             {index + 1}
           </span>
           <div className="min-w-0 flex-1">
-            {row.href ? (
-              <a
-                href={row.href}
-                target="_blank"
-                rel="noreferrer"
-                className="block truncate text-[12px] font-medium text-[#3f4039] hover:underline dark:text-gray-200"
-              >
-                {row.title}
-              </a>
-            ) : (
-              <p className="truncate text-[12px] font-medium text-[#3f4039] dark:text-gray-200">{row.title}</p>
-            )}
+            <div className="flex min-w-0 items-center gap-1.5">
+              {row.type ? (
+                <span className="shrink-0 rounded bg-[#f0f1eb] px-1.5 py-0.5 text-[9px] text-[#77796d] dark:bg-[#1b2430] dark:text-gray-500">
+                  {row.type}
+                </span>
+              ) : null}
+              {row.href ? (
+                <a
+                  href={row.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="min-w-0 truncate text-[12px] font-medium text-[#3f4039] hover:underline dark:text-gray-200"
+                >
+                  {row.title}
+                </a>
+              ) : (
+                <p className="min-w-0 truncate text-[12px] font-medium text-[#3f4039] dark:text-gray-200">{row.title}</p>
+              )}
+            </div>
             <p className="mt-0.5 truncate font-mono text-[10px] text-[#b0b2a6] dark:text-gray-600">{row.key}</p>
           </div>
           <div className="shrink-0 text-right text-[11px] tabular-nums">
@@ -395,7 +402,7 @@ export default function AdminDashboardClient() {
               今日阅读与用户
             </h2>
             <p className="mt-0.5 text-[10.5px] text-[#929487] dark:text-gray-500">
-              北京时间自然日 · 有效阅读口径 · 各显示前 8 名
+              北京时间自然日 · 有效阅读口径 · 文章 / 调研 / 资源等 · 各显示前 8 名
             </p>
           </div>
           <Link

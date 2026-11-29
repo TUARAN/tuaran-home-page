@@ -713,7 +713,7 @@ async function callDeepSeek({ postText, conversation = null, avoidReply = "", in
       : (market === "en" ? "Do not mention @grok; reply to the post directly." : "这次不要提及 @grok，直接回应原帖。");
   const commentSystemExtra = market === "en"
     ? `${grokReply ? `\n${GROK_REPLY_PROMPT}` : ""}\n\nIf they said happy birthday, thank them—do not wish them back. No customer-service voice. Short, friendly English; light emoji is fine. Reply in English only.`
-    : `对方说“生日快乐”时表达感谢，不要反过来祝对方生日快乐。不要用“你最关心哪一部分”“我直接说结论”“感谢你的反馈”这类客服话术。\n本次以短、友好、多表情为先：通常几个字就够，鼓励带 ✅😂😁🙏 一类表情；也可只回表情。不必解释或总结；具体问题才用一句话答要点。不要条条都用同一句「对对对」或同一组表情；语气贴合上下文。`;
+    : `${grokReply ? `\n${GROK_REPLY_PROMPT}` : ""}\n\n对方说“生日快乐”时表达感谢，不要反过来祝对方生日快乐。不要用“你最关心哪一部分”“我直接说结论”“感谢你的反馈”这类客服话术。\n本次以短、友好、多表情为先：通常几个字就够，鼓励带 ✅😂😁🙏 一类表情；也可只回表情。不必解释或总结；具体问题才用一句话答要点。不要条条都用同一句「对对对」或同一组表情；语气贴合上下文。`;
   const replyMaxLength = communityNote ? 80 : grokReply ? 120 : commentReply ? 36 : 80;
   const userContent = buildReplyUserContent({ postText, conversation, avoidReply, english: market === "en" });
   const messages = communityNote

@@ -27,6 +27,35 @@ const JOB_STATUS = {
 
 // 行内最多显示的平台数，其余折叠为 +N，全部结果在悬停提示和详情弹窗里。
 const MAX_ROW_PLATFORMS = 3
+const JOBS_PAGE_SIZE = 20
+
+function JobsPagination({ page, total, pageSize, onChange }) {
+  const pages = Math.max(1, Math.ceil(total / pageSize))
+  if (pages <= 1) return null
+  return (
+    <div className="flex items-center justify-between text-[12px] text-[#686962] dark:text-gray-400">
+      <span>共 {total} 条 · 第 {page} / {pages} 页</span>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          disabled={page <= 1}
+          onClick={() => onChange(page - 1)}
+          className="rounded border border-[#d8dad0] bg-white px-2.5 py-1 text-[#3f4039] transition hover:border-[#a37b3c] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#2b3644] dark:bg-[#0e141d] dark:text-gray-200"
+        >
+          上一页
+        </button>
+        <button
+          type="button"
+          disabled={page >= pages}
+          onClick={() => onChange(page + 1)}
+          className="rounded border border-[#d8dad0] bg-white px-2.5 py-1 text-[#3f4039] transition hover:border-[#a37b3c] disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#2b3644] dark:bg-[#0e141d] dark:text-gray-200"
+        >
+          下一页
+        </button>
+      </div>
+    </div>
+  )
+}
 
 const RESULT_TONES = { published: 'success', reviewing: 'info', draft: 'warning', failed: 'danger', skipped: 'neutral' }
 
@@ -209,6 +238,9 @@ function JobDetailDialog({ job, busy, onClose, onAct }) {
 // 每个任务一行，可按状态、平台、关键词筛选；回报全文在详情弹窗里看。
 export default function DistributionJobsPanel() {
   const [jobs, setJobs] = useState([])
+  const [listTotal, setListTotal] = useState(0)
+  const [executorOptions, setExecutorOptions] = useState([])
+  const [jobsPage, setJobsPage] = useState(1)
   const [state, setState] = useState({ loading: true, error: '', notice: '' })
   const [busyId, setBusyId] = useState('')
   const [filters, setFilters] = useState({ status: '', platform: '', shape: '', executor: '', query: '' })
@@ -217,36 +249,40 @@ export default function DistributionJobsPanel() {
   const load = useCallback(async () => {
     setState((current) => ({ ...current, loading: true, error: '' }))
     try {
-      const response = await fetch('/api/admin/distribution-jobs', { cache: 'no-store' })
+      const params = new URLSearchParams({
+        page: String(jobsPage),
+        pageSize: String(JOBS_PAGE_SIZE),
+      })
+      if (filters.status) params.set('status', filters.status)
+      if (filters.shape) params.set('shape', filters.shape)
+      if (filters.platform) params.set('platform', filters.platform)
+      if (filters.executor) params.set('executor', filters.executor)
+      const query = filters.query.trim()
+      if (query) params.set('q', query)
+      const response = await fetch(`/api/admin/distribution-jobs?${params}`, { cache: 'no-store' })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表未建：请在 Cloudflare 执行迁移 0139 / 0141。' : data.error || `HTTP ${response.status}`)
+      const total = Number(data.total) || 0
+      const maxPage = Math.max(1, Math.ceil(total / JOBS_PAGE_SIZE))
+      if (jobsPage > maxPage) {
+        setJobsPage(maxPage)
+        return
+      }
       setJobs(data.jobs || [])
+      setListTotal(total)
+      setExecutorOptions(Array.isArray(data.executors) ? data.executors : [])
       setState({ loading: false, error: '', notice: '' })
     } catch (error) {
       setState({ loading: false, error: error.message, notice: '' })
     }
-  }, [])
+  }, [filters, jobsPage])
 
   useEffect(() => { load() }, [load])
 
-  const platformOptions = useMemo(() => {
-    const used = new Set(jobs.flatMap((job) => job.platformIds))
-    return DISTRIBUTION_PLATFORMS.filter((platform) => used.has(platform.id))
-  }, [jobs])
-
-  const executorOptions = useMemo(() => [...new Set(jobs.flatMap(jobExecutors))].sort(), [jobs])
-
-  const visibleJobs = useMemo(() => {
-    const query = filters.query.trim().toLowerCase()
-    return jobs.filter((job) => {
-      if (filters.status && job.status !== filters.status) return false
-      if (filters.platform && !job.platformIds.includes(filters.platform)) return false
-      if (filters.shape && (job.contentShape || 'article') !== filters.shape) return false
-      if (filters.executor && !jobExecutors(job).includes(filters.executor)) return false
-      if (query && !`${job.title} ${job.url} ${job.bodyPreview || ''} ${(job.tags || []).join(' ')}`.toLowerCase().includes(query)) return false
-      return true
-    })
-  }, [jobs, filters])
+  const platformOptions = useMemo(
+    () => DISTRIBUTION_PLATFORMS,
+    [],
+  )
 
   const detailJob = jobs.find((job) => job.id === detailId) || null
   const closeDetail = useCallback(() => setDetailId(''), [])
@@ -282,7 +318,13 @@ export default function DistributionJobsPanel() {
   }
 
   function setFilter(key, value) {
+    setJobsPage(1)
     setFilters((current) => ({ ...current, [key]: value }))
+  }
+
+  function clearFilters() {
+    setJobsPage(1)
+    setFilters({ status: '', platform: '', shape: '', executor: '', query: '' })
   }
 
   const columns = [
@@ -423,24 +465,27 @@ export default function DistributionJobsPanel() {
                 onChange={(event) => setFilter('query', event.target.value)}
               />
               {filtered ? (
-                <button type="button" className="text-[12px] text-[#67695d] underline-offset-2 hover:underline dark:text-gray-400" onClick={() => setFilters({ status: '', platform: '', shape: '', executor: '', query: '' })}>
+                <button type="button" className="text-[12px] text-[#67695d] underline-offset-2 hover:underline dark:text-gray-400" onClick={clearFilters}>
                   清除筛选
                 </button>
               ) : null}
             </>
           )}
-          right={<span className="w-full text-[12px] tabular-nums text-[#82847a] sm:w-auto dark:text-gray-500">{filtered ? `${visibleJobs.length} / ${jobs.length}` : jobs.length} 个任务</span>}
+          right={<span className="w-full text-[12px] tabular-nums text-[#82847a] sm:w-auto dark:text-gray-500">共 {listTotal} 个任务</span>}
         />
         {state.error ? <p className="m-0 text-xs text-rose-600 dark:text-rose-300">{state.error}</p> : null}
         {state.notice ? <p className="m-0 text-xs text-emerald-700 dark:text-emerald-300">{state.notice}</p> : null}
         {!state.loading && !state.error ? (
           <DataTable
             columns={columns}
-            rows={visibleJobs}
+            rows={jobs}
             rowKey={(job) => job.id}
             tableClassName="w-full table-fixed max-sm:min-w-0 sm:min-w-[34rem]"
-            empty={<p className="m-0 py-6 text-center text-xs text-[#7b7d72] dark:text-gray-500">{jobs.length ? '没有符合筛选的任务。' : '还没有任务。'}</p>}
+            empty={<p className="m-0 py-6 text-center text-xs text-[#7b7d72] dark:text-gray-500">{listTotal ? '没有符合筛选的任务。' : '还没有任务。'}</p>}
           />
+        ) : null}
+        {!state.loading && !state.error ? (
+          <JobsPagination page={jobsPage} total={listTotal} pageSize={JOBS_PAGE_SIZE} onChange={setJobsPage} />
         ) : null}
       </div>
       {detailJob ? <JobDetailDialog job={detailJob} busy={busyId === detailJob.id} onClose={closeDetail} onAct={act} /> : null}

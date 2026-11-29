@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 
 function resolveNotificationContent(row, metaMap) {
   const type = row.type || 'comment_reply'
-  if (type === 'weekly_summary' || type === 'automation_monitor' || type === 'rss_update') {
+  if (type === 'weekly_summary' || type === 'automation_monitor' || type === 'rss_update' || type === 'paid_order') {
     return { title: '', href: '' }
   }
   return resolveContentKeyLite(row.article_key, metaMap)

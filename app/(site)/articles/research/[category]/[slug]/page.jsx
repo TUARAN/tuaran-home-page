@@ -330,15 +330,19 @@ export default async function ResearchDetailPage({ params }) {
               model: entry.model,
             }}
             className="mt-2 sm:mt-0 sm:ml-auto lg:flex-nowrap"
-            readerActions={!isAShareCompanyList ? <CopyMarkdownButton markdown={markdownDoc} /> : null}
+            readerActions={!isAShareCompanyList ? (
+              <>
+                <ArticleGuestDistributeButton
+                  title={entry.title}
+                  url={url}
+                  summary={entry.summary || entry.tldr || ''}
+                  tags={entry.tags || []}
+                />
+                <CopyMarkdownButton markdown={markdownDoc} />
+              </>
+            ) : null}
           >
             {!isAShareCompanyList ? <>
-              <ArticleGuestDistributeButton
-                title={entry.title}
-                url={url}
-                summary={entry.summary || entry.tldr || ''}
-                tags={entry.tags || []}
-              />
               <ArticleDistributeButton
                 category={entry.category}
                 slug={entry.slug}

@@ -4,6 +4,7 @@ import {
   cancelDistributionJob,
   createDistributionJob,
   distributionJobErrorResponse,
+  listDistributionJobExecutorLabels,
   listDistributionJobs,
   NO_STORE,
   reissueDistributionJobToken,
@@ -18,7 +19,21 @@ export async function GET(req) {
   const auth = await getOwnerOrReject(req)
   if (!auth.ok) return auth.response
   try {
-    return Response.json({ jobs: await listDistributionJobs(getD1()) }, { headers: NO_STORE })
+    const url = new URL(req.url)
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1)
+    const pageSize = Math.max(1, Math.min(100, Number(url.searchParams.get('pageSize')) || 20))
+    const db = getD1()
+    const listed = await listDistributionJobs(db, {
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+      status: url.searchParams.get('status') || '',
+      shape: url.searchParams.get('shape') || '',
+      platform: url.searchParams.get('platform') || '',
+      executor: url.searchParams.get('executor') || '',
+      query: url.searchParams.get('q') || url.searchParams.get('query') || '',
+    })
+    const executors = await listDistributionJobExecutorLabels(db)
+    return Response.json({ ...listed, page, pageSize, executors }, { headers: NO_STORE })
   } catch (error) {
     return distributionJobErrorResponse(error, 'List distribution jobs')
   }

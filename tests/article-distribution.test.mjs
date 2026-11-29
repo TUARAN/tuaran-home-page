@@ -26,6 +26,8 @@ test('分发智能体入口在 内容 → 分发与触达，页面不再依赖�
   assert.match(page, /观点来源/)
   assert.match(page, /distribution-short-sources/)
   const panel = await read('../app/(admin)/admin/article-distribution/DistributionJobsPanel.jsx')
+  assert.match(panel, /JobsPagination/)
+  assert.match(panel, /JOBS_PAGE_SIZE/)
   assert.match(panel, /CONTENT_SHAPE_FILTER_OPTIONS/)
   assert.match(panel, /bodyPreview/)
   assert.match(page, /min-w-0 max-w-full/)
@@ -56,6 +58,8 @@ test('后台任务台接口支持站长建任务，读取文章页接口只接�
     read('../app/api/admin/distribution-jobs/route.js'),
     read('../app/api/admin/article-distribution/article/route.js'),
   ])
+  assert.match(jobsRoute, /searchParams\.get\('page'\)/)
+  assert.match(jobsRoute, /searchParams\.get\('pageSize'\)/)
   assert.match(jobsRoute, /getOwnerOrReject/)
   assert.match(jobsRoute, /action === 'create'/)
   assert.match(jobsRoute, /createDistributionJob\(db, body/)

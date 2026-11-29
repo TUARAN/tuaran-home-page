@@ -100,7 +100,7 @@ test('智能体领取、逐平台回报、收尾后 token 失效', async () => {
   const reported = await reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'reviewing', articleUrl: 'https://juejin.cn/post/1', playbookDeviation: '按钮改名', ...claude }, 4_000)
   assert.deepEqual(reported, { ok: true, platformId: 'juejin', status: 'reviewing', ...claude })
 
-  const [listed] = await listDistributionJobs(db)
+  const { jobs: [listed] } = await listDistributionJobs(db)
   assert.equal(listed.contentShape, 'article')
   assert.equal(listed.bodyPreview, '')
   assert.equal(listed.results.length, 1)
@@ -115,7 +115,7 @@ test('智能体领取、逐平台回报、收尾后 token 失效', async () => {
   assert.deepEqual(await finishDistributionJob(db, id, token, 5_000), { ok: true, status: 'partial' })
   assert.equal(await claimDistributionJob(db, id, token, 6_000), null)
   assert.equal(await reportDistributionResult(db, id, token, { platformId: 'csdn', status: 'published' }, 6_000), null)
-  const [finished] = await listDistributionJobs(db)
+  const { jobs: [finished] } = await listDistributionJobs(db)
   assert.equal(finished.status, 'partial')
   assert.equal(finished.tokenExpiresAt, 0)
 })
@@ -145,7 +145,7 @@ test('短文任务领取 variants，不含 authorIntroHtml', async () => {
   assert.equal(claimed.authorIntroHtml, undefined)
   assert.equal(claimed.markdown, undefined)
 
-  const [listedShort] = await listDistributionJobs(db)
+  const { jobs: [listedShort] } = await listDistributionJobs(db)
   assert.equal(listedShort.contentShape, 'short')
   assert.ok(listedShort.bodyPreview.includes('短文同步'))
   assert.equal(listedShort.bodyLength, bodyText.length)
@@ -216,6 +216,22 @@ test('执行者标签：逐平台去重，缺逐平台记录时退回任务级�
   }), ['Codex · gpt-5.5', 'Claude Code · claude-opus-5-5'])
   assert.deepEqual(jobExecutors({ results: [{ agent: '', model: '' }], agentClient: 'Cursor', agentModel: 'unknown' }), ['Cursor · unknown'])
   assert.deepEqual(jobExecutors({ results: [] }), [])
+})
+
+test('任务列表分页、总数与标题筛选', async () => {
+  const db = await createD1()
+  for (let i = 0; i < 5; i += 1) {
+    await createDistributionJob(db, { ...ARTICLE, title: `分页任务 ${i}`, platformIds: ['csdn'] }, { now: 10_000 - i * 100 })
+  }
+  const page1 = await listDistributionJobs(db, { limit: 2, offset: 0 })
+  assert.equal(page1.total, 5)
+  assert.equal(page1.jobs.length, 2)
+  assert.equal(page1.jobs[0].title, '分页任务 0')
+  const page2 = await listDistributionJobs(db, { limit: 2, offset: 2 })
+  assert.equal(page2.jobs[0].title, '分页任务 2')
+  const filtered = await listDistributionJobs(db, { query: '分页任务 4' })
+  assert.equal(filtered.total, 1)
+  assert.equal(filtered.jobs[0].title, '分页任务 4')
 })
 
 test('harness 要求回报 agent 与 model（#711）', async () => {

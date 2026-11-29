@@ -1,9 +1,11 @@
 'use client'
 
 import Link from 'next/link'
+import { IconSparkles } from '@tabler/icons-react'
 
 import HomeFeaturedReadingClient from './HomeFeaturedReadingClient'
 import HomeSectionCouplet from './HomeSectionCouplet'
+import { HomeSectionIconGlyph, HomeSectionIconLink } from './HomeSectionIconAction'
 import { T } from './LocaleProvider'
 
 function FeedThumbnail({ src }) {
@@ -48,9 +50,9 @@ export function HomeInspirations({ items, instance = 'desktop' }) {
           <h2 className="home-section-title"><T zh="灵感" en="Inspiration" /></h2>
         </div>
         <HomeSectionCouplet section="inspirations" />
-        <Link href="/feed" className="home-section-more no-underline">
-          <T zh="查看全部" en="View all" /> <span aria-hidden="true">→</span>
-        </Link>
+        <HomeSectionIconLink href="/feed" aria-label="查看全部灵感" title="查看全部">
+          <HomeSectionIconGlyph icon={IconSparkles} />
+        </HomeSectionIconLink>
       </div>
       <div className="home-inspiration-list">
         {items.slice(0, instance === 'mobile' ? 2 : 8).map((inspiration) => (

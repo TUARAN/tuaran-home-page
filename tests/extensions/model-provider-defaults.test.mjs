@@ -93,7 +93,7 @@ test('a saved key turns the provider on, while a stop keeps the key but drops it
 test('background model selection agrees with the panel for saved keys and opt-outs', async () => {
   const source = await backgroundPromise
   const start = source.indexOf('function resolveReplyProviders(settings) {')
-  const end = source.indexOf('async function readAiSettings()', start)
+  const end = source.indexOf('async function readAiSettings(', start)
   assert.ok(start >= 0 && end > start)
   const context = { REPLY_PROVIDER_ORDER: PROVIDER_ORDER, DEFAULT_REPLY_PROVIDERS: [] }
   vm.createContext(context)

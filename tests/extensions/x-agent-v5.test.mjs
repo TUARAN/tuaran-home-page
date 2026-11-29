@@ -25,6 +25,10 @@ class MiniNode {
   }
 
   setAttribute(name, value) { this.attrs[name] = String(value) }
+  removeAttribute(name) {
+    delete this.attrs[name]
+    if (name.startsWith('data-')) delete this.dataset[name.slice(5).replace(/-([a-z])/gu, (_, letter) => letter.toUpperCase())]
+  }
   append(...nodes) {
     for (const node of nodes) {
       node.parentNode = this
@@ -301,13 +305,13 @@ test('v5 home is wired without publishing or changing the writing provider order
   const catalog = await readFile(new URL('../../lib/content/resourceCatalog.js', import.meta.url), 'utf8')
   const siteVersion = await readFile(new URL('../../lib/community/xExtensionVersion.js', import.meta.url), 'utf8')
   const scripts = manifest.content_scripts[3].js
-  assert.equal(manifest.version, '5.9.38')
+  assert.equal(manifest.version, '5.9.45')
   assert.equal(manifest.name, 'X 大互动智能体')
   assert.ok(scripts.indexOf('agentPlanner.js') < scripts.indexOf('agentChat.js'))
   assert.ok(scripts.indexOf('agentChat.js') < scripts.indexOf('content.js'))
   assert.ok(scripts.indexOf('experiments.js') > scripts.indexOf('content.js'))
   assert.ok(manifest.content_scripts[3].css.includes('agentChat.css'))
-  assert.match(readme, /当前本地源码为 v5\.9\.28/)
+  assert.match(readme, /当前本地源码为 v5\.9\.45/)
   assert.match(readme, /v5\.8\.1（2026-11-24，本地测试）/)
   assert.match(chat, /大互动智能体/)
   assert.match(chat, /xrc-agent-typing/)

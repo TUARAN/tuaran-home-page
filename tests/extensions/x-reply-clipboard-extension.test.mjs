@@ -16,7 +16,23 @@ const autoLike = require('../../tools/x-reply-clipboard-extension/autoLike.js')
 const receipt = require('../../tools/x-reply-clipboard-extension/receipt.js')
 const devUpdate = require('../../tools/x-reply-clipboard-extension/devUpdate.js')
 const extensionDir = new URL('../../tools/x-reply-clipboard-extension/', import.meta.url)
-const USER_STATE_HELPERS = `
+const contentSourceForHelpers = await readFile(new URL('content.js', extensionDir), 'utf8')
+function contentSnippet(pattern, name) {
+  const found = contentSourceForHelpers.match(pattern)?.[0]
+  if (!found) throw new Error(`content.js snippet not found: ${name}`)
+  return found
+}
+// Flow/today task lists are filtered per account market (zh vs en). The
+// extracted helpers below are the real filters; the fixtures model a zh
+// (non-English-market) account unless a test sets __xrcEnglishMarket.
+const ACCOUNT_TASK_HELPERS = `
+  function isEnglishMarketAccount() { return globalThis.__xrcEnglishMarket === true; }
+  ${contentSnippet(/  const ZH_ONLY_POSTER_TASKS = Object\.freeze\(\[[^\]]*\]\);/, 'ZH_ONLY_POSTER_TASKS')}
+  ${contentSnippet(/  function posterTasksForAccount\(entries\) \{[\s\S]*?\n  \}/, 'posterTasksForAccount')}
+  ${contentSnippet(/  function flowTasksForAccount\(\) \{[\s\S]*?\n  \}/, 'flowTasksForAccount')}
+  ${contentSnippet(/  function todayTasksForAccount\(\) \{[\s\S]*?\n  \}/, 'todayTasksForAccount')}
+`
+const USER_STATE_HELPERS = `${ACCOUNT_TASK_HELPERS}
   const USER_STATE_LABELS = Object.freeze({
     running: "运行中", waiting: "等待中", needs: "需处理", stopped: "已停止",
     starting: "启动中", stopping: "停止中"
@@ -2612,7 +2628,8 @@ test('header scrolls labeled version, account and clickable egress IP', async ()
   const backgroundSource = await readFile(new URL('background.js', extensionDir), 'utf8')
   assert.match(source, /data-xrc-egress-ip/)
   assert.match(source, /xrc-header-meta[\s\S]*?xrc-version-line[\s\S]*?data-xrc-account[\s\S]*?data-xrc-egress-ip/)
-  assert.match(source, /<div class="xrc-brand-copy">\s*<div class="xrc-title">X 大互动智能体<\/div>\s*<\/div>/)
+  // The brand block holds only the title plus the (hidden by default) market badge added with the EN market pool.
+  assert.match(source, /<div class="xrc-brand-copy">\s*<div class="xrc-title">X 大互动智能体<\/div>\s*<div class="xrc-market-badge" data-xrc-market-badge hidden><\/div>\s*<\/div>/)
   assert.match(css, /\.xrc-header-ticker\s*\{[\s\S]*?animation: xrc-header-ticker-scroll/)
   assert.match(css, /\.xrc-title\s*\{[\s\S]*?font-size: 12px/)
   assert.match(source, /版本：v/)
@@ -5837,20 +5854,22 @@ test('daily KOL roster uses qualified home authors, stays fixed today, and falls
 test('timeline discovery stores qualified authors from the current X home page', async () => {
   const source = await readFile(new URL('content.js', extensionDir), 'utf8')
   const definition = source.match(/  async function collectDailyKolFromHome\(tweets, now = Date\.now\(\)\) \{[\s\S]*?\n  \}/)?.[0]
-  assert.ok(definition)
+  const marketDefinition = source.match(/  function kolLeaderboardMarket\(handle = [\s\S]*?\n  \}/)?.[0]
+  assert.ok(definition && marketDefinition)
   const kol = require('../../tools/x-reply-clipboard-extension/kolRoster.js')
   const now = Date.parse('2026-11-05T12:00:00+08:00')
   const stored = {}
   const context = vm.createContext({
     state: { assistantMode: 'timeline' }, window: { location: { pathname: '/home' } },
     kolRoster: kol, lastKolDiscoveryAt: 0, currentAccountHandle: () => 'myaccount',
+    taskSnapshotAccount: '', lastKnownAccountHandle: '',
     XrcPrunePosts: { readPostMetrics: () => ({ likes: 350, reposts: 12, repost: false }) },
     chrome: { storage: { local: {
       async get(key) { return { [key]: stored[key] } },
       async set(value) { Object.assign(stored, value) },
     } } },
   })
-  vm.runInContext(`${definition}\nglobalThis.collect = collectDailyKolFromHome`, context)
+  vm.runInContext(`${marketDefinition}\n${definition}\nglobalThis.collect = collectDailyKolFromHome`, context)
   await context.collect([{ authorHandle: 'activewriter', tweetText: '今天的中文原创内容', timestamp: now,
     article: { innerText: '今天的中文原创内容' } }], now)
   assert.equal(stored[kol.KOL_DISCOVERY_KEY].byAccount.myaccount.candidates.activewriter.handle, 'activewriter')
@@ -7710,6 +7729,8 @@ test('follow-back and target-follow require Chinese in the name or bio', async (
   ]
   const context = vm.createContext({
     state, isFollowingPage: () => false, isFollowersPage: () => true, targetFollowHandleFromPath: () => '', listReady: () => true,
+    // The followers list has rows, so the empty-followers guard must not stop the run.
+    followersPageEmpty: () => false,
     loadSharedFollowRate: async () => {}, reset: (mode) => { state.running = true; state.mode = mode },
     emit: () => {}, waitForSharedCooldown: async () => true, rateLimitVisible: () => false, automationWarningVisible: () => false,
     visibleRows: () => candidates, actFollowBack: async (item) => { picked.push(item.handle); state.stopping = true; return true },
@@ -12497,39 +12518,45 @@ test('target-follow seeds expand to accounts followed in this run and skip self,
 })
 
 test('each target-follow task can switch to a new batch without following the seed accounts first', () => {
-  const seeds = ['crazypig9y', 'jianlvup', 'jianlvya', 'kyotom08', 'Chill_Alpha']
-  const seen = mutual.rememberPoolHandles({ handles: seeds.map((handle) => ({ handle, seenAt: 0, usedAt: 1 })), lastBatch: seeds, batch: seeds },
-    ['fresh_a', 'fresh_b', 'fresh_c', 'fresh_d', 'fresh_e'], 10)
-  const board = ['fresh_a', 'fresh_b', 'fresh_c', 'fresh_d', 'fresh_e', 'fresh_f', 'fresh_g', 'fresh_h', 'fresh_i', 'fresh_j']
-  const next = mutual.selectTargetBatch({ ...seen, lastBatch: seeds }, { size: 5, sources: board })
-  assert.equal(next.changed, true)
-  assert.deepEqual(next.handles, ['fresh_a', 'fresh_b', 'fresh_c', 'fresh_d', 'fresh_e'])
-  assert.ok(next.handles.every((handle) => !seeds.includes(handle)))
-  const first = mutual.selectTargetBatch({ handles: [], lastBatch: [], batch: [] }, { size: 5, sources: board })
-  assert.equal(first.handles.length, 5)
-  assert.ok(first.handles.every((handle) => !seeds.includes(handle)))
-  assert.deepEqual(mutual.selectTargetBatch({ handles: [], lastBatch: [], batch: [] }, { size: 5 }).handles, [])
-  assert.deepEqual(mutual.normalizeTargetFollowHandles(''), [])
-  assert.deepEqual(background.normalizeTargetFollowHandles(''), [])
-  const locked = mutual.planTargetTaskBatch({ handles: [], lastBatch: [], batch: [] }, { locked: true, batch: first.handles })
-  assert.equal(locked.changed, false)
-  assert.deepEqual(locked.handles, first.handles)
-  const continued = mutual.planTargetTaskBatch(seen, { locked: true, batch: ['fresh_a', 'fresh_b', 'fresh_c', 'fresh_d', 'fresh_e'] })
-  assert.equal(continued.changed, false)
-  assert.deepEqual(continued.handles, ['fresh_a', 'fresh_b', 'fresh_c', 'fresh_d', 'fresh_e'])
-  const nextTask = mutual.planTargetTaskBatch({ ...seen, lastBatch: seeds }, { locked: false }, 5, board)
-  assert.deepEqual(nextTask.handles, ['fresh_a', 'fresh_b', 'fresh_c', 'fresh_d', 'fresh_e'])
-  const retiredLock = mutual.planTargetTaskBatch({}, { locked: true, batch: seeds }, 5, board)
-  assert.deepEqual(retiredLock.handles, board.slice(0, 5))
-  assert.deepEqual(require('../../tools/x-reply-clipboard-extension/leaderboard.js').withoutRetired(seeds), [])
-  const leaderboard = require('../../tools/x-reply-clipboard-extension/leaderboard.js')
-  assert.deepEqual(leaderboard.parseLeaderboardHandles('快来寒季吧@AvelyraX7点击查看详情 https://x.com/home @disonyyds'), ['AvelyraX7', 'disonyyds'])
-  const wrap = leaderboard.selectBatch(['one', 'two', 'three', 'four', 'five', 'six', 'seven'], ['one', 'two', 'three', 'four', 'five'], 5)
-  assert.deepEqual(wrap.handles, ['six', 'seven', 'one', 'two', 'three'])
-  assert.equal(wrap.reused, true)
-  const recycle = leaderboard.selectBatch(['one', 'two', 'three', 'four', 'five'], ['one', 'two', 'three', 'four', 'five'], 5)
-  assert.deepEqual(recycle.handles, ['one', 'two', 'three', 'four', 'five'])
-  assert.equal(recycle.reused, true)
+  // planTargetTaskBatch filters sources by the viewed account's market; no visible account means the zh market.
+  globalThis.document = { querySelector: () => null }
+  try {
+    const seeds = ['crazypig9y', 'jianlvup', 'jianlvya', 'kyotom08', 'Chill_Alpha']
+    const seen = mutual.rememberPoolHandles({ handles: seeds.map((handle) => ({ handle, seenAt: 0, usedAt: 1 })), lastBatch: seeds, batch: seeds },
+      ['fresh_a', 'fresh_b', 'fresh_c', 'fresh_d', 'fresh_e'], 10)
+    const board = ['fresh_a', 'fresh_b', 'fresh_c', 'fresh_d', 'fresh_e', 'fresh_f', 'fresh_g', 'fresh_h', 'fresh_i', 'fresh_j']
+    const next = mutual.selectTargetBatch({ ...seen, lastBatch: seeds }, { size: 5, sources: board })
+    assert.equal(next.changed, true)
+    assert.deepEqual(next.handles, ['fresh_a', 'fresh_b', 'fresh_c', 'fresh_d', 'fresh_e'])
+    assert.ok(next.handles.every((handle) => !seeds.includes(handle)))
+    const first = mutual.selectTargetBatch({ handles: [], lastBatch: [], batch: [] }, { size: 5, sources: board })
+    assert.equal(first.handles.length, 5)
+    assert.ok(first.handles.every((handle) => !seeds.includes(handle)))
+    assert.deepEqual(mutual.selectTargetBatch({ handles: [], lastBatch: [], batch: [] }, { size: 5 }).handles, [])
+    assert.deepEqual(mutual.normalizeTargetFollowHandles(''), [])
+    assert.deepEqual(background.normalizeTargetFollowHandles(''), [])
+    const locked = mutual.planTargetTaskBatch({ handles: [], lastBatch: [], batch: [] }, { locked: true, batch: first.handles })
+    assert.equal(locked.changed, false)
+    assert.deepEqual(locked.handles, first.handles)
+    const continued = mutual.planTargetTaskBatch(seen, { locked: true, batch: ['fresh_a', 'fresh_b', 'fresh_c', 'fresh_d', 'fresh_e'] })
+    assert.equal(continued.changed, false)
+    assert.deepEqual(continued.handles, ['fresh_a', 'fresh_b', 'fresh_c', 'fresh_d', 'fresh_e'])
+    const nextTask = mutual.planTargetTaskBatch({ ...seen, lastBatch: seeds }, { locked: false }, 5, board)
+    assert.deepEqual(nextTask.handles, ['fresh_a', 'fresh_b', 'fresh_c', 'fresh_d', 'fresh_e'])
+    const retiredLock = mutual.planTargetTaskBatch({}, { locked: true, batch: seeds }, 5, board)
+    assert.deepEqual(retiredLock.handles, board.slice(0, 5))
+    assert.deepEqual(require('../../tools/x-reply-clipboard-extension/leaderboard.js').withoutRetired(seeds), [])
+    const leaderboard = require('../../tools/x-reply-clipboard-extension/leaderboard.js')
+    assert.deepEqual(leaderboard.parseLeaderboardHandles('快来寒季吧@AvelyraX7点击查看详情 https://x.com/home @disonyyds'), ['AvelyraX7', 'disonyyds'])
+    const wrap = leaderboard.selectBatch(['one', 'two', 'three', 'four', 'five', 'six', 'seven'], ['one', 'two', 'three', 'four', 'five'], 5)
+    assert.deepEqual(wrap.handles, ['six', 'seven', 'one', 'two', 'three'])
+    assert.equal(wrap.reused, true)
+    const recycle = leaderboard.selectBatch(['one', 'two', 'three', 'four', 'five'], ['one', 'two', 'three', 'four', 'five'], 5)
+    assert.deepEqual(recycle.handles, ['one', 'two', 'three', 'four', 'five'])
+    assert.equal(recycle.reused, true)
+  } finally {
+    delete globalThis.document
+  }
 })
 
 test('target-follow falls back to discovery or built-in pool when the leaderboard is empty', async () => {

@@ -23,7 +23,10 @@ test('stripDuplicateTitleHeading removes matching leading H1/H2', () => {
 })
 
 test('author intro markdown is one blockquote with three consecutive quote lines', () => {
-  assert.match(AUTHOR_INTRO_MARKDOWN, /> 涂阿燃 ·[\s\S]*\n> 持续出版[\s\S]*\n> 更多请关注/)
+  assert.match(
+    AUTHOR_INTRO_MARKDOWN,
+    /> ✨ 涂阿燃 ·[\s\S]*\n> 📚 持续出版[\s\S]*\n> 🔗 更多请关注/,
+  )
   assert.doesNotMatch(AUTHOR_INTRO_MARKDOWN, />\n\n>/)
 })
 
@@ -35,7 +38,7 @@ test('unifyIntroBlockquoteLines removes blank lines between consecutive quote li
 
 test('prepareDistributionMarkdown prepends author intro when missing', () => {
   const out = prepareDistributionMarkdown('## 正文\n\n段落。', { title: '标题' })
-  assert.match(out, /^> 涂阿燃 ·[\s\S]*## 正文/)
+  assert.match(out, /^> ✨ 涂阿燃 ·[\s\S]*## 正文/)
 })
 
 test('prepareDistributionMarkdown replaces a split author intro with one standard block', () => {
@@ -95,7 +98,7 @@ test('prepareDistributionMarkdown is used when normalizing jobs', () => {
     markdown: '# 标题 A\n\n正文',
     platformIds: ['juejin'],
   })
-  assert.match(input.markdown, /^> 涂阿燃 ·[\s\S]*\n正文$/)
+  assert.match(input.markdown, /^> ✨ 涂阿燃 ·[\s\S]*\n正文$/)
 })
 
 test('normalizeDistributionJobInput relocates boundary notes like site rendering', () => {
@@ -115,7 +118,7 @@ test('offline task prompt drops duplicate title in markdown fence', () => {
     url: `${SITE_ORIGIN}/articles/x`,
     markdown: '# 标题 B\n\n段落',
   })
-  assert.match(prompt, /```markdown\n> 涂阿燃 ·[\s\S]*\n段落\n```/)
+  assert.match(prompt, /```markdown\n> ✨ 涂阿燃 ·[\s\S]*\n段落\n```/)
   assert.doesNotMatch(prompt, /```markdown\n# 标题 B/)
 })
 

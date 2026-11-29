@@ -7,6 +7,7 @@ import {
   AUTHOR_INTRO_MARKDOWN,
   AUTHOR_LIBRARY_URL,
   AUTHOR_LINE_1,
+  AUTHOR_LINE_2_EMOJI,
   AUTHOR_LINE_2_TAIL,
   AUTHOR_SITE_URL,
 } from '../../../lib/site/authorIntroMarkdown.js'
@@ -22,6 +23,7 @@ export {
   AUTHOR_INTRO_MARKDOWN,
   AUTHOR_LIBRARY_URL,
   AUTHOR_LINE_1,
+  AUTHOR_LINE_2_EMOJI,
   AUTHOR_LINE_2_TAIL,
   AUTHOR_SITE_URL,
 } from '../../../lib/site/authorIntroMarkdown.js'
@@ -62,6 +64,7 @@ export function AuthorByline() {
           </Link>
         </p>
         <p className="research-author-muted m-0 text-[11px] leading-5">
+          <span aria-hidden="true">{AUTHOR_LINE_2_EMOJI} </span>
           持续出版多部
           <AuthorOutboundLink href={AUTHOR_LIBRARY_URL}>技术作品</AuthorOutboundLink>
           {AUTHOR_LINE_2_TAIL}

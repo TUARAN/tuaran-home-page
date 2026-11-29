@@ -4,7 +4,7 @@ description: >
   阿燃分发智能体（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
   Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/观点帖同步到自己的内容平台账号。
 metadata:
-  version: "1.6.0"
+  version: "1.7.0"
 ---
 
 # 2aran-distributor
@@ -13,7 +13,7 @@ metadata:
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.6.0`；两者不一致时先停下，从站内重新下载 SKILL.md 或请站长更新 skill。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.7.0`；两者不一致时先停下，从站内重新下载 SKILL.md 或请站长更新 skill。
 - 任务列出的平台在下方没有手册时，先问任务创建者：跳过，还是边探索边发布。探索发布时同样遵守全部安全规则，并在回报里给出这个平台的手册草稿（入口、登录判断、步骤、核对、成功标志）。
 - 按任务里的平台顺序逐个处理：一个平台发布并核对完，再开始下一个。
 
@@ -59,6 +59,8 @@ metadata:
 - 正文开头只能有一块三行作者介绍。富文本平台先粘 `authorIntroHtml` 再粘正文后，若文首出现两块以上引用或与标题相同的标题行，删掉多余的再发布。
 - 发布后按手册的「核对」和「成功标志」确认结果，不以点过按钮为准。
 - 任务台回报前必须完成该平台手册「核对」；未完成不得 POST `action:result` 为 `published` / `reviewing`。
+- 正文里还残留 `[[IMG1]]` 这类图片占位、外链图没转存到平台图床、发布设置仍提示「图片上传未完成」时，不得报 `published` / `reviewing`，先补完图片。
+- 一个平台核对通过、回报成功后再开下一个平台；不并行赶进度，不因为耗时、弹窗或多标签页跳过手册步骤。
 - `articleUrl` 填读者可见的成稿链接（各平台手册「成功标志」）；勿填编辑器、compose、write、publish 发布页或仅草稿箱入口。标题与任务不完全一致时（平台截断标题），按手册用前缀或任务 title 子串在列表里匹配。
 - 掘金：`.../editor/drafts/<sid>` ≠ 成稿 `article_id`；须 `creator/home` 或 `query_list` 取 `/post/<id>`。
 - CSDN：`editor.csdn.net` 仅是编辑页；成稿链在成功页或 `blog.csdn.net` 文章页。
@@ -386,10 +388,14 @@ if (el) {
 - 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。长文 JSON：title、url、summary、tags、platformIds、`contentShape: article`、markdown、`authorIntroHtml`、`xhsTiptapPaste`（含 xiaohongshu 时）、harnessVersion、results。观点帖 JSON：`contentShape: short`、body、variants、media、platformModes、appendSourceLink，无 markdown/authorIntroHtml。长文：Markdown 平台用 markdown；富文本先 authorIntroHtml 再正文 HTML；小红书长文只用 `xhsTiptapPaste`。观点帖：按各平台 short 手册用 `variants` 填对应产品编辑器（沸点/推文/想法等）。
 - harnessVersion 与本 skill 版本不一致时先停下，请站长更新 skill。
 - 每条回报必填 `agent`（智能体客户端名，如 `Codex`、`Claude Code`、`Claude Desktop`、`Cursor`）和 `model`（当前会话实际使用的模型 ID，如 `gpt-5.5`、`claude-opus-5-5`；系统提示里写明的模型 ID 优先）。照实填写，无法确认时填 `unknown`，不得编造；同一任务中途换了模型，就按各平台实际执行时的模型填。缺这两个字段接口返回 400 `AGENT_REQUIRED` / `MODEL_REQUIRED`。
-- results 里已有「published / reviewing / draft」结果的平台不要重复发布，先问站长。
+- results 里已有 `published` / `reviewing` 的平台直接跳过，不重复发布；只有 `draft` / `failed` 的平台从已有草稿接着发，发成后重新回报。
+- 目标是每个平台都发成（`published` 或 `reviewing`），全程不等站长审批：遇到弹窗、敏感词误判、按钮不出现、图片上传失败，先按手册排查，换手册里的备用做法，在同一会话里重试；`draft` 不算成功。
+- 当前模型是快速档（名字带 fast、mini、flash、haiku、lite 等）时，开工前在对话里提醒一句「建议换非快速档模型」，然后照常执行，不等回复。
 - 每个平台处理完立刻回报，不要等全部结束。用 heredoc 把 JSON 从标准输入传给 curl，避免引号转义：`curl -sS -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" --data-binary @- <任务地址>`，请求体 `{"action":"result","platformId":"juejin","status":"published","articleUrl":"…","notes":"…","playbookDeviation":"…","agent":"Claude Code","model":"claude-opus-5-5"}`。`articleUrl` 填手册「成功标志」里的公开成稿址；各平台编辑器/compose/drafts 链仅在 `status: draft` 且手册核对确认未成稿时使用。
 - status 取值：`published`（已发布）、`reviewing`（审核中）、`draft`（草稿）、`failed`（失败）、`skipped`（跳过）。notes 写「问题与处理」，playbookDeviation 写「手册偏差」，没有就写「无」。
-- 全部平台回报后收尾：POST `{"action":"finish"}`。收尾后 token 失效，台账按结果标成完成、部分完成或失败。
+- 报 `published` / `reviewing` 必须带读者可见的成稿链；编辑器、草稿、写作入口、创作者后台首页会被接口拒绝（400 `ARTICLE_URL_REQUIRED` / `NON_FINAL_ARTICLE_URL:<原因>`），拿到真正的成稿链再报。
+- 收尾：POST `{"action":"finish"}`。每个平台都要先回报，否则返回 400 `PLATFORMS_NOT_REPORTED:<平台>`；未成功的平台至少回报两次（首次 + 一次完整重试），否则返回 400 `RETRY_REQUIRED:<平台>`，这时回去重试对应平台，不要问站长。收尾后 token 失效，台账按结果标成完成、部分完成或失败（只有全部 `published` / `reviewing` 才算完成）。
+- 收尾响应带 `advice` 时，在对话回报末尾原样转述，方便站长下次换模型或拆任务。
 - 接口返回 401 `INVALID_TOKEN` 时 token 已过期或任务已取消：停下，请站长在后台 /admin/article-distribution 重新复制领取指令。
 - token 只放在命令行参数里，不写进文件、提交或回报内容。
 

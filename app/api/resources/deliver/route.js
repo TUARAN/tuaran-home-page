@@ -12,7 +12,7 @@ import { communitySecretLocalJson, injectZipStoredFile } from '../../../../lib/c
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
-import { isManagedExtensionResource, privateExtensionReleaseForKey } from '../../../../lib/content/managedExtensions.mjs'
+import { BROWSER_EXTENSION_ARCHIVED, isManagedExtensionResource, privateExtensionReleaseForKey } from '../../../../lib/content/managedExtensions.mjs'
 
 function jsonError(error, status, setCookie = null, details = {}) {
   return Response.json({ error, ...details }, { status, headers: setCookie ? { 'Set-Cookie': setCookie } : undefined })
@@ -45,6 +45,9 @@ async function deliver(req, options = {}) {
     const delivery = getResourceDelivery(resourceKey, fileKey || wallpaperId)
     if (!delivery) return jsonError('DELIVERY_NOT_FOUND', 404)
     const locked = isManagedExtensionResource(resourceKey)
+    if (locked && fileKey === 'extension-zip') {
+      return jsonError(BROWSER_EXTENSION_ARCHIVED.error, 410, null, { message: BROWSER_EXTENSION_ARCHIVED.message })
+    }
     if (locked && !invite) return jsonError('PASSWORD_REQUIRED', 403)
 
     const db = getD1()

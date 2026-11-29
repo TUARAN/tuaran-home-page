@@ -16,7 +16,14 @@ test('阿燃分发智能体公开页与文章访客按钮', async () => {
   assert.match(landing, /openGraph/)
   assert.match(landing, /application\/ld\+json/)
   assert.match(guestButton, /buildGuestDistributionTaskPrompt/)
+  assert.match(guestButton, /role="dialog"/)
+  assert.match(guestButton, /复制任务指令/)
+  assert.match(guestButton, /setOpen\(true\)/)
+  assert.doesNotMatch(guestButton, /onClick={handleClick}/)
   assert.match(published, /ArticleGuestDistributeButton/)
+  assert.match(published, /readerActions=\{\(/)
+  const ownerToolsBlock = published.match(/readerActions=\{[\s\S]*?\}\s*>\s*([\s\S]*?)<\/ArticleHeaderActions>/)?.[1] || ''
+  assert.doesNotMatch(ownerToolsBlock, /ArticleGuestDistributeButton/)
 })
 
 test('公开 SKILL 下载 API 从 harness 构建正文', async () => {

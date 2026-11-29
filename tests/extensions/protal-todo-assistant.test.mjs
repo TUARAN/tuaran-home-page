@@ -37,8 +37,10 @@ test('site registries expose the assistant as a downloadable tool resource', asy
   ])
 
   for (const source of [tools, content, pages, nav]) assert.match(source, /\/resources\/protal-todo-assistant/)
-  assert.match(tools, /downloadType: 'extension'/)
+  const protalEntry = tools.match(/id: 'protal-todo-assistant'[\s\S]*?\n  \},/)?.[0] || ''
+  assert.doesNotMatch(protalEntry, /downloadType/)
   assert.match(tools, /sourcePath: 'tools\/oa-batch-submit-extension'/)
+  assert.match(tools, /id: 'aran-distributor'[\s\S]*?downloadType: 'desktop'/)
 });
 
 test('automation keeps the supplied stable selectors and stop controls', async () => {

@@ -60,14 +60,19 @@ const FILTER_GROUPS = [
   ] },
 ]
 
-function ArtTile({ skill, index, compact = false }) {
+function ArtTile({ skill, index, compact = false, card = false }) {
   const art = ART[index % ART.length]
   const Icon = art.Icon
+  const className = [
+    styles.artTile,
+    compact ? styles.artTileCompact : '',
+    card ? styles.artTileCard : '',
+  ].filter(Boolean).join(' ')
   return (
-    <div className={`${styles.artTile} ${compact ? styles.artTileCompact : ''}`} style={{ '--art-bg': art.bg, '--art-ink': art.ink }} aria-hidden="true">
-      <span className={styles.artDot} />
+    <div className={className} style={{ '--art-bg': art.bg, '--art-ink': art.ink }} aria-hidden="true">
+      {!card ? <span className={styles.artDot} /> : null}
       <Icon stroke={1.45} />
-      <span className={styles.artLine} />
+      {!card ? <span className={styles.artLine} /> : null}
       <small>{skill.outputCount}</small>
     </div>
   )
@@ -77,7 +82,7 @@ function SkillCard({ skill, index }) {
   return (
     <article className={styles.skillCard}>
       <Link href={`/skill-center/${skill.id}`} className={styles.cardArtLink} aria-label={`查看 ${skill.title}`}>
-        <ArtTile skill={skill} index={index} />
+        <ArtTile skill={skill} index={index} card />
       </Link>
       <div className={styles.cardBody}>
         <div className={styles.cardMeta}><span>{skill.category}</span><b>{skill.installable ? '可安装' : '说明'}</b></div>

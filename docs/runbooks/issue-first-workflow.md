@@ -2,7 +2,7 @@
 
 助手执行前先读 [AGENTS.md](../../AGENTS.md) 的「Issue 优先」一节。那一节是硬规则，本文件是步骤。
 
-适用：站长在聊天或助手侧提出的需求。定时巡检继续走 [站点自迭代 Autopilot](site-autopilot.md)：扫描、待修 Issue、Draft PR，merge 仍由站长完成。巡检单不要改走本流程。
+适用：站长在聊天或助手侧提出的需求。定时巡检继续走 [站点自迭代 Autopilot](site-autopilot.md)：扫描、待修 Issue、Draft PR，站长说「合」后由助手或站长 merge commit 合入。巡检单不要改走本流程。
 
 非琐碎改动先有 Issue，这条顺序参考 OpenClaw 对代理改动的要求。本站没有多维护者路由：分诊标签决定能不能开工，合并只等站长说「合」。
 
@@ -14,7 +14,7 @@
 4. 打分诊标签。类型至少一个，优先级恰好一个。规则见「分诊标签」。
 5. `priority:now` 且没有任何 `needs:*`：开 PR。正文按「关闭关键词」列出每条 `Closes #N` 或 `Related: #N`，并套用 `.github/pull_request_template.md`。
 6. 带 `needs:design`、`needs:decision` 或 `needs:assets`：停在 Issue。把缺什么写进评论。不直接开 PR。`priority:now` 不能压过 `needs:*`；now 只表示阻塞一解除就开工。
-7. 站长说「合」之后用 **Create a merge commit** 合 PR；在那之前助手不 merge。需要站长看过官方预览再说「合」的页面改动，先看对应 Cloudflare Pages 项目的官方预览；纯文档、进度说明、中间变基和同分支连推以 `[CF-Pages-Skip]` 跳过预览。内容稿可以 `review_ready: false` 入库，不自动发布。细节见「预览、内容与合并」。
+7. 站长说「合」之后用 **Create a merge commit** 合 PR（助手可用 `gh pr merge --merge`）。未说「合」之前不 merge。需要站长看过官方预览再说「合」的页面改动，先看对应 Cloudflare Pages 项目的官方预览；纯文档、进度说明、中间变基和同分支连推以 `[CF-Pages-Skip]` 跳过预览。内容稿可以 `review_ready: false` 入库，不自动发布。细节见「预览、内容与合并」。
 
 本地 Codex 与聊天助手同时在场时，落地路径见「本地 Codex 与助手协同」。
 
@@ -53,7 +53,7 @@
 | Issues 助手 | 去重、分诊、补标签 |
 | 开发助手 | 开 PR；站长说「合」之后 **Create a merge commit** 合并 |
 
-开 PR 与合 PR 由开发助手做（合并方式为 merge commit，除非站长当次要求 squash）。开发助手在站长说「合」之前不 merge。
+开 PR 与合 PR 由开发助手做（合并方式为 merge commit，除非站长当次要求 squash）。站长说「合」时开发助手负责 merge commit 合入；未说「合」之前不 merge。
 
 ## 关闭关键词
 

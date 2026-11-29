@@ -7,10 +7,10 @@
 ## 基本模型
 
 - 只有一条长期分支：`main`。不建 `develop`、`release` 等长期分支。
-- 所有改动走短命分支，PR 默认经 **merge commit** 合回 `main`（GitHub：**Create a merge commit**），分支寿命以天计。站长当次明确要求时再 squash。
-- **开工隔离**：任务在独立 worktree 里写文件、提交、推送；不在主工作区直接写文件或提交。主仓（`.git` 为目录）执行 `npm run worktree:add -- <类型> <任务名>`，会 `worktree add` 并把卫星目录的 `node_modules` 链到主仓那一份。等价原语：`git worktree add -b <类型>/<任务名> <路径> origin/main`，再加 `npm run worktree:link-deps`（在卫星目录）。主工作区常被多个智能体共享，在其中 `checkout` 新分支不算隔离——目录相同，他人未提交改动仍混在一起。`pre-commit` 钩子拒绝主工作区的任何提交；站长明确要求在主工作区直接提交的小改动可用 `ALLOW_MAIN_COMMIT=1 git commit ...` 绕过。钩子只在本机 clone（`core.hooksPath=scripts/hooks`）生效，云端 VM 靠本条自觉。
-- 合入 `main` 是否触发 Cloudflare Pages 生产构建，看 **merge commit 说明** 是否以 `[CF-Pages-Skip]` 开头。规则见「预览与部署」。合并动作只由站长发出。助手不 merge。
-- 非琐碎改动不直接推 `main`。
+- 非琐碎改动走短命分支，PR 默认经 **merge commit** 合回 `main`（GitHub：**Create a merge commit**），分支寿命以天计。站长当次明确要求时再 squash。
+- **小改动**：文案、文档、单点修复等可在主 worktree 的 `main` 上直接改、提交、推送；`pre-commit` 拦截时用 `ALLOW_MAIN_COMMIT=1 git commit ...`。
+- **大改动 / 开工隔离**：非琐碎任务在独立 worktree 里写文件、提交、推送。主仓（`.git` 为目录）执行 `npm run worktree:add -- <类型> <任务名>`，会 `worktree add` 并把卫星目录的 `node_modules` 链到主仓那一份。等价原语：`git worktree add -b <类型>/<任务名> <路径> origin/main`，再加 `npm run worktree:link-deps`（在卫星目录）。主工作区常被多个智能体共享，在其中 `checkout` 新分支不算隔离——目录相同，他人未提交改动仍混在一起。钩子只在本机 clone（`core.hooksPath=scripts/hooks`）生效，云端 VM 靠本条自觉。
+- 合入 `main` 是否触发 Cloudflare Pages 生产构建，看 **merge commit 说明** 是否以 `[CF-Pages-Skip]` 开头。规则见「预览与部署」。站长说「合」后，站长或助手用 **Create a merge commit** 合 PR；未说「合」之前不 merge。
 
 ## 预览与部署
 
@@ -167,7 +167,7 @@ Git worktree **共享** `.git/objects`，但 **`node_modules` 不进 Git**，不
 | **任务型** | 一次性功能 / 修复，合完就收 | `npm run worktree:add -- <类型> <任务名>` | 当天 `git worktree remove`，删本地分支 |
 | **智能体槽位** | 固定给 WorkBuddy、豆包、Cursor 等一头长期占坑 | 首次：`npm run worktree:add -- chore slot-<标识>`（`标识` 如 `workbuddy`、`doubao`）；目录落在 `…-slot-<标识>` | **保留目录**；推 PR、等合并后在该目录 `git fetch origin && git switch -c <类型>/<新任务> origin/main` |
 
-**主 worktree（`main`）**：只适合站长点名「在主仓直接改」、或 `ALLOW_MAIN_COMMIT=1` 的极小改动。其余助手默认进自己的槽位或任务型卫星目录写文件、提交。
+**主 worktree（`main`）**：小改动与站长当次点名的直接修改在这里完成；非琐碎助手默认进自己的槽位或任务型卫星目录写文件、提交。未经站长明确同意，助手不要在主 worktree 上随意切换分支。
 
 智能体槽位是否合理：**合理**，前提是槽位里仍然「一件事一个分支、一个 PR」，换任务就换分支，不把多个 Issue 混在同一未提交工作区。槽位占的是**并行写文件的坑位**，不是把分支永久绑在智能体名上。上限 5（含 `main`）时，典型分配是：`main` + 最多 4 个长期槽位，或 `main` + 若干任务型卫星；超过先 `npm run worktree:doctor` 再开。
 
@@ -185,7 +185,7 @@ Git worktree **共享** `.git/objects`，但 **`node_modules` 不进 Git**，不
 - 不引入 GitFlow 或 release 分支。
 - 不对个人站强制多人 review。站长在 merge 前确认即是 review。
 - 不用 `git push --force` 改写 `main`。
-- 不在 `main` 上直接提交非琐碎改动。
+- 不在 `main` 上直接提交非琐碎改动（多文件功能、页面结构、运行时与架构类变更仍走分支 + PR）。
 
 ## 每周自检
 

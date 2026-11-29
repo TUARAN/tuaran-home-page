@@ -1,5 +1,7 @@
 import Link from 'next/link'
+import { IconNotebook } from '@tabler/icons-react'
 
+import { HomeSectionIconGlyph, HomeSectionIconLink } from './HomeSectionIconAction'
 import { T } from './LocaleProvider'
 
 export default function HomeDiarySeries({ preview }) {
@@ -15,16 +17,17 @@ export default function HomeDiarySeries({ preview }) {
           <h2 id="home-diary-title" className="home-section-title">{preview.title}</h2>
           <p className="home-section-description">{preview.couplet}</p>
         </div>
-        <Link
+        <HomeSectionIconLink
           href="/diary"
-          className="home-section-more no-underline"
+          aria-label="查看全部日记记录"
+          title="全部记录"
           data-analytics-event="entry_click"
           data-analytics-surface="home_diary"
           data-analytics-destination-kind="page"
           data-analytics-destination-id="/diary"
         >
-          <T zh="全部记录" en="Full series" /> →
-        </Link>
+          <HomeSectionIconGlyph icon={IconNotebook} />
+        </HomeSectionIconLink>
       </div>
       <div className="home-work-card-list">
         {preview.entries.map((entry) => (

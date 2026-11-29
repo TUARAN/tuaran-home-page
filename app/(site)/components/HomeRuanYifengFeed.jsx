@@ -1,9 +1,11 @@
 'use client'
 
 import Link from 'next/link'
+import { IconRss } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { interleaveRssPicks, normalizeAiHotItems, normalizeRuanYifengEntries } from '../../../lib/home/homeRssPicks.mjs'
 import HomeSectionCouplet from './HomeSectionCouplet'
+import { HomeSectionIconGlyph, HomeSectionIconLink } from './HomeSectionIconAction'
 import { T } from './LocaleProvider'
 
 const TABS = [
@@ -69,9 +71,9 @@ export default function HomeRuanYifengFeed() {
           <h2 id="home-rss-picks-title" className="home-section-title"><T zh="RSS 精选" en="RSS picks" /></h2>
         </div>
         <HomeSectionCouplet section="rss" />
-        <Link href="/resources/rss" className="home-section-more no-underline">
-          <T zh="订阅" en="Subscribe" /> <span aria-hidden="true">→</span>
-        </Link>
+        <HomeSectionIconLink href="/resources/rss" aria-label="订阅 RSS 精选" title="订阅">
+          <HomeSectionIconGlyph icon={IconRss} />
+        </HomeSectionIconLink>
       </div>
       <div className="home-section-tabs home-opinion-topic-tabs" role="group" aria-label="RSS 来源">
         {TABS.map((tab) => (

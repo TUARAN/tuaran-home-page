@@ -1,11 +1,13 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { IconBrandGithub, IconDownload } from '@tabler/icons-react'
 import LibraryMark from './LibraryMark'
 
 import { getDownloadItemsByDate } from '../../../lib/site/downloadItems'
 import { getOpenClawContributionLabel, OPENCLAW_ACHIEVEMENTS, OPENCLAW_ACHIEVEMENT_COUNT } from '../../../lib/site/openClawAchievements'
 import { PUBLISHED_WORKS } from '../../../lib/site/publishedWorks'
 import HomeSectionCouplet from './HomeSectionCouplet'
+import { HomeSectionIconGlyph, HomeSectionIconLink } from './HomeSectionIconAction'
 import { T } from './LocaleProvider'
 
 const DOWNLOAD_KIND = {
@@ -29,7 +31,9 @@ export function HomeBookCards() {
           <h2 id="home-books-title" className="home-section-title"><T zh="站长著作" en="Published books" /></h2>
         </div>
         <HomeSectionCouplet section="books" />
-        <Link href="/resources/books" className="home-section-more inline-flex h-9 w-9 items-center justify-center no-underline focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" aria-label="进入图书馆" title="进入图书馆"><LibraryMark size={25} stroke={1.5} aria-hidden="true" /></Link>
+        <HomeSectionIconLink href="/resources/books" aria-label="进入图书馆" title="进入图书馆">
+          <LibraryMark size={23} stroke={1.5} aria-hidden="true" />
+        </HomeSectionIconLink>
       </div>
       <div className="home-work-card-list">
         {PUBLISHED_WORKS.map((book) => (
@@ -60,7 +64,9 @@ export function HomeOpenClawCards() {
           <h2 id="home-openclaw-title" className="home-section-title"><T zh="开源贡献" en="Open source" /></h2>
         </div>
         <HomeSectionCouplet section="openSource" />
-        <Link href="/about#openclaw-contributions" className="home-section-more no-underline"><T zh="全部 PR" en="All PRs" /> →</Link>
+        <HomeSectionIconLink href="/about#openclaw-contributions" aria-label="查看全部开源贡献 PR" title="全部 PR">
+          <HomeSectionIconGlyph icon={IconBrandGithub} />
+        </HomeSectionIconLink>
       </div>
       <div className="home-work-card-list">
         {featured.map((pr, index) => (
@@ -84,30 +90,35 @@ export function HomeOpenClawCards() {
 }
 
 export function HomeDownloadCards() {
-  const items = getDownloadItemsByDate().slice(0, 3)
+  const allItems = getDownloadItemsByDate()
+  const items = allItems.slice(0, 3)
   return (
-    <section className="home-download-section" aria-labelledby="home-downloads-title">
+    <section className="home-work-stack home-download-stack" aria-labelledby="home-downloads-title">
       <div className="home-work-heading home-heading-with-couplet">
         <div>
-          <p className="home-kicker">Downloads · {items.length}</p>
+          <p className="home-kicker">Downloads · {allItems.length}</p>
           <h2 id="home-downloads-title" className="home-section-title"><T zh="应用下载" en="App downloads" /></h2>
         </div>
         <HomeSectionCouplet section="downloads" />
-        <Link href="/tools#downloads" className="home-section-more no-underline"><T zh="查看全部" en="View all" /> →</Link>
+        <HomeSectionIconLink href="/tools#downloads" aria-label="查看全部应用下载" title="查看全部">
+          <HomeSectionIconGlyph icon={IconDownload} />
+        </HomeSectionIconLink>
       </div>
-      <div className="home-download-grid">
+      <div className="home-work-card-list">
         {items.map((item) => {
           const kind = DOWNLOAD_KIND[item.downloadType] || DOWNLOAD_KIND.desktop
           const platforms = Array.isArray(item.platforms) ? item.platforms.slice(0, 3).join(' / ') : ''
           return (
-            <CardLink key={item.id} href={item.href} className="home-download-card">
-              <span className="home-work-meta">
-                <T zh={kind.zh} en={kind.en} />
-                {platforms ? ` · ${platforms}` : ''}
+            <CardLink key={item.id} href={item.href} className="home-work-card home-download-card">
+              <span className="home-work-copy">
+                <span className="home-work-meta">
+                  <T zh={kind.zh} en={kind.en} />
+                  {platforms ? ` · ${platforms}` : ''}
+                </span>
+                <strong>{item.title}</strong>
+                <small>{item.summary}</small>
               </span>
-              <strong>{item.title}</strong>
-              <small>{item.summary}</small>
-              <span className="home-download-action"><T zh={item.actionLabel || '查看下载'} en="Open" /> →</span>
+              <span className="home-work-arrow" aria-hidden="true">↗</span>
             </CardLink>
           )
         })}

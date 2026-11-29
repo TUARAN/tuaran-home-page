@@ -20,7 +20,7 @@ export const metadata = {
     '数字员工',
     '博主联盟',
     '前端周看',
-    'AI分发大师',
+    '阿燃分发智能体',
   ],
   alternates: { canonical: '/services' },
 }
@@ -75,9 +75,9 @@ const productLinks = [
     desc: '前端、AI Agent 与大模型技术情报站',
   },
   {
-    href: 'https://syncblog.cn/',
-    label: 'AI分发大师',
-    desc: '一次创作，多平台自动同步分发',
+    href: '/tools/aran-distributor',
+    label: '阿燃分发智能体',
+    desc: 'Skill + ego lite，本机多平台发文',
   },
 ]
 

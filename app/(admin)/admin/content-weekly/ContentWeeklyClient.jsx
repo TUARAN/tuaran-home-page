@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import {
   IconArrowDownRight,
   IconArrowUpRight,
@@ -17,6 +18,7 @@ import {
 
 import { AdminButton, AdminPage, EmptyState, Section } from '../../components/ui'
 import { LoadingSpinner, Skeleton } from '../../../components/loading/LoadingPrimitives'
+import { parseContentWeeklyDays } from '../../../../lib/admin/contentWeeklyDays.mjs'
 import { ANALYTICS_METRIC_DEFINITIONS, VIBECAFE_ANALYTICS } from '../../../../lib/site/analyticsSources.mjs'
 import VibeCafeUvTest from './VibeCafeUvTest'
 
@@ -442,17 +444,18 @@ function LikedContentList({ likes, loading }) {
   )
 }
 
-function initialDaysFromSearch() {
-  if (typeof window === 'undefined') return 7
-  const requested = new URLSearchParams(window.location.search).get('days')
-  if (requested === 'all') return 'all'
-  const n = Number(requested)
-  return PERIODS.some((item) => item.days === n) ? n : 7
-}
-
-export default function ContentWeeklyClient() {
-  const [days, setDays] = useState(initialDaysFromSearch)
+export default function ContentWeeklyClient({ initialDays = 7 } = {}) {
+  const searchParams = useSearchParams()
+  const daysFromUrl = useMemo(
+    () => parseContentWeeklyDays(searchParams.get('days') ?? String(initialDays)),
+    [initialDays, searchParams],
+  )
+  const [days, setDays] = useState(() => parseContentWeeklyDays(String(initialDays)))
   const [view, setView] = useState('overview')
+
+  useEffect(() => {
+    setDays(daysFromUrl)
+  }, [daysFromUrl])
 
   useEffect(() => {
     const syncView = () => {

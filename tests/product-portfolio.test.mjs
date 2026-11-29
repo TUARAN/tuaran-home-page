@@ -26,6 +26,12 @@ test('individual OpenClaw pull requests are not listed as portfolio products', (
   assert.doesNotMatch(workItemsSource, /openclaw-pr-90517|OpenClaw PR #90517/)
 })
 
+test('syncblog portfolio entry points at Aran Distributor on the main site', () => {
+  assert.match(workItemsSource, /id: 'syncblog'[\s\S]*?title: '阿燃分发智能体'/)
+  assert.match(workItemsSource, /href: '\/tools\/aran-distributor'/)
+  assert.doesNotMatch(workItemsSource, /title: 'AI分发大师'/)
+})
+
 test('every public subsite can enter the product portfolio', () => {
   assert.ok(SECONDARY_SITES.length > 0)
   assert.ok(SECONDARY_SITES.every((site) => site.domain.endsWith('.2aran.com')))

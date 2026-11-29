@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import Script from 'next/script'
+import JsonLd from '../../components/JsonLd'
 
 import { Timeline } from '../../components/aceternity/timeline'
 import {
@@ -135,9 +135,7 @@ export default function YearSummaryPage() {
 
   return (
     <>
-      <Script id="year-summary-jsonld" type="application/ld+json" strategy="beforeInteractive">
-        {JSON.stringify(structuredData)}
-      </Script>
+      <JsonLd id="year-summary-jsonld" data={structuredData} />
       <Timeline
         data={data}
         title={YEAR_SUMMARY_COLUMN.title}

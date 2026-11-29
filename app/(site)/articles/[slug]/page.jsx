@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import Image from 'next/image'
-import Script from 'next/script'
+import JsonLd from '../../components/JsonLd'
 import { readContentCatalog } from '../../../../lib/content/contentCatalogRuntime'
 import { getArchivedArticle } from '../../../../lib/article/articleArchive'
 import ArticleDetailHeader from '../../components/ArticleDetailHeader'
@@ -310,9 +310,7 @@ export default async function ArticleDetailPage({ params }) {
 
   return (
     <div className="mx-auto w-full max-w-[1120px] px-4 py-6 sm:py-8">
-      <Script id={`article-jsonld-${article.slug}`} type="application/ld+json" strategy="beforeInteractive">
-        {JSON.stringify(articleStructuredData)}
-      </Script>
+      <JsonLd id={`article-jsonld-${article.slug}`} data={articleStructuredData} />
 
       <ArticleDetailHeader
         taxonomy={articleTaxonomy}

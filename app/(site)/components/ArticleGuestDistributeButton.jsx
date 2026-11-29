@@ -105,19 +105,19 @@ export default function ArticleGuestDistributeButton({
             className="relative z-[1] flex max-h-[min(88vh,42rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--site-line)] bg-[var(--site-panel-strong)] text-[var(--site-ink)] shadow-[0_24px_64px_color-mix(in_srgb,#000_22%,transparent)]"
           >
             <GuestDistributeDialogHeader id={titleId} onClose={close} disabled={state === 'working'} />
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-2 pt-1 text-[13px] leading-6 text-[var(--site-ink-soft)]">
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-2 pt-1 text-[13px] leading-6 text-[var(--site-muted)]">
               <p className="m-0 text-[var(--site-ink)]">
                 把本站公开文章发到<strong className="font-semibold text-[var(--site-ink)]">你自己的</strong>
                 掘金、CSDN 等平台账号。登录态在你本机 ego 浏览器里，2aran 不代存密码，也不是站长后台那条带 token 的「文章分发」。
               </p>
 
-              <h3 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-[var(--site-ink-muted)]">
+              <h3 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-[var(--site-faint)]">
                 开始前请准备好
               </h3>
               <ol className="m-0 list-decimal space-y-2 pl-5">
                 <li>
                   在本机编辑器安装{' '}
-                  <Link href="/skill-center/2aran-distributor" className="font-medium text-[var(--site-link)] underline underline-offset-2" onClick={close}>
+                  <Link href="/skill-center/2aran-distributor" className="font-medium text-[var(--site-accent)] underline underline-offset-2" onClick={close}>
                     阿燃分发智能体 skill
                   </Link>
                   。
@@ -128,7 +128,7 @@ export default function ArticleGuestDistributeButton({
                 </li>
               </ol>
 
-              <h3 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-[var(--site-ink-muted)]">
+              <h3 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-[var(--site-faint)]">
                 点「复制任务指令」之后
               </h3>
               <ol className="m-0 list-decimal space-y-2 pl-5">
@@ -143,7 +143,7 @@ export default function ArticleGuestDistributeButton({
               <p className="mb-0 mt-5 rounded-xl border border-[var(--site-line)] bg-[color-mix(in_srgb,var(--site-panel)_92%,transparent)] px-3 py-2.5 text-[12px] leading-5">
                 未安装 skill 或从未登录平台时，智能体会提示你先完成安装或扫码登录，不会使用站长任务台接口。
                 {' '}
-                <Link href="/tools/aran-distributor" className="font-medium text-[var(--site-link)] underline underline-offset-2" onClick={close}>
+                <Link href="/tools/aran-distributor" className="font-medium text-[var(--site-accent)] underline underline-offset-2" onClick={close}>
                   查看完整说明
                 </Link>
               </p>
@@ -181,7 +181,7 @@ function GuestDistributeDialogHeader({ id, onClose, disabled }) {
   return (
     <div className="flex items-start justify-between gap-3 border-b border-[var(--site-line)] px-5 py-4">
       <div>
-        <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--site-ink-muted)]">
+        <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--site-faint)]">
           自备账号 · guest
         </p>
         <h2 id={id} className="m-0 mt-1 text-base font-semibold text-[var(--site-ink)]">

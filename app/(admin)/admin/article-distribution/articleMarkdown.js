@@ -24,7 +24,22 @@ const EXCLUDE_SELECTOR = [
   '[data-toc-item-id]',
   '[data-toc-subitem-id]',
   '[data-x-article-exclude]',
+  '.research-author-byline',
 ].join(',')
+
+function articleSummaryFromDoc(doc, clone) {
+  const meta = cleanText(doc.querySelector('meta[name="description"]')?.getAttribute('content') || '')
+  if (meta) return meta.slice(0, 600)
+
+  const tldr = doc.querySelector('.research-summary-divider')
+  if (tldr) {
+    let text = cleanText(tldr.textContent)
+    text = text.replace(/^(?:TL;DR|摘要)\s*/iu, '')
+    if (text) return text.slice(0, 600)
+  }
+
+  return cleanText(clone.querySelector('p')?.textContent || '').slice(0, 300)
+}
 
 function cleanText(value) {
   return String(value || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
@@ -128,11 +143,7 @@ export function articleFromHtml(html, sourceUrl, fallbackTitle = '') {
     pageHeading.remove()
   }
   const markdown = prepareDistributionMarkdown(tidyMarkdown(markdownFromNode(clone, sourceUrl)), { title })
-  const summary = cleanText(
-    doc.querySelector('meta[name="description"]')?.getAttribute('content')
-      || clone.querySelector('p')?.textContent
-      || '',
-  ).slice(0, 300)
+  const summary = articleSummaryFromDoc(doc, clone)
   const tags = Array.from(doc.querySelectorAll('meta[property="article:tag"]'))
     .map((node) => cleanText(node.getAttribute('content')))
     .filter(Boolean)

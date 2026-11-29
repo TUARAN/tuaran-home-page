@@ -56,7 +56,7 @@ tags: [AI, 大模型, 公司]
 summary: 一句话概述本篇调研要回答的问题与结论。
 tldr: 不写则回退用 summary；想突出与 summary 不同的一句话总结时填这里。
 topic_type: market           # 仅 topics 用：industry | tech | product | market | thesis
-subjects: [business_market]  # 可选，显式主题；首项是卡片主分类，值见 lib/content/contentTaxonomy.js
+subjects: [business_market]  # 建议填写；首项是卡片主分类，合法值见 lib/content/contentTaxonomy.js。未写时按 topic_type/tech_type 推断；topics 且 topic_type 为 thesis 且无合法 subjects 时前台会落到「人文与历史」。勿写未注册的别名（如 ai_llm、creator_economy）。
 content_type: analysis       # opinion | analysis | engineering_case | build_log | practice | guide | fact_check | profile | archive | research
 assistance: claude-code      # 协助工具：claude-code | cursor | codex | workbuddy | doubao | gemini | gpt | manual
 model: claude-opus-4-7       # 底层模型 ID（可选，仅作内部记录）

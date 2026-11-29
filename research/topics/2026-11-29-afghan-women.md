@@ -7,6 +7,7 @@ tags: [阿富汗, 女性权利, 塔利班, 人道主义, 社会观察]
 summary: 阿富汗女性权利一百年间经历三轮开放、三轮收紧；2021年后的这轮限制以立法方式制度化，外部「以权益换承认」的杠杆正在失效。
 tldr: 全球唯一系统性禁止女性接受中学以上教育的国家出现在2026年的阿富汗；这条限制线在一百年里被冲开过三次，也回落过三次，而这一次是立法化的。
 topic_type: thesis
+subjects: [humanities_history]
 content_type: analysis
 assistance: workbuddy
 show_assistance: false

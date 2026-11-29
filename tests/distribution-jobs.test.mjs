@@ -24,6 +24,7 @@ async function createD1() {
   sqlite.exec(await readFile(new URL('../migrations/0139_distribution_agent_jobs.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0141_distribution_jobs_short.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0142_distribution_agent_model.sql', import.meta.url), 'utf8'))
+  sqlite.exec(await readFile(new URL('../migrations/0143_distribution_result_attempts.sql', import.meta.url), 'utf8'))
   return {
     sqlite,
     prepare(sql) {
@@ -92,7 +93,7 @@ test('智能体领取、逐平台回报、收尾后 token 失效', async () => {
 
   const codex = { agent: 'Codex', model: 'gpt-5.5' }
   const claude = { agent: 'Claude Code', model: 'claude-opus-5-5' }
-  await assert.rejects(reportDistributionResult(db, id, token, { platformId: 'zhihu', status: 'published', ...codex }, 3_000), /PLATFORM_NOT_IN_JOB/)
+  await assert.rejects(reportDistributionResult(db, id, token, { platformId: 'zhihu', status: 'published', articleUrl: 'https://zhuanlan.zhihu.com/p/1', ...codex }, 3_000), /PLATFORM_NOT_IN_JOB/)
   await assert.rejects(reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'done', ...codex }, 3_000), /INVALID_RESULT_STATUS/)
   await assert.rejects(reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'failed', model: 'gpt-5.5' }, 3_000), /AGENT_REQUIRED/)
   await assert.rejects(reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'failed', agent: 'Codex', model: '  ' }, 3_000), /MODEL_REQUIRED/)
@@ -112,7 +113,15 @@ test('智能体领取、逐平台回报、收尾后 token 失效', async () => {
   assert.equal(listed.agentModel, 'claude-opus-5-5')
   assert.equal(listed.markdown, undefined, '列表不带正文')
 
-  assert.deepEqual(await finishDistributionJob(db, id, token, 5_000), { ok: true, status: 'partial' })
+  assert.equal(listed.results[0].attempts, 2, '同一平台重报累计次数')
+
+  await assert.rejects(finishDistributionJob(db, id, token, 5_000), /PLATFORMS_NOT_REPORTED:csdn/)
+  await reportDistributionResult(db, id, token, { platformId: 'csdn', status: 'failed', notes: '登录过期', ...codex }, 5_000)
+  await assert.rejects(finishDistributionJob(db, id, token, 5_000), /RETRY_REQUIRED:csdn/)
+  await reportDistributionResult(db, id, token, { platformId: 'csdn', status: 'failed', notes: '重登后仍失败', ...codex }, 5_000)
+  const finishedResult = await finishDistributionJob(db, id, token, 5_000)
+  assert.equal(finishedResult.status, 'partial')
+  assert.match(finishedResult.advice, /^Codex · gpt-5\.5：1\/2 个平台成功/)
   assert.equal(await claimDistributionJob(db, id, token, 6_000), null)
   assert.equal(await reportDistributionResult(db, id, token, { platformId: 'csdn', status: 'published' }, 6_000), null)
   const { jobs: [finished] } = await listDistributionJobs(db)
@@ -185,7 +194,8 @@ test('token 过期、取消和重新签发', async () => {
 
 test('收尾状态按目标平台的成功结果计算', () => {
   const targets = ['juejin', 'csdn']
-  assert.equal(summarizeJobStatus(targets, [{ platformId: 'juejin', status: 'published' }, { platformId: 'csdn', status: 'draft' }]), 'done')
+  assert.equal(summarizeJobStatus(targets, [{ platformId: 'juejin', status: 'published' }, { platformId: 'csdn', status: 'reviewing' }]), 'done')
+  assert.equal(summarizeJobStatus(targets, [{ platformId: 'juejin', status: 'published' }, { platformId: 'csdn', status: 'draft' }]), 'partial', 'draft 不算成功')
   assert.equal(summarizeJobStatus(targets, [{ platformId: 'juejin', status: 'published' }, { platformId: 'csdn', status: 'skipped' }]), 'partial')
   assert.equal(summarizeJobStatus(targets, [{ platformId: 'juejin', status: 'failed' }]), 'failed')
   assert.equal(summarizeJobStatus(targets, []), 'failed')
@@ -240,4 +250,61 @@ test('harness 要求回报 agent 与 model（#711）', async () => {
   assert.match(rules, /"agent":"Claude Code","model":"claude-opus-5-5"/)
   assert.match(rules, /AGENT_REQUIRED/)
   assert.ok(REPORT_FIELDS.some((field) => field.startsWith('执行者')))
+})
+
+test('成稿链校验：成功态拒绝编辑器、草稿和后台首页（#717）', async () => {
+  const { assertResultUrl, nonFinalUrlReason } = await import('../lib/distribution/resultRules.js')
+  const reject = (platformId, articleUrl, re) => assert.throws(() => assertResultUrl({ platformId, status: 'published', articleUrl }), re)
+  reject('juejin', 'https://juejin.cn/creator/home', /NON_FINAL_ARTICLE_URL:掘金创作者后台/)
+  reject('juejin', 'https://juejin.cn/editor/drafts/123', /NON_FINAL_ARTICLE_URL/)
+  reject('51cto', 'https://blog.51cto.com/blogger/draft/2123148', /NON_FINAL_ARTICLE_URL/)
+  reject('toutiao', 'https://mp.toutiao.com/profile_v4/graphic/publish?pgc_id=1', /NON_FINAL_ARTICLE_URL/)
+  reject('weibo', 'https://card.weibo.com/article/v5/editor#/draft/4132260', /NON_FINAL_ARTICLE_URL/)
+  reject('zhihu', 'https://zhuanlan.zhihu.com/p/1/edit', /NON_FINAL_ARTICLE_URL/)
+  reject('twitter', 'https://x.com/compose/articles/edit/1', /NON_FINAL_ARTICLE_URL/)
+  reject('csdn', 'https://editor.csdn.net/md/?articleId=1', /NON_FINAL_ARTICLE_URL/)
+  reject('csdn', '', /ARTICLE_URL_REQUIRED/)
+  for (const [platformId, url] of [
+    ['juejin', 'https://juejin.cn/post/7440000000000000000'],
+    ['csdn', 'https://blog.csdn.net/aifs2025/article/details/171608181'],
+    ['csdn', 'https://mp.csdn.net/mp_blog/creation/success/171608181'],
+    ['twitter', 'https://x.com/someone/status/2126965060232986754'],
+    ['zhihu', 'https://zhuanlan.zhihu.com/p/2110418598904840503'],
+    ['51cto', 'https://blog.51cto.com/u_123/456'],
+    ['weibo', 'https://weibo.com/ttarticle/p/show?id=230940'],
+    ['toutiao', 'https://www.toutiao.com/item/7713516980292878882/'],
+    ['xiaohongshu', 'https://www.xiaohongshu.com/explore/abc'],
+  ]) {
+    assert.equal(nonFinalUrlReason(platformId, url), '', `${platformId} ${url}`)
+    assert.doesNotThrow(() => assertResultUrl({ platformId, status: 'published', articleUrl: url }))
+  }
+  // 草稿 / 失败照实回报编辑链，不拦。
+  assert.doesNotThrow(() => assertResultUrl({ platformId: 'weibo', status: 'draft', articleUrl: 'https://card.weibo.com/article/v5/editor#/draft/1' }))
+  assert.doesNotThrow(() => assertResultUrl({ platformId: 'xiaohongshu', status: 'failed', articleUrl: '' }))
+})
+
+test('快速档识别与执行建议（#717）', async () => {
+  const { executorAdvice, isFastModel } = await import('../lib/distribution/executors.js')
+  for (const model of ['composer-2.5-fast', 'gpt-5.5-mini', 'gemini-3-flash', 'claude-haiku-5-5', 'xx-lite']) assert.ok(isFastModel(model), model)
+  for (const model of ['gpt-5.5', 'claude-opus-5-5', 'claude-sonnet-5-5', 'composer-2.5', 'unknown']) assert.ok(!isFastModel(model), model)
+  assert.equal(executorAdvice({ agent: 'Codex', model: 'gpt-5.5', succeeded: 8, total: 8 }), '')
+  assert.match(executorAdvice({ agent: 'Cursor', model: 'composer-2.5-fast', succeeded: 4, total: 8 }), /快速档模型，4\/8 个平台成功.*建议下次换用非快速档/)
+  assert.match(executorAdvice({ agent: 'Codex', model: 'gpt-5.5', succeeded: 5, total: 8 }), /拆成每批不超过 4 个平台/)
+})
+
+test('执行者表现统计成功率与重试（#717）', async () => {
+  const { summarizeDistributionExecutors } = await import('../lib/distribution/jobs.js')
+  const db = await createD1()
+  const { id, token } = await createDistributionJob(db, { ...ARTICLE, platformIds: ['juejin', 'csdn'] }, { now: 1_000 })
+  const fast = { agent: 'Cursor', model: 'composer-2.5-fast' }
+  await reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'published', articleUrl: 'https://juejin.cn/post/1', ...fast }, 2_000)
+  await reportDistributionResult(db, id, token, { platformId: 'csdn', status: 'failed', ...fast }, 3_000)
+  await reportDistributionResult(db, id, token, { platformId: 'csdn', status: 'draft', ...fast }, 4_000)
+  const [stat] = await summarizeDistributionExecutors(db)
+  assert.equal(stat.label, 'Cursor · composer-2.5-fast')
+  assert.equal(stat.total, 2)
+  assert.equal(stat.succeeded, 1)
+  assert.equal(stat.retried, 1)
+  assert.equal(stat.fast, true)
+  assert.match(stat.advice, /快速档/)
 })

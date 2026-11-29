@@ -7,6 +7,7 @@ tags: [T3 Code, Theo, Coding Agent, Paradev, Emdash, Vibe Kanban, Conductor, 开
 summary: 在「统一调度多个 Coding Agent 的开源桌面/网页控制台」这一细分品类里，T3 Code 的 star、下载和社区体量都排第一，领先第二名数倍；放到整个 AI 编程市场，它是建在 Claude Code、Codex 之上的一层界面，体量与底层工具差两个数量级。
 tldr: T3 Code 约 8.1 万 star、1,398 名贡献者，稳定版安装包累计约 130 万次下载，npm 周下载约 3.8 万。细分品类里头部地位明确；用户夸体验和迭代速度，主要不满集中在遥测、安全默认值和早期稳定性。同类可看 Paradev、Emdash、Vibe Kanban，闭源方向有 Conductor，以及 Codex、Claude 官方桌面端。
 topic_type: product
+subjects: [ai_dev]
 content_type: analysis
 assistance: claude-code
 model: claude-opus-5-5

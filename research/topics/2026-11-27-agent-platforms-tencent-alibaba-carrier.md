@@ -7,6 +7,7 @@ tags: [AI, 大模型, Agent, 云计算, 电信运营商]
 summary: 拆解腾讯 TEG/CSIG 与阿里 ATH 两个基座平台的组织归属、接入路径和计量结算机制，并推导运营商自建同类平台应该押注的能力。
 tldr: 腾讯用「TEG 造基座 + CSIG 出平台 + 业务线自建 Harness」的组织承接智能体浪潮，阿里用 ATH 事业群把 Token 全链路收进一个组织；两家都靠沙箱、网关和积分体系收口业务方接入，运营商要进场，机会在号码身份和通信通道这两件别人做不到的事上。
 topic_type: industry
+subjects: [business_market]
 content_type: analysis
 assistance: workbuddy
 show_assistance: false

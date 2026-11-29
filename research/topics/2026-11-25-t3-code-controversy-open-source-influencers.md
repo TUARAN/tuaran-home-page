@@ -7,6 +7,7 @@ tags: [T3 Code, Theo, 开源治理, 遥测, 商标, oh-my-pi, pi, Coding Agent]
 summary: T3 Code 两条争议线索的证据强度差别很大：商标纠纷已经结案，遥测争议仍在进行；「网红祸害开源」缺少直接证据，omp 与 pi 的差别则能从贡献政策上查到。
 tldr: 商标一线 19 分钟收口，遥测一线（默认开启、承诺撤下、无界面开关）有 commit 与 issue 佐证，仍未了结。Theo 评价 omp 的原话没有查到公开出处。omp 与 pi 的差别在贡献门槛：pi 对新人 PR 默认关闭，omp 目前试行全开放。
 topic_type: product
+subjects: [ai_dev]
 content_type: analysis
 assistance: claude-code
 model: claude-sonnet-5-5

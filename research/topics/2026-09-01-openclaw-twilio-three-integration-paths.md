@@ -7,7 +7,7 @@ tags: [OpenClaw, Twilio, SMS, MMS, Voice, AI Agent, ConversationRelay, Agent Con
 summary: 对比 @openclaw/sms、@openclaw/voice-call 与 twilio-agent-connect-python 的运行时归属、通信链路、记忆能力和适用场景，并说明推理内容是否会进入短信或电话。
 tldr: 已经使用 OpenClaw、只想增加短信对话，选择 @openclaw/sms；需要让 OpenClaw 打电话、接电话，选择 @openclaw/voice-call；准备自建面向客户的 Python AI Agent，并需要 SMS、语音、WhatsApp、RCS、Chat、持久记忆和人工转接，选择 Twilio Agent Connect。SMS 只传输应用提交的正文，默认不会自行读取模型推理；OpenClaw 开启 /reasoning on 后，模型提供的 reasoning 可能作为额外消息发送，因此生产环境应保持关闭。
 topic_type: tech
-subjects: [ai_dev, communications]
+subjects: [ai_dev]
 content_type: analysis
 assistance: codex
 model: gpt-5.6-sol

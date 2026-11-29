@@ -7,7 +7,7 @@ tags: [团播, 直播, 商业模式, 打赏分成, MCN, 抖音, 快手, 情绪�
 summary: 拆解互联网团播围绕打赏分成的商业模式，讲清平台、公会、主播与监管各自的位置，以及这条链路在 2026 年遇到的约束和转型方向。
 tldr: 团播把单人直播改造成可批量复制的多人演艺系统，收入高度依赖打赏分成：平台先抽约一半，公会与运营再分剩余部分，主播到手通常有限。2025 年市场突破 150 亿元，但供给增速明显快于规模增速，PK 诱导打赏的玩法被监管收紧。带货、品牌商单、院团与文旅联动正在成为第二条变现路径，能否跑通取决于内容能否沉淀成可复用的 IP。
 topic_type: industry
-subjects: [business_market, creator_economy]
+subjects: [business_market]
 content_type: analysis
 assistance: workbuddy
 model: hunyuan-hy

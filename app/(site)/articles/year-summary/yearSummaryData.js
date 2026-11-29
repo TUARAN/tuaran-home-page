@@ -7,10 +7,10 @@ export const YEAR_SUMMARY_COLUMN = {
 export const YEAR_SUMMARY_ARTICLES = [
   {
     id: '7589534625260273700',
-    title: 'AIGC 的 3 个版本 25 年终总结',
+    title: '2025 年终总结：一边掉血，一边撑住',
     date: '2025-12-31',
     phase: '年终',
-    readTime: '12分钟',
+    readTime: '4分钟',
     views: 281,
     diggs: 2,
     comments: 2,

@@ -1,9 +1,11 @@
 'use client'
 
 import Link from 'next/link'
+import { IconCalendarEvent } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 
 import HomeSectionCouplet from './HomeSectionCouplet'
+import { HomeSectionIconGlyph, HomeSectionIconLink } from './HomeSectionIconAction'
 import { T } from './LocaleProvider'
 import {
   CODEX_RESET_PATH,
@@ -68,9 +70,9 @@ export default function HomeCodexResetCard() {
           </h2>
         </div>
         <HomeSectionCouplet section="resetCalendar" />
-        <Link href={CODEX_RESET_PATH} className="home-section-more no-underline">
-          <T zh="详情" en="Details" /> <span aria-hidden="true">→</span>
-        </Link>
+        <HomeSectionIconLink href={CODEX_RESET_PATH} aria-label="查看 Codex 重置日历详情" title="详情">
+          <HomeSectionIconGlyph icon={IconCalendarEvent} />
+        </HomeSectionIconLink>
       </div>
 
       <Link

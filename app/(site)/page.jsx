@@ -57,6 +57,7 @@ import HomeYearSummaryCard from './components/HomeYearSummaryCard'
 import HomeGithubTrending from './components/HomeGithubTrending'
 import HomeBranchEvolution from './components/HomeBranchEvolution'
 import HomeSectionCouplet from './components/HomeSectionCouplet'
+import { HomeSectionIconGlyph, HomeSectionIconLink } from './components/HomeSectionIconAction'
 import archivedDiary from '../../public/data/article-archive/diary-self-reflection.json'
 import { previewFromDiary } from '../../lib/diary/diarySeries.mjs'
 
@@ -403,9 +404,9 @@ function ProfileCard() {
             <h2 className="home-section-title"><T zh="站长" en="Site owner" /></h2>
           </div>
           <HomeSectionCouplet section="profile" />
-          <Link href="/about" className="home-section-more no-underline">
-            <T zh="更多" en="More" /> <span aria-hidden="true">→</span>
-          </Link>
+          <HomeSectionIconLink href="/about" aria-label="查看站长详情" title="更多">
+            <HomeSectionIconGlyph icon={IconUserCircle} />
+          </HomeSectionIconLink>
         </div>
         <div className="home-profile-top">
           <Link

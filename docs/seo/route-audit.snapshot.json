@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 250,
+    "routes": 251,
     "redirects": 23,
     "private": 61,
     "registeredStatic": 121,
-    "indexable": 142,
-    "canonical": 163,
-    "openGraph": 96,
-    "jsonLd": 71,
+    "indexable": 143,
+    "canonical": 164,
+    "openGraph": 97,
+    "jsonLd": 72,
     "errors": 9,
     "warnings": 135
   },
@@ -1401,6 +1401,22 @@
         "ogUrls": [
           "https://2aran.com/articles/year-summary"
         ]
+      }
+    },
+    {
+      "path": "/articles/year-summary/[id]",
+      "file": "app/(site)/articles/year-summary/[id]/page.jsx",
+      "kind": "dynamic",
+      "registered": false,
+      "indexable": true,
+      "sitemap": false,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": true,
+        "jsonLd": true,
+        "ogUrls": []
       }
     },
     {

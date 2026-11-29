@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import AgentAccessGate from '../components/AgentAccessGate'
+import { catalogActionGhostClass, catalogActionPrimaryClass } from '../components/AgentCatalogCard'
 import { agentPromptResourceKey } from '../../../lib/agentCenters/accessKeys.mjs'
 
 export default function PromptCopyButton({ prompt, promptId = '' }) {
@@ -23,7 +24,7 @@ export default function PromptCopyButton({ prompt, promptId = '' }) {
     <button
       type="button"
       onClick={copyPrompt}
-      className="inline-flex shrink-0 items-center rounded-full border border-[#8b5a1f] bg-[#8b5a1f] px-3 py-1.5 font-mono text-xs text-white transition-colors hover:bg-[#724817] dark:border-[#a1ab76] dark:bg-[#a1ab76] dark:text-[#1a1207] dark:hover:bg-[#9ba475]"
+      className={catalogActionPrimaryClass}
     >
       {state === 'copied' ? '✓ 已复制' : state === 'error' ? '× 复制失败' : '⧉ 复制 Prompt'}
     </button>
@@ -67,7 +68,7 @@ export function PromptDetailButton({ id, title, description, prompt }) {
   }
 
   const previewTrigger = (
-    <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1 text-xs font-medium text-[#8b5a1f] transition-colors hover:text-[#724817] dark:text-[#a1ab76] dark:hover:text-[#9ba475]">查看完整模板 →</button>
+    <button type="button" onClick={() => setOpen(true)} className={catalogActionGhostClass}>查看完整模板 →</button>
   )
 
   return (

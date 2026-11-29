@@ -16,7 +16,7 @@ export default function AgentCenterControls({
   const hasFilters = Boolean(query || activeTab !== tabs[0]?.id)
 
   return (
-    <div className="mb-6 rounded-2xl border border-[#d8d9d5] bg-white/85 p-3 shadow-[0_10px_35px_rgba(34,31,25,0.05)] backdrop-blur dark:border-[#2b333e] dark:bg-[#111821]/85 sm:p-4">
+    <div className="mb-4 rounded-[18px] border border-[#d8d3c9] bg-white/95 p-3 shadow-[0_8px_24px_rgba(54,47,38,0.05)] backdrop-blur dark:border-[#2b333e] dark:bg-[#111821]/95 sm:p-3.5">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-[#f2f2ed] px-3 text-[var(--site-muted)] dark:bg-[#1b2530]">
           <IconSearch size={18} aria-hidden="true" />

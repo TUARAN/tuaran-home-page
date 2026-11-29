@@ -146,3 +146,15 @@ test('离线任务去掉与标题重复的首条 H1', () => {
   })
   assert.match(prompt, /```markdown\n> 涂阿燃 ·[\s\S]*\nbody\n```/)
 })
+
+test('harness changelog starts with the current HARNESS_VERSION', async () => {
+  const { HARNESS_VERSION } = await import('../lib/distribution/harness.js')
+  const { HARNESS_CHANGELOG } = await import('../lib/distribution/harnessChangelog.js')
+  assert.equal(HARNESS_CHANGELOG[0].version, HARNESS_VERSION)
+  const versions = HARNESS_CHANGELOG.map((entry) => entry.version)
+  assert.equal(new Set(versions).size, versions.length)
+  for (const entry of HARNESS_CHANGELOG) {
+    assert.match(entry.date, /^\d{4}-\d{2}-\d{2}$/)
+    assert.ok(entry.title && entry.changes.length > 0, entry.version)
+  }
+})

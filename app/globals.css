@@ -2021,6 +2021,19 @@
     color: var(--site-ink);
   }
 
+  .home-section-icon-action {
+    line-height: 1;
+    transition: color 220ms ease, transform 220ms ease;
+  }
+
+  .home-section-icon-action:hover:not(:disabled) {
+    color: var(--site-ink);
+  }
+
+  .home-section-icon-action svg {
+    display: block;
+  }
+
   .home-profile-inner {
     position: relative;
   }
@@ -3368,74 +3381,11 @@
     max-width: none;
   }
 
-  .home-download-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.75rem;
-  }
-
-  .home-download-card {
-    display: flex;
-    min-width: 0;
-    min-height: 100%;
-    flex-direction: column;
-    padding: 1rem 1rem 0.95rem;
-    border: 1px solid var(--site-line);
-    border-radius: 1.15rem;
-    background: color-mix(in srgb, var(--site-panel-strong) var(--home-panel-opacity, 70%), transparent);
-    box-shadow: 0 12px 30px color-mix(in srgb, var(--site-shadow) 42%, transparent);
-    color: var(--site-ink);
-    text-decoration: none;
-  }
-
-  .home-download-card:hover {
-    color: var(--site-accent-strong);
-  }
-
-  .home-download-card:focus-visible {
-    outline: 2px solid var(--site-accent);
-    outline-offset: 3px;
-  }
-
-  .home-download-card strong {
-    display: block;
-    font-size: 15px;
-    line-height: 1.35;
-  }
-
-  .home-download-card small {
+  .home-download-card .home-work-copy small {
     display: -webkit-box;
-    margin-top: 0.45rem;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
-    font-size: 12px;
-    line-height: 1.55;
-    color: var(--site-muted);
-  }
-
-  .home-download-action {
-    margin-top: auto;
-    padding-top: 0.85rem;
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  @media (min-width: 768px) {
-    .home-download-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (min-width: 1280px) {
-    .home-download-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
-  /* 瀑布流一栏内不再展开 2/3 列小格，避免整屏宽区块假象 */
-  .home-masonry-item .home-download-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   @media (max-width: 767px) {
@@ -3491,16 +3441,6 @@
       margin-bottom: 0;
       padding: 0.85rem 0.9rem 1rem;
       background: var(--page-bg);
-    }
-
-    .home-download-card {
-      border-radius: 1rem;
-      background: var(--site-panel);
-      box-shadow: none;
-    }
-
-    .home-download-card:hover {
-      color: var(--site-ink);
     }
 
     .home-book-cover {

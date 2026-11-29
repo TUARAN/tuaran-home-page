@@ -92,12 +92,12 @@
 - 打分诊标签。不得跳过。带 `needs:design`、`needs:decision` 或 `needs:assets` 时停在 Issue。
 - 只有 `priority:now` 且没有上述 `needs:*` 时才开 PR。
 - 例外：纯笔误、修复已经变红的 CI、站长当次明确说「直接改」或「别开 Issue」。
-- 助手不 merge。站长说「合」之后用 **Create a merge commit** 合入 PR；仅当站长当次明确要求 squash 时才用 squash。
+- 站长说「合」时，助手用 **Create a merge commit** 合入 PR（`gh pr merge --merge` 即可）。未听到「合」之前不 merge。仅当站长当次明确要求 squash 时才用 squash。
 
 ## Git 发布规则
 
 - **提交作者名**：向本仓提交时 Git `user.name` 统一为 `TUARAN`（与 GitHub 账号一致）；勿使用 `CodeMiner-掘金安东尼` 等历史署名。邮箱保持站长常用邮箱不变；不重写历史提交的作者字段。
-- **开工隔离（强制）**：任何代码、配置或文档改动，先在独立 worktree 的短分支上开工，不在主工作区直接写文件或提交。主仓（`.git` 为目录）用 `npm run worktree:add -- <类型> <任务名>` 创建卫星并链主仓 `node_modules`（会先自动拆掉已合并且干净的卫星）；`npm run worktree:prune` / `worktree:prune -- --apply` 见 `docs/specs/branch-management.md`「合并后清理」。数量上限、任务型 worktree 与按智能体占坑的槽位见同文件「Worktree：任务型与智能体槽位」与「依赖与磁盘」。**卫星 worktree 禁止 `npm install` / `npm ci`**；缺依赖只在主仓安装。主工作区由多个智能体共享，在其中 `checkout` 新分支**不算隔离**——目录相同，他人未提交改动仍混在一起。`pre-commit` 钩子拒绝主工作区的任何提交，并在卫星拒绝实体 `node_modules`。站长明确要求在主工作区直接提交的小改动用 `ALLOW_MAIN_COMMIT=1 git commit ...` 绕过。云端 VM 的 clone 不带本机钩子配置，仍须按本条自觉开工。
+- **改动规模**：**小改动**（文案、文档、单点修复、规范小补丁，或站长当次说「直接改」「别开 Issue」）默认在主 worktree 的 `main` 上改、提交、推送，不必开分支或卫星 worktree。`pre-commit` 拒绝主工作区提交时，用 `ALLOW_MAIN_COMMIT=1 git commit ...` 绕过。**非琐碎改动**（多文件、页面结构、运行时/接口、共享组件、架构、调研批量治理等）在独立 worktree 的短分支上开工：`npm run worktree:add -- <类型> <任务名>` 创建卫星并链主仓 `node_modules`（会先自动拆掉已合并且干净的卫星）；`npm run worktree:prune` / `worktree:prune -- --apply` 见 `docs/specs/branch-management.md`「合并后清理」。数量上限、任务型 worktree 与按智能体占坑的槽位见同文件「Worktree：任务型与智能体槽位」与「依赖与磁盘」。**卫星 worktree 禁止 `npm install` / `npm ci`**；缺依赖只在主仓安装。主工作区常被多个智能体共享，在其中 `checkout` 新分支**不算隔离**——目录相同，他人未提交改动仍混在一起。助手未经站长明确点名，不要在主 worktree 上随意 `git switch` 到其他分支。云端 VM 的 clone 不带本机钩子配置，仍须按本条自觉开工。
 - 分支命名、数量上限、合并后清理与归档，以 `docs/specs/branch-management.md` 为准（后台 `/admin/branch-rules`）。默认用 merge commit 合 PR，图谱与 `git branch --merged` 可保留分支合流关系；分支线上的逐笔提交由 GitHub `refs/pull/<N>/head` 追溯，不打标签。没有 PR 的搁置分支推到 `refs/archive/<名称>` 归档。标签只用于发布与版本。
 - 用户说“push”时，只提交当前任务范围内的改动并推送当前分支；如果当前分支是 `main`，就直接推送 `main`。不要因此自动创建分支或 Pull Request。
 - 用户说“开 PR”或“建分支”时，按任务类型选前缀，创建 `<类型>/<简短任务名>` 分支，提交任务范围内的改动，推送分支并创建 Pull Request。前缀白名单与选型见 `docs/specs/branch-management.md`。

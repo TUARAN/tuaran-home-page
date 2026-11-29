@@ -1,10 +1,10 @@
 ---
 name: 2aran-distributor
 description: >
-  阿燃分发智能体（2aran-distributor）。用 ego lite 把 2aran.com 或自备 Markdown 发到掘金、CSDN、X、小红书、知乎、今日头条、51CTO、微博等外部平台。
-  Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章同步到自己的内容平台账号。
+  阿燃分发智能体（2aran-distributor）。用 ego lite 把 2aran.com 长文、短文（观点/沸点/推文）或自备 Markdown 发到掘金、CSDN、X、小红书、知乎、今日头条、51CTO、微博等外部平台。
+  Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/短帖同步到自己的内容平台账号。
 metadata:
-  version: "1.4.6"
+  version: "1.5.0"
 ---
 
 # 2aran-distributor
@@ -13,7 +13,7 @@ metadata:
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.4.6`；两者不一致时先停下，从站内重新下载 SKILL.md 或请站长更新 skill。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.5.0`；两者不一致时先停下，从站内重新下载 SKILL.md 或请站长更新 skill。
 - 任务列出的平台在下方没有手册时，先问任务创建者：跳过，还是边探索边发布。探索发布时同样遵守全部安全规则，并在回报里给出这个平台的手册草稿（入口、登录判断、步骤、核对、成功标志）。
 - 按任务里的平台顺序逐个处理：一个平台发布并核对完，再开始下一个。
 
@@ -23,6 +23,8 @@ metadata:
 - 只用 ego lite 的「Aran」账号：创建任务空间时传 `{ profileId: "Profile 1" }`。不要用其他 profile，也不要改用别的浏览器。
 - 每个平台先确认已登录；未登录就把任务空间交给站长登录（handOff），站长回复后再继续。
 - 全部平台处理完后关闭任务空间（`finish({ keep: [] })`）。
+- 富文本正文（Tiptap / ProseMirror / Draft.js）与知乎、T3 任务成功路径一致：聚焦后 `page.keyboard.paste({ text, html })`，`text` 与 `html` 须同时提供。不要用 `innerHTML` / `innerText` / `execCommand` 当捷径。
+- `page.evaluate(fn, data)` 的 `data` 只能是单个 JSON 可序列化对象；多个字段包进一个对象，勿把 `title`、`summary` 当作第二、第三个参数。
 
 ## 安全规则
 
@@ -31,13 +33,21 @@ metadata:
 - 同一平台发布失败后，先到平台的草稿箱和文章列表确认有没有留下内容，再决定是否重试，避免重复发布。
 - 只处理任务里列出的平台。
 
+## 内容处理 · 短文
+
+- 任务 `contentShape` 为 `short` 时走本节，并与对应平台的 `mode: short` 手册配合；长文仍走「内容处理」长文规则。
+- 正文以领取 JSON 的 `variants.<platformId>.text` 为准，不要改写任务措辞；无 `authorIntroHtml`，不要粘三行 blockquote。
+- 文内「本站」改成「我的个人站」。`appendSourceLink` 为 true 时文末可能已含 `原文：<url>`，勿重复追加。
+- 短任务按平台手册核对字数与链接；图片仅当 `media` 非空且手册要求时处理。
+- 回报 `articleUrl` 仍为各平台公开帖链（推文 status、沸点 pin、想法等）。
+
 ## 内容处理
 
-- 正文使用任务里的 Markdown 原文，保留图片、代码块、引用和标题层级；开头的作者署名为三行 blockquote，段与段之间有空行（建任务已预处理）。建任务时已将「适用范围」等边界说明引用挪到文末（紧贴「信息来源」节之前），与站内文章页一致，外发不要再抄回文首；不要把三行作者介绍合并成一段。
+- 正文使用任务里的 Markdown 原文，保留图片、代码块、引用和标题层级；开头的作者署名为单块 blockquote、连续三行 `>`（建任务已预处理）。建任务时已将「适用范围」等边界说明引用挪到文末（紧贴「信息来源」节之前），与站内文章页一致，外发不要再抄回文首；不要把三行作者介绍合并成普通段落或拆成多个引用块。
 - 平台编辑页有独立「标题」输入框时：标题只填该输入框，正文不得再保留与标题相同的首条 `#` 标题（建任务时已去掉；若仍出现，发布前先删掉）。
 - 正文里指代站点的「本站」改成「我的个人站」，其他内容不改写。
 - 掘金：站内图床（2aran.com）与预览「转存失败」/裂图必须走「下载 → 编辑器上传 → 替换 Markdown 链接」；含 `<figure>`/`<svg>` 的 HTML 需截图或导出 PNG 后上传替换，不能只粘贴原始 HTML。详见掘金手册「图床替换」。
-- 站内 TL;DR 旁的作者介绍不在 `article.prose-tuaran` 里。掘金/CSDN/51CTO 用任务 `markdown` 文首三行作者 blockquote；富文本平台（X、小红书、知乎、今日头条、微博头条）须先粘任务 JSON 的 `authorIntroHtml`（或 skill 里等价的作者介绍 HTML），再粘从站内原文 evaluate 得到的正文 HTML，两次粘贴都在正文最前、章节 h2 之前。51CTO 优先整篇 Markdown，不行再走 HTML。
+- 站内 TL;DR 旁的作者介绍不在 `article.prose-tuaran` 里。掘金/CSDN/51CTO 用任务 `markdown` 文首三行作者 blockquote；富文本平台（X、知乎、今日头条、微博头条）须先粘 `authorIntroHtml` 再粘正文 HTML。**小红书长文例外**：禁止把 `authorIntroHtml` / 三行 blockquote 粘进 tiptap（一键排版后第 1 张图易空白）；标题只填长文标题框，tiptap 文首勿再粘同款标题。tiptap 只用 `xhsTiptapPaste` 或 `distributor-xhs-paste.mjs` 输出：`keyboard.paste` 后文首为摘要首句 + 正文。51CTO 优先整篇 Markdown，不行再走 HTML。
 - 标题超过平台字数上限时，取原标题冒号前的部分；仍超出就从原标题里删减，不新编措辞，并记进回报。
 - 文章类型：正文开头注明转译或转载外部原文时，按「翻译」或「转载」发布并填写那个原文链接；否则选「原创」。
 - 摘要按平台字数限制从任务里的摘要压缩，不编造正文没有的信息。
@@ -130,20 +140,73 @@ const row = (await res.json()).data?.find((x) => x.article_info?.title === title
 - 核对：发布完成后地址应跳到 `https://x.com/<账号>/status/<ID>`，或在 `compose/articles` 的 Published 列表见到该标题；`/compose/articles/edit/<id>` 仅 Draft 不能记 published。
 - 成功标志：任务台 `articleUrl` 填 `/status/<ID>` 完整链；不要用 Articles 草稿 edit 链代替。
 
-### 小红书（`xiaohongshu`，2026-11-28 实测）
+### 小红书（`xiaohongshu`，2026-11-29 实测）
 
 - 入口：https://creator.xiaohongshu.com/publish/publish?from=menu&target=article
 - 登录判断：跳到 creator.xiaohongshu.com/login 登录页，就是未登录。
 - 步骤：
-  1. 点「写长文」标签，再点「新的创作」。先关掉「图片可以编辑啦」之类的功能引导弹窗（点弹窗右上角 X）。
-  2. 标题填 `textarea[placeholder="输入标题"]`（≤64 字）。
-  3. 正文是 tiptap（`.tiptap.ProseMirror`），只保留 h1、h2、段落、列表和引用，加粗、链接、表格都会丢：粘贴前把 h2→h1、h3/h4→h2，表格改成列表（同 X），图片换成 `[[IMGn]]` 占位。正文区可能被 `xhs-publish-btn` 挡住点击，用 evaluate 对 `.tiptap.ProseMirror` 调 `focus()` 后再粘贴。
-  4. 图片：选中占位段落，先 `page.waitForFileChooser()` 再点工具栏图片按钮，`setFiles` 上传下载好的图片，然后删掉占位文字。
-  5. 点「一键排版」选模板（默认「逻辑结构」即可），点「下一步」生成图片卡片并进入笔记表单。弹出定位权限时关掉再继续。
-  6. 笔记标题 `input[placeholder="填写标题会有更多赞哦"]` 最多 20 字：超出时按「标题过长」规则截短。笔记正文（≤1000 字）填任务摘要。
-  7. 话题：在笔记正文末尾输入 `#话题词`，等联想列表出现后按回车，最多 3 个，从站内标签就近匹配。
-  8. 「原创声明」属于权利声明，按安全规则先问站长；不要关联活动（误关联时点「取消关联」）。
-  9. 点可见的「发布」按钮（用 evaluate 算坐标点击，避免点到 `xhs-publish-btn` 上的其他区域）。
+  1. 「写长文」「新的创作」若 `page.click` 被 `<span>` 拦截，用 `evaluate` 按按钮文案 `click()`，不要点外层容器。
+  2. 先关掉「图片可以编辑啦」等功能引导（弹窗右上角 X）。
+  3. 标题：`page.fill('textarea[placeholder="输入标题"]', 任务 title)`（≤64 字）。
+  4. 正文 tiptap：**勿粘 `authorIntroHtml`/blockquote**（第 1 张图会空白）。任务台用领取 JSON 的 `xhsTiptapPaste`；离线/自备账号在仓库根 `node scripts/distributor-xhs-paste.mjs --title "…" --summary "…"`（stdin=Markdown 或 `--article-html-file`）一次生成后 `keyboard.paste({ text, html })`；表格改列表（同 X），图片可 `[[IMGn]]` 占位。粘贴后「字数」须远大于 500。
+  5. 占位图：选中段落后 `waitForFileChooser` + 工具栏图片 + 本地上传；可跳过非关键图。**卡片分页（1/N）页不算发布成功。**
+  6. 点「一键排版」（默认「逻辑结构」）后**必须**运行「核对第 1 张卡片」片段：第 1 张应有平台标题（标题框）与 `xhsTiptapPaste.lead`，**不应**在标题/阅读时长后再出现一遍同款标题；缺 lead 或第 1 张近乎空白则重粘粘贴包并重新排版。
+  7. 核对通过后点**「下一步」**至笔记表单：`input[placeholder*="填写标题"]`（≤20 字）。笔记正文（≤1000 字）填 `summary`，文首可加一行作者署名（来自 `authorIntroHtml` 纯文本，非 blockquote）。
+  8. 笔记标题按「标题过长」截短。话题在笔记正文末尾 `#智能体` 等，回车选联想，最多 3 个。
+  9. 「原创声明」按安全规则先问站长。最终「发布」用 `getBoundingClientRect` + `mouse.click`，避免点到浮动 `xhs-publish-btn`。
+- 打开写长文（规避 click 拦截）：
+
+  ```js
+  ['写长文', '新的创作'].forEach((label) =>
+  [...document.querySelectorAll('*')].find((e) => e.textContent?.trim() === label)?.click());
+  ```
+
+- 笔记表单赋值（evaluate 单对象）：
+
+  ```js
+  await page.evaluate(({ noteTitle, summary }) => {
+  const titleInput = document.querySelector('input[placeholder*="填写标题"]');
+  if (titleInput) {
+    titleInput.value = noteTitle;
+    titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  const desc = document.querySelector('textarea[placeholder*="正文"]');
+  if (desc) {
+    desc.value = summary.slice(0, 1000);
+    desc.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+}, { noteTitle, summary });
+  ```
+
+- 核对第 1 张卡片非空（一键排版后）：
+
+  ```js
+  const lead = xhsTiptapPaste?.lead || "";
+const card1 = await page.evaluate(({ title, lead }) => {
+  const chunk = document.body.innerText || "";
+  const t12 = title ? title.slice(0, Math.min(12, title.length)) : "";
+  const hasLead = lead && chunk.includes(lead.slice(0, 20));
+  const pageOne = chunk.includes("1/");
+  let dupTitle = false;
+  if (t12 && pageOne) {
+    const i = chunk.indexOf(t12);
+    if (i >= 0) dupTitle = chunk.indexOf(t12, i + t12.length) >= 0;
+  }
+  const emptyFirst = pageOne && !hasLead && !/一、|先给结论/.test(chunk);
+  return { ok: !emptyFirst && hasLead && !dupTitle, hasLead, dupTitle, preview: chunk.slice(0, 220) };
+}, { title, lead });
+if (!card1.ok) throw new Error("xhs card 1: fix lead or duplicate title; regenerate xhsTiptapPaste and re-layout");
+  ```
+
+- 粘贴 xhsTiptapPaste（任务台已生成）：
+
+  ```js
+  const paste = xhsTiptapPaste;
+if (!paste?.html || !paste?.text) throw new Error("missing xhsTiptapPaste");
+await page.click("loc=css:.tiptap.ProseMirror");
+await page.keyboard.paste({ text: paste.text, html: paste.html });
+  ```
+
 - 核对：打开 https://creator.xiaohongshu.com/new/note-manager ，在「审核中」或「已发布」按标题匹配（笔记标题可能被截到 20 字）；长文「一键排版」预览页不算发布成功；noteId 在 `note-card` 的 `data-impression` 里。
 - 成功标志：笔记管理出现该笔记且状态为审核中或已发布；`articleUrl` 优先 `https://www.xiaohongshu.com/explore/<笔记ID>`，审核中若无 explore 链可填笔记管理页并记 `reviewing`；勿填仅停留在发布流程的 URL。
 
@@ -153,7 +216,7 @@ const row = (await res.json()).data?.find((x) => x.article_info?.title === title
 - 登录判断：跳到 www.zhihu.com/signin 登录页，就是未登录。
 - 步骤：
   1. 标题填 `textarea[placeholder="请输入标题（最多 100 个字）"]`。
-  2. 正文是 Draft.js（`.public-DraftEditor-content`）：聚焦后**先** `page.keyboard.paste({ html: authorIntroHtml })` 粘贴任务 JSON 的三行作者介绍（blockquote），**再**粘贴站内 `article.prose-tuaran` HTML（去重 h1、绝对化图片链）。顺序不能反；作者介绍不在站内正文 DOM 里，漏粘就会缺块。
+  2. 正文是 Draft.js（`.public-DraftEditor-content`）：聚焦后**先** `page.keyboard.paste({ text, html: authorIntroHtml })` **再** `paste({ text, html: 正文HTML })`（`text` 必填）。顺序不能反；作者介绍不在站内正文 DOM 里，漏粘就会缺块。
   3. 第二次粘贴后核对文首应有三段引用样式作者信息，再核对标题层级、表格、列表与图片；图片会自动转存到 pic-private.zhihu.com，等转存完成后再继续。
   4. 封面：`page.setInputFiles('input.UploadPicture-input', 路径)` 上传正文第一张图。
   5. 话题：先点「添加话题」，再鼠标点击「搜索话题...」输入框（不点击就输入不进去），输入关键词后点击输入框下方匹配的结果，最多 3 个。
@@ -162,18 +225,34 @@ const row = (await res.json()).data?.find((x) => x.article_info?.title === title
 - 核对：发布跳转后 URL 为 `https://zhuanlan.zhihu.com/p/<ID>`（无 `/edit`），打开核对章节标题、表格与图片；仍在 `/write` 或 `/p/<ID>/edit` 则未成稿。
 - 成功标志：任务台 `articleUrl` 必须为 `https://zhuanlan.zhihu.com/p/<ID>`，不带 `/edit`。
 
-### 头条（`toutiao`，2026-11-28 实测）
+### 头条（`toutiao`，2026-11-29 实测）
 
 - 入口：https://mp.toutiao.com/profile_v4/graphic/publish
 - 登录判断：跳到 mp.toutiao.com/auth/page/login 登录页，就是未登录。
 - 步骤：
-  1. 先关掉右侧「头条创作助手」抽屉（它会挡住标题框）。顶部提示的旧草稿与本任务无关时不要点开。
-  2. 标题 `textarea[placeholder="请输入文章标题（2～30个字）"]` 最多 30 字：超出时按「标题过长」规则截短。
-  3. 正文是 ProseMirror（`.ProseMirror`）：聚焦后粘贴站内原文 HTML。表格和图片能保留（图片自动转存），但所有标题都会变成 h1、多数链接会丢，这是平台限制，记进手册偏差即可。
-  4. 封面默认取正文图片，确认有图即可。「投放广告」是必选项，保持默认。
-  5. 默认勾选的「头条首发」要取消（文章已在其他平台发布）；「同时发布微头条」不在任务范围内，也要取消。「作品声明」留空，要加声明时按安全规则先问站长。
-  6. 点「预览并发布」，在预览页点「确认发布」。
-  7. 发布后按「核对」区分：标题在平台上可能被截短（2～30 字），用任务 title 前缀在列表里匹配。
+  1. 先收起右侧「头条创作助手」抽屉（挡住标题与 `.ProseMirror` 点击）。顶部无关旧草稿不要点开。
+  2. 标题：`page.fill('textarea[placeholder*="请输入文章标题"]', 截短标题)`（2～30 字）。填写后页面不得仍提示「还需输入 N 个字」；勿只靠 `evaluate` 赋 `value` 而不 `fill`/`input` 事件。
+  3. 正文 ProseMirror：与 T3 等已发布图文同一套路——`page.click(".ProseMirror")` 后先 `keyboard.paste({ text, html: authorIntroHtml })` 再 `paste({ text, html: 正文HTML })`；发布前 `textContent.length` 应明显大于 500。勿用 `innerHTML` 赋 `value`（易只剩个位数或 `undefined`）。
+  4. 表格/图片大多能保留；标题会扁平、部分外链会丢，记手册偏差。封面有正文图即可；「投放广告」保持默认。
+  5. 取消「头条首发」「同时发布微头条」。「作品声明」留空，需声明时先问站长。
+  6. 点「预览并发布」，预览页点「确认发布」。
+  7. 核对：在 `profile_v4/graphic/articles` 按截短标题找「审核中」；仅 `manage/draft` 有稿则记 `draft`。
+- 收起创作助手：
+
+  ```js
+  [...document.querySelectorAll('button, [role="button"]')]
+  .find((e) => /创作助手|收起|关闭/.test(e.textContent || e.getAttribute('aria-label') || ''))?.click();
+  ```
+
+- 核对标题与正文字数：
+
+  ```js
+  await page.evaluate(() => ({
+  titleLen: document.querySelector('textarea[placeholder*="文章标题"]')?.value?.length,
+  proseLen: document.querySelector('.ProseMirror')?.textContent?.length,
+}));
+  ```
+
 - 核对：打开 https://mp.toutiao.com/profile_v4/graphic/articles 按截短后的标题找「审核中」；若无，再查 https://mp.toutiao.com/profile_v4/manage/draft — 仅草稿箱有则为 draft，不能记 published。确认无「首发」误勾选。
 - 成功标志：图文列表出现该文（通常审核中）；`articleUrl` 用列表预览/详情链或后续 `https://www.toutiao.com/item/<ID>`，勿只填 `graphic/publish` 编辑页。
 
@@ -210,6 +289,77 @@ const row = (await res.json()).data?.find((x) => x.article_info?.title === title
 - 核对：发布后在 https://weibo.com/ 个人主页「文章」列表，或编辑器「已发布」列表，按标题匹配；`#/draft/<id>` 仅草稿不能记 published。打开成稿链核对标题与首段。
 - 成功标志：前台可见头条文章链（形如 `https://weibo.com/ttarticle/p/show?id=...` 或列表给出的文章 URL）；`articleUrl` 填该读者链，勿只填 `card.weibo.com/article/v5/editor#/draft/...`。
 
+### 短文形态手册
+
+### 掘金 · 短文（`juejin`，2026-11-29 实测）
+
+- 入口：https://juejin.cn/pin
+- 登录判断：页面弹出登录框，或右上角出现「登录」按钮，就是未登录。
+- 步骤：
+  1. 打开沸点发布入口（首页侧栏「沸点」→ 输入框，或任务入口 URL）。确认编辑器为空；已有内容时按安全规则先问站长。
+  2. 任务 `variants.juejin.text` 整段填入沸点输入框（contenteditable / textarea）；用 `input` 事件回读字数，不要用 `innerHTML` 捷径。
+  3. 含 `#话题` 时从任务 tags 就近生成，回车点选联想；图片类 media 若有则走编辑器上传，纯文本任务可跳过。
+  4. 点「发布」前核对正文与任务一致；发布后按「核对」在沸点流或个人主页查匹配片段（无独立标题时用正文前 20 字匹配）。
+- 写入沸点（evaluate 单对象）：
+
+  ```js
+  const el = document.querySelector('[contenteditable="true"], textarea');
+if (el) {
+  const text = body;
+  if (el.isContentEditable) el.textContent = text;
+  else el.value = text;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+  ```
+
+- 核对：在 https://juejin.cn/pin 或个人沸点列表按正文前 20–40 字匹配；编辑器页未点发布不能记 published。
+- 成功标志：沸点详情 URL 形如 `https://juejin.cn/pin/<id>` 或在列表中可打开的沸点链；`articleUrl` 填该读者链。
+
+### X · 短文（`twitter`，2026-11-29 实测）
+
+- 入口：https://x.com/compose/post
+- 登录判断：跳到 x.com/i/flow/login 或出现「Sign in」，就是未登录。
+- 步骤：
+  1. 打开发推编辑器。使用 `variants.twitter.text`（须 ≤280 字含可选原文链）；超长时任务已截断，不要再改写。
+  2. 聚焦发帖框后 `page.keyboard.type` 或粘贴纯文本；Premium 长帖不在本手册范围，先问站长。
+  3. 核对字数环/预览与任务一致后点「Post」。
+- 核对：发布后跳转 `https://x.com/<账号>/status/<id>` 或在个人时间线见到该段文字。
+- 成功标志：任务台 `articleUrl` 填 `/status/<id>` 完整链；勿把 `/compose/post` 当已发布。
+
+### 知乎 · 短文（`zhihu`，2026-11-29 实测）
+
+- 入口：https://www.zhihu.com/
+- 登录判断：跳到 www.zhihu.com/signin，就是未登录。
+- 步骤：
+  1. 首页或创作入口打开「写想法」。编辑器空白时填入 `variants.zhihu.text`。
+  2. 想法不支持长文 blockquote 作者介绍；勿粘 `authorIntroHtml`。
+  3. 可配图：media 有图时上传第一张；纯文字任务跳过。
+  4. 点「发布想法」，等待跳转或列表出现。
+- 核对：在个人主页「想法」列表按正文片段匹配；仍在编辑页不算 published。
+- 成功标志：想法详情链 `https://www.zhihu.com/pin/<id>` 或列表给出的公开 URL。
+
+### 微博 · 短文（`weibo`，2026-11-29 实测）
+
+- 入口：https://weibo.com/
+- 登录判断：跳到登录页或发文要求登录，就是未登录。
+- 步骤：
+  1. 首页「说说你的新鲜事」或等价发帖框。填入 `variants.weibo.text`。
+  2. 外链图需上传到微博图床；任务 media 有图时下载后走上传，不要用未转存外链。
+  3. 点「发送」后按核对查个人主页时间线。
+- 核对：个人主页时间线出现该正文片段；草稿箱仅有则为 draft。
+- 成功标志：微博详情 `https://weibo.com/<uid>/<mid>` 或前台可见 permalink。
+
+### 头条 · 短文（`toutiao`，2026-11-29 实测）
+
+- 入口：https://mp.toutiao.com/profile_v4/weitoutiao/publish
+- 登录判断：跳到 mp.toutiao.com/auth/page/login，就是未登录。
+- 步骤：
+  1. 微头条发布页。标题可不填；正文用 `variants.toutiao.text`（任务已按约 500 字裁剪）。
+  2. 勿勾选同步成长文；与长文「头条图文」任务互斥。
+  3. 点发布后在微头条列表查「审核中」或已发布。
+- 核对：在 mp 微头条管理列表按正文片段匹配；仅草稿箱为 draft。
+- 成功标志：列表中的微头条预览链或 `https://www.toutiao.com/w/<id>/` 类读者链。
+
 ## 自备账号模式
 
 - 任务标明「自备账号（guest）」时走本节；含「任务地址」和「token」的是站长任务台，访客不要混用。
@@ -224,7 +374,7 @@ const row = (await res.json()).data?.find((x) => x.article_info?.title === title
 ## 任务台模式
 
 - 任务给出「任务地址」和「token」时用任务台模式；任务直接带 Markdown 原文时是离线任务，跳过本节，处理完在对话里回报。
-- 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。返回 JSON：title、url、summary、tags、platformIds、markdown、`authorIntroHtml`、`harnessVersion、results。Markdown 平台用 markdown；富文本平台先粘 authorIntroHtml，再粘站内正文 HTML。
+- 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。长文 JSON：title、url、summary、tags、platformIds、`contentShape: article`、markdown、`authorIntroHtml`、`xhsTiptapPaste`（含 xiaohongshu 时）、harnessVersion、results。短文 JSON：`contentShape: short`、body、variants、media、platformModes、appendSourceLink，无 markdown/authorIntroHtml。长文：Markdown 平台用 markdown；富文本先 authorIntroHtml 再正文 HTML；小红书长文只用 `xhsTiptapPaste`。短文：按各平台 short 手册用 `variants` 填编辑器。
 - harnessVersion 与本 skill 版本不一致时先停下，请站长更新 skill。
 - results 里已有「published / reviewing / draft」结果的平台不要重复发布，先问站长。
 - 每个平台处理完立刻回报，不要等全部结束。用 heredoc 把 JSON 从标准输入传给 curl，避免引号转义：`curl -sS -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" --data-binary @- <任务地址>`，请求体 `{"action":"result","platformId":"juejin","status":"published","articleUrl":"…","notes":"…","playbookDeviation":"…"}`。`articleUrl` 填手册「成功标志」里的公开成稿址；各平台编辑器/compose/drafts 链仅在 `status: draft` 且手册核对确认未成稿时使用。

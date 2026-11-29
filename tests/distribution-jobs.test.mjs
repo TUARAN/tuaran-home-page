@@ -22,6 +22,7 @@ import { buildDistributionClaimPrompt } from '../lib/distribution/taskPrompt.js'
 async function createD1() {
   const sqlite = new DatabaseSync(':memory:')
   sqlite.exec(await readFile(new URL('../migrations/0139_distribution_agent_jobs.sql', import.meta.url), 'utf8'))
+  sqlite.exec(await readFile(new URL('../migrations/0141_distribution_jobs_short.sql', import.meta.url), 'utf8'))
   return {
     sqlite,
     prepare(sql) {
@@ -85,7 +86,8 @@ test('智能体领取、逐平台回报、收尾后 token 失效', async () => {
   assert.deepEqual(claimed.platformIds, ['juejin', 'csdn'])
   assert.ok(claimed.markdown.includes(`](${SITE_ORIGIN}/images/a.png)`))
   assert.match(claimed.markdown, /^> 涂阿燃 ·/)
-  assert.match(claimed.authorIntroHtml, /<blockquote><p>涂阿燃 ·/)
+  assert.match(claimed.authorIntroHtml, /<blockquote>[\s\S]*<p>涂阿燃 ·/)
+  assert.equal((claimed.authorIntroHtml.match(/<blockquote/g) || []).length, 1)
 
   await assert.rejects(reportDistributionResult(db, id, token, { platformId: 'zhihu', status: 'published' }, 3_000), /PLATFORM_NOT_IN_JOB/)
   await assert.rejects(reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'done' }, 3_000), /INVALID_RESULT_STATUS/)
@@ -93,6 +95,8 @@ test('智能体领取、逐平台回报、收尾后 token 失效', async () => {
   await reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'reviewing', articleUrl: 'https://juejin.cn/post/1', playbookDeviation: '按钮改名' }, 4_000)
 
   const [listed] = await listDistributionJobs(db)
+  assert.equal(listed.contentShape, 'article')
+  assert.equal(listed.bodyPreview, '')
   assert.equal(listed.results.length, 1)
   assert.equal(listed.results[0].status, 'reviewing')
   assert.equal(listed.results[0].playbookDeviation, '按钮改名')
@@ -104,6 +108,52 @@ test('智能体领取、逐平台回报、收尾后 token 失效', async () => {
   const [finished] = await listDistributionJobs(db)
   assert.equal(finished.status, 'partial')
   assert.equal(finished.tokenExpiresAt, 0)
+})
+
+test('短文任务领取 variants，不含 authorIntroHtml', async () => {
+  const db = await createD1()
+  const bodyText = '分发智能体现在也支持短文同步了。'
+  const url = `${SITE_ORIGIN}/feed/demo-short`
+  const { id, token } = await createDistributionJob(
+    db,
+    {
+      contentShape: 'short',
+      title: '短文测试',
+      url,
+      summary: '摘要',
+      bodyText,
+      platformIds: ['juejin', 'twitter'],
+      appendSourceLink: true,
+    },
+    { now: 1_000 },
+  )
+  const claimed = await claimDistributionJob(db, id, token, 2_000)
+  assert.equal(claimed.contentShape, 'short')
+  assert.equal(claimed.body, bodyText)
+  assert.ok(claimed.variants.juejin.text.includes('原文：'))
+  assert.ok(claimed.variants.twitter.text.length <= 280)
+  assert.equal(claimed.authorIntroHtml, undefined)
+  assert.equal(claimed.markdown, undefined)
+
+  const [listedShort] = await listDistributionJobs(db)
+  assert.equal(listedShort.contentShape, 'short')
+  assert.ok(listedShort.bodyPreview.includes('短文同步'))
+  assert.equal(listedShort.bodyLength, bodyText.length)
+})
+
+test('领取含小红书时附带 xhsTiptapPaste', async () => {
+  const db = await createD1()
+  const { id, token } = await createDistributionJob(
+    db,
+    { ...ARTICLE, markdown: '> 涂阿燃\n\n## 小节\n\n正文。', platformIds: ['xiaohongshu'] },
+    { now: 1_000 },
+  )
+  const claimed = await claimDistributionJob(db, id, token, 2_000)
+  assert.ok(claimed.xhsTiptapPaste?.html)
+  assert.ok(claimed.xhsTiptapPaste?.text)
+  assert.ok(claimed.xhsTiptapPaste?.lead)
+  assert.ok(claimed.xhsTiptapPaste.html.startsWith('<p>'))
+  assert.ok(!claimed.xhsTiptapPaste.html.includes('<blockquote>'))
 })
 
 test('token 过期、取消和重新签发', async () => {
@@ -138,6 +188,7 @@ test('领取指令只带任务地址和 token，不带正文', () => {
   assert.ok(prompt.includes('- 任务地址：http://localhost:3000/api/distribution/agent/jobs/abc'))
   assert.ok(prompt.includes('- token：tok'))
   assert.ok(prompt.includes('- 文章：T 1'))
+  assert.ok(buildDistributionClaimPrompt({ jobId: 'abc', token: 'tok', title: '短', contentShape: 'short' }).includes('形态：短文'))
   assert.ok(!prompt.includes('markdown'))
   assert.ok(buildDistributionClaimPrompt({ jobId: 'abc', token: 't' }).includes(`${SITE_ORIGIN}/api/distribution/agent/jobs/abc`))
 })

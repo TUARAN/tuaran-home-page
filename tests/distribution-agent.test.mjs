@@ -3,7 +3,12 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
 import { AGENT_JOB_MODE_RULES, DISTRIBUTOR_SKILL_NAME, HARNESS_RULES, HARNESS_VERSION, SITE_ORIGIN } from '../lib/distribution/harness.js'
-import { DISTRIBUTION_AGENT_PLATFORM_IDS, DISTRIBUTION_PLAYBOOKS } from '../lib/distribution/playbooks.js'
+import {
+  DISTRIBUTION_AGENT_PLATFORM_IDS,
+  DISTRIBUTION_PLAYBOOKS,
+  DISTRIBUTION_SHORT_AGENT_PLATFORM_IDS,
+  DISTRIBUTION_SHORT_PLAYBOOKS,
+} from '../lib/distribution/playbooks.js'
 import { DISTRIBUTION_PLATFORMS, distributionPlatformShortLabel, getDistributionPlatform } from '../lib/distribution/platforms.js'
 import { buildDistributorSkill } from '../lib/distribution/skill.js'
 import { buildDistributionTaskPrompt, buildGuestDistributionTaskPrompt } from '../lib/distribution/taskPrompt.js'
@@ -14,6 +19,16 @@ test('平台注册表 id 唯一，手册只覆盖已登记平台', () => {
   for (const id of DISTRIBUTION_AGENT_PLATFORM_IDS) assert.ok(getDistributionPlatform(id), id)
   assert.equal(distributionPlatformShortLabel('JUEJIN'), '掘金')
   assert.equal(getDistributionPlatform('unknown'), null)
+})
+
+test('短文手册字段完整', () => {
+  assert.deepEqual(DISTRIBUTION_SHORT_AGENT_PLATFORM_IDS, ['juejin', 'twitter', 'zhihu', 'weibo', 'toutiao'])
+  for (const [id, playbook] of Object.entries(DISTRIBUTION_SHORT_PLAYBOOKS)) {
+    assert.match(playbook.verifiedAt, /^\d{4}-\d{2}-\d{2}$/, id)
+    assert.equal(playbook.mode, 'short', id)
+    for (const key of ['entry', 'login', 'verify', 'success']) assert.ok(playbook[key], `${id}.${key}`)
+    assert.ok(playbook.steps.length > 0, id)
+  }
 })
 
 test('每条手册字段完整', () => {
@@ -46,6 +61,9 @@ test('skill 带版本、全部规则和手册', () => {
   }
   assert.ok(skill.includes("document.querySelector('.CodeMirror').CodeMirror.setValue(markdown)"))
   assert.ok(skill.includes('button.btn-b-red'))
+  assert.ok(skill.includes('内容处理 · 短文'))
+  assert.ok(skill.includes('### 短文形态手册'))
+  assert.ok(skill.includes('沸点'))
   assert.ok(skill.includes('## 自备账号模式'))
   assert.ok(skill.includes('## 任务台模式'))
   for (const rule of AGENT_JOB_MODE_RULES) assert.ok(skill.includes(rule), rule)
@@ -77,6 +95,18 @@ test('任务提示词只带任务：版本、平台、绝对链接、安全的�
   assert.ok(prompt.includes('](https://example.com)'))
   assert.ok(prompt.includes('`````markdown\n'))
   assert.ok(!prompt.includes('安全规则'), '规则在 skill 里，任务不重复')
+})
+
+test('离线任务含小红书时说明 xhs 粘贴脚本', () => {
+  const prompt = buildDistributionTaskPrompt({
+    title: '标题',
+    url: `${SITE_ORIGIN}/articles/demo`,
+    summary: '摘要句',
+    markdown: '## 一节\n\n段落',
+    platformIds: ['xiaohongshu'],
+  })
+  assert.ok(prompt.includes('distributor-xhs-paste.mjs'))
+  assert.ok(prompt.includes('不要'))
 })
 
 test('自备账号任务不含全文 Markdown、含 profile 与原文链', () => {

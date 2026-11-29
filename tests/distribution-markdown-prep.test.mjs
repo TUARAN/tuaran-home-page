@@ -4,7 +4,7 @@ import test from 'node:test'
 import {
   containsInlineSvgOrHtmlFigure,
   listMarkdownImageUrls,
-  expandIntroBlockquoteParagraphs,
+  unifyIntroBlockquoteLines,
   prepareDistributionMarkdown,
   relocateBoundaryNotesToEnd,
   stripDuplicateTitleHeading,
@@ -22,14 +22,15 @@ test('stripDuplicateTitleHeading removes matching leading H1/H2', () => {
   assert.equal(stripDuplicateTitleHeading('# 别的标题\nbody', title), `# 别的标题\nbody`)
 })
 
-test('author intro markdown uses blank lines between blockquote paragraphs', () => {
-  assert.match(AUTHOR_INTRO_MARKDOWN, /> 涂阿燃 ·[\s\S]*\n\n> 持续出版[\s\S]*\n\n> 更多请关注/)
+test('author intro markdown is one blockquote with three consecutive quote lines', () => {
+  assert.match(AUTHOR_INTRO_MARKDOWN, /> 涂阿燃 ·[\s\S]*\n> 持续出版[\s\S]*\n> 更多请关注/)
+  assert.doesNotMatch(AUTHOR_INTRO_MARKDOWN, />\n\n>/)
 })
 
-test('expandIntroBlockquoteParagraphs inserts breaks between consecutive quote lines', () => {
-  const cramped = `> 涂阿燃 · A\n> 第二行\n> 第三行\n\n## 正文\n\n段落。`
-  const out = expandIntroBlockquoteParagraphs(cramped)
-  assert.match(out, /> 涂阿燃 · A\n\n> 第二行\n\n> 第三行/)
+test('unifyIntroBlockquoteLines removes blank lines between consecutive quote lines', () => {
+  const split = `> 涂阿燃 · A\n\n> 第二行\n\n> 第三行\n\n## 正文\n\n段落。`
+  const out = unifyIntroBlockquoteLines(split)
+  assert.match(out, /> 涂阿燃 · A\n> 第二行\n> 第三行/)
 })
 
 test('prepareDistributionMarkdown prepends author intro when missing', () => {
@@ -37,10 +38,10 @@ test('prepareDistributionMarkdown prepends author intro when missing', () => {
   assert.match(out, /^> 涂阿燃 ·[\s\S]*## 正文/)
 })
 
-test('prepareDistributionMarkdown expands cramped author intro from jobs', () => {
-  const raw = `> 涂阿燃 · A\n> 第二行\n\n## 正文\n\n段落。`
+test('prepareDistributionMarkdown unifies split author intro quote lines', () => {
+  const raw = `> 涂阿燃 · A\n\n> 第二行\n\n## 正文\n\n段落。`
   const out = prepareDistributionMarkdown(raw, { title: '标题' })
-  assert.match(out, /> 涂阿燃 · A\n\n> 第二行/)
+  assert.match(out, /> 涂阿燃 · A\n> 第二行/)
 })
 
 test('relocateBoundaryNotesToEnd moves scope blockquote after intro, before 信息来源', () => {

@@ -5,6 +5,7 @@ import { IconAlertTriangle, IconClipboard, IconExternalLink, IconRefresh, IconX 
 
 import { RESULT_STATUS_LABELS } from '../../../../lib/distribution/harness'
 import { CONTENT_SHAPE_FILTER_OPTIONS, contentShapeLabel, platformModeLabel } from '../../../../lib/distribution/shapes'
+import { shortPlatformProduct } from '../../../../lib/distribution/shortPlatformLabels'
 import { DISTRIBUTION_PLATFORMS, distributionPlatformShortLabel } from '../../../../lib/distribution/platforms'
 import { buildDistributionClaimPrompt } from '../../../../lib/distribution/taskPrompt'
 import { copyPlainText } from '../../../../lib/content/contentClipboard'
@@ -52,11 +53,12 @@ function deviationCount(job) {
 }
 
 function PlatformResultPill({ platformId, result, withLink = true, compact = false, mode = '' }) {
-  const name = distributionPlatformShortLabel(platformId)
-  const suffix = mode === 'short' ? '·短' : ''
+  const name = mode === 'short'
+    ? shortPlatformProduct(platformId).shortLabel
+    : distributionPlatformShortLabel(platformId)
   const pill = (
     <StatusPill tone={result ? RESULT_TONES[result.status] : 'neutral'} size="sm" icon={false}>
-      {compact ? `${name}${suffix}` : `${name}${suffix}：${resultLabel(result)}`}
+      {compact ? name : `${name}：${resultLabel(result)}`}
     </StatusPill>
   )
   if (withLink && result?.articleUrl && /^https?:\/\//.test(result.articleUrl)) {
@@ -132,7 +134,7 @@ function JobDetailDialog({ job, busy, onClose, onAct }) {
           {job.summary ? <p className="m-0 text-[#53554d] dark:text-gray-300">{job.summary}</p> : null}
           {job.contentShape === 'short' && job.bodyPreview ? (
             <div>
-              <p className="m-0 mb-1 text-[11px] font-medium text-[#82847a] dark:text-gray-500">短文预览</p>
+              <p className="m-0 mb-1 text-[11px] font-medium text-[#82847a] dark:text-gray-500">观点帖预览</p>
               <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[#e1e2d9] bg-[#f8f8f4] p-3 text-[12px] leading-5 dark:border-[#263142] dark:bg-[#0c1118]">{job.bodyPreview}{job.bodyLength > job.bodyPreview.length ? '…' : ''}</pre>
             </div>
           ) : null}
@@ -153,7 +155,7 @@ function JobDetailDialog({ job, busy, onClose, onAct }) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <PlatformResultPill platformId={platformId} result={result} withLink={false} mode={mode} />
                     <span className="text-[11px] text-[#82847a] dark:text-gray-500">
-                      {platformModeLabel(mode)}
+                      {platformModeLabel(mode, platformId)}
                       {result?.reportedAt ? ` · ${formatTime(result.reportedAt)} 回报` : ''}
                     </span>
                   </div>
@@ -362,7 +364,7 @@ export default function DistributionJobsPanel() {
   return (
     <Section
       title="智能体任务台"
-      description="长文与短文任务及逐平台回报都在这里。列表可按形态筛选；详情里可看重领指令与手册偏差。"
+      description="长文与观点帖任务及逐平台回报。列表可按形态筛选；详情含观点帖预览与各平台成稿链。"
       actions={(
         <AdminButton type="button" size="sm" onClick={load} disabled={state.loading}>
           <IconRefresh size={15} /> 刷新
@@ -388,7 +390,7 @@ export default function DistributionJobsPanel() {
               <input
                 type="search"
                 aria-label="按标题搜索"
-                placeholder="搜索标题、短文正文、链接或标签"
+                placeholder="搜索标题、观点正文、链接或标签"
                 className={`${controlClass} w-full min-w-0 sm:w-44 sm:max-w-[14rem]`}
                 value={filters.query}
                 onChange={(event) => setFilter('query', event.target.value)}

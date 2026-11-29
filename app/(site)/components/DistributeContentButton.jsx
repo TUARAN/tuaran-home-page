@@ -33,10 +33,10 @@ export default function DistributeContentButton({ category, slug }) {
     <a
       href={adminArticleDistributionHref(contentKey)}
       className="article-action-button owner-only-action px-3 py-1 text-xs"
-      title={isShort ? '前往后台分发智能体，建短文同步任务' : '前往后台分发智能体，为当前文章建长文任务'}
+      title={isShort ? '前往后台，从灵感建观点帖分发任务' : '前往后台分发智能体，为当前文章建长文任务'}
     >
       <DistributeIcon />
-      <span>{isShort ? '短文分发' : '文章分发'}</span>
+      <span>{isShort ? '观点分发' : '文章分发'}</span>
     </a>
   )
 }

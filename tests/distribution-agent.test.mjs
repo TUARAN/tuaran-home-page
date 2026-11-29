@@ -61,8 +61,8 @@ test('skill 带版本、全部规则和手册', () => {
   }
   assert.ok(skill.includes("document.querySelector('.CodeMirror').CodeMirror.setValue(markdown)"))
   assert.ok(skill.includes('button.btn-b-red'))
-  assert.ok(skill.includes('内容处理 · 短文'))
-  assert.ok(skill.includes('### 短文形态手册'))
+  assert.ok(skill.includes('内容处理 · 观点帖'))
+  assert.ok(skill.includes('### 观点帖手册'))
   assert.ok(skill.includes('沸点'))
   assert.ok(skill.includes('## 自备账号模式'))
   assert.ok(skill.includes('## 任务台模式'))

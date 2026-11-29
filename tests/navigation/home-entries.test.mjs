@@ -22,8 +22,9 @@ test('WorkBuddy stays in homepage discovery and keeps its tracked external link'
 
 test('homepage polished layout surfaces Aran Distributor', () => {
   assert.match(page, /PolishedHomePage/)
-  assert.match(page, /href="\/tools\/aran-distributor"/)
+  assert.match(page, /href: '\/tools\/aran-distributor'/)
   assert.match(page, /title: '阿燃分发智能体'/)
+  assert.doesNotMatch(page, /home_distributor_mobile/)
   assert.match(page, /title: '智能应用中心'/)
   assert.doesNotMatch(page, /ClassicHomePage/)
   assert.doesNotMatch(page, /home-classic-root/)

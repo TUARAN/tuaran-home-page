@@ -23,6 +23,8 @@ test('分发智能体入口在 内容 → 分发与触达，页面不再依赖�
   assert.match(page, /待实测/)
   assert.match(page, /<DistributionJobsPanel/)
   assert.match(page, /内容形态/)
+  assert.match(page, /观点来源/)
+  assert.match(page, /distribution-short-sources/)
   const panel = await read('../app/(admin)/admin/article-distribution/DistributionJobsPanel.jsx')
   assert.match(panel, /CONTENT_SHAPE_FILTER_OPTIONS/)
   assert.match(panel, /bodyPreview/)

@@ -188,6 +188,7 @@ function JobDetailDialog({ job, busy, onClose, onAct }) {
                     <span className="text-[11px] text-[#82847a] dark:text-gray-500">
                       {platformModeLabel(mode, platformId)}
                       {result?.reportedAt ? ` · ${formatTime(result.reportedAt)} 回报` : ''}
+                      {result?.attempts > 1 ? ` · 第 ${result.attempts} 次` : ''}
                       {executorLabel(result || {}) ? ` · ${executorLabel(result)}` : ''}
                     </span>
                   </div>
@@ -236,10 +237,41 @@ function JobDetailDialog({ job, busy, onClose, onAct }) {
 
 // 智能体任务台：本页「分发智能体」建的任务，以及智能体逐平台回报的结果。
 // 每个任务一行，可按状态、平台、关键词筛选；回报全文在详情弹窗里看。
+// 执行者表现（#717）：按智能体 · 模型统计逐平台成功率，未全成功时给出换模型或拆任务的建议。
+function ExecutorStats({ stats }) {
+  if (!stats.length) return null
+  return (
+    <div className="min-w-0 space-y-2 border-t border-[#e2e3da] pt-3 dark:border-[#1e2733]">
+      <p className="m-0 text-[12px] font-medium text-[#53554d] dark:text-gray-300">执行者表现（按平台回报计，已发布 / 审核中算成功）</p>
+      <ul className="m-0 list-none space-y-2 p-0">
+        {stats.map((item) => {
+          const percent = Math.round(item.successRate * 100)
+          const tone = percent >= 90 ? 'text-emerald-700 dark:text-emerald-300' : percent >= 60 ? 'text-amber-700 dark:text-amber-300' : 'text-rose-600 dark:text-rose-300'
+          return (
+            <li key={item.label} className="rounded-lg border border-[#e1e2d9] px-3 py-2 dark:border-[#263142]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 truncate text-[12px] font-medium text-[#15140f] dark:text-gray-100">
+                  {item.label}
+                  {item.fast ? <span className="ml-1.5 rounded border border-amber-300 px-1 text-[10px] font-normal text-amber-700 dark:border-amber-700 dark:text-amber-300">快速档</span> : null}
+                </span>
+                <span className="text-[11px] tabular-nums text-[#82847a] dark:text-gray-500">
+                  <span className={`font-semibold ${tone}`}>{percent}%</span> · {item.succeeded}/{item.total} 平台 · {item.jobs} 个任务{item.retried ? ` · 重试 ${item.retried} 次` : ''}
+                </span>
+              </div>
+              {item.advice ? <p className="m-0 mt-1 text-[11px] leading-5 text-[#67695d] dark:text-gray-400">{item.advice}</p> : null}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
 export default function DistributionJobsPanel() {
   const [jobs, setJobs] = useState([])
   const [listTotal, setListTotal] = useState(0)
   const [executorOptions, setExecutorOptions] = useState([])
+  const [executorStats, setExecutorStats] = useState([])
   const [jobsPage, setJobsPage] = useState(1)
   const [state, setState] = useState({ loading: true, error: '', notice: '' })
   const [busyId, setBusyId] = useState('')
@@ -261,7 +293,7 @@ export default function DistributionJobsPanel() {
       if (query) params.set('q', query)
       const response = await fetch(`/api/admin/distribution-jobs?${params}`, { cache: 'no-store' })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表未建：请在 Cloudflare 执行迁移 0139 / 0141。' : data.error || `HTTP ${response.status}`)
+      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表字段不全：请在 Cloudflare D1 依次执行迁移 0139、0141、0142、0143。' : data.error || `HTTP ${response.status}`)
       const total = Number(data.total) || 0
       const maxPage = Math.max(1, Math.ceil(total / JOBS_PAGE_SIZE))
       if (jobsPage > maxPage) {
@@ -271,6 +303,7 @@ export default function DistributionJobsPanel() {
       setJobs(data.jobs || [])
       setListTotal(total)
       setExecutorOptions(Array.isArray(data.executors) ? data.executors : [])
+      setExecutorStats(Array.isArray(data.executorStats) ? data.executorStats : [])
       setState({ loading: false, error: '', notice: '' })
     } catch (error) {
       setState({ loading: false, error: error.message, notice: '' })
@@ -487,6 +520,7 @@ export default function DistributionJobsPanel() {
         {!state.loading && !state.error ? (
           <JobsPagination page={jobsPage} total={listTotal} pageSize={JOBS_PAGE_SIZE} onChange={setJobsPage} />
         ) : null}
+        {!state.loading && !state.error ? <ExecutorStats stats={executorStats} /> : null}
       </div>
       {detailJob ? <JobDetailDialog job={detailJob} busy={busyId === detailJob.id} onClose={closeDetail} onAct={act} /> : null}
     </Section>

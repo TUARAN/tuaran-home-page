@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { latestSnapshot } from '../lib/us-stock/usStockLedger.js'
+import { latestPositionSnapshot, latestSnapshot } from '../lib/us-stock/usStockLedger.js'
 import { applyPositionWeights, positionBook } from '../lib/us-stock/usStockPosition.js'
 
 test('2026-09-26 Binance book matches the position screen', () => {
-  const book = positionBook(latestSnapshot())
+  const book = positionBook(latestPositionSnapshot())
   const bySymbol = Object.fromEntries(book.rows.map((row) => [row.underlying, row]))
 
   assert.equal(book.asOf, '2026-09-26')
@@ -31,7 +31,7 @@ test('position weights replace the target sleeve and keep the Twilio short', () 
   const weighted = applyPositionWeights([
     { symbol: 'AAPL', weight: 0.3 },
     { symbol: 'TWLO', weight: 0.15 },
-  ], latestSnapshot())
+  ], latestPositionSnapshot())
   assert.ok(weighted[0].weight > 0.3)
   assert.ok(weighted[1].weight < 0)
 })

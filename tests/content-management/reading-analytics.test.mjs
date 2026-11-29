@@ -92,7 +92,9 @@ test('admin analytics centralizes source roles and live integrations', () => {
 })
 
 test('content analytics defaults to the recent seven-day period', () => {
-  assert.match(analyticsDashboardSource, /initialDaysFromSearch/)
+  assert.match(analyticsDashboardSource, /parseContentWeeklyDays/)
+  assert.match(analyticsDashboardSource, /useSearchParams/)
+  assert.match(analyticsDashboardSource, /initialDays/)
   assert.match(analyticsDashboardSource, /\{ days: 1, label: '今日' \}/)
 })
 

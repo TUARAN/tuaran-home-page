@@ -31,7 +31,7 @@ export default function HomeYearSummaryCard() {
         {preview.map((article) => (
           <Link
             key={article.id}
-            href={`/articles/year-summary#summary-${article.id}`}
+            href={`/articles/year-summary/${article.id}`}
             className="home-work-card"
             data-analytics-event="entry_click"
             data-analytics-surface="home_year_summary"

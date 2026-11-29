@@ -27,7 +27,7 @@ test('分发智能体入口在 内容 → 分发与触达，页面不再依赖�
   assert.match(page, /distribution-short-sources/)
   const panel = await read('../app/(admin)/admin/article-distribution/DistributionJobsPanel.jsx')
   assert.match(panel, /JobsPagination/)
-  assert.match(panel, /JOBS_PAGE_SIZE/)
+  assert.match(panel, /JOBS_PAGE_SIZE = 10/)
   assert.match(panel, /CONTENT_SHAPE_FILTER_OPTIONS/)
   assert.match(panel, /bodyPreview/)
   assert.match(page, /min-w-0 max-w-full/)

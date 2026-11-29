@@ -2923,6 +2923,420 @@
     color: var(--site-muted);
   }
 
+  .github-trending-page {
+    --github-trending-hero-accent: color-mix(in srgb, var(--site-accent) 42%, transparent);
+  }
+
+  .github-trending-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1.25rem;
+    border: 1px solid var(--site-line);
+    background:
+      radial-gradient(120% 80% at 100% 0%, var(--github-trending-hero-accent), transparent 55%),
+      var(--site-panel);
+    padding: 1.35rem 1.25rem 1.5rem;
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--site-line) 65%, transparent);
+  }
+
+  @media (min-width: 640px) {
+    .github-trending-hero {
+      padding: 1.5rem 1.65rem 1.75rem;
+    }
+  }
+
+  .github-trending-kicker {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--site-muted);
+  }
+
+  .github-trending-title {
+    margin-top: 0.45rem;
+    font-size: clamp(1.65rem, 4vw, 2.15rem);
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+  }
+
+  .github-trending-source-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.75rem;
+    border: 1px solid var(--site-line-strong);
+    background: var(--site-panel-strong);
+    padding: 0.55rem 0.85rem;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--site-muted);
+    text-decoration: none;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .github-trending-source-link:hover {
+    border-color: color-mix(in srgb, var(--site-accent) 55%, var(--site-line-strong));
+    color: var(--site-ink);
+    background: color-mix(in srgb, var(--site-accent) 8%, var(--site-panel-strong));
+  }
+
+  .github-trending-layout {
+    display: grid;
+    gap: 1.25rem;
+    margin-top: 1.35rem;
+  }
+
+  @media (min-width: 1024px) {
+    .github-trending-layout {
+      grid-template-columns: 15.5rem minmax(0, 1fr);
+      align-items: start;
+      gap: 1.5rem;
+    }
+  }
+
+  .github-trending-calendar {
+    border-radius: 1rem;
+    border: 1px solid var(--site-line);
+    background: var(--site-panel);
+    padding: 0.85rem 0.75rem 1rem;
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--site-line) 50%, transparent);
+  }
+
+  .github-trending-calendar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 13px;
+    color: var(--site-muted);
+  }
+
+  .github-trending-calendar-nav {
+    display: inline-flex;
+    min-width: 1.75rem;
+    justify-content: center;
+    border-radius: 0.5rem;
+    padding: 0.15rem 0.35rem;
+    color: var(--site-muted);
+    text-decoration: none;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .github-trending-calendar-nav:hover {
+    background: color-mix(in srgb, var(--site-line) 55%, transparent);
+    color: var(--site-ink);
+  }
+
+  .github-trending-calendar-nav.is-disabled {
+    color: var(--site-faint);
+    pointer-events: none;
+  }
+
+  .github-trending-calendar-weekdays,
+  .github-trending-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    text-align: center;
+  }
+
+  .github-trending-calendar-weekdays {
+    margin-top: 0.65rem;
+    font-size: 10px;
+    line-height: 1.2;
+    color: var(--site-faint);
+  }
+
+  .github-trending-calendar-grid {
+    margin-top: 0.35rem;
+    gap: 0.2rem 0;
+  }
+
+  .github-trending-calendar-day {
+    margin: 0 auto;
+    display: inline-flex;
+    height: 2rem;
+    width: 2rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--site-muted);
+    text-decoration: none;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .github-trending-calendar-day.is-muted {
+    color: var(--site-faint);
+  }
+
+  .github-trending-calendar-day.is-today:not(.is-selected) {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--site-accent) 55%, var(--site-line-strong));
+    color: var(--site-ink);
+  }
+
+  .github-trending-calendar-day.is-selected {
+    background: var(--site-ink);
+    color: var(--page-bg);
+    font-weight: 600;
+  }
+
+  a.github-trending-calendar-day:not(.is-selected):hover {
+    background: color-mix(in srgb, var(--site-line) 55%, transparent);
+    color: var(--site-ink);
+  }
+
+  .github-trending-calendar-pad {
+    height: 2rem;
+  }
+
+  .github-trending-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    border-radius: 0.85rem;
+    border: 1px solid var(--site-line);
+    background: var(--site-panel-strong);
+    padding: 0.65rem 0.85rem;
+  }
+
+  .github-trending-meta-primary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .github-trending-meta-date {
+    font-size: 15px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  .github-trending-meta-chip {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--site-accent) 12%, var(--site-panel));
+    padding: 0.2rem 0.55rem;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--site-accent-strong);
+  }
+
+  .github-trending-meta-sub {
+    font-size: 12px;
+    color: var(--site-faint);
+  }
+
+  .github-trending-list {
+    margin: 0.85rem 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .github-trending-card {
+    border-radius: 1rem;
+    border: 1px solid var(--site-line);
+    background: var(--site-panel);
+    padding: 0.95rem 1rem 1rem;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  }
+
+  .github-trending-card:hover {
+    border-color: color-mix(in srgb, var(--site-accent) 35%, var(--site-line));
+    box-shadow: 0 10px 28px color-mix(in srgb, var(--site-ink) 7%, transparent);
+    transform: translateY(-1px);
+  }
+
+  .github-trending-card-top {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.65rem 0.75rem;
+    align-items: start;
+  }
+
+  .github-trending-rank {
+    display: inline-flex;
+    height: 2rem;
+    min-width: 2rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.65rem;
+    background: color-mix(in srgb, var(--site-line) 70%, var(--site-panel-strong));
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--site-muted);
+  }
+
+  .github-trending-rank.is-gold {
+    background: linear-gradient(145deg, #f4e4a6, #d4a84b);
+    color: #3d2f0a;
+  }
+
+  .github-trending-rank.is-silver {
+    background: linear-gradient(145deg, #e8ecef, #b8c0c8);
+    color: #2f3438;
+  }
+
+  .github-trending-rank.is-bronze {
+    background: linear-gradient(145deg, #e8c9a8, #c4895c);
+    color: #402a17;
+  }
+
+  .github-trending-card-heading {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  @media (min-width: 640px) {
+    .github-trending-card-heading {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.35rem 0.75rem;
+    }
+  }
+
+  .github-trending-repo-link {
+    min-width: 0;
+    text-decoration: none;
+    color: inherit;
+    font-size: 15px;
+    line-height: 1.35;
+    transition: color 0.15s ease;
+  }
+
+  .github-trending-repo-link:hover .github-trending-repo-name {
+    color: var(--site-accent-strong);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .github-trending-repo-owner {
+    color: var(--site-muted);
+    font-weight: 550;
+  }
+
+  .github-trending-repo-slash {
+    margin: 0 0.05rem;
+    color: var(--site-faint);
+  }
+
+  .github-trending-repo-name {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    word-break: break-word;
+  }
+
+  .github-trending-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.75rem;
+    font-size: 12px;
+    color: var(--site-muted);
+  }
+
+  .github-trending-lang {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 999px;
+    border: 1px solid var(--site-line);
+    background: var(--site-panel-strong);
+    padding: 0.15rem 0.5rem 0.15rem 0.4rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .github-trending-lang-dot {
+    height: 0.55rem;
+    width: 0.55rem;
+    border-radius: 999px;
+    flex-shrink: 0;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--site-ink) 12%, transparent);
+  }
+
+  .github-trending-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .github-trending-stars-icon {
+    font-size: 11px;
+    color: color-mix(in srgb, #d4a017 70%, var(--site-accent));
+  }
+
+  .github-trending-desc {
+    margin: 0.65rem 0 0;
+    padding-left: calc(2rem + 0.75rem);
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--site-muted);
+  }
+
+  @media (max-width: 639px) {
+    .github-trending-desc,
+    .github-trending-desc-en,
+    .github-trending-reason {
+      padding-left: 0;
+    }
+  }
+
+  .github-trending-desc-en {
+    margin: 0.35rem 0 0;
+    padding-left: calc(2rem + 0.75rem);
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--site-faint);
+  }
+
+  .github-trending-reason {
+    margin: 0.55rem 0 0;
+    padding: 0.45rem 0.55rem 0.45rem calc(2rem + 0.75rem);
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--site-muted);
+    border-radius: 0.55rem;
+    background: color-mix(in srgb, var(--site-accent) 7%, var(--site-panel-strong));
+  }
+
+  @media (max-width: 639px) {
+    .github-trending-reason {
+      padding-left: 0.55rem;
+    }
+  }
+
+  .github-trending-reason-label {
+    margin-right: 0.45rem;
+    font-weight: 650;
+    color: var(--site-accent-strong);
+  }
+
+  .github-trending-empty {
+    border-radius: 1rem;
+    border: 1px dashed var(--site-line-strong);
+    background: var(--site-panel);
+    padding: 2.5rem 1.25rem;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--site-muted);
+  }
+
   .home-pr-card.is-featured {
     @apply block;
   }

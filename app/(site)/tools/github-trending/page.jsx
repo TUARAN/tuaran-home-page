@@ -19,6 +19,28 @@ const PAGE_URL = `https://2aran.com${GITHUB_TRENDING_PATH}`
 const TITLE = 'GitHub 每日热门仓库'
 const DESCRIPTION = '按北京时间查看当日与近期 GitHub 热门仓库：全名、简介、语言、星标和入选原因。清单只供查阅，不含自动点 star 或自动关注。'
 
+const LANGUAGE_DOT = Object.freeze({
+  Python: '#3572A5',
+  JavaScript: '#f1e05a',
+  TypeScript: '#3178c6',
+  Go: '#00ADD8',
+  Rust: '#dea584',
+  Java: '#b07219',
+  'C++': '#f34b7d',
+  C: '#555555',
+  Ruby: '#701516',
+  PHP: '#4F5D95',
+  Swift: '#F05138',
+  Kotlin: '#A97BFF',
+  Shell: '#89e051',
+  Dart: '#00B4AB',
+  Vue: '#41b883',
+  HTML: '#e34c26',
+  CSS: '#563d7c',
+})
+
+const CALENDAR_WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
+
 export const metadata = {
   title: TITLE,
   description: DESCRIPTION,
@@ -42,11 +64,26 @@ const jsonLd = {
   isAccessibleForFree: true,
 }
 
-const CALENDAR_WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
-
 function monthTitle(yearMonth) {
   const [year, month] = yearMonth.split('-')
   return `${Number(year)}年${Number(month)}月`
+}
+
+function splitRepoFullName(fullName) {
+  const slash = String(fullName || '').indexOf('/')
+  if (slash < 0) return { owner: fullName, name: '' }
+  return { owner: fullName.slice(0, slash), name: fullName.slice(slash + 1) }
+}
+
+function languageDotColor(language) {
+  return LANGUAGE_DOT[language] || 'var(--site-accent)'
+}
+
+function rankTone(rank) {
+  if (rank === 1) return 'is-gold'
+  if (rank === 2) return 'is-silver'
+  if (rank === 3) return 'is-bronze'
+  return ''
 }
 
 export default async function GitHubTrendingPage({ searchParams }) {
@@ -75,154 +112,182 @@ export default async function GitHubTrendingPage({ searchParams }) {
   const monthHref = (month) => `${GITHUB_TRENDING_PATH}?month=${month}${keepDateQuery}`
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-4xl px-4 py-9 text-[var(--site-ink)]">
+    <main className="github-trending-page mx-auto min-h-screen w-full max-w-6xl px-4 py-8 sm:py-10 text-[var(--site-ink)]">
       <JsonLd data={jsonLd} />
-      <header className="border-b border-[var(--site-line)] pb-5">
+
+      <header className="github-trending-hero">
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--site-muted)]">
           <Link href="/tools" className="hover:text-[var(--site-ink)]">工具库</Link>
-          <span>／</span>
+          <span aria-hidden="true">／</span>
           <Link href="/tools#analysis" className="hover:text-[var(--site-ink)]">分析</Link>
         </div>
-        <h1 className="mt-4 text-3xl font-semibold tracking-tight">{TITLE}</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--site-muted)]">{DESCRIPTION}</p>
-        <p className="mt-3 text-xs text-[var(--site-faint)]">
-          数据来自{' '}
+        <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <p className="github-trending-kicker">GitHub Trending · 只读查阅</p>
+            <h1 className="github-trending-title">{TITLE}</h1>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--site-muted)]">{DESCRIPTION}</p>
+          </div>
           <a
             href={`https://github.com/${GITHUB_TRENDING_REPO}`}
             target="_blank"
             rel="noreferrer"
-            className="underline decoration-[var(--site-line-strong)] underline-offset-2 hover:text-[var(--site-ink)]"
+            className="github-trending-source-link"
           >
-            {GITHUB_TRENDING_REPO}
+            数据源 {GITHUB_TRENDING_REPO} ↗
           </a>
-          的公开清单，时区为 Asia/Shanghai。
-        </p>
+        </div>
+        <p className="mt-3 text-xs text-[var(--site-faint)]">时区 Asia/Shanghai，按北京时间归档每日清单。</p>
       </header>
 
-      {calendarCells.length > 0 && (
-        <nav aria-label="按月历选日期" className="mt-5 w-56">
-          <div className="flex items-center justify-between text-xs text-[var(--site-muted)]">
-            {hasPrevMonth ? (
-              <Link href={monthHref(prevMonth)} aria-label={`查看${monthTitle(prevMonth)}`} className="px-1 hover:text-[var(--site-ink)]">←</Link>
-            ) : (
-              <span aria-disabled="true" className="px-1 text-[var(--site-faint)]">←</span>
-            )}
-            <strong className="tabular-nums text-[var(--site-ink)]">{monthTitle(visibleMonth)}</strong>
-            {hasNextMonth ? (
-              <Link href={monthHref(nextMonth)} aria-label={`查看${monthTitle(nextMonth)}`} className="px-1 hover:text-[var(--site-ink)]">→</Link>
-            ) : (
-              <span aria-disabled="true" className="px-1 text-[var(--site-faint)]">→</span>
-            )}
-          </div>
-          <div className="mt-1 grid grid-cols-7 text-center text-[10px] leading-4 text-[var(--site-faint)]" aria-hidden="true">
-            {CALENDAR_WEEKDAYS.map((label) => <span key={label}>{label}</span>)}
-          </div>
-          <div className="mt-0.5 grid grid-cols-7 text-center text-[11px] tabular-nums">
-            {calendarCells.map((date, index) => {
-              if (!date) return <span key={`empty-${index}`} />
-              const available = availableDates.has(date)
-              const selected = date === snapshot.selectedDate
-              const isToday = date === snapshot.today
-              if (!available) {
-                return (
-                  <span
-                    key={date}
-                    aria-label={`${date}，暂无数据`}
-                    className={[
-                      'mx-auto flex h-6 w-6 items-center justify-center rounded-full',
-                      isToday ? 'text-[var(--site-muted)] underline decoration-dotted underline-offset-2' : 'text-[var(--site-faint)]',
-                    ].join(' ')}
-                  >
-                    {Number(date.slice(8))}
-                  </span>
-                )
-              }
-              const href = date === defaultDate ? GITHUB_TRENDING_PATH : `${GITHUB_TRENDING_PATH}?date=${date}`
-              return (
-                <Link
-                  key={date}
-                  href={href}
-                  aria-current={selected ? 'date' : undefined}
-                  aria-label={isToday ? `${date}，今天` : date}
-                  className={[
-                    'mx-auto flex h-6 w-6 items-center justify-center rounded-full transition',
-                    selected
-                      ? 'bg-[var(--site-ink)] text-[var(--page-bg)]'
-                      : 'text-[var(--site-muted)] hover:bg-[color-mix(in_srgb,var(--site-line)_45%,transparent)] hover:text-[var(--site-ink)]',
-                    isToday && !selected ? 'border border-dashed border-[var(--site-line-strong)]' : '',
-                  ].join(' ')}
-                >
-                  {Number(date.slice(8))}
-                </Link>
-              )
-            })}
-          </div>
-        </nav>
-      )}
-
-      <section className="mt-5" aria-live="polite">
-        {snapshot.status === 'ok' ? (
-          <>
-            <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm text-[var(--site-muted)]">
-              <p>
-                {snapshot.selectedDate}
-                <span className="mx-2 text-[var(--site-faint)]">·</span>
-                {snapshot.daily.items.length} 个仓库
-                {generatedLabel ? (
-                  <>
-                    <span className="mx-2 text-[var(--site-faint)]">·</span>
-                    生成于 {generatedLabel}（{snapshot.daily.timezone}）
-                  </>
-                ) : null}
-              </p>
-            </div>
-            <ol className="mt-3 divide-y divide-[var(--site-line)] border-y border-[var(--site-line)]">
-              {snapshot.daily.items.map((item, index) => (
-                <li key={item.url} className="py-3.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <div className="flex min-w-0 items-baseline gap-2">
-                      <span className="w-6 shrink-0 text-right font-mono text-xs text-[var(--site-faint)]">{index + 1}</span>
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="truncate font-medium hover:underline"
+      <div className="github-trending-layout">
+        {calendarCells.length > 0 ? (
+          <aside className="github-trending-aside">
+            <nav aria-label="按月历选日期" className="github-trending-calendar">
+              <div className="github-trending-calendar-head">
+                {hasPrevMonth ? (
+                  <Link href={monthHref(prevMonth)} aria-label={`查看${monthTitle(prevMonth)}`} className="github-trending-calendar-nav">←</Link>
+                ) : (
+                  <span aria-disabled="true" className="github-trending-calendar-nav is-disabled">←</span>
+                )}
+                <strong className="tabular-nums">{monthTitle(visibleMonth)}</strong>
+                {hasNextMonth ? (
+                  <Link href={monthHref(nextMonth)} aria-label={`查看${monthTitle(nextMonth)}`} className="github-trending-calendar-nav">→</Link>
+                ) : (
+                  <span aria-disabled="true" className="github-trending-calendar-nav is-disabled">→</span>
+                )}
+              </div>
+              <div className="github-trending-calendar-weekdays" aria-hidden="true">
+                {CALENDAR_WEEKDAYS.map((label) => <span key={label}>{label}</span>)}
+              </div>
+              <div className="github-trending-calendar-grid">
+                {calendarCells.map((date, index) => {
+                  if (!date) return <span key={`empty-${index}`} className="github-trending-calendar-pad" />
+                  const available = availableDates.has(date)
+                  const selected = date === snapshot.selectedDate
+                  const isToday = date === snapshot.today
+                  if (!available) {
+                    return (
+                      <span
+                        key={date}
+                        aria-label={`${date}，暂无数据`}
+                        className={[
+                          'github-trending-calendar-day is-muted',
+                          isToday ? 'is-today' : '',
+                        ].join(' ')}
                       >
-                        {item.fullName}
-                      </a>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-3 text-xs tabular-nums text-[var(--site-muted)]">
-                      {item.language ? <span>{item.language}</span> : null}
-                      <span>{formatStarCount(item.stars)} 星标</span>
-                    </div>
-                  </div>
-                  {item.descriptionZh || item.description ? (
-                    <p className="mt-1 pl-8 text-sm leading-6 text-[var(--site-muted)]">
-                      {item.descriptionZh || item.description}
-                    </p>
-                  ) : null}
-                  {item.descriptionZh && item.description ? (
-                    <p className="mt-1 pl-8 text-xs leading-5 text-[var(--site-faint)]">{item.description}</p>
-                  ) : null}
-                  {item.reason ? (
-                    <p className="mt-1 pl-8 text-xs leading-5 text-[var(--site-faint)]">
-                      入选原因：{item.reason}
-                    </p>
-                  ) : null}
-                </li>
-              ))}
-            </ol>
-          </>
-        ) : (
-          <div className="border-y border-[var(--site-line)] py-10 text-sm leading-6 text-[var(--site-muted)]">
-            {snapshot.status === 'index-unavailable'
-              ? '清单暂时无法读取，请稍后再试。'
-              : snapshot.selectedDate
-                ? `${snapshot.selectedDate} 还没有可展示的清单，换一个日期看看。`
-                : '暂时没有可展示的热门仓库清单。'}
-          </div>
-        )}
-      </section>
+                        {Number(date.slice(8))}
+                      </span>
+                    )
+                  }
+                  const href = date === defaultDate ? GITHUB_TRENDING_PATH : `${GITHUB_TRENDING_PATH}?date=${date}`
+                  return (
+                    <Link
+                      key={date}
+                      href={href}
+                      aria-current={selected ? 'date' : undefined}
+                      aria-label={isToday ? `${date}，今天` : date}
+                      className={[
+                        'github-trending-calendar-day',
+                        selected ? 'is-selected' : '',
+                        isToday && !selected ? 'is-today' : '',
+                      ].join(' ')}
+                    >
+                      {Number(date.slice(8))}
+                    </Link>
+                  )
+                })}
+              </div>
+            </nav>
+          </aside>
+        ) : null}
+
+        <section className="github-trending-main" aria-live="polite">
+          {snapshot.status === 'ok' ? (
+            <>
+              <div className="github-trending-meta">
+                <div className="github-trending-meta-primary">
+                  <span className="github-trending-meta-date">{snapshot.selectedDate}</span>
+                  <span className="github-trending-meta-chip">{snapshot.daily.items.length} 个仓库</span>
+                </div>
+                {generatedLabel ? (
+                  <p className="github-trending-meta-sub">
+                    生成于 {generatedLabel}（{snapshot.daily.timezone}）
+                  </p>
+                ) : null}
+              </div>
+
+              <ol className="github-trending-list">
+                {snapshot.daily.items.map((item, index) => {
+                  const rank = index + 1
+                  const { owner, name } = splitRepoFullName(item.fullName)
+                  return (
+                    <li key={item.url} className="github-trending-card">
+                      <div className="github-trending-card-top">
+                        <span className={`github-trending-rank ${rankTone(rank)}`} aria-hidden="true">{rank}</span>
+                        <div className="github-trending-card-heading">
+                          <a
+                            href={item.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="github-trending-repo-link"
+                          >
+                            <span className="github-trending-repo-owner">{owner}</span>
+                            {name ? (
+                              <>
+                                <span className="github-trending-repo-slash" aria-hidden="true">/</span>
+                                <span className="github-trending-repo-name">{name}</span>
+                              </>
+                            ) : null}
+                          </a>
+                          <div className="github-trending-card-meta">
+                            {item.language ? (
+                              <span className="github-trending-lang">
+                                <span
+                                  className="github-trending-lang-dot"
+                                  style={{ background: languageDotColor(item.language) }}
+                                  aria-hidden="true"
+                                />
+                                {item.language}
+                              </span>
+                            ) : null}
+                            <span className="github-trending-stars">
+                              <span className="github-trending-stars-icon" aria-hidden="true">★</span>
+                              {formatStarCount(item.stars)} 星标
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {item.descriptionZh || item.description ? (
+                        <p className="github-trending-desc">
+                          {item.descriptionZh || item.description}
+                        </p>
+                      ) : null}
+                      {item.descriptionZh && item.description ? (
+                        <p className="github-trending-desc-en">{item.description}</p>
+                      ) : null}
+                      {item.reason ? (
+                        <p className="github-trending-reason">
+                          <span className="github-trending-reason-label">入选原因</span>
+                          {item.reason}
+                        </p>
+                      ) : null}
+                    </li>
+                  )
+                })}
+              </ol>
+            </>
+          ) : (
+            <div className="github-trending-empty">
+              {snapshot.status === 'index-unavailable'
+                ? '清单暂时无法读取，请稍后再试。'
+                : snapshot.selectedDate
+                  ? `${snapshot.selectedDate} 还没有可展示的清单，换一个日期看看。`
+                  : '暂时没有可展示的热门仓库清单。'}
+            </div>
+          )}
+        </section>
+      </div>
     </main>
   )
 }

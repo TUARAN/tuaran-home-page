@@ -20,6 +20,14 @@ test('WorkBuddy stays in homepage discovery and keeps its tracked external link'
   assert.match(discovery, /rel="noopener noreferrer"/)
 })
 
+test('homepage polished layout surfaces Aran Distributor', () => {
+  assert.match(page, /PolishedHomePage/)
+  assert.match(page, /href="\/tools\/aran-distributor"/)
+  assert.match(page, /title: '阿燃分发智能体'/)
+  assert.match(page, /title: '智能应用中心'/)
+  assert.doesNotMatch(page, /<ClassicHomePage/)
+})
+
 test('Blogger Alliance promotion entry appears in homepage discovery', () => {
   assert.equal(page.match(/https:\/\/blogger-alliance\.cn\//g)?.length, 2)
   assert.match(page, /title: '合作推广'/)
@@ -47,6 +55,8 @@ test('homepage exploration gives each destination a distinct semantic icon', () 
     '前端周看': 'IconNews',
     '互动专题': 'IconPointer',
     'Codex 重置': 'IconCalendarEvent',
+    '智能应用中心': 'IconBraces',
+    '阿燃分发智能体': 'IconShare3',
     '原创项目': 'IconBulb',
     '资源': 'IconArchive',
     'WorkBuddy 学习手册': 'IconSchool',

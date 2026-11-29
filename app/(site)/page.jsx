@@ -24,9 +24,11 @@ import {
   IconPointer,
   IconRobot,
   IconSchool,
+  IconShare3,
   IconTools,
   IconUserCircle,
   IconUsers,
+  IconBraces,
 } from '@tabler/icons-react'
 
 import DaysSince from './components/DaysSince'
@@ -110,6 +112,8 @@ const HOME_EXPLORE_GROUPS = [
     tone: 'works',
     items: [
       { id: 'codex-reset', href: '/codex-reset', title: 'Codex 重置', titleEn: 'Codex reset', desc: '额度重置与发卡日历', descEn: 'Quota reset and credit calendar', icon: IconCalendarEvent },
+      { id: 'skill-center', href: '/skill-center', title: '智能应用中心', titleEn: 'App center', desc: 'Skill、MCP、Prompt 与 WorkBuddy', descEn: 'Skills, MCP, prompts and WorkBuddy', icon: IconBraces },
+      { id: 'aran-distributor', href: '/tools/aran-distributor', title: '阿燃分发智能体', titleEn: 'Aran Distributor', desc: syncblogSite.desc, descEn: syncblogSite.descEn, icon: IconShare3 },
       { id: 'interactive', href: '/rich-pages', title: '互动专题', titleEn: 'Interactives', desc: '可筛选、可操作的内容', descEn: 'Filterable, interactive stories', icon: IconPointer },
       { id: 'works', href: '/works', title: '原创项目', titleEn: 'Original projects', desc: '产品、工具与实验作品', descEn: 'Products, tools and experiments', icon: IconBulb },
       { id: 'resources', href: '/resources', title: '资源', titleEn: 'Resources', desc: '档案、下载与收藏', descEn: 'Archives, downloads and bookmarks', icon: IconArchive },
@@ -788,7 +792,7 @@ function PolishedHomePage({ featuredPicks, inspirations, diaryPreview }) {
         <div className="home-masonry-item">
           <HomePrimaryColumnsClient catalog={featuredPicks} />
         </div>
-        <div className="home-masonry-item lg:hidden">
+        <div className="home-masonry-item grid gap-2 lg:hidden">
           <Link
             href={CODEX_RESET_PATH}
             className="home-codex-reset-mobile-entry group flex items-center justify-between gap-3 rounded-2xl border border-[#d7d2c4] bg-white/70 px-4 py-3 no-underline transition hover:border-[#8e846f] dark:border-[#313a45] dark:bg-[#121923]"
@@ -804,6 +808,25 @@ function PolishedHomePage({ featuredPicks, inspirations, diaryPreview }) {
               <span className="min-w-0">
                 <strong className="block text-[14px] font-semibold leading-5 text-[#2c2a23] dark:text-gray-100"><T zh="Codex 重置" en="Codex reset" /></strong>
                 <small className="mt-0.5 block text-[11.5px] leading-4 text-[#77746a] dark:text-[#98a3b1]"><T zh="额度重置与发卡日历" en="Quota reset and credit calendar" /></small>
+              </span>
+            </span>
+            <span className="shrink-0 font-mono text-[13px] text-[#8a8174] transition-transform group-hover:translate-x-0.5 dark:text-[#8e9ab0]" aria-hidden="true">→</span>
+          </Link>
+          <Link
+            href="/tools/aran-distributor"
+            className="home-codex-reset-mobile-entry group flex items-center justify-between gap-3 rounded-2xl border border-[#d7d2c4] bg-white/70 px-4 py-3 no-underline transition hover:border-[#8e846f] dark:border-[#313a45] dark:bg-[#121923]"
+            data-analytics-event="entry_click"
+            data-analytics-surface="home_distributor_mobile"
+            data-analytics-destination-kind="tool"
+            data-analytics-destination-id="aran-distributor"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#d7d2c4] bg-white/80 text-[#69675e] dark:border-[#313a45] dark:bg-[#1a222c] dark:text-[#aeb8c5]" aria-hidden="true">
+                <IconShare3 size={18} stroke={1.8} />
+              </span>
+              <span className="min-w-0">
+                <strong className="block text-[14px] font-semibold leading-5 text-[#2c2a23] dark:text-gray-100"><T zh="阿燃分发智能体" en="Aran Distributor" /></strong>
+                <small className="mt-0.5 block text-[11.5px] leading-4 text-[#77746a] dark:text-[#98a3b1]"><T zh={syncblogSite.desc} en={syncblogSite.descEn} /></small>
               </span>
             </span>
             <span className="shrink-0 font-mono text-[13px] text-[#8a8174] transition-transform group-hover:translate-x-0.5 dark:text-[#8e9ab0]" aria-hidden="true">→</span>

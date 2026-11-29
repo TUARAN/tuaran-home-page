@@ -25,11 +25,12 @@ test('homepage polished layout surfaces Aran Distributor', () => {
   assert.match(page, /href="\/tools\/aran-distributor"/)
   assert.match(page, /title: '阿燃分发智能体'/)
   assert.match(page, /title: '智能应用中心'/)
-  assert.doesNotMatch(page, /<ClassicHomePage/)
+  assert.doesNotMatch(page, /ClassicHomePage/)
+  assert.doesNotMatch(page, /home-classic-root/)
 })
 
 test('Blogger Alliance promotion entry appears in homepage discovery', () => {
-  assert.equal(page.match(/https:\/\/blogger-alliance\.cn\//g)?.length, 2)
+  assert.equal(page.match(/https:\/\/blogger-alliance\.cn\//g)?.length, 1)
   assert.match(page, /title: '合作推广'/)
   assert.match(page, /desc: '博主联盟与项目合作'/)
   assert.match(page, /external: true, analyticsId: 'blogger-alliance'/)

@@ -70,14 +70,6 @@ export function AuthorByline() {
           {AUTHOR_LINE_2_TAIL}
         </p>
       </div>
-
-      <Link
-        href="/about"
-        className="research-author-profile-link mt-0.5 inline-flex shrink-0 items-center gap-1 text-[11px] font-medium no-underline"
-      >
-        个人介绍
-        <span aria-hidden="true">→</span>
-      </Link>
     </div>
   )
 }

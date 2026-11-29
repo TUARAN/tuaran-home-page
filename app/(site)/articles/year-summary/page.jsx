@@ -96,6 +96,14 @@ export default function YearSummaryPage() {
   const stats = getYearSummaryStats()
   const data = getYearSummaryGroups().map((group) => ({
     title: group.year,
+    label: (
+      <>
+        <span className="block text-3xl font-bold leading-none text-neutral-500 dark:text-neutral-400 md:text-4xl">{group.year}</span>
+        <span className="mt-2 block text-xs font-medium text-neutral-500 dark:text-neutral-400">
+          {group.articles.length} 篇 · {formatNumber(group.articles.reduce((sum, article) => sum + article.views, 0))} 阅读
+        </span>
+      </>
+    ),
     content: (
       <div className="space-y-4">
         {group.articles.map((article) => (
@@ -134,6 +142,9 @@ export default function YearSummaryPage() {
       <JsonLd id="year-summary-jsonld" data={structuredData} />
       <Timeline
         data={data}
+        rowClassName="flex flex-col justify-start gap-3 pt-8 md:flex-row md:gap-6 md:pt-12"
+        railClassName="relative z-40 flex w-full flex-col items-start self-start px-4 md:sticky md:top-24 md:w-44 md:shrink-0 md:flex-row md:items-center md:px-0"
+        labelClassName="text-left md:pl-16"
         title={YEAR_SUMMARY_COLUMN.title}
         description={(
           <div className="space-y-1">

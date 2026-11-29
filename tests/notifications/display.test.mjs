@@ -72,7 +72,7 @@ test('X extension alerts open plugin monitoring', () => {
   assert.equal(item.title, 'X 插件 · 时间线回复 出现异常')
   assert.equal(item.href, '/admin/community-actions?tab=extension')
   assert.equal(item.category, 'automation')
-  assert.equal(item.destinationLabel, '查看插件监控')
+  assert.equal(item.destinationLabel, '打开插件台')
 })
 
 test('Cloudflare usage alerts open the usage monitor', () => {

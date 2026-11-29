@@ -27,7 +27,7 @@ const JOB_STATUS = {
 
 // 行内最多显示的平台数，其余折叠为 +N，全部结果在悬停提示和详情弹窗里。
 const MAX_ROW_PLATFORMS = 3
-const JOBS_PAGE_SIZE = 20
+const JOBS_PAGE_SIZE = 10
 
 function JobsPagination({ page, total, pageSize, onChange }) {
   const pages = Math.max(1, Math.ceil(total / pageSize))

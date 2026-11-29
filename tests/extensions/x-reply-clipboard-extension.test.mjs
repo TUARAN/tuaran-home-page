@@ -2921,7 +2921,6 @@ test('hourly stats sync uploads dirty daily reports including today', async () =
 test('daily report panel relies on automatic sync instead of manual upload or pull', async () => {
   const content = await readFile(new URL('content.js', extensionDir), 'utf8')
   const console_ = await readFile(new URL('../../app/(x)/x-workbench/ops/PluginConsole.jsx', extensionDir), 'utf8')
-  const picker = await readFile(new URL('../../app/(admin)/admin/community-actions/monitor/PluginPicker.jsx', extensionDir), 'utf8')
   assert.match(content, /次数统计约每小时/)
   assert.match(content, /立即更新监控状态/)
   assert.match(content, /data-xrc-community-stats-sync/)
@@ -2931,7 +2930,7 @@ test('daily report panel relies on automatic sync instead of manual upload or pu
   assert.doesNotMatch(content, /data-xrc-daily-upload-pending/)
   assert.doesNotMatch(content, /同步云端/)
   assert.doesNotMatch(content, /上传当日报告/)
-  // X 的监控与排班在 X 站后台；后台监控只剩 AI 分发大师。
+  // X 的监控与排班在 X 站后台；主站后台不再保留插件监控页。
   assert.match(console_, /插件与排班/)
   assert.match(console_, /schedule-set/)
   assert.match(console_, /task-start/)
@@ -2943,11 +2942,6 @@ test('daily report panel relies on automatic sync instead of manual upload or pu
   assert.match(console_, /最近指令/)
   assert.doesNotMatch(console_, /LIVE_POLL_INTERVAL_MS/)
   assert.doesNotMatch(console_, /FULL_REFRESH_INTERVAL_MS/)
-  assert.match(picker, /AI 分发大师/)
-  assert.match(picker, /X 大互动智能体/)
-  assert.match(picker, /x-workbench\/ops/)
-  assert.doesNotMatch(picker, /小红书助手 · 已归档/)
-  assert.doesNotMatch(picker, /掘金助手 · 已归档/)
 })
 
 test('daily upload alarm starts at tomorrow 09:00 Shanghai time and retries failed uploads', async () => {

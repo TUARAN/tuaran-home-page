@@ -22,7 +22,7 @@ export async function GET(req) {
   try {
     const url = new URL(req.url)
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1)
-    const pageSize = Math.max(1, Math.min(100, Number(url.searchParams.get('pageSize')) || 20))
+    const pageSize = Math.max(1, Math.min(100, Number(url.searchParams.get('pageSize')) || 10))
     const db = getD1()
     const listed = await listDistributionJobs(db, {
       limit: pageSize,

@@ -27,7 +27,7 @@ test('分发智能体入口在 内容 → 分发与触达，页面不再依赖�
   assert.match(page, /distribution-short-sources/)
   const panel = await read('../app/(admin)/admin/article-distribution/DistributionJobsPanel.jsx')
   assert.match(panel, /JobsPagination/)
-  assert.match(panel, /JOBS_PAGE_SIZE/)
+  assert.match(panel, /JOBS_PAGE_SIZE = 10/)
   assert.match(panel, /CONTENT_SHAPE_FILTER_OPTIONS/)
   assert.match(panel, /bodyPreview/)
   assert.match(page, /min-w-0 max-w-full/)
@@ -88,10 +88,12 @@ test('文章转 Markdown 输出 GFM 表格并保留代码语言', async () => {
   assert.doesNotMatch(source, /' ｜ '/)
 })
 
-test('社区动作不再列站内文章分发插件，AI 分发大师冻结', async () => {
+test('社区动作不再列站内文章分发插件，浏览器插件统一归档并引导分发智能体', async () => {
   const communityActions = await read('../app/(admin)/admin/community-actions/CommunityActionsClient.jsx')
   assert.doesNotMatch(communityActions, /站内文章分发插件/)
   assert.doesNotMatch(communityActions, /id: 'article-distribution'/)
-  assert.match(communityActions, /冻结维护，只修 bug/)
+  assert.match(communityActions, /archived: true/)
+  assert.doesNotMatch(communityActions, /<ExtensionPackagePanel/)
+  assert.match(communityActions, /agentHref: '\/admin\/article-distribution'/)
   assert.match(communityActions, /href="\/admin\/article-distribution"/)
 })

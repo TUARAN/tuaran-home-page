@@ -87,8 +87,8 @@ test('智能体领取、逐平台回报、收尾后 token 失效', async () => {
   assert.equal(claimed.status, 'claimed')
   assert.deepEqual(claimed.platformIds, ['juejin', 'csdn'])
   assert.ok(claimed.markdown.includes(`](${SITE_ORIGIN}/images/a.png)`))
-  assert.match(claimed.markdown, /^> 涂阿燃 ·/)
-  assert.match(claimed.authorIntroHtml, /<blockquote>[\s\S]*<p>涂阿燃 ·/)
+  assert.match(claimed.markdown, /^> ✨ 涂阿燃 ·/)
+  assert.match(claimed.authorIntroHtml, /<blockquote>[\s\S]*<p>✨ 涂阿燃 ·/)
   assert.equal((claimed.authorIntroHtml.match(/<blockquote/g) || []).length, 1)
 
   const codex = { agent: 'Codex', model: 'gpt-5.5' }

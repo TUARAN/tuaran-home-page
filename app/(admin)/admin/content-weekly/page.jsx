@@ -2,6 +2,8 @@ import { parseContentWeeklyDays } from '../../../../lib/admin/contentWeeklyDays.
 import AdminPageGate from '../../components/AdminPageGate'
 import ContentWeeklyClient from './ContentWeeklyClient'
 
+export const runtime = 'edge'
+
 export const metadata = {
   title: '数据统计',
   description: '集中查看 Umami 站点访问、自建有效阅读与 Cloudflare 边缘流量，并按统一时间窗解释统计差异。',

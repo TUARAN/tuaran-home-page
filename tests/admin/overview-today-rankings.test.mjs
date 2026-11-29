@@ -12,6 +12,7 @@ test('总览 API 返回今日阅读与用户排行', async () => {
   assert.match(route, /today:\s*todayRankings/)
   assert.match(dashboard, /today\?\.topContent/)
   assert.match(dashboard, /today\?\.topReaders/)
+  assert.match(dashboard, /row\.type/)
   assert.match(dashboard, /今日阅读与用户/)
   assert.match(dashboard, /todayUnlockCount/)
   assert.match(dashboard, /content-weekly\?days=1#reading/)

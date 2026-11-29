@@ -66,6 +66,7 @@ curl -X POST https://2aran.com/api/admin/pay/orders \
 - [ ] PC 端页面内展示 `url_qrcode` 二维码；手机 H5 主按钮跳转 `url`，备用「保存付款图并打开微信」（`/api/pay/qrcode`），禁止在页内展示 `url_qrcode` 大图
 - [ ] 后台支付订单「终端」列显示 Web 或 H5（依赖迁移 `0140_paid_order_client_mode`）
 - [ ] 支付成功后 3 秒内自动解锁，不用手动刷新
+- [ ] 新建 / 支付成功 / 留邮箱后站长消息中心出现 `paid_order` 通知，点击跳转到 `/admin/pay`
 - [ ] 已购用户换设备/换浏览器仍可读
 - [ ] 篡改 `total_fee` 的回调被拒绝（`AMOUNT_MISMATCH`）
 - [ ] 重放同一回调不会重复写权益

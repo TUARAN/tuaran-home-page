@@ -89,8 +89,8 @@ test('H5 folds display settings into the drawer and keeps a home Codex reset ent
   assert.match(settingsControlsSource, /pick\(locale, '语言', 'Language'\)/)
   assert.match(settingsControlsSource, /pick\(locale, '主题', 'Theme'\)/)
   assert.match(settingsControlsSource, /首页背景/)
-  // H5 信息流补 Codex 重置入口，桌面已有侧栏卡片，不重复
-  assert.match(pageSource, /className="home-masonry-item lg:hidden"[\s\S]{0,400}home-codex-reset-mobile-entry/)
-  assert.match(pageSource, /href=\{CODEX_RESET_PATH\}/)
+  // H5 信息流用重置日历卡片，桌面侧栏同款；不另挂分发智能体快捷卡
+  assert.match(pageSource, /className="home-masonry-item lg:hidden"[\s\S]{0,200}<HomeCodexResetCard/)
   assert.match(pageSource, /<HomeCodexResetCard/)
+  assert.doesNotMatch(pageSource, /home_distributor_mobile/)
 })

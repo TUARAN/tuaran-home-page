@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
-import Script from 'next/script'
+import JsonLd from '../../../../components/JsonLd'
 
 import { CATEGORY_META, COMPANY_TYPE_META, RESEARCH_CATEGORIES } from '../../../../../../lib/research/categories'
 import { getRuntimeResearchEntry, listRuntimeResearchByCategory } from '../../../../../../lib/research/researchRuntime'
@@ -252,12 +252,8 @@ export default async function ResearchDetailPage({ params }) {
 
   return (
     <div className="mx-auto w-full max-w-[1120px] px-4 py-6 sm:py-8">
-      <Script id={`research-jsonld-${entry.category}-${entry.slug}`} type="application/ld+json" strategy="beforeInteractive">
-        {JSON.stringify(structuredData)}
-      </Script>
-      <Script id={`research-breadcrumb-${entry.category}-${entry.slug}`} type="application/ld+json" strategy="beforeInteractive">
-        {JSON.stringify(breadcrumbData)}
-      </Script>
+      <JsonLd id={`research-jsonld-${entry.category}-${entry.slug}`} data={structuredData} />
+      <JsonLd id={`research-breadcrumb-${entry.category}-${entry.slug}`} data={breadcrumbData} />
 
       <ArticleDetailHeader
         taxonomy={researchTaxonomy}

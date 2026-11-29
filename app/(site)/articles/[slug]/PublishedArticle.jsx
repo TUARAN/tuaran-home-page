@@ -1,4 +1,4 @@
-import Script from 'next/script'
+import JsonLd from '../../components/JsonLd'
 
 import ArticlePostBody, { getArticlePostToc } from '../../components/ArticlePostBody'
 import ArticleDetailHeader from '../../components/ArticleDetailHeader'
@@ -81,9 +81,7 @@ export default function PublishedArticle({ article, siteUrl }) {
 
   return (
     <div className="mx-auto w-full max-w-[1120px] px-4 py-6 sm:py-8">
-      <Script id={`article-jsonld-db-${article.id}`} type="application/ld+json" strategy="beforeInteractive">
-        {JSON.stringify(structuredData)}
-      </Script>
+      <JsonLd id={`article-jsonld-db-${article.id}`} data={structuredData} />
       <ArticleDetailHeader
         taxonomy={articleTaxonomy}
         categoryHref="/articles?tab=posts"

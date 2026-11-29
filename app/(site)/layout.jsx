@@ -9,6 +9,7 @@ import { ThemeProvider } from './components/ThemeProvider'
 import MermaidRenderer from './components/MermaidRenderer'
 import SiteBehaviorAnalytics from './components/SiteBehaviorAnalytics'
 import SiteStatusBanner from './components/SiteStatusBanner'
+import JsonLd from './components/JsonLd'
 
 const SITE_URL = 'https://2aran.com'
 const SITE_TITLE = '涂阿燃的网络日志'
@@ -28,9 +29,7 @@ const structuredData = {
 export default function SiteLayout({ children }) {
   return (
     <>
-      <Script id="tuaran-structured-data" type="application/ld+json" strategy="beforeInteractive">
-        {JSON.stringify(structuredData)}
-      </Script>
+      <JsonLd id="tuaran-structured-data" data={structuredData} />
       <Script
         src="https://cloud.umami.is/script.js"
         data-website-id="8bb48b09-3e10-4ec1-9bbe-c55c87418fa9"

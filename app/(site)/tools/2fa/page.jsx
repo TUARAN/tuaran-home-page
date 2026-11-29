@@ -1,4 +1,5 @@
 import TwoFactorTool from './TwoFactorTool'
+import JsonLd from '../../components/JsonLd'
 
 export const dynamic = 'force-static'
 
@@ -41,7 +42,7 @@ const jsonLd = {
 export default function TwoFactorToolPage() {
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <JsonLd data={jsonLd} />
       <TwoFactorTool />
     </>
   )

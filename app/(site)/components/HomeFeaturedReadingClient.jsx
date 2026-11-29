@@ -29,6 +29,7 @@ import {
 import { HOME_OBSERVATION_ENTRY_LINKS } from '../../../lib/home/homeAuthority'
 import { trackSiteEvent } from '../../../lib/site/siteAnalytics'
 import HomeSectionCouplet from './HomeSectionCouplet'
+import { HomeSectionIconButton, HomeSectionIconGlyph } from './HomeSectionIconAction'
 import H5PullToRefresh from './H5PullToRefresh'
 import { T } from './LocaleProvider'
 
@@ -281,16 +282,18 @@ export default function HomeFeaturedReadingClient({ catalog: initialCatalog = []
         <h2 className="home-section-title"><T zh="文章精选" en="Selected articles" /></h2>
         <div className="home-primary-heading-actions">
           {canRotateRecommended ? (
-            <button
-              type="button"
+            <HomeSectionIconButton
               onClick={changeBatch}
               disabled={changing}
-              className="group inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#d7d2c4] bg-white/70 px-3 text-[13px] font-medium text-[#69675e] transition hover:border-[#8e846f] hover:text-[#2c2a23] disabled:cursor-wait disabled:opacity-45 dark:border-[#313a45] dark:bg-[#121923] dark:text-[#aeb8c5] dark:hover:border-[#69788a] dark:hover:text-white"
+              className="group"
               aria-label="换一批首页推荐内容"
+              title="换一批"
             >
-              <IconRefresh size={15} className={`transition-transform duration-300 ${changing ? 'rotate-180' : 'group-hover:rotate-45'}`} aria-hidden="true" />
-              <T zh="换一批" en="Show me more" />
-            </button>
+              <HomeSectionIconGlyph
+                icon={IconRefresh}
+                className={`transition-transform duration-300 ${changing ? 'rotate-180' : 'group-hover:rotate-45'}`}
+              />
+            </HomeSectionIconButton>
           ) : null}
         </div>
         <div className="home-primary-heading-copy">

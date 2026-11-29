@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { IconAlertTriangle, IconClipboard, IconExternalLink, IconRefresh, IconX } from '@tabler/icons-react'
 
 import { RESULT_STATUS_LABELS } from '../../../../lib/distribution/harness'
+import { CONTENT_SHAPE_FILTER_OPTIONS, contentShapeLabel, platformModeLabel } from '../../../../lib/distribution/shapes'
 import { DISTRIBUTION_PLATFORMS, distributionPlatformShortLabel } from '../../../../lib/distribution/platforms'
 import { buildDistributionClaimPrompt } from '../../../../lib/distribution/taskPrompt'
 import { copyPlainText } from '../../../../lib/content/contentClipboard'
@@ -50,11 +51,12 @@ function deviationCount(job) {
   return job.results.filter((result) => hasText(result.playbookDeviation)).length
 }
 
-function PlatformResultPill({ platformId, result, withLink = true, compact = false }) {
+function PlatformResultPill({ platformId, result, withLink = true, compact = false, mode = '' }) {
   const name = distributionPlatformShortLabel(platformId)
+  const suffix = mode === 'short' ? '·短' : ''
   const pill = (
     <StatusPill tone={result ? RESULT_TONES[result.status] : 'neutral'} size="sm" icon={false}>
-      {compact ? name : `${name}：${resultLabel(result)}`}
+      {compact ? `${name}${suffix}` : `${name}${suffix}：${resultLabel(result)}`}
     </StatusPill>
   )
   if (withLink && result?.articleUrl && /^https?:\/\//.test(result.articleUrl)) {
@@ -81,7 +83,11 @@ function JobDetailDialog({ job, busy, onClose, onAct }) {
     ['harness', job.harnessVersion],
     ['领取指令有效期', isActive(job) && job.tokenExpiresAt ? `${formatTime(job.tokenExpiresAt)} 前` : ''],
     ['内容键', job.contentKey],
-  ].filter(([, value]) => value)
+    ['形态', job.contentShape ? contentShapeLabel(job.contentShape) : ''],
+    job.contentShape === 'short' && job.bodyLength ? ['正文字数', String(job.bodyLength)] : '',
+    job.contentShape === 'short' ? ['附带原文链', job.appendSourceLink ? '是' : '否'] : '',
+    job.contentShape === 'short' && job.mediaCount ? ['配图', `${job.mediaCount} 张`] : '',
+  ].filter((entry) => entry && entry[1])
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center sm:p-4" role="presentation" onClick={onClose}>
@@ -124,6 +130,12 @@ function JobDetailDialog({ job, busy, onClose, onAct }) {
           </dl>
 
           {job.summary ? <p className="m-0 text-[#53554d] dark:text-gray-300">{job.summary}</p> : null}
+          {job.contentShape === 'short' && job.bodyPreview ? (
+            <div>
+              <p className="m-0 mb-1 text-[11px] font-medium text-[#82847a] dark:text-gray-500">短文预览</p>
+              <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[#e1e2d9] bg-[#f8f8f4] p-3 text-[12px] leading-5 dark:border-[#263142] dark:bg-[#0c1118]">{job.bodyPreview}{job.bodyLength > job.bodyPreview.length ? '…' : ''}</pre>
+            </div>
+          ) : null}
           {job.tags?.length ? (
             <div className="flex flex-wrap gap-1.5">
               {job.tags.map((tag) => (
@@ -135,11 +147,15 @@ function JobDetailDialog({ job, busy, onClose, onAct }) {
           <div className="space-y-3">
             {job.platformIds.map((platformId) => {
               const result = results.get(platformId)
+              const mode = job.platformModes?.[platformId] || job.contentShape || 'article'
               return (
                 <article key={platformId} className="rounded-lg border border-[#e1e2d9] p-3 dark:border-[#263142]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <PlatformResultPill platformId={platformId} result={result} withLink={false} />
-                    <span className="text-[11px] text-[#82847a] dark:text-gray-500">{result?.reportedAt ? `${formatTime(result.reportedAt)} 回报` : ''}</span>
+                    <PlatformResultPill platformId={platformId} result={result} withLink={false} mode={mode} />
+                    <span className="text-[11px] text-[#82847a] dark:text-gray-500">
+                      {platformModeLabel(mode)}
+                      {result?.reportedAt ? ` · ${formatTime(result.reportedAt)} 回报` : ''}
+                    </span>
                   </div>
                   {result?.articleUrl ? (
                     /^https?:\/\//.test(result.articleUrl) ? (
@@ -148,7 +164,7 @@ function JobDetailDialog({ job, busy, onClose, onAct }) {
                         <IconExternalLink size={13} className="shrink-0" aria-hidden="true" />
                       </a>
                     ) : (
-                      <p className="m-0 mt-2 truncate text-[12px] text-[#67695d] dark:text-gray-400">文章 ID：{result.articleUrl}</p>
+                      <p className="m-0 mt-2 truncate text-[12px] text-[#67695d] dark:text-gray-400">成稿标识：{result.articleUrl}</p>
                     )
                   ) : null}
                   {hasText(result?.notes) ? (
@@ -190,7 +206,7 @@ export default function DistributionJobsPanel() {
   const [jobs, setJobs] = useState([])
   const [state, setState] = useState({ loading: true, error: '', notice: '' })
   const [busyId, setBusyId] = useState('')
-  const [filters, setFilters] = useState({ status: '', platform: '', query: '' })
+  const [filters, setFilters] = useState({ status: '', platform: '', shape: '', query: '' })
   const [detailId, setDetailId] = useState('')
 
   const load = useCallback(async () => {
@@ -198,7 +214,7 @@ export default function DistributionJobsPanel() {
     try {
       const response = await fetch('/api/admin/distribution-jobs', { cache: 'no-store' })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表未建：请在 Cloudflare 执行迁移 0139_distribution_agent_jobs.sql。' : data.error || `HTTP ${response.status}`)
+      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表未建：请在 Cloudflare 执行迁移 0139 / 0141。' : data.error || `HTTP ${response.status}`)
       setJobs(data.jobs || [])
       setState({ loading: false, error: '', notice: '' })
     } catch (error) {
@@ -218,7 +234,8 @@ export default function DistributionJobsPanel() {
     return jobs.filter((job) => {
       if (filters.status && job.status !== filters.status) return false
       if (filters.platform && !job.platformIds.includes(filters.platform)) return false
-      if (query && !`${job.title} ${job.url} ${(job.tags || []).join(' ')}`.toLowerCase().includes(query)) return false
+      if (filters.shape && (job.contentShape || 'article') !== filters.shape) return false
+      if (query && !`${job.title} ${job.url} ${job.bodyPreview || ''} ${(job.tags || []).join(' ')}`.toLowerCase().includes(query)) return false
       return true
     })
   }, [jobs, filters])
@@ -239,7 +256,12 @@ export default function DistributionJobsPanel() {
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
       let notice = '任务已取消。'
       if (action === 'reissue') {
-        const copied = await copyPlainText(buildDistributionClaimPrompt({ jobId: job.id, token: data.token, title: job.title }))
+        const copied = await copyPlainText(buildDistributionClaimPrompt({
+          jobId: job.id,
+          token: data.token,
+          title: job.title,
+          contentShape: job.contentShape || 'article',
+        }))
         notice = copied ? '已复制新的领取指令，旧指令作废。' : '新 token 已签发，但复制失败，请重试。'
       }
       await load()
@@ -257,8 +279,19 @@ export default function DistributionJobsPanel() {
 
   const columns = [
     {
+      key: 'shape',
+      header: '形态',
+      hideSm: true,
+      width: '4.5rem',
+      render: (job) => (
+        <StatusPill tone={job.contentShape === 'short' ? 'warning' : 'info'} size="sm" icon={false}>
+          {contentShapeLabel(job.contentShape || 'article')}
+        </StatusPill>
+      ),
+    },
+    {
       key: 'title',
-      header: '文章',
+      header: '内容',
       thClassName: 'max-w-0',
       tdClassName: 'max-w-0',
       render: (job) => {
@@ -293,7 +326,13 @@ export default function DistributionJobsPanel() {
         return (
           <div className="flex items-center gap-1 overflow-hidden" title={summary}>
             {shown.map((platformId) => (
-              <PlatformResultPill key={platformId} platformId={platformId} result={results.get(platformId)} compact />
+              <PlatformResultPill
+                key={platformId}
+                platformId={platformId}
+                result={results.get(platformId)}
+                mode={job.platformModes?.[platformId] || job.contentShape}
+                compact
+              />
             ))}
             {hidden > 0 ? <span className="shrink-0 text-[11px] text-[#82847a] dark:text-gray-500">+{hidden}</span> : null}
           </div>
@@ -318,12 +357,12 @@ export default function DistributionJobsPanel() {
     },
   ]
 
-  const filtered = filters.status || filters.platform || filters.query.trim()
+  const filtered = filters.status || filters.platform || filters.shape || filters.query.trim()
 
   return (
     <Section
       title="智能体任务台"
-      description="在本页建的任务都在这里。智能体用 ego lite 发布后逐平台回报。"
+      description="长文与短文任务及逐平台回报都在这里。列表可按形态筛选；详情里可看重领指令与手册偏差。"
       actions={(
         <AdminButton type="button" size="sm" onClick={load} disabled={state.loading}>
           <IconRefresh size={15} /> 刷新
@@ -339,6 +378,9 @@ export default function DistributionJobsPanel() {
                 <option value="">全部状态</option>
                 {Object.entries(JOB_STATUS).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
               </select>
+              <select aria-label="按形态筛选" className={`${controlClass} w-full min-w-0 sm:w-auto`} value={filters.shape} onChange={(event) => setFilter('shape', event.target.value)}>
+                {CONTENT_SHAPE_FILTER_OPTIONS.map((option) => <option key={option.value || 'all'} value={option.value}>{option.label}</option>)}
+              </select>
               <select aria-label="按平台筛选" className={`${controlClass} w-full min-w-0 sm:w-auto`} value={filters.platform} onChange={(event) => setFilter('platform', event.target.value)}>
                 <option value="">全部平台</option>
                 {platformOptions.map((platform) => <option key={platform.id} value={platform.id}>{platform.shortLabel}</option>)}
@@ -346,13 +388,13 @@ export default function DistributionJobsPanel() {
               <input
                 type="search"
                 aria-label="按标题搜索"
-                placeholder="搜索标题、链接或标签"
+                placeholder="搜索标题、短文正文、链接或标签"
                 className={`${controlClass} w-full min-w-0 sm:w-44 sm:max-w-[14rem]`}
                 value={filters.query}
                 onChange={(event) => setFilter('query', event.target.value)}
               />
               {filtered ? (
-                <button type="button" className="text-[12px] text-[#67695d] underline-offset-2 hover:underline dark:text-gray-400" onClick={() => setFilters({ status: '', platform: '', query: '' })}>
+                <button type="button" className="text-[12px] text-[#67695d] underline-offset-2 hover:underline dark:text-gray-400" onClick={() => setFilters({ status: '', platform: '', shape: '', query: '' })}>
                   清除筛选
                 </button>
               ) : null}

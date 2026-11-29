@@ -2,7 +2,7 @@
 title: 郑爽时隔五年谈代孕：一次独白，和它没回答的问题
 category: topics
 topic_type: thesis
-subjects: [humanities_history]
+subjects: [people_profiles]
 date: 2026-11-26
 time: 21:00
 tags: [郑爽, 代孕, 舆情, 公众人物, 劣迹艺人, 亲密关系]

@@ -72,7 +72,7 @@ test('X extension alerts open plugin monitoring', () => {
   assert.equal(item.title, 'X 插件 · 时间线回复 出现异常')
   assert.equal(item.href, '/admin/community-actions?tab=extension')
   assert.equal(item.category, 'automation')
-  assert.equal(item.destinationLabel, '查看插件监控')
+  assert.equal(item.destinationLabel, '打开插件台')
 })
 
 test('Cloudflare usage alerts open the usage monitor', () => {
@@ -105,6 +105,19 @@ test('titles and destinations stay distinct so the row is scannable', () => {
   )
   assert.equal(notificationDestinationLabel('weekly_summary', '站点周报'), '打开周报')
   assert.equal(notificationDestinationLabel('automation_monitor', 'RSS 轮询'), '查看这次失败')
+})
+
+test('paid order updates open admin pay console with order hint', () => {
+  const item = presentNotification({
+    type: 'paid_order',
+    actor_user_name: '新订单',
+    article_key: 'paid-order:AR-new-2:created',
+    message_excerpt: '¥3.00 · gated:plan 待支付',
+  })
+  assert.equal(item.title, '有新订单待支付')
+  assert.equal(item.href, '/admin/pay?orderNo=AR-new-2')
+  assert.equal(item.category, 'interaction')
+  assert.equal(isInteractionNotification(item.type), false)
 })
 
 test('presentNotification fills type label, href and destination together', () => {

@@ -109,21 +109,18 @@ test('公开监控路由允许匿名读取，并挂在 x-workbench 路由表上'
   assert.match(dispatch, /leaderboard, monitor, observe/)
 })
 
-test('X 监控与排班搬到 X 站后台，后台只剩 AI 分发大师监控', async () => {
-  const [client, ops, consoleSrc, picker] = await Promise.all([
-    source('app/(admin)/admin/community-actions/monitor/PluginMonitorClient.jsx'),
+test('X 监控与排班在 X 站后台，主站不再保留插件监控页', async () => {
+  const [ops, consoleSrc, community] = await Promise.all([
     source('app/(x)/x-workbench/OperatorClient.jsx'),
     source('app/(x)/x-workbench/ops/PluginConsole.jsx'),
-    source('app/(admin)/admin/community-actions/monitor/PluginPicker.jsx'),
+    source('app/(admin)/admin/community-actions/CommunityActionsClient.jsx'),
   ])
-  assert.match(client, /DistributionMonitor/)
-  assert.doesNotMatch(client, /XPluginStatusDeck/)
-  assert.match(client, /x-workbench\/ops/)
   assert.match(ops, /<PluginConsole \/>/)
   assert.match(consoleSrc, /schedule-set/)
   assert.match(consoleSrc, /task-start/)
   assert.match(consoleSrc, /动作明细/)
-  assert.match(picker, /x-workbench\/ops/)
+  assert.doesNotMatch(community, /\/admin\/community-actions\/monitor/)
+  assert.match(community, /x-workbench\/ops/)
 })
 
 test('首页在智能体卡片之后渲染插件现场，日历默认展开并按账号切换', async () => {

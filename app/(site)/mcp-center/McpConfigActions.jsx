@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import AgentAccessGate from '../components/AgentAccessGate'
+import { catalogActionPrimaryClass } from '../components/AgentCatalogCard'
 import { agentMcpResourceKey } from '../../../lib/agentCenters/accessKeys.mjs'
 
 const TAB_OPTIONS = [
@@ -47,7 +48,7 @@ export default function McpConfigActions({ title, config, codexConfig, serviceNa
     <button
       type="button"
       onClick={() => setOpen(true)}
-      className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-[#8b5a1f] bg-[#8b5a1f] px-3 py-1.5 font-mono text-xs text-white transition-colors hover:bg-[#724817] dark:border-[#a1ab76] dark:bg-[#a1ab76] dark:text-[#1a1207] dark:hover:bg-[#9ba475]"
+      className={`${catalogActionPrimaryClass} whitespace-nowrap`}
     >
       查看客户端配置 →
     </button>

@@ -4,7 +4,7 @@ description: >
   阿燃分发智能体（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
   Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/观点帖同步到自己的内容平台账号。
 metadata:
-  version: "1.7.0"
+  version: "1.7.1"
 ---
 
 # 2aran-distributor
@@ -13,7 +13,7 @@ metadata:
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.7.0`；两者不一致时先停下，从站内重新下载 SKILL.md 或请站长更新 skill。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.7.1`；两者不一致时先停下，从站内重新下载 SKILL.md 或请站长更新 skill。
 - 任务列出的平台在下方没有手册时，先问任务创建者：跳过，还是边探索边发布。探索发布时同样遵守全部安全规则，并在回报里给出这个平台的手册草稿（入口、登录判断、步骤、核对、成功标志）。
 - 按任务里的平台顺序逐个处理：一个平台发布并核对完，再开始下一个。
 
@@ -47,7 +47,7 @@ metadata:
 - 平台编辑页有独立「标题」输入框时：标题只填该输入框，正文不得再保留与标题相同的首条 `#` 标题（建任务时已去掉；若仍出现，发布前先删掉）。
 - 正文里指代站点的「本站」改成「我的个人站」，其他内容不改写。
 - 掘金：站内图床（2aran.com）与预览「转存失败」/裂图必须走「下载 → 编辑器上传 → 替换 Markdown 链接」；含 `<figure>`/`<svg>` 的 HTML 需截图或导出 PNG 后上传替换，不能只粘贴原始 HTML。详见掘金手册「图床替换」。
-- 站内 TL;DR 旁的作者介绍不在 `article.prose-tuaran` 里。掘金/CSDN/51CTO 用任务 `markdown` 文首三行作者 blockquote；富文本平台（X、知乎、今日头条、微博头条）须先粘 `authorIntroHtml` 再粘正文 HTML。**小红书长文例外**：禁止把 `authorIntroHtml` / 三行 blockquote 粘进 tiptap（一键排版后第 1 张图易空白）；标题只填长文标题框，tiptap 文首勿再粘同款标题。tiptap 只用 `xhsTiptapPaste` 或 `distributor-xhs-paste.mjs` 输出：`keyboard.paste` 后文首为摘要首句 + 正文。51CTO 优先整篇 Markdown，不行再走 HTML。
+- 站内 TL;DR 旁的作者介绍不在 `article.prose-tuaran` 里。掘金/CSDN/51CTO 用任务 `markdown` 文首三行作者 blockquote；富文本平台（X、知乎、今日头条、微博头条）须先粘 `authorIntroHtml`，再粘领取 JSON 的 `richArticleBodyPaste.html`（已去掉文首作者 blockquote），**勿**把整份 `markdown` 渲染进正文（会重复两遍作者介绍）。平台「简要介绍 / 导语 / 摘要」只填任务 `summary` 或 `richArticleBodyPaste.subtitle`（文章 TL;DR），**禁止**填 `authorIntroHtml` 纯文本或作者署名。**小红书长文例外**：禁止把 `authorIntroHtml` / 三行 blockquote 粘进 tiptap（一键排版后第 1 张图易空白）；标题只填长文标题框，tiptap 文首勿再粘同款标题。tiptap 只用 `xhsTiptapPaste` 或 `distributor-xhs-paste.mjs` 输出：`keyboard.paste` 后文首为摘要首句 + 正文。51CTO 优先整篇 Markdown，不行再走 HTML。
 - 标题超过平台字数上限时，取原标题冒号前的部分；仍超出就从原标题里删减，不新编措辞，并记进回报。
 - 文章类型：正文开头注明转译或转载外部原文时，按「翻译」或「转载」发布并填写那个原文链接；否则选「原创」。
 - 摘要按平台字数限制从任务里的摘要压缩，不编造正文没有的信息。
@@ -138,11 +138,12 @@ const row = (await res.json()).data?.find((x) => x.article_info?.title === title
 - 登录判断：跳到 x.com/i/flow/login 或出现「Sign in」按钮，就是未登录。
 - 步骤：
   1. 在 Articles 列表点新建（Write），进入编辑器。标题填顶部标题输入框；标题为空时「Publish」是灰的，不能点。
-  2. 正文按「富文本编辑器」规则粘贴 HTML，但 X 只认两级标题且不支持表格：粘贴前把 h2→h1（Heading）、h3/h4→h2（Subheading），每个表格改成列表（每行一条，首列加粗，其余写成「列名：值」用「；」分隔），图片先换成 `[[IMGn]]` 占位段落。
-  3. 粘贴的图片不会上传。逐张处理：先下载图片到本地，选中对应 `[[IMGn]]` 占位段落，点「Insert → Media」，在 Media 弹窗里用 `page.setInputFiles('[role="dialog"] input[type="file"]', 路径)` 上传（编辑器外层的 `fileInput` 是封面入口，不要用来插正文图）；有图注时写进弹窗里的 `[role="dialog"] textarea`。
-  4. 封面（可选）用 `input[data-testid="fileInput"][multiple]` 上传正文第一张图，裁剪弹窗点「Apply」。
-  5. 菜单或弹窗的遮罩会挡住点击：选择器必须只匹配一个元素，被挡时先用 evaluate 算坐标再 `page.mouse.click`。
-  6. 点「Publish」，在确认弹窗里再点 `[role="dialog"]` 内的「Publish」。之后弹出的 Boost（付费推广）直接关掉，不付费。
+  2. 「简要介绍 / Subtitle」（若有）只填任务 `summary` 或领取 JSON 的 `richArticleBodyPaste.subtitle`（文章 TL;DR）。**禁止**填 `authorIntroHtml` 纯文本或作者三行介绍；否则会与正文作者块重复，且摘要不是文章内容。
+  3. 正文：先 `keyboard.paste({ text, html: authorIntroHtml })`，再粘 `richArticleBodyPaste.html`（勿把整份 `markdown` 渲染进正文，文首会再出现一块作者 blockquote）。按「富文本编辑器」规则处理 HTML，X 只认两级标题且不支持表格：粘贴前把 h2→h1（Heading）、h3/h4→h2（Subheading），每个表格改成列表（每行一条，首列加粗，其余写成「列名：值」用「；」分隔），图片先换成 `[[IMGn]]` 占位段落。
+  4. 粘贴的图片不会上传。逐张处理：先下载图片到本地，选中对应 `[[IMGn]]` 占位段落，点「Insert → Media」，在 Media 弹窗里用 `page.setInputFiles('[role="dialog"] input[type="file"]', 路径)` 上传（编辑器外层的 `fileInput` 是封面入口，不要用来插正文图）；有图注时写进弹窗里的 `[role="dialog"] textarea`。
+  5. 封面（可选）用 `input[data-testid="fileInput"][multiple]` 上传正文第一张图，裁剪弹窗点「Apply」。
+  6. 菜单或弹窗的遮罩会挡住点击：选择器必须只匹配一个元素，被挡时先用 evaluate 算坐标再 `page.mouse.click`。
+  7. 点「Publish」，在确认弹窗里再点 `[role="dialog"]` 内的「Publish」。之后弹出的 Boost（付费推广）直接关掉，不付费。
 - 核对：发布完成后地址应跳到 `https://x.com/<账号>/status/<ID>`，或在 `compose/articles` 的 Published 列表见到该标题；`/compose/articles/edit/<id>` 仅 Draft 不能记 published。
 - 成功标志：任务台 `articleUrl` 填 `/status/<ID>` 完整链；不要用 Articles 草稿 edit 链代替。
 
@@ -385,7 +386,7 @@ if (el) {
 ## 任务台模式
 
 - 任务给出「任务地址」和「token」时用任务台模式；任务直接带 Markdown 原文时是离线任务，跳过本节，处理完在对话里回报。
-- 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。长文 JSON：title、url、summary、tags、platformIds、`contentShape: article`、markdown、`authorIntroHtml`、`xhsTiptapPaste`（含 xiaohongshu 时）、harnessVersion、results。观点帖 JSON：`contentShape: short`、body、variants、media、platformModes、appendSourceLink，无 markdown/authorIntroHtml。长文：Markdown 平台用 markdown；富文本先 authorIntroHtml 再正文 HTML；小红书长文只用 `xhsTiptapPaste`。观点帖：按各平台 short 手册用 `variants` 填对应产品编辑器（沸点/推文/想法等）。
+- 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。长文 JSON：title、url、summary、tags、platformIds、`contentShape: article`、markdown、`authorIntroHtml`、`richArticleBodyPaste`（含 X/知乎/头条/微博时）、`xhsTiptapPaste`（含 xiaohongshu 时）、harnessVersion、results。观点帖 JSON：`contentShape: short`、body、variants、media、platformModes、appendSourceLink，无 markdown/authorIntroHtml。长文：Markdown 平台用 markdown；富文本先 authorIntroHtml 再 `richArticleBodyPaste.html`；小红书长文只用 `xhsTiptapPaste`。观点帖：按各平台 short 手册用 `variants` 填对应产品编辑器（沸点/推文/想法等）。
 - harnessVersion 与本 skill 版本不一致时先停下，请站长更新 skill。
 - 每条回报必填 `agent`（智能体客户端名，如 `Codex`、`Claude Code`、`Claude Desktop`、`Cursor`）和 `model`（当前会话实际使用的模型 ID，如 `gpt-5.5`、`claude-opus-5-5`；系统提示里写明的模型 ID 优先）。照实填写，无法确认时填 `unknown`，不得编造；同一任务中途换了模型，就按各平台实际执行时的模型填。缺这两个字段接口返回 400 `AGENT_REQUIRED` / `MODEL_REQUIRED`。
 - results 里已有 `published` / `reviewing` 的平台直接跳过，不重复发布；只有 `draft` / `failed` 的平台从已有草稿接着发，发成后重新回报。

@@ -90,6 +90,7 @@ test('智能体领取、逐平台回报、收尾后 token 失效', async () => {
   assert.match(claimed.markdown, /^> ✨ 涂阿燃 ·/)
   assert.match(claimed.authorIntroHtml, /<blockquote>[\s\S]*<p>✨ 涂阿燃 ·/)
   assert.equal((claimed.authorIntroHtml.match(/<blockquote/g) || []).length, 1)
+  assert.equal(claimed.richArticleBodyPaste, undefined)
 
   const codex = { agent: 'Codex', model: 'gpt-5.5' }
   const claude = { agent: 'Claude Code', model: 'claude-opus-5-5' }
@@ -127,6 +128,21 @@ test('智能体领取、逐平台回报、收尾后 token 失效', async () => {
   const { jobs: [finished] } = await listDistributionJobs(db)
   assert.equal(finished.status, 'partial')
   assert.equal(finished.tokenExpiresAt, 0)
+})
+
+test('长文含 X 时附带 richArticleBodyPaste 且无重复作者块', async () => {
+  const db = await createD1()
+  const { id, token } = await createDistributionJob(
+    db,
+    { ...ARTICLE, platformIds: ['twitter', 'juejin'] },
+    { now: 1_000 },
+  )
+  const claimed = await claimDistributionJob(db, id, token, 2_000)
+  assert.ok(claimed.richArticleBodyPaste?.html)
+  assert.match(claimed.richArticleBodyPaste.subtitle, /摘要/)
+  assert.doesNotMatch(claimed.richArticleBodyPaste.html, /<blockquote/)
+  assert.doesNotMatch(claimed.richArticleBodyPaste.text, /涂阿燃 ·/)
+  assert.match(claimed.markdown, /^> ✨ 涂阿燃 ·/)
 })
 
 test('短文任务领取 variants，不含 authorIntroHtml', async () => {

@@ -4,7 +4,7 @@ description: >
   阿燃分发智能体（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
   Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/观点帖同步到自己的内容平台账号。
 metadata:
-  version: "1.5.1"
+  version: "1.5.2"
 ---
 
 # 2aran-distributor
@@ -13,7 +13,7 @@ metadata:
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.5.1`；两者不一致时先停下，从站内重新下载 SKILL.md 或请站长更新 skill。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.5.2`；两者不一致时先停下，从站内重新下载 SKILL.md 或请站长更新 skill。
 - 任务列出的平台在下方没有手册时，先问任务创建者：跳过，还是边探索边发布。探索发布时同样遵守全部安全规则，并在回报里给出这个平台的手册草稿（入口、登录判断、步骤、核对、成功标志）。
 - 按任务里的平台顺序逐个处理：一个平台发布并核对完，再开始下一个。
 
@@ -56,6 +56,7 @@ metadata:
 ## 核对
 
 - 每个平台发布前在预览里核对：标题、图片全部加载、代码块数量、章节标题。
+- 正文开头只能有一块三行作者介绍。富文本平台先粘 `authorIntroHtml` 再粘正文后，若文首出现两块以上引用或与标题相同的标题行，删掉多余的再发布。
 - 发布后按手册的「核对」和「成功标志」确认结果，不以点过按钮为准。
 - 任务台回报前必须完成该平台手册「核对」；未完成不得 POST `action:result` 为 `published` / `reviewing`。
 - `articleUrl` 填读者可见的成稿链接（各平台手册「成功标志」）；勿填编辑器、compose、write、publish 发布页或仅草稿箱入口。标题与任务不完全一致时（平台截断标题），按手册用前缀或任务 title 子串在列表里匹配。
@@ -113,27 +114,30 @@ const row = (await res.json()).data?.find((x) => x.article_info?.title === title
 - 核对：按任务 title 核对成稿：打开 `https://juejin.cn/creator/home`（勿用已失效的 `creator/content/article`）在列表里匹配标题并取 `/post/<article_id>`；或在当前页 `POST https://api.juejin.cn/content_api/v1/article/query_list`（`user_id` 来自 `GET https://api.juejin.cn/user_api/v1/user/get` 的 `data.user_id`，`sort_type: 2`，`cursor: "0"`）按标题取 `article_id`。再 `goto https://juejin.cn/post/<article_id>` 核对 `h1` 与任务标题一致。不要用 GET `list_by_user`（实测 `err_no: 2`）。
 - 成功标志：创作者首页或个人 `/user/<user_id>/posts` 出现该标题，且 `https://juejin.cn/post/<article_id>` 可打开（`h1` 一致）。任务台 `articleUrl` 必须是该 post 链接；仅当只有草稿编辑器 URL、且上述校验均失败时，才用 `status: draft` 并写编辑器 drafts 链。
 
-### CSDN（`csdn`，2026-11-28 实测）
+### CSDN（`csdn`，2026-11-29 实测）
 
 - 入口：https://editor.csdn.net/md/
 - 登录判断：编辑器跳到 passport.csdn.net 登录页，就是未登录。
 - 步骤：
-  1. 先点「【无标题】」，再填 `input.article-bar__title`。ego-browser 下若标题框或 `pre.editor__inner` 的 `getBoundingClientRect().width === 0`，用 evaluate 给 `input.article-bar__title` 与 `pre.editor__inner` 赋值并 `dispatchEvent(new Event("input", { bubbles: true }))`，不要因 click/fill 超时直接报失败。
-  2. 正文区是 contenteditable 的 `pre.editor__inner`：聚焦后全选，用键盘粘贴整篇 Markdown。CSDN 会自动把外链图片转存到 i-blog.csdnimg.cn，等预览里的图片全部加载后再继续。
-  3. 点顶部「发布文章」打开弹窗：添加最多 4 个标签；封面选推荐缩略图后，要在「图片编辑」里点「确认上传」；摘要写进摘要文本框（≤256 字）。
-  4. 文章类型：原创文章选「原创」。翻译或转载要填写原文链接 `input.text-originallink`；「翻译」开关用 `label.lab-switch:has-text('翻译')` 定位。选「翻译」时还要勾选「原文允许翻译或者本次翻译已经获得原文作者授权」，这一项属于权利声明，按安全规则先问站长。
-  5. 最后点弹窗底部的红色按钮 `button.btn-b-red`。顶部工具栏的 `.btn-publish` 是另一个按钮，不要点。
+  1. 右侧 AI 面板展开时会挡住标题和正文，先收起再操作。
+  2. 先点「【无标题】」，再填 `input.article-bar__title`。ego-browser 下若标题框或 `pre.editor__inner` 的 `getBoundingClientRect().width === 0`，用 evaluate 给 `input.article-bar__title` 与 `pre.editor__inner` 赋值并 `dispatchEvent(new Event("input", { bubbles: true }))`，不要因 click/fill 超时直接报失败。
+  3. 正文区是 contenteditable 的 `pre.editor__inner`：聚焦后全选，用键盘粘贴整篇 Markdown。CSDN 会自动把外链图片转存到 i-blog.csdnimg.cn，等预览里的图片全部加载后再继续。
+  4. 外链图转存失败时，正文里会留下占位图。逐张在工具栏「图片」弹窗里重新上传本地文件，替换占位图链接，预览里不能剩占位图。
+  5. 发布弹窗会继承上一篇的摘要、文章类型和标签：打开后先清空旧标签和摘要，再按本任务重新填，文章类型也要重新确认。
+  6. 点顶部「发布文章」打开弹窗：添加最多 4 个标签；封面选推荐缩略图后，要在「图片编辑」里点「确认上传」；摘要写进摘要文本框（≤256 字）。
+  7. 文章类型：原创文章选「原创」。翻译或转载要填写原文链接 `input.text-originallink`；「翻译」开关用 `label.lab-switch:has-text('翻译')` 定位。选「翻译」时还要勾选「原文允许翻译或者本次翻译已经获得原文作者授权」，这一项属于权利声明，按安全规则先问站长。
+  8. 最后点弹窗底部的红色按钮 `button.btn-b-red`。顶部工具栏的 `.btn-publish` 是另一个按钮，不要点。
 - 核对：发布后看 URL 是否跳到 `mp.csdn.net/mp_blog/creation/success/<文章ID>`，或打开 `https://mp.csdn.net/mp_blog/manage/article` 按任务 title 找到新文并点「查看文章」；`editor.csdn.net` 仍可打开不能当作未发布依据。
 - 成功标志：成功页或管理列表中的 `https://blog.csdn.net/<账号>/article/details/<文章ID>`（读者链）。任务台 `articleUrl` 填 blog 文章址或 success 页，不填 `editor.csdn.net`。
 
-### X（`twitter`，2026-11-28 实测）
+### X（`twitter`，2026-11-29 实测）
 
 - 入口：https://x.com/compose/articles
 - 登录判断：跳到 x.com/i/flow/login 或出现「Sign in」按钮，就是未登录。
 - 步骤：
-  1. 在 Articles 列表点新建（Write），进入编辑器。标题填顶部标题输入框。
+  1. 在 Articles 列表点新建（Write），进入编辑器。标题填顶部标题输入框；标题为空时「Publish」是灰的，不能点。
   2. 正文按「富文本编辑器」规则粘贴 HTML，但 X 只认两级标题且不支持表格：粘贴前把 h2→h1（Heading）、h3/h4→h2（Subheading），每个表格改成列表（每行一条，首列加粗，其余写成「列名：值」用「；」分隔），图片先换成 `[[IMGn]]` 占位段落。
-  3. 粘贴的图片不会上传。逐张处理：先下载图片到本地，选中对应 `[[IMGn]]` 占位段落，点「Insert → Media」，用 `page.setInputFiles('input[data-testid="fileInput"]', 路径)` 上传；有图注时写进弹窗里的 `[role="dialog"] textarea`。
+  3. 粘贴的图片不会上传。逐张处理：先下载图片到本地，选中对应 `[[IMGn]]` 占位段落，点「Insert → Media」，在 Media 弹窗里用 `page.setInputFiles('[role="dialog"] input[type="file"]', 路径)` 上传（编辑器外层的 `fileInput` 是封面入口，不要用来插正文图）；有图注时写进弹窗里的 `[role="dialog"] textarea`。
   4. 封面（可选）用 `input[data-testid="fileInput"][multiple]` 上传正文第一张图，裁剪弹窗点「Apply」。
   5. 菜单或弹窗的遮罩会挡住点击：选择器必须只匹配一个元素，被挡时先用 evaluate 算坐标再 `page.mouse.click`。
   6. 点「Publish」，在确认弹窗里再点 `[role="dialog"]` 内的「Publish」。之后弹出的 Boost（付费推广）直接关掉，不付费。
@@ -233,10 +237,12 @@ await page.keyboard.paste({ text: paste.text, html: paste.html });
   1. 先收起右侧「头条创作助手」抽屉（挡住标题与 `.ProseMirror` 点击）。顶部无关旧草稿不要点开。
   2. 标题：`page.fill('textarea[placeholder*="请输入文章标题"]', 截短标题)`（2～30 字）。填写后页面不得仍提示「还需输入 N 个字」；勿只靠 `evaluate` 赋 `value` 而不 `fill`/`input` 事件。
   3. 正文 ProseMirror：与 T3 等已发布图文同一套路——`page.click(".ProseMirror")` 后先 `keyboard.paste({ text, html: authorIntroHtml })` 再 `paste({ text, html: 正文HTML })`；发布前 `textContent.length` 应明显大于 500。勿用 `innerHTML` 赋 `value`（易只剩个位数或 `undefined`）。
-  4. 表格/图片大多能保留；标题会扁平、部分外链会丢，记手册偏差。封面有正文图即可；「投放广告」保持默认。
-  5. 取消「头条首发」「同时发布微头条」。「作品声明」留空，需声明时先问站长。
-  6. 点「预览并发布」，预览页点「确认发布」。
-  7. 核对：在 `profile_v4/graphic/articles` 按截短标题找「审核中」；仅 `manage/draft` 有稿则记 `draft`。
+  4. 粘贴后核对正文开头的 blockquote 数量：只能有一块三行作者介绍。多出来的引用块（重复介绍或带标题的引用）先删掉再继续。
+  5. 表格/图片大多能保留；标题会扁平、部分外链会丢，记手册偏差。封面有正文图即可；「投放广告」保持默认。
+  6. 取消「头条首发」「同时发布微头条」。「作品声明」留空，需声明时先问站长。
+  7. 「草稿保存中」可能一直不结束，不影响发布；只要「预览并发布」可点就继续。
+  8. 点「预览并发布」，预览页点「确认发布」。
+  9. 核对：在 `profile_v4/graphic/articles` 按截短标题找「审核中」；仅 `manage/draft` 有稿则记 `draft`。
 - 收起创作助手：
 
   ```js
@@ -256,7 +262,7 @@ await page.keyboard.paste({ text: paste.text, html: paste.html });
 - 核对：打开 https://mp.toutiao.com/profile_v4/graphic/articles 按截短后的标题找「审核中」；若无，再查 https://mp.toutiao.com/profile_v4/manage/draft — 仅草稿箱有则为 draft，不能记 published。确认无「首发」误勾选。
 - 成功标志：图文列表出现该文（通常审核中）；`articleUrl` 用列表预览/详情链或后续 `https://www.toutiao.com/item/<ID>`，勿只填 `graphic/publish` 编辑页。
 
-### 51CTO（`51cto`，2026-11-28 实测）
+### 51CTO（`51cto`，2026-11-29 实测）
 
 - 入口：https://blog.51cto.com/blogger/publish
 - 登录判断：跳到 blog.51cto.com 登录页，或发文页要求登录，就是未登录。
@@ -264,29 +270,32 @@ await page.keyboard.paste({ text: paste.text, html: paste.html });
   1. 悟空编辑器页面：标题填发文页标题输入框；正文用任务 Markdown（无与标题相同的首条 `#` 标题）。优先整篇粘贴 Markdown；若预览不识别再按站内 HTML 规则粘贴。
   2. 粘贴后核对预览：章节标题、代码块、引用与图片；站内图（2aran.com）若预览裂图，下载后走编辑器上传，替换为 51CTO 图床地址。
   3. 填写摘要/分类/标签（若有弹窗）：摘要用任务 summary 压缩；标签从站内 tags 就近选，最多按页面限制。
-  4. 原创/转载类声明、邀请码活动弹窗非本任务范围时不要误填；权利声明按安全规则先问站长。
-  5. 点「发布」或「提交审核」（以页面按钮文案为准）。发布后按「核对」在创作中心文章列表找成稿，不凭仍在 `/blogger/publish` 或 `/blogger/draft/` 编辑页记 published。
-- 核对：打开 https://blog.51cto.com/creative-center/manager 在「文章管理」按任务 title 匹配；或打开 `https://blog.51cto.com/blogger/draft/<did>` 仅当手册确认仍为草稿且列表无已发布项时用 `status: draft`。
-- 成功标志：文章管理列表出现该标题且状态为已发布/审核通过；`articleUrl` 填读者链 `https://blog.51cto.com/blogger/article/<id>` 或列表给出的博文链，勿只填 `blogger/publish` 或草稿 edit 链。
+  4. 分类和自动标签会继承上一篇：先清掉旧标签，再按本任务选。分类必须选到二级分类，只选一级会提交失败。
+  5. 标签输入框 `#tag-input` 尺寸为 0，click 和 fill 都会失败：用 evaluate 对它 `focus()`，再 `page.keyboard.type(标签)` 并回车。
+  6. 原创/转载类声明、邀请码活动弹窗非本任务范围时不要误填；权利声明按安全规则先问站长。
+  7. 点「发布」或「提交审核」（以页面按钮文案为准）。发布后按「核对」在创作中心文章列表找成稿，不凭仍在 `/blogger/publish` 或 `/blogger/draft/` 编辑页记 published。
+- 核对：发布成功会跳到 `https://blog.51cto.com/blogger/success/<id>`。再打开 https://blog.51cto.com/creative-center/manager 在「文章管理」按任务 title 匹配；或打开 `https://blog.51cto.com/blogger/draft/<did>` 仅当手册确认仍为草稿且列表无已发布项时用 `status: draft`。
+- 成功标志：文章管理列表出现该标题且状态为已发布/审核通过；`articleUrl` 填读者链 `https://blog.51cto.com/u_<uid>/<id>`（成功页或列表给出的博文链），勿只填 `blogger/publish` 或草稿 edit 链。
 
-### 微博（`weibo`，2026-11-28 实测）
+### 微博（`weibo`，2026-11-29 实测）
 
 - 入口：https://card.weibo.com/article/v5/editor
 - 登录判断：跳到 weibo.com 登录页，或 card.weibo.com 要求登录，就是未登录。
 - 步骤：
-  1. 头条文章编辑器（v5）：先点「写文章」或进入空白草稿。标题填顶部标题框；导语可填任务 summary 压缩版（可留空）。
-  2. 正文是 TipTap（`.ProseMirror`）：按「富文本编辑器」规则粘贴站内原文 HTML，不直接粘 Markdown。标题层级保留 h2/h3；表格若丢失按手册偏差记录。
-  3. 图片必须落到微博图床：外链或本站图不能指望自动持久化。逐张下载后，在正文对应位置用编辑器上传/粘贴图片（勿仅用 base64 insertHTML）；等编辑器 `img src` 变为 `*.sinaimg.cn` 再继续。
-  4. 封面：上传正文第一张可用图作题图（按页面「文章封面」入口）。
-  5. 「仅粉丝可见全文」「赞赏」「同步新浪看点」等特权/声明项按安全规则先问站长；默认可不开启。
-  6. 正文完成后点「下一步」编辑 accompanying 短微博，再点「发布」（或「定时发」若站长明确要求定时）。仅保存草稿未点发布时只能记 `draft`。
+  1. 旧草稿可能已经损坏（大量空图），不要接着旧草稿写，新建一篇空白文章。
+  2. 头条文章编辑器（v5）：先点「写文章」或进入空白草稿。标题填顶部标题框；导语可填任务 summary 压缩版（可留空）。
+  3. 正文是 TipTap（`.ProseMirror`）：按「富文本编辑器」规则粘贴站内原文 HTML，不直接粘 Markdown。`keyboard.paste` 的 `text` 太长时编辑器会退回纯文本：`text` 只给一小段（如标题），`html` 给全文。标题层级保留 h2/h3；表格若丢失按手册偏差记录。
+  4. 图片必须落到微博图床：外链或本站图不能指望自动持久化。逐张下载后，在正文对应位置用编辑器上传/粘贴图片（勿仅用 base64 insertHTML）；等编辑器 `img src` 变为 `*.sinaimg.cn` 再继续。
+  5. 封面会继承上一篇的旧图：先删掉旧封面，再上传本文正文第一张可用图作题图（按页面「文章封面」入口）。
+  6. 「仅粉丝阅读全文」默认是勾选的，要取消。「赞赏」「同步新浪看点」等特权/声明项按安全规则先问站长；默认不开启。
+  7. 正文完成后点「下一步」编辑 accompanying 短微博，再点「发布」（或「定时发」若站长明确要求定时）。仅保存草稿未点发布时只能记 `draft`。
 - 聚焦正文（ProseMirror）：
 
   ```js
   document.querySelector('.ProseMirror')?.focus()
   ```
 
-- 核对：发布后在 https://weibo.com/ 个人主页「文章」列表，或编辑器「已发布」列表，按标题匹配；`#/draft/<id>` 仅草稿不能记 published。打开成稿链核对标题与首段。
+- 核对：成稿链最稳的取法：打开 `https://weibo.com/ajax/statuses/mymblog?uid=<uid>&page=1`，在最新一条的 `url_struct` 里找 `ttarticle/p/show?id=` 链接。也可在 https://weibo.com/ 个人主页「文章」列表，或编辑器「已发布」列表，按标题匹配；`#/draft/<id>` 仅草稿不能记 published。打开成稿链核对标题与首段。
 - 成功标志：前台可见头条文章链（形如 `https://weibo.com/ttarticle/p/show?id=...` 或列表给出的文章 URL）；`articleUrl` 填该读者链，勿只填 `card.weibo.com/article/v5/editor#/draft/...`。
 
 ### 观点帖手册

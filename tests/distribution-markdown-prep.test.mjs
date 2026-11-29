@@ -38,10 +38,34 @@ test('prepareDistributionMarkdown prepends author intro when missing', () => {
   assert.match(out, /^> 涂阿燃 ·[\s\S]*## 正文/)
 })
 
-test('prepareDistributionMarkdown unifies split author intro quote lines', () => {
-  const raw = `> 涂阿燃 · A\n\n> 第二行\n\n## 正文\n\n段落。`
+test('prepareDistributionMarkdown replaces a split author intro with one standard block', () => {
+  const raw = `> 涂阿燃 · 旧头衔\n\n> 持续出版多部技术作品。\n\n> 更多请关注个人网络日志。\n\n## 正文\n\n段落。`
   const out = prepareDistributionMarkdown(raw, { title: '标题' })
-  assert.match(out, /> 涂阿燃 · A\n> 第二行/)
+  assert.equal(out, `${AUTHOR_INTRO_MARKDOWN}\n\n## 正文\n\n段落。`)
+})
+
+// #708：文首是与标题相同的 `# 标题`，后面已有作者介绍时，不应再补一份。
+test('prepareDistributionMarkdown keeps one intro when the title heading comes first', () => {
+  const title = 'Continuous Batching'
+  const raw = `# ${title}\n\n${AUTHOR_INTRO_MARKDOWN}\n\n## 一、正文\n\n段落。`
+  const out = prepareDistributionMarkdown(raw, { title })
+  assert.equal(out, `${AUTHOR_INTRO_MARKDOWN}\n\n## 一、正文\n\n段落。`)
+  assert.equal(out.match(/涂阿燃 ·/g).length, 1)
+})
+
+test('prepareDistributionMarkdown merges duplicated intros around the title heading', () => {
+  const title = 'Continuous Batching'
+  const raw = `${AUTHOR_INTRO_MARKDOWN}\n\n# ${title}\n\n${AUTHOR_INTRO_MARKDOWN}\n\n> 第二段引用\n\n## 一、正文\n\n> 正文里的引用`
+  const out = prepareDistributionMarkdown(raw, { title })
+  assert.equal(out.match(/涂阿燃 ·/g).length, 1)
+  assert.doesNotMatch(out, /^# /m)
+  assert.match(out, /> 正文里的引用$/)
+})
+
+test('prepareDistributionMarkdown is idempotent', () => {
+  const title = '标题'
+  const once = prepareDistributionMarkdown(`# ${title}\n\n## 正文\n\n段落。`, { title })
+  assert.equal(prepareDistributionMarkdown(once, { title }), once)
 })
 
 test('relocateBoundaryNotesToEnd moves scope blockquote after intro, before 信息来源', () => {

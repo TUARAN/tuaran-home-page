@@ -8,6 +8,8 @@ import { serializeJsonLd } from '../../lib/site/jsonLd.js'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const siteDir = path.join(root, 'app', '(site)')
+// Admin Pages 构建会先移除公开路由，公开页面源码检查只在公开站构建中执行。
+const publicRoutesExcluded = process.env.ADMIN_PAGES_BUILD === '1'
 
 async function listSourceFiles(dir) {
   const entries = await readdir(dir, { withFileTypes: true })
@@ -36,7 +38,7 @@ test('serializeJsonLd returns an empty string for values JSON cannot represent',
   assert.equal(serializeJsonLd(undefined), '')
 })
 
-test('public pages emit JSON-LD as plain escaped script tags, not next/script', async () => {
+test('public pages emit JSON-LD as plain escaped script tags, not next/script', { skip: publicRoutesExcluded }, async () => {
   const offenders = []
   for (const file of await listSourceFiles(siteDir)) {
     const source = await readFile(file, 'utf8')
@@ -52,7 +54,7 @@ test('public pages emit JSON-LD as plain escaped script tags, not next/script', 
   assert.deepEqual(offenders, [])
 })
 
-test('home page declares its canonical URL and a semantic H1', async () => {
+test('home page declares its canonical URL and a semantic H1', { skip: publicRoutesExcluded }, async () => {
   const source = await readFile(path.join(siteDir, 'page.jsx'), 'utf8')
 
   assert.match(source, /export const metadata = \{\s*alternates: \{ canonical: '\/' \}/)

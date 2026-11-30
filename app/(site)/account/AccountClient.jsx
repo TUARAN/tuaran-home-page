@@ -64,10 +64,36 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
   const [displayNameDraft, setDisplayNameDraft] = useState('')
   const [savingDisplayName, setSavingDisplayName] = useState(false)
   const [displayNameNotice, setDisplayNameNotice] = useState('')
+  const [agentCredentials, setAgentCredentials] = useState([])
+  const [credentialsLoaded, setCredentialsLoaded] = useState(false)
+  const [credLabel, setCredLabel] = useState('')
+  const [credExpiresDays, setCredExpiresDays] = useState('90')
+  const [creatingCredential, setCreatingCredential] = useState(false)
+  const [freshCredentialToken, setFreshCredentialToken] = useState('')
+  const [disablingCredential, setDisablingCredential] = useState('')
 
   useEffect(() => {
     setDisplayNameDraft(user?.name || '')
   }, [user?.name])
+
+  useEffect(() => {
+    if (!user?.id || activeTab !== 'connections') return
+    let cancelled = false
+    setCredentialsLoaded(false)
+    fetch('/api/account/login-credentials', { cache: 'no-store' })
+      .then((res) => res.json().catch(() => null))
+      .then((data) => {
+        if (cancelled) return
+        setAgentCredentials(Array.isArray(data?.credentials) ? data.credentials : [])
+      })
+      .catch(() => {
+        if (!cancelled) setAgentCredentials([])
+      })
+      .finally(() => {
+        if (!cancelled) setCredentialsLoaded(true)
+      })
+    return () => { cancelled = true }
+  }, [user?.id, activeTab])
 
   useEffect(() => {
     if (!user?.id) return
@@ -109,6 +135,74 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
   const xBound = boundProviders.has('x')
   const wechatBound = boundProviders.has('wechat')
   const supabaseBound = boundProviders.has('supabase')
+
+  async function createAgentCredential(event) {
+    event.preventDefault()
+    if (creatingCredential) return
+    setActionError('')
+    setFreshCredentialToken('')
+    setCreatingCredential(true)
+    try {
+      const expiresDays = Number(credExpiresDays)
+      const response = await fetch('/api/account/login-credentials', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          label: credLabel,
+          expiresDays: Number.isFinite(expiresDays) ? expiresDays : 90,
+        }),
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) {
+        const messages = {
+          INVALID_LABEL: '请填写凭证名称（例如某智能体或脚本用途）。',
+          CREDENTIAL_LIMIT: '有效凭证已达上限，请先停用不再使用的凭证。',
+          RATE_LIMITED: '签发过于频繁，请稍后再试。',
+        }
+        throw new Error(messages[data?.error] || '签发失败，请稍后再试。')
+      }
+      setFreshCredentialToken(data?.token || '')
+      setCredLabel('')
+      if (data?.credential) {
+        setAgentCredentials((current) => [data.credential, ...current])
+      }
+    } catch (error) {
+      setActionError(String(error?.message || error))
+    } finally {
+      setCreatingCredential(false)
+    }
+  }
+
+  async function disableAgentCredential(credentialId) {
+    if (disablingCredential) return
+    setActionError('')
+    setDisablingCredential(credentialId)
+    try {
+      const response = await fetch(`/api/account/login-credentials?id=${encodeURIComponent(credentialId)}`, {
+        method: 'DELETE',
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(data?.error === 'NOT_FOUND' ? '凭证不存在或已停用。' : '停用失败。')
+      setAgentCredentials((current) =>
+        current.map((row) => (row.id === credentialId
+          ? { ...row, active: false, disabledAt: Date.now() }
+          : row))
+      )
+    } catch (error) {
+      setActionError(String(error?.message || error))
+    } finally {
+      setDisablingCredential('')
+    }
+  }
+
+  async function copyFreshCredential() {
+    if (!freshCredentialToken || typeof navigator?.clipboard?.writeText !== 'function') return
+    try {
+      await navigator.clipboard.writeText(freshCredentialToken)
+    } catch {
+      /* ignore */
+    }
+  }
 
   async function saveDisplayName(event) {
     event.preventDefault()
@@ -362,7 +456,7 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
               return <div key={`${identity.provider}:${identity.provider_account_id}`} className="flex items-center gap-3 border-b border-[var(--site-line)] py-4">
                 <span className="min-w-16 text-[14px] font-medium text-[var(--site-ink)]">{identityName(identity)}</span>
                 <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--site-muted)]">{identity.provider_name || identity.provider_login || '已绑定'}</span>
-                {identity.provider === 'email' ? <span className="text-[11px] text-[var(--site-faint)]">邮箱凭据</span> : identity.provider === 'credential' ? <span className="text-[11px] text-[var(--site-faint)]">由站长管理</span> : canUnbind ? <button type="button" onClick={() => unbind(identity.provider)} disabled={Boolean(unlinking)} className="text-[11px] text-[#a34f47] disabled:opacity-50">{unlinking === identity.provider ? '解绑中…' : '解绑'}</button> : <span className="text-[11px] text-[var(--site-faint)]">主要方式</span>}
+                {identity.provider === 'email' ? <span className="text-[11px] text-[var(--site-faint)]">邮箱凭据</span> : identity.provider === 'credential' ? <span className="text-[11px] text-[var(--site-faint)]">凭证登录</span> : canUnbind ? <button type="button" onClick={() => unbind(identity.provider)} disabled={Boolean(unlinking)} className="text-[11px] text-[#a34f47] disabled:opacity-50">{unlinking === identity.provider ? '解绑中…' : '解绑'}</button> : <span className="text-[11px] text-[var(--site-faint)]">主要方式</span>}
               </div>
             })}
           </div>
@@ -387,6 +481,95 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
               </form> : null}
               {githubBound && googleBound && xBound && (wechatBound || !WECHAT_LOGIN_ENABLED) ? <p className="py-4 text-[13px] text-[var(--site-muted)]">当前可用的登录方式均已添加。</p> : null}
             </>}
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-[var(--site-line)] p-3 lg:col-span-2 md:rounded-2xl md:p-5 lg:p-6">
+          <h2 className="text-[17px] font-semibold text-[var(--site-ink)]">智能体登录凭证</h2>
+          <p className="mt-1 text-[13px] leading-6 text-[var(--site-muted)]">
+            签发后把整段凭证交给智能体或脚本；在
+            {' '}
+            <Link href="/login" className="font-medium text-[var(--site-accent)] underline-offset-2 hover:underline">登录页</Link>
+            {' '}
+            展开「使用登录凭证」粘贴即可进入当前账号。明文只显示一次，请立即复制保存。
+          </p>
+
+          <form onSubmit={createAgentCredential} className="mt-5 grid gap-3 border-t border-[var(--site-line)] pt-5 sm:grid-cols-[1fr_120px_auto] sm:items-end">
+            <label className="block sm:col-span-1">
+              <span className="text-[12px] font-medium text-[var(--site-ink)]">用途名称</span>
+              <input
+                type="text"
+                required
+                maxLength={80}
+                value={credLabel}
+                onChange={(event) => setCredLabel(event.target.value)}
+                placeholder="例如：本地 Cursor 智能体"
+                className="mt-1.5 w-full rounded-lg border border-[var(--site-line)] bg-transparent px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[12px] font-medium text-[var(--site-ink)]">有效天数</span>
+              <input
+                type="number"
+                min={1}
+                max={365}
+                value={credExpiresDays}
+                onChange={(event) => setCredExpiresDays(event.target.value)}
+                className="mt-1.5 w-full rounded-lg border border-[var(--site-line)] bg-transparent px-3 py-2 text-sm"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={creatingCredential}
+              className="h-[42px] rounded-lg bg-[var(--site-ink)] px-4 text-sm font-medium text-[var(--page-bg)] disabled:opacity-50"
+            >
+              {creatingCredential ? '签发中…' : '签发凭证'}
+            </button>
+          </form>
+
+          {freshCredentialToken ? (
+            <div className="mt-4 rounded-lg border border-[#638262]/40 bg-[color-mix(in_srgb,var(--site-green)_8%,var(--site-panel))] p-3">
+              <p className="text-[12px] font-medium text-[var(--site-ink)]">新凭证（仅显示一次）</p>
+              <code className="mt-2 block break-all rounded-md bg-[var(--page-bg)] px-2 py-2 font-mono text-[11px] leading-5 text-[var(--site-ink)]">
+                {freshCredentialToken}
+              </code>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" onClick={copyFreshCredential} className="rounded-md border border-[var(--site-line)] px-3 py-1.5 text-[12px]">
+                  复制凭证
+                </button>
+                <button type="button" onClick={() => setFreshCredentialToken('')} className="text-[12px] text-[var(--site-muted)]">
+                  我已保存，关闭
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="mt-5 border-t border-[var(--site-line)]">
+            {!credentialsLoaded ? <p className="py-4 text-sm text-[var(--site-muted)]">正在读取已签发的凭证…</p> : null}
+            {credentialsLoaded && !agentCredentials.length ? (
+              <p className="py-4 text-[13px] text-[var(--site-muted)]">还没有签发过凭证。</p>
+            ) : null}
+            {agentCredentials.map((row) => (
+              <div key={row.id} className="flex flex-wrap items-center gap-3 border-b border-[var(--site-line)] py-3 text-[12px]">
+                <span className="min-w-0 flex-1 font-medium text-[var(--site-ink)]">{row.label || row.id}</span>
+                <span className="font-mono text-[var(--site-faint)]">{row.id}</span>
+                <span className="text-[var(--site-muted)]">
+                  {row.active ? '有效' : '已停用'}
+                  {row.expiresAt ? ` · 至 ${formatTime(row.expiresAt)}` : ' · 长期'}
+                  {row.useCount ? ` · 已用 ${row.useCount} 次` : ''}
+                </span>
+                {row.active ? (
+                  <button
+                    type="button"
+                    disabled={disablingCredential === row.id}
+                    onClick={() => disableAgentCredential(row.id)}
+                    className="text-[#a34f47] disabled:opacity-50"
+                  >
+                    {disablingCredential === row.id ? '停用中…' : '停用'}
+                  </button>
+                ) : null}
+              </div>
+            ))}
           </div>
         </section>
       </div>

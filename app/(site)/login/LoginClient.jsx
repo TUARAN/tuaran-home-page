@@ -304,7 +304,7 @@ export default function LoginClient() {
           >
             <span className="flex items-center gap-2">
               <IconKey size={19} stroke={1.7} aria-hidden="true" />
-              使用站长签发的登录凭证
+              使用登录凭证（智能体 / 脚本）
               {lastLoginMethod === 'credential' ? (
                 <span className="rounded-full bg-[#f1e4d9] px-2 py-0.5 text-[10px] font-semibold text-[#9c553d] dark:bg-[#4a2c27] dark:text-[#e3a58e]">
                   上次使用
@@ -329,7 +329,7 @@ export default function LoginClient() {
                 required
                 value={credential}
                 onChange={(event) => setCredential(event.target.value)}
-                placeholder="输入站长签发的凭证"
+                placeholder="在账号中心签发的整段凭证"
                 className={`${inputClassName} font-mono text-sm`}
               />
               {credentialError ? <p className="text-sm text-[#963f35] dark:text-[#e9a99e]" role="alert">{credentialError}</p> : null}

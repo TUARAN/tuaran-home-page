@@ -9,7 +9,8 @@
 - Supabase 项目 Site URL 为 `https://2aran.com`，Redirect URLs 包含 `https://2aran.com/login?emailConfirmed=1`。
 - 网站 `SUPABASE_URL` 与 publishable key 位于 `wrangler.toml`；`SUPABASE_EMAIL_AUTH_ENABLED=true`。服务不可用时邮箱接口返回 503，不回退到旧 D1 密码验证。
 - 邮箱注册/登录的人机策略（2026-11-30）：Edge 限流兜底；Turnstile **可选**——有 token 且校验通过则写入 `gotrue_meta_security.captcha_token`；无 token 或仅网络不可用（`TURNSTILE_UPSTREAM` 等）则**降级**调用 Supabase（不带 captcha）。显式伪造 token 仍拒绝。签到 `/checkin` 仍要求 Turnstile 通过，不走此降级。
-- **生产建议**：Supabase Auth 控制台 **关闭强制 CAPTCHA**，否则降级路径会收到 `captcha_failed` 并向前端返回 `CAPTCHA_UNAVAILABLE`。Turnstile 继续用于有能力的客户端与签到等高价值接口。
+- **公开页文案**：注册/登录不展示「人机验证可选」「脚本未加载」等说明；`TurnstileChallenge` 使用 `silent`，能加载则静默出 widget，失败则空白且按钮仍可提交。排障见下条与 `docs/runbooks/turnstile-checkin.md`。
+- **生产建议**：Supabase 项目 `xyslkdmevmddwzacrzvn` → Authentication → **Attack Protection** → **Enable Captcha protection 关闭**。否则降级路径会 `captcha_failed` / `CAPTCHA_UNAVAILABLE`。Turnstile 继续用于能加载的客户端与签到等高价值接口。免费项目长期无流量会 **pause**，Resume 后 Auth 才在线。
 - 旧 D1 邮箱账号表在切换前检查为 0 条。旧验证码发送和激活 API 返回 410；历史数据表及代码暂保留供追溯，不接受新注册。
 
 ## 身份关联
@@ -17,7 +18,7 @@
 - Supabase 邮箱首次登录使用 Auth 用户 ID 作为 `provider_account_id`，写入 D1 的 `supabase` identity。不要按相同邮箱自动合并已存在的 GitHub、Google 账号。
 - 已登录用户可以在账号中心先注册并确认邮箱，再输入邮箱密码主动绑定。GitHub、Google 也可在账号中心主动绑定到当前站内账号。
 - 邮箱身份不能从账号中心解绑；OAuth 身份在保留至少一种登录方式时可以解绑。
-- Supabase 的 `user_metadata` 只用于昵称展示，不能用作站内授权依据。
+- Supabase 的 `user_metadata` 只用于昵称展示，不能用作站内授权依据。邮箱注册**不要求**自填昵称：注册时写入占位趣味名，**首次登录**按 `platform_id`（`acct_*`）与游客同一套规则重绑；展示名以 D1 `site_users.name` 为准，可在 **账号中心 → 资料概览** 修改（`PATCH /api/account/profile`）。
 
 ## 验证与限制
 

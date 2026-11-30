@@ -6,7 +6,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 /**
  * 隐式执行 Turnstile：加载后自动挑战，token 通过 onToken 回传（无需单独按钮）。
  */
-export default function TurnstileChallenge({ siteKey, action, onToken, onError, className = '' }) {
+export default function TurnstileChallenge({
+  siteKey,
+  action,
+  onToken,
+  onError,
+  className = '',
+  /** 为 true 时不向访客展示脚本加载失败等提示（邮箱注册/登录降级场景） */
+  silent = false,
+}) {
   const containerRef = useRef(null)
   const widgetIdRef = useRef(null)
   const [scriptReady, setScriptReady] = useState(false)
@@ -58,9 +66,11 @@ export default function TurnstileChallenge({ siteKey, action, onToken, onError, 
       }}
     />
     {loadFailed ? (
-      <p className="text-sm text-[#a34f47] dark:text-[#e9a99e]" role="alert">
-        人机验证脚本未加载。请关闭广告拦截、允许 challenges.cloudflare.com，或换网络后刷新本页。
-      </p>
+      silent ? null : (
+        <p className="text-sm text-[#a34f47] dark:text-[#e9a99e]" role="alert">
+          人机验证脚本未加载。请关闭广告拦截、允许 challenges.cloudflare.com，或换网络后刷新本页。
+        </p>
+      )
     ) : (
       <div
         ref={containerRef}

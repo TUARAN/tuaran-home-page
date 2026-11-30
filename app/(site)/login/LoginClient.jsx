@@ -267,21 +267,15 @@ export default function LoginClient() {
           </label>
 
           {turnstileEnabled ? (
-            <>
-              <p className="m-0 text-xs leading-5 text-[#66645e] dark:text-[#9aa6b6]">
-                {captchaToken
-                  ? '人机验证已通过，将一并提交。'
-                  : '人机验证为可选：能加载时会自动完成；加载失败也可直接登录，由频率限制防盗刷。'}
-              </p>
-              <TurnstileChallenge
-                siteKey={TURNSTILE_SITE_KEY}
-                action="login"
-                onToken={onCaptchaToken}
-                onError={() => {
-                  setCaptchaToken('')
-                }}
-              />
-            </>
+            <TurnstileChallenge
+              siteKey={TURNSTILE_SITE_KEY}
+              action="login"
+              silent
+              onToken={onCaptchaToken}
+              onError={() => {
+                setCaptchaToken('')
+              }}
+            />
           ) : null}
 
           {error ? (

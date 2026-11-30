@@ -350,7 +350,7 @@ export const PLATFORM_PRODUCTS = [
     product: 'Turnstile',
     role: '人机验证',
     verdict: 'have',
-    reason: '签到页 /checkin 已接入；评论等高流量接口可复用 TurnstileChallenge',
+    reason: '签到 /checkin 必过；邮箱注册/登录 silent 可选（公开页无加载失败文案）。排障见 docs/runbooks/turnstile-checkin.md',
   },
   {
     product: 'Email Routing',

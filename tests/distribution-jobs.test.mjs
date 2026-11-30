@@ -8,6 +8,8 @@ import {
   ActiveJobExistsError,
   cancelDistributionJob,
   cancelDistributionJobs,
+  deleteDistributionJob,
+  deleteDistributionJobs,
   claimDistributionJob,
   createDistributionJob,
   DISTRIBUTION_JOB_TOKEN_TTL_MS,
@@ -19,6 +21,7 @@ import {
   reportDistributionResult,
   reportDistributionRetro,
   summarizeJobStatus,
+  updateDistributionJobAdminNote,
 } from '../lib/distribution/jobs.js'
 import { buildDistributionClaimPrompt } from '../lib/distribution/taskPrompt.js'
 
@@ -30,6 +33,7 @@ async function createD1() {
   sqlite.exec(await readFile(new URL('../migrations/0142_distribution_agent_model.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0143_distribution_result_attempts.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0144_distribution_job_retros.sql', import.meta.url), 'utf8'))
+  sqlite.exec(await readFile(new URL('../migrations/0145_distribution_job_admin_note.sql', import.meta.url), 'utf8'))
   return {
     sqlite,
     prepare(sql) {
@@ -52,6 +56,13 @@ async function createD1() {
         },
       }
       return api
+    },
+    async batch(statements) {
+      const results = []
+      for (const statement of statements) {
+        results.push(await statement.run())
+      }
+      return results
     },
   }
 }
@@ -252,6 +263,22 @@ test('token 过期、取消和重新签发', async () => {
   assert.equal(batch.cancelled, 2)
   assert.equal(batch.skipped, 1)
   assert.equal(await claimDistributionJob(db, id2, token2, 12_000), null)
+
+  const { id: idDone } = await createDistributionJob(db, { ...ARTICLE, contentKey: 'delete-me' }, { now: 20_000 })
+  await cancelDistributionJob(db, idDone, 21_000)
+  await deleteDistributionJob(db, idDone)
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM distribution_jobs WHERE id = ?').get(idDone).n, 0)
+  await assert.rejects(deleteDistributionJob(db, idDone), /JOB_NOT_FOUND/)
+  const { id: idActive } = await createDistributionJob(db, { ...ARTICLE, contentKey: 'still-active' }, { now: 22_000 })
+  await assert.rejects(deleteDistributionJob(db, idActive), /JOB_STILL_ACTIVE/)
+
+  const { id: id4 } = await createDistributionJob(db, { ...ARTICLE, contentKey: 'delete-batch-a' }, { now: 30_000 })
+  const { id: id5 } = await createDistributionJob(db, { ...ARTICLE, contentKey: 'delete-batch-b' }, { now: 30_000 })
+  await cancelDistributionJob(db, id4, 31_000)
+  await cancelDistributionJob(db, id5, 31_000)
+  const removed = await deleteDistributionJobs(db, [id4, id5, idActive])
+  assert.equal(removed.deleted, 2)
+  assert.equal(removed.skipped, 1)
 })
 
 test('收尾状态按目标平台的成功结果计算', () => {
@@ -422,6 +449,15 @@ test('复盘：分类校验、客观信号要求列问题、收尾门槛与拒�
   assert.equal(listed.events.length, 1)
   assert.equal(listed.events[0].code, 'NON_FINAL_ARTICLE_URL:drafts')
   assert.equal(listed.events[0].platformId, 'juejin')
+})
+
+test('站长备注可保存并在列表中检索', async () => {
+  const db = await createD1()
+  const { id } = await createDistributionJob(db, { ...ARTICLE, contentKey: 'note-job', platformIds: ['juejin'] }, { now: 1_000 })
+  await updateDistributionJobAdminNote(db, id, 'WorkBuddy 均衡模式，约 380 积分', 2_000)
+  const { jobs } = await listDistributionJobs(db, { query: '380 积分' })
+  assert.equal(jobs.length, 1)
+  assert.equal(jobs[0].adminNote, 'WorkBuddy 均衡模式，约 380 积分')
 })
 
 test('迁移 0144 未跑时台账照常列出，复盘为空', async () => {

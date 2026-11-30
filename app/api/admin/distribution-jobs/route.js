@@ -5,12 +5,15 @@ import {
   cancelDistributionJob,
   cancelDistributionJobs,
   createDistributionJob,
+  deleteDistributionJob,
+  deleteDistributionJobs,
   distributionJobErrorResponse,
   listDistributionJobExecutorLabels,
   listDistributionJobs,
   NO_STORE,
   reissueDistributionJobToken,
   summarizeDistributionExecutors,
+  updateDistributionJobAdminNote,
 } from '../../../../lib/distribution/jobs'
 
 export const runtime = 'edge'
@@ -61,6 +64,13 @@ export async function POST(req) {
     if (action === 'cancel') return Response.json(await cancelDistributionJob(db, id), { headers: NO_STORE })
     if (action === 'cancel_batch') {
       return Response.json(await cancelDistributionJobs(db, body?.ids), { headers: NO_STORE })
+    }
+    if (action === 'delete') return Response.json(await deleteDistributionJob(db, id), { headers: NO_STORE })
+    if (action === 'delete_batch') {
+      return Response.json(await deleteDistributionJobs(db, body?.ids), { headers: NO_STORE })
+    }
+    if (action === 'set_admin_note') {
+      return Response.json(await updateDistributionJobAdminNote(db, id, body?.adminNote), { headers: NO_STORE })
     }
     if (action === 'reissue') return Response.json(await reissueDistributionJobToken(db, id), { headers: NO_STORE })
     throw new RangeError('INVALID_ACTION')

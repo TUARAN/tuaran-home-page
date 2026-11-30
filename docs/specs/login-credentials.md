@@ -17,6 +17,7 @@
 
 - 每账号最多 12 条有效凭证；签发限流见 `account:credential-create:*`。
 - 默认有效期 90 天，最长 365 天。
+- PBKDF2 迭代固定 **100000**（Cloudflare Workers 上限）。曾用 CLI 以 210000 写入的凭证需重新签发后再登录。
 
 ## 站长 CLI
 

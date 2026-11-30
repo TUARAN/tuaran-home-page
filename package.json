@@ -9,6 +9,7 @@
     "distributor:skill": "node scripts/distributor-skill.mjs",
     "distributor:skill:install": "node scripts/distributor-skill.mjs --install",
     "distributor:xhs-paste": "node scripts/distributor-xhs-paste.mjs",
+    "distributor:x-paste": "node scripts/distributor-x-paste.mjs",
     "build": "next build",
     "build:check": "NEXT_DIST_DIR=.next-check next build",
     "clean:next-dist": "node scripts/clean-next-dist.mjs",

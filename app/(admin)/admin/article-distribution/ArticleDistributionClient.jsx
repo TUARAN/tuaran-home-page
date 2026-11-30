@@ -475,11 +475,11 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
 
   return (
     <AdminPage
-      title="分发智能体"
+      title="分发任务台"
       description="长文走专栏；观点帖走沸点、推文、想法、微博、微头条等各平台自有形态。结果逐平台回到任务台。"
       actions={pageActions}
     >
-      <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="分发智能体工作台">
+      <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="分发任务台">
         {PAGE_TABS.map((item) => {
           const active = pageTab === item.id
           return (

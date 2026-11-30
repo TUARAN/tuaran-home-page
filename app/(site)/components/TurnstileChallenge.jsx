@@ -26,6 +26,7 @@ export default function TurnstileChallenge({
     widgetIdRef.current = window.turnstile.render(containerRef.current, {
       sitekey: siteKey,
       action: action || 'submit',
+      ...(silent ? { size: 'invisible' } : {}),
       callback: (token) => {
         if (token) onToken?.(token)
       },
@@ -38,7 +39,7 @@ export default function TurnstileChallenge({
         }
       },
     })
-  }, [action, onError, onToken, siteKey])
+  }, [action, onError, onToken, silent, siteKey])
 
   useEffect(() => {
     if (!scriptReady || loadFailed) return
@@ -65,18 +66,21 @@ export default function TurnstileChallenge({
         onError?.('TURNSTILE_SCRIPT_ERROR')
       }}
     />
-    {loadFailed ? (
-      silent ? null : (
-        <p className="text-sm text-[#a34f47] dark:text-[#e9a99e]" role="alert">
-          人机验证脚本未加载。请关闭广告拦截、允许 challenges.cloudflare.com，或换网络后刷新本页。
-        </p>
-      )
-    ) : (
+    {loadFailed && !silent ? (
+      <p className="text-sm text-[#a34f47] dark:text-[#e9a99e]" role="alert">
+        人机验证脚本未加载。请关闭广告拦截、允许 challenges.cloudflare.com，或换网络后刷新本页。
+      </p>
+    ) : loadFailed ? null : (
       <div
         ref={containerRef}
-        className={`min-h-[65px] w-full ${className}`}
-        role="region"
-        aria-label="人机验证"
+        className={
+          silent
+            ? 'pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0'
+            : `min-h-[65px] w-full ${className}`
+        }
+        role={silent ? undefined : 'region'}
+        aria-label={silent ? undefined : '人机验证'}
+        aria-hidden={silent ? true : undefined}
       />
     )}
   </>

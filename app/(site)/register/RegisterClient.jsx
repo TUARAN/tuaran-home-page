@@ -35,7 +35,6 @@ export default function RegisterClient() {
   const [submitting, setSubmitting] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const turnstileEnabled = Boolean(TURNSTILE_SITE_KEY)
 
   const onCaptchaToken = useCallback((token) => {
     setCaptchaToken(token || '')
@@ -72,11 +71,11 @@ export default function RegisterClient() {
           Account
         </p>
         <h1 className="mb-2 text-2xl font-semibold text-[#1a1b17] dark:text-gray-100">邮箱注册</h1>
-        <p className="mb-8 text-sm leading-6 text-[#65665d] dark:text-[#9aa6b6]">
-          只需邮箱与密码；昵称将自动分配，可在账号中心修改。注册后请查看确认邮件再登录。
+        <p className="mb-6 text-sm leading-6 text-[#65665d] dark:text-[#9aa6b6]">
+          注册后请查看确认邮件，再返回登录。
         </p>
 
-        <form onSubmit={register} className="space-y-5">
+        <form onSubmit={register} className="space-y-4">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-[#35362f] dark:text-gray-200">邮箱</span>
             <div className="flex gap-2">
@@ -107,17 +106,15 @@ export default function RegisterClient() {
             />
           </label>
 
-          {turnstileEnabled ? (
-            <TurnstileChallenge
-              siteKey={TURNSTILE_SITE_KEY}
-              action="register"
-              silent
-              onToken={onCaptchaToken}
-              onError={() => {
-                setCaptchaToken('')
-              }}
-            />
-          ) : null}
+          <TurnstileChallenge
+            siteKey={TURNSTILE_SITE_KEY}
+            action="register"
+            silent
+            onToken={onCaptchaToken}
+            onError={() => {
+              setCaptchaToken('')
+            }}
+          />
 
           {notice ? <p className="text-sm text-[#50664e] dark:text-[#93b391]">{notice}</p> : null}
           {error ? <p className="text-sm text-[#a34f47] dark:text-[#b5a09b]">{error}</p> : null}

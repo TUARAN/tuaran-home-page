@@ -49,3 +49,9 @@ test('后台侧栏请求只取 badges 字段', async () => {
   const shell = await readFile(new URL('../../app/(admin)/components/AdminShell.jsx', import.meta.url), 'utf8')
   assert.match(shell, /fetch\('\/api\/admin\/overview\?fields=badges'/)
 })
+
+test('总览聚合复用支付订单汇总', async () => {
+  const source = await readFile(new URL('../../app/api/admin/overview/route.js', import.meta.url), 'utf8')
+  assert.match(source, /summarizePaidOrders/)
+  assert.match(source, /pay:/)
+})

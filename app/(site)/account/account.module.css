@@ -401,6 +401,11 @@
   padding: 0.85rem;
 }
 
+.tokenBannerDone {
+  border-color: color-mix(in srgb, var(--site-line) 85%, var(--site-green));
+  background: color-mix(in srgb, var(--site-panel) 55%, var(--page-bg));
+}
+
 .tokenCode {
   display: block;
   margin-top: 0.55rem;

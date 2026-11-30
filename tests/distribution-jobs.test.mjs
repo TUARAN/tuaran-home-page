@@ -5,6 +5,7 @@ import test from 'node:test'
 
 import { HARNESS_VERSION, SITE_ORIGIN } from '../lib/distribution/harness.js'
 import {
+  ActiveJobExistsError,
   cancelDistributionJob,
   claimDistributionJob,
   createDistributionJob,
@@ -58,6 +59,20 @@ const ARTICLE = {
   tags: ['AI', ' '],
   markdown: '正文 ![图](/images/a.png)',
 }
+
+test('同 contentKey 重复建任务默认冲突，可复用或强制新建', async () => {
+  const db = await createD1()
+  const payload = { ...ARTICLE, contentKey: 'article:demo', platformIds: ['csdn'] }
+  const first = await createDistributionJob(db, payload, { now: 1_000 })
+  await assert.rejects(() => createDistributionJob(db, payload, { now: 2_000 }), ActiveJobExistsError)
+  const reused = await createDistributionJob(db, payload, { now: 3_000, duplicatePolicy: 'reuse' })
+  assert.equal(reused.id, first.id)
+  assert.equal(reused.reused, true)
+  assert.notEqual(reused.token, first.token)
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM distribution_jobs').get().n, 1)
+  await createDistributionJob(db, payload, { now: 4_000, duplicatePolicy: 'create_new' })
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM distribution_jobs').get().n, 2)
+})
 
 test('建任务只存 token 哈希，入参校验', async () => {
   const db = await createD1()

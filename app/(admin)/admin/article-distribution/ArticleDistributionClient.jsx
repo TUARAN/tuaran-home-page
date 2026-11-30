@@ -1,7 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { IconCheck, IconClipboard, IconExternalLink, IconRobot, IconSearch } from '@tabler/icons-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { IconCheck, IconClipboard, IconExternalLink, IconRobot, IconSearch, IconX } from '@tabler/icons-react'
 
 import { DISTRIBUTOR_SKILL_NAME, HARNESS_VERSION } from '../../../../lib/distribution/harness'
 import { HARNESS_CHANGELOG } from '../../../../lib/distribution/harnessChangelog'
@@ -47,6 +47,50 @@ const CREATE_ERRORS = {
   BODY_TEXT_TOO_LARGE: '正文超过上限，无法建任务。',
 }
 
+const ACTIVE_JOB_STATUS_LABEL = { pending: '待领取', claimed: '执行中' }
+
+function formatJobTime(value) {
+  if (!value) return ''
+  return new Date(value).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+function DuplicateJobDialog({ job, busy, onCancel, onCopyOnly, onCreateNew }) {
+  const statusLabel = ACTIVE_JOB_STATUS_LABEL[job.status] || job.status
+  const created = formatJobTime(job.createdAt)
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center sm:p-4" role="presentation" onClick={onCancel}>
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="duplicate-job-title"
+        className="w-full max-w-md rounded-xl border border-[#d8dad0] bg-white p-5 shadow-2xl dark:border-[#2d3744] dark:bg-[#10161f]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 id="duplicate-job-title" className="m-0 text-base font-semibold text-[#15140f] dark:text-gray-100">已有进行中的分发任务</h3>
+            <p className="m-0 mt-2 text-[13px] leading-6 text-[#53554d] dark:text-gray-300">
+              「{job.title}」当前为 <strong>{statusLabel}</strong>
+              {created ? `（${created} 创建）` : ''}。
+            </p>
+            <p className="m-0 mt-2 text-[12px] leading-5 text-[#82847a] dark:text-gray-400">
+              如果你只是想再复制领取指令，选第一项即可；只有要并行跑另一条智能体时再新建。
+            </p>
+          </div>
+          <button type="button" aria-label="关闭" className="rounded-md border border-[#d8dad0] p-1 dark:border-[#2d3744]" onClick={onCancel}>
+            <IconX size={15} />
+          </button>
+        </div>
+        <footer className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <AdminButton type="button" size="sm" variant="ghost" className="w-full sm:w-auto" onClick={onCancel} disabled={busy}>取消</AdminButton>
+          <AdminButton type="button" size="sm" variant="default" className="w-full sm:w-auto" onClick={onCreateNew} disabled={busy}>仍要新建任务</AdminButton>
+          <AdminButton type="button" size="sm" className="w-full sm:w-auto" onClick={onCopyOnly} disabled={busy}>仅复制领取指令</AdminButton>
+        </footer>
+      </section>
+    </div>
+  )
+}
+
 function contentKeyFromLocation(fallback = '') {
   if (typeof window === 'undefined') return fallback
   return new URLSearchParams(window.location.search).get('contentKey')?.trim() || fallback
@@ -77,6 +121,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   const [message, setMessage] = useState({ tone: 'neutral', text: '选内容源和平台，建任务后把领取指令交给本机智能体。' })
   const [loading, setLoading] = useState(false)
   const [jobsVersion, setJobsVersion] = useState(0)
+  const [duplicatePrompt, setDuplicatePrompt] = useState(null)
 
   const platformRows = contentMode === 'short' ? SHORT_PLATFORM_ROWS : ARTICLE_PLATFORM_ROWS.filter((row) => row.home || row.playbook)
   const readyCount = contentMode === 'short' ? SHORT_READY_IDS.length : ARTICLE_READY_IDS.length
@@ -184,56 +229,107 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     return articleFromHtml(payload.html, payload.sourceUrl, item.title)
   }
 
-  async function createJob() {
-    if (!canCreate) return
-    setLoading(true)
-    setMessage({ tone: 'neutral', text: contentMode === 'short' ? '正在建观点帖分发任务…' : '正在读取文章正文并建任务…' })
-    try {
-      let payload
-      let titleForPrompt = ''
-      let contentShape = 'article'
-      let sizeHint = ''
+  const creatingRef = useRef(false)
 
-      if (contentMode === 'short') {
-        contentShape = 'short'
-        if (!shortDraft) throw new Error('请选择一个有效的观点来源条目')
-        payload = {
+  async function buildCreatePayload() {
+    if (contentMode === 'short') {
+      if (!shortDraft) throw new Error('请选择一个有效的观点来源条目')
+      return {
+        payload: {
           action: 'create',
           contentShape: 'short',
           appendSourceLink,
           platformIds: selectedPlatforms,
           ...shortDraft,
-        }
-        titleForPrompt = shortDraft.title
-        sizeHint = `${shortDraft.bodyText.length.toLocaleString('zh-CN')} 字`
-      } else {
-        const article = await readArticle(selectedItem)
-        payload = { action: 'create', contentKey: selectedItem.contentKey, platformIds: selectedPlatforms, ...article }
-        titleForPrompt = article.title
-        sizeHint = `${article.markdown.length.toLocaleString('zh-CN')} 字符`
+        },
+        titleForPrompt: shortDraft.title,
+        contentShape: 'short',
+        sizeHint: `${shortDraft.bodyText.length.toLocaleString('zh-CN')} 字`,
       }
+    }
+    const article = await readArticle(selectedItem)
+    return {
+      payload: { action: 'create', contentKey: selectedItem.contentKey, platformIds: selectedPlatforms, ...article },
+      titleForPrompt: article.title,
+      contentShape: 'article',
+      sizeHint: `${article.markdown.length.toLocaleString('zh-CN')} 字符`,
+    }
+  }
 
-      const response = await fetch('/api/admin/distribution-jobs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(CREATE_ERRORS[data.error] || data.error || `HTTP ${response.status}`)
-      const copied = await copyPlainText(buildDistributionClaimPrompt({
-        jobId: data.id,
-        token: data.token,
-        title: titleForPrompt,
-        contentShape,
-        origin: window.location.origin,
-      }))
-      setJobsVersion((value) => value + 1)
-      setMessage(copied
-        ? { tone: 'success', text: `已建${contentShape === 'short' ? '观点帖' : ''}任务并复制领取指令（正文约 ${sizeHint}）。粘贴给本机 Claude Desktop 或 Codex 即可开始。` }
-        : { tone: 'warning', text: '任务已建，但复制失败。请在下方任务台点「复制领取指令」。' })
+  async function postCreateJob(payload, duplicatePolicy) {
+    const response = await fetch('/api/admin/distribution-jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, duplicatePolicy }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (response.status === 409 && data.error === 'ACTIVE_JOB_EXISTS') {
+      return { conflict: true, job: data.job }
+    }
+    if (!response.ok) throw new Error(CREATE_ERRORS[data.error] || data.error || `HTTP ${response.status}`)
+    return { conflict: false, data }
+  }
+
+  async function finishCreateJob(data, { titleForPrompt, contentShape, sizeHint }) {
+    const copied = await copyPlainText(buildDistributionClaimPrompt({
+      jobId: data.id,
+      token: data.token,
+      title: titleForPrompt,
+      contentShape,
+      origin: window.location.origin,
+    }))
+    setJobsVersion((value) => value + 1)
+    const reused = Boolean(data.reused)
+    const actionLabel = reused ? '已复用进行中的任务' : `已建${contentShape === 'short' ? '观点帖' : ''}任务`
+    setMessage(copied
+      ? {
+          tone: 'success',
+          text: `${actionLabel}并复制领取指令（正文约 ${sizeHint}）${reused ? '；未新建重复记录' : ''}。粘贴给本机 Claude Desktop 或 Codex 即可开始。`,
+        }
+      : {
+          tone: 'warning',
+          text: reused
+            ? '已复用进行中的任务并签发新 token，但复制失败。请在下方任务台点「复制领取指令」。'
+            : '任务已建，但复制失败。请在下方任务台点「复制领取指令」。',
+        })
+  }
+
+  async function createJob() {
+    if (!canCreate || creatingRef.current) return
+    creatingRef.current = true
+    setLoading(true)
+    setDuplicatePrompt(null)
+    setMessage({ tone: 'neutral', text: contentMode === 'short' ? '正在建观点帖分发任务…' : '正在读取文章正文并建任务…' })
+    try {
+      const draft = await buildCreatePayload()
+      const result = await postCreateJob(draft.payload, 'check')
+      if (result.conflict) {
+        setDuplicatePrompt({ job: result.job, ...draft })
+        setMessage({ tone: 'neutral', text: '这篇内容已有进行中的任务，请确认下一步。' })
+        return
+      }
+      await finishCreateJob(result.data, draft)
     } catch (error) {
       setMessage({ tone: 'danger', text: error.message || '建任务失败。' })
     } finally {
+      creatingRef.current = false
+      setLoading(false)
+    }
+  }
+
+  async function resolveDuplicateJob(duplicatePolicy) {
+    if (!duplicatePrompt || creatingRef.current) return
+    creatingRef.current = true
+    setLoading(true)
+    try {
+      const result = await postCreateJob(duplicatePrompt.payload, duplicatePolicy)
+      if (result.conflict) throw new Error('任务状态已变，请关闭后重试。')
+      setDuplicatePrompt(null)
+      await finishCreateJob(result.data, duplicatePrompt)
+    } catch (error) {
+      setMessage({ tone: 'danger', text: error.message || '操作失败。' })
+    } finally {
+      creatingRef.current = false
       setLoading(false)
     }
   }
@@ -469,10 +565,19 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
           </Section>
 
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
-            原创、翻译授权、转载声明这类权利声明，智能体会先停下来问你。领取指令 24 小时内有效，过期后在任务台重新复制。
+            同一篇内容若已有「待领取 / 执行中」任务，再点顶部按钮会弹出确认：多数情况选「仅复制领取指令」即可；只有要并行跑另一条智能体时才新建。任务台详情里的「复制领取指令」也只重签 token。原创、翻译授权、转载声明这类权利声明，智能体会先停下来问你。领取指令 24 小时内有效，过期后在任务台重新复制。
           </div>
         </div>
       </div>
+      {duplicatePrompt ? (
+        <DuplicateJobDialog
+          job={duplicatePrompt.job}
+          busy={loading}
+          onCancel={() => setDuplicatePrompt(null)}
+          onCopyOnly={() => resolveDuplicateJob('reuse')}
+          onCreateNew={() => resolveDuplicateJob('create_new')}
+        />
+      ) : null}
     </AdminPage>
   )
 }

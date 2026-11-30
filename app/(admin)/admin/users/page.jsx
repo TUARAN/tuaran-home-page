@@ -18,6 +18,7 @@ export default async function AdminUsersPage({ searchParams }) {
   const initialTab = params?.tab === 'guests' ? 'guests' : params?.tab === 'mcp' ? 'mcp' : 'users'
   const initialGuestUnlock = typeof params?.guestUnlock === 'string' ? params.guestUnlock.trim() : ''
   const initialReturnTo = typeof params?.returnTo === 'string' ? params.returnTo.trim() : ''
+  const initialSearchQuery = typeof params?.q === 'string' ? params.q.trim() : ''
 
   return (
     <AdminPageGate
@@ -29,6 +30,7 @@ export default async function AdminUsersPage({ searchParams }) {
         initialTab={initialTab}
         initialGuestUnlock={initialGuestUnlock}
         initialReturnTo={initialReturnTo}
+        initialSearchQuery={initialSearchQuery}
       />
     </AdminPageGate>
   )

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  readerAccountSearchHref,
+  readerAccountSearchQuery,
   readerAccountUserId,
   readerUnlockAdminHref,
 } from '../../lib/admin/readerAccountAdmin.mjs'
@@ -22,6 +24,22 @@ test('reader unlock admin href routes guests to the guest modal and accounts to 
     '/admin/points?userId=github%3A99&view=ledger',
   )
   assert.equal(readerUnlockAdminHref(''), null)
+})
+
+test('reader account search href routes to the users console search box', () => {
+  assert.equal(
+    readerAccountSearchQuery({ key: 'guest:52bcac9b-f36c-4afd-b2b9-d4ea08220667', type: 'guest' }),
+    '52bcac',
+  )
+  assert.equal(
+    readerAccountSearchHref({ key: 'guest:52bcac9b-f36c-4afd-b2b9-d4ea08220667', type: 'guest' }),
+    '/admin/users?tab=guests&q=52bcac',
+  )
+  assert.equal(
+    readerAccountSearchHref({ key: 'github:99', type: 'user' }),
+    '/admin/users?q=github%3A99',
+  )
+  assert.equal(readerAccountSearchHref({ key: 'deadbeef', type: 'anonymous' }), null)
 })
 
 test('reader unlock admin href can carry a return destination', () => {

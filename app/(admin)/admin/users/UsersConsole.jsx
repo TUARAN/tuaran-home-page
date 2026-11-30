@@ -70,14 +70,20 @@ function formatTime(ts) {
   }
 }
 
-export default function UsersConsole({ initialTab = 'users', initialGuestUnlock = '', initialReturnTo = '', mode = 'all' }) {
+export default function UsersConsole({
+  initialTab = 'users',
+  initialGuestUnlock = '',
+  initialReturnTo = '',
+  initialSearchQuery = '',
+  mode = 'all',
+}) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState(initialTab)
   const [users, setUsers] = useState([])
   const [status, setStatus] = useState('idle')
   const [tabReady, setTabReady] = useState(false)
   const [message, setMessage] = useState('')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialSearchQuery)
   const [roleFilter, setRoleFilter] = useState('all')
   const [drafts, setDrafts] = useState({})
   const [savingId, setSavingId] = useState('')
@@ -96,7 +102,7 @@ export default function UsersConsole({ initialTab = 'users', initialGuestUnlock 
   const [guestStats, setGuestStats] = useState(null)
   const [guestStatus, setGuestStatus] = useState('idle')
   const [guestMessage, setGuestMessage] = useState('')
-  const [guestQuery, setGuestQuery] = useState('')
+  const [guestQuery, setGuestQuery] = useState(initialSearchQuery)
   const [appliedGuestQuery, setAppliedGuestQuery] = useState('')
   const [guestFilter, setGuestFilter] = useState('attention')
   const [guestDetail, setGuestDetail] = useState(null)
@@ -333,7 +339,10 @@ export default function UsersConsole({ initialTab = 'users', initialGuestUnlock 
     }
   }
 
-  const openGuestUnlocks = useCallback(async (guest) => {
+  const [guestUnlockFromDeepLink, setGuestUnlockFromDeepLink] = useState(false)
+
+  const openGuestUnlocks = useCallback(async (guest, { fromDeepLink = false } = {}) => {
+    setGuestUnlockFromDeepLink(fromDeepLink)
     setGuestDetailTarget(guest)
     setGuestDetailStatus('loading')
     setGuestDetail(null)
@@ -362,29 +371,33 @@ export default function UsersConsole({ initialTab = 'users', initialGuestUnlock 
     if (guestUnlockDeepLinkHandled.current === guestId) return
     guestUnlockDeepLinkHandled.current = guestId
     if (activeTab !== 'guests') setActiveTab('guests')
-    openGuestUnlocks({ userId: guestId })
+    openGuestUnlocks({ userId: guestId }, { fromDeepLink: true })
   }, [tabReady, initialGuestUnlock, activeTab, openGuestUnlocks])
 
   const closeGuestUnlocks = useCallback(() => {
+    const fromDeepLink = guestUnlockFromDeepLink
+    setGuestUnlockFromDeepLink(false)
     setGuestDetail(null)
     setGuestDetailTarget(null)
     setGuestDetailStatus('idle')
     setGuestMessage('')
 
-    const returnDest = normalizeReturnTo(initialReturnTo, '')
-    if (returnDest && returnDest !== '/admin/users') {
-      router.push(returnDest)
-      return
-    }
-    if (String(initialGuestUnlock || '').trim() && typeof window !== 'undefined' && window.history.length > 1) {
-      router.back()
-      return
+    if (fromDeepLink) {
+      const returnDest = normalizeReturnTo(initialReturnTo, '')
+      if (returnDest && returnDest !== '/admin/users') {
+        router.push(returnDest)
+        return
+      }
+      if (typeof window !== 'undefined' && window.history.length > 1) {
+        router.back()
+        return
+      }
     }
     const url = new URL(window.location.href)
     url.searchParams.delete('guestUnlock')
-    url.searchParams.delete('returnTo')
+    if (fromDeepLink) url.searchParams.delete('returnTo')
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
-  }, [initialGuestUnlock, initialReturnTo, router])
+  }, [guestUnlockFromDeepLink, initialReturnTo, router])
 
   const inputCls =
     'rounded-md border border-[#d8dad0] bg-white px-2 py-1.5 text-xs text-[#15140f] outline-none focus:border-[#15140f] dark:border-[#2d3744] dark:bg-[#0d1218] dark:text-gray-100 dark:focus:border-[#4a5568]'
@@ -971,7 +984,7 @@ export default function UsersConsole({ initialTab = 'users', initialGuestUnlock 
               >
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e2e3da] px-5 py-4 dark:border-[#1e2733]">
                   <div className="min-w-0">
-                    {initialGuestUnlock ? (
+                    {guestUnlockFromDeepLink ? (
                       <button
                         type="button"
                         onClick={closeGuestUnlocks}

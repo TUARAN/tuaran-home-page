@@ -2,6 +2,8 @@
 
 import Link from 'next/link'
 
+import styles from './account.module.css'
+
 function formatTime(ts) {
   if (!ts) return '—'
   try {
@@ -20,20 +22,18 @@ function formatTime(ts) {
 export default function AccountUnlocksPanel({ loaded, data }) {
   if (!loaded) {
     return (
-      <section className="mb-10 rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] p-4">
-        <h2 className="font-serif text-[20px] text-[var(--site-ink)]">我已解锁</h2>
-        <p className="mt-2 text-[13px] text-[var(--site-muted)]">正在读取解锁记录…</p>
+      <section className={styles.card}>
+        <h2 className={styles.cardTitle}>我已解锁</h2>
+        <p className={styles.cardDesc}>正在读取解锁记录…</p>
       </section>
     )
   }
 
   if (!data?.authed || data.dbUnavailable) {
     return (
-      <section className="mb-10 rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] p-4">
-        <h2 className="font-serif text-[20px] text-[var(--site-ink)]">我已解锁</h2>
-        <p className="mt-2 text-[13px] leading-6 text-[var(--site-muted)]">
-          暂时无法读取解锁和领取记录，请稍后刷新重试。
-        </p>
+      <section className={styles.card}>
+        <h2 className={styles.cardTitle}>我已解锁</h2>
+        <p className={styles.cardDesc}>暂时无法读取解锁和领取记录，请稍后刷新重试。</p>
       </section>
     )
   }
@@ -41,10 +41,10 @@ export default function AccountUnlocksPanel({ loaded, data }) {
   const unlocks = Array.isArray(data.unlocks) ? data.unlocks : []
   const resourceEvents = Array.isArray(data.resourceEvents) ? data.resourceEvents : []
   return (
-    <section className="mb-10 rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] p-4">
+    <section className={styles.card}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-serif text-[20px] text-[var(--site-ink)]">我已解锁</h2>
-        <span className="rounded-full bg-[#fbf3df] px-2.5 py-1 text-xs font-medium text-[#7a5b1e] dark:bg-amber-950/30 dark:text-amber-200">
+        <h2 className={styles.cardTitle}>我已解锁</h2>
+        <span className="rounded-full bg-[color-mix(in_srgb,var(--site-accent)_12%,var(--page-bg))] px-2.5 py-1 text-xs font-semibold text-[var(--site-accent)]">
           {unlocks.length} 项
         </span>
       </div>
@@ -77,13 +77,11 @@ export default function AccountUnlocksPanel({ loaded, data }) {
           ))}
         </ul>
       ) : (
-        <p className="mt-3 text-[13px] leading-6 text-[var(--site-muted)]">
-          这个账号还没有解锁记录。打开带燃币权益的调研或资源后，会自动出现在这里。
-        </p>
+        <p className={styles.cardDesc}>这个账号还没有解锁记录。打开带燃币权益的调研或资源后，会自动出现在这里。</p>
       )}
-      <div className="mt-5 border-t border-[var(--site-line)] pt-4">
+      <div className={styles.divider}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-[14px] font-semibold text-[var(--site-ink)]">我的领取记录</h3>
+          <h3 className={styles.fieldLabel}>我的领取记录</h3>
           <span className="text-xs text-[var(--site-muted)]">{resourceEvents.length} 次</span>
         </div>
         {resourceEvents.length ? (
@@ -106,7 +104,7 @@ export default function AccountUnlocksPanel({ loaded, data }) {
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-[13px] leading-6 text-[var(--site-muted)]">壁纸、工具包和外部作品的领取/打开记录会显示在这里。</p>
+          <p className={styles.cardDesc}>壁纸、工具包和外部作品的领取/打开记录会显示在这里。</p>
         )}
       </div>
     </section>

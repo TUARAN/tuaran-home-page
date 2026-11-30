@@ -20,34 +20,49 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-  const user = await getUserFromRequest(req)
-  if (!user?.id) return Response.json({ error: 'LOGIN_REQUIRED' }, { status: 401 })
-
-  let body
   try {
-    body = await req.json()
-  } catch {
-    return Response.json({ error: 'INVALID_JSON' }, { status: 400 })
+    const user = await getUserFromRequest(req)
+    if (!user?.id) return Response.json({ error: 'LOGIN_REQUIRED' }, { status: 401 })
+
+    let body
+    try {
+      body = await req.json()
+    } catch {
+      return Response.json({ error: 'INVALID_JSON' }, { status: 400 })
+    }
+
+    let db
+    try {
+      db = getD1()
+    } catch {
+      return Response.json({ error: 'CREDENTIAL_STORAGE_UNAVAILABLE' }, { status: 503 })
+    }
+
+    const ip = getClientIp(req)
+    const limit = await enforceRateLimits(db, [
+      { scope: 'account:credential-create:user:day', subject: user.id, limit: 10, windowMs: DAY_MS },
+      { scope: 'account:credential-create:ip:day', subject: ip, limit: 40, windowMs: DAY_MS },
+    ])
+    if (!limit.ok) return rateLimitResponse(limit)
+
+    const result = await createLoginCredentialForUser(user, {
+      label: body?.label,
+      expiresDays: body?.expiresDays,
+      db,
+    })
+    await cleanupRateLimits(db).catch(() => {})
+
+    if (!result.ok) {
+      return Response.json(
+        { error: result.error, detail: result.detail || undefined },
+        { status: result.status || 400 }
+      )
+    }
+    return Response.json({ ok: true, token: result.token, credential: result.credential })
+  } catch (cause) {
+    const detail = String(cause?.message || cause || '').slice(0, 160)
+    return Response.json({ error: 'CREDENTIAL_CREATE_FAILED', detail }, { status: 500 })
   }
-
-  const db = getD1()
-  const ip = getClientIp(req)
-  const limit = await enforceRateLimits(db, [
-    { scope: 'account:credential-create:user:day', subject: user.id, limit: 10, windowMs: DAY_MS },
-    { scope: 'account:credential-create:ip:day', subject: ip, limit: 40, windowMs: DAY_MS },
-  ])
-  if (!limit.ok) return rateLimitResponse(limit)
-
-  const result = await createLoginCredentialForUser(user, {
-    label: body?.label,
-    expiresDays: body?.expiresDays,
-  })
-  await cleanupRateLimits(db).catch(() => {})
-
-  if (!result.ok) {
-    return Response.json({ error: result.error }, { status: result.status || 400 })
-  }
-  return Response.json({ ok: true, token: result.token, credential: result.credential })
 }
 
 export async function DELETE(req) {

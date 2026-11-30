@@ -145,6 +145,7 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
       const response = await fetch('/api/account/login-credentials', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({
           label: credLabel,
           expiresDays: Number.isFinite(expiresDays) ? expiresDays : 90,
@@ -159,8 +160,12 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
           RATE_LIMITED: '签发过于频繁，请稍后再试。',
           LOGIN_REQUIRED: '登录已过期，请刷新后重试。',
           CREDENTIAL_CREATE_FAILED: '凭证生成失败，请刷新后重试。',
+          CREDENTIAL_STORAGE_FAILED: '凭证写入失败，请稍后再试。',
+          CREDENTIAL_STORAGE_UNAVAILABLE: '账号存储暂时不可用，请稍后再试。',
         }
-        throw new Error(messages[data?.error] || '签发失败，请稍后再试。')
+        const base = messages[data?.error] || `签发失败（${data?.error || response.status}）。`
+        const detail = data?.detail ? ` ${data.detail}` : ''
+        throw new Error(`${base}${detail}`)
       }
       setFreshCredentialConsumed(false)
       setFreshCredentialToken(data?.token || '')

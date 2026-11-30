@@ -462,7 +462,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
               ) : null}
             </Section>
           ) : (
-            <Section title="1. 观点来源" description="与首页同源：灵感流、舆情观察、RSS 精选（AI HOT + 阮一峰）。领取 JSON 的 variants 已按各平台字数裁剪。">
+            <Section title="1. 观点来源" description="与首页同源：灵感流、舆情观察、RSS 精选（AI HOT + 阮一峰 + V2EX）。领取 JSON 的 variants 已按各平台字数裁剪。">
               <div className="mb-3 flex flex-wrap gap-2">
                 {SHORT_SOURCE_TABS.map(([id, label]) => (
                   <button

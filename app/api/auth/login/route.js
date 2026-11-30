@@ -22,6 +22,7 @@ import { recordUserLogin } from '../../../../lib/auth/userDirectory'
 import { clearGuestCookie, mergeGuestFromRequest } from '../../../../lib/auth/guestSession'
 import { awardRegisterOnLogin } from '../../../../lib/ledger/points'
 import { ensureIdentityForUser, resolveIdentityForLogin } from '../../../../lib/auth/accountIdentities'
+import { verifyTurnstileToken } from '../../../../lib/auth/turnstile'
 import { getIntegrationEnv } from '../../../../lib/site/integrationKeys'
 import { isSupabaseEmailAuthEnabled, signInSupabaseEmail } from '../../../../lib/supabase/emailAuth'
 
@@ -157,8 +158,18 @@ export async function POST(req) {
     if (!isSupabaseEmailAuthEnabled(env)) {
       return Response.json({ error: 'SUPABASE_AUTH_UNAVAILABLE' }, { status: 503 })
     }
+    const captchaToken = String(body?.captchaToken || body?.turnstileToken || '').trim()
+    const turnstile = await verifyTurnstileToken({
+      token: captchaToken,
+      remoteIp: ip,
+      expectedAction: 'login',
+    })
+    if (!turnstile.ok) {
+      return Response.json({ error: turnstile.error || 'TURNSTILE_FAILED' }, { status: 403 })
+    }
+
     let user
-    const result = await signInSupabaseEmail(env, body?.email, body?.password)
+    const result = await signInSupabaseEmail(env, body?.email, body?.password, { captchaToken })
     if (!result.ok) return Response.json({ error: result.error }, { status: result.status || 401 })
     const { providerAccountId, profile } = result
     const fallbackUser = { id: `supabase:${providerAccountId}`, ...profile }

@@ -18,6 +18,8 @@ export default function UsStockReview({ compact = false }) {
   if (!latest) return null
   const progress = review.progress
   const percent = progress ? Math.round(progress.ratio * 1000) / 10 : 0
+  const flat = !latest.snapshot.positions?.length
+  const tierLabel = latest.tier || (flat ? '全平' : '—')
 
   if (compact) {
     return (
@@ -28,16 +30,21 @@ export default function UsStockReview({ compact = false }) {
   }
 
   return (
-    <section id="position-review" className="mt-6 scroll-mt-28">
+    <section id="position-review" className="mt-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[var(--site-faint)]">{review.goal.from} → {review.goal.to}</p>
           <h2 className="mt-2 font-serif text-2xl font-semibold text-[var(--site-ink)]">资产档位</h2>
         </div>
-        <p className="font-mono text-sm text-[var(--site-ink)]">{latest.tier} · {formatUsd(latest.amount)}</p>
+        <p className="font-mono text-sm text-[var(--site-ink)]">{tierLabel} · {formatUsd(latest.amount)}</p>
       </div>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--site-muted)]">
-        {review.goal.from} 是 {formatUsd(review.start.floor)} 到 {formatUsd(review.start.ceiling - 1)}，{review.goal.to} 是 {formatUsd(review.target.floor)} 到 {formatUsd(review.target.ceiling - 1)}。按{baseLabel(latest.assetBase)}分档。到 {review.goal.to} 门槛还要 {progress.multiple.toFixed(2)} 倍。
+        {review.goal.from} 是 {formatUsd(review.start.floor)} 到 {formatUsd(review.start.ceiling - 1)}，{review.goal.to} 是 {formatUsd(review.target.floor)} 到 {formatUsd(review.target.ceiling - 1)}。按{baseLabel(latest.assetBase)}分档。
+        {flat && latest.assetBase === 'equity' && !Number.isFinite(latest.snapshot.equity)
+          ? ' 五笔永续已全平；账户权益待补录后重算档位。'
+          : progress
+            ? ` 到 ${review.goal.to} 门槛还要 ${progress.multiple.toFixed(2)} 倍。`
+            : null}
       </p>
       <div className="mt-4" aria-label={`从 ${review.goal.from} 到 ${review.goal.to} 的对数进度`}>
         <div className="h-2 overflow-hidden rounded-full bg-[var(--site-line)]">

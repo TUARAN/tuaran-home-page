@@ -18,6 +18,7 @@ import {
 } from '../../../lib/admin/adminRoutes'
 import { AdminIcon } from '../../../lib/admin/adminIcons'
 import { AdminButton, AdminPage, EmptyState } from '../components/ui'
+import { ActiveReadersList } from '../components/ActiveReadersList'
 
 async function safeJson(res) {
   try {
@@ -68,17 +69,6 @@ function formatTime(ts) {
 }
 
 const providerLabels = { github: 'GitHub', google: 'Google', email: '邮箱' }
-
-const readerTypeLabels = { user: '登录用户', guest: '稳定游客', anonymous: '匿名访客' }
-
-function formatRankTime(ts) {
-  if (!ts) return '—'
-  try {
-    return new Date(ts).toLocaleString('zh-CN', { hour: '2-digit', minute: '2-digit' })
-  } catch {
-    return '—'
-  }
-}
 
 function TodayRankEmpty({ title, loading }) {
   return (
@@ -132,41 +122,6 @@ function TodayContentRankList({ rows, loading }) {
             <span className="font-semibold text-[#15140f] dark:text-gray-100">{row.pv}</span>
             <span className="text-[#b0b2a6] dark:text-gray-500"> PV</span>
             <span className="ml-2 text-[#929487] dark:text-gray-500">{row.uv} UV</span>
-          </div>
-        </li>
-      ))}
-    </ol>
-  )
-}
-
-function TodayReaderRankList({ rows, loading }) {
-  if (loading) return <TodayRankEmpty loading />
-  if (!rows?.length) {
-    return <TodayRankEmpty loading={false} title="今天还没有独立读者" />
-  }
-  return (
-    <ol className="divide-y divide-[#eceee6] dark:divide-[#1b2430]">
-      {rows.map((row, index) => (
-        <li key={row.key || `${row.name}-${index}`} className="flex items-center gap-3 px-4 py-2.5 md:px-5">
-          <span
-            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md font-mono text-[11px] ${
-              index < 3
-                ? 'bg-[#25231d] text-white dark:bg-gray-100 dark:text-gray-950'
-                : 'bg-[#efeee8] text-[#7d7f74] dark:bg-[#1c2531] dark:text-gray-500'
-            }`}
-          >
-            {index + 1}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[12px] font-medium text-[#3f4039] dark:text-gray-200">{row.name}</p>
-            <p className="mt-0.5 truncate text-[10.5px] text-[#929487] dark:text-gray-500">
-              {readerTypeLabels[row.type] || row.type} · {row.contentCount} 篇
-              {row.todayUnlockCount != null ? ` · 解锁 ${row.todayUnlockCount} 篇` : ''} · {formatRankTime(row.lastSeen)}
-            </p>
-          </div>
-          <div className="shrink-0 text-right text-[11px] tabular-nums">
-            <span className="font-semibold text-[#15140f] dark:text-gray-100">{row.pv}</span>
-            <span className="text-[#b0b2a6] dark:text-gray-500"> PV</span>
           </div>
         </li>
       ))}
@@ -430,7 +385,14 @@ export default function AdminDashboardClient() {
                 独立 <strong className="text-[#15140f] dark:text-gray-100">{uv?.today != null ? uv.today : '—'}</strong> 人
               </span>
             </div>
-            <TodayReaderRankList rows={todayTopReaders} loading={loadingOverview && !overview} />
+            <ActiveReadersList
+              visitors={todayTopReaders}
+              days={1}
+              variant="dashboard"
+              loading={loadingOverview && !overview}
+              emptyTitle="今天还没有独立读者"
+              returnTo="/admin"
+            />
           </div>
         </div>
       </section>

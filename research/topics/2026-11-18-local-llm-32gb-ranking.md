@@ -7,7 +7,7 @@ tags: [AI, 大模型, 本地部署, 性能评测]
 summary: 32GB 统一内存机器（MacBook Pro 等）能跑起来的本地 LLM 性能排行，Qwen3.8-27B 是目前的王者。
 tldr: 32GB 以内内存能跑、且综合性能最强的模型是 Qwen3.8-27B（Q4 约 16-20GB），Artificial Analysis 指数 20.1；Gemma 4 31B 在 OpenWeights Bench 拿 99.3 分，但需要更好的量化；Qwen3.6-35B-A3B 在 LLMCheck 与 32GB 用户中呼声最高。
 topic_type: tech
-subjects: [ai_llm]
+subjects: [ai_dev]
 content_type: analysis
 assistance: workbuddy
 show_assistance: false

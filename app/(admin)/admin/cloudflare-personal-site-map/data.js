@@ -87,7 +87,7 @@ export const SECURITY_LAYERS = [
   { name: '应用安全', items: [
     { component: 'OAuth 2.0', site: 'GitHub OAuth + 签名 Cookie', verdict: 'have' },
     { component: 'RBAC', site: 'owner-only（AdminPageGate）', verdict: 'have' },
-    { component: '限流', site: '评论/访客接口有 D1 基础限流，垃圾量上来再加 Turnstile', verdict: 'have' },
+    { component: '限流', site: '评论/访客接口有 D1 基础限流；签到页已接 Turnstile', verdict: 'have' },
     { component: '输入校验', site: 'API 层基础校验', verdict: 'have' },
     { component: 'CSP', site: 'next.config.js headers', verdict: 'have' },
   ]},
@@ -349,8 +349,8 @@ export const PLATFORM_PRODUCTS = [
   {
     product: 'Turnstile',
     role: '人机验证',
-    verdict: 'later',
-    reason: '已有 D1 限流；若垃圾注册增多可加',
+    verdict: 'have',
+    reason: '签到页 /checkin 已接入；评论等高流量接口可复用 TurnstileChallenge',
   },
   {
     product: 'Email Routing',

@@ -7,6 +7,7 @@ tags: [LLM, 推理调度, Continuous Batching, GPU 利用率, vLLM, PagedAttenti
 summary: 连续批处理把大模型推理的调度粒度从「整批请求」下沉到「每一轮 token 生成」，用满批次榨干 GPU；拆解其起源、调度循环、配套技术与四项代价，并给出公开基准数字与判断边界。
 tldr: LLM 推理单请求跑时 GPU 有效利用率可能只有两三成，剩余算力在空等显存喂数据。Continuous Batching 让调度器每生成一个 token 就重组一次批次：完成的立刻退出、排队的随时补位，批次永远满员。代价是 CPU 调度开销与显存带宽压力，收益是典型 5~15 倍吞吐提升，直接决定大模型服务能否便宜到对 C 端免费铺开。
 topic_type: tech
+subjects: [ai_dev]
 content_type: analysis
 assistance: workbuddy
 pv: 0

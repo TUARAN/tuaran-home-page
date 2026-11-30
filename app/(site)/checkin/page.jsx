@@ -16,6 +16,33 @@ export const metadata = {
   title: '每日签到 · 领取燃币',
   description: '登录后打开本页，经 Turnstile 校验后领取当日燃币（北京时间），每天一次。',
   alternates: { canonical: '/checkin' },
+  openGraph: {
+    title: '每日签到 · 领取燃币',
+    description: '登录后打开本页，经 Turnstile 校验后领取当日燃币（北京时间），每天一次。',
+    url: '/checkin',
+    type: 'website',
+  },
+}
+
+const checkinJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: '每日签到 · 领取燃币',
+  description: '登录后打开本页，经 Turnstile 校验后领取当日燃币（北京时间），每天一次。',
+  url: 'https://2aran.com/checkin',
+  inLanguage: 'zh-CN',
+}
+
+function CheckinShell({ children }) {
+  return (
+    <PageContainer width="narrow" className="py-12">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(checkinJsonLd).replace(/</g, '\\u003c') }}
+      />
+      {children}
+    </PageContainer>
+  )
 }
 
 function requestFromHeaders(headerStore) {
@@ -99,10 +126,10 @@ export default async function CheckinPage() {
   if (!user?.id) {
     const copy = statusCopy('guest')
     return (
-      <PageContainer width="narrow" className="py-12">
+      <CheckinShell>
         <StaticCheckinHeader copy={copy} showLoginLink />
         <FooterLinks />
-      </PageContainer>
+      </CheckinShell>
     )
   }
 
@@ -114,10 +141,10 @@ export default async function CheckinPage() {
   if (!db) {
     const copy = statusCopy('unavailable')
     return (
-      <PageContainer width="narrow" className="py-12">
+      <CheckinShell>
         <StaticCheckinHeader copy={copy} />
         <FooterLinks />
-      </PageContainer>
+      </CheckinShell>
     )
   }
 
@@ -125,18 +152,18 @@ export default async function CheckinPage() {
     const status = await getCheckinStatus(db, user.id)
     const copy = statusCopy('already', { streak: status.streak })
     return (
-      <PageContainer width="narrow" className="py-12">
+      <CheckinShell>
         <StaticCheckinHeader copy={copy} />
         <FooterLinks />
-      </PageContainer>
+      </CheckinShell>
     )
   }
 
   const siteKey = isTurnstileConfigured() ? getTurnstileSiteKey() : ''
 
   return (
-    <PageContainer width="narrow" className="py-12">
+    <CheckinShell>
       <CheckinVisitClient siteKey={siteKey} turnstileAction="checkin" />
-    </PageContainer>
+    </CheckinShell>
   )
 }

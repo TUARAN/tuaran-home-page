@@ -1,5 +1,8 @@
+import Link from 'next/link'
+
 import PageContainer from '../components/PageContainer'
 import ChangelogTimelineClient from './ChangelogTimelineClient'
+import { listSiteHonorsSorted } from '../../../lib/site/siteHonors'
 import {
   CHANGELOG as changelog,
   CHANGELOG_TOTAL_COMMITS as totalCommits,
@@ -19,6 +22,8 @@ export const metadata = {
 
 export default function ChangelogPage() {
   const activeWeeks = new Set(changelog.map((entry) => entry.week)).size
+  const honors = listSiteHonorsSorted()
+  const latestHonor = honors[0]
 
   return (
     <PageContainer className="py-8 md:py-10">
@@ -51,6 +56,38 @@ export default function ChangelogPage() {
           ))}
         </dl>
       </header>
+
+      <section
+        aria-label="荣誉墙入口"
+        className="mb-8 rounded-2xl border border-[#dfe0d8] bg-[linear-gradient(135deg,#fff9e6_0%,#ffffff_55%)] px-4 py-4 dark:border-[#232c36] dark:bg-[linear-gradient(135deg,#2a2414_0%,#121821_55%)] sm:px-5"
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#858876] dark:text-[#8e9ab0]">
+              Site Honors · 站点荣誉墙
+            </p>
+            <p className="mt-1 text-[14px] leading-6 text-[#51514a] dark:text-gray-300">
+              更新记录按月周归纳代码与内容交付；荣誉墙收录平台推送给站长的里程碑卡片与外部认可，附原始截图。
+              {latestHonor ? (
+                <span className="block text-[13px] text-[#666] dark:text-gray-400">
+                  最近：{latestHonor.title}（{latestHonor.dateLabel}）
+                </span>
+              ) : null}
+            </p>
+          </div>
+          <Link
+            href="/honors"
+            className="inline-flex shrink-0 items-center justify-center rounded-xl border border-[#f4b400] bg-white px-4 py-2.5 text-sm font-semibold text-[#1a73e8] no-underline transition hover:border-[#e37400] hover:bg-[#fffdf6] dark:border-[#b8860b] dark:bg-[#1e242c] dark:text-[#8ab4f8] dark:hover:bg-[#252d38]"
+          >
+            打开荣誉墙
+            {honors.length ? (
+              <span className="ml-2 font-mono text-[11px] font-normal text-[#858876] dark:text-[#8e9ab0]">
+                {honors.length} 条
+              </span>
+            ) : null}
+          </Link>
+        </div>
+      </section>
 
       <ChangelogTimelineClient entries={changelog} />
     </PageContainer>

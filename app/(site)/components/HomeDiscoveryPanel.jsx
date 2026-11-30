@@ -1,5 +1,8 @@
 import Link from 'next/link'
+import { IconMap2 } from '@tabler/icons-react'
+
 import HomeSectionCouplet from './HomeSectionCouplet'
+import { HomeSectionIconGlyph, HomeSectionIconLink } from './HomeSectionIconAction'
 import { T } from './LocaleProvider'
 
 function DiscoveryLink({ item, tone }) {
@@ -58,6 +61,9 @@ export default function HomeDiscoveryPanel({ groups }) {
           <h2 id="home-discovery-title" className="home-section-title"><T zh="探索" en="Explore" /></h2>
         </div>
         <HomeSectionCouplet section="explore" />
+        <HomeSectionIconLink href="/help#site-map" aria-label="查看全站导航" title="全站导航">
+          <HomeSectionIconGlyph icon={IconMap2} />
+        </HomeSectionIconLink>
       </div>
       <nav className="home-explore-groups" aria-label="站点内容与服务入口">
         {groups.map((group) => group.collapsed ? (

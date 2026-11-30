@@ -32,7 +32,7 @@ function readAccountFromQuery() {
   return isDailyTopSubject(account) ? account : DEFAULT_ACCOUNT
 }
 
-export default function InteractionCalendar({ days, activities = [], initialToday }) {
+export default function InteractionCalendar({ days, initialToday }) {
   const [account, setAccount] = useState(DEFAULT_ACCOUNT)
   const accountKey = dailyTopSubjectKey(account)
   const topDaysForAccount = useMemo(
@@ -41,14 +41,6 @@ export default function InteractionCalendar({ days, activities = [], initialToda
   )
   const byDate = useMemo(() => new Map(topDaysForAccount.map((day) => [day.date, day])), [topDaysForAccount])
   const topDates = useMemo(() => topDaysForAccount.map((day) => day.date), [topDaysForAccount])
-  const activityDatesForAccount = useMemo(
-    () => new Set(
-      activities
-        .filter((entry) => dailyTopSubjectKey(entry.accountHandle) === accountKey)
-        .map((entry) => entry.date),
-    ),
-    [activities, accountKey],
-  )
   const initialSelected = resolveCalendarSelectedDate(null, initialToday)
   const [today, setToday] = useState(initialToday)
   const [selected, setSelected] = useState(initialSelected)
@@ -88,10 +80,6 @@ export default function InteractionCalendar({ days, activities = [], initialToda
 
   const day = byDate.get(selected) || null
   const activeAgent = findInteractionAgent(account)
-  const activitiesForDay = useMemo(
-    () => activities.filter((entry) => entry.date === selected && dailyTopSubjectKey(entry.accountHandle) === accountKey),
-    [activities, selected, accountKey],
-  )
   const cells = monthMatrix(visibleMonth)
 
   return (
@@ -103,14 +91,14 @@ export default function InteractionCalendar({ days, activities = [], initialToda
           <InteractionAccountSelect
             account={account}
             onChoose={chooseAccount}
-            ariaLabel="互动前十与任务次数所用账号"
+            ariaLabel="互动前十所用账号"
             label="当前账号"
           />
         </div>
         <section className={styles.pickerCalendar} aria-label="选择日期">
           <header className={styles.pickerBlockHead}>
             <p className={styles.pickerLabel}>日历</p>
-            <p className={styles.pickerMeta}>有圆点表示该日有互动前十或任务次数</p>
+            <p className={styles.pickerMeta}>有圆点表示该日有互动前十</p>
           </header>
           <div className={styles.monthBar}>
             <button type="button" onClick={() => setVisibleMonth(shiftMonth(visibleMonth, -1))}>上个月</button>
@@ -132,12 +120,12 @@ export default function InteractionCalendar({ days, activities = [], initialToda
                 className={[
                   date === selected ? styles.selected : '',
                   date === today ? styles.today : '',
-                  byDate.has(date) || activityDatesForAccount.has(date) ? styles.recorded : '',
+                  byDate.has(date) ? styles.recorded : '',
                 ].filter(Boolean).join(' ')}
                 onClick={() => choose(date)}
               >
                 {Number(date.slice(-2))}
-                {byDate.has(date) || activityDatesForAccount.has(date) ? <i /> : null}
+                {byDate.has(date) ? <i /> : null}
               </button>
             ) : <span key={`empty-${index}`} />)}
           </div>
@@ -171,30 +159,6 @@ export default function InteractionCalendar({ days, activities = [], initialToda
             <p className={styles.windowLine}>前一自然日 00:00 至当日 00:00（Asia/Shanghai）。</p>
           )}
         </header>
-        <section className={styles.ownActivity} aria-label="智能体任务次数">
-          <p className={styles.eyebrow}>任务次数</p>
-          {activitiesForDay.length ? (
-            <div className={styles.ownAccountStack}>
-              {activitiesForDay.map((activity) => (
-                <article key={activity.accountHandle} className={styles.ownAccountBlock}>
-                  <p className={styles.windowLine}>
-                    {activity.sourceDate} · @{activity.accountHandle}
-                  </p>
-                  <div className={styles.ownGrid}>
-                    {activity.metrics.map((metric) => (
-                      <div key={`${activity.accountHandle}-${metric.key}`} className={styles.ownMetric}>
-                        <span>{metric.label}</span>
-                        <strong>{metric.count}</strong>
-                      </div>
-                    ))}
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <p className={styles.windowLine}>这一天还没有 @{account} 的插件任务次数。</p>
-          )}
-        </section>
         <div className={styles.tableWrap}>
           <table>
             <caption className="sr-only">{selected} @{account} 互动前十</caption>

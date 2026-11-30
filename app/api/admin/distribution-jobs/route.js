@@ -3,6 +3,7 @@ import { getD1 } from '../../../../lib/db/d1'
 import {
   ActiveJobExistsError,
   cancelDistributionJob,
+  cancelDistributionJobs,
   createDistributionJob,
   distributionJobErrorResponse,
   listDistributionJobExecutorLabels,
@@ -58,6 +59,9 @@ export async function POST(req) {
       )
     }
     if (action === 'cancel') return Response.json(await cancelDistributionJob(db, id), { headers: NO_STORE })
+    if (action === 'cancel_batch') {
+      return Response.json(await cancelDistributionJobs(db, body?.ids), { headers: NO_STORE })
+    }
     if (action === 'reissue') return Response.json(await reissueDistributionJobToken(db, id), { headers: NO_STORE })
     throw new RangeError('INVALID_ACTION')
   } catch (error) {

@@ -492,8 +492,6 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
             </div>
             <p aria-live="polite" className={`mb-0 mt-4 text-sm leading-6 ${messageClass}`}>{message.text}</p>
           </Section>
-
-          <DistributionJobsPanel key={jobsVersion} />
         </div>
 
         <div className="space-y-5">
@@ -569,6 +567,8 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
           </div>
         </div>
       </div>
+
+      <DistributionJobsPanel key={jobsVersion} className="mt-5" />
       {duplicatePrompt ? (
         <DuplicateJobDialog
           job={duplicatePrompt.job}

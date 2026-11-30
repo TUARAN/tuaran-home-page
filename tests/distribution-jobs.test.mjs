@@ -13,8 +13,10 @@ import {
   finishDistributionJob,
   hashDistributionToken,
   listDistributionJobs,
+  recordDistributionJobEvent,
   reissueDistributionJobToken,
   reportDistributionResult,
+  reportDistributionRetro,
   summarizeJobStatus,
 } from '../lib/distribution/jobs.js'
 import { buildDistributionClaimPrompt } from '../lib/distribution/taskPrompt.js'
@@ -26,6 +28,7 @@ async function createD1() {
   sqlite.exec(await readFile(new URL('../migrations/0141_distribution_jobs_short.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0142_distribution_agent_model.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0143_distribution_result_attempts.sql', import.meta.url), 'utf8'))
+  sqlite.exec(await readFile(new URL('../migrations/0144_distribution_job_retros.sql', import.meta.url), 'utf8'))
   return {
     sqlite,
     prepare(sql) {
@@ -135,6 +138,12 @@ test('智能体领取、逐平台回报、收尾后 token 失效', async () => {
   await reportDistributionResult(db, id, token, { platformId: 'csdn', status: 'failed', notes: '登录过期', ...codex }, 5_000)
   await assert.rejects(finishDistributionJob(db, id, token, 5_000), /RETRY_REQUIRED:csdn/)
   await reportDistributionResult(db, id, token, { platformId: 'csdn', status: 'failed', notes: '重登后仍失败', ...codex }, 5_000)
+  await assert.rejects(finishDistributionJob(db, id, token, 5_000), /RETRO_REQUIRED/)
+  await reportDistributionRetro(db, id, token, {
+    ...codex,
+    summary: '掘金成功，CSDN 登录过期',
+    issues: [{ category: 'login_handoff', cause: 'environment', platformId: 'csdn', detail: '重登后仍失败' }],
+  }, 5_000)
   const finishedResult = await finishDistributionJob(db, id, token, 5_000)
   assert.equal(finishedResult.status, 'partial')
   assert.match(finishedResult.advice, /^Codex · gpt-5\.5：1\/2 个平台成功/)
@@ -338,4 +347,66 @@ test('执行者表现统计成功率与重试（#717）', async () => {
   assert.equal(stat.retried, 1)
   assert.equal(stat.fast, true)
   assert.match(stat.advice, /快速档/)
+})
+
+test('复盘：分类校验、客观信号要求列问题、收尾门槛与拒绝事件', async () => {
+  const db = await createD1()
+  const { id, token } = await createDistributionJob(db, { ...ARTICLE, platformIds: ['juejin'] }, { now: 1_000 })
+  const claude = { agent: 'Claude Code', model: 'claude-opus-5-5' }
+  const retro = { ...claude, summary: '顺利' }
+
+  assert.equal(await reportDistributionRetro(db, id, 'f'.repeat(64), retro, 2_000), null)
+  await assert.rejects(reportDistributionRetro(db, id, token, { summary: '顺利' }, 2_000), /AGENT_REQUIRED/)
+  await assert.rejects(reportDistributionRetro(db, id, token, { ...claude, summary: ' ' }, 2_000), /RETRO_SUMMARY_REQUIRED/)
+  await assert.rejects(
+    reportDistributionRetro(db, id, token, { ...retro, issues: [{ category: 'oops', cause: 'self', detail: 'x' }] }, 2_000),
+    /INVALID_RETRO_CATEGORY:oops/,
+  )
+  await assert.rejects(
+    reportDistributionRetro(db, id, token, { ...retro, issues: [{ category: 'other', cause: 'nobody', detail: 'x' }] }, 2_000),
+    /INVALID_RETRO_CAUSE:nobody/,
+  )
+  await assert.rejects(
+    reportDistributionRetro(db, id, token, { ...retro, issues: [{ category: 'other', cause: 'self', platformId: 'zhihu', detail: 'x' }] }, 2_000),
+    /PLATFORM_NOT_IN_JOB/,
+  )
+
+  // 被拒一次：事件入库，复盘不能报无问题。
+  assert.equal(await recordDistributionJobEvent(db, id, 'f'.repeat(64), { action: 'result', code: 'X' }, 2_500), false, '无效 token 不记')
+  assert.equal(await recordDistributionJobEvent(db, id, token, { action: 'result', platformId: 'juejin', code: 'NON_FINAL_ARTICLE_URL:drafts', ...claude }, 2_500), true)
+  await reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'published', articleUrl: 'https://juejin.cn/post/1', ...claude }, 3_000)
+  await assert.rejects(finishDistributionJob(db, id, token, 3_500), /RETRO_REQUIRED/)
+  await assert.rejects(reportDistributionRetro(db, id, token, retro, 3_500), /RETRO_ISSUES_REQUIRED:rejected:1/)
+  const accepted = await reportDistributionRetro(db, id, token, {
+    ...retro,
+    summary: '先报了草稿链被拒',
+    issues: [{ category: 'non_final_url', cause: 'self', platformId: 'juejin', detail: '改从 creator/home 取 /post/<id>' }],
+    suggestions: { forSelf: '先查成功标志再报', forPlaybook: '', forHarness: '' },
+  }, 3_500)
+  assert.deepEqual(accepted, { ok: true, issues: 1, signals: ['rejected:1'] })
+
+  // 复盘之后再回报，复盘过期。
+  await reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'published', articleUrl: 'https://juejin.cn/post/1', ...claude }, 4_000)
+  await assert.rejects(finishDistributionJob(db, id, token, 4_500), /RETRO_STALE/)
+  await reportDistributionRetro(db, id, token, {
+    ...retro,
+    issues: [{ category: 'non_final_url', cause: 'self', platformId: 'juejin', detail: '同上，补报一次' }],
+  }, 4_500)
+  assert.equal((await finishDistributionJob(db, id, token, 4_600)).status, 'done')
+
+  const { jobs: [listed] } = await listDistributionJobs(db)
+  assert.equal(listed.retro.agent, 'Claude Code')
+  assert.equal(listed.retro.issues[0].category, 'non_final_url')
+  assert.equal(listed.events.length, 1)
+  assert.equal(listed.events[0].code, 'NON_FINAL_ARTICLE_URL:drafts')
+  assert.equal(listed.events[0].platformId, 'juejin')
+})
+
+test('迁移 0144 未跑时台账照常列出，复盘为空', async () => {
+  const db = await createD1()
+  db.sqlite.exec('DROP TABLE distribution_job_retros; DROP TABLE distribution_job_events;')
+  await createDistributionJob(db, { ...ARTICLE, platformIds: ['juejin'] }, { now: 1_000 })
+  const { jobs: [listed] } = await listDistributionJobs(db)
+  assert.equal(listed.retro, null)
+  assert.deepEqual(listed.events, [])
 })

@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import {
@@ -44,6 +45,7 @@ import HomeDiscoveryPanel from './components/HomeDiscoveryPanel'
 import HomePrimaryColumnsClient, { HomeInspirations } from './components/HomePrimaryColumnsClient'
 import HomeMasonry from './components/HomeMasonry'
 import { AVATAR_PATH } from '../../lib/auth/avatar'
+import HomeFeaturedReadingFallback from './components/HomeFeaturedReadingFallback'
 import HomeFeaturedReadingSlot from './components/HomeFeaturedReadingSlot'
 import { getLatestFeedItems } from './feed/data'
 import { SECONDARY_SITES } from '../../lib/site/secondarySites'
@@ -550,7 +552,11 @@ export default function HomePage() {
   return (
     <SitePresenceProvider>
       <PolishedHomePage
-        featuredReading={<HomeFeaturedReadingSlot />}
+        featuredReading={(
+          <Suspense fallback={<HomeFeaturedReadingFallback />}>
+            <HomeFeaturedReadingSlot />
+          </Suspense>
+        )}
         inspirations={inspirations}
         diaryPreview={diaryPreview}
       />

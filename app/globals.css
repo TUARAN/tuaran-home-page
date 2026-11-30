@@ -3857,12 +3857,30 @@
   }
 
   .home-reading-skeleton {
-    @apply absolute inset-0 divide-y overflow-hidden;
+    @apply divide-y overflow-hidden;
     border-color: var(--site-line);
   }
 
+  .home-article-list-pending {
+    min-height: min(72vh, 42rem);
+  }
+
+  .home-article-list-pending .home-reading-skeleton {
+    min-height: min(68vh, 38rem);
+  }
+
+  @media (min-width: 768px) {
+    .home-article-list-pending {
+      min-height: 44rem;
+    }
+
+    .home-article-list-pending .home-reading-skeleton {
+      min-height: 40rem;
+    }
+  }
+
   .home-reading-skeleton-item {
-    @apply px-0 py-3.5 last:pb-0;
+    @apply block px-0 py-3.5 last:pb-0;
   }
 
   .home-reading-skeleton-meta {

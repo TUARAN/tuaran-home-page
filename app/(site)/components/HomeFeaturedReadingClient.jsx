@@ -31,25 +31,12 @@ import { trackSiteEvent } from '../../../lib/site/siteAnalytics'
 import HomeSectionCouplet from './HomeSectionCouplet'
 import { HomeSectionIconButton, HomeSectionIconGlyph } from './HomeSectionIconAction'
 import H5PullToRefresh from './H5PullToRefresh'
+import HomeReadingListSkeleton from './HomeReadingListSkeleton'
 import { T } from './LocaleProvider'
 
 const CHANGE_BATCH_MS = 260
 const HOME_PREVIEW_COUNT = 6
 const HOME_DESKTOP_RECOMMENDED_COUNT = 10
-
-function HomeReadingListSkeleton({ count = HOME_PREVIEW_COUNT }) {
-  return (
-    <div className="home-reading-skeleton loading-skeleton-scope" aria-busy="true" aria-label="正在加载文章精选">
-      {Array.from({ length: count }, (_, index) => (
-        <div
-          key={index}
-          className="home-reading-skeleton-item loading-skeleton loading-skeleton-item"
-          style={{ '--skeleton-index': index }}
-        />
-      ))}
-    </div>
-  )
-}
 
 function clearHomeBatchReloadHint() {
   if (typeof document === 'undefined') return
@@ -110,7 +97,9 @@ export default function HomeFeaturedReadingClient({
   const [batchOffset, setBatchOffset] = useState(0)
   const [changing, setChanging] = useState(false)
   const [scope, setScope] = useState('recommended')
-  const [recommendationSynced, setRecommendationSynced] = useState(recommendationPrimed)
+  const [recommendationSynced, setRecommendationSynced] = useState(
+    recommendationPrimed && Array.isArray(initialItems) && initialItems.length > 0,
+  )
   const batchNumber = automaticBatchNumber + batchOffset
   const previousIds = useMemo(
     () => {
@@ -391,16 +380,17 @@ export default function HomeFeaturedReadingClient({
           })}
         </nav>
       </div>
-      <div className="relative">
+      <div className={`relative${!recommendationSynced && scope === 'recommended' ? ' home-article-list-pending' : ''}`}>
         <div
           id="home-article-list"
           role="tabpanel"
           aria-labelledby={`home-article-scope-${scope}`}
           className={`home-reading-list transition-opacity duration-200 ${changing && scope === 'recommended' ? 'opacity-55' : 'opacity-100'}`}
           aria-live="polite"
+          aria-busy={!recommendationSynced && scope === 'recommended' ? 'true' : undefined}
         >
           {!recommendationSynced && scope === 'recommended' ? (
-            <HomeReadingListSkeleton count={HOME_PREVIEW_COUNT} />
+            <HomeReadingListSkeleton />
           ) : null}
           {(recommendationSynced || scope !== 'recommended') ? displayedItems.map((item, index) => (
             <FeaturedLink

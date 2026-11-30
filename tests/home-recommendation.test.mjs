@@ -402,6 +402,8 @@ test('homepage reload uses the same batch change path as 换一批', async () =>
   assert.match(pageSource, /data-home-batch-reload/)
   assert.match(pageSource, /HomeFeaturedReadingSlot/)
   assert.match(pageSource, /export const revalidate = 60/)
+  assert.match(pageSource, /HomeFeaturedReadingFallback/)
+  assert.match(pageSource, /Suspense/)
   const bootstrapSource = await readFile(new URL('../lib/home/homeRecommendationBootstrap.js', import.meta.url), 'utf8')
   assert.match(bootstrapSource, /getHomeRecommendationSettings/)
   assert.match(bootstrapSource, /recommendationPrimed/)

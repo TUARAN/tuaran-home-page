@@ -9130,15 +9130,20 @@
   }
 
   .research-author-profile-link {
-    color: var(--site-accent);
+    color: var(--site-accent-strong);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--site-accent) 72%, var(--site-accent-strong));
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: from-font;
   }
 
   .research-author-profile-link:visited {
-    color: var(--site-accent);
+    color: var(--site-accent-strong);
   }
 
   .research-author-profile-link:hover {
-    color: var(--site-accent-strong);
+    color: var(--site-ink);
+    text-decoration-color: var(--site-accent-strong);
   }
 
   .research-author-cta {

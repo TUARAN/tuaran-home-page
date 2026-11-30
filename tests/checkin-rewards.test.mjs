@@ -50,19 +50,25 @@ test('make-up card is seeded as a live digital reward with its own ledger', asyn
   assert.match(migration, /'30',?\s*'digital'|30, 'digital'/)
 })
 
-test('check-in is archived: nav shows Ranbi, old pages redirect and APIs return 410', async () => {
-  const [headerSource, cssSource, nextConfig, checkinApi, publishingApi] = await Promise.all([
-    readFile(new URL('../app/(site)/components/SiteHeader.jsx', import.meta.url), 'utf8'),
-    readFile(new URL('../app/globals.css', import.meta.url), 'utf8'),
-    readFile(new URL('../next.config.js', import.meta.url), 'utf8'),
+test('visit check-in uses shared flow and publishing habit stays archived', async () => {
+  const [checkinPage, checkinClient, checkinApi, visitFlow, nextConfig, publishingApi, pointsSource] = await Promise.all([
+    readFile(new URL('../app/(site)/checkin/page.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../app/(site)/checkin/CheckinVisitClient.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../app/api/points/checkin/route.js', import.meta.url), 'utf8'),
+    readFile(new URL('../lib/ledger/checkinVisit.js', import.meta.url), 'utf8'),
+    readFile(new URL('../next.config.js', import.meta.url), 'utf8'),
     readFile(new URL('../app/api/publishing-checkins/route.js', import.meta.url), 'utf8'),
+    readFile(new URL('../lib/ledger/points.js', import.meta.url), 'utf8'),
   ])
-  assert.doesNotMatch(headerSource, /site-nav-checkin-gift|checkedInToday|IconGift/)
-  assert.doesNotMatch(cssSource, /checkin-/)
-  assert.match(nextConfig, /source: '\/checkin', destination: '\/ranbi'/)
-  assert.match(nextConfig, /source: '\/checkin\/:path\*', destination: '\/ranbi'/)
-  for (const api of [checkinApi, publishingApi]) assert.match(api, /status: 410/)
+  assert.match(checkinClient, /\/api\/points\/checkin/)
+  assert.match(checkinApi, /runVisitCheckin/)
+  assert.match(checkinApi, /verifyTurnstileToken/)
+  assert.match(visitFlow, /hasCheckedInToday/)
+  assert.match(visitFlow, /points:checkin:user:day/)
+  assert.doesNotMatch(nextConfig, /source: '\/checkin', destination: '\/ranbi'/)
+  assert.match(nextConfig, /source: '\/checkin\/publishing', destination: '\/checkin'/)
+  assert.match(publishingApi, /status: 410/)
+  assert.match(pointsSource, /id: 'checkin'[\s\S]*status: 'live'/)
 })
 
 test('gift shop seeds the signed Programmer Growth Notes reward', async () => {

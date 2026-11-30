@@ -27,7 +27,7 @@ test('individual OpenClaw pull requests are not listed as portfolio products', (
 })
 
 test('syncblog portfolio entry points at Aran Distributor on the main site', () => {
-  assert.match(workItemsSource, /id: 'syncblog'[\s\S]*?title: '阿燃分发智能体'/)
+  assert.match(workItemsSource, /id: 'syncblog'[\s\S]*?title: '阿燃分发 Skill'/)
   assert.match(workItemsSource, /href: '\/tools\/aran-distributor'/)
   assert.doesNotMatch(workItemsSource, /title: 'AI分发大师'/)
 })

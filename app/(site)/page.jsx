@@ -105,7 +105,7 @@ const HOME_EXPLORE_GROUPS = [
     items: [
       { id: 'codex-reset', href: '/codex-reset', title: 'Codex 重置', titleEn: 'Codex reset', desc: '额度重置与发卡日历', descEn: 'Quota reset and credit calendar', icon: IconCalendarEvent },
       { id: 'skill-center', href: '/skill-center', title: '智能应用中心', titleEn: 'App center', desc: 'Skill、MCP、Prompt 与 WorkBuddy', descEn: 'Skills, MCP, prompts and WorkBuddy', icon: IconBraces },
-      { id: 'aran-distributor', href: '/tools/aran-distributor', title: '阿燃分发智能体', titleEn: 'Aran Distributor', desc: syncblogSite.desc, descEn: syncblogSite.descEn, icon: IconShare3 },
+      { id: 'aran-distributor', href: '/tools/aran-distributor', title: '阿燃分发 Skill', titleEn: 'Aran Distributor', desc: syncblogSite.desc, descEn: syncblogSite.descEn, icon: IconShare3 },
       { id: 'interactive', href: '/rich-pages', title: '互动专题', titleEn: 'Interactives', desc: '可筛选、可操作的内容', descEn: 'Filterable, interactive stories', icon: IconPointer },
       { id: 'works', href: '/works', title: '原创项目', titleEn: 'Original projects', desc: '产品、工具与实验作品', descEn: 'Products, tools and experiments', icon: IconBulb },
       { id: 'resources', href: '/resources', title: '资源', titleEn: 'Resources', desc: '档案、下载与收藏', descEn: 'Archives, downloads and bookmarks', icon: IconArchive },

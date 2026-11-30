@@ -2,7 +2,15 @@ import Link from 'next/link'
 
 import PageContainer from '../../components/PageContainer'
 import SharePageButton from '../../components/SharePageButton'
+import CopyIntroButton from '../../components/CopyIntroButton'
 import { HARNESS_VERSION, PUBLIC_SKILL_DOWNLOAD_PATH } from '../../../../lib/distribution/harness.js'
+import {
+  EGO_LITE_DOWNLOADS,
+  EGO_LITE_HOME,
+  INSTALL_GUIDE_PATH,
+  INSTALL_PROMPT,
+  SUPPORTED_AGENTS,
+} from '../../../../lib/distribution/installGuide.js'
 import { DISTRIBUTION_AGENT_PLATFORM_IDS } from '../../../../lib/distribution/playbooks.js'
 import { distributionPlatformShortLabel } from '../../../../lib/distribution/platforms.js'
 import JsonLd from '../../components/JsonLd'
@@ -11,14 +19,14 @@ export const dynamic = 'force-static'
 
 const PAGE_PATH = '/tools/aran-distributor'
 const PAGE_URL = `https://2aran.com${PAGE_PATH}`
-const TITLE = '阿燃分发智能体｜本机多平台发文'
-const DESCRIPTION =
-  '用 ego lite 浏览器与本机 AI（Cursor、Codex、Claude Code）把公开文章或自备 Markdown 发到你的掘金、CSDN、X、小红书、知乎、头条账号。'
+const TITLE = '阿燃分发 Skill｜让你的 Agent 把文章发到各平台'
+const AGENT_LINE = SUPPORTED_AGENTS.map((agent) => agent.name).join('、')
+const DESCRIPTION = `装进 ${AGENT_LINE} 的分发 Skill：Agent 操作 ego lite 浏览器，把公开文章或自备 Markdown 发到你的掘金、CSDN、X、小红书、知乎、头条账号。三步上手。`
 
 export const metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  keywords: ['阿燃分发智能体', '2aran-distributor', 'ego lite', '多平台分发', 'Skill', '2aran'],
+  keywords: ['阿燃分发 Skill', '2aran-distributor', 'ego lite', '多平台分发', 'Skill', 'Claude Code', 'Codex', 'Cursor', 'WorkBuddy', '豆包办公'],
   alternates: { canonical: PAGE_PATH },
   openGraph: {
     title: TITLE,
@@ -49,71 +57,113 @@ export default function AranDistributorPage() {
         <Link href="/tools" className="hover:underline">
           工具与下载
         </Link>{' '}
-        / 阿燃分发智能体
+        / 阿燃分发 Skill
       </nav>
 
       <header className="mt-6 rounded-3xl bg-slate-950 p-7 text-white sm:p-12">
         <p className="text-xs font-medium tracking-widest text-emerald-300">Skill + ego lite · harness {HARNESS_VERSION}</p>
-        <h1 className="mt-4 text-4xl font-semibold sm:text-5xl">阿燃分发智能体</h1>
+        <h1 className="mt-4 text-4xl font-semibold sm:text-5xl">阿燃分发 Skill</h1>
         <p className="mt-5 max-w-2xl text-base leading-8 text-slate-300">
-          可视化浏览器里由 AI 按平台手册填编辑器，你在自己的账号里登录、核对并点发布。支持把 2aran 公开文章链回原文发到你的号，也支持自备 Markdown 离线任务。
+          装进你常用的 Agent，由 Agent 操作 ego lite 浏览器，按平台手册把文章填进各家编辑器，发到你自己的账号。支持 2aran 公开文章（自动链回原文），也支持自备 Markdown。
         </p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <Link
-            href="/skill-center/2aran-distributor"
-            className="rounded-xl bg-emerald-300 px-5 py-3 text-sm font-semibold text-slate-950"
-          >
-            Skill 中心安装
-          </Link>
-          <a
-            href={PUBLIC_SKILL_DOWNLOAD_PATH}
-            className="rounded-xl border border-slate-600 px-5 py-3 text-sm"
-          >
-            下载 SKILL.md
+          <a href="#quick-start" className="rounded-xl bg-emerald-300 px-5 py-3 text-sm font-semibold text-slate-950">
+            三步上手
+          </a>
+          <a href={EGO_LITE_HOME} target="_blank" rel="noreferrer" className="rounded-xl border border-slate-600 px-5 py-3 text-sm">
+            下载 ego lite
           </a>
           <SharePageButton
-            title="阿燃分发智能体"
-            text="本机 ego lite + skill，把文章发到你的内容平台。"
+            title="阿燃分发 Skill"
+            text="装进 Agent 的分发 Skill，操作 ego lite 把文章发到你的内容平台。"
             url="https://2aran.com/tools/aran-distributor"
           />
-          <a href="#quick-start" className="rounded-xl border border-slate-600 px-5 py-3 text-sm">
-            快速开始
-          </a>
         </div>
       </header>
 
-      <section className="mt-8 grid gap-4 sm:grid-cols-3" aria-label="工作流程">
-        {[
-          ['01 · 安装', '下载 SKILL.md 到 Cursor / Codex / Claude Code 的 skills 目录；安装 ego-browser skill。'],
-          ['02 · 浏览器', '新建 ego Profile（默认 SyncBlog），在各平台手工登录一次。'],
-          ['03 · 任务', '文章页点「分发到我的号」或自备 Markdown；粘贴任务给智能体，逐平台发布。'],
-        ].map(([title, text]) => (
-          <div key={title} className={card}>
-            <h2 className="font-semibold">{title}</h2>
-            <p className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">{text}</p>
+      <section className={`mt-8 ${card}`} aria-label="运行依赖">
+        <h2 className="text-2xl font-semibold">需要两样东西</h2>
+        <dl className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60">
+            <dt className="font-medium">一个 Agent</dt>
+            <dd className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">
+              Skill 跑在 Agent 里。已支持：{AGENT_LINE}。
+            </dd>
           </div>
-        ))}
+          <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60">
+            <dt className="font-medium">ego lite 浏览器</dt>
+            <dd className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">
+              Agent 用它打开各平台编辑器，登录态保存在你本机。支持 macOS 与 Windows，免费下载。
+            </dd>
+          </div>
+        </dl>
       </section>
 
       <section id="quick-start" className={`mt-10 scroll-mt-24 ${card}`}>
-        <h2 className="text-2xl font-semibold">快速开始</h2>
-        <ol className="mt-5 list-decimal space-y-3 pl-5 text-sm leading-7">
-          <li>
-            打开{' '}
-            <Link href="/skill-center/2aran-distributor" className="font-medium underline">
-              Skill 中心 · 阿燃分发智能体
-            </Link>
-            ，下载 SKILL.md 到本机对应 skills 文件夹。
+        <h2 className="text-2xl font-semibold">三步上手</h2>
+        <ol className="mt-6 space-y-6">
+          <li className="flex gap-4">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-950 text-sm font-semibold text-emerald-300 dark:bg-emerald-300 dark:text-slate-950">1</span>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-semibold">下载并安装 ego lite，打开一次完成引导</h3>
+              <p className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">
+                官网{' '}
+                <a href={EGO_LITE_HOME} target="_blank" rel="noreferrer" className="font-medium underline">
+                  lite.ego.app
+                </a>
+                ，或直接下载：
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {EGO_LITE_DOWNLOADS.map((item) => (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:border-slate-500 dark:border-slate-700"
+                  >
+                    {item.label}
+                  </a>
+                ))}
+              </div>
+            </div>
           </li>
-          <li>运行 <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">ego-browser skill</code>，按指南创建 Profile。</li>
-          <li>
-            在掘金、CSDN 等创作后台登录你的账号；未登录时智能体会 handOff 给你扫码。
+          <li className="flex gap-4">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-950 text-sm font-semibold text-emerald-300 dark:bg-emerald-300 dark:text-slate-950">2</span>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-semibold">把这句话发给你的 Agent</h3>
+              <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-slate-950 p-4">
+                <code className="min-w-0 flex-1 break-all text-sm leading-7 text-emerald-200">{INSTALL_PROMPT}</code>
+                <CopyIntroButton text={INSTALL_PROMPT} direct label="复制" />
+              </div>
+              <p className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">
+                Agent 会读{' '}
+                <a href={INSTALL_GUIDE_PATH} className="underline">
+                  安装说明
+                </a>
+                ，自己把 Skill 放进对应目录并自检。装好后新开一个会话。
+              </p>
+            </div>
           </li>
-          <li>
-            打开任意 2aran 公开文章，点击「分发到我的号」复制任务，粘贴给已加载 skill 的智能体。
+          <li className="flex gap-4">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-950 text-sm font-semibold text-emerald-300 dark:bg-emerald-300 dark:text-slate-950">3</span>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-semibold">在文章页点「分发到我的号」，把任务粘贴给 Agent</h3>
+              <p className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">
+                每个平台第一次分发时，Agent 会把浏览器交给你登录；之后登录态留在 ego lite 里。原创、转载等权利声明由你本人确认。
+              </p>
+            </div>
           </li>
-          <li>发布前核对标题与图片；权利声明（原创/转载/翻译）由你本人确认勾选。</li>
         </ol>
+        <p className="mt-6 border-t border-slate-200 pt-4 text-sm leading-7 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          想手动装：
+          <Link href="/skill-center/2aran-distributor" className="font-medium underline">
+            Skill 中心
+          </Link>
+          查看说明，或{' '}
+          <a href={PUBLIC_SKILL_DOWNLOAD_PATH} className="underline">
+            下载 SKILL.md
+          </a>
+          ，放到 Agent skills 目录下的 <code>2aran-distributor/</code>。
+        </p>
       </section>
 
       <section className={`mt-10 ${card}`}>
@@ -123,7 +173,7 @@ export default function AranDistributorPage() {
         </p>
         <dl className="mt-5 divide-y divide-slate-200 text-sm dark:divide-slate-800">
           {[
-            ['专用 Profile', '默认名称 SyncBlog；任务里可改 profileId。'],
+            ['专用 Profile', 'Agent 默认使用名为 SyncBlog 的 Profile；任务里可改 profileId。'],
             ['未登录', 'handOff 给你本人，登录成功后再继续。'],
             ['正文来源', '默认打开站内原文 URL 读取页面正文，任务不带全文（防镜像）。'],
             ['站长自用', '文章页 ego 按钮走任务台与全文；仅站长可见。'],
@@ -147,7 +197,7 @@ export default function AranDistributorPage() {
       <section id="legacy-plugin" className={`mt-10 ${card}`}>
         <h2 className="text-2xl font-semibold">原 AI 分发大师（浏览器插件）</h2>
         <p className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">
-          2026 年起插件与 VIP 安装包已停用，不再维护各平台 DOM 适配。多平台差异更适合「ego 可视化浏览器 + 本机智能体」；旧版说明见{' '}
+          2026 年起插件与 VIP 安装包已停用，不再维护各平台 DOM 适配。多平台差异更适合「ego lite 浏览器 + 本机 Agent」；旧版说明见{' '}
           <Link href="/tools/syncblog-publisher/docs" className="underline">
             历史黄皮书
           </Link>

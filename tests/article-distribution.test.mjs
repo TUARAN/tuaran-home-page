@@ -8,15 +8,15 @@ import { DISTRIBUTION_PLATFORMS } from '../lib/distribution/platforms.js'
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
 
-test('分发智能体入口在 内容 → 分发与触达，页面不再依赖浏览器插件', async () => {
-  assert.deepEqual(resolveAdminTrail('/admin/article-distribution').map((item) => item.label), ['内容', '分发智能体'])
+test('分发任务台入口在 内容 → 分发与触达，页面不再依赖浏览器插件', async () => {
+  assert.deepEqual(resolveAdminTrail('/admin/article-distribution').map((item) => item.label), ['内容', '分发任务台'])
   const [page, routes] = await Promise.all([
     read('../app/(admin)/admin/article-distribution/ArticleDistributionClient.jsx'),
     read('../lib/admin/adminRoutes.js'),
   ])
-  assert.match(routes, /href: '\/admin\/article-distribution', label: '分发智能体'/)
+  assert.match(routes, /href: '\/admin\/article-distribution', label: '分发任务台'/)
   assert.doesNotMatch(page, /\$cose|EXTENSION_VERSION|article-distributor-extension/)
-  assert.match(page, /title="分发智能体"/)
+  assert.match(page, /title="分发任务台"/)
   assert.match(page, /npm run distributor:skill:install/)
   assert.match(page, /action: 'create'/)
   assert.match(page, /buildDistributionClaimPrompt/)
@@ -105,7 +105,7 @@ test('文章转 Markdown 输出 GFM 表格并保留代码语言', async () => {
   assert.doesNotMatch(source, /' ｜ '/)
 })
 
-test('社区动作不再列站内文章分发插件，浏览器插件统一归档并引导分发智能体', async () => {
+test('社区动作不再列站内文章分发插件，浏览器插件统一归档并引导分发任务台', async () => {
   const communityActions = await read('../app/(admin)/admin/community-actions/CommunityActionsClient.jsx')
   assert.doesNotMatch(communityActions, /站内文章分发插件/)
   assert.doesNotMatch(communityActions, /id: 'article-distribution'/)

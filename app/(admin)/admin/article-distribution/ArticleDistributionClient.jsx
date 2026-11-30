@@ -365,6 +365,44 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     >
       <DistributionJobsPanel key={jobsVersion} className="mb-5" />
 
+      <Section
+        className="mb-5"
+        title="版本迭代"
+        description="harness 每次升版本改了什么。版本号变化后，本机重新执行安装命令更新 skill。"
+      >
+        <ol className="m-0 space-y-2 p-0">
+          {HARNESS_CHANGELOG.map((entry, index) => (
+            <li key={entry.version} className="list-none">
+              <details open={index === 0} className="group rounded-lg border border-[#e1e2d9] p-3 text-[12px] leading-5 dark:border-[#263142]">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2">
+                  <StatusPill tone={index === 0 ? 'success' : 'neutral'} size="sm" icon={false}>v{entry.version}</StatusPill>
+                  <span className="min-w-0 flex-1 text-[13px] font-semibold text-[#15140f] dark:text-gray-100">{entry.title}</span>
+                  <span className="text-[11px] text-[#7b7d72] dark:text-gray-500">{entry.date}</span>
+                </summary>
+                <ul className="mb-0 mt-2 list-disc space-y-1 pl-5 text-[#53554d] dark:text-gray-300">
+                  {entry.changes.map((change) => <li key={change} className="break-words">{change}</li>)}
+                </ul>
+                {entry.refs?.length ? (
+                  <p className="mb-0 mt-2 flex flex-wrap gap-x-2 text-[11px] text-[#7b7d72] dark:text-gray-500">
+                    {entry.refs.map((ref) => (
+                      <a
+                        key={ref}
+                        href={`https://github.com/TUARAN/tuaran-home-page/issues/${ref.slice(1)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="hover:underline"
+                      >
+                        {ref}
+                      </a>
+                    ))}
+                  </p>
+                ) : null}
+              </details>
+            </li>
+          ))}
+        </ol>
+      </Section>
+
       <div className="grid min-w-0 max-w-full gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div className="space-y-5">
           <Section title="0. 内容形态" description="长文对应各站「文章/专栏」；观点帖对应沸点、推文、想法、微博、微头条等，不叫短文章。">
@@ -528,40 +566,6 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
                 </li>
               ))}
             </ul>
-          </Section>
-
-          <Section title="版本迭代" description="harness 每次升版本改了什么。版本号变化后，本机重新执行安装命令更新 skill。">
-            <ol className="m-0 space-y-2 p-0">
-              {HARNESS_CHANGELOG.map((entry, index) => (
-                <li key={entry.version} className="list-none">
-                  <details open={index === 0} className="group rounded-lg border border-[#e1e2d9] p-3 text-[12px] leading-5 dark:border-[#263142]">
-                    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2">
-                      <StatusPill tone={index === 0 ? 'success' : 'neutral'} size="sm" icon={false}>v{entry.version}</StatusPill>
-                      <span className="min-w-0 flex-1 text-[13px] font-semibold text-[#15140f] dark:text-gray-100">{entry.title}</span>
-                      <span className="text-[11px] text-[#7b7d72] dark:text-gray-500">{entry.date}</span>
-                    </summary>
-                    <ul className="mb-0 mt-2 list-disc space-y-1 pl-5 text-[#53554d] dark:text-gray-300">
-                      {entry.changes.map((change) => <li key={change} className="break-words">{change}</li>)}
-                    </ul>
-                    {entry.refs?.length ? (
-                      <p className="mb-0 mt-2 flex flex-wrap gap-x-2 text-[11px] text-[#7b7d72] dark:text-gray-500">
-                        {entry.refs.map((ref) => (
-                          <a
-                            key={ref}
-                            href={`https://github.com/TUARAN/tuaran-home-page/issues/${ref.slice(1)}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="hover:underline"
-                          >
-                            {ref}
-                          </a>
-                        ))}
-                      </p>
-                    ) : null}
-                  </details>
-                </li>
-              ))}
-            </ol>
           </Section>
 
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">

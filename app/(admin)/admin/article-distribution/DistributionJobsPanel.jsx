@@ -375,8 +375,7 @@ export default function DistributionJobsPanel() {
     {
       key: 'title',
       header: '内容',
-      thClassName: 'max-w-0',
-      tdClassName: 'max-w-0',
+      tdClassName: 'min-w-[10rem] overflow-hidden',
       render: (job) => {
         const count = deviationCount(job)
         return (

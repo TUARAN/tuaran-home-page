@@ -4,7 +4,7 @@ description: >
   阿燃分发智能体（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
   Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/观点帖同步到自己的内容平台账号。
 metadata:
-  version: "1.7.1"
+  version: "1.7.2"
 ---
 
 # 2aran-distributor
@@ -13,7 +13,7 @@ metadata:
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.7.1`；两者不一致时先停下，从站内重新下载 SKILL.md 或请站长更新 skill。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.7.2`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（站长运行 `npm run distributor:skill:install`；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
 - 任务列出的平台在下方没有手册时，先问任务创建者：跳过，还是边探索边发布。探索发布时同样遵守全部安全规则，并在回报里给出这个平台的手册草稿（入口、登录判断、步骤、核对、成功标志）。
 - 按任务里的平台顺序逐个处理：一个平台发布并核对完，再开始下一个。
 
@@ -387,7 +387,7 @@ if (el) {
 
 - 任务给出「任务地址」和「token」时用任务台模式；任务直接带 Markdown 原文时是离线任务，跳过本节，处理完在对话里回报。
 - 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。长文 JSON：title、url、summary、tags、platformIds、`contentShape: article`、markdown、`authorIntroHtml`、`richArticleBodyPaste`（含 X/知乎/头条/微博时）、`xhsTiptapPaste`（含 xiaohongshu 时）、harnessVersion、results。观点帖 JSON：`contentShape: short`、body、variants、media、platformModes、appendSourceLink，无 markdown/authorIntroHtml。长文：Markdown 平台用 markdown；富文本先 authorIntroHtml 再 `richArticleBodyPaste.html`；小红书长文只用 `xhsTiptapPaste`。观点帖：按各平台 short 手册用 `variants` 填对应产品编辑器（沸点/推文/想法等）。
-- harnessVersion 与本 skill 版本不一致时先停下，请站长更新 skill。
+- 领取 JSON 的 harnessVersion 与本 skill 版本不一致时，先按 skill「开工前」主动更新 skill，确认已加载后再继续；无法自行更新时再停下说明。
 - 每条回报必填 `agent`（智能体客户端名，如 `Codex`、`Claude Code`、`Claude Desktop`、`Cursor`）和 `model`（当前会话实际使用的模型 ID，如 `gpt-5.5`、`claude-opus-5-5`；系统提示里写明的模型 ID 优先）。照实填写，无法确认时填 `unknown`，不得编造；同一任务中途换了模型，就按各平台实际执行时的模型填。缺这两个字段接口返回 400 `AGENT_REQUIRED` / `MODEL_REQUIRED`。
 - results 里已有 `published` / `reviewing` 的平台直接跳过，不重复发布；只有 `draft` / `failed` 的平台从已有草稿接着发，发成后重新回报。
 - 目标是每个平台都发成（`published` 或 `reviewing`），全程不等站长审批：遇到弹窗、敏感词误判、按钮不出现、图片上传失败，先按手册排查，换手册里的备用做法，在同一会话里重试；`draft` 不算成功。

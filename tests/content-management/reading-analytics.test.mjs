@@ -26,6 +26,10 @@ const readerDetailRouteSource = await readFile(
   new URL('../../app/api/admin/content-weekly/reader/route.js', import.meta.url),
   'utf8',
 )
+const activeReadersListSource = await readFile(
+  new URL('../../app/(admin)/components/ActiveReadersList.jsx', import.meta.url),
+  'utf8',
+)
 const siteTrafficStatsRouteSource = await readFile(
   new URL('../../app/api/site-traffic-stats/route.js', import.meta.url),
   'utf8',
@@ -112,10 +116,12 @@ test('active readers expand into a per-reader detail behind the owner guard', ()
   assert.match(readerDetailRouteSource, /first_seen/)
   assert.match(readerDetailRouteSource, /readingVisitorName/)
   assert.match(readerDetailRouteSource, /getUnlockCountsForUsers/)
+  assert.match(readerDetailRouteSource, /listUnlocksForUser/)
   assert.match(readerDetailRouteSource, /unlockAdminHref/)
-  assert.match(analyticsDashboardSource, /content-weekly\/reader/)
-  assert.match(analyticsDashboardSource, /toggleReader/)
-  assert.match(analyticsDashboardSource, /查看解锁记录/)
+  assert.match(analyticsDashboardSource, /ActiveReadersList/)
+  assert.match(activeReadersListSource, /content-weekly\/reader/)
+  assert.match(activeReadersListSource, /解锁内容/)
+  assert.match(activeReadersListSource, /浏览内容/)
 })
 
 test('engagement feedback excludes in-site bot comments from both the list and totals', () => {

@@ -1,6 +1,7 @@
 import { getOwnerOrReject } from '../../../../lib/admin/adminAuth'
 import { getD1 } from '../../../../lib/db/d1'
 import {
+  ActiveJobExistsError,
   cancelDistributionJob,
   createDistributionJob,
   distributionJobErrorResponse,
@@ -50,12 +51,19 @@ export async function POST(req) {
     const db = getD1()
     if (action === 'create') {
       const createdBy = auth.user?.login || auth.user?.name || ''
-      return Response.json(await createDistributionJob(db, body, { createdBy }), { status: 201, headers: NO_STORE })
+      const duplicatePolicy = ['check', 'reuse', 'create_new'].includes(body?.duplicatePolicy) ? body.duplicatePolicy : 'check'
+      return Response.json(
+        await createDistributionJob(db, body, { createdBy, duplicatePolicy }),
+        { status: 201, headers: NO_STORE },
+      )
     }
     if (action === 'cancel') return Response.json(await cancelDistributionJob(db, id), { headers: NO_STORE })
     if (action === 'reissue') return Response.json(await reissueDistributionJobToken(db, id), { headers: NO_STORE })
     throw new RangeError('INVALID_ACTION')
   } catch (error) {
+    if (error instanceof ActiveJobExistsError) {
+      return Response.json({ error: 'ACTIVE_JOB_EXISTS', job: error.job }, { status: 409, headers: NO_STORE })
+    }
     return distributionJobErrorResponse(error, 'Update distribution job')
   }
 }

@@ -8,6 +8,7 @@
 - Resend 的 `mail.2aran.com` 已验证，Supabase 自定义 SMTP 使用 `2aran <noreply@mail.2aran.com>`、`smtp.resend.com:465`、用户名 `resend`。SMTP 密钥只保存在 Supabase，不写入仓库。
 - Supabase 项目 Site URL 为 `https://2aran.com`，Redirect URLs 包含 `https://2aran.com/login?emailConfirmed=1`。
 - 网站 `SUPABASE_URL` 与 publishable key 位于 `wrangler.toml`；`SUPABASE_EMAIL_AUTH_ENABLED=true`。服务不可用时邮箱接口返回 503，不回退到旧 D1 密码验证。
+- Supabase 侧若启用 CAPTCHA（与签到页共用 Cloudflare Turnstile），`/register` 与邮箱密码登录须在提交时带上 `captchaToken`，Edge 校验后写入 `gotrue_meta_security.captcha_token` 再调 Auth。
 - 旧 D1 邮箱账号表在切换前检查为 0 条。旧验证码发送和激活 API 返回 410；历史数据表及代码暂保留供追溯，不接受新注册。
 
 ## 身份关联

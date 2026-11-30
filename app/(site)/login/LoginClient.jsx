@@ -12,9 +12,12 @@ import {
   IconKey,
 } from '@tabler/icons-react'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { normalizeReturnTo } from '../../../lib/site/returnTo'
+import TurnstileChallenge from '../components/TurnstileChallenge'
+
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''
 
 const ERROR_MESSAGES = {
   INVALID_CREDENTIAL: '凭证无效、已过期或已停用。',
@@ -25,6 +28,11 @@ const ERROR_MESSAGES = {
   SUPABASE_AUTH_UNAVAILABLE: '邮箱登录服务暂时不可用，请稍后再试。',
   RATE_LIMITED: '请求过于频繁，请稍后再试。',
   EMAIL_CONFIRMATION_FAILED: '邮箱确认链接无效或已过期，请重新发送确认邮件。',
+  CAPTCHA_FAILED: '人机验证未通过，请刷新后重试。',
+  TURNSTILE_REQUIRED: '请先完成人机验证。',
+  TURNSTILE_FAILED: '人机验证未通过，请刷新后重试。',
+  TURNSTILE_UPSTREAM: '人机验证服务暂时不可用，请稍后再试。',
+  TURNSTILE_MISCONFIGURED: '人机验证未正确配置，请稍后再试。',
 }
 const LAST_LOGIN_METHOD_COOKIE = 'tuaran_last_login_method'
 const WECHAT_LOGIN_ENABLED = process.env.NEXT_PUBLIC_WECHAT_LOGIN_ENABLED === 'true'
@@ -99,6 +107,13 @@ export default function LoginClient() {
   const [showPassword, setShowPassword] = useState(false)
   const [showCredential, setShowCredential] = useState(false)
   const [emailConfirmed, setEmailConfirmed] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState('')
+  const turnstileRequired = Boolean(TURNSTILE_SITE_KEY)
+  const canSubmitEmailLogin = !turnstileRequired || Boolean(captchaToken)
+
+  const onCaptchaToken = useCallback((token) => {
+    setCaptchaToken(token || '')
+  }, [])
 
   useEffect(() => {
     setOauthReturnTo(getReturnTo())
@@ -113,6 +128,10 @@ export default function LoginClient() {
 
   async function login(event) {
     event.preventDefault()
+    if (!canSubmitEmailLogin) {
+      setError(ERROR_MESSAGES.TURNSTILE_REQUIRED)
+      return
+    }
     setSubmitting(true)
     setError('')
     setCredentialError('')
@@ -120,7 +139,7 @@ export default function LoginClient() {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, captchaToken }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data?.error || 'LOGIN_FAILED')
@@ -250,6 +269,18 @@ export default function LoginClient() {
             </span>
           </label>
 
+          {turnstileRequired ? (
+            <TurnstileChallenge
+              siteKey={TURNSTILE_SITE_KEY}
+              action="login"
+              onToken={onCaptchaToken}
+              onError={() => {
+                setCaptchaToken('')
+                setError(ERROR_MESSAGES.TURNSTILE_FAILED)
+              }}
+            />
+          ) : null}
+
           {error ? (
             <p className="rounded-md bg-[#f7e8e4] px-3.5 py-2.5 text-sm text-[#963f35] dark:bg-[#442620] dark:text-[#e9a99e]" role="alert">
               {error}
@@ -258,7 +289,7 @@ export default function LoginClient() {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !canSubmitEmailLogin}
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-[#181817] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#33322f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5795f] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#f1eee7] dark:text-[#151513] dark:hover:bg-white dark:focus-visible:ring-offset-[#10161b]"
           >
             <IconArrowRight size={20} stroke={1.9} aria-hidden="true" />

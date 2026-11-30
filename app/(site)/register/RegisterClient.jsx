@@ -1,15 +1,26 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+
+import TurnstileChallenge from '../components/TurnstileChallenge'
+
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''
 
 const ERROR_MESSAGES = {
   INVALID_EMAIL: '请输入有效的邮箱地址。',
   INVALID_PASSWORD: '密码长度需要在 8 到 128 位之间。',
   INVALID_NAME: '请输入不超过 50 个字符的昵称。',
   REGISTER_FAILED: '注册失败，请稍后再试。',
+  REGISTER_DISABLED: '当前暂不开放新用户注册。',
+  EMAIL_ALREADY_REGISTERED: '该邮箱已注册，请直接登录或在邮箱中完成确认。',
+  CAPTCHA_FAILED: '人机验证未通过，请刷新后重试。',
   RATE_LIMITED: '请求过于频繁，请稍后再试。',
   SUPABASE_AUTH_UNAVAILABLE: '邮箱服务暂时不可用，请稍后再试。',
+  TURNSTILE_REQUIRED: '请先完成人机验证。',
+  TURNSTILE_FAILED: '人机验证未通过，请刷新后重试。',
+  TURNSTILE_UPSTREAM: '人机验证服务暂时不可用，请稍后再试。',
+  TURNSTILE_MISCONFIGURED: '人机验证未正确配置，请稍后再试。',
 }
 
 function messageFor(error) {
@@ -20,12 +31,23 @@ export default function RegisterClient() {
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
+  const [captchaToken, setCaptchaToken] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const turnstileRequired = Boolean(TURNSTILE_SITE_KEY)
+  const canSubmit = !turnstileRequired || Boolean(captchaToken)
+
+  const onCaptchaToken = useCallback((token) => {
+    setCaptchaToken(token || '')
+  }, [])
 
   async function register(event) {
     event.preventDefault()
+    if (!canSubmit) {
+      setError(ERROR_MESSAGES.TURNSTILE_REQUIRED)
+      return
+    }
     setSubmitting(true)
     setError('')
     setNotice('')
@@ -33,13 +55,14 @@ export default function RegisterClient() {
       const response = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, name, password }),
+        body: JSON.stringify({ email, name, password, captchaToken }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data?.error || 'REGISTER_FAILED')
 
       setNotice('确认邮件已发送，请打开邮件确认邮箱后返回登录。')
       setPassword('')
+      setCaptchaToken('')
     } catch (err) {
       setError(messageFor(err.message))
     } finally {
@@ -103,12 +126,24 @@ export default function RegisterClient() {
             />
           </label>
 
+          {turnstileRequired ? (
+            <TurnstileChallenge
+              siteKey={TURNSTILE_SITE_KEY}
+              action="register"
+              onToken={onCaptchaToken}
+              onError={() => {
+                setCaptchaToken('')
+                setError(ERROR_MESSAGES.TURNSTILE_FAILED)
+              }}
+            />
+          ) : null}
+
           {notice ? <p className="text-sm text-[#50664e] dark:text-[#93b391]">{notice}</p> : null}
           {error ? <p className="text-sm text-[#a34f47] dark:text-[#b5a09b]">{error}</p> : null}
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !canSubmit}
             className="w-full rounded-xl bg-[#8b5a1f] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#734817] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#d7a85c] dark:text-[#1d160d] dark:hover:bg-[#9aa170]"
           >
             {submitting ? '注册中…' : '注册并发送确认邮件'}

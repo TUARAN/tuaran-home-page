@@ -24,6 +24,29 @@ test('Supabase email registration requests confirmation on the 2aran login URL',
   assert.deepEqual(result, { ok: true, pendingConfirmation: true })
 })
 
+test('Supabase email registration forwards captcha tokens for bot protection', async () => {
+  await signUpSupabaseEmail(env, {
+    email: 'reader@example.com',
+    password: 'a-valid-password',
+    name: '读者',
+    captchaToken: 'turnstile-token',
+  }, async (_url, options) => {
+    assert.deepEqual(JSON.parse(options.body).gotrue_meta_security, { captcha_token: 'turnstile-token' })
+    return { ok: true, json: async () => ({ id: 'new-user', email: 'reader@example.com' }) }
+  })
+})
+
+test('Supabase email registration surfaces captcha failures from Auth', async () => {
+  const result = await signUpSupabaseEmail(env, {
+    email: 'reader@example.com', password: 'a-valid-password', name: '读者',
+  }, async () => ({
+    ok: false,
+    status: 400,
+    json: async () => ({ code: 'captcha_failed', message: 'no captcha_token' }),
+  }))
+  assert.deepEqual(result, { ok: false, error: 'CAPTCHA_FAILED', status: 403 })
+})
+
 test('Supabase email sign-in requires a confirmed address before creating a site identity', async () => {
   const fetcher = async () => ({
     ok: true,

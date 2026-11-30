@@ -9064,6 +9064,7 @@
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
+    overflow: visible;
   }
 
   .article-detail-meta-bar__meta {
@@ -9083,12 +9084,22 @@
     align-items: center;
     min-width: 0;
     width: 100%;
+    overflow: visible;
+  }
+
+  .article-inline-toolbar__track {
+    display: inline-flex;
+    min-width: 0;
+    width: 100%;
+    align-items: center;
+    gap: 0.5rem;
+    overflow: visible;
   }
 
   .article-inline-toolbar__visible {
     display: inline-flex;
     min-width: 0;
-    width: 100%;
+    flex: 1 1 auto;
     align-items: center;
     gap: 0.5rem;
     overflow: hidden;
@@ -9284,8 +9295,12 @@
     align-items: center;
   }
 
-  .article-reader-actions.article-inline-toolbar,
+  .article-reader-actions.article-inline-toolbar .article-inline-toolbar__track {
+    justify-content: flex-end;
+  }
+
   .article-reader-actions.article-inline-toolbar .article-inline-toolbar__visible {
+    flex: 0 1 auto;
     justify-content: flex-end;
   }
 
@@ -9440,6 +9455,7 @@
 
   .article-actions-dropdown {
     position: relative;
+    z-index: 70;
     display: inline-flex;
     flex-shrink: 0;
   }

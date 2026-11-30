@@ -75,12 +75,20 @@ function FeaturedLink({ item, isPinned, desktopOnly = false, position = 0, surfa
     : <Link href={item.href} className={className} {...analyticsProps}>{content}</Link>
 }
 
-export default function HomeFeaturedReadingClient({ catalog: initialCatalog = [] }) {
+export default function HomeFeaturedReadingClient({
+  catalog: initialCatalog = [],
+  initialSettings,
+  initialRuntimeCatalogReady = false,
+  recommendationPrimed = false,
+}) {
   const [catalog, setCatalog] = useState(initialCatalog)
   const firstBatchLockedRef = useRef(true)
   const firstBatchItemsRef = useRef(null)
-  const [settings, setSettings] = useState(DEFAULT_HOME_RECOMMENDATION_CLIENT_SETTINGS)
-  const [runtimeCatalogReady, setRuntimeCatalogReady] = useState(false)
+  const recommendationPrimedRef = useRef(recommendationPrimed)
+  const [settings, setSettings] = useState(() => mergeHomeRecommendationSettings(
+    initialSettings || DEFAULT_HOME_RECOMMENDATION_CLIENT_SETTINGS,
+  ))
+  const [runtimeCatalogReady, setRuntimeCatalogReady] = useState(initialRuntimeCatalogReady)
   const [automaticBatchNumber, setAutomaticBatchNumber] = useState(0)
   const [batchOffset, setBatchOffset] = useState(0)
   const [changing, setChanging] = useState(false)
@@ -115,14 +123,19 @@ export default function HomeFeaturedReadingClient({ catalog: initialCatalog = []
   if (!firstBatchItemsRef.current && computedItems.length) {
     firstBatchItemsRef.current = computedItems
   }
-  if (firstBatchLockedRef.current && firstBatchItemsRef.current) {
+  if (firstBatchLockedRef.current && firstBatchItemsRef.current && !recommendationPrimedRef.current) {
     firstBatchItemsRef.current = reconcilePaintedHomeRecommendationPins(
       firstBatchItemsRef.current,
       catalog,
       settings,
     )
   }
-  if (firstBatchLockedRef.current && firstBatchItemsRef.current && runtimeCatalogReady) {
+  if (
+    firstBatchLockedRef.current
+    && firstBatchItemsRef.current
+    && runtimeCatalogReady
+    && !recommendationPrimedRef.current
+  ) {
     firstBatchItemsRef.current = reconcilePaintedHomeRecommendationLatest(
       firstBatchItemsRef.current,
       catalog,
@@ -158,7 +171,11 @@ export default function HomeFeaturedReadingClient({ catalog: initialCatalog = []
         }
         if (data.settings) {
           const next = mergeHomeRecommendationSettings(data.settings)
-          setSettings((current) => (sameHomeRecommendationSettings(current, next) ? current : next))
+          setSettings((current) => {
+            if (sameHomeRecommendationSettings(current, next)) return current
+            recommendationPrimedRef.current = false
+            return next
+          })
         }
       })
       .catch(() => { /* Keep the prerendered catalog when refresh fails. */ })

@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { IconSparkles } from '@tabler/icons-react'
 
-import HomeFeaturedReadingClient from './HomeFeaturedReadingClient'
 import HomeSectionCouplet from './HomeSectionCouplet'
 import { HomeSectionIconGlyph, HomeSectionIconLink } from './HomeSectionIconAction'
 import { T } from './LocaleProvider'
@@ -64,10 +63,10 @@ export function HomeInspirations({ items, instance = 'desktop' }) {
   )
 }
 
-export default function HomePrimaryColumnsClient({ catalog }) {
+export default function HomePrimaryColumnsClient({ featuredReading }) {
   return (
     <div className="min-w-0 self-start">
-      <HomeFeaturedReadingClient catalog={catalog} />
+      {featuredReading}
     </div>
   )
 }

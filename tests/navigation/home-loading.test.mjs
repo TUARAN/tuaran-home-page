@@ -20,6 +20,15 @@ const dependencies = {
   '../../../lib/home/homeAuthority': { HOME_OBSERVATION_ENTRY_LINKS: [] },
   './H5PullToRefresh': ({ children }) => children,
   './HomeSectionCouplet': () => null,
+  './HomeSectionIconAction': {
+    HomeSectionIconButton: ({ children }) => React.createElement('button', null, children),
+    HomeSectionIconGlyph: () => null,
+    HomeSectionIconLink: ({ children, href, title, 'aria-label': ariaLabel }) => React.createElement(
+      'a',
+      { href, title, 'aria-label': ariaLabel },
+      children || title,
+    ),
+  },
   './LocaleProvider': { T: ({ zh }) => zh },
 }
 
@@ -50,9 +59,9 @@ const props = {
   inspirations: [{ id: 'first-spark', date: '2026-09-10', title: '首屏灵感', summary: '无需等待推荐接口', category: 'ai' }],
 }
 
-function renderHomeColumns({ catalog: entries = catalog, inspirations: sparks = props.inspirations } = {}) {
+function renderHomeColumns({ reading = null, inspirations: sparks = props.inspirations } = {}) {
   return renderToStaticMarkup(React.createElement(React.Fragment, null,
-    React.createElement(Columns, { catalog: entries }),
+    React.createElement(Columns, { featuredReading: reading || React.createElement(Reading, { catalog }) }),
     React.createElement(HomeInspirations, { items: sparks }),
   ))
 }
@@ -66,7 +75,7 @@ test('server HTML contains readable recommendations and inspirations before any 
 })
 
 test('inspirations remain readable even when the recommendation catalog is empty', () => {
-  const html = renderHomeColumns({ ...props, catalog: [] })
+  const html = renderHomeColumns({ reading: React.createElement(Reading, { catalog: [] }) })
   assert.match(html, /首屏灵感/)
   assert.doesNotMatch(html, /skeleton|invisible|aria-busy="true"/)
 })
@@ -90,7 +99,7 @@ test('homepage inspiration preview keeps two mobile items and shows more on desk
 test('home inspiration card has a direct feed link without tabs or a subtitle', () => {
   const html = renderToStaticMarkup(React.createElement(HomeInspirations, { items: props.inspirations }))
   assert.match(html, /href="\/feed"/)
-  assert.match(html, /查看全部/)
+  assert.match(html, /查看全部灵感/)
   assert.doesNotMatch(html, /tablist|tabpanel|随手记下的发现|首页灵感范围/)
 })
 
@@ -121,6 +130,29 @@ test('home article list does not paint a built-in pin before admin settings load
   assert.doesNotMatch(html, /置顶|home-badge-pinned/)
 })
 
+test('home article list paints pinned items when recommendations are primed on the server', () => {
+  const pinnedId = 'research:topics:workbuddy-tutorial-resources'
+  const workbuddy = {
+    id: pinnedId,
+    section: 'research',
+    sectionLabel: '实践',
+    tagLabel: 'WorkBuddy',
+    title: '腾讯 WorkBuddy 免费学习资源',
+    summary: '10 份 PDF、50 节视频',
+    href: '/articles/research/topics/workbuddy-tutorial-resources',
+    date: '2026-08-28',
+    sortKey: '2026-08-28T11:18:00',
+  }
+  const html = renderToStaticMarkup(React.createElement(Reading, {
+    catalog: [workbuddy, ...catalog],
+    initialSettings: { pinnedIds: [pinnedId] },
+    initialRuntimeCatalogReady: true,
+    recommendationPrimed: true,
+  }))
+  assert.match(html, /home-badge-pinned/)
+  assert.match(html, /腾讯 WorkBuddy 免费学习资源/)
+})
+
 test('home article list keeps the latest tab and does not render a latest badge', () => {
   const html = renderToStaticMarkup(React.createElement(Reading, { catalog }))
   assert.match(html, /首屏文章/)
@@ -143,6 +175,7 @@ test('home featured reading keeps the first painted batch after the recommendati
   assert.match(clientSource, /selectHomeRecommendationItems/)
   assert.match(clientSource, /firstBatchLockedRef/)
   assert.match(clientSource, /runtimeCatalogReady/)
+  assert.match(clientSource, /recommendationPrimed/)
   assert.doesNotMatch(clientSource, /home-badge-latest/)
   assert.match(clientSource, /getHomeRecommendationRotateDelayMs/)
   assert.doesNotMatch(clientSource, /syncAutomaticBatch/)

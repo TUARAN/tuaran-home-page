@@ -695,6 +695,7 @@ create policy "comments_delete_own"
 - [Supabase 官方文档](https://supabase.com/docs)
 - [Supabase Row Level Security](https://supabase.com/docs/guides/auth/row-level-security)
 - [Supabase Realtime](https://supabase.com/docs/guides/realtime)
+- 站内调研：[Supabase 能力全景 × Cloudflare 协作架构](/articles/research/topics/supabase-cloudflare-collaboration)（续篇：从选型推进到分层协作）
 - 站内调研：[Resend 邮箱验证码 × Cloudflare D1 实战](/articles/research/topics/resend-email-otp-cloudflare-d1)
 - 站内调研：[Cloudflare 边缘 Agent 开发实战](/articles/research/topics/cloudflare-edge-agents-practice)
 - 站内调研：[2aran.com 站长鉴权体系实践](/articles/research/topics/2aran-owner-auth-practice)

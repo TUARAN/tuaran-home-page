@@ -37,7 +37,7 @@ test('分发智能体入口在 内容 → 分发与触达，页面不再依赖�
   assert.match(panel, /站长备注/)
   assert.match(panel, /set_admin_note/)
   assert.match(page, /min-w-0 max-w-full/)
-  assert.match(page, /<DistributionJobsPanel key=\{jobsVersion\} className="mt-5" \/>/)
+  assert.match(page, /<DistributionJobsPanel key=\{jobsVersion\} className="mb-5" \/>/)
 })
 
 test('任务台在窄屏收敛表格与工具条宽度', async () => {

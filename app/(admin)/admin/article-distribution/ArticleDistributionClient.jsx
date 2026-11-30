@@ -363,6 +363,8 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
         </AdminButton>
       )}
     >
+      <DistributionJobsPanel key={jobsVersion} className="mb-5" />
+
       <div className="grid min-w-0 max-w-full gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div className="space-y-5">
           <Section title="0. 内容形态" description="长文对应各站「文章/专栏」；观点帖对应沸点、推文、想法、微博、微头条等，不叫短文章。">
@@ -567,8 +569,6 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
           </div>
         </div>
       </div>
-
-      <DistributionJobsPanel key={jobsVersion} className="mt-5" />
       {duplicatePrompt ? (
         <DuplicateJobDialog
           job={duplicatePrompt.job}

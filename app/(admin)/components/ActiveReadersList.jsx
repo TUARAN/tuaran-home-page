@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 
-import { readerUnlockAdminHref } from '../../../lib/admin/readerAccountAdmin.mjs'
+import { displayNameForUserId } from '../../../lib/auth/userDisplayName.js'
+import {
+  readerAccountSearchHref,
+  readerAccountUserId,
+  readerUnlockAdminHref,
+} from '../../../lib/admin/readerAccountAdmin.mjs'
 import { normalizeReturnTo } from '../../../lib/site/returnTo.js'
 
 const AUDIENCE_LABELS = { user: '登录用户', guest: '稳定游客', anonymous: '匿名访客' }
@@ -38,6 +43,43 @@ function withReturnTo(href, returnTo) {
   if (!base || !dest) return base
   const join = base.includes('?') ? '&' : '?'
   return `${base}${join}returnTo=${encodeURIComponent(dest)}`
+}
+
+function readerIdentityLinkCls(variant) {
+  return variant === 'dashboard'
+    ? 'font-mono text-[#59736a] hover:text-[#15140f] hover:underline dark:text-emerald-400 dark:hover:text-emerald-300'
+    : 'font-mono text-[#59736a] hover:text-[#171611] hover:underline dark:text-emerald-400 dark:hover:text-emerald-300'
+}
+
+function ReaderIdentityLabel({ visitor, variant, returnTo }) {
+  const accountUserId = readerAccountUserId({ key: visitor.key, type: visitor.type })
+  const searchHref = readerAccountSearchHref(visitor, returnTo)
+  const display = accountUserId ? displayNameForUserId(accountUserId) : null
+  const titleCls =
+    variant === 'dashboard'
+      ? 'block truncate text-[12px] font-medium text-[#3f4039] dark:text-gray-200'
+      : 'block truncate text-xs font-medium text-[#171611] dark:text-gray-100'
+
+  if (!display || !searchHref) {
+    return <span className={titleCls}>{visitor.name}</span>
+  }
+
+  const primaryLabel =
+    visitor.type === 'user' && visitor.name ? visitor.name : `${display.emoji} ${display.name}`
+
+  return (
+    <span className={`${titleCls} flex min-w-0 items-center gap-1.5`}>
+      <span className="min-w-0 truncate">{primaryLabel}</span>
+      <Link
+        href={searchHref}
+        onClick={(event) => event.stopPropagation()}
+        className={`shrink-0 text-[11px] ${readerIdentityLinkCls(variant)}`}
+        title="在账号与身份里搜索"
+      >
+        {display.short}
+      </Link>
+    </span>
+  )
 }
 
 function filterUnlocksForWindow(unlocks, detail, days) {
@@ -260,29 +302,29 @@ export function ActiveReadersList({
           visitor.todayUnlockCount != null && days === 1 ? ` · 解锁 ${visitor.todayUnlockCount} 篇` : ''
         } · ${formatDateTime(visitor.lastSeen, variant === 'weekly')}`
 
+        const rowCls =
+          variant === 'dashboard'
+            ? 'flex w-full cursor-pointer items-center gap-3 py-2.5 text-left transition-colors hover:bg-[#f7f7f2] dark:hover:bg-[#151d28]'
+            : 'flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg py-2.5 text-left transition-colors hover:bg-[#f4f4ee] dark:hover:bg-[#182230]'
+
         return (
           <li key={visitor.key || `${visitor.name}-${index}`} className={itemPad}>
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               onClick={() => toggleReader(visitor)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  toggleReader(visitor)
+                }
+              }}
               aria-expanded={expanded}
-              className={
-                variant === 'dashboard'
-                  ? 'flex w-full items-center gap-3 py-2.5 text-left transition-colors hover:bg-[#f7f7f2] dark:hover:bg-[#151d28]'
-                  : 'flex w-full items-center justify-between gap-3 rounded-lg py-2.5 text-left transition-colors hover:bg-[#f4f4ee] dark:hover:bg-[#182230]'
-              }
+              className={rowCls}
             >
               <RankBadge index={index} variant={variant} />
               <span className="min-w-0 flex-1">
-                <span
-                  className={
-                    variant === 'dashboard'
-                      ? 'block truncate text-[12px] font-medium text-[#3f4039] dark:text-gray-200'
-                      : 'block truncate text-xs font-medium text-[#171611] dark:text-gray-100'
-                  }
-                >
-                  {visitor.name}
-                </span>
+                <ReaderIdentityLabel visitor={visitor} variant={variant} returnTo={returnTo} />
                 <span
                   className={
                     variant === 'dashboard'
@@ -313,7 +355,7 @@ export function ActiveReadersList({
                   ▾
                 </span>
               </span>
-            </button>
+            </div>
             {expanded ? (
               <div className={variant === 'dashboard' ? 'pb-3 pl-9 pr-4 md:pr-5' : 'pb-3 pl-9'}>
                 <ReaderExpandDetail

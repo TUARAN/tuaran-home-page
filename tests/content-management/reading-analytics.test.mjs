@@ -122,6 +122,8 @@ test('active readers expand into a per-reader detail behind the owner guard', ()
   assert.match(activeReadersListSource, /content-weekly\/reader/)
   assert.match(activeReadersListSource, /解锁内容/)
   assert.match(activeReadersListSource, /浏览内容/)
+  assert.match(activeReadersListSource, /readerAccountSearchHref/)
+  assert.match(activeReadersListSource, /在账号与身份里搜索/)
 })
 
 test('engagement feedback excludes in-site bot comments from both the list and totals', () => {

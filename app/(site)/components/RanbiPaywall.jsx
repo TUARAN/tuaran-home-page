@@ -193,7 +193,11 @@ export default function RanbiPaywall({ resourceKey, children, unitLabel = '内�
               )}
             </div>
             <p className="mt-3 text-xs text-[#8a7a55] dark:text-amber-300/80">
-              燃币不支持充值，领取与补充无需捐助或赞助。
+              燃币不支持充值，可通过评论、签到或活动获得，
+              <Link href="/ranbi#earn" className="underline underline-offset-2">
+                详情见说明
+              </Link>
+              。
             </p>
             </div>
           )}

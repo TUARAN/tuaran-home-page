@@ -22,6 +22,7 @@ const ERROR_MESSAGES = {
   TURNSTILE_FAILED: '人机验证未通过，请刷新后重试。',
   TURNSTILE_UPSTREAM: '人机验证服务暂时不可用，请稍后再试。',
   TURNSTILE_MISCONFIGURED: '人机验证未正确配置，请稍后再试。',
+  CAPTCHA_UNAVAILABLE: '邮箱服务仍要求人机验证，本站已降级放行但未获 Supabase 接受。请改用 GitHub / Google 登录，或联系站长检查 Auth CAPTCHA 配置。',
 }
 
 function messageFor(error) {
@@ -36,8 +37,7 @@ export default function RegisterClient() {
   const [submitting, setSubmitting] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const turnstileRequired = Boolean(TURNSTILE_SITE_KEY)
-  const canSubmit = !turnstileRequired || Boolean(captchaToken)
+  const turnstileEnabled = Boolean(TURNSTILE_SITE_KEY)
 
   const onCaptchaToken = useCallback((token) => {
     setCaptchaToken(token || '')
@@ -45,10 +45,6 @@ export default function RegisterClient() {
 
   async function register(event) {
     event.preventDefault()
-    if (!canSubmit) {
-      setError(ERROR_MESSAGES.TURNSTILE_REQUIRED)
-      return
-    }
     setSubmitting(true)
     setError('')
     setNotice('')
@@ -127,16 +123,22 @@ export default function RegisterClient() {
             />
           </label>
 
-          {turnstileRequired ? (
-            <TurnstileChallenge
-              siteKey={TURNSTILE_SITE_KEY}
-              action="register"
-              onToken={onCaptchaToken}
-              onError={() => {
-                setCaptchaToken('')
-                setError(ERROR_MESSAGES.TURNSTILE_FAILED)
-              }}
-            />
+          {turnstileEnabled ? (
+            <>
+              <p className="m-0 text-xs leading-5 text-[#65665d] dark:text-[#9aa6b6]">
+                {captchaToken
+                  ? '人机验证已通过，将一并提交。'
+                  : '人机验证为可选：能加载时会自动完成；加载失败也可直接注册，由频率限制防盗刷。国内网络可优先用 GitHub / Google。'}
+              </p>
+              <TurnstileChallenge
+                siteKey={TURNSTILE_SITE_KEY}
+                action="register"
+                onToken={onCaptchaToken}
+                onError={() => {
+                  setCaptchaToken('')
+                }}
+              />
+            </>
           ) : null}
 
           {notice ? <p className="text-sm text-[#50664e] dark:text-[#93b391]">{notice}</p> : null}
@@ -145,7 +147,7 @@ export default function RegisterClient() {
 
           <button
             type="submit"
-            disabled={submitting || !canSubmit}
+            disabled={submitting}
             className="w-full rounded-xl bg-[#8b5a1f] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#734817] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#d7a85c] dark:text-[#1d160d] dark:hover:bg-[#9aa170]"
           >
             {submitting ? '注册中…' : '注册并发送确认邮件'}

@@ -32,7 +32,7 @@ export default function DataTable({
                   type="checkbox"
                   className="h-4 w-4 accent-[#15140f]"
                   checked={selection.allSelected}
-                  aria-label="全选本页可取消任务"
+                  aria-label="全选本页"
                   onChange={(event) => selection.onToggleAll(event.target.checked)}
                 />
               </th>

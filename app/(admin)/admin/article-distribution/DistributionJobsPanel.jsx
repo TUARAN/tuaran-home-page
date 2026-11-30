@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { IconAlertTriangle, IconClipboard, IconExternalLink, IconRefresh, IconX } from '@tabler/icons-react'
+import { IconAlertTriangle, IconClipboard, IconExternalLink, IconNote, IconRefresh, IconTrash, IconX } from '@tabler/icons-react'
 
 import { RESULT_STATUS_LABELS } from '../../../../lib/distribution/harness'
 import { CONTENT_SHAPE_FILTER_OPTIONS, contentShapeLabel, platformModeLabel } from '../../../../lib/distribution/shapes'
@@ -161,7 +161,38 @@ function JobRetroSection({ retro, events = [] }) {
   )
 }
 
-function JobDetailDialog({ job, busy, onClose, onAct }) {
+const ADMIN_NOTE_MAX = 2000
+
+function JobAdminNoteSection({ job, busy, onSave }) {
+  const [draft, setDraft] = useState(job.adminNote || '')
+  useEffect(() => {
+    setDraft(job.adminNote || '')
+  }, [job.id, job.adminNote])
+  const dirty = draft !== (job.adminNote || '')
+  return (
+    <section className="space-y-2 rounded-lg border border-[#e1e2d9] p-3 dark:border-[#263142]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="m-0 text-[13px] font-semibold">站长备注</h3>
+        <span className="text-[11px] text-[#82847a] dark:text-gray-500">仅后台可见，不发给智能体</span>
+      </div>
+      <textarea
+        value={draft}
+        onChange={(event) => setDraft(event.target.value.slice(0, ADMIN_NOTE_MAX))}
+        rows={4}
+        placeholder="例如：WorkBuddy 均衡模式，约 380 积分；或记录耗时、换模型原因等。"
+        className="w-full resize-y rounded-lg border border-[#d8dad0] bg-white px-3 py-2 text-[12px] leading-5 text-[#3f4039] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:bg-[#0c1118] dark:text-gray-200"
+      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] tabular-nums text-[#82847a] dark:text-gray-500">{draft.length}/{ADMIN_NOTE_MAX}</span>
+        <AdminButton type="button" size="sm" disabled={busy || !dirty} onClick={() => onSave(draft)}>
+          保存备注
+        </AdminButton>
+      </div>
+    </section>
+  )
+}
+
+function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote }) {
   useEffect(() => {
     function onKey(event) {
       if (event.key === 'Escape') onClose()
@@ -241,6 +272,8 @@ function JobDetailDialog({ job, busy, onClose, onAct }) {
             </div>
           ) : null}
 
+          <JobAdminNoteSection job={job} busy={busy} onSave={onSaveNote} />
+
           <div className="space-y-3">
             {job.platformIds.map((platformId) => {
               const result = results.get(platformId)
@@ -285,16 +318,22 @@ function JobDetailDialog({ job, busy, onClose, onAct }) {
           <JobRetroSection retro={job.retro} events={job.events} />
         </div>
 
-        {isActive(job) ? (
-          <footer className="flex flex-col-reverse gap-2 border-t border-[#e2e3da] px-4 py-3 sm:flex-row sm:justify-end sm:px-5 dark:border-[#1e2733]">
-            <AdminButton type="button" size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => onAct(job, 'cancel')} disabled={busy}>
-              <IconX size={15} /> 取消任务
-            </AdminButton>
-            <AdminButton type="button" size="sm" className="w-full sm:w-auto max-sm:whitespace-normal" onClick={() => onAct(job, 'reissue')} disabled={busy}>
-              <IconClipboard size={15} /> 复制领取指令
-            </AdminButton>
-          </footer>
-        ) : null}
+        <footer className="flex flex-col-reverse gap-2 border-t border-[#e2e3da] px-4 py-3 sm:flex-row sm:justify-end sm:px-5 dark:border-[#1e2733]">
+            {isActive(job) ? (
+              <>
+                <AdminButton type="button" size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => onAct(job, 'cancel')} disabled={busy}>
+                  <IconX size={15} /> 取消任务
+                </AdminButton>
+                <AdminButton type="button" size="sm" className="w-full sm:w-auto max-sm:whitespace-normal" onClick={() => onAct(job, 'reissue')} disabled={busy}>
+                  <IconClipboard size={15} /> 复制领取指令
+                </AdminButton>
+              </>
+            ) : (
+              <AdminButton type="button" size="sm" variant="danger" className="w-full sm:w-auto" onClick={() => onAct(job, 'delete')} disabled={busy}>
+                <IconTrash size={15} /> 删除任务
+              </AdminButton>
+            )}
+        </footer>
       </section>
     </div>
   )
@@ -361,7 +400,7 @@ export default function DistributionJobsPanel({ className = '' }) {
       if (query) params.set('q', query)
       const response = await fetch(`/api/admin/distribution-jobs?${params}`, { cache: 'no-store' })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表字段不全：请在 Cloudflare D1 依次执行迁移 0139、0141、0142、0143。' : data.error || `HTTP ${response.status}`)
+      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表字段不全：请在 Cloudflare D1 依次执行迁移 0139、0141、0142、0143、0144、0145。' : data.error || `HTTP ${response.status}`)
       const total = Number(data.total) || 0
       const maxPage = Math.max(1, Math.ceil(total / JOBS_PAGE_SIZE))
       if (jobsPage > maxPage) {
@@ -388,19 +427,24 @@ export default function DistributionJobsPanel({ className = '' }) {
   const detailJob = jobs.find((job) => job.id === detailId) || null
   const closeDetail = useCallback(() => setDetailId(''), [])
 
+  const pageJobIds = useMemo(() => jobs.map((job) => job.id), [jobs])
   const cancellableIds = useMemo(
     () => jobs.filter((job) => isActive(job)).map((job) => job.id),
     [jobs],
   )
-  const selection = visibleSelectionState(selectedIds, cancellableIds)
+  const selection = visibleSelectionState(selectedIds, pageJobIds)
   const selectedActiveCount = useMemo(
     () => jobs.filter((job) => selectedIds.has(job.id) && isActive(job)).length,
     [jobs, selectedIds],
   )
+  const selectedDeletableCount = useMemo(
+    () => jobs.filter((job) => selectedIds.has(job.id) && !isActive(job)).length,
+    [jobs, selectedIds],
+  )
 
   useEffect(() => {
-    setSelectedIds((current) => pruneSelectedPaths(current, cancellableIds))
-  }, [cancellableIds])
+    setSelectedIds((current) => pruneSelectedPaths(current, pageJobIds))
+  }, [pageJobIds])
 
   useEffect(() => {
     if (selectAllRef.current) selectAllRef.current.indeterminate = selection.some
@@ -432,8 +476,55 @@ export default function DistributionJobsPanel({ className = '' }) {
     }
   }
 
+  async function batchDelete() {
+    const ids = jobs.filter((job) => selectedIds.has(job.id) && !isActive(job)).map((job) => job.id)
+    if (!ids.length) return
+    if (!window.confirm(`删除选中的 ${ids.length} 个任务？回报、复盘与拒绝事件将一并清除，且不可恢复。`)) return
+    setBatchBusy(true)
+    try {
+      const response = await fetch('/api/admin/distribution-jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete_batch', ids }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+      const skipped = Number(data.skipped) || 0
+      let notice = `已删除 ${data.deleted || ids.length} 个任务。`
+      if (skipped) notice += `另有 ${skipped} 个未删除（进行中或已不存在）。`
+      setSelectedIds(new Set())
+      if (ids.some((id) => id === detailId)) setDetailId('')
+      await load()
+      setState((current) => ({ ...current, notice, error: '' }))
+    } catch (error) {
+      setState((current) => ({ ...current, error: error.message }))
+    } finally {
+      setBatchBusy(false)
+    }
+  }
+
+  async function saveAdminNote(job, adminNote) {
+    setBusyId(job.id)
+    try {
+      const response = await fetch('/api/admin/distribution-jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set_admin_note', id: job.id, adminNote }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+      await load()
+      setState((current) => ({ ...current, notice: '备注已保存。', error: '' }))
+    } catch (error) {
+      setState((current) => ({ ...current, error: error.message }))
+    } finally {
+      setBusyId('')
+    }
+  }
+
   async function act(job, action) {
     if (action === 'cancel' && !window.confirm(`取消任务「${job.title}」？已发出的领取指令随之失效。`)) return
+    if (action === 'delete' && !window.confirm(`删除任务「${job.title}」？回报、复盘与拒绝事件将一并清除，且不可恢复。`)) return
     setBusyId(job.id)
     try {
       const response = await fetch('/api/admin/distribution-jobs', {
@@ -443,7 +534,7 @@ export default function DistributionJobsPanel({ className = '' }) {
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
-      let notice = '任务已取消。'
+      let notice = action === 'delete' ? '任务已删除。' : '任务已取消。'
       if (action === 'reissue') {
         const copied = await copyPlainText(buildDistributionClaimPrompt({
           jobId: job.id,
@@ -453,10 +544,14 @@ export default function DistributionJobsPanel({ className = '' }) {
         }))
         notice = copied ? '已复制新的领取指令，旧指令作废。' : '新 token 已签发，但复制失败，请重试。'
       }
+      if (action === 'delete') setDetailId('')
       await load()
       setState((current) => ({ ...current, notice }))
     } catch (error) {
-      setState((current) => ({ ...current, error: error.message }))
+      const message = error.message === 'JOB_STILL_ACTIVE'
+        ? '进行中的任务请先取消，再删除。'
+        : error.message
+      setState((current) => ({ ...current, error: message }))
     } finally {
       setBusyId('')
     }
@@ -507,6 +602,12 @@ export default function DistributionJobsPanel({ className = '' }) {
                 </span>
               ) : null}
             </p>
+            {job.adminNote ? (
+              <p className="m-0 mt-0.5 flex min-w-0 items-center gap-1 truncate text-[11px] text-[#67695d] dark:text-gray-400" title={job.adminNote}>
+                <IconNote size={12} className="shrink-0" aria-hidden="true" />
+                <span className="truncate">{job.adminNote}</span>
+              </p>
+            ) : null}
           </div>
         )
       },
@@ -576,15 +677,15 @@ export default function DistributionJobsPanel({ className = '' }) {
 
   const filtered = filters.status || filters.platform || filters.shape || filters.executor || filters.query.trim()
 
-  const tableSelection = cancellableIds.length
+  const tableSelection = jobs.length
     ? {
         selectedKeys: selectedIds,
         selectAllRef,
         allSelected: selection.all,
         someSelected: selection.some,
-        isSelectable: (job) => isActive(job),
+        isSelectable: () => true,
         onToggleRow: (id) => setSelectedIds((current) => toggleSelectedPath(current, id)),
-        onToggleAll: (checked) => setSelectedIds((current) => applyVisibleSelection(current, cancellableIds, checked)),
+        onToggleAll: (checked) => setSelectedIds((current) => applyVisibleSelection(current, pageJobIds, checked)),
       }
     : null
 
@@ -624,7 +725,7 @@ export default function DistributionJobsPanel({ className = '' }) {
               <input
                 type="search"
                 aria-label="按标题搜索"
-                placeholder="搜索标题、观点正文、链接或标签"
+                placeholder="搜索标题、正文、链接、标签或备注"
                 className={`${controlClass} w-full min-w-0 sm:w-44 sm:max-w-[14rem]`}
                 value={filters.query}
                 onChange={(event) => setFilter('query', event.target.value)}
@@ -640,20 +741,33 @@ export default function DistributionJobsPanel({ className = '' }) {
         />
         {state.error ? <p className="m-0 text-xs text-rose-600 dark:text-rose-300">{state.error}</p> : null}
         {state.notice ? <p className="m-0 text-xs text-emerald-700 dark:text-emerald-300">{state.notice}</p> : null}
-        {cancellableIds.length ? (
+        {jobs.length ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e6e7df] bg-[#fafbf6] px-3 py-2 dark:border-[#243041] dark:bg-[#0e141d]">
             <span className="text-[12px] text-[#55574f] dark:text-gray-400">
-              {selectedActiveCount ? `已选 ${selectedActiveCount} 个可取消任务` : '可勾选本页「待领取 / 执行中」任务批量取消'}
+              {selection.selectedCount
+                ? `已选 ${selection.selectedCount} 个（可取消 ${selectedActiveCount} · 可删除 ${selectedDeletableCount}）`
+                : '勾选本页任务后可批量取消（进行中）或删除（已结束）'}
             </span>
-            <AdminButton
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={batchBusy || !selectedActiveCount}
-              onClick={batchCancel}
-            >
-              <IconX size={15} /> 批量取消
-            </AdminButton>
+            <div className="flex flex-wrap gap-2">
+              <AdminButton
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={batchBusy || !selectedActiveCount}
+                onClick={batchCancel}
+              >
+                <IconX size={15} /> 批量取消
+              </AdminButton>
+              <AdminButton
+                type="button"
+                size="sm"
+                variant="danger"
+                disabled={batchBusy || !selectedDeletableCount}
+                onClick={batchDelete}
+              >
+                <IconTrash size={15} /> 批量删除
+              </AdminButton>
+            </div>
           </div>
         ) : null}
         {!state.loading && !state.error ? (
@@ -671,7 +785,15 @@ export default function DistributionJobsPanel({ className = '' }) {
         ) : null}
         {!state.loading && !state.error ? <ExecutorStats stats={executorStats} /> : null}
       </div>
-      {detailJob ? <JobDetailDialog job={detailJob} busy={busyId === detailJob.id} onClose={closeDetail} onAct={act} /> : null}
+      {detailJob ? (
+        <JobDetailDialog
+          job={detailJob}
+          busy={busyId === detailJob.id}
+          onClose={closeDetail}
+          onAct={act}
+          onSaveNote={(adminNote) => saveAdminNote(detailJob, adminNote)}
+        />
+      ) : null}
     </Section>
   )
 }

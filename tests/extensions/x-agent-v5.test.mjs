@@ -296,6 +296,17 @@ test('the frame stays within the viewport and no multi-thread entry is offered',
   assert.deepEqual(opened, [])
 })
 
+test('the window size menu offers four levels with max as the former enlarged state', () => {
+  installDocument()
+  const chat = require('../../tools/x-reply-clipboard-extension/agentChat.js')
+  assert.deepEqual(chat.PANEL_SIZES.map((size) => size.key), ['max', 'large', 'small', 'min'])
+  assert.deepEqual(chat.PANEL_SIZES.map((size) => size.label), ['最大', '大', '小', '最小'])
+  assert.equal(chat.panelSizeFor(920, 920), 'max')
+  assert.equal(chat.panelSizeFor(720, 920), 'large')
+  assert.equal(chat.panelSizeFor(400, 920), 'small')
+  assert.equal(chat.panelSizeFor(320, 920), 'min')
+})
+
 test('v5 home is wired without publishing or changing the writing provider order', async () => {
   const manifest = JSON.parse(await readFile(new URL('manifest.json', extensionDir), 'utf8'))
   const readme = await readFile(new URL('README.md', extensionDir), 'utf8')
@@ -305,13 +316,13 @@ test('v5 home is wired without publishing or changing the writing provider order
   const catalog = await readFile(new URL('../../lib/content/resourceCatalog.js', import.meta.url), 'utf8')
   const siteVersion = await readFile(new URL('../../lib/community/xExtensionVersion.js', import.meta.url), 'utf8')
   const scripts = manifest.content_scripts[3].js
-  assert.equal(manifest.version, '5.10.0')
+  assert.equal(manifest.version, '5.10.1')
   assert.equal(manifest.name, 'X 大互动智能体')
   assert.ok(scripts.indexOf('agentPlanner.js') < scripts.indexOf('agentChat.js'))
   assert.ok(scripts.indexOf('agentChat.js') < scripts.indexOf('content.js'))
   assert.ok(scripts.indexOf('experiments.js') > scripts.indexOf('content.js'))
   assert.ok(manifest.content_scripts[3].css.includes('agentChat.css'))
-  assert.match(readme, /当前本地源码为 v5\.10\.0/)
+  assert.match(readme, /当前本地源码为 v5\.10\.1/)
   assert.match(readme, /v5\.8\.1（2026-11-24，本地测试）/)
   assert.match(chat, /大互动智能体/)
   assert.match(chat, /xrc-agent-typing/)

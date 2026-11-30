@@ -36,10 +36,10 @@ const EXTENSION_TASKS = Object.freeze([
     id: 'syncblog-download',
     platform: 'multi',
     label: 'AI 分发大师',
-    summary: '已归档。多平台发文改由站长后台「分发智能体」建任务，本机由 2aran-distributor skill 执行。',
+    summary: '已归档。多平台发文改由站长后台「分发任务台」建任务，本机由 2aran-distributor skill 执行。',
     archived: true,
     agentHref: '/admin/article-distribution',
-    agentLabel: '打开分发智能体',
+    agentLabel: '打开分发任务台',
     href: '/tools/aran-distributor',
     legacyHrefLabel: '历史说明',
   },
@@ -58,10 +58,10 @@ const EXTENSION_TASKS = Object.freeze([
     id: 'xhs-assistant',
     platform: 'xhs',
     label: '小红书大互动智能体',
-    summary: '已归档。笔记与文章分发改由「分发智能体」覆盖小红书等平台。',
+    summary: '已归档。笔记与文章分发改由「分发任务台」覆盖小红书等平台。',
     archived: true,
     agentHref: '/admin/article-distribution',
-    agentLabel: '打开分发智能体',
+    agentLabel: '打开分发任务台',
     href: '/tools/aran-distributor',
     legacyHrefLabel: '历史说明',
   },
@@ -69,10 +69,10 @@ const EXTENSION_TASKS = Object.freeze([
     id: 'juejin-assistant',
     platform: 'juejin',
     label: '掘金大互动智能体',
-    summary: '已归档。沸点与文章分发改由「分发智能体」覆盖掘金等平台。',
+    summary: '已归档。沸点与文章分发改由「分发任务台」覆盖掘金等平台。',
     archived: true,
     agentHref: '/admin/article-distribution',
-    agentLabel: '打开分发智能体',
+    agentLabel: '打开分发任务台',
     href: '/tools/aran-distributor',
     legacyHrefLabel: '历史说明',
   },
@@ -107,7 +107,7 @@ function ArchivedExtensionsPanel() {
       <Section title="浏览器插件（已归档）" description="旧版 Chrome 扩展不再新增；同名能力已迁到智能体，请从卡片主按钮进入。">
         <p className="mb-3 mt-0 rounded-lg border border-[#d7e3d3] bg-[#f3f8f1] px-3 py-2 text-[12px] leading-5 text-[#315748] dark:border-[#24412f] dark:bg-[#0f1d16] dark:text-emerald-200">
           站内文章与外部分发：
-          <Link href="/admin/article-distribution" className="ml-1 font-medium underline">分发智能体</Link>
+          <Link href="/admin/article-distribution" className="ml-1 font-medium underline">分发任务台</Link>
           ；X 评论、点赞与排班：
           <Link href="https://x.2aran.com/x-workbench/ops" className="ml-1 font-medium underline">X 站智能体后台</Link>
           。
@@ -158,11 +158,11 @@ function OverviewPanel({ onOpenMode }) {
         description="Chrome 扩展已全部归档；新任务走智能体。"
         actions={<AdminButton size="sm" variant="primary" onClick={() => onOpenMode('extension')}>归档引导</AdminButton>}
       >
-        <p className="m-0 text-[13px] leading-6 text-[#5f6156] dark:text-gray-300">分发走 内容 → 分发智能体；X 互动走 x.2aran.com 工作台运维。</p>
+        <p className="m-0 text-[13px] leading-6 text-[#5f6156] dark:text-gray-300">分发走 内容 → 分发任务台；X 互动走 x.2aran.com 工作台运维。</p>
         <ul className="mb-0 mt-4 grid gap-2 p-0 text-[13px] leading-6 text-[#5f6156] dark:text-gray-300">
-          <li>AI 分发大师 → 分发智能体（长文 / 短文多平台）</li>
+          <li>AI 分发大师 → 分发任务台（长文 / 短文多平台）</li>
           <li>X 大互动智能体 → X 站智能体后台（评论、点赞、排班）</li>
-          <li>小红书 / 掘金大互动智能体 → 分发智能体（对应平台手册）</li>
+          <li>小红书 / 掘金大互动智能体 → 分发任务台（对应平台手册）</li>
         </ul>
       </Section>
 

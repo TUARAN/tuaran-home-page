@@ -119,7 +119,7 @@ test('自备账号任务不含全文 Markdown、含 profile 与原文链', () =>
   assert.ok(prompt.includes('自备账号（guest）'))
   assert.ok(prompt.includes('SyncBlog'))
   assert.ok(prompt.includes('防全文镜像'))
-  assert.ok(prompt.includes('/api/resources/aran-distributor-skill'))
+  assert.ok(prompt.includes('/tools/aran-distributor/install.md'))
   assert.ok(!prompt.includes('## Markdown 原文'))
   assert.ok(prompt.includes('不要带 Bearer token'))
 })

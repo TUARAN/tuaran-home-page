@@ -4,7 +4,7 @@ import ArticleDistributionClient from './ArticleDistributionClient'
 export const runtime = 'edge'
 
 export const metadata = {
-  title: '分发智能体',
+  title: '分发任务台',
   description: '长文与短文分发任务、领取与逐平台成稿记录。',
   robots: { index: false, follow: false },
 }
@@ -17,7 +17,7 @@ export default async function AdminArticleDistributionPage({ searchParams }) {
 
   return (
     <AdminPageGate
-      label="分发智能体"
+      label="分发任务台"
       returnTo={returnTo}
       description="建长文/短文分发任务、查看回报记录；仅站长本人可操作。"
     >

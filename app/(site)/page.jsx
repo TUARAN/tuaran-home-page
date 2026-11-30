@@ -44,7 +44,7 @@ import HomeDiscoveryPanel from './components/HomeDiscoveryPanel'
 import HomePrimaryColumnsClient, { HomeInspirations } from './components/HomePrimaryColumnsClient'
 import HomeMasonry from './components/HomeMasonry'
 import { AVATAR_PATH } from '../../lib/auth/avatar'
-import { getHomeRecommendationCatalog } from '../../lib/home/homeHighlights'
+import HomeFeaturedReadingSlot from './components/HomeFeaturedReadingSlot'
 import { getLatestFeedItems } from './feed/data'
 import { SECONDARY_SITES } from '../../lib/site/secondarySites'
 import HomeCodexResetCard from './components/HomeCodexResetCard'
@@ -63,7 +63,7 @@ import { previewFromDiary } from '../../lib/diary/diarySeries.mjs'
 
 const syncblogSite = SECONDARY_SITES.find((site) => site.id === 'syncblog')
 
-export const dynamic = 'force-static'
+export const revalidate = 60
 
 // 首页 canonical 单独声明：根 layout 不设 canonical，避免被未声明的子页继承。
 export const metadata = {
@@ -453,7 +453,7 @@ function ProfileCard() {
   )
 }
 
-function PolishedHomePage({ featuredPicks, inspirations, diaryPreview }) {
+function PolishedHomePage({ featuredReading, inspirations, diaryPreview }) {
   return (
     <main className="home-polished-root home-page">
       <script
@@ -469,7 +469,7 @@ function PolishedHomePage({ featuredPicks, inspirations, diaryPreview }) {
       <FestivalBanner />
       <HomeMasonry>
         <div className="home-masonry-item">
-          <HomePrimaryColumnsClient catalog={featuredPicks} />
+          <HomePrimaryColumnsClient featuredReading={featuredReading} />
         </div>
         <div className="home-masonry-item lg:hidden">
           <HomeCodexResetCard />
@@ -544,13 +544,16 @@ function PolishedHomePage({ featuredPicks, inspirations, diaryPreview }) {
 }
 
 export default function HomePage() {
-  const featuredPicks = getHomeRecommendationCatalog()
   const inspirations = getLatestFeedItems(8)
   const diaryPreview = previewFromDiary(archivedDiary)
 
   return (
     <SitePresenceProvider>
-      <PolishedHomePage featuredPicks={featuredPicks} inspirations={inspirations} diaryPreview={diaryPreview} />
+      <PolishedHomePage
+        featuredReading={<HomeFeaturedReadingSlot />}
+        inspirations={inspirations}
+        diaryPreview={diaryPreview}
+      />
     </SitePresenceProvider>
   )
 }

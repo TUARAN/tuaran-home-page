@@ -8,6 +8,7 @@ import { CONTENT_SHAPE_FILTER_OPTIONS, contentShapeLabel, platformModeLabel } fr
 import { shortPlatformProduct } from '../../../../lib/distribution/shortPlatformLabels'
 import { DISTRIBUTION_PLATFORMS, distributionPlatformShortLabel } from '../../../../lib/distribution/platforms'
 import { executorLabel, jobExecutors } from '../../../../lib/distribution/executors'
+import { RETRO_CAUSES, RETRO_ISSUE_CATEGORIES } from '../../../../lib/distribution/retro'
 import { buildDistributionClaimPrompt } from '../../../../lib/distribution/taskPrompt'
 import { copyPlainText } from '../../../../lib/content/contentClipboard'
 import AdminButton from '../../components/ui/AdminButton'
@@ -95,6 +96,63 @@ function PlatformResultPill({ platformId, result, withLink = true, compact = fal
     return <a href={result.articleUrl} target="_blank" rel="noreferrer" title={result.articleUrl}>{pill}</a>
   }
   return pill
+}
+
+const RETRO_SUGGESTION_LABELS = { forSelf: '给自己', forPlaybook: '给手册', forHarness: '给 harness' }
+
+// #743：执行者复盘与接口拒绝事件。
+function JobRetroSection({ retro, events = [] }) {
+  if (!retro && !events.length) return null
+  const suggestions = Object.entries(RETRO_SUGGESTION_LABELS).filter(([key]) => hasText(retro?.suggestions?.[key]))
+  return (
+    <section className="space-y-2 rounded-lg border border-[#e1e2d9] p-3 dark:border-[#263142]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="m-0 text-[13px] font-semibold">执行复盘</h3>
+        {retro ? (
+          <span className="text-[11px] text-[#82847a] dark:text-gray-500">
+            {executorLabel(retro)} · {formatTime(retro.updatedAt)}
+          </span>
+        ) : (
+          <span className="text-[11px] text-[#82847a] dark:text-gray-500">未提交</span>
+        )}
+      </div>
+      {retro ? <p className="m-0 whitespace-pre-wrap break-words">{retro.summary}</p> : null}
+      {retro?.issues?.length ? (
+        <ul className="m-0 space-y-1.5 pl-0">
+          {retro.issues.map((issue, index) => (
+            <li key={index} className="list-none rounded-md bg-[#f4f4ef] px-2.5 py-1.5 dark:bg-[#151c27]">
+              <p className="m-0 text-[11px] font-medium text-[#67695d] dark:text-gray-400">
+                {RETRO_ISSUE_CATEGORIES[issue.category] || issue.category}
+                {' · '}
+                {RETRO_CAUSES[issue.cause] || issue.cause}
+                {issue.platformId ? ` · ${distributionPlatformShortLabel(issue.platformId)}` : ''}
+              </p>
+              <p className="m-0 whitespace-pre-wrap break-words">{issue.detail}</p>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {suggestions.map(([key, label]) => (
+        <div key={key}>
+          <p className="m-0 text-[11px] font-medium text-[#82847a] dark:text-gray-500">改进建议 · {label}</p>
+          <p className="m-0 whitespace-pre-wrap break-words">{retro.suggestions[key]}</p>
+        </div>
+      ))}
+      {events.length ? (
+        <div className="rounded-md bg-red-50 px-2.5 py-1.5 dark:bg-red-950/30">
+          <p className="m-0 text-[11px] font-medium text-red-700 dark:text-red-300">接口拒绝 {events.length} 次</p>
+          <ul className="m-0 pl-0">
+            {events.map((event, index) => (
+              <li key={index} className="list-none break-words text-[12px] text-red-800 dark:text-red-200">
+                {formatTime(event.createdAt)} · {event.action || '—'}
+                {event.platformId ? ` · ${distributionPlatformShortLabel(event.platformId)}` : ''} · <code>{event.code}</code>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  )
 }
 
 function JobDetailDialog({ job, busy, onClose, onAct }) {
@@ -218,6 +276,7 @@ function JobDetailDialog({ job, busy, onClose, onAct }) {
               )
             })}
           </div>
+          <JobRetroSection retro={job.retro} events={job.events} />
         </div>
 
         {isActive(job) ? (

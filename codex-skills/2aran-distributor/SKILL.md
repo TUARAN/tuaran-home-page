@@ -4,7 +4,7 @@ description: >
   阿燃分发智能体（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
   Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/观点帖同步到自己的内容平台账号。
 metadata:
-  version: "1.7.3"
+  version: "1.8.0"
 ---
 
 # 2aran-distributor
@@ -13,7 +13,7 @@ metadata:
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.7.3`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（站长运行 `npm run distributor:skill:install`；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.8.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（站长运行 `npm run distributor:skill:install`；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
 - 任务列出的平台在下方没有手册时，先问任务创建者：跳过，还是边探索边发布。探索发布时同样遵守全部安全规则，并在回报里给出这个平台的手册草稿（入口、登录判断、步骤、核对、成功标志）。
 - 按任务里的平台顺序逐个处理：一个平台发布并核对完，再开始下一个。
 
@@ -395,7 +395,8 @@ if (el) {
 - 每个平台处理完立刻回报，不要等全部结束。用 heredoc 把 JSON 从标准输入传给 curl，避免引号转义：`curl -sS -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" --data-binary @- <任务地址>`，请求体 `{"action":"result","platformId":"juejin","status":"published","articleUrl":"…","notes":"…","playbookDeviation":"…","agent":"Claude Code","model":"claude-opus-5-5"}`。`articleUrl` 填手册「成功标志」里的公开成稿址；各平台编辑器/compose/drafts 链仅在 `status: draft` 且手册核对确认未成稿时使用。
 - status 取值：`published`（已发布）、`reviewing`（审核中）、`draft`（草稿）、`failed`（失败）、`skipped`（跳过）。notes 写「问题与处理」，playbookDeviation 写「手册偏差」，没有就写「无」。
 - 报 `published` / `reviewing` 必须带读者可见的成稿链；编辑器、草稿、写作入口、创作者后台首页会被接口拒绝（400 `ARTICLE_URL_REQUIRED` / `NON_FINAL_ARTICLE_URL:<原因>`），拿到真正的成稿链再报。
-- 收尾：POST `{"action":"finish"}`。每个平台都要先回报，否则返回 400 `PLATFORMS_NOT_REPORTED:<平台>`；未成功的平台至少回报两次（首次 + 一次完整重试），否则返回 400 `RETRY_REQUIRED:<平台>`，这时回去重试对应平台，不要问站长。收尾后 token 失效，台账按结果标成完成、部分完成或失败（只有全部 `published` / `reviewing` 才算完成）。
+- 复盘：全部平台回报之后、收尾之前，POST 一次 `action:retro`，照实写本次执行情况和可改进之处，接口不调用大模型，按分类汇总给站长迭代手册和执行者备注。请求体 `{"action":"retro","agent":"Claude Code","model":"claude-opus-5-5","summary":"本次执行情况（顺利 / 卡点 / 耗时环节）","issues":[{"category":"non_final_url","cause":"self","platformId":"juejin","detail":"先报了 drafts 链被 400 拒绝，改从 creator/home 取 /post/<id>"}],"suggestions":{"forSelf":"…","forPlaybook":"…","forHarness":"…"}}`。category 取 `skipped_verify`、`non_final_url`、`duplicate_author_block`、`image_not_uploaded`、`parallel_platforms`、`login_handoff`、`selector_stale`、`misread_task_json`、`overwrote_editor`、`rights_or_type`、`title_summary_tags`、`tooling`、`other`；cause 取 `self`、`playbook`、`platform`、`environment`。被接口拒绝过、有平台回报过两次以上或有平台未成功时，issues 不能为空（400 `RETRO_ISSUES_REQUIRED:<信号>`），按信号逐条写清原因；确实顺利时 issues 可为 `[]`，suggestions 没有就留空字符串。复盘可重复提交覆盖；之后若再回报平台结果，需要重新提交复盘。
+- 收尾：POST `{"action":"finish"}`。没有复盘或复盘早于最后一次平台回报时返回 400 `RETRO_REQUIRED` / `RETRO_STALE`，先补交复盘再收尾。每个平台都要先回报，否则返回 400 `PLATFORMS_NOT_REPORTED:<平台>`；未成功的平台至少回报两次（首次 + 一次完整重试），否则返回 400 `RETRY_REQUIRED:<平台>`，这时回去重试对应平台，不要问站长。收尾后 token 失效，台账按结果标成完成、部分完成或失败（只有全部 `published` / `reviewing` 才算完成）。
 - 收尾响应带 `advice` 时，在对话回报末尾原样转述，方便站长下次换模型或拆任务。
 - 接口返回 401 `INVALID_TOKEN` 时 token 已过期或任务已取消：停下，请站长在后台 /admin/article-distribution 重新复制领取指令。
 - token 只放在命令行参数里，不写进文件、提交或回报内容。
@@ -410,3 +411,4 @@ if (el) {
 - 文章链接或文章 ID
 - 问题与处理：遇到的异常和处理方式，没有就写「无」
 - 手册偏差：页面和手册不一致的地方（按钮改名、选择器失效、新增弹窗等）和建议的改法，没有就写「无」
+- 复盘（全部平台之后写一次）：本次执行情况、踩过的问题（分类与归因）、下次给自己 / 手册 / harness 的改进建议；任务台模式下与提交的 `action:retro` 一致

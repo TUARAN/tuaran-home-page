@@ -15,7 +15,11 @@ export default function DataTable({ columns, rows, rowKey, empty = null, classNa
             {columns.map((col) => (
               <th
                 key={col.key}
-                style={col.width ? { width: col.width } : undefined}
+                style={
+                  col.width || col.minWidth
+                    ? { width: col.width, minWidth: col.minWidth }
+                    : undefined
+                }
                 className={`whitespace-nowrap px-3 py-2 font-medium text-[#82847a] dark:text-gray-500 ${
                   col.hideSm ? 'hidden sm:table-cell' : ''
                 } ${

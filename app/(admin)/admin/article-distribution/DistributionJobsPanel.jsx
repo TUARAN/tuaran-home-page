@@ -25,8 +25,8 @@ const JOB_STATUS = {
   cancelled: { label: '已取消', tone: 'neutral' },
 }
 
-// 行内最多显示的平台数，其余折叠为 +N，全部结果在悬停提示和详情弹窗里。
-const MAX_ROW_PLATFORMS = 3
+// 行内最多显示的平台数，其余折叠为 +N；宽表会多露几枚，仍可在详情里看全量。
+const MAX_ROW_PLATFORMS = 5
 const JOBS_PAGE_SIZE = 10
 
 function JobsPagination({ page, total, pageSize, onChange }) {
@@ -366,6 +366,7 @@ export default function DistributionJobsPanel() {
       header: '形态',
       hideSm: true,
       width: '4.5rem',
+      minWidth: '4.5rem',
       render: (job) => (
         <StatusPill tone={job.contentShape === 'short' ? 'warning' : 'info'} size="sm" icon={false}>
           {contentShapeLabel(job.contentShape || 'article')}
@@ -375,7 +376,9 @@ export default function DistributionJobsPanel() {
     {
       key: 'title',
       header: '内容',
-      tdClassName: 'min-w-[10rem] overflow-hidden',
+      width: '36%',
+      minWidth: '11rem',
+      tdClassName: 'min-w-0',
       render: (job) => {
         const count = deviationCount(job)
         return (
@@ -383,11 +386,12 @@ export default function DistributionJobsPanel() {
             <a href={job.url} target="_blank" rel="noreferrer" title={job.title} className="block truncate font-medium text-[#15140f] hover:underline dark:text-gray-100">
               {job.title}
             </a>
-            <p className="m-0 mt-0.5 flex items-center gap-1.5 truncate text-[11px] tabular-nums text-[#82847a] dark:text-gray-500">
-              <span>{formatTime(job.createdAt)}</span>
+            <p className="m-0 mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-[11px] tabular-nums text-[#82847a] dark:text-gray-500">
+              <span className="shrink-0">{formatTime(job.createdAt)}</span>
               {count ? (
-                <span className="inline-flex items-center gap-0.5 text-amber-700 dark:text-amber-300" title={`${count} 个平台回报了手册偏差`}>
-                  <IconAlertTriangle size={12} aria-hidden="true" />{count} 处手册偏差
+                <span className="inline-flex min-w-0 items-center gap-0.5 truncate text-amber-700 dark:text-amber-300" title={`${count} 个平台回报了手册偏差`}>
+                  <IconAlertTriangle size={12} className="shrink-0" aria-hidden="true" />
+                  <span className="truncate">{count} 处手册偏差</span>
                 </span>
               ) : null}
             </p>
@@ -399,14 +403,15 @@ export default function DistributionJobsPanel() {
       key: 'platforms',
       header: '平台',
       hideSm: true,
-      width: '12.5rem',
+      width: '28%',
+      minWidth: '10.5rem',
       render: (job) => {
         const results = new Map(job.results.map((result) => [result.platformId, result]))
         const shown = job.platformIds.slice(0, MAX_ROW_PLATFORMS)
         const hidden = job.platformIds.length - shown.length
         const summary = job.platformIds.map((id) => `${distributionPlatformShortLabel(id)}：${resultLabel(results.get(id))}`).join('\n')
         return (
-          <div className="flex items-center gap-1 overflow-hidden" title={summary}>
+          <div className="flex min-w-0 flex-wrap items-center gap-1" title={summary}>
             {shown.map((platformId) => (
               <PlatformResultPill
                 key={platformId}
@@ -425,12 +430,13 @@ export default function DistributionJobsPanel() {
       key: 'executor',
       header: '执行者',
       hideSm: true,
-      width: '9.5rem',
+      width: '14%',
+      minWidth: '7.5rem',
       render: (job) => {
         const labels = jobExecutors(job)
         if (!labels.length) return <span className="text-[11px] text-[#82847a] dark:text-gray-500">—</span>
         return (
-          <p className="m-0 truncate text-[11px] text-[#53554d] dark:text-gray-300" title={labels.join('\n')}>
+          <p className="m-0 line-clamp-2 text-[11px] leading-5 text-[#53554d] dark:text-gray-300" title={labels.join('\n')}>
             {labels[0]}{labels.length > 1 ? ` +${labels.length - 1}` : ''}
           </p>
         )
@@ -439,7 +445,8 @@ export default function DistributionJobsPanel() {
     {
       key: 'status',
       header: '状态',
-      width: '6.25rem',
+      width: '6.5rem',
+      minWidth: '6.5rem',
       render: (job) => {
         const status = JOB_STATUS[job.status] || JOB_STATUS.pending
         return <StatusPill tone={status.tone} size="sm">{status.label}</StatusPill>
@@ -447,8 +454,9 @@ export default function DistributionJobsPanel() {
     },
     {
       key: 'actions',
-      header: '',
-      width: '4.5rem',
+      header: '操作',
+      width: '4.75rem',
+      minWidth: '4.75rem',
       align: 'right',
       render: (job) => <AdminButton type="button" size="sm" onClick={() => setDetailId(job.id)}>详情</AdminButton>,
     },
@@ -512,7 +520,8 @@ export default function DistributionJobsPanel() {
             columns={columns}
             rows={jobs}
             rowKey={(job) => job.id}
-            tableClassName="w-full table-fixed max-sm:min-w-0 sm:min-w-[34rem]"
+            className="-mx-4 w-[calc(100%+2rem)] md:-mx-5 md:w-[calc(100%+2.5rem)]"
+            tableClassName="w-full min-w-full table-fixed"
             empty={<p className="m-0 py-6 text-center text-xs text-[#7b7d72] dark:text-gray-500">{listTotal ? '没有符合筛选的任务。' : '还没有任务。'}</p>}
           />
         ) : null}

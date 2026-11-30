@@ -1,8 +1,8 @@
 import Link from 'next/link'
-import Script from 'next/script'
 import { notFound } from 'next/navigation'
 
 import ArticleDetailHeader from '../../../components/ArticleDetailHeader'
+import JsonLd from '../../../components/JsonLd'
 import ArticleToc, { ArticleReadingLayout } from '../../../components/ArticleToc'
 import { extractToc, renderMarkdown } from '../../../../../lib/research/markdown'
 import { YEAR_SUMMARY_ARTICLES, YEAR_SUMMARY_COLUMN } from '../yearSummaryData'
@@ -121,9 +121,7 @@ export default async function YearSummaryArticlePage({ params }) {
 
   return (
     <div className="mx-auto w-full max-w-[1120px] px-4 py-6 sm:py-8">
-      <Script id={`year-summary-jsonld-${article.id}`} type="application/ld+json" strategy="beforeInteractive">
-        {JSON.stringify(structuredData)}
-      </Script>
+      <JsonLd id={`year-summary-jsonld-${article.id}`} data={structuredData} />
 
       <ArticleDetailHeader
         categoryHref="/articles/year-summary"

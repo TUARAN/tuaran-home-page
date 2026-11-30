@@ -1,4 +1,5 @@
 import WorkBuddyHardwareAccessClient from './WorkBuddyHardwareAccessClient'
+import JsonLd from '../../components/JsonLd'
 
 export const dynamic = 'force-static'
 
@@ -36,7 +37,7 @@ const structuredData = {
 export default function WorkBuddyHardwareAccessPage() {
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
+      <JsonLd data={structuredData} />
       <WorkBuddyHardwareAccessClient />
     </>
   )

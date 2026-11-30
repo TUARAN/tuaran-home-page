@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import Script from 'next/script'
+import JsonLd from '../components/JsonLd'
 import { notFound } from 'next/navigation'
 import { cache } from 'react'
 import { readArchivedArticle } from '../../../lib/article/articleArchiveRuntime'
@@ -275,9 +275,7 @@ export default async function DiaryPage() {
 
   return (
     <section aria-label="浮生日记时间线">
-      <Script id="diary-jsonld" type="application/ld+json" strategy="beforeInteractive">
-        {JSON.stringify(articleStructuredData)}
-      </Script>
+      <JsonLd id="diary-jsonld" data={articleStructuredData} />
       <Timeline
         data={timelineData}
         title={diary.title}

@@ -17,6 +17,7 @@ import {
 
 import styles from './new-message-phone.module.css'
 import HardwarePlatform from './HardwarePlatform'
+import JsonLd from '../../components/JsonLd'
 
 export const dynamic = 'force-static'
 
@@ -98,7 +99,7 @@ const structuredData = {
 export default function NewMessagePhonePage() {
   return (
     <main className={styles.page}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
+      <JsonLd data={structuredData} />
       <div className={styles.ambientField} aria-hidden="true"><i /><i /><i /></div>
 
       <div className={styles.shell}>

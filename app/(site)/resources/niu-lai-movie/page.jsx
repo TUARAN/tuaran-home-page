@@ -8,6 +8,7 @@ import DistributeContentButton from '../../components/DistributeContentButton'
 import PageContainer from '../../components/PageContainer'
 import SharePageButton from '../../components/SharePageButton'
 import NiuLaiInteractive, { NiuLaiVideoPlayer } from './NiuLaiInteractive'
+import JsonLd from '../../components/JsonLd'
 
 export const dynamic = 'force-static'
 
@@ -67,9 +68,7 @@ export default function NiuLaiMoviePage() {
     <>
       <PageContainer width="standard" className="py-6 md:py-9">
         <ContentPvBeacon category="resource" slug={RESOURCE_SLUG} />
-        {structuredData.map((data, index) => (
-          <script key={index} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
-        ))}
+        <JsonLd data={structuredData} />
 
         <header>
           <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--site-muted)]">

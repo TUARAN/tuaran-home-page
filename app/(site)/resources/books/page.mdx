@@ -1,4 +1,5 @@
 import BookShelf from './BookShelf'
+import JsonLd from '../../components/JsonLd'
 
 export const metadata = {
   title: '书籍馆藏',
@@ -12,12 +13,12 @@ export const metadata = {
   },
 }
 
-<script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+<JsonLd data={{
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
   name: '书籍馆藏',
   url: 'https://2aran.com/resources/books',
   inLanguage: 'zh-CN',
-}) }} />
+}} />
 
 <BookShelf />

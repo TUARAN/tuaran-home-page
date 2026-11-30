@@ -1,7 +1,7 @@
 # SEO / GEO 现状审计与内容增长改造路线图
 
 更新日期：2026-11-30
-状态：A1、A2 已上线并经线上抽检；路由 SEO 审计（C2 的源码静态部分）已接入 CI；A3–A6、B1–B4、C1、C3、C4 未开始，C2 的线上检查部分未做
+状态：A1、A2 已上线并经线上抽检；路由 SEO 审计（C2 的源码静态部分）已接入 CI；A3 结构化数据直出、A4 首页 H1 与 canonical 已实现并通过完整构建验证，待部署；A5、A6、B1–B4、C1、C3、C4 未开始，C2 的线上检查部分未做
 分析与后台路线图接入：GPT6-Astra（按站长要求署名）
 适用站点：https://2aran.com
 用途：内部审计、后续任务拆分与验收；不作为公开调研发布。
@@ -117,10 +117,8 @@
 
 - [x] **A1｜高：真实修改日期。** 已上线（2026-09-09 实现，GPT6-Astra；2026-11-30 线上抽检：sitemap 调研条目 `lastmod` 为各自真实修改时间，例如 a-share-000031 为 2026-09-25T17:15）。frontmatter 契约见 `research/README.md`；loader 统一输出 `publishedTime` / `modifiedTime`，详情 metadata / JSON-LD 与 sitemap 复用。非法值安全回退或省略，不使用构建时间。已覆盖有更新、无更新、非法日期、时区与构建时钟变化样本。
 - [x] **A2｜高：发现入口内容覆盖。** 已上线（2026-09-10 实现；2026-11-30 线上抽检：`/articles/published` HTTP 200，不执行 JS 即可读到 411 条文章链接，抽样的数据库文章 `blogger-future-community` 同时出现在 `/sitemap.xml` 与 `/rss.xml`）。复用 `listPublishedArticlePosts({ metadataOnly: true })`，仅查询 published 元数据；按详情页优先级排除静态同名 slug、调研重定向和日记旧入口，重复 slug 去重。`/sitemap.xml`、`/rss.xml`、`/articles/published` 通过 rewrites 共用一个 Edge 函数；目录提供普通 HTML 链接，公开数据库文章无需客户端 JS 即可发现。
-- [ ] **A3｜高：直接输出结构化数据。** 调整抽检问题涉及的输出方式，正确转义 JSON，避免重复 Schema。验收：不执行 JS 的 HTML 解析可以读取合法 JSON-LD；内容与页面一致；再做浏览器及官方验证工具检查。
-  - 现状（2026-11-30 线上抽检）：仍未完成。站点级 Person Schema（`app/(site)/layout.jsx`）以及文章详情、调研详情页走 `next/script` 的 `beforeInteractive`，初始 HTML 里没有 `<script type="application/ld+json">` 标签，只在 RSC 负载中以字符串出现。直接输出的页面（如 `/circles`、`/checkin`）已可读取。
-- [ ] **A4｜中：首页基础元信息。** 增加适当 H1 和首页 canonical。验收：初始 HTML 可见语义主标题、canonical 正确，视觉和标题层级正常。
-  - 现状（2026-11-30 线上抽检）：仍未完成，首页初始 HTML 没有 canonical，也没有 `<h1>`。
+- [x] **A3｜高：直接输出结构化数据。** 已实现，待部署（2026-11-29，Claude Code，#720）。新增 `lib/site/jsonLd.js` 的 `serializeJsonLd`（转义 `<` `>` `&` U+2028 U+2029，`JSON.parse` 结果不变）与 `app/(site)/components/JsonLd.jsx`；全站布局、调研详情、文章详情、年终总结、日记、富页面及 7 个工具 / 资源页从 `next/script` 或未转义 `JSON.stringify` 改为普通 `<script type="application/ld+json">`。已自带转义的其余页面未改动。`tests/seo/structured-data.test.mjs` 禁止回退。待上线后用官方富媒体结果测试抽检。
+- [x] **A4｜中：首页基础元信息。** 已实现，待部署（2026-11-29，Claude Code，#720）。首页 `metadata.alternates.canonical = '/'`（根 layout 仍不设 canonical，避免子页继承）；首页加中英双语 `sr-only` H1，视觉不变。可见 H1 涉及首页设计，留待站长决定。
 - [ ] **A5｜高：真实爬虫访问核验。** 核对目标平台、robots、Cloudflare 拦截与真实日志。验收：记录验证身份、时间、URL、状态及挑战情况；不足以确认的项目继续标为待验证。
 - [ ] **A6｜中：IndexNow 增量通知。** 先核对外部是否已接入；仅在内容发布成功且 URL 可访问后通知实质变更。验收：密钥文件验证成功，去重、重试、响应记录齐全；提交成功与收录成功分开显示。
 
@@ -185,6 +183,7 @@
 | 2026-09-10 | A2 发现入口内容覆盖 | 已实现，本地验证通过，待部署 | 验收细节见第 6 节「A2 验收记录」 |
 | 2026-09-14 | C2 路由 SEO 审计（源码静态部分） | 已接入 CI | `6fc94fc49`：路由审计脚本、静态页登记与快照；HTTP / 线上检查部分未做，C2 不勾选 |
 | 2026-11-30 | 状态复核 | 已完成记录 | 对照 git 历史与线上 HTML 抽检：A1、A2 已上线；A3 文章 / 调研详情与站点级 JSON-LD 仍不在初始 HTML；A4 首页仍无 canonical 与 H1；未发现 A5、A6、B 组、C1、C3 的改动；`llms.txt` 2026-06 前已存在，C4 的按需整理未做。同日修复 `/checkin` 缺 OG / JSON-LD 导致的 CI 红灯（`7c82f61a2`） |
+| 2026-11-29 | A3 结构化数据直出、A4 首页 H1 / canonical | 已实现，完整构建验证通过，待部署 | Claude Code，Issue #720；`npm run seo:audit` 30/30 通过；`npm run pages:build:public` 通过。扫描 217 个预渲染 HTML：JSON-LD 全部可解析，`self.__next_s` 中无 ld+json，无重复 Person；首页初始 HTML 含 H1 与 `https://2aran.com` canonical。调研详情、`articles/[slug]` 等 Edge 页面不在预渲染产物中，靠代码路径与源码扫描测试覆盖，部署后需线上抽检及官方工具验证 |
 
 后续每完成一项，记录任务 ID、改动范围、测试 / 线上验证、部署状态、相关提交（如有）与剩余风险。代码完成但未上线时明确写“待部署”，不可仅凭本地测试将线上问题标为解决。
 

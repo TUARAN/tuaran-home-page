@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useState } from 'react'
 
+import AuthErrorSupport from '../components/AuthErrorSupport'
 import TurnstileChallenge from '../components/TurnstileChallenge'
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''
@@ -140,6 +141,7 @@ export default function RegisterClient() {
 
           {notice ? <p className="text-sm text-[#50664e] dark:text-[#93b391]">{notice}</p> : null}
           {error ? <p className="text-sm text-[#a34f47] dark:text-[#b5a09b]">{error}</p> : null}
+          {error ? <AuthErrorSupport scene="register" /> : null}
 
           <button
             type="submit"

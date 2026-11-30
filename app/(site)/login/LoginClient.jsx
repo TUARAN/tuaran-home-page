@@ -15,6 +15,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 
 import { normalizeReturnTo } from '../../../lib/site/returnTo'
+import AuthErrorSupport from '../components/AuthErrorSupport'
 import TurnstileChallenge from '../components/TurnstileChallenge'
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''
@@ -286,6 +287,7 @@ export default function LoginClient() {
               {error}
             </p>
           ) : null}
+          {error ? <AuthErrorSupport scene="login" /> : null}
 
           <button
             type="submit"
@@ -338,6 +340,7 @@ export default function LoginClient() {
                 className={`${inputClassName} font-mono text-sm`}
               />
               {credentialError ? <p className="text-sm text-[#963f35] dark:text-[#e9a99e]" role="alert">{credentialError}</p> : null}
+              {credentialError ? <AuthErrorSupport scene="login" /> : null}
               <button
                 type="submit"
                 disabled={submitting}

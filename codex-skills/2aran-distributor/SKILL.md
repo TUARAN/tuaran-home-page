@@ -1,19 +1,19 @@
 ---
 name: 2aran-distributor
 description: >
-  阿燃分发智能体（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
+  阿燃分发 Skill（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
   Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/观点帖同步到自己的内容平台账号。
 metadata:
-  version: "1.9.0"
+  version: "1.9.1"
 ---
 
 # 2aran-distributor
 
-由 2aran.com 的 `lib/distribution/` 生成，不要直接修改本文件。公开下载见站内「阿燃分发智能体」；站长在仓库运行 `npm run distributor:skill:install` 同步到本机。
+由 2aran.com 的 `lib/distribution/` 生成，不要直接修改本文件。公开下载见站内「阿燃分发 Skill」；站长在仓库运行 `npm run distributor:skill:install` 同步到本机。
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.9.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（站长运行 `npm run distributor:skill:install`；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.9.1`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（站长运行 `npm run distributor:skill:install`；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
 - 任务列出的平台在下方没有手册时，先问任务创建者：跳过，还是边探索边发布。探索发布时同样遵守全部安全规则，并在回报里给出这个平台的手册草稿（入口、登录判断、步骤、核对、成功标志）。
 - 按任务里的平台顺序逐个处理：一个平台发布并核对完，再开始下一个。
 
@@ -381,7 +381,7 @@ if (el) {
 - 正文默认不含全文：打开任务里的站内原文 URL，按「内容处理」从页面取正文；富文本平台先粘文首作者介绍 HTML（见 skill「内容处理」），再粘正文；禁止从第三方镜像粘贴整篇替代原文。
 - 发布到自己的平台账号；文首或文末保留原文链接。转载或翻译须填原文 URL，权利声明勾选前必须经任务创建者确认。
 - 不要使用他人的 Bearer token，不要调用站长的任务台接口。
-- 安装 skill：打开 https://2aran.com/skill-center/2aran-distributor 下载，或 GET https://2aran.com/api/resources/aran-distributor-skill 保存为 SKILL.md，放入 Cursor / Codex / Claude 的 skills 目录下的 `2aran-distributor/`。
+- 安装或更新 skill：按 https://2aran.com/tools/aran-distributor/install.md 操作（GET https://2aran.com/api/resources/aran-distributor-skill 保存为各 Agent skills 目录下的 `2aran-distributor/SKILL.md`；Claude Code、Codex、Cursor、WorkBuddy、豆包办公均已支持）。
 - 全部平台处理完后关闭任务空间（`finish({ keep: [] })`），在对话里按「回报」逐平台说明结果。
 
 ## 任务台模式

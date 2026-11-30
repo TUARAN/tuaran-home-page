@@ -12,7 +12,7 @@ import {
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
 
-// 分发智能体接口：凭任务的一次性 token（Authorization: Bearer）领取、回报、收尾。
+// 分发任务台接口：凭任务的一次性 token（Authorization: Bearer）领取、回报、收尾。
 function bearer(req) {
   const match = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization') || '')
   return match ? match[1] : ''

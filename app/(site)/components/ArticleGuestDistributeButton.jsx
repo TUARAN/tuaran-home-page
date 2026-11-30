@@ -83,7 +83,7 @@ export default function ArticleGuestDistributeButton({
         className="article-action-button px-3 py-1 text-xs"
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="用自备平台账号分发本文：先看说明，再复制任务给本机智能体"
+        title="用自备平台账号分发本文：先看说明，再复制任务给本机 Agent"
       >
         <GuestDistributeIcon />
         <span>分发到我的号</span>
@@ -116,15 +116,18 @@ export default function ArticleGuestDistributeButton({
               </h3>
               <ol className="m-0 list-decimal space-y-2 pl-5">
                 <li>
-                  在本机编辑器安装{' '}
-                  <Link href="/skill-center/2aran-distributor" className="font-medium text-[var(--site-accent)] underline underline-offset-2" onClick={close}>
-                    阿燃分发智能体 skill
-                  </Link>
-                  。
+                  安装 ego lite 浏览器并完成引导（
+                  <a href="https://lite.ego.app/" target="_blank" rel="noreferrer" className="font-medium text-[var(--site-accent)] underline underline-offset-2">
+                    lite.ego.app
+                  </a>
+                  ）。
                 </li>
                 <li>
-                  安装并运行 <code className="rounded bg-[color-mix(in_srgb,var(--site-panel)_88%,var(--site-ink)_12%)] px-1 py-0.5 text-[12px]">ego-browser</code>
-                  ，在 SyncBlog Profile 里登录你要发布的平台账号。
+                  在你的 Agent 里装好阿燃分发 Skill：对它说「按 https://2aran.com/tools/aran-distributor/install.md 的说明安装阿燃分发 Skill」，见{' '}
+                  <Link href="/tools/aran-distributor#quick-start" className="font-medium text-[var(--site-accent)] underline underline-offset-2" onClick={close}>
+                    三步上手
+                  </Link>
+                  。
                 </li>
               </ol>
 
@@ -132,16 +135,16 @@ export default function ArticleGuestDistributeButton({
                 点「复制任务指令」之后
               </h3>
               <ol className="m-0 list-decimal space-y-2 pl-5">
-                <li>把剪贴板里的任务全文粘贴给已加载 skill 的智能体（Cursor / Codex / Claude Code 等）。</li>
+                <li>把剪贴板里的任务全文粘贴给装好 Skill 的 Agent（Claude Code、Codex、Cursor、WorkBuddy、豆包办公）。</li>
                 <li>
-                  智能体按任务打开本文链接，从页面读取正文；任务里<strong className="font-medium text-[var(--site-ink)]">不含</strong>
+                  Agent 按任务打开本文链接，从页面读取正文；任务里<strong className="font-medium text-[var(--site-ink)]">不含</strong>
                   全文镜像，减少误发未授权内容。
                 </li>
                 <li>逐平台发布；原创 / 转载 / 翻译等权利声明由你本人在各平台勾选确认。</li>
               </ol>
 
               <p className="mb-0 mt-5 rounded-xl border border-[var(--site-line)] bg-[color-mix(in_srgb,var(--site-panel)_92%,transparent)] px-3 py-2.5 text-[12px] leading-5">
-                未安装 skill 或从未登录平台时，智能体会提示你先完成安装或扫码登录，不会使用站长任务台接口。
+                未安装 Skill 时 Agent 会先按说明安装；从未登录的平台，Agent 会把浏览器交给你登录，不会使用站长任务台接口。
                 {' '}
                 <Link href="/tools/aran-distributor" className="font-medium text-[var(--site-accent)] underline underline-offset-2" onClick={close}>
                   查看完整说明

@@ -167,6 +167,20 @@ test('长文含 X 时附带 richArticleBodyPaste 且无重复作者块', async (
   assert.doesNotMatch(claimed.richArticleBodyPaste.html, /<blockquote/)
   assert.doesNotMatch(claimed.richArticleBodyPaste.text, /涂阿燃 ·/)
   assert.match(claimed.markdown, /^> ✨ 涂阿燃 ·/)
+  const x = claimed.xArticlePaste
+  assert.ok(x?.html)
+  assert.doesNotMatch(x.html.split('<hr>')[0], /涂阿燃/, 'X 卡片摘要取正文开头，文首不能是作者介绍')
+  assert.doesNotMatch(x.html, /<p>[^<]*<p>/, '图片占位不能嵌套在段落里')
+  assert.match(x.html, /<hr><p>✨ 涂阿燃 ·[^<]*<\/p><p>📚[\s\S]*<\/p><p>🔗[\s\S]*<\/p>$/)
+  assert.doesNotMatch(x.html, /<blockquote|<table|<h3/)
+  assert.ok(x.coverImageUrl)
+})
+
+test('只有掘金时不附带 xArticlePaste', async () => {
+  const db = await createD1()
+  const { id, token } = await createDistributionJob(db, { ...ARTICLE, platformIds: ['juejin'] }, { now: 1_000 })
+  const claimed = await claimDistributionJob(db, id, token, 2_000)
+  assert.equal(claimed.xArticlePaste, undefined)
 })
 
 test('短文任务领取 variants，不含 authorIntroHtml', async () => {

@@ -1,6 +1,16 @@
-# Turnstile · 签到页
+# Turnstile · 签到与邮箱 Auth
 
-签到页 `/checkin` 在首次发币前走 Cloudflare Turnstile。代码见 `lib/auth/turnstile.js`、`app/(site)/components/TurnstileChallenge.jsx`。
+代码见 `lib/auth/turnstile.js`、`lib/auth/authCaptchaGate.js`、`app/(site)/components/TurnstileChallenge.jsx`。
+
+## 邮箱注册 / 登录（静默可选）
+
+- `/register`、`/login`：`TurnstileChallenge` 传 `silent`；不向访客展示加载失败或「可选人机」文案。
+- 脚本或 `challenges.cloudflare.com` 不可达时：页面不报错，注册/登录按钮照常；Edge 限流 +（可选）无 token 降级 Supabase，见 `docs/specs/supabase-email-auth.md`。
+- 站长自查：Cloudflare Turnstile 域名含生产域；Supabase Attack Protection 关强制 CAPTCHA；国内无法加载 widget 属预期，勿在公开页加红字提示。
+
+## 签到页
+
+签到页 `/checkin` 在首次发币前走 Cloudflare Turnstile，加载失败仍向用户提示（勿传 `silent`）。
 
 ## Widget
 

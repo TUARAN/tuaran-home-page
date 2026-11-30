@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
+import { funDisplayNameForEmailSignup } from '../../lib/auth/userDisplayName.js'
 import { isSupabaseEmailAuthEnabled, signInSupabaseEmail, signUpSupabaseEmail } from '../../lib/supabase/emailAuth.js'
 
 const env = {
@@ -11,6 +12,7 @@ const env = {
 }
 
 test('Supabase email registration requests confirmation on the 2aran login URL', async () => {
+  const autoName = funDisplayNameForEmailSignup('reader@example.com')
   const result = await signUpSupabaseEmail(env, {
     email: 'Reader@Example.com', password: 'a-valid-password', name: '读者',
   }, async (url, options) => {
@@ -22,6 +24,17 @@ test('Supabase email registration requests confirmation on the 2aran login URL',
     return { ok: true, json: async () => ({ id: 'new-user', email: 'reader@example.com' }) }
   })
   assert.deepEqual(result, { ok: true, pendingConfirmation: true })
+  assert.ok(autoName.includes('的'))
+})
+
+test('Supabase email registration allocates a fun display name when name is omitted', async () => {
+  const autoName = funDisplayNameForEmailSignup('reader@example.com')
+  await signUpSupabaseEmail(env, {
+    email: 'reader@example.com', password: 'a-valid-password',
+  }, async (_url, options) => {
+    assert.deepEqual(JSON.parse(options.body).data, { display_name: autoName })
+    return { ok: true, json: async () => ({ id: 'new-user', email: 'reader@example.com' }) }
+  })
 })
 
 test('Supabase email registration forwards captcha tokens for bot protection', async () => {

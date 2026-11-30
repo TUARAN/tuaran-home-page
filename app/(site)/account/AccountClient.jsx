@@ -46,7 +46,7 @@ function formatTime(ts) {
 }
 
 export default function AccountClient({ supabaseEmailEnabled = false }) {
-  const { loading, user } = useSessionAccount()
+  const { loading, user, refresh } = useSessionAccount()
   const [activeTab, setActiveTab] = useState('overview')
   const [identities, setIdentities] = useState([])
   const [oauthGrants, setOauthGrants] = useState([])
@@ -61,6 +61,13 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
   const [supabaseEmail, setSupabaseEmail] = useState('')
   const [supabasePassword, setSupabasePassword] = useState('')
   const [bindingSupabase, setBindingSupabase] = useState(false)
+  const [displayNameDraft, setDisplayNameDraft] = useState('')
+  const [savingDisplayName, setSavingDisplayName] = useState(false)
+  const [displayNameNotice, setDisplayNameNotice] = useState('')
+
+  useEffect(() => {
+    setDisplayNameDraft(user?.name || '')
+  }, [user?.name])
 
   useEffect(() => {
     if (!user?.id) return
@@ -102,6 +109,35 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
   const xBound = boundProviders.has('x')
   const wechatBound = boundProviders.has('wechat')
   const supabaseBound = boundProviders.has('supabase')
+
+  async function saveDisplayName(event) {
+    event.preventDefault()
+    if (savingDisplayName) return
+    setDisplayNameNotice('')
+    setActionError('')
+    setSavingDisplayName(true)
+    try {
+      const response = await fetch('/api/account/profile', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: displayNameDraft }),
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) {
+        const messages = {
+          INVALID_NAME: '昵称不能为空，且不超过 50 个字符。',
+          NOT_FOUND: '账号资料尚未就绪，请重新登录后再试。',
+        }
+        throw new Error(messages[data?.error] || '保存失败，请稍后再试。')
+      }
+      await refresh()
+      setDisplayNameNotice('昵称已更新。')
+    } catch (error) {
+      setActionError(String(error?.message || error))
+    } finally {
+      setSavingDisplayName(false)
+    }
+  }
 
   async function bindSupabaseEmail(event) {
     event.preventDefault()
@@ -236,6 +272,32 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
               </div>
             </dl>
           </div>
+          <form onSubmit={saveDisplayName} className="mt-5 border-t border-[var(--site-line)] pt-5">
+            <label className="block">
+              <span className="text-[13px] font-medium text-[var(--site-ink)]">昵称</span>
+              <p className="mt-1 text-[12px] leading-5 text-[var(--site-muted)]">
+                邮箱注册将自动分配趣味昵称；可在此修改，评论与站内展示会使用该名称。
+              </p>
+              <input
+                type="text"
+                maxLength={50}
+                required
+                value={displayNameDraft}
+                onChange={(event) => setDisplayNameDraft(event.target.value)}
+                className="mt-3 w-full rounded-lg border border-[var(--site-line)] bg-transparent px-3 py-2.5 text-sm text-[var(--site-ink)] outline-none transition focus:border-[var(--site-green)]"
+              />
+            </label>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                disabled={savingDisplayName || displayNameDraft.trim() === (user?.name || '').trim()}
+                className="rounded-lg bg-[var(--site-ink)] px-4 py-2 text-sm font-medium text-[var(--page-bg)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {savingDisplayName ? '保存中…' : '保存昵称'}
+              </button>
+              {displayNameNotice ? <p className="text-sm text-[var(--site-green)]">{displayNameNotice}</p> : null}
+            </div>
+          </form>
         </section>
 
         <section className="account-metric-grid grid grid-cols-3 gap-2 md:gap-4" aria-label="账号权益概览">

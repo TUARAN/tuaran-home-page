@@ -22,6 +22,7 @@ import { recordUserLogin } from '../../../../lib/auth/userDirectory'
 import { clearGuestCookie, mergeGuestFromRequest } from '../../../../lib/auth/guestSession'
 import { awardRegisterOnLogin } from '../../../../lib/ledger/points'
 import { ensureIdentityForUser, resolveIdentityForLogin } from '../../../../lib/auth/accountIdentities'
+import { funDisplayNameForAccount } from '../../../../lib/auth/userDisplayName'
 import { resolveEmailAuthCaptcha } from '../../../../lib/auth/authCaptchaGate'
 import { getIntegrationEnv } from '../../../../lib/site/integrationKeys'
 import { isSupabaseEmailAuthEnabled, signInSupabaseEmail } from '../../../../lib/supabase/emailAuth'
@@ -184,6 +185,8 @@ export async function POST(req) {
     if (!resolved.ok) return Response.json({ error: resolved.error }, { status: resolved.status || 500 })
     user = resolved.user
     if (resolved.isNewAccount) {
+      profile.name = funDisplayNameForAccount(user.id)
+      user = { ...user, name: profile.name }
       const ensured = await ensureIdentityForUser({ provider: 'supabase', providerAccountId, userId: user.id, profile })
       if (!ensured.ok && ensured.error === 'IDENTITY_ALREADY_BOUND') {
         resolved = await resolveIdentityForLogin({ provider: 'supabase', providerAccountId, profile, fallbackUser })

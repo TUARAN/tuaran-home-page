@@ -66,6 +66,7 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
   const [credExpiresDays, setCredExpiresDays] = useState('90')
   const [creatingCredential, setCreatingCredential] = useState(false)
   const [freshCredentialToken, setFreshCredentialToken] = useState('')
+  const [freshCredentialConsumed, setFreshCredentialConsumed] = useState(false)
   const [disablingCredential, setDisablingCredential] = useState('')
 
   useEffect(() => {
@@ -137,6 +138,7 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
     if (creatingCredential) return
     setActionError('')
     setFreshCredentialToken('')
+    setFreshCredentialConsumed(false)
     setCreatingCredential(true)
     try {
       const expiresDays = Number(credExpiresDays)
@@ -152,11 +154,15 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
       if (!response.ok) {
         const messages = {
           INVALID_LABEL: '请填写凭证名称（例如某智能体或脚本用途）。',
+          INVALID_EXPIRES: '有效天数需在 1～365 之间。',
           CREDENTIAL_LIMIT: '有效凭证已达上限，请先停用不再使用的凭证。',
           RATE_LIMITED: '签发过于频繁，请稍后再试。',
+          LOGIN_REQUIRED: '登录已过期，请刷新后重试。',
+          CREDENTIAL_CREATE_FAILED: '凭证生成失败，请刷新后重试。',
         }
         throw new Error(messages[data?.error] || '签发失败，请稍后再试。')
       }
+      setFreshCredentialConsumed(false)
       setFreshCredentialToken(data?.token || '')
       setCredLabel('')
       if (data?.credential) {
@@ -192,12 +198,38 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
   }
 
   async function copyFreshCredential() {
-    if (!freshCredentialToken || typeof navigator?.clipboard?.writeText !== 'function') return
+    if (freshCredentialConsumed || !freshCredentialToken) return
+    const value = freshCredentialToken
     try {
-      await navigator.clipboard.writeText(freshCredentialToken)
+      if (typeof navigator?.clipboard?.writeText === 'function') {
+        await navigator.clipboard.writeText(value)
+      } else {
+        const input = document.createElement('textarea')
+        input.value = value
+        input.style.position = 'fixed'
+        input.style.opacity = '0'
+        document.body.appendChild(input)
+        input.select()
+        const copied = document.execCommand('copy')
+        input.remove()
+        if (!copied) throw new Error('COPY_FAILED')
+      }
+      setFreshCredentialToken('')
+      setFreshCredentialConsumed(true)
     } catch {
-      /* ignore */
+      setActionError('复制失败，请检查浏览器剪贴板权限后重试。')
     }
+  }
+
+  function dismissFreshCredential() {
+    if (freshCredentialConsumed) {
+      setFreshCredentialConsumed(false)
+      return
+    }
+    if (!freshCredentialToken) return
+    const ok = window.confirm('尚未复制凭证。关闭后本页无法再次显示明文，只能新建一条凭证。仍要关闭？')
+    if (!ok) return
+    setFreshCredentialToken('')
   }
 
   async function saveDisplayName(event) {
@@ -514,14 +546,25 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
             </button>
           </form>
 
-          {freshCredentialToken ? (
-            <div className={styles.tokenBanner}>
-              <p className={styles.fieldLabel}>新凭证（仅显示一次）</p>
-              <code className={styles.tokenCode}>{freshCredentialToken}</code>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" onClick={copyFreshCredential} className={styles.btnGhost}>复制凭证</button>
-                <button type="button" onClick={() => setFreshCredentialToken('')} className="text-[12px] text-[var(--site-muted)]">我已保存，关闭</button>
-              </div>
+          {freshCredentialToken || freshCredentialConsumed ? (
+            <div className={freshCredentialConsumed ? `${styles.tokenBanner} ${styles.tokenBannerDone}` : styles.tokenBanner}>
+              {freshCredentialConsumed ? (
+                <>
+                  <p className={styles.fieldLabel}>凭证已复制</p>
+                  <p className={styles.fieldHint}>明文已从本页移除，无法再次复制。若丢失，请新建一条凭证。</p>
+                  <button type="button" onClick={dismissFreshCredential} className={`${styles.btnGhost} mt-2`}>知道了</button>
+                </>
+              ) : (
+                <>
+                  <p className={styles.fieldLabel}>新凭证（仅显示一次）</p>
+                  <p className={styles.fieldHint}>请先复制；复制后本页不再显示明文，且不能再次复制。</p>
+                  <code className={styles.tokenCode}>{freshCredentialToken}</code>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button type="button" onClick={copyFreshCredential} className={styles.btnGhost}>复制凭证</button>
+                    <button type="button" onClick={dismissFreshCredential} className="text-[12px] text-[var(--site-muted)]">暂不复制，关闭</button>
+                  </div>
+                </>
+              )}
             </div>
           ) : null}
 

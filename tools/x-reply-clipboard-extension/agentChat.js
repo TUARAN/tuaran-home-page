@@ -5,7 +5,7 @@
   const SESSION_KEY = "xrcAgentSessionV1";
   const SHELL_KEY = "xrcAgentShellV1";
   const FRAME_KEY = "xrcAgentFrameV1";
-  const FRAME_DEFAULT = { width: 360, height: 480 };
+  const FRAME_DEFAULT = { width: 400, height: 480 };
   const FRAME_MIN = { width: 320, height: 400 };
   const THREAD_DOCK_WIDTH = 720;
   const PANEL_LARGE = 920;
@@ -1382,6 +1382,8 @@
     cross: '<path d="m4.6 4.6 6.8 6.8M11.4 4.6l-6.8 6.8"/>',
     chevron: '<path d="m6 4 4 4-4 4"/>',
     arrow: '<path d="M3.4 8h9.2M9 4.4 12.6 8 9 11.6"/>',
+    pause: '<path d="M5.6 3.6v8.8M10.4 3.6v8.8"/>',
+    command: '<path d="M5.4 5.4h5.2v5.2H5.4z"/><path d="M5.4 5.4H4.2a1.6 1.6 0 1 1 1.2-1.2v1.2M10.6 5.4h1.2a1.6 1.6 0 1 0-1.2-1.2v1.2M5.4 10.6H4.2a1.6 1.6 0 1 0 1.2 1.2v-1.2M10.6 10.6h1.2a1.6 1.6 0 1 1-1.2 1.2v-1.2"/>',
     spark: '<path d="M8 2.4 9.3 6.7 13.6 8 9.3 9.3 8 13.6 6.7 9.3 2.4 8 6.7 6.7 8 2.4z"/>',
     shield: '<path d="M8 2 3.2 3.8v3.6c0 3 2 5.2 4.8 6.6 2.8-1.4 4.8-3.6 4.8-6.6V3.8L8 2z"/><path d="M8 6v3M8 11h.01"/>',
     ip: '<circle cx="8" cy="8" r="6"/><path d="M2.2 8h11.6M8 2.2c1.5 1.7 2.3 3.6 2.3 5.8s-.8 4.1-2.3 5.8C6.5 12.1 5.7 10.2 5.7 8s.8-4.1 2.3-5.8"/>'
@@ -1544,8 +1546,19 @@
     bell.append(badge);
     const closeButton = actionButton("关闭插件", "close", "xrc-agent-tool xrc-agent-close", "close");
     closeButton.title = "关闭插件";
-    tools.append(railZoomButton(), bell, closeButton);
-    head.append(row, tools, todayChips());
+    const palette = actionButton("命令面板（⌘K）", "palette", "xrc-agent-tool xrc-agent-palette-open", "command");
+    palette.title = "命令面板（⌘K / Ctrl+K）";
+    palette.append(el("kbd", "xrc-agent-kbd", "⌘K"));
+    const theme = actionButton("外观", "theme", "xrc-agent-tool xrc-agent-theme", "theme");
+    theme.title = "切换外观";
+    const pause = el("button", "xrc-agent-tool xrc-agent-pause");
+    pause.type = "button";
+    pause.dataset.xrcAgentCommand = "暂停全部";
+    pause.title = "暂停全部（先确认）";
+    pause.setAttribute("aria-label", "暂停全部");
+    pause.append(icon("pause"), el("span", "xrc-agent-label", "暂停全部"));
+    tools.append(palette, theme, pause, bell, railZoomButton(), closeButton);
+    head.append(row, tools);
     return head;
   }
 
@@ -1589,42 +1602,119 @@
     return accept(rootNode, host, text);
   }
 
+  // v5.10 cockpit: five tabs at the bottom; low-frequency actions live in the ⌘K palette.
+  const COCKPIT_TABS = [["对话", "chat", "thread"], ["排班", "schedule", "advanced"], ["报告", "report", "report"], ["监控", "monitor", "monitor"], ["工具", "toolbox", "toolbox"]];
+  const PALETTE_ACTIONS = [["记忆", "profile", "persona", "账号人格与记忆"], ["模型", "model", "model", "模型与线路设置"], ["外观", "theme", "theme", "浅色 / 深色 / 跟随系统"], ["说明", "docs", "docs", "文档中心"], ["重置", "reset", "reset", "重置面板"]];
+  const PALETTE_COMMANDS = [["暂停全部", "pause", "先确认再暂停"], ["开始全部", "arrow", "先确认再开始"], ["现在在干什么", "spark", "读取运行状态"], ["最近有报警吗", "shield", "看报警"]];
+
+  function cockpitBand() {
+    const band = el("section", "xrc-agent-band");
+    band.setAttribute("data-xrc-agent-band", "");
+    band.setAttribute("aria-label", "运行状态");
+    const ring = el("div", "xrc-agent-ring");
+    ring.setAttribute("data-xrc-agent-ring", "");
+    ring.style?.setProperty?.("--xrc-ring", "0");
+    const ringText = el("b", "xrc-agent-ring-text", "--");
+    ringText.setAttribute("data-xrc-agent-ring-text", "");
+    ring.append(ringText);
+    const info = el("div", "xrc-agent-band-info");
+    const now = el("p", "xrc-agent-band-now");
+    const led = el("i", "xrc-agent-led");
+    led.setAttribute("data-xrc-agent-led", "");
+    led.dataset.state = "unknown";
+    const nowTask = el("span", "xrc-agent-band-task", "读取中");
+    nowTask.setAttribute("data-xrc-agent-band-task", "");
+    now.append(led, nowTask);
+    const next = el("p", "xrc-agent-band-next");
+    const nextLabel = el("span", "", "下一项 —");
+    nextLabel.setAttribute("data-xrc-agent-next", "");
+    const countdown = el("time", "xrc-agent-countdown", "");
+    countdown.setAttribute("data-xrc-agent-countdown", "");
+    next.append(nextLabel, countdown);
+    info.append(now, next);
+    band.append(ring, info, todayChips());
+    return band;
+  }
+
+  function commandPalette() {
+    const palette = el("div", "xrc-agent-more xrc-agent-palette");
+    palette.setAttribute("data-xrc-agent-more", "");
+    palette.setAttribute("role", "dialog");
+    palette.setAttribute("aria-label", "命令面板");
+    setHidden(palette, true);
+    const box = el("div", "xrc-agent-palette-box");
+    const search = el("input", "xrc-agent-palette-input");
+    search.type = "search";
+    search.placeholder = "输入命令或页面，Enter 执行";
+    search.setAttribute("aria-label", "搜索命令");
+    search.setAttribute("data-xrc-agent-palette-input", "");
+    const list = el("div", "xrc-agent-palette-list");
+    list.setAttribute("role", "listbox");
+    list.append(el("small", "xrc-agent-palette-group", "页面与设置"));
+    for (const [label, action, iconName, hint] of PALETTE_ACTIONS) {
+      const item = menuButton(label, action, iconName);
+      item.className += " xrc-agent-palette-item";
+      item.dataset.xrcAgentKeywords = `${label} ${hint}`;
+      item.append(el("small", "xrc-agent-palette-hint", hint));
+      list.append(item);
+    }
+    list.append(el("small", "xrc-agent-palette-group", "命令"));
+    for (const [text, iconName, hint] of PALETTE_COMMANDS) {
+      const item = el("button", "xrc-agent-menu-item xrc-agent-palette-item");
+      item.type = "button";
+      item.dataset.xrcAgentCommand = text;
+      item.dataset.xrcAgentKeywords = `${text} ${hint}`;
+      item.append(icon(iconName), el("span", "xrc-agent-label", text), el("small", "xrc-agent-palette-hint", hint));
+      list.append(item);
+    }
+    box.append(search, list, chromeReadout("xrc-agent-menu-meta"));
+    palette.append(box);
+    return palette;
+  }
+
+  function filterPalette(rootNode, query) {
+    const words = String(query || "").trim().toLowerCase();
+    let first = null;
+    for (const item of nodesOf(rootNode, ".xrc-agent-palette-item")) {
+      const match = !words || String(item.dataset?.xrcAgentKeywords || "").toLowerCase().includes(words);
+      setHidden(item, !match);
+      if (match && !first) first = item;
+    }
+    return first;
+  }
+
+  function openPalette(rootNode, open) {
+    const palette = rootNode.querySelector("[data-xrc-agent-more]");
+    if (!palette) return false;
+    const opening = open ?? palette.hidden === true;
+    setHidden(palette, !opening);
+    const search = palette.querySelector?.("[data-xrc-agent-palette-input]");
+    if (opening && search) {
+      search.value = "";
+      filterPalette(rootNode, "");
+      root.setTimeout?.(() => search.focus?.(), 0);
+    }
+    return opening;
+  }
+
   function build(rootNode) {
     rootNode.replaceChildren?.();
     while (rootNode.firstChild) rootNode.removeChild(rootNode.firstChild);
-    const rail = el("nav", "xrc-agent-rail");
+    const rail = el("nav", "xrc-agent-rail xrc-agent-tabs");
     rail.setAttribute("data-xrc-agent-rail", "");
+    rail.setAttribute("aria-label", "智能体页面");
     const top = el("div", "xrc-agent-rail-top");
-    top.append(
-      railGroup("对话", [
-        railButton("对话", "chat", "thread"),
-        railButton("排班", "schedule", "advanced"),
-        railButton("记忆", "profile", "persona")
-      ]),
-      railGroup("设置", [
-        railButton("模型", "model", "model")
-      ]),
-      railGroup("运营", [
-        railButton("报告", "report", "report"),
-        railButton("监控", "monitor", "monitor"),
-        railButton("工具", "toolbox", "toolbox")
-      ])
-    );
-    const bottom = el("div", "xrc-agent-rail-bottom");
-    bottom.append(
-      railButton("外观", "theme", "theme"),
-      railButton("说明", "docs", "docs"),
-      railButton("重置", "reset", "reset"),
-      railButton("其他", "more", "more")
-    );
-    rail.append(top, bottom);
-    const more = el("div", "xrc-agent-more");
-    more.setAttribute("data-xrc-agent-more", "");
-    setHidden(more, true);
-    more.append(
-      chromeReadout("xrc-agent-menu-meta")
-    );
-
+    for (const [label, action, iconName] of COCKPIT_TABS) {
+      const button = railButton(label, action, iconName);
+      if (action === "monitor") {
+        const badge = el("span", "xrc-agent-tab-badge", "");
+        badge.setAttribute("data-xrc-agent-alerts", "");
+        setHidden(badge, true);
+        button.append(badge);
+      }
+      top.append(button);
+    }
+    rail.append(top);
     const main = el("div", "xrc-agent-main");
     const head = pageHead("AGENT", "大互动智能体");
     const log = el("div", "xrc-agent-log");
@@ -1634,7 +1724,7 @@
     main.append(activityDrawer(), profileDrawer(), log, composer());
     const stage = el("div", "xrc-agent-stage");
     stage.append(main);
-    rootNode.append(rail, head, stage, more);
+    rootNode.append(head, cockpitBand(), stage, rail, commandPalette());
   }
 
   async function remember(rootNode, host, store) {
@@ -1850,9 +1940,8 @@
       });
       return panel.dataset.xrcAgentRail;
     }
-    if (action === "menu" || action === "more") {
-      const menu = rootNode.querySelector("[data-xrc-agent-more]");
-      setHidden(menu, menu?.hidden !== true);
+    if (action === "menu" || action === "more" || action === "palette") {
+      openPalette(rootNode);
       return action;
     }
     setHidden(rootNode.querySelector("[data-xrc-agent-more]"), true);
@@ -1880,6 +1969,7 @@
     if (action === "copy" || action === "retry" || action === "dismiss-confirm") {
       return turnAction(rootNode, host, button, action);
     }
+    if (COCKPIT_TABS.some(([, tab]) => tab === action)) keepChatScroll(rootNode, action);
     if (action === "chat") {
       if (profileOpen(rootNode)) {
         setHidden(rootNode.querySelector("[data-xrc-agent-profile]"), true);
@@ -2027,6 +2117,77 @@
     });
   }
 
+  function clockText(ms) {
+    const total = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+    const pad = (part) => String(part).padStart(2, "0");
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    return hours ? `${hours}:${pad(minutes)}:${pad(total % 60)}` : `${pad(minutes)}:${pad(total % 60)}`;
+  }
+
+  // Ticks every second from the numbers paintBand stored; it never reads the host.
+  function paintClock(rootNode, now = Date.now()) {
+    const data = rootNode?.dataset || {};
+    const countdown = rootNode?.querySelector?.("[data-xrc-agent-countdown]");
+    const nextAt = Number(data.xrcAgentNextAt) || 0;
+    if (countdown) countdown.textContent = nextAt > now ? clockText(nextAt - now) : "";
+    const ring = rootNode?.querySelector?.("[data-xrc-agent-ring]");
+    const ringText = rootNode?.querySelector?.("[data-xrc-agent-ring-text]");
+    const start = Number(data.xrcAgentSliceStart) || 0;
+    const seconds = Number(data.xrcAgentSliceSeconds) || 0;
+    const live = data.xrcAgentRunning === "1" && start > 0 && seconds > 0;
+    const ratio = live ? Math.min(1, Math.max(0, (now - start) / (seconds * 1000))) : 0;
+    ring?.style?.setProperty?.("--xrc-ring", String(Math.round(ratio * 1000) / 1000));
+    if (ring) ring.title = live ? `本轮时间片已过 ${Math.round(ratio * 100)}%` : "当前没有进行中的时间片";
+    if (ringText) ringText.textContent = live ? `${Math.round(ratio * 100)}%` : "--";
+  }
+
+  function paintBand(rootNode, host, view) {
+    const band = rootNode.querySelector("[data-xrc-agent-band]");
+    if (!band) return;
+    let cockpit = null;
+    try { cockpit = typeof host?.cockpit === "function" ? host.cockpit() : null; } catch (error) { cockpit = null; }
+    const state = view?.paused === true ? "paused" : view?.paused === false ? "running" : "unknown";
+    const led = band.querySelector("[data-xrc-agent-led]");
+    if (led) led.dataset.state = state;
+    const task = band.querySelector("[data-xrc-agent-band-task]");
+    if (task) {
+      task.textContent = view?.taskName
+        ? `${state === "paused" ? "已暂停" : "运行中"} · ${view.taskName}`
+        : state === "paused" ? "排班已暂停" : view?.ok === false ? "状态未读到" : state === "running" ? "运行中 · 当前无任务" : "读取中";
+    }
+    const next = band.querySelector("[data-xrc-agent-next]");
+    if (next) {
+      next.textContent = cockpit?.nextLabel ? `下一项 ${cockpit.nextLabel}`
+        : cockpit && cockpit.enabled === false ? "排班已暂停，暂不安排下一项" : "暂无下一项";
+    }
+    rootNode.dataset.xrcAgentNextAt = String(Number(cockpit?.nextAt) || 0);
+    rootNode.dataset.xrcAgentSliceStart = String(Number(cockpit?.sliceStartedAt) || 0);
+    rootNode.dataset.xrcAgentSliceSeconds = String(Number(cockpit?.sliceSeconds) || 0);
+    rootNode.dataset.xrcAgentRunning = state === "running" && view?.taskName ? "1" : "";
+    const badge = rootNode.querySelector("[data-xrc-agent-alerts]");
+    const alerts = Math.max(0, Number(cockpit?.alerts) || 0);
+    if (badge) {
+      badge.textContent = alerts > 99 ? "99+" : String(alerts);
+      setHidden(badge, alerts === 0);
+    }
+    paintClock(rootNode);
+  }
+
+  // Leaving the chat for a tab keeps the thread where the reader left it.
+  function keepChatScroll(rootNode, action) {
+    const log = rootNode.querySelector("[data-xrc-agent-log]");
+    if (!log) return;
+    if (action !== "chat") {
+      if (currentPage(panelOf(rootNode)) === "chat") rootNode.dataset.xrcAgentScroll = String(Number(log.scrollTop) || 0);
+      return;
+    }
+    const saved = rootNode.dataset.xrcAgentScroll;
+    if (saved == null || saved === "") return;
+    delete rootNode.dataset.xrcAgentScroll;
+    root.requestAnimationFrame?.(() => { log.scrollTop = Number(saved) || 0; });
+  }
+
   function sync(rootNode, host) {
     if (!rootNode || rootNode.dataset.xrcAgentReady !== "1") return;
     const view = host?.snapshot ? describeRuntime(host.snapshot()) : null;
@@ -2034,6 +2195,7 @@
     const account = view?.account || currentAccount(host);
     if (view) paintStrip(strip, { ...view, account: view.account || account }, rootNode);
     else paintStrip(strip, { account }, rootNode);
+    paintBand(rootNode, host, view);
     paintAccountReadout(rootNode, account);
     mirrorChrome(rootNode);
     paintRail(rootNode);
@@ -2104,6 +2266,12 @@
       return runAction(rootNode, host, handle);
     });
     bindResize(panel, host);
+    const ticker = root.setInterval?.(() => {
+      if (rootNode.isConnected === false) { root.clearInterval?.(ticker); return; }
+      if (root.document?.hidden) return;
+      paintClock(rootNode);
+    }, 1000);
+    ticker?.unref?.();
     loadFrame(storage).then((frame) => applyFrame(panel, frame)).catch(() => applyFrame(panel, FRAME_DEFAULT));
     const loading = loadSession(storage).then((stored) => {
       const current = sessions.get(rootNode);
@@ -2126,7 +2294,24 @@
       event.preventDefault();
       return submitDraft(rootNode, host);
     });
+    panel.addEventListener("keydown", (event) => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && String(event.key || "").toLowerCase() === "k") {
+        event.preventDefault?.();
+        event.stopPropagation?.();
+        openPalette(rootNode);
+      }
+    });
+    rootNode.addEventListener("input", (event) => {
+      const search = event.target?.closest?.("[data-xrc-agent-palette-input]");
+      if (search) filterPalette(rootNode, search.value);
+    });
     rootNode.addEventListener("keydown", (event) => {
+      const search = event.target?.closest?.("[data-xrc-agent-palette-input]");
+      if (search && event.key === "Enter" && !event.isComposing) {
+        event.preventDefault?.();
+        filterPalette(rootNode, search.value)?.click?.();
+        return null;
+      }
       if (event.key === "Escape") {
         setHidden(rootNode.querySelector("[data-xrc-agent-more]"), true);
         if (activityOpen(rootNode)) {
@@ -2158,6 +2343,7 @@
       const button = event.target?.closest?.("[data-xrc-agent-command]");
       if (!button) return null;
       if (typeof rootNode.contains === "function" && !rootNode.contains(button)) return null;
+      setHidden(rootNode.querySelector("[data-xrc-agent-more]"), true);
       return accept(rootNode, host, button.dataset.xrcAgentCommand || button.textContent || "");
     });
   }

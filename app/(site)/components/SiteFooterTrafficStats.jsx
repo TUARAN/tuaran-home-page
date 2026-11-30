@@ -15,6 +15,20 @@ function formatCount(value, locale) {
   }).format(n)
 }
 
+function readPageResponseMs() {
+  if (typeof performance === 'undefined') return null
+  const [nav] = performance.getEntriesByType('navigation')
+  if (!nav) return null
+  const ms = nav.responseStart - nav.startTime
+  if (!Number.isFinite(ms) || ms < 0) return null
+  return Math.round(ms)
+}
+
+function formatResponseMs(ms) {
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return '—'
+  return `${Math.round(ms)}ms`
+}
+
 function StatPair({ value, label, hint, prominent = false }) {
   return (
     <span className="inline-flex items-baseline gap-1.5" title={hint || undefined}>
@@ -57,6 +71,11 @@ function labelsForSource(source, locale) {
 export default function SiteFooterTrafficStats({ className = '' }) {
   const { locale } = useLocale()
   const [stats, setStats] = useState(null)
+  const [responseMs, setResponseMs] = useState(null)
+
+  useEffect(() => {
+    setResponseMs(readPageResponseMs())
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -78,6 +97,13 @@ export default function SiteFooterTrafficStats({ className = '' }) {
   const weekPvValue = formatCount(stats?.weekPv, locale)
   const weekUvValue = formatCount(stats?.weekUv, locale)
   const usingFallback = Boolean(stats?.fallback)
+  const responseValue = formatResponseMs(responseMs)
+  const responseHint = pick(
+    locale,
+    '本页 HTML 首字节时间（TTFB），来自当前浏览器 Navigation Timing',
+    'Time to first byte for this page (Navigation Timing in your browser)',
+  )
+  const responseLabel = pick(locale, '响应', 'Response')
 
   return (
     <div
@@ -98,6 +124,7 @@ export default function SiteFooterTrafficStats({ className = '' }) {
           {pick(locale, '访问统计', 'Traffic')}
         </Link>
         <StatPair value={totalValue} label={labels.total} hint={labels.totalHint} prominent />
+        <StatPair value={responseValue} label={responseLabel} hint={responseHint} />
       </div>
       <div className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[var(--site-muted)]">
         <StatPair value={weekPvValue} label={labels.weekPv} hint={labels.weekPvHint} />

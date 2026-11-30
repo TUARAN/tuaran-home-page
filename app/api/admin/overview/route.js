@@ -6,13 +6,14 @@ import { listSiteUsers } from '../../../../lib/auth/userDirectory'
 import { getD1QuickStatus } from '../../../../lib/admin/dbAdmin'
 import { RESEARCH_STYLE_TEMPLATES } from '../../../../lib/research/researchStyleTemplates'
 import { loadOverviewTodayRankings } from '../../../../lib/admin/overviewTodayRankings.mjs'
+import { summarizePaidOrders } from '../../../../lib/pay/summary.mjs'
 import { shanghaiDayStartMs } from '../../../../lib/site/analyticsSources.mjs'
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
 
 /**
- * Dashboard 总览聚合：用户数 / PV / UV / D1 状态 / 最近活动。
+ * Dashboard 总览聚合：用户数 / PV / UV / 支付汇总 / D1 状态 / 最近活动。
  * 复用各业务模块的取数函数，不另起一套查询。Ops 健康仍由
  * /api/admin/ops-console 单独提供（dashboard 并行取）。
  *
@@ -49,6 +50,7 @@ export async function GET(req) {
       db: { status: 'unavailable', tables: null, name: null },
       recent: { users: [], style },
       today: { topContent: [], topReaders: [] },
+      pay: null,
     })
   }
 
@@ -78,13 +80,14 @@ export async function GET(req) {
       `admin:overview:${shanghaiDayStartMs()}`,
       60,
       async () => {
-        const [users, dbSnap, pvTotalRow, pvTodayRow, uvRow] = await Promise.all([
+        const todayStart = shanghaiDayStartMs()
+        const [users, dbSnap, pvTotalRow, pvTodayRow, uvRow, pay] = await Promise.all([
           listSiteUsers(db).catch(() => []),
           getD1QuickStatus(db).catch(() => ({ status: 'error', tableCount: null })),
           db.prepare("SELECT COUNT(*) AS total FROM research_pv_hits WHERE quality = 'qualified'").first().catch(() => null),
           db
             .prepare("SELECT COUNT(*) AS today FROM research_pv_hits WHERE quality = 'qualified' AND created_at >= ?1")
-            .bind(shanghaiDayStartMs())
+            .bind(todayStart)
             .first()
             .catch(() => null),
           db
@@ -97,9 +100,10 @@ export async function GET(req) {
                  END) AS today
                FROM research_pv_hits WHERE quality = 'qualified'`
             )
-            .bind(shanghaiDayStartMs())
+            .bind(todayStart)
             .first()
             .catch(() => null),
+          summarizePaidOrders(db, todayStart).catch(() => null),
         ])
 
         const recentUsers = users.slice(0, 5).map((u) => ({
@@ -111,7 +115,6 @@ export async function GET(req) {
           lastSeenAt: u.lastSeenAt,
         }))
 
-        const todayStart = shanghaiDayStartMs()
         const todayRankings = await loadOverviewTodayRankings(db, todayStart)
 
         return {
@@ -134,6 +137,17 @@ export async function GET(req) {
           },
           recent: { users: recentUsers, style },
           today: todayRankings,
+          pay: pay
+            ? {
+                total: pay.total,
+                paid: pay.paid,
+                pending: pay.pending,
+                abnormal: pay.abnormal,
+                revenueFen: pay.revenueFen,
+                todayPaid: pay.todayPaid,
+                todayRevenueFen: pay.todayRevenueFen,
+              }
+            : null,
         }
       },
     )

@@ -168,7 +168,15 @@ test('订单汇总只把已支付计入营收，并分别统计待支付与异�
     },
   }
   const out = await summarizePaidOrders(fakeDb)
-  assert.deepEqual(out, { total: 5, paid: 2, pending: 2, abnormal: 1, revenueFen: 3500 })
+  assert.deepEqual(out, {
+    total: 5,
+    paid: 2,
+    pending: 2,
+    abnormal: 1,
+    revenueFen: 3500,
+    todayPaid: 0,
+    todayRevenueFen: 0,
+  })
   assert.match(seenSql, /FROM paid_orders/)
   assert.match(seenSql, /status = 'paid'/)
 })
@@ -176,7 +184,7 @@ test('订单汇总只把已支付计入营收，并分别统计待支付与异�
 test('订单汇总在无 D1 或空结果时返回全零', async () => {
   assert.deepEqual(
     await summarizePaidOrders(null),
-    { total: 0, paid: 0, pending: 0, abnormal: 0, revenueFen: 0 }
+    { total: 0, paid: 0, pending: 0, abnormal: 0, revenueFen: 0, todayPaid: 0, todayRevenueFen: 0 }
   )
   const emptyDb = {
     prepare() {
@@ -185,8 +193,38 @@ test('订单汇总在无 D1 或空结果时返回全零', async () => {
   }
   assert.deepEqual(
     await summarizePaidOrders(emptyDb),
-    { total: 0, paid: 0, pending: 0, abnormal: 0, revenueFen: 0 }
+    { total: 0, paid: 0, pending: 0, abnormal: 0, revenueFen: 0, todayPaid: 0, todayRevenueFen: 0 }
   )
+})
+
+test('订单汇总可按 paid_at 统计当日收款', async () => {
+  const dayStart = 1_700_000_000_000
+  let bound = null
+  const fakeDb = {
+    prepare(sql) {
+      assert.match(sql, /paid_at >= \?1/)
+      return {
+        bind(ms) {
+          bound = ms
+          return this
+        },
+        async first() {
+          return { total: 3, paid: 2, pending: 1, abnormal: 0, revenue_fen: 5000, paid_today: 1, today_revenue_fen: 2000 }
+        },
+      }
+    },
+  }
+  const out = await summarizePaidOrders(fakeDb, dayStart)
+  assert.equal(bound, dayStart)
+  assert.deepEqual(out, {
+    total: 3,
+    paid: 2,
+    pending: 1,
+    abnormal: 0,
+    revenueFen: 5000,
+    todayPaid: 1,
+    todayRevenueFen: 2000,
+  })
 })
 
 test('付费墙现金与燃币互斥：配了现金价不再并列展示燃币解锁', () => {

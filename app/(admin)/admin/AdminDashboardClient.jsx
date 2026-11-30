@@ -54,6 +54,10 @@ function dbSub(db) {
   return '连接异常'
 }
 
+function fenToYuan(fen) {
+  return (Math.max(0, Number(fen) || 0) / 100).toFixed(2)
+}
+
 function formatTime(ts) {
   if (!ts) return '—'
   try {
@@ -158,15 +162,12 @@ function DashboardMetric({ label, value, sub, icon, tone = 'neutral', href, inde
       <span className="mt-1.5 block truncate text-[11px] text-[#929487] dark:text-gray-500">{sub}</span>
     </>
   )
-  const dividerClass = index === 0
-    ? ''
-    : index === 1
-      ? 'border-l border-[#e6e7df] dark:border-[#1b2430]'
-      : index === 4
-        ? 'col-span-2 border-t border-[#e6e7df] dark:border-[#1b2430] md:col-span-1 md:border-l md:border-t-0'
-        : index % 2 === 1
-          ? 'border-l border-t border-[#e6e7df] dark:border-[#1b2430] md:border-t-0'
-          : 'border-t border-[#e6e7df] dark:border-[#1b2430] md:border-l md:border-t-0'
+  const dividerClass =
+    index === 0
+      ? ''
+      : index % 2 === 1
+        ? 'border-l border-[#e6e7df] dark:border-[#1b2430]'
+        : 'border-t border-[#e6e7df] dark:border-[#1b2430] md:border-l md:border-t-0'
   const className = `group min-w-0 px-4 py-3.5 transition hover:bg-[#f8f8f4] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-600 dark:hover:bg-[#131b25] ${dividerClass}`
 
   return href ? (
@@ -297,6 +298,7 @@ export default function AdminDashboardClient() {
   const uv = overview?.uv
   const users = overview?.users
   const db = overview?.db
+  const pay = overview?.pay
   const recentUsers = overview?.recent?.users || []
   const activeStyle = overview?.recent?.style || null
   const todayTopContent = overview?.today?.topContent || []
@@ -341,12 +343,27 @@ export default function AdminDashboardClient() {
           </span>
         </header>
 
-        <div className="grid grid-cols-2 border-t border-[#e6e7df] dark:border-[#1b2430] md:grid-cols-5">
+        <div className="grid grid-cols-2 border-t border-[#e6e7df] dark:border-[#1b2430] md:grid-cols-6">
           <DashboardMetric index={0} label="注册用户" value={users?.count != null ? users.count : '—'} sub="全部登录账号" icon="users" href="/admin/users" />
           <DashboardMetric index={1} label="今日阅读" value={pv?.today != null ? pv.today : '—'} sub={pv?.total != null ? `累计 ${pv.total.toLocaleString('zh-CN')}` : '有效阅读'} icon="analytics" href="/admin/content-weekly?days=1#reading" />
           <DashboardMetric index={2} label="今日用户" value={uv?.today != null ? uv.today : '—'} sub={uv?.total != null ? `累计 ${uv.total.toLocaleString('zh-CN')}` : '独立读者'} icon="users" href="/admin/content-weekly?days=1#reading" />
-          <DashboardMetric index={3} label="D1 数据库" value={dbValue(db)} sub={dbSub(db)} icon="database" tone={dbTone(db?.status)} href="/admin/db" />
-          <DashboardMetric index={4} label="自动化" value={ops?.label || '—'} sub={ops?.latencyMs != null ? `${ops.latencyMs}ms 响应` : '运行台账'} icon="ops" tone={opsTone(ops?.status)} href="/admin/ops" />
+          <DashboardMetric
+            index={3}
+            label="今日收款"
+            value={pay?.todayRevenueFen != null ? `¥${fenToYuan(pay.todayRevenueFen)}` : '—'}
+            sub={
+              pay
+                ? pay.todayPaid > 0
+                  ? `今日 ${pay.todayPaid} 笔 · 累计 ¥${fenToYuan(pay.revenueFen)}`
+                  : `累计 ¥${fenToYuan(pay.revenueFen)}${pay.pending ? ` · ${pay.pending} 笔待付` : ''}`
+                : '现金订单'
+            }
+            icon="payment"
+            tone={pay?.todayPaid ? 'success' : 'neutral'}
+            href="/admin/pay"
+          />
+          <DashboardMetric index={4} label="D1 数据库" value={dbValue(db)} sub={dbSub(db)} icon="database" tone={dbTone(db?.status)} href="/admin/db" />
+          <DashboardMetric index={5} label="自动化" value={ops?.label || '—'} sub={ops?.latencyMs != null ? `${ops.latencyMs}ms 响应` : '运行台账'} icon="ops" tone={opsTone(ops?.status)} href="/admin/ops" />
         </div>
       </section>
 

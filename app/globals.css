@@ -2022,12 +2022,39 @@
   }
 
   .home-section-icon-action {
+    cursor: pointer;
     line-height: 1;
-    transition: color 220ms ease, transform 220ms ease;
+    color: var(--site-muted);
+    border-color: var(--site-line);
+    background: color-mix(in srgb, var(--site-panel-strong) 78%, transparent);
+    box-shadow:
+      0 1px 0 color-mix(in srgb, var(--site-ink) 5%, transparent),
+      0 4px 12px color-mix(in srgb, var(--site-shadow) 16%, transparent);
+    transition:
+      color 220ms ease,
+      transform 220ms ease,
+      border-color 220ms ease,
+      background 220ms ease,
+      box-shadow 220ms ease;
   }
 
   .home-section-icon-action:hover:not(:disabled) {
-    color: var(--site-ink);
+    color: var(--site-accent-strong);
+    border-color: color-mix(in srgb, var(--site-accent) 42%, var(--site-line));
+    background: color-mix(in srgb, var(--site-panel-strong) 94%, transparent);
+    box-shadow:
+      0 1px 0 color-mix(in srgb, var(--site-ink) 8%, transparent),
+      0 8px 20px color-mix(in srgb, var(--site-shadow) 32%, transparent);
+    transform: translateY(-1px);
+  }
+
+  .home-section-icon-action:active:not(:disabled) {
+    transform: translateY(0);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--site-shadow) 18%, transparent);
+  }
+
+  .home-section-icon-action:focus-visible {
+    outline-color: var(--site-accent);
   }
 
   .home-section-icon-action svg {

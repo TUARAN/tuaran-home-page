@@ -78,9 +78,7 @@ const HOME_EXPLORE_GROUPS = [
     tone: 'knowledge',
     items: [
       { id: 'learn-ai', href: '/articles?subject=ai_dev', title: 'AI 与开发', titleEn: 'AI & development', desc: '模型、Agent 与开发工具', descEn: 'Models, agents and developer tools', icon: IconRobot },
-      { id: 'agents', href: '/topics/ai-agents', title: 'AI 智能体', titleEn: 'AI agents', desc: '智能体实践与 OpenClaw', descEn: 'Agent practice and OpenClaw', icon: IconRobot },
       { id: 'practice', href: '/articles?group=practice', title: '工程实践', titleEn: 'Engineering practice', desc: '案例、实作与指南', descEn: 'Cases, build logs and guides', icon: IconTools },
-      { id: 'cloud', href: '/topics/frontend-cloud', title: '前端与云', titleEn: 'Frontend and cloud', desc: 'Next.js、Cloudflare 与站点工程', descEn: 'Next.js, Cloudflare and site engineering', icon: IconCloud },
       { id: 'subscribe', href: '/frontend-weekly', title: '前端周看', titleEn: 'Frontend Weekly', desc: '前端与 AI 工程情报', descEn: 'Frontend and AI engineering briefings', icon: IconNews },
       { id: 'books', href: '/resources/books', title: '图书馆', titleEn: 'Library', desc: '已出版图书与站内可读资源', descEn: 'Published and online books', icon: LibraryMark },
     ],
@@ -90,7 +88,10 @@ const HOME_EXPLORE_GROUPS = [
     label: '更多观察',
     labelEn: 'More notes',
     tone: 'knowledge',
+    collapsed: true,
     items: [
+      { id: 'agents', href: '/topics/ai-agents', title: 'AI 智能体', titleEn: 'AI agents', desc: '智能体实践与 OpenClaw', descEn: 'Agent practice and OpenClaw', icon: IconRobot },
+      { id: 'cloud', href: '/topics/frontend-cloud', title: '前端与云', titleEn: 'Frontend and cloud', desc: 'Next.js、Cloudflare 与站点工程', descEn: 'Next.js, Cloudflare and site engineering', icon: IconCloud },
       { id: 'companies', href: '/articles?subject=company_research', title: '公司调研', titleEn: 'Company research', desc: '公司画像与商业分析', descEn: 'Companies and business analysis', icon: IconBuildingSkyscraper },
       { id: 'markets', href: '/web3', title: '市场与 Web3', titleEn: 'Markets and Web3', desc: 'A 股、加密与链上内容', descEn: 'A-share, crypto and onchain notes', icon: IconCoin },
     ],
@@ -100,6 +101,7 @@ const HOME_EXPLORE_GROUPS = [
     label: '作品与资源',
     labelEn: 'Works & resources',
     tone: 'works',
+    collapsed: true,
     items: [
       { id: 'codex-reset', href: '/codex-reset', title: 'Codex 重置', titleEn: 'Codex reset', desc: '额度重置与发卡日历', descEn: 'Quota reset and credit calendar', icon: IconCalendarEvent },
       { id: 'skill-center', href: '/skill-center', title: '智能应用中心', titleEn: 'App center', desc: 'Skill、MCP、Prompt 与 WorkBuddy', descEn: 'Skills, MCP, prompts and WorkBuddy', icon: IconBraces },
@@ -115,6 +117,7 @@ const HOME_EXPLORE_GROUPS = [
     label: '关于与连接',
     labelEn: 'About & connect',
     tone: 'collaborate',
+    collapsed: true,
     items: [
       { id: 'about', href: '/about', title: '了解作者', titleEn: 'About the author', desc: '经历与长期方向', descEn: 'Background and long-term direction', icon: IconUserCircle },
       { id: 'community', href: '/circles', title: '交友进社群', titleEn: 'Join the community', desc: '认识同行、交流实践', descEn: 'Meet peers and share practice', icon: IconMessages },
@@ -126,6 +129,7 @@ const HOME_EXPLORE_GROUPS = [
     label: '其他站点',
     labelEn: 'More sites',
     tone: 'external',
+    collapsed: true,
     items: [
       { id: 'poetry', href: 'https://poemcn.2aran.com/', title: '阿燃诗词', titleEn: 'Aran Poetry', desc: '古典诗词作品', descEn: 'Classical Chinese poetry', icon: IconFeather, external: true },
       { id: 'codex-credit', href: 'https://gptplus.2aran.com', title: '低价 Codex 直充', titleEn: 'Codex credits', desc: '独立服务入口', descEn: 'Independent service', icon: IconCoin, external: true },
@@ -365,15 +369,15 @@ function BuilderPanel() {
   return (
     <section className="home-section home-builder-panel">
       <div className="home-builder-group">
-        <div className="mb-2 flex items-center justify-between gap-3">
+        <div className="home-builder-heading home-heading-with-couplet mb-2 flex items-end justify-between gap-3 border-b pb-3">
           <p className="home-builder-subtitle mb-0">
             <T zh={`主要平台 · ${SOCIAL_MEDIA_TOTALS.followers} 关注`} en={`Main channels · ${SOCIAL_MEDIA_TOTALS.followers} followers`} />
           </p>
-          <Link href="/about" className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--site-faint)] no-underline hover:text-[var(--site-ink)]">
-            <T zh="履历 →" en="About →" />
-          </Link>
+          <HomeSectionCouplet section="platforms" />
+          <HomeSectionIconLink href="/about/resume" aria-label="查看求职简历" title="履历">
+            <HomeSectionIconGlyph icon={IconFileText} />
+          </HomeSectionIconLink>
         </div>
-        <HomeSectionCouplet section="platforms" />
         <div className="home-platform-list">
           {PRIMARY_PLATFORM_LINKS.map((item) => (
             <SocialPlatformRow key={item.label} item={item} />

@@ -14,7 +14,7 @@ model: hunyuan-hy
 review_ready: false
 ad_eligible: false
 pv: 0
-auto_images: false
+auto_images: true
 ---
 
 > 适用范围：译自 Javo 公开文章，样本来自其自有智能体日志，不代表全网攻击分布；平台配置建议请以各平台最新官方文档为准。

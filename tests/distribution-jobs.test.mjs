@@ -7,6 +7,7 @@ import { HARNESS_VERSION, SITE_ORIGIN } from '../lib/distribution/harness.js'
 import {
   ActiveJobExistsError,
   cancelDistributionJob,
+  cancelDistributionJobs,
   claimDistributionJob,
   createDistributionJob,
   DISTRIBUTION_JOB_TOKEN_TTL_MS,
@@ -244,6 +245,13 @@ test('token 过期、取消和重新签发', async () => {
   await assert.rejects(cancelDistributionJob(db, id, 5_000), /JOB_NOT_ACTIVE/)
   await assert.rejects(reissueDistributionJobToken(db, id, 5_000), /JOB_NOT_ACTIVE/)
   await assert.rejects(cancelDistributionJob(db, 'not-an-id'), /INVALID_JOB_ID/)
+
+  const { id: id2, token: token2 } = await createDistributionJob(db, ARTICLE, { now: 10_000 })
+  const { id: id3 } = await createDistributionJob(db, { ...ARTICLE, contentKey: 'other-key' }, { now: 10_000 })
+  const batch = await cancelDistributionJobs(db, [id2, id3, 'done-id'], 11_000)
+  assert.equal(batch.cancelled, 2)
+  assert.equal(batch.skipped, 1)
+  assert.equal(await claimDistributionJob(db, id2, token2, 12_000), null)
 })
 
 test('收尾状态按目标平台的成功结果计算', () => {

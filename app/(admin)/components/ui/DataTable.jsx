@@ -4,14 +4,39 @@
  *  rows:    任意对象数组
  *  rowKey:  (row, i) => string
  *  tableClassName: 传给 <table> 的额外 class，用于特定表格控制 table-layout / min-width
+ *  selection: 可选多选列 { selectedKeys, onToggleRow, onToggleAll, selectAllRef, allSelected, someSelected, isSelectable?(row) }
  */
-export default function DataTable({ columns, rows, rowKey, empty = null, className = '', tableClassName = '' }) {
+export default function DataTable({
+  columns,
+  rows,
+  rowKey,
+  empty = null,
+  className = '',
+  tableClassName = '',
+  selection = null,
+}) {
   if (!rows?.length && empty) return empty
+  const selectableRows = selection
+    ? rows.filter((row, i) => (selection.isSelectable ? selection.isSelectable(row, i) : true))
+    : []
+  const showSelection = Boolean(selection && selectableRows.length)
   return (
     <div className={`admin-data-table max-w-full overflow-x-auto overscroll-x-contain ${className}`}>
       <table className={`w-full min-w-0 border-collapse text-[13px] ${tableClassName}`}>
         <thead>
           <tr className="border-b border-[#eceee6] dark:border-[#1b2430]">
+            {showSelection ? (
+              <th className="w-10 whitespace-nowrap px-2 py-2 text-center font-medium text-[#82847a] dark:text-gray-500">
+                <input
+                  ref={selection.selectAllRef}
+                  type="checkbox"
+                  className="h-4 w-4 accent-[#15140f]"
+                  checked={selection.allSelected}
+                  aria-label="全选本页可取消任务"
+                  onChange={(event) => selection.onToggleAll(event.target.checked)}
+                />
+              </th>
+            ) : null}
             {columns.map((col) => (
               <th
                 key={col.key}
@@ -37,6 +62,21 @@ export default function DataTable({ columns, rows, rowKey, empty = null, classNa
               key={rowKey ? rowKey(row, i) : i}
               className="border-b border-[#f1f2ec] last:border-0 hover:bg-[#fafbf6] dark:border-[#161e29] dark:hover:bg-[#0e141d]"
             >
+              {showSelection ? (
+                <td className="w-10 px-2 py-2.5 text-center align-middle">
+                  {selection.isSelectable?.(row, i) ? (
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[#15140f]"
+                      checked={selection.selectedKeys.has(rowKey ? rowKey(row, i) : String(i))}
+                      aria-label="选择任务"
+                      onChange={() => selection.onToggleRow(rowKey ? rowKey(row, i) : String(i))}
+                    />
+                  ) : (
+                    <span className="inline-block h-4 w-4" aria-hidden="true" />
+                  )}
+                </td>
+              ) : null}
               {columns.map((col) => (
                 <td
                   key={col.key}

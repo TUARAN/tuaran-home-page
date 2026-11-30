@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { IconAlertTriangle, IconClipboard, IconExternalLink, IconRefresh, IconX } from '@tabler/icons-react'
 
 import { RESULT_STATUS_LABELS } from '../../../../lib/distribution/harness'
@@ -16,6 +16,12 @@ import DataTable from '../../components/ui/DataTable'
 import Section from '../../components/ui/Section'
 import StatusPill from '../../components/ui/StatusPill'
 import Toolbar from '../../components/ui/Toolbar'
+import {
+  applyVisibleSelection,
+  pruneSelectedPaths,
+  toggleSelectedPath,
+  visibleSelectionState,
+} from '../articles/research-import/researchApprovalSelection'
 
 const JOB_STATUS = {
   pending: { label: '待领取', tone: 'neutral' },
@@ -326,7 +332,7 @@ function ExecutorStats({ stats }) {
   )
 }
 
-export default function DistributionJobsPanel() {
+export default function DistributionJobsPanel({ className = '' }) {
   const [jobs, setJobs] = useState([])
   const [listTotal, setListTotal] = useState(0)
   const [executorOptions, setExecutorOptions] = useState([])
@@ -334,8 +340,11 @@ export default function DistributionJobsPanel() {
   const [jobsPage, setJobsPage] = useState(1)
   const [state, setState] = useState({ loading: true, error: '', notice: '' })
   const [busyId, setBusyId] = useState('')
+  const [batchBusy, setBatchBusy] = useState(false)
+  const [selectedIds, setSelectedIds] = useState(() => new Set())
   const [filters, setFilters] = useState({ status: '', platform: '', shape: '', executor: '', query: '' })
   const [detailId, setDetailId] = useState('')
+  const selectAllRef = useRef(null)
 
   const load = useCallback(async () => {
     setState((current) => ({ ...current, loading: true, error: '' }))
@@ -378,6 +387,50 @@ export default function DistributionJobsPanel() {
 
   const detailJob = jobs.find((job) => job.id === detailId) || null
   const closeDetail = useCallback(() => setDetailId(''), [])
+
+  const cancellableIds = useMemo(
+    () => jobs.filter((job) => isActive(job)).map((job) => job.id),
+    [jobs],
+  )
+  const selection = visibleSelectionState(selectedIds, cancellableIds)
+  const selectedActiveCount = useMemo(
+    () => jobs.filter((job) => selectedIds.has(job.id) && isActive(job)).length,
+    [jobs, selectedIds],
+  )
+
+  useEffect(() => {
+    setSelectedIds((current) => pruneSelectedPaths(current, cancellableIds))
+  }, [cancellableIds])
+
+  useEffect(() => {
+    if (selectAllRef.current) selectAllRef.current.indeterminate = selection.some
+  }, [selection.some])
+
+  async function batchCancel() {
+    const ids = jobs.filter((job) => selectedIds.has(job.id) && isActive(job)).map((job) => job.id)
+    if (!ids.length) return
+    if (!window.confirm(`取消选中的 ${ids.length} 个任务？已发出的领取指令随之失效。`)) return
+    setBatchBusy(true)
+    try {
+      const response = await fetch('/api/admin/distribution-jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'cancel_batch', ids }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+      const skipped = Number(data.skipped) || 0
+      let notice = `已取消 ${data.cancelled || ids.length} 个任务。`
+      if (skipped) notice += `另有 ${skipped} 个已无法取消（状态已变）。`
+      setSelectedIds(new Set())
+      await load()
+      setState((current) => ({ ...current, notice, error: '' }))
+    } catch (error) {
+      setState((current) => ({ ...current, error: error.message }))
+    } finally {
+      setBatchBusy(false)
+    }
+  }
 
   async function act(job, action) {
     if (action === 'cancel' && !window.confirm(`取消任务「${job.title}」？已发出的领取指令随之失效。`)) return
@@ -523,8 +576,21 @@ export default function DistributionJobsPanel() {
 
   const filtered = filters.status || filters.platform || filters.shape || filters.executor || filters.query.trim()
 
+  const tableSelection = cancellableIds.length
+    ? {
+        selectedKeys: selectedIds,
+        selectAllRef,
+        allSelected: selection.all,
+        someSelected: selection.some,
+        isSelectable: (job) => isActive(job),
+        onToggleRow: (id) => setSelectedIds((current) => toggleSelectedPath(current, id)),
+        onToggleAll: (checked) => setSelectedIds((current) => applyVisibleSelection(current, cancellableIds, checked)),
+      }
+    : null
+
   return (
     <Section
+      className={className}
       title="智能体任务台"
       description="长文与观点帖任务及逐平台回报。列表可按形态、执行者（智能体 · 模型）筛选；详情含观点帖预览、各平台成稿链与执行者。"
       actions={(
@@ -574,12 +640,28 @@ export default function DistributionJobsPanel() {
         />
         {state.error ? <p className="m-0 text-xs text-rose-600 dark:text-rose-300">{state.error}</p> : null}
         {state.notice ? <p className="m-0 text-xs text-emerald-700 dark:text-emerald-300">{state.notice}</p> : null}
+        {cancellableIds.length ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e6e7df] bg-[#fafbf6] px-3 py-2 dark:border-[#243041] dark:bg-[#0e141d]">
+            <span className="text-[12px] text-[#55574f] dark:text-gray-400">
+              {selectedActiveCount ? `已选 ${selectedActiveCount} 个可取消任务` : '可勾选本页「待领取 / 执行中」任务批量取消'}
+            </span>
+            <AdminButton
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={batchBusy || !selectedActiveCount}
+              onClick={batchCancel}
+            >
+              <IconX size={15} /> 批量取消
+            </AdminButton>
+          </div>
+        ) : null}
         {!state.loading && !state.error ? (
           <DataTable
             columns={columns}
             rows={jobs}
             rowKey={(job) => job.id}
-            className="-mx-4 w-[calc(100%+2rem)] md:-mx-5 md:w-[calc(100%+2.5rem)]"
+            selection={tableSelection}
             tableClassName="w-full min-w-full table-fixed"
             empty={<p className="m-0 py-6 text-center text-xs text-[#7b7d72] dark:text-gray-500">{listTotal ? '没有符合筛选的任务。' : '还没有任务。'}</p>}
           />

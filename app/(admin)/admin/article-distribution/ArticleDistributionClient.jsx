@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { IconCheck, IconClipboard, IconExternalLink, IconRobot, IconSearch, IconX } from '@tabler/icons-react'
 
 import { DISTRIBUTOR_SKILL_NAME, HARNESS_VERSION } from '../../../../lib/distribution/harness'
@@ -38,6 +39,14 @@ const SHORT_SOURCE_TABS = [
   ['opinion', '首页舆情'],
   ['rss', 'RSS 精选'],
 ]
+
+const PAGE_TABS = Object.freeze([
+  { id: 'create', label: '建任务' },
+  { id: 'jobs', label: '任务台' },
+  { id: 'setup', label: '环境与手册' },
+])
+
+const PAGE_TAB_IDS = new Set(PAGE_TABS.map((item) => item.id))
 
 const CREATE_ERRORS = {
   MIGRATION_REQUIRED: '任务表未建：请在 Cloudflare 执行迁移 0139 / 0141。',
@@ -107,7 +116,94 @@ function shapeFromLocation(fallbackKey = '') {
   return initialContentMode(params.get('contentKey')?.trim() || fallbackKey, params.get('shape')?.trim() || '')
 }
 
+function resolvePageTab(searchParams, requestedContentKey = '') {
+  const raw = String(searchParams.get('tab') || '').trim()
+  if (PAGE_TAB_IDS.has(raw)) return raw
+  const contentKey = String(searchParams.get('contentKey') || requestedContentKey || '').trim()
+  const shape = String(searchParams.get('shape') || '').trim()
+  if (contentKey || shape === 'short' || shape === 'article') return 'create'
+  return 'jobs'
+}
+
+function HarnessChangelogSection() {
+  return (
+    <Section
+      title="版本迭代"
+      description="harness 每次升版本改了什么。版本号变化后，本机重新执行安装命令更新 skill。"
+    >
+      <ol className="m-0 space-y-2 p-0">
+        {HARNESS_CHANGELOG.map((entry, index) => (
+          <li key={entry.version} className="list-none">
+            <details open={index === 0} className="group rounded-lg border border-[#e1e2d9] p-3 text-[12px] leading-5 dark:border-[#263142]">
+              <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2">
+                <StatusPill tone={index === 0 ? 'success' : 'neutral'} size="sm" icon={false}>v{entry.version}</StatusPill>
+                <span className="min-w-0 flex-1 text-[13px] font-semibold text-[#15140f] dark:text-gray-100">{entry.title}</span>
+                <span className="text-[11px] text-[#7b7d72] dark:text-gray-500">{entry.date}</span>
+              </summary>
+              <ul className="mb-0 mt-2 list-disc space-y-1 pl-5 text-[#53554d] dark:text-gray-300">
+                {entry.changes.map((change) => <li key={change} className="break-words">{change}</li>)}
+              </ul>
+              {entry.refs?.length ? (
+                <p className="mb-0 mt-2 flex flex-wrap gap-x-2 text-[11px] text-[#7b7d72] dark:text-gray-500">
+                  {entry.refs.map((ref) => (
+                    <a
+                      key={ref}
+                      href={`https://github.com/TUARAN/tuaran-home-page/issues/${ref.slice(1)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:underline"
+                    >
+                      {ref}
+                    </a>
+                  ))}
+                </p>
+              ) : null}
+            </details>
+          </li>
+        ))}
+      </ol>
+    </Section>
+  )
+}
+
+function PlaybookListSection({ title, description, rows }) {
+  const readyRows = rows.filter((row) => row.playbook)
+  if (!readyRows.length) return null
+  return (
+    <Section title={title} description={description}>
+      <ul className="m-0 space-y-3 p-0">
+        {readyRows.map((row) => (
+          <li key={row.id} className="list-none rounded-lg border border-[#e1e2d9] p-3 text-[12px] leading-5 dark:border-[#263142]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <a href={row.playbook.entry} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#15140f] hover:underline dark:text-gray-100">
+                {row.label} <IconExternalLink size={13} aria-hidden="true" />
+              </a>
+              <StatusPill tone="success" size="sm" icon={false}>实测 {row.playbook.verifiedAt}</StatusPill>
+            </div>
+            <p className="mb-0 mt-1.5 text-[#53554d] dark:text-gray-300">{row.playbook.success}</p>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  )
+}
+
 export default function ArticleDistributionClient({ requestedContentKey = '' }) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const pageTab = resolvePageTab(searchParams, requestedContentKey)
+
+  const openPageTab = useCallback((tab) => {
+    const params = new URLSearchParams(searchParams.toString())
+    if (tab === 'jobs') {
+      params.delete('tab')
+    } else {
+      params.set('tab', tab)
+    }
+    const query = params.toString()
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+  }, [pathname, router, searchParams])
   const [contentMode, setContentMode] = useState('article')
   const [items, setItems] = useState([])
   const [query, setQuery] = useState(requestedContentKey)
@@ -347,65 +443,72 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     danger: 'text-rose-600 dark:text-rose-300',
   }[message.tone] || 'text-[#53554d] dark:text-gray-300'
 
+  const pageActions = pageTab === 'create' ? (
+    <AdminButton
+      type="button"
+      variant="primary"
+      className="max-sm:h-auto max-sm:w-full max-sm:px-3 max-sm:py-2.5 max-sm:text-center"
+      onClick={createJob}
+      disabled={loading || !canCreate}
+    >
+      <IconClipboard size={16} className="shrink-0" /> 建任务并复制领取指令
+    </AdminButton>
+  ) : pageTab === 'jobs' ? (
+    <AdminButton
+      type="button"
+      variant="primary"
+      className="max-sm:h-auto max-sm:w-full max-sm:px-3 max-sm:py-2.5 max-sm:text-center"
+      onClick={() => openPageTab('create')}
+    >
+      新建任务
+    </AdminButton>
+  ) : (
+    <AdminButton
+      type="button"
+      variant="primary"
+      className="max-sm:h-auto max-sm:w-full max-sm:px-3 max-sm:py-2.5 max-sm:text-center"
+      onClick={copyInstallCommand}
+    >
+      <IconClipboard size={16} className="shrink-0" /> 复制安装命令
+    </AdminButton>
+  )
+
   return (
     <AdminPage
       title="分发智能体"
       description="长文走专栏；观点帖走沸点、推文、想法、微博、微头条等各平台自有形态。结果逐平台回到任务台。"
-      actions={(
-        <AdminButton
-          type="button"
-          variant="primary"
-          className="max-sm:h-auto max-sm:w-full max-sm:px-3 max-sm:py-2.5 max-sm:text-center"
-          onClick={createJob}
-          disabled={loading || !canCreate}
-        >
-          <IconClipboard size={16} className="shrink-0" /> 建任务并复制领取指令
-        </AdminButton>
-      )}
+      actions={pageActions}
     >
-      <DistributionJobsPanel key={jobsVersion} className="mb-5" />
+      <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="分发智能体工作台">
+        {PAGE_TABS.map((item) => {
+          const active = pageTab === item.id
+          return (
+            <AdminButton
+              key={item.id}
+              type="button"
+              role="tab"
+              variant={active ? 'default' : 'ghost'}
+              aria-selected={active}
+              onClick={() => openPageTab(item.id)}
+            >
+              {item.label}
+            </AdminButton>
+          )
+        })}
+      </div>
 
-      <Section
-        className="mb-5"
-        title="版本迭代"
-        description="harness 每次升版本改了什么。版本号变化后，本机重新执行安装命令更新 skill。"
-      >
-        <ol className="m-0 space-y-2 p-0">
-          {HARNESS_CHANGELOG.map((entry, index) => (
-            <li key={entry.version} className="list-none">
-              <details open={index === 0} className="group rounded-lg border border-[#e1e2d9] p-3 text-[12px] leading-5 dark:border-[#263142]">
-                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2">
-                  <StatusPill tone={index === 0 ? 'success' : 'neutral'} size="sm" icon={false}>v{entry.version}</StatusPill>
-                  <span className="min-w-0 flex-1 text-[13px] font-semibold text-[#15140f] dark:text-gray-100">{entry.title}</span>
-                  <span className="text-[11px] text-[#7b7d72] dark:text-gray-500">{entry.date}</span>
-                </summary>
-                <ul className="mb-0 mt-2 list-disc space-y-1 pl-5 text-[#53554d] dark:text-gray-300">
-                  {entry.changes.map((change) => <li key={change} className="break-words">{change}</li>)}
-                </ul>
-                {entry.refs?.length ? (
-                  <p className="mb-0 mt-2 flex flex-wrap gap-x-2 text-[11px] text-[#7b7d72] dark:text-gray-500">
-                    {entry.refs.map((ref) => (
-                      <a
-                        key={ref}
-                        href={`https://github.com/TUARAN/tuaran-home-page/issues/${ref.slice(1)}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hover:underline"
-                      >
-                        {ref}
-                      </a>
-                    ))}
-                  </p>
-                ) : null}
-              </details>
-            </li>
-          ))}
-        </ol>
-      </Section>
+      {pageTab === 'jobs' ? <DistributionJobsPanel key={jobsVersion} /> : null}
 
-      <div className="grid min-w-0 max-w-full gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-        <div className="space-y-5">
-          <Section title="0. 内容形态" description="长文对应各站「文章/专栏」；观点帖对应沸点、推文、想法、微博、微头条等，不叫短文章。">
+      {pageTab === 'create' ? (
+        <div className="min-w-0 max-w-full space-y-5">
+          <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#67695d] dark:text-gray-400">
+            <StatusPill tone="neutral" icon={false}>harness v{HARNESS_VERSION}</StatusPill>
+            <button type="button" className="text-[#53554d] underline-offset-2 hover:underline dark:text-gray-300" onClick={() => openPageTab('setup')}>
+              安装 skill 与平台手册 →
+            </button>
+          </div>
+
+          <Section title="内容形态" description="长文对应各站「文章/专栏」；观点帖对应沸点、推文、想法、微博、微头条等。">
             <div className="flex flex-wrap gap-2">
               {[
                 ['article', '长文 · 文章 / 调研'],
@@ -425,7 +528,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
           </Section>
 
           {contentMode === 'article' ? (
-            <Section title="1. 选择站内文章" description="只列已公开的文章与调研。建任务时读取公开页正文，转成 Markdown 存进任务。">
+            <Section title="选择站内文章" description="只列已公开的文章与调研。建任务时读取公开页正文，转成 Markdown 存进任务。">
               <form
                 className="mb-4 flex flex-col gap-2 sm:flex-row"
                 onSubmit={(event) => { event.preventDefault(); loadItems(query) }}
@@ -462,7 +565,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
               ) : null}
             </Section>
           ) : (
-            <Section title="1. 观点来源" description="与首页同源：灵感流、舆情观察、RSS 精选（AI HOT + 阮一峰 + V2EX）。领取 JSON 的 variants 已按各平台字数裁剪。">
+            <Section title="观点来源" description="与首页同源：灵感流、舆情观察、RSS 精选（AI HOT + 阮一峰 + V2EX）。领取 JSON 的 variants 已按各平台字数裁剪。">
               <div className="mb-3 flex flex-wrap gap-2">
                 {SHORT_SOURCE_TABS.map(([id, label]) => (
                   <button
@@ -503,8 +606,8 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
           )}
 
           <Section
-            title="2. 选择平台"
-            description={`有实测手册的平台才能选（当前 ${readyCount} 个）；${contentMode === 'short' ? '观点帖各平台名称见卡片' : '长文'}与另一形态互斥。`}
+            title="选择平台"
+            description={`有实测手册的平台才能选（当前 ${readyCount} 个）；${contentMode === 'short' ? '观点帖' : '长文'}与另一形态互斥。`}
           >
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {platformRows.map((row) => {
@@ -530,11 +633,24 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
                 )
               })}
             </div>
-            <p aria-live="polite" className={`mb-0 mt-4 text-sm leading-6 ${messageClass}`}>{message.text}</p>
+            <div className="mt-4 flex flex-col gap-3 rounded-xl border border-[#e1e2d9] bg-[#fafbf6] p-4 dark:border-[#263142] dark:bg-[#0e141d] sm:flex-row sm:items-center sm:justify-between">
+              <p aria-live="polite" className={`m-0 text-sm leading-6 ${messageClass}`}>{message.text}</p>
+              <AdminButton
+                type="button"
+                variant="primary"
+                className="w-full shrink-0 sm:w-auto"
+                onClick={createJob}
+                disabled={loading || !canCreate}
+              >
+                <IconClipboard size={16} className="shrink-0" /> 建任务并复制领取指令
+              </AdminButton>
+            </div>
           </Section>
         </div>
+      ) : null}
 
-        <div className="space-y-5">
+      {pageTab === 'setup' ? (
+        <div className="min-w-0 max-w-full space-y-5">
           <Section title="智能体在哪里" description="执行在你的 Mac 上，本站只存任务和结果。">
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill tone="info" icon={false}><IconRobot size={14} /> {DISTRIBUTOR_SKILL_NAME}</StatusPill>
@@ -543,7 +659,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
             <ol className="mb-0 mt-3 list-decimal space-y-1.5 pl-5 text-[13px] leading-6 text-[#53554d] dark:text-gray-300">
               <li>在本机仓库根目录执行 <code className="break-all">{INSTALL_COMMAND}</code>，把 skill 装进 <code className="break-all">~/.claude/skills</code>。手册或规则更新、版本号变化后再执行一次。</li>
               <li>打开 ego lite，在里面登录要发的平台。智能体沿用这份浏览器登录态，本站不保存平台 Cookie。</li>
-              <li>在这里建任务，把领取指令粘贴给 Claude Desktop 或 Codex。智能体领取正文或 variants、逐平台发布，并把成稿地址和手册偏差回报到任务台。</li>
+              <li>在「建任务」页创建任务，把领取指令粘贴给 Claude Desktop 或 Codex。智能体领取正文或 variants、逐平台发布，并把成稿地址和手册偏差回报到任务台。</li>
             </ol>
             <div className="mt-4">
               <AdminButton type="button" size="sm" onClick={copyInstallCommand}>
@@ -552,27 +668,24 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
             </div>
           </Section>
 
-          <Section title="平台手册" description="来自真实发布的实测。平台改版时，智能体会在回报里写「手册偏差」，据此更新手册。">
-            <ul className="m-0 space-y-3 p-0">
-              {platformRows.filter((row) => row.playbook).map((row) => (
-                <li key={row.id} className="list-none rounded-lg border border-[#e1e2d9] p-3 text-[12px] leading-5 dark:border-[#263142]">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <a href={row.playbook.entry} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#15140f] hover:underline dark:text-gray-100">
-                      {row.label} <IconExternalLink size={13} aria-hidden="true" />
-                    </a>
-                    <StatusPill tone="success" size="sm" icon={false}>实测 {row.playbook.verifiedAt}</StatusPill>
-                  </div>
-                  <p className="mb-0 mt-1.5 text-[#53554d] dark:text-gray-300">{row.playbook.success}</p>
-                </li>
-              ))}
-            </ul>
-          </Section>
+          <HarnessChangelogSection />
+
+          <PlaybookListSection
+            title="长文平台手册"
+            description="来自真实发布的实测。平台改版时，智能体会在回报里写「手册偏差」，据此更新手册。"
+            rows={ARTICLE_PLATFORM_ROWS}
+          />
+          <PlaybookListSection
+            title="观点帖平台手册"
+            description="各平台动态形态的字数、入口与填表要点。"
+            rows={SHORT_PLATFORM_ROWS}
+          />
 
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
-            同一篇内容若已有「待领取 / 执行中」任务，再点顶部按钮会弹出确认：多数情况选「仅复制领取指令」即可；只有要并行跑另一条智能体时才新建。任务台详情里的「复制领取指令」也只重签 token。原创、翻译授权、转载声明这类权利声明，智能体会先停下来问你。领取指令 24 小时内有效，过期后在任务台重新复制。
+            同一篇内容若已有「待领取 / 执行中」任务，再点建任务会弹出确认：多数情况选「仅复制领取指令」即可；只有要并行跑另一条智能体时才新建。任务台详情里的「复制领取指令」也只重签 token。原创、翻译授权、转载声明这类权利声明，智能体会先停下来问你。领取指令 24 小时内有效，过期后在任务台重新复制。
           </div>
         </div>
-      </div>
+      ) : null}
       {duplicatePrompt ? (
         <DuplicateJobDialog
           job={duplicatePrompt.job}

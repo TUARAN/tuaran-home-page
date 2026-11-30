@@ -1,7 +1,7 @@
 # SEO / GEO 现状审计与内容增长改造路线图
 
-更新日期：2026-09-09
-状态：A1 日期链路已实现并完成本地验证，待部署；其他任务按清单推进
+更新日期：2026-11-30
+状态：A1、A2 已上线并经线上抽检；路由 SEO 审计（C2 的源码静态部分）已接入 CI；A3–A6、B1–B4、C1、C3、C4 未开始，C2 的线上检查部分未做
 分析与后台路线图接入：GPT6-Astra（按站长要求署名）
 适用站点：https://2aran.com
 用途：内部审计、后续任务拆分与验收；不作为公开调研发布。
@@ -115,10 +115,12 @@
 
 ### A：先修发现链路
 
-- [x] **A1｜高：真实修改日期。** 已实现，待部署（2026-09-09，GPT6-Astra）。frontmatter 契约见 `research/README.md`；loader 统一输出 `publishedTime` / `modifiedTime`，详情 metadata / JSON-LD 与 sitemap 复用。非法值安全回退或省略，不使用构建时间。已覆盖有更新、无更新、非法日期、时区与构建时钟变化样本。
-- [x] **A2｜高：发现入口内容覆盖。** 已实现并通过本地 Pages + D1 验收，待部署及线上真实文章抽样（2026-09-10）。复用 `listPublishedArticlePosts({ metadataOnly: true })`，仅查询 published 元数据；按详情页优先级排除静态同名 slug、调研重定向和日记旧入口，重复 slug 去重。`/sitemap.xml`、`/rss.xml`、`/articles/published` 通过 rewrites 共用一个 Edge 函数；目录提供普通 HTML 链接，公开数据库文章无需客户端 JS 即可发现。
+- [x] **A1｜高：真实修改日期。** 已上线（2026-09-09 实现，GPT6-Astra；2026-11-30 线上抽检：sitemap 调研条目 `lastmod` 为各自真实修改时间，例如 a-share-000031 为 2026-09-25T17:15）。frontmatter 契约见 `research/README.md`；loader 统一输出 `publishedTime` / `modifiedTime`，详情 metadata / JSON-LD 与 sitemap 复用。非法值安全回退或省略，不使用构建时间。已覆盖有更新、无更新、非法日期、时区与构建时钟变化样本。
+- [x] **A2｜高：发现入口内容覆盖。** 已上线（2026-09-10 实现；2026-11-30 线上抽检：`/articles/published` HTTP 200，不执行 JS 即可读到 411 条文章链接，抽样的数据库文章 `blogger-future-community` 同时出现在 `/sitemap.xml` 与 `/rss.xml`）。复用 `listPublishedArticlePosts({ metadataOnly: true })`，仅查询 published 元数据；按详情页优先级排除静态同名 slug、调研重定向和日记旧入口，重复 slug 去重。`/sitemap.xml`、`/rss.xml`、`/articles/published` 通过 rewrites 共用一个 Edge 函数；目录提供普通 HTML 链接，公开数据库文章无需客户端 JS 即可发现。
 - [ ] **A3｜高：直接输出结构化数据。** 调整抽检问题涉及的输出方式，正确转义 JSON，避免重复 Schema。验收：不执行 JS 的 HTML 解析可以读取合法 JSON-LD；内容与页面一致；再做浏览器及官方验证工具检查。
+  - 现状（2026-11-30 线上抽检）：仍未完成。站点级 Person Schema（`app/(site)/layout.jsx`）以及文章详情、调研详情页走 `next/script` 的 `beforeInteractive`，初始 HTML 里没有 `<script type="application/ld+json">` 标签，只在 RSC 负载中以字符串出现。直接输出的页面（如 `/circles`、`/checkin`）已可读取。
 - [ ] **A4｜中：首页基础元信息。** 增加适当 H1 和首页 canonical。验收：初始 HTML 可见语义主标题、canonical 正确，视觉和标题层级正常。
+  - 现状（2026-11-30 线上抽检）：仍未完成，首页初始 HTML 没有 canonical，也没有 `<h1>`。
 - [ ] **A5｜高：真实爬虫访问核验。** 核对目标平台、robots、Cloudflare 拦截与真实日志。验收：记录验证身份、时间、URL、状态及挑战情况；不足以确认的项目继续标为待验证。
 - [ ] **A6｜中：IndexNow 增量通知。** 先核对外部是否已接入；仅在内容发布成功且 URL 可访问后通知实质变更。验收：密钥文件验证成功，去重、重试、响应记录齐全；提交成功与收录成功分开显示。
 
@@ -128,7 +130,8 @@
 - 构建与运行时：`sitemap-static/sitemap.js`、`rss-static.xml/route.js` 在构建期调用原有 loader；Edge 经 Pages `env.ASSETS.fetch()` 读取同一部署的 XML，再合并数据库文章。实现入口是 `app/(site)/discovery/[format]/route.js`，策略在 `lib/article/articleDiscovery.js`。静态资源读取方式依据 [Cloudflare Pages API](https://developers.cloudflare.com/pages/functions/api-reference/)。
 - 缓存：静态 XML 使用 Pages 静态资源缓存，动态合并响应及 HTML 目录均 `Cache-Control: no-store`；不使用 Edge ISR 或 stale 缓存。数据库故障沿用现有访问封装的空列表降级，保留静态发现内容；静态产物无效不返回成功的空 feed。
 - 验证：46 项相关测试通过；完整公开站 Pages 构建通过，Worker gzip 2.743 MiB（仓库预算 2.750 MiB）。本地隔离 D1 插入公开文章、静态同名文章和草稿后，HTTP 实测 sitemap 332 条、RSS 305 条且 URL 无重复；HTML 目录直接输出公开文章链接。公开测试文章改回草稿后，三个入口的下一次请求均不再包含该链接。
-- 线上边界：本次未部署。线上 `/api/articles` 读取结果为空；该 API 在 D1 不可用时也会返回空列表，因此不能据此断言线上数据库没有公开文章。部署后仍需以真实公开文章抽样确认。
+- 线上复核（2026-11-30）：已上线，见上方 A2 条目的抽检结果。
+- 线上边界（2026-09-10 当时）：本次未部署。线上 `/api/articles` 读取结果为空；该 API 在 D1 不可用时也会返回空列表，因此不能据此断言线上数据库没有公开文章。部署后仍需以真实公开文章抽样确认。
 
 ### B：先做一条连续阅读路径
 
@@ -141,6 +144,7 @@
 
 - [ ] **C1｜高：数据基线。** 核对 Search Console、Bing、已有 Umami / D1 数据与权限，能导出则先复用导出，无需先做大后台。验收：来源、时间窗口、分母和缺失值明确，至少按来源和落地内容拆分。
 - [ ] **C2｜中：扩展 SEO 审计。** 增加代表路由的 HTTP / canonical / robots / 初始正文 / JSON-LD / sitemap 覆盖检查。验收：针对本次发现设置有意义的失败样本，保留线上检查时间与结果；通过不能解释为排名保证。
+  - 部分推进（2026-09-14，`6fc94fc49`）：新增 `scripts/audit-route-seo.mjs`、`lib/site/staticPageRegistry.mjs` 与快照 `docs/seo/route-audit.snapshot.json`，CI 跑 `npm run seo:routes:audit`。它只读源码，检查路由登记、canonical、Open Graph、JSON-LD、noindex 与 sitemap 冲突，新增页缺 OG / JSON-LD 会让 CI 变红。HTTP 状态、初始正文与线上结果检查尚未实现，所以不勾选。之后各页补 OG / JSON-LD 与快照刷新属于日常维护，不对应清单新任务。
 - [ ] **C3｜中：宣传试点。** 为试点文章准备短内容与资源，在选定渠道发布后比较有效访问和回访。验收：保留发布记录、来源参数、落地 URL 和实际转化，不以平台曝光替代站内效果。
 - [ ] **C4｜低：llms.txt 整理。** 依据访问需求决定精简导航或补充入口。验收：链接有效、公开范围正确、维护成本可控；不把存在该文件当成收录成果。
 
@@ -178,6 +182,9 @@
 | 2026-09-08 | 初次审计与建档 | 已完成记录 | 代码检查、线上抽样与官方资料核对；SEO 测试 4/4 通过。未实施网站改造，未读取效果报表 |
 | 2026-09-08 | 后台路线图入口 | 已实现，待部署 | GPT6-Astra 分析与改造；本地 Next.js 页面 HTTP 200，9 个分节、14 项只读状态及署名通过检查；相关 lint 与 10 项索引策略 / 后台隔离测试通过。A1–C4 的实际改造仍未实施 |
 | 2026-09-09 | A1 真实修改日期 | 已实现，本地验证通过，待部署 | GPT6-Astra；SEO 审计 12/12 通过，相关 lint 通过；本地调研页与 sitemap 均 HTTP 200，同一文章 Open Graph / JSON-LD / lastmod 时间一致。独立临时 Markdown 样本验证 loader 的修改、回退与非法值处理。未运行完整生产构建；扩展文章测试 1 项因 HEAD 正文已不含其断言的“原始来源超链接缺失”而失败，确认与日期修改无关，未改该正文或测试 |
+| 2026-09-10 | A2 发现入口内容覆盖 | 已实现，本地验证通过，待部署 | 验收细节见第 6 节「A2 验收记录」 |
+| 2026-09-14 | C2 路由 SEO 审计（源码静态部分） | 已接入 CI | `6fc94fc49`：路由审计脚本、静态页登记与快照；HTTP / 线上检查部分未做，C2 不勾选 |
+| 2026-11-30 | 状态复核 | 已完成记录 | 对照 git 历史与线上 HTML 抽检：A1、A2 已上线；A3 文章 / 调研详情与站点级 JSON-LD 仍不在初始 HTML；A4 首页仍无 canonical 与 H1；未发现 A5、A6、B 组、C1、C3 的改动；`llms.txt` 2026-06 前已存在，C4 的按需整理未做。同日修复 `/checkin` 缺 OG / JSON-LD 导致的 CI 红灯（`7c82f61a2`） |
 
 后续每完成一项，记录任务 ID、改动范围、测试 / 线上验证、部署状态、相关提交（如有）与剩余风险。代码完成但未上线时明确写“待部署”，不可仅凭本地测试将线上问题标为解决。
 

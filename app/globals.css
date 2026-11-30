@@ -9031,6 +9031,75 @@
     border-color: var(--site-line);
   }
 
+  .article-detail-meta-bar {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .article-detail-meta-bar__meta {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .article-detail-meta-bar__actions {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: min(100%, 36rem);
+  }
+
+  .article-inline-toolbar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .article-inline-toolbar__visible {
+    display: inline-flex;
+    min-width: 0;
+    width: 100%;
+    align-items: center;
+    gap: 0.5rem;
+    overflow: hidden;
+  }
+
+  .article-inline-toolbar__item {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+  }
+
+  .article-inline-toolbar__measure {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    visibility: hidden;
+    pointer-events: none;
+    height: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .article-inline-toolbar__menu-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .article-inline-toolbar__menu-row .article-action-button {
+    width: auto;
+  }
+
   .research-article-meta {
     color: var(--site-faint);
   }
@@ -9172,20 +9241,25 @@
   }
 
   .article-header-actions {
-    display: flex;
-    width: 100%;
-    flex-wrap: wrap;
+    display: inline-flex;
+    width: auto;
+    max-width: 100%;
+    flex-wrap: nowrap;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: flex-end;
     gap: 0.5rem;
+    margin-left: auto;
   }
 
   .article-reader-actions,
   .article-owner-actions-tools {
-    display: inline-flex;
     min-width: 0;
     align-items: center;
-    gap: 0.4rem;
+  }
+
+  .article-reader-actions.article-inline-toolbar,
+  .article-reader-actions.article-inline-toolbar .article-inline-toolbar__visible {
+    justify-content: flex-end;
   }
 
   .article-owner-actions {
@@ -9317,12 +9391,6 @@
     }
   }
 
-  @media (min-width: 640px) {
-    .article-header-actions {
-      width: auto;
-      justify-content: flex-end;
-    }
-  }
 
   .article-action-button:visited {
     color: var(--site-muted);

@@ -325,7 +325,6 @@ export default async function ResearchDetailPage({ params }) {
               assistanceLabel: entry.assistanceLabel,
               model: entry.model,
             }}
-            className="mt-2 sm:mt-0 sm:ml-auto lg:flex-nowrap"
             readerActions={!isAShareCompanyList ? (
               <>
                 <ArticleGuestDistributeButton

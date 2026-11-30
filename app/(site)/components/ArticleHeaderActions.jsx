@@ -5,6 +5,7 @@ import SharePageButton from './SharePageButton'
 import ReadAloudButton from './ReadAloudButton'
 import OwnerOnlyArticleMeta, { getOwnerMetaParts } from './OwnerOnlyArticleMeta'
 import { useSessionAccount } from './SessionProvider'
+import ArticleInlineToolbar, { ArticleInlineToolbarItem } from './ArticleInlineToolbar'
 
 export default function ArticleHeaderActions({
   title,
@@ -24,14 +25,26 @@ export default function ArticleHeaderActions({
   const showOwnerMenu = !loading && isOwner && (hasMeta || hasTools)
 
   return (
-    <div className={`article-header-actions ${className}`}>
-      <div className="article-reader-actions" aria-label="文章操作">
-        {actionsEnabled ? <SharePageButton title={title} text={text} url={url} /> : null}
-        {actionsEnabled && speechMarkdown ? <ReadAloudButton markdown={speechMarkdown} /> : null}
-        <span data-article-read-aloud-slot="" className="inline-flex items-center empty:hidden" />
+    <div className={`article-header-actions ${className}`.trim()}>
+      <ArticleInlineToolbar className="article-reader-actions" menuLabel="更多" menuAlign="end">
+        {actionsEnabled ? (
+          <ArticleInlineToolbarItem keep>
+            <SharePageButton title={title} text={text} url={url} />
+          </ArticleInlineToolbarItem>
+        ) : null}
+        {actionsEnabled && speechMarkdown ? (
+          <ArticleInlineToolbarItem>
+            <ReadAloudButton markdown={speechMarkdown} />
+          </ArticleInlineToolbarItem>
+        ) : null}
+        <ArticleInlineToolbarItem>
+          <span data-article-read-aloud-slot="" className="inline-flex items-center empty:hidden" />
+        </ArticleInlineToolbarItem>
         {actionsEnabled ? readerActions : null}
-        <RssButton label="RSS" />
-      </div>
+        <ArticleInlineToolbarItem>
+          <RssButton label="RSS" />
+        </ArticleInlineToolbarItem>
+      </ArticleInlineToolbar>
       {showOwnerMenu ? (
         <details className="article-owner-actions">
           <summary className="article-owner-actions-trigger" aria-label="展开站长工具">

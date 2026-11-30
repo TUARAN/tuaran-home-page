@@ -10,6 +10,7 @@ export default function TurnstileChallenge({ siteKey, action, onToken, onError, 
   const containerRef = useRef(null)
   const widgetIdRef = useRef(null)
   const [scriptReady, setScriptReady] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
 
   const renderWidget = useCallback(() => {
     if (!siteKey || !containerRef.current || widgetIdRef.current != null) return
@@ -32,8 +33,16 @@ export default function TurnstileChallenge({ siteKey, action, onToken, onError, 
   }, [action, onError, onToken, siteKey])
 
   useEffect(() => {
-    if (scriptReady) renderWidget()
-  }, [renderWidget, scriptReady])
+    if (!scriptReady || loadFailed) return
+    renderWidget()
+    const timer = window.setTimeout(() => {
+      if (widgetIdRef.current == null) {
+        setLoadFailed(true)
+        onError?.('TURNSTILE_SCRIPT_TIMEOUT')
+      }
+    }, 15_000)
+    return () => window.clearTimeout(timer)
+  }, [loadFailed, onError, renderWidget, scriptReady])
 
   if (!siteKey) return null
 
@@ -43,8 +52,23 @@ export default function TurnstileChallenge({ siteKey, action, onToken, onError, 
       src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
       strategy="afterInteractive"
       onReady={() => setScriptReady(true)}
+      onError={() => {
+        setLoadFailed(true)
+        onError?.('TURNSTILE_SCRIPT_ERROR')
+      }}
     />
-    <div ref={containerRef} className={className} aria-hidden={false} />
+    {loadFailed ? (
+      <p className="text-sm text-[#a34f47] dark:text-[#e9a99e]" role="alert">
+        人机验证脚本未加载。请关闭广告拦截、允许 challenges.cloudflare.com，或换网络后刷新本页。
+      </p>
+    ) : (
+      <div
+        ref={containerRef}
+        className={`min-h-[65px] w-full ${className}`}
+        role="region"
+        aria-label="人机验证"
+      />
+    )}
   </>
   )
 }

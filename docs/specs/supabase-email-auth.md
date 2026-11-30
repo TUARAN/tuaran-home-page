@@ -8,7 +8,8 @@
 - Resend 的 `mail.2aran.com` 已验证，Supabase 自定义 SMTP 使用 `2aran <noreply@mail.2aran.com>`、`smtp.resend.com:465`、用户名 `resend`。SMTP 密钥只保存在 Supabase，不写入仓库。
 - Supabase 项目 Site URL 为 `https://2aran.com`，Redirect URLs 包含 `https://2aran.com/login?emailConfirmed=1`。
 - 网站 `SUPABASE_URL` 与 publishable key 位于 `wrangler.toml`；`SUPABASE_EMAIL_AUTH_ENABLED=true`。服务不可用时邮箱接口返回 503，不回退到旧 D1 密码验证。
-- Supabase 侧若启用 CAPTCHA（与签到页共用 Cloudflare Turnstile），`/register` 与邮箱密码登录须在提交时带上 `captchaToken`，Edge 校验后写入 `gotrue_meta_security.captcha_token` 再调 Auth。
+- 邮箱注册/登录的人机策略（2026-11-30）：Edge 限流兜底；Turnstile **可选**——有 token 且校验通过则写入 `gotrue_meta_security.captcha_token`；无 token 或仅网络不可用（`TURNSTILE_UPSTREAM` 等）则**降级**调用 Supabase（不带 captcha）。显式伪造 token 仍拒绝。签到 `/checkin` 仍要求 Turnstile 通过，不走此降级。
+- **生产建议**：Supabase Auth 控制台 **关闭强制 CAPTCHA**，否则降级路径会收到 `captcha_failed` 并向前端返回 `CAPTCHA_UNAVAILABLE`。Turnstile 继续用于有能力的客户端与签到等高价值接口。
 - 旧 D1 邮箱账号表在切换前检查为 0 条。旧验证码发送和激活 API 返回 410；历史数据表及代码暂保留供追溯，不接受新注册。
 
 ## 身份关联

@@ -34,6 +34,7 @@ const ERROR_MESSAGES = {
   TURNSTILE_FAILED: '人机验证未通过，请刷新后重试。',
   TURNSTILE_UPSTREAM: '人机验证服务暂时不可用，请稍后再试。',
   TURNSTILE_MISCONFIGURED: '人机验证未正确配置，请稍后再试。',
+  CAPTCHA_UNAVAILABLE: '邮箱服务仍要求人机验证，本站已降级放行但未获 Supabase 接受。请改用 GitHub / Google 登录，或联系站长检查 Auth CAPTCHA 配置。',
 }
 const LAST_LOGIN_METHOD_COOKIE = 'tuaran_last_login_method'
 const WECHAT_LOGIN_ENABLED = process.env.NEXT_PUBLIC_WECHAT_LOGIN_ENABLED === 'true'
@@ -109,8 +110,7 @@ export default function LoginClient() {
   const [showCredential, setShowCredential] = useState(false)
   const [emailConfirmed, setEmailConfirmed] = useState(false)
   const [captchaToken, setCaptchaToken] = useState('')
-  const turnstileRequired = Boolean(TURNSTILE_SITE_KEY)
-  const canSubmitEmailLogin = !turnstileRequired || Boolean(captchaToken)
+  const turnstileEnabled = Boolean(TURNSTILE_SITE_KEY)
 
   const onCaptchaToken = useCallback((token) => {
     setCaptchaToken(token || '')
@@ -129,10 +129,6 @@ export default function LoginClient() {
 
   async function login(event) {
     event.preventDefault()
-    if (!canSubmitEmailLogin) {
-      setError(ERROR_MESSAGES.TURNSTILE_REQUIRED)
-      return
-    }
     setSubmitting(true)
     setError('')
     setCredentialError('')
@@ -270,16 +266,22 @@ export default function LoginClient() {
             </span>
           </label>
 
-          {turnstileRequired ? (
-            <TurnstileChallenge
-              siteKey={TURNSTILE_SITE_KEY}
-              action="login"
-              onToken={onCaptchaToken}
-              onError={() => {
-                setCaptchaToken('')
-                setError(ERROR_MESSAGES.TURNSTILE_FAILED)
-              }}
-            />
+          {turnstileEnabled ? (
+            <>
+              <p className="m-0 text-xs leading-5 text-[#66645e] dark:text-[#9aa6b6]">
+                {captchaToken
+                  ? '人机验证已通过，将一并提交。'
+                  : '人机验证为可选：能加载时会自动完成；加载失败也可直接登录，由频率限制防盗刷。'}
+              </p>
+              <TurnstileChallenge
+                siteKey={TURNSTILE_SITE_KEY}
+                action="login"
+                onToken={onCaptchaToken}
+                onError={() => {
+                  setCaptchaToken('')
+                }}
+              />
+            </>
           ) : null}
 
           {error ? (
@@ -291,7 +293,7 @@ export default function LoginClient() {
 
           <button
             type="submit"
-            disabled={submitting || !canSubmitEmailLogin}
+            disabled={submitting}
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-[#181817] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#33322f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5795f] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#f1eee7] dark:text-[#151513] dark:hover:bg-white dark:focus-visible:ring-offset-[#10161b]"
           >
             <IconArrowRight size={20} stroke={1.9} aria-hidden="true" />

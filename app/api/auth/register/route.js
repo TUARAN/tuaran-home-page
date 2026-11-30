@@ -1,10 +1,19 @@
-import { getClientIp } from '../../../../lib/auth/abuseControls'
-import { verifyTurnstileToken } from '../../../../lib/auth/turnstile'
+import {
+  cleanupRateLimits,
+  enforceRateLimits,
+  getClientIp,
+  rateLimitResponse,
+} from '../../../../lib/auth/abuseControls'
+import { resolveEmailAuthCaptcha } from '../../../../lib/auth/authCaptchaGate'
 import { getIntegrationEnv } from '../../../../lib/site/integrationKeys'
+import { getD1 } from '../../../../lib/db/d1'
 import { isSupabaseEmailAuthEnabled, signUpSupabaseEmail } from '../../../../lib/supabase/emailAuth'
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
+
+const FIVE_MINUTES_MS = 5 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
 
 export async function POST(req) {
   try {
@@ -18,23 +27,39 @@ export async function POST(req) {
     } catch {
       return Response.json({ error: 'INVALID_JSON' }, { status: 400 })
     }
-    const captchaToken = String(body?.captchaToken || body?.turnstileToken || '').trim()
-    const turnstile = await verifyTurnstileToken({
-      token: captchaToken,
-      remoteIp: getClientIp(req),
+    const ip = getClientIp(req)
+    const emailSubject = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
+    const db = getD1()
+    const limit = await enforceRateLimits(db, [
+      { scope: 'auth:register:ip:5m', subject: ip, limit: 8, windowMs: FIVE_MINUTES_MS },
+      { scope: 'auth:register:ip:day', subject: ip, limit: 40, windowMs: DAY_MS },
+      { scope: 'auth:register:email:day', subject: emailSubject, limit: 4, windowMs: DAY_MS },
+    ])
+    if (!limit.ok) return rateLimitResponse(limit)
+
+    const captchaInput = String(body?.captchaToken || body?.turnstileToken || '').trim()
+    const captcha = await resolveEmailAuthCaptcha({
+      captchaToken: captchaInput,
+      remoteIp: ip,
       expectedAction: 'register',
     })
-    if (!turnstile.ok) {
-      return Response.json({ error: turnstile.error || 'TURNSTILE_FAILED' }, { status: 403 })
+    if (!captcha.ok) {
+      return Response.json({ error: captcha.error || 'TURNSTILE_FAILED' }, { status: 403 })
     }
 
     const result = await signUpSupabaseEmail(env, {
       email: body?.email,
       password: body?.password,
       name: body?.name,
-      captchaToken,
+      captchaToken: captcha.captchaTokenForSupabase,
     })
-    if (!result.ok) return Response.json({ error: result.error }, { status: result.status || 400 })
+    if (!result.ok) {
+      if (result.error === 'CAPTCHA_FAILED' && captcha.degraded) {
+        return Response.json({ error: 'CAPTCHA_UNAVAILABLE' }, { status: 503 })
+      }
+      return Response.json({ error: result.error }, { status: result.status || 400 })
+    }
+    await cleanupRateLimits(db).catch(() => {})
     return Response.json({ ok: true, pendingConfirmation: true })
   } catch (error) {
     console.error('email registration failed', error)

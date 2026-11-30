@@ -110,7 +110,6 @@ export default function LoginClient() {
   const [showCredential, setShowCredential] = useState(false)
   const [emailConfirmed, setEmailConfirmed] = useState(false)
   const [captchaToken, setCaptchaToken] = useState('')
-  const turnstileEnabled = Boolean(TURNSTILE_SITE_KEY)
 
   const onCaptchaToken = useCallback((token) => {
     setCaptchaToken(token || '')
@@ -266,17 +265,15 @@ export default function LoginClient() {
             </span>
           </label>
 
-          {turnstileEnabled ? (
-            <TurnstileChallenge
-              siteKey={TURNSTILE_SITE_KEY}
-              action="login"
-              silent
-              onToken={onCaptchaToken}
-              onError={() => {
-                setCaptchaToken('')
-              }}
-            />
-          ) : null}
+          <TurnstileChallenge
+            siteKey={TURNSTILE_SITE_KEY}
+            action="login"
+            silent
+            onToken={onCaptchaToken}
+            onError={() => {
+              setCaptchaToken('')
+            }}
+          />
 
           {error ? (
             <p className="rounded-md bg-[#f7e8e4] px-3.5 py-2.5 text-sm text-[#963f35] dark:bg-[#442620] dark:text-[#e9a99e]" role="alert">

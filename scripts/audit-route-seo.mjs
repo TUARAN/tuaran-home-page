@@ -93,6 +93,7 @@ export function inspectRoute({ route, file, source, registryEntry, configuredNoi
   const hasJsonLd = richFactory
     || /application\/ld\+json/.test(source)
     || /RichPageJsonLd|createRichPageJsonLd/.test(source)
+    || /<JsonLd\b/.test(source)
   const dynamic = route.includes('[')
   const kind = redirect
     ? 'redirect'

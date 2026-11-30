@@ -65,6 +65,11 @@ const syncblogSite = SECONDARY_SITES.find((site) => site.id === 'syncblog')
 
 export const dynamic = 'force-static'
 
+// 首页 canonical 单独声明：根 layout 不设 canonical，避免被未声明的子页继承。
+export const metadata = {
+  alternates: { canonical: '/' },
+}
+
 const HOME_EXPLORE_GROUPS = [
   {
     id: 'read',
@@ -452,6 +457,9 @@ function PolishedHomePage({ featuredPicks, inspirations, diaryPreview }) {
           __html: `(function(){try{var t='';var e=performance.getEntriesByType&&performance.getEntriesByType('navigation');if(e&&e[0])t=e[0].type;else if(performance.navigation&&performance.navigation.type===1)t='reload';if(t==='reload')document.documentElement.setAttribute('data-home-batch-reload','1');}catch(err){}})();`,
         }}
       />
+      <h1 className="sr-only">
+        <T zh="涂阿燃的网络日志：前端与 AI 工程、技术情报、知识库与调研" en="TUARAN's web log: frontend and AI engineering, tech intelligence, knowledge base and research" />
+      </h1>
       <div className="home-backdrop" aria-hidden="true" />
       <HomeAllianceBanner />
       <FestivalBanner />

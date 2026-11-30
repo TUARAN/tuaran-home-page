@@ -5,6 +5,7 @@ import SharePageButton from '../../components/SharePageButton'
 import { HARNESS_VERSION, PUBLIC_SKILL_DOWNLOAD_PATH } from '../../../../lib/distribution/harness.js'
 import { DISTRIBUTION_AGENT_PLATFORM_IDS } from '../../../../lib/distribution/playbooks.js'
 import { distributionPlatformShortLabel } from '../../../../lib/distribution/platforms.js'
+import JsonLd from '../../components/JsonLd'
 
 export const dynamic = 'force-static'
 
@@ -43,7 +44,7 @@ const platformLine = DISTRIBUTION_AGENT_PLATFORM_IDS.map((id) => distributionPla
 export default function AranDistributorPage() {
   return (
     <PageContainer className="min-h-screen py-10 text-slate-900 dark:text-slate-100">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <JsonLd data={jsonLd} />
       <nav aria-label="面包屑" className="text-sm text-slate-500">
         <Link href="/tools" className="hover:underline">
           工具与下载

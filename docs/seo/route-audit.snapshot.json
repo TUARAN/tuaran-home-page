@@ -6,11 +6,11 @@
     "private": 61,
     "registeredStatic": 122,
     "indexable": 144,
-    "canonical": 164,
+    "canonical": 165,
     "openGraph": 98,
     "jsonLd": 73,
     "errors": 9,
-    "warnings": 136
+    "warnings": 135
   },
   "routes": [
     {
@@ -21,8 +21,10 @@
       "indexable": true,
       "sitemap": true,
       "signals": {
-        "canonical": false,
-        "canonicalValues": [],
+        "canonical": true,
+        "canonicalValues": [
+          "/"
+        ],
         "noindex": "inherited",
         "openGraph": false,
         "jsonLd": false,
@@ -4374,13 +4376,6 @@
       "route": "/notifications",
       "severity": "error",
       "message": "canonical 与注册表不一致：/messages"
-    },
-    {
-      "id": "canonical.missing:/",
-      "rule": "canonical.missing",
-      "route": "/",
-      "severity": "warning",
-      "message": "页面没有声明 canonical。"
     },
     {
       "id": "canonical.missing:/feed/[id]",

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import JsonLd from '../../components/JsonLd'
 
 import {
   formatShanghaiDateTime,
@@ -112,7 +113,7 @@ export default async function GitHubTrendingPage({ searchParams }) {
 
   return (
     <main className="github-trending-page mx-auto min-h-screen w-full max-w-6xl px-4 py-8 sm:py-10 text-[var(--site-ink)]">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <JsonLd data={jsonLd} />
 
       <header className="github-trending-hero">
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--site-muted)]">

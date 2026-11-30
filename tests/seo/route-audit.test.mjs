@@ -37,6 +37,7 @@ test('static registry has unique canonicals and keeps noindex routes out of site
   const sitemapUrls = new Set(listStaticPageSitemapEntries().map((entry) => entry.url))
   assert.ok(sitemapUrls.has('https://2aran.com/about'))
   assert.ok(sitemapUrls.has('https://2aran.com/about/resume'))
+  assert.ok(sitemapUrls.has('https://2aran.com/honors'))
   assert.ok(sitemapUrls.has('https://2aran.com/tools'))
   assert.ok(!sitemapUrls.has('https://2aran.com/downloads'))
   assert.ok(!sitemapUrls.has('https://2aran.com/account'))
@@ -46,6 +47,10 @@ test('static registry has unique canonicals and keeps noindex routes out of site
   assert.equal(ops?.indexable, false)
   assert.equal(ops?.sitemap, false)
   assert.equal(ops?.canonical, '/x-workbench/ops')
+  const honors = STATIC_PAGE_REGISTRY.find((page) => page.path === '/honors')
+  assert.equal(honors?.indexable, true)
+  assert.equal(honors?.sitemap, true)
+  assert.equal(honors?.canonical, '/honors')
 })
 
 test('SEO registry stays on the server side and cannot enter a client route bundle', () => {

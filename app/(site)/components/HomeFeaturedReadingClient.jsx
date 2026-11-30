@@ -37,6 +37,20 @@ const CHANGE_BATCH_MS = 260
 const HOME_PREVIEW_COUNT = 6
 const HOME_DESKTOP_RECOMMENDED_COUNT = 10
 
+function HomeReadingListSkeleton({ count = HOME_PREVIEW_COUNT }) {
+  return (
+    <div className="home-reading-skeleton loading-skeleton-scope" aria-busy="true" aria-label="正在加载文章精选">
+      {Array.from({ length: count }, (_, index) => (
+        <div
+          key={index}
+          className="home-reading-skeleton-item loading-skeleton loading-skeleton-item"
+          style={{ '--skeleton-index': index }}
+        />
+      ))}
+    </div>
+  )
+}
+
 function clearHomeBatchReloadHint() {
   if (typeof document === 'undefined') return
   delete document.documentElement.dataset.homeBatchReload
@@ -80,10 +94,13 @@ export default function HomeFeaturedReadingClient({
   initialSettings,
   initialRuntimeCatalogReady = false,
   recommendationPrimed = false,
+  initialItems,
 }) {
   const [catalog, setCatalog] = useState(initialCatalog)
   const firstBatchLockedRef = useRef(true)
-  const firstBatchItemsRef = useRef(null)
+  const firstBatchItemsRef = useRef(
+    Array.isArray(initialItems) && initialItems.length ? initialItems : null,
+  )
   const recommendationPrimedRef = useRef(recommendationPrimed)
   const [settings, setSettings] = useState(() => mergeHomeRecommendationSettings(
     initialSettings || DEFAULT_HOME_RECOMMENDATION_CLIENT_SETTINGS,
@@ -93,6 +110,7 @@ export default function HomeFeaturedReadingClient({
   const [batchOffset, setBatchOffset] = useState(0)
   const [changing, setChanging] = useState(false)
   const [scope, setScope] = useState('recommended')
+  const [recommendationSynced, setRecommendationSynced] = useState(recommendationPrimed)
   const batchNumber = automaticBatchNumber + batchOffset
   const previousIds = useMemo(
     () => {
@@ -120,7 +138,9 @@ export default function HomeFeaturedReadingClient({
     ),
     [batchNumber, batchOffset, catalog, previousIds, settings],
   )
-  if (!firstBatchItemsRef.current && computedItems.length) {
+  if (!firstBatchItemsRef.current && Array.isArray(initialItems) && initialItems.length) {
+    firstBatchItemsRef.current = initialItems
+  } else if (!firstBatchItemsRef.current && computedItems.length) {
     firstBatchItemsRef.current = computedItems
   }
   if (firstBatchLockedRef.current && firstBatchItemsRef.current && !recommendationPrimedRef.current) {
@@ -164,10 +184,36 @@ export default function HomeFeaturedReadingClient({
     fetch('/api/recommendations/home', { cache: 'no-store' })
       .then((response) => response.ok ? response.json() : null)
       .then((data) => {
-        if (!alive || !data) return
+        if (!alive) return
+        if (!data) {
+          if (!recommendationPrimedRef.current) setRecommendationSynced(true)
+          return
+        }
+        const wasUnprimed = !recommendationPrimedRef.current
+        if (wasUnprimed) {
+          const nextCatalog = Array.isArray(data.catalog)
+            ? mergeHomeRecommendationCatalog(initialCatalog, data.catalog)
+            : initialCatalog
+          const nextSettings = mergeHomeRecommendationSettings(
+            data.settings || initialSettings || DEFAULT_HOME_RECOMMENDATION_CLIENT_SETTINGS,
+          )
+          firstBatchItemsRef.current = chooseHomeRecommendationBatch(
+            nextCatalog,
+            nextSettings,
+            0,
+            [],
+            { includeHighlights: true },
+          )
+          firstBatchLockedRef.current = true
+          recommendationPrimedRef.current = true
+          setCatalog(nextCatalog)
+          setSettings(nextSettings)
+          setRuntimeCatalogReady(true)
+          setRecommendationSynced(true)
+          return
+        }
         if (Array.isArray(data.catalog)) {
           setCatalog((current) => mergeHomeRecommendationCatalog(current, data.catalog))
-          setRuntimeCatalogReady(true)
         }
         if (data.settings) {
           const next = mergeHomeRecommendationSettings(data.settings)
@@ -178,7 +224,9 @@ export default function HomeFeaturedReadingClient({
           })
         }
       })
-      .catch(() => { /* Keep the prerendered catalog when refresh fails. */ })
+      .catch(() => {
+        if (alive && !recommendationPrimedRef.current) setRecommendationSynced(true)
+      })
     return () => { alive = false }
   }, [])
 
@@ -351,7 +399,10 @@ export default function HomeFeaturedReadingClient({
           className={`home-reading-list transition-opacity duration-200 ${changing && scope === 'recommended' ? 'opacity-55' : 'opacity-100'}`}
           aria-live="polite"
         >
-          {displayedItems.map((item, index) => (
+          {!recommendationSynced && scope === 'recommended' ? (
+            <HomeReadingListSkeleton count={HOME_PREVIEW_COUNT} />
+          ) : null}
+          {(recommendationSynced || scope !== 'recommended') ? displayedItems.map((item, index) => (
             <FeaturedLink
               key={item.id}
               item={item}
@@ -360,8 +411,8 @@ export default function HomeFeaturedReadingClient({
               position={index + 1}
               surface={analyticsSurface}
             />
-          ))}
-          {!displayedItems.length ? (
+          )) : null}
+          {recommendationSynced && !displayedItems.length ? (
             <div className="py-10 text-center text-[14px] text-[#77746a] dark:text-[#98a3b1]">
               {scope === 'resources' ? '暂时没有可展示的资源' : '暂时没有可展示的内容'}
             </div>

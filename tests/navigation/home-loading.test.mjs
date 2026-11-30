@@ -59,9 +59,31 @@ const props = {
   inspirations: [{ id: 'first-spark', date: '2026-09-10', title: '首屏灵感', summary: '无需等待推荐接口', category: 'ai' }],
 }
 
+function readingProps(overrides = {}) {
+  const batchCatalog = overrides.catalog ?? catalog
+  const initialSettings = overrides.initialSettings ?? {}
+  const initialItems = overrides.initialItems ?? engine.chooseHomeRecommendationBatch(
+    batchCatalog,
+    initialSettings,
+    0,
+    [],
+    { includeHighlights: true },
+  )
+  return {
+    catalog: batchCatalog,
+    initialSettings,
+    initialItems,
+    recommendationPrimed: overrides.recommendationPrimed ?? true,
+    initialRuntimeCatalogReady: overrides.initialRuntimeCatalogReady ?? true,
+    ...overrides,
+  }
+}
+
 function renderHomeColumns({ reading = null, inspirations: sparks = props.inspirations } = {}) {
   return renderToStaticMarkup(React.createElement(React.Fragment, null,
-    React.createElement(Columns, { featuredReading: reading || React.createElement(Reading, { catalog }) }),
+    React.createElement(Columns, {
+      featuredReading: reading || React.createElement(Reading, readingProps()),
+    }),
     React.createElement(HomeInspirations, { items: sparks }),
   ))
 }
@@ -104,30 +126,34 @@ test('home inspiration card has a direct feed link without tabs or a subtitle', 
 })
 
 test('initial recommendations are deterministic for matching server and hydration renders', () => {
-  const first = renderToStaticMarkup(React.createElement(Reading, { catalog }))
-  const second = renderToStaticMarkup(React.createElement(Reading, { catalog }))
+  const first = renderToStaticMarkup(React.createElement(Reading, readingProps()))
+  const second = renderToStaticMarkup(React.createElement(Reading, readingProps()))
   assert.equal(first, second)
 })
 
 test('home article list does not paint a built-in pin before admin settings load', () => {
-  const html = renderToStaticMarkup(React.createElement(Reading, {
-    catalog: [
-      {
-        id: 'research:topics:workbuddy-tutorial-resources',
-        section: 'research',
-        sectionLabel: '实践',
-        tagLabel: 'WorkBuddy',
-        title: '腾讯 WorkBuddy 免费学习资源',
-        summary: '10 份 PDF、50 节视频',
-        href: '/articles/research/topics/workbuddy-tutorial-resources',
-        date: '2026-08-28',
-        sortKey: '2026-08-28T11:18:00',
-      },
-      ...catalog,
-    ],
-  }))
-  assert.match(html, /腾讯 WorkBuddy 免费学习资源/)
-  assert.doesNotMatch(html, /置顶|home-badge-pinned/)
+  const batchCatalog = [
+    {
+      id: 'research:topics:workbuddy-tutorial-resources',
+      section: 'research',
+      sectionLabel: '实践',
+      tagLabel: 'WorkBuddy',
+      title: '腾讯 WorkBuddy 免费学习资源',
+      summary: '10 份 PDF、50 节视频',
+      href: '/articles/research/topics/workbuddy-tutorial-resources',
+      date: '2026-08-28',
+      sortKey: '2026-08-28T11:18:00',
+    },
+    ...catalog,
+  ]
+  const html = renderToStaticMarkup(React.createElement(Reading, readingProps({
+    catalog: batchCatalog,
+    initialSettings: {},
+    recommendationPrimed: false,
+    initialRuntimeCatalogReady: false,
+  })))
+  assert.match(html, /aria-busy="true"/)
+  assert.doesNotMatch(html, /置顶|home-badge-pinned|腾讯 WorkBuddy 免费学习资源/)
 })
 
 test('home article list paints pinned items when recommendations are primed on the server', () => {
@@ -143,18 +169,22 @@ test('home article list paints pinned items when recommendations are primed on t
     date: '2026-08-28',
     sortKey: '2026-08-28T11:18:00',
   }
+  const batchCatalog = [workbuddy, ...catalog]
+  const initialSettings = { pinnedIds: [pinnedId] }
+  const initialItems = engine.chooseHomeRecommendationBatch(batchCatalog, initialSettings, 0, [], { includeHighlights: true })
   const html = renderToStaticMarkup(React.createElement(Reading, {
-    catalog: [workbuddy, ...catalog],
-    initialSettings: { pinnedIds: [pinnedId] },
+    catalog: batchCatalog,
+    initialSettings,
     initialRuntimeCatalogReady: true,
     recommendationPrimed: true,
+    initialItems,
   }))
   assert.match(html, /home-badge-pinned/)
   assert.match(html, /腾讯 WorkBuddy 免费学习资源/)
 })
 
 test('home article list keeps the latest tab and does not render a latest badge', () => {
-  const html = renderToStaticMarkup(React.createElement(Reading, { catalog }))
+  const html = renderToStaticMarkup(React.createElement(Reading, readingProps()))
   assert.match(html, /首屏文章/)
   assert.match(html, /推荐/)
   assert.match(html, /最新/)
@@ -176,6 +206,8 @@ test('home featured reading keeps the first painted batch after the recommendati
   assert.match(clientSource, /firstBatchLockedRef/)
   assert.match(clientSource, /runtimeCatalogReady/)
   assert.match(clientSource, /recommendationPrimed/)
+  assert.match(clientSource, /initialItems/)
+  assert.match(clientSource, /HomeReadingListSkeleton/)
   assert.doesNotMatch(clientSource, /home-badge-latest/)
   assert.match(clientSource, /getHomeRecommendationRotateDelayMs/)
   assert.doesNotMatch(clientSource, /syncAutomaticBatch/)

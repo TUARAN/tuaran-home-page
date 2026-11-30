@@ -3,7 +3,12 @@
 import Link from 'next/link'
 import { IconRss } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
-import { interleaveRssPicks, normalizeAiHotItems, normalizeRuanYifengEntries } from '../../../lib/home/homeRssPicks.mjs'
+import {
+  interleaveRssPicks,
+  normalizeAiHotItems,
+  normalizeRuanYifengEntries,
+  normalizeV2exEntries,
+} from '../../../lib/home/homeRssPicks.mjs'
 import HomeSectionCouplet from './HomeSectionCouplet'
 import { HomeSectionIconGlyph, HomeSectionIconLink } from './HomeSectionIconAction'
 import { T } from './LocaleProvider'
@@ -12,7 +17,14 @@ const TABS = [
   { id: 'all', zh: '全部', en: 'All' },
   { id: 'ai-hot', zh: 'AI HOT', en: 'AI HOT' },
   { id: 'ruanyifeng', zh: '阮一峰', en: 'Ruan Yifeng' },
+  { id: 'v2ex', zh: 'V2EX', en: 'V2EX' },
 ]
+
+const RSS_HOME_SOURCE_LABELS = {
+  'ai-hot': { zh: 'AI HOT', en: 'AI HOT' },
+  ruanyifeng: { zh: '阮一峰', en: 'Ruan Yifeng' },
+  v2ex: { zh: 'V2EX', en: 'V2EX' },
+}
 
 function formatDate(value) {
   if (!value) return ''
@@ -23,7 +35,7 @@ function formatDate(value) {
 
 export default function HomeRuanYifengFeed() {
   const [activeTab, setActiveTab] = useState('all')
-  const [feeds, setFeeds] = useState({ 'ai-hot': null, ruanyifeng: null })
+  const [feeds, setFeeds] = useState({ 'ai-hot': null, ruanyifeng: null, v2ex: null })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -49,18 +61,31 @@ export default function HomeRuanYifengFeed() {
         if (error.name !== 'AbortError') setFeeds((current) => ({ ...current, ruanyifeng: [] }))
       }
     }
+    async function loadV2ex() {
+      try {
+        const response = await fetch('/api/rss-fetch?id=v2ex', { signal: controller.signal })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const data = await response.json()
+        if (!Array.isArray(data.entries)) throw new Error('Invalid RSS feed')
+        setFeeds((current) => ({ ...current, v2ex: normalizeV2exEntries(data.entries) }))
+      } catch (error) {
+        if (error.name !== 'AbortError') setFeeds((current) => ({ ...current, v2ex: [] }))
+      }
+    }
     loadAiHot()
     loadRuanYifeng()
+    loadV2ex()
     return () => controller.abort()
   }, [])
 
   const aiHot = feeds['ai-hot'] || []
   const ruanYifeng = feeds.ruanyifeng || []
+  const v2ex = feeds.v2ex || []
   const entries = activeTab === 'all'
-    ? interleaveRssPicks(aiHot, ruanYifeng)
-    : (activeTab === 'ai-hot' ? aiHot : ruanYifeng).slice(0, 8)
+    ? interleaveRssPicks(aiHot, ruanYifeng, v2ex)
+    : (feeds[activeTab] || []).slice(0, 8)
   const loading = activeTab === 'all'
-    ? feeds['ai-hot'] === null || feeds.ruanyifeng === null
+    ? feeds['ai-hot'] === null || feeds.ruanyifeng === null || feeds.v2ex === null
     : feeds[activeTab] === null
 
   return (
@@ -86,7 +111,12 @@ export default function HomeRuanYifengFeed() {
         {entries.map((entry) => (
           <a key={entry.id} href={entry.link} target="_blank" rel="noopener noreferrer" className="home-opinion-sample no-external-arrow">
             <span className="home-opinion-sample-meta">
-              <span className="home-opinion-sample-source">{entry.source === 'ai-hot' ? 'AI HOT' : <T zh="阮一峰" en="Ruan Yifeng" />}</span>
+              <span className="home-opinion-sample-source">
+                <T
+                  zh={RSS_HOME_SOURCE_LABELS[entry.source]?.zh || entry.source}
+                  en={RSS_HOME_SOURCE_LABELS[entry.source]?.en || entry.source}
+                />
+              </span>
               {entry.publishedAt ? <time className="home-opinion-sample-time" dateTime={new Date(entry.publishedAt).toISOString()}>{formatDate(entry.publishedAt)}</time> : null}
             </span>
             <span className="home-opinion-sample-title">

@@ -2,16 +2,12 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import {
-  IconArrowRight,
-  IconCoin,
-  IconDownload,
-  IconLockOpen,
-} from '@tabler/icons-react'
+import { IconArrowRight } from '@tabler/icons-react'
 
 import { useSessionAccount } from '../components/SessionProvider'
 import UserAvatar from '../components/UserAvatar'
 import AccountUnlocksPanel from './AccountUnlocksPanel'
+import styles from './account.module.css'
 
 const PROVIDER_LABELS = {
   wechat: '微信',
@@ -296,12 +292,14 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
   }
 
   if (!loading && !user) {
-    return <main className="h5-account-page mx-auto w-full max-w-xl px-4 py-6 md:py-8 lg:py-20">
-      <p className="hidden text-[11px] font-bold uppercase tracking-[0.18em] text-[#7a5b1e] dark:text-amber-300 md:block">Account</p>
-      <h1 className="text-xl font-semibold tracking-tight text-[#1a1b17] dark:text-gray-100 md:mt-3 md:text-3xl">账号中心</h1>
-      <p className="mt-2 max-w-md text-sm leading-6 text-[#65665d] dark:text-[#9aa6b6] md:mt-4 md:leading-7">请先登录，再查看个人资料、解锁记录或管理登录方式。</p>
-      <Link href="/login?returnTo=/account" className="mt-6 inline-flex rounded-full bg-[#1f242b] px-4 py-2.5 text-sm font-medium text-white no-underline transition hover:bg-[#353c46]">去登录</Link>
-    </main>
+    return (
+      <main className={`h5-account-page ${styles.page} ${styles.emptyGuest} px-4 py-10 md:py-16`}>
+        <p className={styles.kicker}>Account</p>
+        <h1 className={styles.title}>账号中心</h1>
+        <p className={styles.subtitle}>请先登录，再查看个人资料、解锁记录或管理登录方式。</p>
+        <Link href="/login?returnTo=/account" className={`${styles.btnPrimary} mt-6 inline-flex no-underline`}>去登录</Link>
+      </main>
+    )
   }
 
   const unlocks = Array.isArray(pointsInfo?.unlocks) ? pointsInfo.unlocks : []
@@ -313,13 +311,15 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
     { id: 'access', label: '授权管理' },
   ]
 
-  return <main className="h5-account-page mx-auto w-full max-w-[1080px] px-3 py-4 md:px-4 md:py-6 lg:py-14">
+  return (
+    <main className={`h5-account-page ${styles.page} mx-auto w-full max-w-[1080px] px-3 py-5 md:px-5 md:py-8 lg:py-12`}>
     <header>
-      <h1 className="text-[20px] font-semibold tracking-tight text-[var(--site-ink)] md:text-[32px] lg:text-[38px]">个人资料</h1>
-      <p className="mt-2 hidden text-[14px] text-[var(--site-muted)] md:block">管理站内身份、燃币权益与登录方式。</p>
+      <p className={styles.kicker}>Account</p>
+      <h1 className={styles.title}>个人资料</h1>
+      <p className={styles.subtitle}>管理站内身份、燃币权益、登录方式与智能体凭证。</p>
     </header>
 
-    <div className="mt-4 flex gap-5 overflow-x-auto border-b border-[var(--site-line)] md:mt-9 md:gap-7" role="tablist" aria-label="个人资料分类">
+    <div className={styles.tabList} role="tablist" aria-label="个人资料分类">
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -327,65 +327,60 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
           role="tab"
           aria-selected={activeTab === tab.id}
           onClick={() => setActiveTab(tab.id)}
-          className={`relative shrink-0 px-1 pb-3 text-[14px] font-semibold transition ${
-            activeTab === tab.id
-              ? 'text-[var(--site-ink)] after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-[var(--site-green)]'
-              : 'text-[var(--site-faint)] hover:text-[var(--site-muted)]'
-          }`}
+          className={activeTab === tab.id ? `${styles.tab} ${styles.tabActive}` : styles.tab}
         >
           {tab.label}
         </button>
       ))}
     </div>
 
-    {result && RESULT_MESSAGES[result] ? <p className={`mt-6 border-l-2 py-1 pl-4 text-sm leading-6 ${result === 'belongs_to_other_account' || result === 'login_required' ? 'border-[#a34f47] text-[#8c3d34] dark:border-[#d58a82] dark:text-[#e9b7b0]' : 'border-[#638262] text-[#426440] dark:border-[#8bb585] dark:text-[#b3d6ae]'}`}>{RESULT_MESSAGES[result]}</p> : null}
-    {actionError ? <p className="mt-6 border-l-2 border-[#a34f47] py-1 pl-4 text-sm text-[#a34f47]">{actionError}</p> : null}
+    {result && RESULT_MESSAGES[result] ? (
+      <p className={`${styles.alert} ${result === 'belongs_to_other_account' || result === 'login_required' ? styles.alertError : ''}`}>
+        {RESULT_MESSAGES[result]}
+      </p>
+    ) : null}
+    {actionError ? <p className={`${styles.alert} ${styles.alertError}`}>{actionError}</p> : null}
 
     {activeTab === 'overview' ? (
-      <div className="mt-4 space-y-3 md:mt-8 md:space-y-6" role="tabpanel">
-        <section className="rounded-xl border border-[var(--site-line)] bg-[color-mix(in_srgb,var(--site-panel-strong)_62%,transparent)] p-3 md:rounded-2xl md:p-5 lg:p-6">
-          <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-5">
-            <UserAvatar user={user} isOwner={false} size={56} />
-            <div className="min-w-0 flex-1">
-              <p className="hidden text-[12px] font-medium text-[var(--site-faint)] md:block">我的站内账号</p>
-              <h2 className="truncate text-[16px] font-semibold text-[var(--site-ink)] md:mt-1 md:text-[20px]">{user?.name || user?.login || '已登录用户'}</h2>
-              <p className="mt-0.5 truncate font-mono text-[12px] text-[var(--site-muted)] md:mt-1 md:text-[13px]">
-                @{user?.login || user?.email || user?.id}
-              </p>
-            </div>
-            <dl className="min-w-0 border-t border-[var(--site-line)] pt-4 sm:w-[46%] sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
-              <div className="flex items-start justify-between gap-4">
-                <dt className="text-[13px] text-[var(--site-faint)]">平台 ID</dt>
-                <dd className="max-w-[70%] break-all text-right font-mono text-[12px] text-[var(--site-ink)]">
-                  {platformId || user?.id || '读取中…'}
-                </dd>
+      <div className={`${styles.panel} ${styles.stack}`} role="tabpanel">
+        <section className={styles.card}>
+          <div className={styles.profileRow}>
+            <div className={styles.profileMain}>
+              <UserAvatar user={user} isOwner={false} size={56} />
+              <div className="min-w-0 flex-1">
+                <h2 className={styles.profileName}>{user?.name || user?.login || '已登录用户'}</h2>
+                <p className={styles.profileHandle}>@{user?.login || user?.email || user?.id}</p>
               </div>
-              <div className="mt-3 flex items-center justify-between gap-4">
-                <dt className="text-[13px] text-[var(--site-faint)]">登录方式</dt>
-                <dd className="text-[13px] font-medium text-[var(--site-ink)]">{identitiesLoaded ? `${identities.length} 种` : '读取中…'}</dd>
+            </div>
+            <dl className={styles.metaList}>
+              <div className={styles.metaItem}>
+                <dt className={styles.metaLabel}>平台 ID</dt>
+                <dd className={styles.metaValue}>{platformId || user?.id || '读取中…'}</dd>
+              </div>
+              <div className={styles.metaItem}>
+                <dt className={styles.metaLabel}>登录方式</dt>
+                <dd className={styles.metaValue}>{identitiesLoaded ? `${identities.length} 种` : '读取中…'}</dd>
               </div>
             </dl>
           </div>
-          <form onSubmit={saveDisplayName} className="mt-5 border-t border-[var(--site-line)] pt-5">
+          <form onSubmit={saveDisplayName} className={styles.divider}>
             <label className="block">
-              <span className="text-[13px] font-medium text-[var(--site-ink)]">昵称</span>
-              <p className="mt-1 text-[12px] leading-5 text-[var(--site-muted)]">
-                邮箱注册将自动分配趣味昵称；可在此修改，评论与站内展示会使用该名称。
-              </p>
+              <span className={styles.fieldLabel}>昵称</span>
+              <p className={styles.fieldHint}>评论与站内展示使用此名称。</p>
               <input
                 type="text"
                 maxLength={50}
                 required
                 value={displayNameDraft}
                 onChange={(event) => setDisplayNameDraft(event.target.value)}
-                className="mt-3 w-full rounded-lg border border-[var(--site-line)] bg-transparent px-3 py-2.5 text-sm text-[var(--site-ink)] outline-none transition focus:border-[var(--site-green)]"
+                className={styles.input}
               />
             </label>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <button
                 type="submit"
                 disabled={savingDisplayName || displayNameDraft.trim() === (user?.name || '').trim()}
-                className="rounded-lg bg-[var(--site-ink)] px-4 py-2 text-sm font-medium text-[var(--page-bg)] disabled:cursor-not-allowed disabled:opacity-50"
+                className={styles.btnPrimary}
               >
                 {savingDisplayName ? '保存中…' : '保存昵称'}
               </button>
@@ -394,109 +389,105 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
           </form>
         </section>
 
-        <section className="account-metric-grid grid grid-cols-3 gap-2 md:gap-4" aria-label="账号权益概览">
+        <section className={styles.statGrid} aria-label="账号权益概览">
           {[
-            { label: '当前燃币', value: pointsLoaded ? (pointsInfo?.balance ?? 0) : '—', suffix: '枚', icon: IconCoin },
-            { label: '已解锁资源', value: pointsLoaded ? unlocks.length : '—', suffix: '项', icon: IconLockOpen },
-            { label: '资源领取记录', value: pointsLoaded ? resourceEvents.length : '—', suffix: '次', icon: IconDownload },
-          ].map((metric) => {
-            const Icon = metric.icon
-            return <div key={metric.label} className="rounded-lg border border-[var(--site-line)] bg-[color-mix(in_srgb,var(--site-panel-strong)_55%,transparent)] p-2.5 md:rounded-2xl md:p-5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] text-[var(--site-muted)] md:text-[13px]">{metric.label}</p>
-                <span className="hidden h-8 w-8 items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--site-green)_11%,var(--site-panel))] text-[var(--site-green)] md:inline-flex">
-                  <Icon size={17} stroke={1.7} aria-hidden="true" />
-                </span>
-              </div>
-              <p className="mt-2 text-[18px] font-semibold leading-none text-[var(--site-ink)] md:mt-5 md:text-[28px]">
+            { label: '当前燃币', value: pointsLoaded ? (pointsInfo?.balance ?? 0) : '—', suffix: '枚' },
+            { label: '已解锁', value: pointsLoaded ? unlocks.length : '—', suffix: '项' },
+            { label: '领取记录', value: pointsLoaded ? resourceEvents.length : '—', suffix: '次' },
+          ].map((metric) => (
+            <div key={metric.label} className={styles.statCard}>
+              <p className={styles.statLabel}>{metric.label}</p>
+              <p className={styles.statValue}>
                 {metric.value}
-                <span className="ml-1 text-[11px] font-medium text-[var(--site-faint)] md:ml-1.5 md:text-[12px]">{metric.suffix}</span>
+                <span className={styles.statSuffix}>{metric.suffix}</span>
               </p>
             </div>
-          })}
+          ))}
         </section>
 
-        <section className="rounded-xl border border-[var(--site-line)] bg-[color-mix(in_srgb,var(--site-panel-strong)_58%,transparent)] p-3 md:rounded-2xl md:p-5 lg:p-6">
-          <div className="flex items-center justify-between gap-4">
+        <section className={styles.card}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-[17px] font-semibold text-[var(--site-ink)]">已解锁资源</h2>
-              <p className="mt-1 text-[13px] text-[var(--site-muted)]">解锁后永久保留在当前账号中。</p>
+              <h2 className={styles.cardTitle}>已解锁资源</h2>
+              <p className={styles.cardDesc}>解锁后永久保留在当前账号中。</p>
             </div>
-            <Link href="/ranbi" className="shrink-0 text-[12px] font-medium text-[var(--site-accent)] no-underline hover:underline">
-              查看燃币说明
+            <Link href="/ranbi" className="text-[12px] font-medium text-[var(--site-accent)] no-underline hover:underline">
+              燃币说明
             </Link>
           </div>
           <button
             type="button"
             onClick={() => setActiveTab('unlocks')}
-            className="mt-5 inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--site-accent)] hover:underline"
+            className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--site-accent)] hover:underline"
           >
-            查看解锁和领取记录 <IconArrowRight size={14} aria-hidden="true" />
+            查看完整记录 <IconArrowRight size={14} aria-hidden="true" />
           </button>
         </section>
       </div>
     ) : null}
 
     {activeTab === 'unlocks' ? (
-      <div className="mt-4 md:mt-8" role="tabpanel">
+      <div className={styles.panel} role="tabpanel">
         <AccountUnlocksPanel loaded={pointsLoaded} data={pointsInfo} />
       </div>
     ) : null}
 
     {activeTab === 'connections' ? (
-      <div className="mt-4 grid gap-3 lg:grid-cols-2 md:mt-8 md:gap-6" role="tabpanel">
-        <section className="rounded-xl border border-[var(--site-line)] p-3 md:rounded-2xl md:p-5 lg:p-6">
-          <h2 className="text-[17px] font-semibold text-[var(--site-ink)]">已连接账号</h2>
-          <p className="mt-1 text-[13px] leading-6 text-[var(--site-muted)]">这些方式均可登录同一个站内账号。</p>
-          <div className="mt-5 border-t border-[var(--site-line)]">
-            {loadError ? <p className="py-4 text-sm text-[#a34f47]">{loadError}</p> : null}
+      <div className={`${styles.panel} ${styles.grid2}`} role="tabpanel">
+        <section className={styles.card}>
+          <h2 className={styles.cardTitle}>已连接账号</h2>
+          <p className={styles.cardDesc}>这些方式均可登录同一个站内账号。</p>
+          <div className={styles.rowList}>
+            {loadError ? <p className={`${styles.alert} ${styles.alertError} mt-0`}>{loadError}</p> : null}
             {!loadError && !identitiesLoaded ? <p className="py-4 text-sm text-[var(--site-muted)]">正在读取登录方式…</p> : null}
             {identities.map((identity) => {
               const canUnbind = !['email', 'credential', 'supabase'].includes(identity.provider) && identities.length > 1
-              return <div key={`${identity.provider}:${identity.provider_account_id}`} className="flex items-center gap-3 border-b border-[var(--site-line)] py-4">
-                <span className="min-w-16 text-[14px] font-medium text-[var(--site-ink)]">{identityName(identity)}</span>
-                <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--site-muted)]">{identity.provider_name || identity.provider_login || '已绑定'}</span>
-                {identity.provider === 'email' ? <span className="text-[11px] text-[var(--site-faint)]">邮箱凭据</span> : identity.provider === 'credential' ? <span className="text-[11px] text-[var(--site-faint)]">凭证登录</span> : canUnbind ? <button type="button" onClick={() => unbind(identity.provider)} disabled={Boolean(unlinking)} className="text-[11px] text-[#a34f47] disabled:opacity-50">{unlinking === identity.provider ? '解绑中…' : '解绑'}</button> : <span className="text-[11px] text-[var(--site-faint)]">主要方式</span>}
-              </div>
+              return (
+                <div key={`${identity.provider}:${identity.provider_account_id}`} className={styles.rowItem}>
+                  <span className={styles.rowTitle}>{identityName(identity)}</span>
+                  <span className={`${styles.rowMeta} truncate`}>{identity.provider_name || identity.provider_login || '已绑定'}</span>
+                  {identity.provider === 'email' ? <span className={styles.badge}>邮箱凭据</span> : identity.provider === 'credential' ? <span className={styles.badge}>凭证登录</span> : canUnbind ? <button type="button" onClick={() => unbind(identity.provider)} disabled={Boolean(unlinking)} className={styles.rowAction}>{unlinking === identity.provider ? '解绑中…' : '解绑'}</button> : <span className={styles.badge}>主要方式</span>}
+                </div>
+              )
             })}
           </div>
         </section>
 
-        <section className="rounded-xl border border-[var(--site-line)] p-3 md:rounded-2xl md:p-5 lg:p-6">
-          <h2 className="text-[17px] font-semibold text-[var(--site-ink)]">添加登录方式</h2>
-          <p className="mt-1 text-[13px] leading-6 text-[var(--site-muted)]">第三方身份只作为登录凭据，不会自动合并不同账号。</p>
-          <div className="mt-5 border-t border-[var(--site-line)]">
+        <section className={styles.card}>
+          <h2 className={styles.cardTitle}>添加登录方式</h2>
+          <p className={styles.cardDesc}>第三方身份只作为登录凭据，不会自动合并不同账号。</p>
+          <div className={styles.rowList}>
             {!identitiesLoaded ? <p className="py-4 text-sm text-[var(--site-muted)]">正在读取可添加方式…</p> : <>
-              {!githubBound ? <Link href="/api/auth/login?provider=github&intent=bind&returnTo=%2Faccount" className="flex items-center justify-between border-b border-[var(--site-line)] py-4 text-[14px] font-medium text-[var(--site-ink)] no-underline"><span>GitHub</span><span className="text-[12px] text-[var(--site-muted)]">绑定 →</span></Link> : null}
-              {!googleBound ? <Link href="/api/auth/login?provider=google&intent=bind&returnTo=%2Faccount" className="flex items-center justify-between border-b border-[var(--site-line)] py-4 text-[14px] font-medium text-[var(--site-ink)] no-underline"><span>Google</span><span className="text-[12px] text-[var(--site-muted)]">绑定 →</span></Link> : null}
-              {!xBound ? <Link href="/api/auth/login?provider=x&intent=bind&returnTo=%2Faccount" className="flex items-center justify-between border-b border-[var(--site-line)] py-4 text-[14px] font-medium text-[var(--site-ink)] no-underline"><span>X</span><span className="text-[12px] text-[var(--site-muted)]">绑定 →</span></Link> : null}
-              {!wechatBound && WECHAT_LOGIN_ENABLED ? <Link href="/api/auth/login?provider=wechat&intent=bind&returnTo=%2Faccount" className="flex items-center justify-between border-b border-[var(--site-line)] py-4 text-[14px] font-medium text-[var(--site-ink)] no-underline"><span>微信</span><span className="text-[12px] text-[var(--site-muted)]">绑定 →</span></Link> : null}
-              {supabaseEmailEnabled && !supabaseBound ? <form onSubmit={bindSupabaseEmail} className="space-y-3 border-b border-[var(--site-line)] py-4">
-                <p className="text-sm font-medium text-[var(--site-ink)]">绑定邮箱登录</p>
-                <p className="text-xs text-[var(--site-muted)]">先注册并确认邮箱，再在此输入邮箱密码。绑定后使用邮箱登录会进入当前账号。</p>
-                <input type="email" required autoComplete="email" value={supabaseEmail} onChange={(event) => setSupabaseEmail(event.target.value)} placeholder="邮箱" className="w-full rounded-lg border border-[var(--site-line)] bg-transparent px-3 py-2 text-sm" />
-                <input type="password" required autoComplete="current-password" value={supabasePassword} onChange={(event) => setSupabasePassword(event.target.value)} placeholder="邮箱登录密码" className="w-full rounded-lg border border-[var(--site-line)] bg-transparent px-3 py-2 text-sm" />
-                <button type="submit" disabled={bindingSupabase} className="rounded-lg bg-[var(--site-ink)] px-4 py-2 text-sm text-[var(--page-bg)] disabled:opacity-50">{bindingSupabase ? '绑定中…' : '验证并绑定'}</button>
-                <Link href="/register" className="ml-3 text-xs underline">还没有邮箱账号？先注册</Link>
+              {!githubBound ? <Link href="/api/auth/login?provider=github&intent=bind&returnTo=%2Faccount" className={styles.bindLink}><span>GitHub</span><span>绑定 →</span></Link> : null}
+              {!googleBound ? <Link href="/api/auth/login?provider=google&intent=bind&returnTo=%2Faccount" className={styles.bindLink}><span>Google</span><span>绑定 →</span></Link> : null}
+              {!xBound ? <Link href="/api/auth/login?provider=x&intent=bind&returnTo=%2Faccount" className={styles.bindLink}><span>X</span><span>绑定 →</span></Link> : null}
+              {!wechatBound && WECHAT_LOGIN_ENABLED ? <Link href="/api/auth/login?provider=wechat&intent=bind&returnTo=%2Faccount" className={styles.bindLink}><span>微信</span><span>绑定 →</span></Link> : null}
+              {supabaseEmailEnabled && !supabaseBound ? <form onSubmit={bindSupabaseEmail} className={`${styles.rowItem} flex-col !items-stretch gap-3`}>
+                <p className={styles.rowTitle}>绑定邮箱登录</p>
+                <p className={styles.fieldHint}>先注册并确认邮箱，再在此输入邮箱密码。</p>
+                <input type="email" required autoComplete="email" value={supabaseEmail} onChange={(event) => setSupabaseEmail(event.target.value)} placeholder="邮箱" className={styles.input} />
+                <input type="password" required autoComplete="current-password" value={supabasePassword} onChange={(event) => setSupabasePassword(event.target.value)} placeholder="邮箱登录密码" className={styles.input} />
+                <div className="flex flex-wrap items-center gap-3">
+                  <button type="submit" disabled={bindingSupabase} className={styles.btnPrimary}>{bindingSupabase ? '绑定中…' : '验证并绑定'}</button>
+                  <Link href="/register" className="text-xs text-[var(--site-accent)] underline-offset-2 hover:underline">先注册邮箱</Link>
+                </div>
               </form> : null}
               {githubBound && googleBound && xBound && (wechatBound || !WECHAT_LOGIN_ENABLED) ? <p className="py-4 text-[13px] text-[var(--site-muted)]">当前可用的登录方式均已添加。</p> : null}
             </>}
           </div>
         </section>
 
-        <section className="rounded-xl border border-[var(--site-line)] p-3 lg:col-span-2 md:rounded-2xl md:p-5 lg:p-6">
-          <h2 className="text-[17px] font-semibold text-[var(--site-ink)]">智能体登录凭证</h2>
-          <p className="mt-1 text-[13px] leading-6 text-[var(--site-muted)]">
-            签发后把整段凭证交给智能体或脚本；在
-            {' '}
+        <section className={`${styles.card} ${styles.span2}`}>
+          <h2 className={styles.cardTitle}>智能体登录凭证</h2>
+          <p className={styles.cardDesc}>
+            签发后把整段凭证交给智能体或脚本；在{' '}
             <Link href="/login" className="font-medium text-[var(--site-accent)] underline-offset-2 hover:underline">登录页</Link>
-            {' '}
-            展开「使用登录凭证」粘贴即可进入当前账号。明文只显示一次，请立即复制保存。
+            {' '}展开「使用登录凭证」粘贴即可。明文只显示一次。
           </p>
 
-          <form onSubmit={createAgentCredential} className="mt-5 grid gap-3 border-t border-[var(--site-line)] pt-5 sm:grid-cols-[1fr_120px_auto] sm:items-end">
-            <label className="block sm:col-span-1">
-              <span className="text-[12px] font-medium text-[var(--site-ink)]">用途名称</span>
+          <form onSubmit={createAgentCredential} className={styles.issueForm}>
+            <label className="block">
+              <span className={styles.fieldLabel}>用途名称</span>
               <input
                 type="text"
                 required
@@ -504,56 +495,46 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
                 value={credLabel}
                 onChange={(event) => setCredLabel(event.target.value)}
                 placeholder="例如：本地 Cursor 智能体"
-                className="mt-1.5 w-full rounded-lg border border-[var(--site-line)] bg-transparent px-3 py-2 text-sm"
+                className={styles.input}
               />
             </label>
             <label className="block">
-              <span className="text-[12px] font-medium text-[var(--site-ink)]">有效天数</span>
+              <span className={styles.fieldLabel}>有效天数</span>
               <input
                 type="number"
                 min={1}
                 max={365}
                 value={credExpiresDays}
                 onChange={(event) => setCredExpiresDays(event.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-[var(--site-line)] bg-transparent px-3 py-2 text-sm"
+                className={styles.input}
               />
             </label>
-            <button
-              type="submit"
-              disabled={creatingCredential}
-              className="h-[42px] rounded-lg bg-[var(--site-ink)] px-4 text-sm font-medium text-[var(--page-bg)] disabled:opacity-50"
-            >
+            <button type="submit" disabled={creatingCredential} className={`${styles.btnPrimary} sm:mb-[2px]`}>
               {creatingCredential ? '签发中…' : '签发凭证'}
             </button>
           </form>
 
           {freshCredentialToken ? (
-            <div className="mt-4 rounded-lg border border-[#638262]/40 bg-[color-mix(in_srgb,var(--site-green)_8%,var(--site-panel))] p-3">
-              <p className="text-[12px] font-medium text-[var(--site-ink)]">新凭证（仅显示一次）</p>
-              <code className="mt-2 block break-all rounded-md bg-[var(--page-bg)] px-2 py-2 font-mono text-[11px] leading-5 text-[var(--site-ink)]">
-                {freshCredentialToken}
-              </code>
+            <div className={styles.tokenBanner}>
+              <p className={styles.fieldLabel}>新凭证（仅显示一次）</p>
+              <code className={styles.tokenCode}>{freshCredentialToken}</code>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" onClick={copyFreshCredential} className="rounded-md border border-[var(--site-line)] px-3 py-1.5 text-[12px]">
-                  复制凭证
-                </button>
-                <button type="button" onClick={() => setFreshCredentialToken('')} className="text-[12px] text-[var(--site-muted)]">
-                  我已保存，关闭
-                </button>
+                <button type="button" onClick={copyFreshCredential} className={styles.btnGhost}>复制凭证</button>
+                <button type="button" onClick={() => setFreshCredentialToken('')} className="text-[12px] text-[var(--site-muted)]">我已保存，关闭</button>
               </div>
             </div>
           ) : null}
 
-          <div className="mt-5 border-t border-[var(--site-line)]">
+          <div className={styles.rowList}>
             {!credentialsLoaded ? <p className="py-4 text-sm text-[var(--site-muted)]">正在读取已签发的凭证…</p> : null}
             {credentialsLoaded && !agentCredentials.length ? (
               <p className="py-4 text-[13px] text-[var(--site-muted)]">还没有签发过凭证。</p>
             ) : null}
             {agentCredentials.map((row) => (
-              <div key={row.id} className="flex flex-wrap items-center gap-3 border-b border-[var(--site-line)] py-3 text-[12px]">
-                <span className="min-w-0 flex-1 font-medium text-[var(--site-ink)]">{row.label || row.id}</span>
-                <span className="font-mono text-[var(--site-faint)]">{row.id}</span>
-                <span className="text-[var(--site-muted)]">
+              <div key={row.id} className={styles.rowItem}>
+                <span className={`${styles.rowTitle} min-w-0 flex-1`}>{row.label || row.id}</span>
+                <span className={`${styles.badge} font-mono`}>{row.id}</span>
+                <span className={styles.rowMeta}>
                   {row.active ? '有效' : '已停用'}
                   {row.expiresAt ? ` · 至 ${formatTime(row.expiresAt)}` : ' · 长期'}
                   {row.useCount ? ` · 已用 ${row.useCount} 次` : ''}
@@ -563,7 +544,7 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
                     type="button"
                     disabled={disablingCredential === row.id}
                     onClick={() => disableAgentCredential(row.id)}
-                    className="text-[#a34f47] disabled:opacity-50"
+                    className={styles.rowAction}
                   >
                     {disablingCredential === row.id ? '停用中…' : '停用'}
                   </button>
@@ -576,21 +557,24 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
     ) : null}
 
     {activeTab === 'access' ? (
-      <div className="mt-4 md:mt-8" role="tabpanel">
-        <section className="max-w-2xl rounded-xl border border-[var(--site-line)] p-3 md:rounded-2xl md:p-5 lg:p-6">
-          <h2 className="text-[17px] font-semibold text-[var(--site-ink)]">智能体授权</h2>
-          <p className="mt-1 text-[13px] leading-6 text-[var(--site-muted)]">管理已获得本站 MCP 权限的客户端。</p>
-          <div className="mt-5 border-t border-[var(--site-line)]">
-            {oauthGrants.length ? oauthGrants.map((grant) => <div key={`${grant.client_id}:${grant.resource}`} className="flex items-center gap-4 border-b border-[var(--site-line)] py-4">
-              <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-medium text-[var(--site-ink)]">{grant.client_name || 'MCP Client'}</span>
-                <span className="mt-1 block truncate font-mono text-[10px] text-[var(--site-faint)]">{grant.scope}</span>
-              </span>
-              <button type="button" onClick={() => revokeOAuthGrant(grant.client_id)} disabled={Boolean(revokingClient)} className="text-[11px] text-[#a34f47] disabled:opacity-50">{revokingClient === grant.client_id ? '撤销中…' : '撤销访问'}</button>
-            </div>) : <p className="py-4 text-[13px] text-[var(--site-muted)]">暂无已授权的 MCP 客户端。</p>}
+      <div className={styles.panel} role="tabpanel">
+        <section className={`${styles.card} max-w-2xl`}>
+          <h2 className={styles.cardTitle}>智能体授权</h2>
+          <p className={styles.cardDesc}>管理已获得本站 MCP 权限的客户端。</p>
+          <div className={styles.rowList}>
+            {oauthGrants.length ? oauthGrants.map((grant) => (
+              <div key={`${grant.client_id}:${grant.resource}`} className={styles.rowItem}>
+                <span className="min-w-0 flex-1">
+                  <span className={`block ${styles.rowTitle}`}>{grant.client_name || 'MCP Client'}</span>
+                  <span className="mt-1 block truncate font-mono text-[10px] text-[var(--site-faint)]">{grant.scope}</span>
+                </span>
+                <button type="button" onClick={() => revokeOAuthGrant(grant.client_id)} disabled={Boolean(revokingClient)} className={styles.rowAction}>{revokingClient === grant.client_id ? '撤销中…' : '撤销访问'}</button>
+              </div>
+            )) : <p className="py-4 text-[13px] text-[var(--site-muted)]">暂无已授权的 MCP 客户端。</p>}
           </div>
         </section>
       </div>
     ) : null}
   </main>
+  )
 }

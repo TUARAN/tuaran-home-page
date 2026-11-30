@@ -4,7 +4,7 @@ category: topics
 date: 2026-11-29
 time: 12:05
 topic_type: thesis
-subjects: [ai_models]
+subjects: [ai_dev]
 content_type: archive
 tags: [Addy Osmani, Anthropic, 批判性思维, 智能体, Agent, 认知卸载, 认知投降, cognitive surrender, 验证, Claude Code, 意图负债]
 summary: Addy Osmani（Claude Code @ Anthropic）2026-11-03 在 X 长文《Critical thinking when agents do the work》的全文中译：重度依赖智能体时，怎么保住自己的判断力和责任边界。

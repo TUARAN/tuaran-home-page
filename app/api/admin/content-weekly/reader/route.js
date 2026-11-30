@@ -7,6 +7,7 @@ import { readThroughEdgeCache } from '../../../../../lib/db/edgeCache.mjs'
 import { readingVisitorName } from '../../../../../lib/auth/readingVisitorIdentity.mjs'
 import { readerAccountUserId, readerUnlockAdminHref } from '../../../../../lib/admin/readerAccountAdmin.mjs'
 import { getUnlockCountsForUsers } from '../../../../../lib/ledger/points.js'
+import { listUnlocksForUser } from '../../../../../lib/content/resourceUnlocks'
 import { cumulativeAnalyticsWindow, equalComparisonWindow } from '../../../../../lib/site/analyticsSources.mjs'
 import { visitorKeySql } from '../../../../../lib/admin/readingTodayAnalytics.mjs'
 
@@ -42,7 +43,14 @@ async function buildReaderDetail(db, { key, days, cumulative }) {
   ])
 
   if (!readerRow || !Number(readerRow.pv)) {
-    return { status: 'ok', generatedAt: now, window: { days, cumulative, periodStart, timezone: 'Asia/Shanghai' }, reader: null, content: [] }
+    return {
+      status: 'ok',
+      generatedAt: now,
+      window: { days, cumulative, periodStart, timezone: 'Asia/Shanghai' },
+      reader: null,
+      content: [],
+      unlocks: [],
+    }
   }
 
   const archived = await readContentCatalog()
@@ -56,10 +64,12 @@ async function buildReaderDetail(db, { key, days, cumulative }) {
   const accountUserId = readerAccountUserId({ key, type })
   let unlockCount = 0
   let lastUnlockAt = null
+  let unlockRows = []
   if (accountUserId) {
     const unlocks = await getUnlockCountsForUsers(db, [accountUserId])
     unlockCount = Number(unlocks[accountUserId]?.unlockCount) || 0
     lastUnlockAt = unlocks[accountUserId]?.lastUnlockAt || null
+    unlockRows = await listUnlocksForUser(db, accountUserId, { limit: 50 })
   }
 
   return {
@@ -91,6 +101,14 @@ async function buildReaderDetail(db, { key, days, cumulative }) {
         lastSeen: Number(row.last_seen) || 0,
       }
     }),
+    unlocks: unlockRows.map((row) => ({
+      resourceKey: row.resourceKey,
+      title: row.title,
+      href: row.href,
+      typeLabel: row.typeLabel,
+      costPoints: row.costPoints,
+      unlockedAt: row.unlockedAt,
+    })),
   }
 }
 

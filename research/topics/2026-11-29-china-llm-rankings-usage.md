@@ -7,6 +7,7 @@ tags: [国产大模型, DeepSeek, 通义千问, 豆包, Kimi, GLM, 排行榜, Op
 summary: 截至 2026-11-29，从评测、盲测、调用量、商业化四套口径整理国产大模型的真实位置：评测榜千问与 Kimi 领跑、全球盲测综合榜国产仍处中游；OpenRouter 调用量中国模型连续 30 周全球第一、DeepSeek 霸榜；高价值任务的付费份额仍被海外模型占据。
 tldr: 「国产模型有多强」取决于在哪个池子里比：SuperCLUE 中文评测千问 71.48 分第一、Kimi 70.68 分紧随；全球盲测综合榜国产最高第 22 名，但开源模型榜被国产包揽前三。调用量是另一张面孔——OpenRouter 中国模型周 Token 处理量连续 30 周全球第一，DeepSeek V4.1 Flash 单款占全平台 28%；可一到「谁在赚钱」，支出份额又被 Claude 拿走大头。评测看能力上限，调用量看性价比，营收看商业化，下载量看生态渗透，四个口径的头部名单各不相同。
 topic_type: tech
+subjects: [ai_dev]
 content_type: analysis
 assistance: workbuddy
 pv: 0

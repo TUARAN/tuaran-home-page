@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  US_STOCK_SNAPSHOTS,
   assetTier,
   progressToward,
   reviewLedger,
@@ -22,7 +23,7 @@ test('asset tiers follow decimal digits from A4 to A6', () => {
 })
 
 test('the first public snapshot sits in A4 and measures the distance to A6', () => {
-  const review = reviewLedger()
+  const review = reviewLedger([US_STOCK_SNAPSHOTS[0]])
   assert.equal(review.books.length, 1)
   assert.equal(review.latest.tier, 'A4')
   assert.equal(review.latest.assetBase, 'gross')
@@ -59,4 +60,12 @@ test('a later snapshot is diffed against the previous book', () => {
   assert.equal(byName.TSLA.change, 'closed')
   assert.equal(byName.NET.change, 'closed')
   assert.equal(byName.SPCX.change, 'closed')
+})
+
+test('a flat snapshot closes every leg and keeps basket weights on the last book', () => {
+  const review = reviewLedger()
+  assert.equal(review.latest.snapshot.id, '2026-11-29')
+  assert.equal(review.latest.book.rows.length, 0)
+  assert.equal(review.changes.length, 5)
+  assert.ok(review.changes.every((row) => row.change === 'closed'))
 })

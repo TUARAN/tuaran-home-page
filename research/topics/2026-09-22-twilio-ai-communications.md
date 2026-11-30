@@ -5,7 +5,7 @@ topic_type: industry
 date: 2026-09-22
 time: "11:46"
 tags: [Twilio, AI, CPaaS, 语音AI, Agent, 通信合规]
-subjects: [business_market, ai]
+subjects: [business_market]
 summary: "Twilio 在 2026 年下半年把 CPaaS 从「API 集合」收成「Agentic 时代的对话基础设施层」：SIGNAL 2026 一次性 GA 了 Conversation Memory / Orchestrator / Intelligence 与 Agent Connect，Q2 财报里 Voice 与自助 Voice 分别增 20%+ 和 50%+；9 月又接 OpenAI GPT-Live-1。策略主轴是模型中立、跨渠道上下文、合规可观测，2027 重点押 agent trust & control。"
 tldr: "Twilio 2026 下半年的 AI+通信主线很清晰：不做自家大模型，做「最后一公里」——把任意 LLM/Agent 接到全球 Voice/SMS/WhatsApp/RCS 上，并用 Memory + Orchestrator + Intelligence 把碎片对话串成连续上下文。SIGNAL（5 月）是分水岭，9 月 GPT-Live-1 集成是 voice 侧最新一步。商业上 AI 仍处早期，但 Voice 已是实打实增长引擎；合规侧 FCC/TCPA 把 AI 语音当 robocall 管，Twilio 用 Compliance Toolkit、PCI/HIPAA、Agent Identity/Ola 对冲平台责任风险。"
 content_type: analysis

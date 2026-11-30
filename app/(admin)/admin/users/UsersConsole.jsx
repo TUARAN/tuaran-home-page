@@ -6,6 +6,7 @@ import { IconRefresh } from '@tabler/icons-react'
 
 import { USER_ROLE_LABELS, VALID_USER_ROLES } from '../../../../lib/auth/userRoles'
 import { displayNameForUserId } from '../../../../lib/auth/userDisplayName'
+import { normalizeReturnTo } from '../../../../lib/site/returnTo'
 import { AdminPage, Section, StatCard, DataTable, EmptyState, AdminButton } from '../../components/ui'
 
 const roleStyles = {
@@ -69,7 +70,7 @@ function formatTime(ts) {
   }
 }
 
-export default function UsersConsole({ initialTab = 'users', initialGuestUnlock = '', mode = 'all' }) {
+export default function UsersConsole({ initialTab = 'users', initialGuestUnlock = '', initialReturnTo = '', mode = 'all' }) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState(initialTab)
   const [users, setUsers] = useState([])
@@ -364,12 +365,26 @@ export default function UsersConsole({ initialTab = 'users', initialGuestUnlock 
     openGuestUnlocks({ userId: guestId })
   }, [tabReady, initialGuestUnlock, activeTab, openGuestUnlocks])
 
-  function closeGuestUnlocks() {
+  const closeGuestUnlocks = useCallback(() => {
     setGuestDetail(null)
     setGuestDetailTarget(null)
     setGuestDetailStatus('idle')
     setGuestMessage('')
-  }
+
+    const returnDest = normalizeReturnTo(initialReturnTo, '')
+    if (returnDest && returnDest !== '/admin/users') {
+      router.push(returnDest)
+      return
+    }
+    if (String(initialGuestUnlock || '').trim() && typeof window !== 'undefined' && window.history.length > 1) {
+      router.back()
+      return
+    }
+    const url = new URL(window.location.href)
+    url.searchParams.delete('guestUnlock')
+    url.searchParams.delete('returnTo')
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+  }, [initialGuestUnlock, initialReturnTo, router])
 
   const inputCls =
     'rounded-md border border-[#d8dad0] bg-white px-2 py-1.5 text-xs text-[#15140f] outline-none focus:border-[#15140f] dark:border-[#2d3744] dark:bg-[#0d1218] dark:text-gray-100 dark:focus:border-[#4a5568]'
@@ -955,7 +970,16 @@ export default function UsersConsole({ initialTab = 'users', initialGuestUnlock 
                 onClick={(event) => event.stopPropagation()}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e2e3da] px-5 py-4 dark:border-[#1e2733]">
-                  <div>
+                  <div className="min-w-0">
+                    {initialGuestUnlock ? (
+                      <button
+                        type="button"
+                        onClick={closeGuestUnlocks}
+                        className="mb-1.5 text-[11px] text-[#59736a] hover:underline dark:text-emerald-400"
+                      >
+                        ← {normalizeReturnTo(initialReturnTo, '') ? '返回来源页' : '返回上一页'}
+                      </button>
+                    ) : null}
                     <h3 id="guest-unlocks-title" className="text-base font-semibold text-[#15140f] dark:text-gray-100">
                       {displayNameForUserId(guestDetailTarget.userId).name} 的解锁记录
                     </h3>

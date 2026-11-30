@@ -7,7 +7,7 @@ tags: [网站流量, PV, UV, Similarweb, Semrush, 转化率, 商业模式]
 summary: 全球头部网站的流量高度集中在搜索、视频、社交、即时通信与 AI。公开榜单可以估算日均访问和 PV，日均去重 UV 普遍没有可信公开值，商业判断应回到意图、留存和转化链路。
 tldr: 2026 年 7 月 Similarweb 全球网站前十由 Google、YouTube、Facebook、Instagram、ChatGPT、X、Reddit、Bing、TikTok、WhatsApp 组成。按公开估算，Google 日均约 28.1 亿次访问、243 亿 PV；但网站榜单不含 App 流量，所谓“日均 UV”也常被错误地用月访问量除以天数代替。
 topic_type: market
-subjects: [business_market, technology]
+subjects: [business_market]
 content_type: analysis
 assistance: codex
 model: gpt-5

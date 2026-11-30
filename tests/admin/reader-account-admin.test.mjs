@@ -23,3 +23,10 @@ test('reader unlock admin href routes guests to the guest modal and accounts to 
   )
   assert.equal(readerUnlockAdminHref(''), null)
 })
+
+test('reader unlock admin href can carry a return destination', () => {
+  assert.equal(
+    readerUnlockAdminHref('guest:abc-123', '/admin/content-weekly?days=1#reading'),
+    '/admin/users?tab=guests&guestUnlock=guest%3Aabc-123&returnTo=%2Fadmin%2Fcontent-weekly%3Fdays%3D1%23reading',
+  )
+})

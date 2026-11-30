@@ -9130,15 +9130,20 @@
   }
 
   .research-author-profile-link {
-    color: var(--site-accent);
+    color: var(--site-accent-strong);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--site-accent) 72%, var(--site-accent-strong));
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: from-font;
   }
 
   .research-author-profile-link:visited {
-    color: var(--site-accent);
+    color: var(--site-accent-strong);
   }
 
   .research-author-profile-link:hover {
-    color: var(--site-accent-strong);
+    color: var(--site-ink);
+    text-decoration-color: var(--site-accent-strong);
   }
 
   .research-author-cta {
@@ -9961,7 +9966,12 @@
     font-weight: 650;
     line-height: 1.6;
     vertical-align: baseline;
-    white-space: nowrap;
+    /* 短标签（如「已核验」）靠 inline-block 整体换行即可；
+       长标签必须允许内部换行，否则 nowrap 会把整篇文章撑宽、在窄屏截断。 */
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
 
   .prose-tuaran .sem-tag--core { border-color: var(--sem-core-line); background: var(--sem-core-bg); color: var(--sem-core-ink); }

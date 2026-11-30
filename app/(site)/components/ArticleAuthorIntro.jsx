@@ -7,8 +7,10 @@ import {
   AUTHOR_INTRO_MARKDOWN,
   AUTHOR_LIBRARY_URL,
   AUTHOR_LINE_1,
+  AUTHOR_LINE_2_BEFORE_PRACTICE,
   AUTHOR_LINE_2_EMOJI,
   AUTHOR_LINE_2_TAIL,
+  AUTHOR_PRACTICE_URL,
   AUTHOR_SITE_URL,
 } from '../../../lib/site/authorIntroMarkdown.js'
 
@@ -23,12 +25,14 @@ export {
   AUTHOR_INTRO_MARKDOWN,
   AUTHOR_LIBRARY_URL,
   AUTHOR_LINE_1,
+  AUTHOR_LINE_2_BEFORE_PRACTICE,
   AUTHOR_LINE_2_EMOJI,
   AUTHOR_LINE_2_TAIL,
+  AUTHOR_PRACTICE_URL,
   AUTHOR_SITE_URL,
 } from '../../../lib/site/authorIntroMarkdown.js'
 
-const authorOutboundClass = 'research-author-profile-link font-medium no-underline'
+const authorOutboundClass = 'research-author-profile-link font-semibold'
 
 function AuthorOutboundLink({ href, children }) {
   return (
@@ -67,17 +71,11 @@ export function AuthorByline() {
           <span aria-hidden="true">{AUTHOR_LINE_2_EMOJI} </span>
           持续出版多部
           <AuthorOutboundLink href={AUTHOR_LIBRARY_URL}>技术作品</AuthorOutboundLink>
+          {AUTHOR_LINE_2_BEFORE_PRACTICE}
+          <AuthorOutboundLink href={AUTHOR_PRACTICE_URL}>工程实践</AuthorOutboundLink>
           {AUTHOR_LINE_2_TAIL}
         </p>
       </div>
-
-      <Link
-        href="/about"
-        className="research-author-profile-link mt-0.5 inline-flex shrink-0 items-center gap-1 text-[11px] font-medium no-underline"
-      >
-        个人介绍
-        <span aria-hidden="true">→</span>
-      </Link>
     </div>
   )
 }

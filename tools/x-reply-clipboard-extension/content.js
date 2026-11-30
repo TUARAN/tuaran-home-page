@@ -9657,6 +9657,21 @@
           labels: TASK_MODE_LABELS
         };
       },
+      // v5.10 cockpit band: read-only view of the slice, the next item and fresh alerts.
+      cockpit() {
+        if (!scheduleLoaded) return null;
+        const now = Date.now();
+        const { nextMode } = homeLiveModes(now);
+        const wait = nextMode ? scheduledWaitInfo(nextMode, now) : null;
+        return {
+          enabled: taskSchedule.enabled === true,
+          nextLabel: nextMode ? (TASK_MODE_LABELS[nextMode] || nextMode) : "",
+          nextAt: wait?.remaining > 0 ? now + wait.remaining : 0,
+          sliceStartedAt: Number(taskSchedule.startedAt) || 0,
+          sliceSeconds: Number(taskSchedule.sliceSeconds) || 0,
+          alerts: executionAlerts.filter((item) => now - Number(item?.occurredAt) < 86400000).length
+        };
+      },
       readRuntime() {
         return readRuntimeMessage("xrc-runtime-get").then(async (runtime) => {
           try {

@@ -7,6 +7,7 @@ tags: [吃播, 大胃王, 流量经济, 公共健康, 监管]
 summary: 以程飞为切口整理大胃王行业的事实底座：人的进食极限有多少科学数据、极端吃播的健康代价、监管与舆情十年间如何收紧。
 tldr: 职业大胃王的进食极限有明确研究数字（10 分钟约 83 根热狗）；国内极端吃播的死亡案例集中在催吐致低钾与肥胖并发症；法规早已全覆盖，卡不住的是变现端。
 topic_type: industry
+subjects: [business_market]
 content_type: analysis
 assistance: workbuddy
 show_assistance: false

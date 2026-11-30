@@ -405,5 +405,8 @@ test('homepage reload uses the same batch change path as 换一批', async () =>
   const bootstrapSource = await readFile(new URL('../lib/home/homeRecommendationBootstrap.js', import.meta.url), 'utf8')
   assert.match(bootstrapSource, /getHomeRecommendationSettings/)
   assert.match(bootstrapSource, /recommendationPrimed/)
+  assert.match(bootstrapSource, /chooseHomeRecommendationInitialBatch/)
+  const slotSource = await readFile(new URL('../app/(site)/components/HomeFeaturedReadingSlot.jsx', import.meta.url), 'utf8')
+  assert.match(slotSource, /initialItems/)
   assert.match(cssSource, /html\[data-home-batch-reload\] \.home-reading-list/)
 })

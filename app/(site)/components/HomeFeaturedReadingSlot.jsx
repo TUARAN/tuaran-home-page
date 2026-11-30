@@ -9,6 +9,7 @@ export default async function HomeFeaturedReadingSlot() {
       initialSettings={bootstrap.settings}
       initialRuntimeCatalogReady={bootstrap.runtimeCatalogReady}
       recommendationPrimed={bootstrap.recommendationPrimed}
+      initialItems={bootstrap.initialItems}
     />
   )
 }

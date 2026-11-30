@@ -112,16 +112,18 @@ export default function ArticleInlineToolbar({
 
   return (
     <div ref={rootRef} className={`article-inline-toolbar ${className}`.trim()}>
-      <div className="article-inline-toolbar__visible">
-        {visibleItems.map((item, index) => (
-          <span
-            key={`visible-${index}`}
-            className="article-inline-toolbar__item"
-            data-keep={item.keep ? 'true' : undefined}
-          >
-            {item.content}
-          </span>
-        ))}
+      <div className="article-inline-toolbar__track">
+        <div className="article-inline-toolbar__visible">
+          {visibleItems.map((item, index) => (
+            <span
+              key={`visible-${index}`}
+              className="article-inline-toolbar__item"
+              data-keep={item.keep ? 'true' : undefined}
+            >
+              {item.content}
+            </span>
+          ))}
+        </div>
         {overflowCount > 0 ? (
           <ArticleActionsDropdown label={menuLabel} align={menuAlign}>
             {overflowItems.map((item, index) => (

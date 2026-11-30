@@ -30,6 +30,9 @@ const dependencies = {
     ),
   },
   './LocaleProvider': { T: ({ zh }) => zh },
+  './HomeReadingListSkeleton': ({ previewCount = 6 } = {}) => (
+    React.createElement('div', { className: 'home-reading-skeleton', 'data-skeleton-count': previewCount })
+  ),
 }
 
 async function loadComponent(name) {
@@ -208,6 +211,7 @@ test('home featured reading keeps the first painted batch after the recommendati
   assert.match(clientSource, /recommendationPrimed/)
   assert.match(clientSource, /initialItems/)
   assert.match(clientSource, /HomeReadingListSkeleton/)
+  assert.match(clientSource, /home-article-list-pending/)
   assert.doesNotMatch(clientSource, /home-badge-latest/)
   assert.match(clientSource, /getHomeRecommendationRotateDelayMs/)
   assert.doesNotMatch(clientSource, /syncAutomaticBatch/)

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { IconRefresh } from '@tabler/icons-react'
 
+import { emailAuthStatusForUser } from '../../../../lib/auth/userDirectory'
 import { USER_ROLE_LABELS, VALID_USER_ROLES } from '../../../../lib/auth/userRoles'
 import { displayNameForUserId } from '../../../../lib/auth/userDisplayName'
 import { normalizeReturnTo } from '../../../../lib/site/returnTo'
@@ -19,6 +20,35 @@ const providerLabels = {
   github: 'GitHub',
   google: 'Google',
   email: '邮箱',
+  supabase: '邮箱',
+}
+
+const emailAuthBadgeStyles = {
+  pending: 'bg-amber-50 text-amber-900 ring-1 ring-amber-200/80 dark:bg-amber-950/50 dark:text-amber-100 dark:ring-amber-800/60',
+  verified: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200',
+  unknown: 'bg-[#f4f4ef] text-[#67695d] dark:bg-gray-900 dark:text-gray-400',
+}
+
+const emailAuthBadgeLabels = {
+  pending: '邮箱未确认',
+  verified: '邮箱已确认',
+  unknown: '邮箱状态待同步',
+  na: '—',
+}
+
+function EmailAuthBadge({ user }) {
+  const status = emailAuthStatusForUser(user)
+  if (status === 'na') {
+    return <span className="text-xs text-[#94a3b8] dark:text-gray-500">—</span>
+  }
+  return (
+    <span
+      className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide ${emailAuthBadgeStyles[status] || emailAuthBadgeStyles.unknown}`}
+      title={status === 'pending' ? '已登录使用，确认信尚未点选' : ''}
+    >
+      {emailAuthBadgeLabels[status] || emailAuthBadgeLabels.unknown}
+    </span>
+  )
 }
 
 const GUEST_SEGMENT_LABELS = {
@@ -205,12 +235,25 @@ export default function UsersConsole({
   }, [tabReady, activeTab, loadGuestPage])
 
   const stats = useMemo(() => {
-    const counts = { total: users.length, member: 0, trusted: 0, blocked: 0, owner: 0, totalBalance: 0, totalUnlocks: 0 }
+    const counts = {
+      total: users.length,
+      member: 0,
+      trusted: 0,
+      blocked: 0,
+      owner: 0,
+      totalBalance: 0,
+      totalUnlocks: 0,
+      emailPending: 0,
+      emailVerified: 0,
+    }
     for (const user of users) {
       counts[user.role] = (counts[user.role] || 0) + 1
       if (user.isOwner) counts.owner += 1
       counts.totalBalance += Number(user.balance || 0)
       counts.totalUnlocks += Number(user.unlockCount || 0)
+      const emailStatus = emailAuthStatusForUser(user)
+      if (emailStatus === 'pending') counts.emailPending += 1
+      if (emailStatus === 'verified') counts.emailVerified += 1
     }
     return counts
   }, [users])
@@ -466,6 +509,13 @@ export default function UsersConsole({
       width: '92px',
       render: (user) => providerLabels[user.provider] || user.provider || '—',
       tdClassName: 'whitespace-nowrap text-xs text-[#67695d] dark:text-gray-400',
+    },
+    {
+      key: 'emailAuth',
+      header: '邮箱确认',
+      width: '112px',
+      render: (user) => <EmailAuthBadge user={user} />,
+      tdClassName: 'whitespace-nowrap',
     },
     {
       key: 'role',
@@ -771,6 +821,12 @@ export default function UsersConsole({
         <>
           <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-7">
             <StatCard label="用户总数" value={stats.total} icon="users" />
+            <StatCard
+              label="邮箱未确认"
+              value={stats.emailPending}
+              tone="warning"
+              sub="已登录使用、尚未点确认信"
+            />
             <StatCard label={USER_ROLE_LABELS.member} value={stats.member} />
             <StatCard label={USER_ROLE_LABELS.trusted} value={stats.trusted} tone="success" />
             <StatCard label={USER_ROLE_LABELS.blocked} value={stats.blocked} tone="danger" />

@@ -5,6 +5,8 @@ import {
   rateLimitResponse,
 } from '../../../../lib/auth/abuseControls'
 import { resolveEmailAuthCaptcha } from '../../../../lib/auth/authCaptchaGate'
+import { completeSupabaseEmailSession } from '../../../../lib/auth/supabaseEmailSession'
+import { normalizeReturnTo } from '../../../../lib/site/returnTo'
 import { getIntegrationEnv } from '../../../../lib/site/integrationKeys'
 import { getD1 } from '../../../../lib/db/d1'
 import { isSupabaseEmailAuthEnabled, signUpSupabaseEmail } from '../../../../lib/supabase/emailAuth'
@@ -59,8 +61,38 @@ export async function POST(req) {
       }
       return Response.json({ error: result.error }, { status: result.status || 400 })
     }
+
+    const returnTo = normalizeReturnTo(body?.returnTo || '/')
+    const session = await completeSupabaseEmailSession(req, db, env, {
+      email: body?.email,
+      password: body?.password,
+      captchaToken: captcha.captchaTokenForSupabase,
+    })
+
     await cleanupRateLimits(db).catch(() => {})
-    return Response.json({ ok: true, pendingConfirmation: true })
+
+    if (session.ok) {
+      return Response.json(
+        {
+          ok: true,
+          loggedIn: true,
+          returnTo,
+          user: session.user,
+          emailVerificationPending: session.emailVerificationPending,
+          confirmationEmailSent: result.pendingConfirmation,
+        },
+        { headers: session.headers }
+      )
+    }
+
+    return Response.json({
+      ok: true,
+      loggedIn: false,
+      pendingConfirmation: true,
+      confirmationEmailSent: true,
+      loginBlockedReason: session.error === 'EMAIL_NOT_CONFIRMED' ? 'EMAIL_NOT_CONFIRMED' : session.error || null,
+      returnTo,
+    })
   } catch (error) {
     console.error('email registration failed', error)
     return Response.json({ error: 'REGISTER_FAILED' }, { status: 500 })

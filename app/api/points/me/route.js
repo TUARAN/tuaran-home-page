@@ -1,5 +1,6 @@
 import { getD1 } from '../../../../lib/db/d1'
 import { getUserFromRequest } from '../../../../lib/auth/edgeSession'
+import { isPendingEmailVerification } from '../../../../lib/auth/emailVerificationGate'
 import { GUEST_USER_PREFIX, getGuestId } from '../../../../lib/auth/guestSession'
 import { countCheckins, getBalance, getCheckinStatus, getPointRules, hasCheckedInToday } from '../../../../lib/ledger/points'
 import { listUnlocksForUser } from '../../../../lib/content/resourceUnlocks'
@@ -46,7 +47,7 @@ export async function GET(req) {
     }
 
     const userId = String(user.id)
-    const isPendingEmail = user.provider === 'email' && user.status === 'pending'
+    const isPendingEmail = isPendingEmailVerification(user)
     const [balance, checkedInToday, checkinStatus, unlocks, resourceEvents, pendingCheckins] = await Promise.all([
       getBalance(db, userId),
       hasCheckedInToday(db, userId),

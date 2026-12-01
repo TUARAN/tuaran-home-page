@@ -100,9 +100,9 @@ export default function TrafficPage() {
           数字覆盖调研与登记过的文章/资源页，<strong className="font-semibold">不是全站每一次打开</strong>。
         </p>
         <ul className="mt-3 max-w-3xl list-disc space-y-2 pl-5 text-sm leading-7 text-[#666] dark:text-gray-300">
-          <li>页脚「有效阅读 / 7 日有效阅读 / 7 日读者」来自此表汇总。</li>
+          <li>页脚「有效阅读量」下的总浏览量、7 日 PV、7 日 UV 在 Umami 不可用时改示此表汇总。</li>
           <li>单篇累计次数字段见内容目录与文末互动区（同一套 beacon）。</li>
-          <li>Umami 恢复后，页脚自动回到「总浏览 / 7 日 PV / 7 日 UV」。</li>
+          <li>Umami 恢复后，页脚有效阅读量区块自动回到 Umami 全站 PV / 7 日 PV / 7 日 UV。</li>
         </ul>
         <p className="mt-4 text-sm">
           <Link href="/articles" className="font-medium text-[#444] underline decoration-[#ccc] underline-offset-4 hover:text-[#111] dark:text-gray-200 dark:decoration-gray-600">

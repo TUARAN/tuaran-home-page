@@ -38,6 +38,7 @@ const ERROR_MESSAGES = {
   TURNSTILE_UPSTREAM: '人机验证服务暂时不可用，请稍后再试。',
   TURNSTILE_MISCONFIGURED: '人机验证未正确配置，请稍后再试。',
   CAPTCHA_UNAVAILABLE: '邮箱服务仍要求人机验证，本站已降级放行但未获 Supabase 接受。请改用 GitHub / Google 登录，或联系站长检查 Auth CAPTCHA 配置。',
+  ACCOUNT_DEACTIVATED: '该账号已注销。冷却期结束前无法用原方式登录；期满后可使用同一邮箱重新注册。',
 }
 const LAST_LOGIN_METHOD_COOKIE = 'tuaran_last_login_method'
 const WECHAT_LOGIN_ENABLED = process.env.NEXT_PUBLIC_WECHAT_LOGIN_ENABLED === 'true'
@@ -195,7 +196,15 @@ export default function LoginClient() {
         body: JSON.stringify({ email, password, captchaToken }),
       })
       const data = await response.json()
-      if (!response.ok) throw new Error(data?.error || 'LOGIN_FAILED')
+      if (!response.ok) {
+        if (data?.error === 'ACCOUNT_DEACTIVATED' && data?.emailReusableAt) {
+          const when = new Date(Number(data.emailReusableAt))
+          if (!Number.isNaN(when.getTime())) {
+            setNotice(`该账号已注销。${when.toLocaleString('zh-CN')} 之后可用同一邮箱重新注册。`)
+          }
+        }
+        throw new Error(data?.error || 'LOGIN_FAILED')
+      }
       if (data.loggedIn === false && data.confirmationEmailSent) {
         setNotice(
           data.loginBlockedReason === 'EMAIL_NOT_CONFIRMED'

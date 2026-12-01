@@ -7,6 +7,8 @@ import {
   signSession,
 } from '../../../../lib/auth/edgeSession'
 import { getD1 } from '../../../../lib/db/d1'
+import { deactivationLoginDecision } from '../../../../lib/auth/accountDeactivation.constants'
+import { getAccountDeactivationState } from '../../../../lib/auth/accountDeactivation'
 import { authenticateLoginCredential } from '../../../../lib/auth/loginCredentials'
 import { ensureIdentityForUser } from '../../../../lib/auth/accountIdentities'
 import { recordUserLogin } from '../../../../lib/auth/userDirectory'
@@ -40,6 +42,14 @@ export async function POST(req) {
 
     const result = await authenticateLoginCredential(rawCredential)
     if (!result.ok) return Response.json({ error: 'INVALID_CREDENTIAL' }, { status: 401 })
+
+    const deactivated = await getAccountDeactivationState(db, result.user.id)
+    if (
+      deactivated &&
+      deactivationLoginDecision(Date.now(), deactivated.deactivatedAt, deactivated.emailReusableAt) === 'blocked'
+    ) {
+      return Response.json({ error: 'ACCOUNT_DEACTIVATED', emailReusableAt: deactivated.emailReusableAt }, { status: 403 })
+    }
 
     const identity = await ensureIdentityForUser({
       provider: 'credential',

@@ -4,6 +4,10 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { IconArrowRight } from '@tabler/icons-react'
 
+import {
+  ACCOUNT_DEACTIVATION_CONFIRM_PHRASE,
+  ACCOUNT_DEACTIVATION_GRACE_MS,
+} from '../../../lib/auth/accountDeactivation.constants'
 import { useSessionAccount } from '../components/SessionProvider'
 import UserAvatar from '../components/UserAvatar'
 import AccountUnlocksPanel from './AccountUnlocksPanel'
@@ -68,6 +72,9 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
   const [freshCredentialToken, setFreshCredentialToken] = useState('')
   const [freshCredentialConsumed, setFreshCredentialConsumed] = useState(false)
   const [disablingCredential, setDisablingCredential] = useState('')
+  const [deactivateConfirm, setDeactivateConfirm] = useState('')
+  const [deactivating, setDeactivating] = useState(false)
+  const deactivateGraceDays = Math.round(ACCOUNT_DEACTIVATION_GRACE_MS / (24 * 60 * 60 * 1000))
 
   useEffect(() => {
     setDisplayNameDraft(user?.name || '')
@@ -312,6 +319,36 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
     }
   }
 
+  async function deactivateAccount(event) {
+    event.preventDefault()
+    if (deactivating) return
+    setActionError('')
+    setDeactivating(true)
+    try {
+      const response = await fetch('/api/account/deactivate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ confirm: deactivateConfirm }),
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) {
+        const messages = {
+          LOGIN_REQUIRED: '请重新登录后再试。',
+          OWNER_CANNOT_DEACTIVATE: '站长账号不能自助注销。',
+          CONFIRM_PHRASE_MISMATCH: `请在下方输入「${ACCOUNT_DEACTIVATION_CONFIRM_PHRASE}」以确认。`,
+          ALREADY_DEACTIVATED: '账号已处于注销状态。',
+        }
+        throw new Error(messages[data?.error] || '注销失败，请稍后再试。')
+      }
+      window.location.href = '/'
+    } catch (error) {
+      setActionError(String(error?.message || error))
+    } finally {
+      setDeactivating(false)
+    }
+  }
+
   async function revokeOAuthGrant(clientId) {
     if (revokingClient) return
     setActionError('')
@@ -440,6 +477,32 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
               </p>
             </div>
           ))}
+        </section>
+
+        <section className={`${styles.card} ${styles.dangerCard}`}>
+          <h2 className={styles.dangerTitle}>注销账号</h2>
+          <p className={styles.dangerDesc}>
+            注销后立即退出，原登录方式在 {deactivateGraceDays} 天内不可用；期满后可使用同一邮箱或第三方身份重新注册为新账号。评论、燃币与解锁记录仍保留在站点审计数据中，不会公开显示你的昵称。
+          </p>
+          <form onSubmit={deactivateAccount} className="mt-3 space-y-3">
+            <label className="block">
+              <span className={styles.fieldLabel}>输入「{ACCOUNT_DEACTIVATION_CONFIRM_PHRASE}」确认</span>
+              <input
+                type="text"
+                value={deactivateConfirm}
+                onChange={(event) => setDeactivateConfirm(event.target.value)}
+                autoComplete="off"
+                className={styles.input}
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={deactivating || deactivateConfirm.trim() !== ACCOUNT_DEACTIVATION_CONFIRM_PHRASE}
+              className={styles.dangerBtn}
+            >
+              {deactivating ? '处理中…' : '确认注销并退出'}
+            </button>
+          </form>
         </section>
 
         <section className={styles.card}>

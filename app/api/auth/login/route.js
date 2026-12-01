@@ -184,7 +184,13 @@ export async function POST(req) {
           emailVerificationPending: true,
         })
       }
-      return Response.json({ error: result.error }, { status: result.status || 401 })
+      return Response.json(
+        {
+          error: result.error,
+          ...(result.emailReusableAt ? { emailReusableAt: result.emailReusableAt } : {}),
+        },
+        { status: result.status || 401 }
+      )
     }
     await cleanupRateLimits(db).catch(() => {})
     return Response.json(

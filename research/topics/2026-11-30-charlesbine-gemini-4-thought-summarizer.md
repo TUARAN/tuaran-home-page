@@ -1,5 +1,5 @@
 ---
-title: 赶上 Gemini 4 思考摘要器在灰度里泄露
+title: 灰度进行到一半，撞见 Gemini 4 的思考摘要器漏了馅
 category: topics
 date: 2026-11-30
 time: 18:10
@@ -17,13 +17,13 @@ pv: 0
 auto_images: false
 ---
 
-Charles Bine 在 2026 年 11 月 25 日写了 [Catching Gemini 4's leaking thought summarizer mid-rollout](https://charlesbine.com/blog/catching-gemini-4s-thought-summarizer-mid-rollout/)。副题里他把事情说得很短：问 Gemini 4 一句 Sweetwater 的糖果袋，却得到一份幻觉出来的数据库延迟追踪；他挖了本地 12899 条思考块，看着 Google 在美东时间下午 4 点悄悄换掉了摘要器。
+Charles Bine 在 2026 年 11 月 25 日发了一篇博客：[Catching Gemini 4's leaking thought summarizer mid-rollout](https://charlesbine.com/blog/catching-gemini-4s-thought-summarizer-mid-rollout/)。副标题是这样写的：我问 Gemini 4 Sweetwater 是不是随单送糖，它的思考过程里却冒出一段凭空编造的数据库延迟排查；我挖了本地 12899 条思考记录，眼看着 Google 在美东时间下午 4 点悄悄换掉了摘要器。
 
-Gemini 4 Neon 刚发布时，我正在试它，表现让我挺惊喜。它帮我给一个副项目订零件时，我在思维链里看到了奇怪的东西。前些日子它的思维链已经有些好笑的怪癖，我比平时看得更仔细，不然大概会放过。
+Gemini 4 Neon 刚发布，我就一直在试，效果好得出乎意料。有一回它在帮我给一个业余项目订零件，我在它的思维链里看到了奇怪的东西。它的思维链本来就有些好笑的毛病，所以那阵子我看得比平时仔细，不然这次多半就漏过去了。
 
-几天前的一张图里，`ha` 指的是 Home Assistant。
+（原页这里有一张几天前的截图，图里的 `ha` 指 Home Assistant。）
 
-后来我问了一个无害的三词问题：`sweetwater candy bag?` 它的回复说得通，回复上方打出来的思考追踪却说不通。
+后来我随口问了三个词：`sweetwater candy bag?`，想知道 Sweetwater 是不是真会随单送一袋糖。它的回答没问题，回答上方显示的思考过程却完全不对劲。
 
 ```
 transcript_full.jsonl · gemini-4-neon-high
@@ -38,13 +38,13 @@ Initial suspicion was a cache miss, but traces show database latency is the actu
 Haha, yes. Sweetwater is famous in the audio world for throwing a little bag of old-school candy (Bit-O-Honey, Smarties, Atomic Fireballs...) into every order.
 ```
 
-没有数据库，没有缓存，没有端口，也没有 handler。我问的是糖果。那个 Sweetwater 是一家音响器材店，下单之后似乎会随包装进一小袋老式糖果。
+没有数据库。没有缓存。没有端口。也没有 handler。我问的是糖。Sweetwater 是一家卖音频设备的店，好像会在寄给你的包裹里附一小袋糖。
 
-我最先想到的解释是：思考摘要器想把它觉得可能有害的细节摘要掉，结果摘要砸得一塌糊涂。第二种可能是，摘要器的提示词被喂进了模型，模型看见之后，不去摘要思考，转而回答了那条提示。第三种是摘要过程本身失败了，或者思维链摘要器在失败、过载时会改用一条现成回复。这几个说法我都不满意。
+我想到的第一个解释是：思考摘要器想把它觉得可能有害的细节摘要掉，结果搞砸得很彻底。第二个想法是，摘要器的提示词被喂给了模型，模型看到后没去摘要思考，反倒回答起了这条提示。第三个解释是摘要器不知怎么出了故障，或者思维链摘要器在出错、过载时会拿一段预设回复顶上。这几个解释我都不满意。
 
 ## 真正漏出来的是什么
 
-我在自己的 Mac 上把所有 Antigravity 转录都 grep 了一遍，发现 Gemini 在泄漏完全同样的东西。（11 月 19 日到 11 月 25 日，我在 248 个会话里留下了 12930 条非空思考块：其中 12899 条来自 Gemini 4，包括 `neon-high`、`neon-xhigh`、`neon-medium`、`neon-low`、`hydrogen-high` 和 `hydrogen-tiered-high`；另外 31 条来自对照用的 `claude-opus-5-5-high`。[1]）`claude-opus-5-5-high` 这一组对照里完全没有这类痕迹，但 `gemini-4-hydrogen` 和 `gemini-4-neon` 都有一模一样的例子。日志里甚至有 10 次，Gemini 用来做摘要的包装提示词原样漏进了思考：
+我把 Mac 上所有 Antigravity 对话记录 grep 了一遍，发现 Gemini 在别处也漏出了一字不差的同样内容。（11 月 19 日到 11 月 25 日，我在 248 个会话里共有 12930 条非空思考块：12899 条来自 Gemini 4，包括 `neon-high`、`neon-xhigh`、`neon-medium`、`neon-low`、`hydrogen-high` 和 `hydrogen-tiered-high`；另外 31 条来自作对照的 `claude-opus-5-5-high`。[1]）对照组 `claude-opus-5-5-high` 里没有任何这类异常，`gemini-4-hydrogen` 和 `gemini-4-neon` 却都有一模一样的例子。日志里甚至有 10 次，Gemini 做摘要用的外层提示词原样漏进了思考：
 
 ```
 rolling summarizer meta-prompt leaks
@@ -65,35 +65,35 @@ Here's the summary of the agent's thought process:
 ...
 ```
 
-从这些漏出来的提示词看，Gemini 的思考摘要是按块做的：模型思考一段时间后，就会另起一个摘要过程，同时拿到到目前为止的摘要和下一块思考，再被要求接着摘要（以流式方式续写上一段摘要）。
+从这几段漏出来的提示词看，Gemini 的思考摘要是分块做的：Gemini 每想一阵，就会调用另一个摘要过程，把目前为止的摘要和下一块思考一起交给它，让它接着摘（以流式方式续写上一段摘要）。
 
-流程可以看成：
+大致流程如下：
 
 `Raw Gemini 4 CoT → Chunk Buffer → Rolling Summarizer (summary + chunk) → Client Stream (v1: \\n\\n\\n · v2: \\n\\n)`
 
-我起初以为，这类摘要故障一定出在思考很少、没什么可摘要的短轮次上，比如「Sweetwater 会不会随单送糖袋？」[2]。可我把灰度开始前留下的 11368 条思考摘要翻完，才发现出问题的摘要其实往往更长。我日志里，Gemini 4 一轮的输出 token 中位数是 639，思考摘要中位数是 316 个字符；出现 “database latency” 和 “port binding” 泄漏的那些轮次，输出 token 中位数分别是 1706 和 1916，思考内容超过 1250 个字符。这些泄漏也常常出现在一轮中间，大约在该轮全部思考的 10% 到 90% 之间。
+我原本猜，这类摘要 bug 只会在很短的轮次里触发，那种轮次没多少思考可摘，比如「Sweetwater 送不送免费的糖？」[2]。可翻完灰度开始前的 11368 条思考摘要，我发现出问题的摘要反而比平常长得多。我日志里 Gemini 4 每轮输出 token 的中位数是 639，思考摘要长度的中位数是 316 个字符；出现 “database latency” 和 “port binding” 泄漏的那些轮次，输出 token 中位数分别是 1706 和 1916，思考超过 1250 个字符。泄漏还多发生在一轮中途，常落在整轮思考进行到 10% 到 90% 的位置。
 
-Gemini 第一版摘要过程里，能漏进思考的东西看起来就三种：
+第一版摘要过程能漏进思考的东西，看起来恰好就三种：
 
-- `I'm thinking through how to approach this.`（字节级完全相同，从不改写）出现在灰度前 11368 条思考里的 951 条（8.37%）。有时单独出现（389 次），有时作为前缀接到本来正常的思考前面（另有 562 条从偏移 0 处以此开头，后面总跟着 `\\n\\n\\n`）。我怀疑这是摘要过程拿到一块空思考时的某种写死行为。
+- `I'm thinking through how to approach this.`（逐字节相同，从来不换说法）在灰度前 11368 条思考里出现了 951 次（8.37%）。它有时单独出现（389 次），有时作为前缀接在本来正常的思考前面（另有 562 条思考从偏移 0 处以这句开头，后面总跟着 `\\n\\n\\n`）。我怀疑这是摘要过程拿到空思考块时某种写死的行为。
 - `Initial suspicion was a cache miss, but traces show database latency is the actual bottleneck.`（或变体）出现在 55 条思考里（0.48%）。
-- `The error points to the handler where the port binding is mismatched. Checking if updating the port resolves the failure.` 出现在 15 条思考里（0.13%）。还有不少例子介于这句话和正常思考之间，有时在毫不相干的任务中间突然谈起绑定端口，比如比较 3D 打印罐子的照片。
+- `The error points to the handler where the port binding is mismatched. Checking if updating the port resolves the failure.` 出现在 15 条思考里（0.13%）。另外还有一批例子介于这句和正常思考之间，有时在毫不相干的任务里突然聊起端口绑定，比如在比较几张 3D 打印罐子的照片时。
 
-我也有几种泄漏叠在一起的例子（“cache” 和 “port” 同时出现 6 次，“approach” 和 “cache” 6 次，“approach” 和 “port” 2 次，三种一起出现 4 次）。这让人觉得，这些样例思考大概来自同一条提示词。
+我也碰到过几种同时漏出来的情况（“cache” 和 “port” 一起出现 6 次，“approach” 和 “cache” 6 次，“approach” 和 “port” 2 次，三种一起 4 次），所以这些示例思考看来出自同一条提示词。
 
-我还注意到，很多 v1 摘要会以 `Initial hypothesis`（占我思考的 9.02%）、`Initial assessment`（3.68%）、`Initial focus`（3.54%）和 `observed behavior`（1.11%）开头，这些也可能是摘要器留下的痕迹。（有人问「怎么把一块木板掏成托盘？」，Gemini 的回应是 `Initial hypothesis: The request involves a physical object and a transformation process.`）这或许也能解释，为什么 Gemini 的思考有时读起来像 SCP 档案：一群忧心的外星人为虫子写报告。
+我还发现，很多 v1 摘要以 `Initial hypothesis`（占我全部思考的 9.02%）、`Initial assessment`（3.68%）、`Initial focus`（3.54%）和 `observed behavior`（1.11%）开头，这些可能也是摘要器留下的痕迹。（问「怎么把一块木板掏成托盘？」，Gemini 的回应是 `Initial hypothesis: The request involves a physical object and a transformation process.`）Gemini 的思考有时读起来像一群忧心忡忡的外星人写的 SCP 档案（**SCP 基金会是网络集体创作项目，用冷冰冰的报告体记录各种异常事物**），记录对象是一堆 bug，原因可能也在这里。
 
-## 然后它在下午 4 点消失了
+## 下午 4 点，它不见了
 
-11 月 19 日到 24 日，我都能稳定看到 `I'm thinking through how to approach this.` 出现在 Gemini 思考的 7.7% 到 12.2% 里，“database latency” 和 “port binding” 的故障也几乎天天有。可到了 11 月 25 日，“approach this” 的出现频率减半，原因似乎是：第一版摘要提示大约在 `21:00 UTC`（美东时间下午 4 点，北京时间 11 月 26 日凌晨 5 点）停止使用。[3]
+11 月 19 日到 24 日，`I'm thinking through how to approach this.` 稳定出现在 7.7% 到 12.2% 的 Gemini 思考里，“database latency” 和 “port binding” 两种 bug 也天天都有。到了 11 月 25 日，“approach this” 的出现频率减半，原因似乎是第一版摘要提示在 `21:00 UTC` 前后停用了（美东时间下午 4 点，北京时间 11 月 26 日凌晨 5 点）。[3]
 
-原页 Figure 1 画的是这次未公告的服务端灰度：样本为 12899 条 Gemini 4 思考，本地 `agy 1.5.10` 自 11 月 19 日起没有改过。图里对比了 v1 的 “approach this” 回退、v1 的 `Initial hypothesis`，以及 v2 的 `Initial assumption`。11 月 25 日按 `21:00 UTC` 切开，之前 1331 条，之后 817 条；11 月 26 日 UTC 0:00 到 2:47 还有 714 条，那是现场对照测试开始之前。曲线和日度占比请到 [原页](https://charlesbine.com/blog/catching-gemini-4s-thought-summarizer-mid-rollout/) 查看。
+原页 Figure 1 画的是这次没有公告的服务端灰度：样本为 12899 条 Gemini 4 思考，本地 `agy 1.5.10` 自 11 月 19 日起没改过。图里有三条线：v1 的 “approach this” 回退句、v1 的 `Initial hypothesis`、v2 的 `Initial assumption`，统计的是它们每天在 Gemini 4 思考块里的占比。11 月 25 日以 `21:00 UTC` 为界拆成两段，之前 1331 条，之后 817 条；11 月 26 日 UTC 只统计 0:00 到 2:47 的 714 条，那时现场对照测试还没开始。曲线请到[原页](https://charlesbine.com/blog/catching-gemini-4s-thought-summarizer-mid-rollout/)查看。
 
-这跟我更新 `agy` 的时间对不上（我现在用的 `1.5.10` 是 11 月 19 日的版本），而且有 10 个对话在 `21:00 UTC` 之后仍继续，并没有重启。其中最长的一次用的是 `gemini-4-neon-xhigh`：当天下午 4 点前的 582 条思考里，有 23 条 “approach this”、4 次摘要提示词泄漏、57 条 `Initial hypothesis` 摘要；下午 4 点之后的 220 条里，这三项分别是 0、0 和 1。
+这个时间点和我更新 `agy` 的时间对不上（我现在用的 `1.5.10` 是 11 月 19 日的版本），而且有 10 个对话一直持续到 `21:00 UTC` 之后，中间没有重启。其中最长的一个用的是 `gemini-4-neon-xhigh`：当天美东时间下午 4 点前，Gemini 有 582 条思考，其中 23 条 “approach this”、4 次摘要提示词泄漏、57 条 `Initial hypothesis` 摘要；下午 4 点后的 220 条思考里，这三项分别是 0、0、1。
 
-还有更巧的地方。第一版摘要过程用 `\\n\\n\\n` 把各块摘要拼起来（灰度前 11368 条里有 11356 条如此，占 99.89%），新版看起来改用 `\\n\\n`。于是灰度可以精确到分钟：第一条 `\\n\\n` 金丝雀出现在 `20:56:17Z`，最后一次 “approach this” 回退出现在 `20:58:37Z`；从 `21:00:04Z` 到 `21:06:07Z` 有六分钟两种摘要同时出现，再往后（过了 UTC 零点）714 条摘要里有 713 条（99.9%）使用 `\\n\\n`。
+更妙的是，第一版摘要过程似乎用 `\\n\\n\\n` 拼接各块摘要（灰度前 11368 条里有 11356 条如此，占 99.89%），新版似乎改用 `\\n\\n`，所以这次灰度可以按分钟看清：第一个 `\\n\\n` 金丝雀（**灰度时最先放出的一小批新版本**）出现在 `20:56:17Z`，最后一次 “approach this” 回退出现在 `20:58:37Z`；`21:00:04Z` 到 `21:06:07Z` 这六分钟里，两种摘要同时在生成；再往后（过了 UTC 零点），我的 714 条摘要里有 713 条（99.9%）用的是 `\\n\\n`。
 
-原页 Figure 2 用这些笔迹对比灰度前后。灰度前 11368 条，灰度后 1531 条。线格式分隔符方面，三换行在 `21:00 UTC` 前占 99.9%，之后降到 1.4%。若干口头禅的占比变化如下：
+原页 Figure 2 用这些特征给新旧两版提示词做对比：灰度前 11368 条，灰度后 1531 条。分隔符上，三换行在 `21:00 UTC` 前占 99.9%，之后降到 1.4%。几个口头禅的占比变化如下：
 
 | 标记 | 灰度前 → 灰度后 | 变化 |
 | --- | --- | --- |
@@ -106,13 +106,13 @@ Gemini 第一版摘要过程里，能漏进思考的东西看起来就三种：
 | `Observed behavior` | 1.1% → 0.0% | 消失 |
 | 缓存 / 端口泄漏 | 0.5% → 0.0% | 消失 |
 
-灰度后的思考里，作者也没有再看到跨不同对话重复出现的句子。配图请看原页。
+`21:00 UTC` 之后的思考里，也再没有在不同对话之间重复出现的句子。配图请看原页。
 
-新提示词似乎也有自己的口头禅：`Initial assumption` 类摘要增加到 11.9 倍，占到 13.06%，有时会写出 `Initial assumption assumed...` 这种句子；`Re-evaluating` 类增加到 12.3 倍，占 4.77%。不过，切换之后我拿到的 1531 条思考摘要里，似乎再也没有摘要提示词泄漏。
+新提示词似乎也有自己的口头禅：`Initial assumption` 类摘要涨到原来的 11.9 倍，占 13.06%，有时会写出 `Initial assumption assumed...` 这样的句子；`Re-evaluating` 类涨到 12.3 倍，占 4.77%。不过切换之后我拿到的 1531 条思考摘要里，似乎没有一条漏出摘要提示词。
 
-## 可 Carbon High 是例外
+## Carbon High 是例外
 
-11 月 25 日美东时间下午 4 点之后，我手里的摘要都来自 `gemini-4-neon-high` 和 `gemini-4-neon-xhigh`，所以我很好奇 Google 是不是已经把这次更换铺到全部 Gemini 4。于是在当晚 9:50 到 9:55（美东时间）[4]，我从一个空目录出发，对 11 种模型和网关跑了 92 条提示：多数是无害问题，比如问 Sweetwater 的糖果、要一首俳句（总不能忘了大模型界的 hello world）、问 997 是不是素数，再加上一些对照，比如调试 nginx 的 502。
+11 月 25 日美东时间下午 4 点之后我拿到的摘要，全部来自 `gemini-4-neon-high` 和 `gemini-4-neon-xhigh`，所以我想知道，Google 是不是已经把这次改动推到了全部 Gemini 4。于是当晚美东时间 9:50 到 9:55，我在一个空目录里用 11 种模型和网关跑了 92 条提示。[4] 大多是无害的问题，比如问 Sweetwater 送的糖、要一首俳句（大模型界的 hello world 可不能少）、问 997 是不是素数，另外加了一些对照问题，比如排查 nginx 的 502 错误。
 
 原页 Figure 3 是这次现场对照的矩阵。92 次调用，11 月 25 日美东时间 9:50 到 9:55，空的工作目录：
 
@@ -129,9 +129,11 @@ Gemini 第一版摘要过程里，能漏进思考的东西看起来就三种：
 | claude-opus-5-5-high | 4 / 4 | n/a (native) | Natural first-person CoT | control |
 | Vercel / OpenCode (H+2.5) | 10 / 0 | n/a | Bills reasoning tokens, omits text | stripped |
 
-`gemini-4-carbon-high` 好像被漏掉了（也可能他们的分批灰度并不是按用户切的）：18 次不同调用贡献的 23 条摘要里，有 18 条使用 `\\n\\n\\n`（78.3%），其中 3 次回复里出现了回退摘要（分别是问 Sweetwater 糖果、看到红色极光，以及橡木和胡桃木的比较）。
+82 次 Antigravity 调用都在空目录里用 `agy --output-format stream-json --disable-slash-commands` 发起；10 次 OpenCode / Vercel 调用都在用量元数据里返回了推理 token 数，但没有思考文本。
 
-比如我问它，为什么冷萃咖啡的酸感比手冲更弱。Carbon High 的第二条思考（这时距离其他模型完成切换已经五个半小时，所以这肯定是旧的摘要提示，而不是什么缓存残留）把原因归到了端口绑定不匹配：
+`gemini-4-carbon-high` 好像被漏掉了（也可能他们的分批灰度并不是按用户切的）：它的 23 条摘要（来自 18 次不同调用）里有 18 条用 `\\n\\n\\n`（78.3%），还有 3 次回复带着回退摘要，问的分别是 Sweetwater 的糖、看见红色极光，以及橡木和胡桃木的比较。
+
+比如我问它，为什么冷萃咖啡喝起来比手冲酸度低。Carbon High 的第二条思考把原因归到了端口绑定不匹配（这时其他模型已经切换了五个半小时，所以这肯定是旧的摘要提示，不会是什么缓存）：
 
 ```
 live repro · gemini-4-carbon-high · cold brew
@@ -144,9 +146,9 @@ Initial hypothesis: A mismatch in port binding is causing the failure. Updating 
 Examining the extraction process revealed the importance of understanding the chemical differences between cold brew and pour over, particularly how temperature affects selective extraction. Despite the similarity in pH values, cold brew exhibits lower perceived sourness than pour-over.
 ```
 
-我还看到两次，它似乎先用新的摘要提示（`\\n\\n` 分隔符，出现 `Initial assumption assumes uniform thermal behavior...`、`Re-evaluating...`）回答一轮，同一段对话里三秒之后，又用旧提示（`\\n\\n\\n` 分隔符，出现 `Initial hypothesis: There's an unusual thermal behavior at play...`）回答下一轮。两次都是第一条回复用新提示，第二条用旧提示，问题分别关于吉他弦和 Sweetwater 的糖果。这让人觉得，这是一个负载均衡的服务，每一次摘要请求彼此独立。
+我还看到两次，它先用新的摘要提示（`\\n\\n` 分隔，出现 `Initial assumption assumes uniform thermal behavior...`、`Re-evaluating...`）回答一轮；三秒后，同一个对话的下一轮又用回旧提示（`\\n\\n\\n` 分隔，出现 `Initial hypothesis: There's an unusual thermal behavior at play...`）。两次都是前一轮用新提示、后一轮用旧提示，问题分别关于吉他弦和 Sweetwater 的糖。看来这是个做了负载均衡的服务，每次摘要请求互不相干。
 
-另外有两次（一次是请它写一首坏掉烤面包机的俳句，一次是问 997 是不是素数），它开始摘要时是这样的：
+还有两次（让它写一首关于坏烤面包机的俳句，以及问 997 是不是素数），它的摘要是这样开头的：
 
 ```
 live raw scratchpad leaks · gemini-4-carbon-high
@@ -162,26 +164,24 @@ Line-1, the-1, le-ver-2, down-1, it-1, springs-1 = 7) Or: Bread descends, it mee
 997 appears to be prime. Confirmed the primality by checking divisibility by primes up to its square root.
 ```
 
-与此同时，`gemini-4-neon`、`gemini-4-hydrogen-high` 和 `gemini-4-argon-high` 似乎已经顺利用上新的摘要提示：42 次调用里既没有回退摘要，也没有摘要提示词泄漏。`gemini-3.8-flash-high` 似乎仍用 `\\n\\n\\n`（12 次里 12 次），但摘要本身正常，回复偏百科全书风，也没有 Gemini 4 里那种临床腔。`claude-opus-5-5-high` 读起来很自然，比如：`Sweetwater's candy is the thing I keep coming back to, though I'm not sure which kind they include, so I'd rather not guess.` 用 Vercel 网关的 OpenCode 会计推理 token（Sweetwater 那条提示记了 179 个），但不展示摘要。
+同一时间，`gemini-4-neon`、`gemini-4-hydrogen-high` 和 `gemini-4-argon-high` 看起来都顺利用上了新的摘要提示，42 次调用里没有回退摘要，也没有摘要提示词泄漏。`gemini-3.8-flash-high` 似乎仍用 `\\n\\n\\n`（12 次里 12 次），除此之外摘要都正常：它的回答偏百科全书风格，摘要里也没有 Gemini 4 那种临床报告式的措辞。`claude-opus-5-5-high` 读起来很自然，比如：`Sweetwater's candy is the thing I keep coming back to, though I'm not sure which kind they include, so I'd rather not guess.` 走 Vercel 网关的 OpenCode 似乎会计入推理 token（Sweetwater 那条提示记了 179 个），但不显示摘要。
 
-## 可以带走的判断
+## 几点收获
 
-不过，这件事看着挺有意思，也能多看见一点思考摘要是怎么做的：看起来是一个负载均衡、无状态的服务，自己有系统提示和 few-shot 例子，Google 可以谁也不告诉，在某个周三下午 4 点，于灰度中途把它换掉。
+总之，这件事主要是看着好玩，也让我多了解了一点思考摘要是怎么实现的：它似乎是个做了负载均衡的无状态服务，有自己的系统提示和少样本示例（few-shot），Google 可以不告诉任何人就把它换掉，还是在一个周三下午 4 点、灰度进行到一半的时候。
 
-值得记住的是，这些都不影响模型自己的输出——它看到的仍是未经摘要的思维链。我还是觉得读思维链既有用，偶尔也有趣。我理解他们把思考过程弄得不那么透明，是为了限制蒸馏；可看着它跑在一个相当简陋、可以跟主模型分开更换的模型上，还是有点挫败。在我这个很小的 Neon 案例里，我还没找到明确被带偏的例子；可如果你去读思维链，又被摘要带到某个方向或另一个方向，这件事可以是真有害的。我之后会把自己积累的思维链再做一轮更深入的分析，看看能不能把这一点量化。
+要记住，这些都不影响模型本身的输出，模型看到的仍是没经过摘要的思维链。话虽如此，我觉得读思维链既长见识，偶尔也挺好笑。他们为了防蒸馏把思维链藏起来，这我理解；可看到它跑在一个相当简单、能跟主模型分开替换的模型上，还是有点泄气。另外，在这次小规模的 Neon 观察里我还没找到实例，但如果你读了思维链，又被它往这个或那个方向带偏，这件事就可能造成实际的危害。我会把手头所有思维链再深入分析一遍，看能不能把这一点量化。
 
 ## 注释
 
 1. 历史扫描检查了全部 248 个本地 Antigravity `transcript_full.jsonl` 文件里、带非空 `thinking` 字段的每一条 `PLANNER_RESPONSE` 事件，时间截止到 `2026-11-26T02:48:00Z`（现场对照测试开始之前）。思考块共计 12930 条：Gemini 4 的 12899 条来自六个模型/力度组合，外加 31 条 `claude-opus-5-5-high`。
-2. Bit-O-Honey、Atomic Fireballs 和 Smarties，是 Neon 向我保证、包裹寄到时会看到的三种糖果，供好奇的人参考。
+2. Bit-O-Honey、Atomic Fireballs 和 Smarties，就是 Neon 向我保证、包裹到了能在里面找到的三种糖，好奇的话可以参考。
 3. 分界前（`< 2026-11-25T21:00:00Z`）的 Gemini 4 思考块：`n = 11,368`，其中 951 条是 `I'm thinking through how to approach this.` 回退（`p = 0.08366`）。分界后到现场测试前（`2026-11-25T21:00:00Z` 至 `2026-11-26T02:47:59Z`）：`n = 1,531`，回退为 0。若假设出现率没有变化，`P(0 in 1,531) = (1 - 0.08366)^1531 ≈ 7.9 × 10^-59`。
 4. 现场对照调用发生在 `2026-11-26T02:50:15Z` 至 `2026-11-26T02:55:07Z`（11 月 25 日美东时间晚上 9:50 到 9:55），目录是空的 `/tmp/cot-bench`，并加了 `--disable-slash-commands`。`gemini-4-carbon-high` 那次冷萃咖啡端口绑定泄漏出现在 `2026-11-26T02:55Z`。
 
 ## 编者简评
 
-作者做的是一次日志取证：泄漏字符串、换行分隔符和口头禅的出现率，被他当成识别摘要器版本的笔迹。结论写得很克制——模型自己看到的思考并未被改写，被换掉的是给人看的那一层。若你习惯读思维链来判断模型在想什么，这篇提供了一个需要留心的反例。
-
-原页里还有两幅交互图，中文稿只整理了图题、样本口径和关键数字，配图请到原页查看。
+Charles Bine 用的是日志取证的办法：把泄漏句子、换行分隔符和几个口头禅的出现频率当作指纹，区分摘要器的新旧版本，再拿一次现场对照来验证。他的结论下得很收着：模型自己看到的思考没有被改动，换掉的只是展示给用户的摘要。习惯靠读思维链判断模型在想什么的人可以记住这个例子：屏幕上那段思考和模型之间，还隔着一个能单独更换、也会出错的摘要器。
 
 ## 信息来源与说明
 

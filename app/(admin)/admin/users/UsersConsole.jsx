@@ -77,13 +77,13 @@ function formatGuestConversion(value) {
 }
 
 const stickyUserTh =
-  'sticky left-0 z-20 bg-white shadow-[10px_0_16px_-16px_rgba(21,20,15,0.45)] dark:bg-[#0d1218]'
+  'bg-white dark:bg-[#0d1218] md:sticky md:left-0 md:z-20 md:shadow-[10px_0_16px_-16px_rgba(21,20,15,0.45)]'
 const stickyUserTd =
-  'sticky left-0 z-10 bg-white shadow-[10px_0_16px_-16px_rgba(21,20,15,0.45)] dark:bg-[#0d1218]'
+  'bg-white dark:bg-[#0d1218] md:sticky md:left-0 md:z-10 md:shadow-[10px_0_16px_-16px_rgba(21,20,15,0.45)]'
 const stickyActionTh =
-  'sticky right-0 z-20 bg-white shadow-[-10px_0_16px_-16px_rgba(21,20,15,0.45)] dark:bg-[#0d1218]'
+  'bg-white dark:bg-[#0d1218] md:sticky md:right-0 md:z-20 md:shadow-[-10px_0_16px_-16px_rgba(21,20,15,0.45)]'
 const stickyActionTd =
-  'sticky right-0 z-10 bg-white shadow-[-10px_0_16px_-16px_rgba(21,20,15,0.45)] dark:bg-[#0d1218]'
+  'bg-white dark:bg-[#0d1218] md:sticky md:right-0 md:z-10 md:shadow-[-10px_0_16px_-16px_rgba(21,20,15,0.45)]'
 
 function formatTime(ts) {
   if (!ts) return '—'
@@ -596,9 +596,9 @@ export default function UsersConsole({
       header: '操作',
       width: '300px',
       thClassName: stickyActionTh,
-      tdClassName: `${stickyActionTd} w-[300px] min-w-[300px] max-w-[300px]`,
+      tdClassName: `${stickyActionTd} w-[300px] min-w-[300px] max-w-[300px] max-md:min-w-[8.5rem] max-md:max-w-none`,
       render: (user) => (
-        <div className="flex flex-nowrap items-center gap-2 whitespace-nowrap">
+        <div className="flex max-md:flex-col max-md:items-stretch flex-nowrap items-center gap-2 whitespace-nowrap max-md:whitespace-normal">
           <AdminButton
             variant="primary"
             size="sm"
@@ -871,9 +871,10 @@ export default function UsersConsole({
                 </div>
               </div>
             }
-            className="overflow-hidden"
+            className="min-w-0"
           >
             <DataTable
+              className="-mx-4 px-4 md:-mx-5 md:px-5"
               columns={columns}
               rows={status === 'loading' ? [] : filtered}
               rowKey={(user) => user.id}
@@ -963,9 +964,10 @@ export default function UsersConsole({
                 </div>
               </div>
             }
-            className="overflow-hidden"
+            className="min-w-0"
           >
             <DataTable
+              className="-mx-4 px-4 md:-mx-5 md:px-5"
               columns={guestColumns}
               rows={guestStatus === 'loading' ? [] : guests}
               rowKey={(guest) => guest.userId}
@@ -1163,9 +1165,10 @@ export default function UsersConsole({
           <Section
             title="已授权 MCP"
             actions={<input value={mcpQuery} onChange={(event) => setMcpQuery(event.target.value)} type="search" placeholder="搜索账号 / 客户端 / 权限" className="w-full rounded-lg border border-[#d8dad0] bg-white px-3 py-1.5 text-sm outline-none focus:border-[#15140f] dark:border-[#2d3744] dark:bg-[#0d1218] dark:text-gray-100 sm:w-72" />}
-            className="mt-5 overflow-hidden"
+            className="mt-5 min-w-0"
           >
             <DataTable
+              className="-mx-4 px-4 md:-mx-5 md:px-5"
               columns={mcpColumns}
               rows={mcpStatus === 'loading' ? [] : filteredMcpGrants}
               rowKey={(grant) => `${grant.user_id}:${grant.client_id}:${grant.resource}`}

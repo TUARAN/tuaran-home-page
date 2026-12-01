@@ -34,13 +34,13 @@ test('短文手册字段完整', () => {
 test('每条手册字段完整', () => {
   assert.deepEqual(DISTRIBUTION_AGENT_PLATFORM_IDS, [
     'juejin',
-    'csdn',
-    'twitter',
-    'xiaohongshu',
     'zhihu',
+    'twitter',
+    'weibo',
+    'csdn',
+    'xiaohongshu',
     'toutiao',
     '51cto',
-    'weibo',
   ])
   for (const [id, playbook] of Object.entries(DISTRIBUTION_PLAYBOOKS)) {
     assert.match(playbook.verifiedAt, /^\d{4}-\d{2}-\d{2}$/, id)

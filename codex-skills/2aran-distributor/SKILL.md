@@ -4,7 +4,7 @@ description: >
   阿燃分发 Skill（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
   Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/观点帖同步到自己的内容平台账号。
 metadata:
-  version: "1.10.0"
+  version: "1.11.0"
 ---
 
 # 2aran-distributor
@@ -13,7 +13,7 @@ metadata:
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.10.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（站长运行 `npm run distributor:skill:install`；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.11.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（站长运行 `npm run distributor:skill:install`；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
 - 任务列出的平台在下方没有手册时，先问任务创建者：跳过，还是边探索边发布。探索发布时同样遵守全部安全规则，并在回报里给出这个平台的手册草稿（入口、登录判断、步骤、核对、成功标志）。
 - 按任务里的平台顺序逐个处理：一个平台发布并核对完，再开始下一个。
 
@@ -28,7 +28,7 @@ metadata:
 
 ## 安全规则
 
-- 涉及权利声明的勾选项（翻译授权、原创声明、转载许可），先停下来问站长，不能自行勾选；CSDN 转译文章选「原创」是站长已授权的例外，见「内容处理」。
+- 「原创声明」统一勾选「原创」，不再停下来问站长。`翻译授权`、`转载许可` 仍须先问站长，不能自行勾选；CSDN 转译文章选「原创」见「内容处理」。
 - 编辑器里已有标题或正文时不要覆盖，先问站长是继续编辑还是新建。
 - 同一平台发布失败后，先到平台的草稿箱和文章列表确认有没有留下内容，再决定是否重试，避免重复发布。
 - 只处理任务里列出的平台。
@@ -43,12 +43,12 @@ metadata:
 
 ## 内容处理
 
-- 正文使用任务里的 Markdown 原文，保留图片、代码块、引用和标题层级；开头的作者署名为单块 blockquote、连续三行 `>`（建任务已预处理）。建任务时已将「适用范围」等边界说明引用挪到文末（紧贴「## 来源」之前），与站内文章页一致，外发不要再抄回文首；不要把三行作者介绍合并成普通段落或拆成多个引用块。
+- 正文使用任务里的 Markdown 原文，保留图片、代码块、引用和标题层级；文首顺序为：单块三行作者 blockquote → 单独一行本篇首发短链（`https://2aran.com/s/…`）→ 正文（建任务已预处理）。不要把短链放在作者介绍前，也不要删掉短链。建任务时已将「适用范围」等边界说明引用挪到文末（紧贴「## 来源」之前）；转译稿分发时会去掉「某某在某日写了…」类开场。不要把三行作者介绍合并成普通段落或拆成多个引用块。
 - 文末「## 来源」仅保留一条外部原文出处（作者、原标题、原链、日期、刊物等）；不出现「原创」「转译原文」等标签，正文不出现「转译」二字，也不重复文首已写的首发短链 `https://2aran.com/s/…`。无外部出处时整节省略，不要用短链或「原创」占位。建任务已预处理。
 - 平台编辑页有独立「标题」输入框时：标题只填该输入框，正文不得再保留与标题相同的首条 `#` 标题（建任务时已去掉；若仍出现，发布前先删掉）。
 - 正文里指代站点的「本站」改成「我的个人站」，其他内容不改写。
 - 掘金：站内图床（2aran.com）与预览「转存失败」/裂图必须走「下载 → 编辑器上传 → 替换 Markdown 链接」；含 `<figure>`/`<svg>` 的 HTML 需截图或导出 PNG 后上传替换，不能只粘贴原始 HTML。详见掘金手册「图床替换」。
-- 站内 TL;DR 旁的作者介绍不在 `article.prose-tuaran` 里。掘金/CSDN/51CTO 用任务 `markdown` 文首三行作者 blockquote；富文本平台（知乎、今日头条、微博头条）须先粘 `authorIntroHtml`，再粘领取 JSON 的 `richArticleBodyPaste.html`（已去掉文首作者 blockquote），**勿**把整份 `markdown` 渲染进正文（会重复两遍作者介绍）。平台「简要介绍 / 导语 / 摘要」只填任务 `summary` 或 `richArticleBodyPaste.subtitle`（文章 TL;DR），**禁止**填 `authorIntroHtml` 纯文本或作者署名。**X 例外**：只粘一次领取 JSON 的 `xArticlePaste`（正文在前，作者介绍三段在文末；X 卡片摘要取正文开头），banner 必填，用 `xArticlePaste.coverImageUrl`。**小红书长文例外**：禁止把 `authorIntroHtml` / 三行 blockquote 粘进 tiptap（一键排版后第 1 张图易空白）；标题只填长文标题框，tiptap 文首勿再粘同款标题。tiptap 只用 `xhsTiptapPaste` 或 `distributor-xhs-paste.mjs` 输出：`keyboard.paste` 后文首为摘要首句 + 正文。51CTO 优先整篇 Markdown，不行再走 HTML。
+- 站内 TL;DR 旁的作者介绍不在 `article.prose-tuaran` 里。掘金/CSDN/51CTO 用任务 `markdown`（含文首作者 blockquote 与首发短链单行）；富文本平台（知乎、今日头条、微博头条）须先粘 `authorIntroHtml`，再粘领取 JSON 的 `richArticleBodyPaste.html`（已去掉文首作者 blockquote 与短链行），**勿**把整份 `markdown` 渲染进正文（会重复两遍作者介绍）。平台「简要介绍 / 导语 / 摘要」只填任务 `summary` 或 `richArticleBodyPaste.subtitle`（文章 TL;DR），**禁止**填 `authorIntroHtml` 纯文本或作者署名。**X 例外**：只粘一次领取 JSON 的 `xArticlePaste`（文首作者介绍 → 首发短链行 → 正文）；缩略简介 / 卡片摘要填 `xArticlePaste.cardSummary`（只取正文首段，不是短链也不是作者介绍）；若有 Subtitle 字段可填 `subtitle`（TL;DR）。banner 必填，用 `xArticlePaste.coverImageUrl`。**小红书长文例外**：禁止把 `authorIntroHtml` / 三行 blockquote 粘进 tiptap（一键排版后第 1 张图易空白）；标题只填长文标题框，tiptap 文首勿再粘同款标题。tiptap 只用 `xhsTiptapPaste` 或 `distributor-xhs-paste.mjs` 输出：`keyboard.paste` 后文首为摘要首句 + 正文。51CTO 优先整篇 Markdown，不行再走 HTML。
 - 标题超过平台字数上限时，取原标题冒号前的部分；仍超出就从原标题里删减，不新编措辞，并记进回报。
 - 文章类型：正文开头注明转译或转载外部原文时，按「翻译」或「转载」发布并填写那个原文链接；否则选「原创」。**CSDN 例外（站长任务台）**：转译文章基本都经过二次创作，直接选「原创」发布，不选「翻译」、不填原文链接；站长已授权，这一项不用再问。
 - 摘要按平台字数限制从任务里的摘要压缩，不编造正文没有的信息。
@@ -57,7 +57,7 @@ metadata:
 ## 核对
 
 - 每个平台发布前在预览里核对：标题、图片全部加载、代码块数量、章节标题。
-- 正文开头只能有一块三行作者介绍（X 例外：作者介绍在文末）。富文本平台先粘 `authorIntroHtml` 再粘正文后，若文首出现两块以上引用或与标题相同的标题行，删掉多余的再发布。
+- 正文开头顺序：一块三行作者介绍 → 单独一行首发短链（各平台一致，含 X 粘贴包）。富文本平台先粘 `authorIntroHtml` 再粘正文后，若文首出现两块以上引用、短链错位或与标题相同的标题行，按任务 `markdown` 顺序改正再发布。
 - 发布后按手册的「核对」和「成功标志」确认结果，不以点过按钮为准。
 - 任务台回报前必须完成该平台手册「核对」；未完成不得 POST `action:result` 为 `published` / `reviewing`。
 - 正文里还残留 `[[IMG1]]` 这类图片占位、外链图没转存到平台图床、发布设置仍提示「图片上传未完成」时，不得报 `published` / `reviewing`，先补完图片。
@@ -127,7 +127,7 @@ const row = (await res.json()).data?.find((x) => x.article_info?.title === title
   3. 第二次粘贴后核对文首应有三段引用样式作者信息，再核对标题层级、表格、列表与图片；图片会自动转存到 pic-private.zhihu.com，等转存完成后再继续。
   4. 封面：`page.setInputFiles('input.UploadPicture-input', 路径)` 上传正文第一张图。
   5. 话题：先点「添加话题」，再鼠标点击「搜索话题...」输入框（不点击就输入不进去），输入关键词后点击输入框下方匹配的结果，最多 3 个。
-  6. 「创作声明」保持「无声明」，要改成原创等声明时按安全规则先问站长；「投稿至问题」和专栏保持默认。
+  6. 「创作声明」选「原创」或平台等价项，不要再问站长；「翻译授权」「转载许可」仍先问站长。「投稿至问题」和专栏保持默认。
   7. 点「发布」，按钮显示「发布中…」，约 15 秒后跳转。
 - 核对：发布跳转后 URL 为 `https://zhuanlan.zhihu.com/p/<ID>`（无 `/edit`），打开核对章节标题、表格与图片；仍在 `/write` 或 `/p/<ID>/edit` 则未成稿。
 - 成功标志：任务台 `articleUrl` 必须为 `https://zhuanlan.zhihu.com/p/<ID>`，不带 `/edit`。
@@ -139,10 +139,10 @@ const row = (await res.json()).data?.find((x) => x.article_info?.title === title
 - 步骤：
   1. 在 Articles 列表点新建（Write），进入编辑器。标题填顶部标题输入框；标题为空时「Publish」是灰的，不能点。
   2. Banner（**必填**）：先下载领取 JSON 的 `xArticlePaste.coverImageUrl`（正文第一张图，正文无图时是站点分享卡），用编辑器顶部的 `input[data-testid="fileInput"][multiple]` 上传，裁剪弹窗点「Apply」。没有 banner 不得发布。
-  3. 「简要介绍 / Subtitle」（当前界面多数没有这个字段）若有，只填 `xArticlePaste.subtitle`（文章 TL;DR）。**禁止**填作者三行介绍。
-  4. 正文：聚焦正文区后只粘一次 `keyboard.paste({ text: xArticlePaste.text, html: xArticlePaste.html })`。**不要**再粘 `authorIntroHtml` 或 `richArticleBodyPaste.html`。自备账号 / 离线没有领取 JSON 时，在仓库根用 `node scripts/distributor-x-paste.mjs --title "…" --summary "…"`（stdin=Markdown 或 `--article-html-file`）生成同结构 JSON。`xArticlePaste` 已按 X 的能力转好：两级标题（Heading / Subheading）、表格改列表、图片换成 `[[IMGn]]` 占位段落；正文开头就是正文，作者介绍在文末分隔线之后，是三个独立段落。X 卡片摘要取正文开头，所以作者介绍不能放到文首。
+  3. 「简要介绍 / Subtitle」（当前界面多数没有这个字段）若有 Subtitle，可填 `xArticlePaste.subtitle`（文章 TL;DR）。**缩略简介 / 卡片摘要**（若编辑器单独提供）只填 `xArticlePaste.cardSummary`（正文首段），**禁止**填作者三行介绍、首发短链或 `cardSummary` 以外的粘贴文首。
+  4. 正文：聚焦正文区后只粘一次 `keyboard.paste({ text: xArticlePaste.text, html: xArticlePaste.html })`。**不要**再粘 `authorIntroHtml` 或 `richArticleBodyPaste.html`。自备账号 / 离线没有领取 JSON 时，在仓库根用 `node scripts/distributor-x-paste.mjs --title "…" --summary "…"`（stdin=Markdown 或 `--article-html-file`）生成同结构 JSON。`xArticlePaste` 已按 X 的能力转好：文首三个作者段落 → 单独一行首发短链（若有）→ 正文（两级标题、表格改列表、图片 `[[IMGn]]` 占位）。缩略简介单独用 `cardSummary`，不要把作者介绍挪到文末。
   5. 粘贴的图片不会上传。按 `xArticlePaste.images` 逐张处理（`images[n-1]` 对应 `[[IMGn]]`）：先下载图片到本地，选中对应 `[[IMGn]]` 占位段落，点「Insert → Media」，在 Media 弹窗里用 `page.setInputFiles('[role="dialog"] input[type="file"]', 路径)` 上传（编辑器外层的 `fileInput` 是封面入口，不要用来插正文图）；有图注时写进弹窗里的 `[role="dialog"] textarea`。
-  6. 发布前核对三件事：顶部有 banner；正文第一段是文章内容（不是「✨ 涂阿燃」）；作者介绍三行在文末分隔线之后，各自成段，没有和正文最后一段粘在一起。
+  6. 发布前核对：顶部有 banner；粘贴文首是作者介绍三段 → 首发短链行（若有）→ 正文；缩略简介字段用的是正文首段（`cardSummary`），不是作者介绍或短链。
   7. 菜单或弹窗的遮罩会挡住点击：选择器必须只匹配一个元素，被挡时先用 evaluate 算坐标再 `page.mouse.click`。
   8. 点「Publish」，在确认弹窗里再点 `[role="dialog"]` 内的「Publish」。之后弹出的 Boost（付费推广）直接关掉，不付费。
 - 核对：发布完成后地址应跳到 `https://x.com/<账号>/status/<ID>`，或在 `compose/articles` 的 Published 列表见到该标题；`/compose/articles/edit/<id>` 仅 Draft 不能记 published。
@@ -158,7 +158,7 @@ const row = (await res.json()).data?.find((x) => x.article_info?.title === title
   3. 正文是 TipTap（`.ProseMirror`）：按「富文本编辑器」规则粘贴站内原文 HTML，不直接粘 Markdown。`keyboard.paste` 的 `text` 太长时编辑器会退回纯文本：`text` 只给一小段（如标题），`html` 给全文。标题层级保留 h2/h3；表格若丢失按手册偏差记录。
   4. 图片必须落到微博图床：外链或本站图不能指望自动持久化。逐张下载后，在正文对应位置用编辑器上传/粘贴图片（勿仅用 base64 insertHTML）；等编辑器 `img src` 变为 `*.sinaimg.cn` 再继续。
   5. 封面会继承上一篇的旧图：先删掉旧封面，再上传本文正文第一张可用图作题图（按页面「文章封面」入口）。
-  6. 「仅粉丝阅读全文」默认是勾选的，要取消。「赞赏」「同步新浪看点」等特权/声明项按安全规则先问站长；默认不开启。
+  6. 「仅粉丝阅读全文」默认是勾选的，要取消。「赞赏」「同步新浪看点」等特权项默认不开启；「原创」直接勾选，「翻译授权」「转载许可」仍先问站长。
   7. 正文完成后点「下一步」编辑 accompanying 短微博，再点「发布」（或「定时发」若站长明确要求定时）。仅保存草稿未点发布时只能记 `draft`。
 - 聚焦正文（ProseMirror）：
 
@@ -198,7 +198,7 @@ const row = (await res.json()).data?.find((x) => x.article_info?.title === title
   6. 点「一键排版」（默认「逻辑结构」）后**必须**运行「核对第 1 张卡片」片段：第 1 张应有平台标题（标题框）与 `xhsTiptapPaste.lead`，**不应**在标题/阅读时长后再出现一遍同款标题；缺 lead 或第 1 张近乎空白则重粘粘贴包并重新排版。
   7. 核对通过后点**「下一步」**至笔记表单：`input[placeholder*="填写标题"]`（≤20 字）。笔记正文（≤1000 字）填 `summary`，文首可加一行作者署名（来自 `authorIntroHtml` 纯文本，非 blockquote）。
   8. 笔记标题按「标题过长」截短。话题在笔记正文末尾 `#智能体` 等，回车选联想，最多 3 个。
-  9. 「原创声明」按安全规则先问站长。最终「发布」用 `getBoundingClientRect` + `mouse.click`，避免点到浮动 `xhs-publish-btn`。
+  9. 「原创声明」直接勾选「原创」，不要再问站长；「翻译授权」「转载许可」仍按安全规则先问站长。最终「发布」用 `getBoundingClientRect` + `mouse.click`，避免点到浮动 `xhs-publish-btn`。
 - 打开写长文（规避 click 拦截）：
 
   ```js
@@ -298,7 +298,7 @@ await page.keyboard.paste({ text: paste.text, html: paste.html });
   3. 填写摘要/分类/标签（若有弹窗）：摘要用任务 summary 压缩；标签从站内 tags 就近选，最多按页面限制。
   4. 分类和自动标签会继承上一篇：先清掉旧标签，再按本任务选。分类必须选到二级分类，只选一级会提交失败。
   5. 标签输入框 `#tag-input` 尺寸为 0，click 和 fill 都会失败：用 evaluate 对它 `focus()`，再 `page.keyboard.type(标签)` 并回车。
-  6. 原创/转载类声明、邀请码活动弹窗非本任务范围时不要误填；权利声明按安全规则先问站长。
+  6. 「原创」类声明直接勾选，不再问站长；「翻译授权」「转载许可」仍先问站长。邀请码活动弹窗非本任务范围时不要误填。
   7. 点「发布」或「提交审核」（以页面按钮文案为准）。发布后按「核对」在创作中心文章列表找成稿，不凭仍在 `/blogger/publish` 或 `/blogger/draft/` 编辑页记 published。
 - 核对：发布成功会跳到 `https://blog.51cto.com/blogger/success/<id>`。再打开 https://blog.51cto.com/creative-center/manager 在「文章管理」按任务 title 匹配；或打开 `https://blog.51cto.com/blogger/draft/<did>` 仅当手册确认仍为草稿且列表无已发布项时用 `status: draft`。
 - 成功标志：文章管理列表出现该标题且状态为已发布/审核通过；`articleUrl` 填读者链 `https://blog.51cto.com/u_<uid>/<id>`（成功页或列表给出的博文链），勿只填 `blogger/publish` 或草稿 edit 链。

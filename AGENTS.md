@@ -42,6 +42,7 @@
 - 不要自动提交调研产出，须由站长确认后再提交。
 - 网站不调用任何大模型；调研作者统一记为 `TUARAN`，AI 仅作为协助工具标注在 `assistance` 字段。
 - 必要的适用范围、风险与合规说明写成白名单引用，渲染在文末。写法以 `research/README.md` 为准。不要用「写在前面」当通用外壳。
+- 外文稿件翻译成中文时固定走两步工具，顺序不能反：先用 [JimLiu/baoyu-skills](https://github.com/JimLiu/baoyu-skills) 的 `baoyu-translate` 精翻去英文味（`/translate <文件或链接> --mode refined --to zh-CN`），再用 [op7418/Humanizer-zh](https://github.com/op7418/Humanizer-zh) 润色去 AI 味（`/humanizer-zh`，只改腔调，不改事实与数字），最后按流畅转译风格收尾并运行 `npm run research:style-audit`。中文稿只需去 AI 味时，直接用 Humanizer-zh。每日自动翻译流程（DeepSeek）不在此列。说明页见 `/admin/research-methods?method=styles`「翻译与去 AI 味」。
 
 ## 避免自我指涉（强制遵守）
 

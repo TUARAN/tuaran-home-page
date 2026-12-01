@@ -340,6 +340,7 @@ export default function HomeFeaturedReadingClient({
               onClick={changeBatch}
               disabled={changing}
               className="group"
+              tone="articles"
               aria-label="换一批首页推荐内容"
               title="换一批"
             >

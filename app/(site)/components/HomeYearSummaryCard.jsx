@@ -25,7 +25,7 @@ export default function HomeYearSummaryCard() {
             <T zh={YEAR_SUMMARY_COLUMN.subtitle} en="Mid-2020 through year-end 2025." />
           </p>
         </div>
-        <HomeSectionIconLink href="/articles/year-summary" aria-label="查看年度回顾时间线" title="时间线">
+        <HomeSectionIconLink href="/articles/year-summary" tone="yearSummary" aria-label="查看年度回顾时间线" title="时间线">
           <HomeSectionIconGlyph icon={IconTimeline} />
         </HomeSectionIconLink>
       </div>

@@ -376,7 +376,7 @@ function BuilderPanel() {
             <T zh={`主要平台 · ${SOCIAL_MEDIA_TOTALS.followers} 关注`} en={`Main channels · ${SOCIAL_MEDIA_TOTALS.followers} followers`} />
           </p>
           <HomeSectionCouplet section="platforms" />
-          <HomeSectionIconLink href="/about/resume" aria-label="查看求职简历" title="履历">
+          <HomeSectionIconLink href="/about/resume" tone="platforms" aria-label="查看求职简历" title="履历">
             <HomeSectionIconGlyph icon={IconFileText} />
           </HomeSectionIconLink>
         </div>
@@ -410,7 +410,7 @@ function ProfileCard() {
             <h2 className="home-section-title"><T zh="站长" en="Site owner" /></h2>
           </div>
           <HomeSectionCouplet section="profile" />
-          <HomeSectionIconLink href="/about" aria-label="查看站长详情" title="更多">
+          <HomeSectionIconLink href="/about" tone="profile" aria-label="查看站长详情" title="更多">
             <HomeSectionIconGlyph icon={IconUserCircle} />
           </HomeSectionIconLink>
         </div>

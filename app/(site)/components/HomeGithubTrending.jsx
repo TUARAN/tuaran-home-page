@@ -36,6 +36,7 @@ export default async function HomeGithubTrending() {
           </div>
           <HomeSectionIconLink
             href={GITHUB_TRENDING_PATH}
+            tone="githubTrending"
             aria-label="查看全部 GitHub 热门"
             title="查看全部"
             data-analytics-event="entry_click"

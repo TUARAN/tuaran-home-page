@@ -2061,6 +2061,342 @@
     display: block;
   }
 
+  .home-section-icon-action--articles {
+    color: #4a6278;
+    border-color: color-mix(in srgb, #4a6278 32%, var(--site-line));
+    background: color-mix(in srgb, #e8eef3 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--articles:hover:not(:disabled) {
+    color: #304759;
+    border-color: color-mix(in srgb, #4a6278 48%, var(--site-line));
+    background: color-mix(in srgb, #dfe8f0 92%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--opinion {
+    color: #2f8f58;
+    border-color: color-mix(in srgb, #2f8f58 34%, var(--site-line));
+    background: color-mix(in srgb, #e7f5ec 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--opinion:hover:not(:disabled) {
+    color: #1f6f42;
+    border-color: color-mix(in srgb, #2f8f58 50%, var(--site-line));
+    background: color-mix(in srgb, #daf0e2 92%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--rss {
+    color: #b0642c;
+    border-color: color-mix(in srgb, #b0642c 32%, var(--site-line));
+    background: color-mix(in srgb, #faefe4 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--rss:hover:not(:disabled) {
+    color: #8c4a1c;
+    border-color: color-mix(in srgb, #b0642c 48%, var(--site-line));
+    background: color-mix(in srgb, #f5e4d4 92%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--inspirations {
+    color: #7a5baa;
+    border-color: color-mix(in srgb, #7a5baa 32%, var(--site-line));
+    background: color-mix(in srgb, #f2ebfa 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--inspirations:hover:not(:disabled) {
+    color: #5f4389;
+    border-color: color-mix(in srgb, #7a5baa 48%, var(--site-line));
+    background: color-mix(in srgb, #e9dff5 92%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--explore {
+    color: #4d8060;
+    border-color: color-mix(in srgb, #4d8060 32%, var(--site-line));
+    background: color-mix(in srgb, #edf5ec 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--explore:hover:not(:disabled) {
+    color: #356448;
+    border-color: color-mix(in srgb, #4d8060 48%, var(--site-line));
+    background: color-mix(in srgb, #e2efe1 92%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--books {
+    color: #72589b;
+    border-color: color-mix(in srgb, #72589b 32%, var(--site-line));
+    background: color-mix(in srgb, #f0ecf8 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--books:hover:not(:disabled) {
+    color: #564178;
+    border-color: color-mix(in srgb, #72589b 48%, var(--site-line));
+    background: color-mix(in srgb, #e7e0f2 92%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--openSource {
+    color: #4a5d73;
+    border-color: color-mix(in srgb, #4a5d73 32%, var(--site-line));
+    background: color-mix(in srgb, #eaeff4 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--openSource:hover:not(:disabled) {
+    color: #344556;
+    border-color: color-mix(in srgb, #4a5d73 48%, var(--site-line));
+    background: color-mix(in srgb, #dfe6ee 92%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--downloads {
+    color: #39759f;
+    border-color: color-mix(in srgb, #39759f 32%, var(--site-line));
+    background: color-mix(in srgb, #eaf3fb 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--downloads:hover:not(:disabled) {
+    color: #275a7b;
+    border-color: color-mix(in srgb, #39759f 48%, var(--site-line));
+    background: color-mix(in srgb, #ddeaf5 92%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--githubTrending {
+    color: #c45c3a;
+    border-color: color-mix(in srgb, #c45c3a 30%, var(--site-line));
+    background: color-mix(in srgb, #faeee9 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--githubTrending:hover:not(:disabled) {
+    color: #9c4328;
+    border-color: color-mix(in srgb, #c45c3a 46%, var(--site-line));
+    background: color-mix(in srgb, #f5e3db 92%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--resetCalendar {
+    color: #9a7838;
+    border-color: color-mix(in srgb, #9a7838 32%, var(--site-line));
+    background: color-mix(in srgb, #f7f0e0 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--resetCalendar:hover:not(:disabled) {
+    color: #735724;
+    border-color: color-mix(in srgb, #9a7838 48%, var(--site-line));
+    background: color-mix(in srgb, #efe5cf 92%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--platforms {
+    color: #3d7d96;
+    border-color: color-mix(in srgb, #3d7d96 32%, var(--site-line));
+    background: color-mix(in srgb, #e8f3f8 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--platforms:hover:not(:disabled) {
+    color: #286074;
+    border-color: color-mix(in srgb, #3d7d96 48%, var(--site-line));
+    background: color-mix(in srgb, #dcebf3 92%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--profile {
+    color: #886b3f;
+    border-color: color-mix(in srgb, #886b3f 32%, var(--site-line));
+    background: color-mix(in srgb, #f7f0e4 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--profile:hover:not(:disabled) {
+    color: #684f2c;
+    border-color: color-mix(in srgb, #886b3f 48%, var(--site-line));
+    background: color-mix(in srgb, #efe4d4 92%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--diary {
+    color: #a85d6b;
+    border-color: color-mix(in srgb, #a85d6b 30%, var(--site-line));
+    background: color-mix(in srgb, #faedf0 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--diary:hover:not(:disabled) {
+    color: #84414f;
+    border-color: color-mix(in srgb, #a85d6b 46%, var(--site-line));
+    background: color-mix(in srgb, #f3e0e5 92%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--yearSummary {
+    color: #5c6ab8;
+    border-color: color-mix(in srgb, #5c6ab8 32%, var(--site-line));
+    background: color-mix(in srgb, #eceef8 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--yearSummary:hover:not(:disabled) {
+    color: #434f94;
+    border-color: color-mix(in srgb, #5c6ab8 48%, var(--site-line));
+    background: color-mix(in srgb, #e2e5f2 92%, var(--site-panel-strong));
+  }
+
+  .dark .home-section-icon-action--articles {
+    color: #a9bdd2;
+    border-color: #3d5368;
+    background: color-mix(in srgb, #1a2834 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--articles:hover:not(:disabled) {
+    color: #c8d8e8;
+    border-color: #526b84;
+    background: color-mix(in srgb, #213343 86%, transparent);
+  }
+
+  .dark .home-section-icon-action--opinion {
+    color: #8fd4a8;
+    border-color: #356f4c;
+    background: color-mix(in srgb, #162b1f 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--opinion:hover:not(:disabled) {
+    color: #b5e9c6;
+    border-color: #458a60;
+    background: color-mix(in srgb, #1b3526 86%, transparent);
+  }
+
+  .dark .home-section-icon-action--rss {
+    color: #e0b088;
+    border-color: #6b4f2e;
+    background: color-mix(in srgb, #2d2218 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--rss:hover:not(:disabled) {
+    color: #f0c9a4;
+    border-color: #8a643d;
+    background: color-mix(in srgb, #36281d 86%, transparent);
+  }
+
+  .dark .home-section-icon-action--inspirations {
+    color: #c7b3e8;
+    border-color: #4d3f69;
+    background: color-mix(in srgb, #261e38 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--inspirations:hover:not(:disabled) {
+    color: #ddcef5;
+    border-color: #635180;
+    background: color-mix(in srgb, #2e2444 86%, transparent);
+  }
+
+  .dark .home-section-icon-action--explore {
+    color: #a9d4af;
+    border-color: #3d5b43;
+    background: color-mix(in srgb, #182b1c 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--explore:hover:not(:disabled) {
+    color: #c4e6c8;
+    border-color: #4d7356;
+    background: color-mix(in srgb, #1e3523 86%, transparent);
+  }
+
+  .dark .home-section-icon-action--books {
+    color: #c7b3e8;
+    border-color: #4d3f69;
+    background: color-mix(in srgb, #261e38 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--books:hover:not(:disabled) {
+    color: #ddcef5;
+    border-color: #635180;
+    background: color-mix(in srgb, #2e2444 86%, transparent);
+  }
+
+  .dark .home-section-icon-action--openSource {
+    color: #a8b8ca;
+    border-color: #3d4d5e;
+    background: color-mix(in srgb, #1a222c 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--openSource:hover:not(:disabled) {
+    color: #c5d2e0;
+    border-color: #4f6278;
+    background: color-mix(in srgb, #212b38 86%, transparent);
+  }
+
+  .dark .home-section-icon-action--downloads {
+    color: #8fc3e4;
+    border-color: #31536b;
+    background: color-mix(in srgb, #152735 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--downloads:hover:not(:disabled) {
+    color: #b0d8f0;
+    border-color: #3f6a89;
+    background: color-mix(in srgb, #1a3040 86%, transparent);
+  }
+
+  .dark .home-section-icon-action--githubTrending {
+    color: #eea88f;
+    border-color: #6f4436;
+    background: color-mix(in srgb, #2d1e1a 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--githubTrending:hover:not(:disabled) {
+    color: #ffc7b0;
+    border-color: #8f5846;
+    background: color-mix(in srgb, #382622 86%, transparent);
+  }
+
+  .dark .home-section-icon-action--resetCalendar {
+    color: #d9bd8d;
+    border-color: #5c4c34;
+    background: color-mix(in srgb, #2d2519 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--resetCalendar:hover:not(:disabled) {
+    color: #edd5ac;
+    border-color: #756344;
+    background: color-mix(in srgb, #362d1f 86%, transparent);
+  }
+
+  .dark .home-section-icon-action--platforms {
+    color: #8fc3e4;
+    border-color: #31536b;
+    background: color-mix(in srgb, #152735 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--platforms:hover:not(:disabled) {
+    color: #b0d8f0;
+    border-color: #3f6a89;
+    background: color-mix(in srgb, #1a3040 86%, transparent);
+  }
+
+  .dark .home-section-icon-action--profile {
+    color: #d9bd8d;
+    border-color: #5c4c34;
+    background: color-mix(in srgb, #2d2519 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--profile:hover:not(:disabled) {
+    color: #edd5ac;
+    border-color: #756344;
+    background: color-mix(in srgb, #362d1f 86%, transparent);
+  }
+
+  .dark .home-section-icon-action--diary {
+    color: #e8a8b4;
+    border-color: #6b4049;
+    background: color-mix(in srgb, #2d1c20 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--diary:hover:not(:disabled) {
+    color: #f5c5cd;
+    border-color: #8a555f;
+    background: color-mix(in srgb, #382328 86%, transparent);
+  }
+
+  .dark .home-section-icon-action--yearSummary {
+    color: #adb7e8;
+    border-color: #434f7a;
+    background: color-mix(in srgb, #1e2238 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--yearSummary:hover:not(:disabled) {
+    color: #c9d0f5;
+    border-color: #566396;
+    background: color-mix(in srgb, #252a44 86%, transparent);
+  }
+
   .home-profile-inner {
     position: relative;
   }
@@ -4112,26 +4448,23 @@
   }
 
   .home-opinion-collection-live {
-    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold whitespace-nowrap;
-    border-color: #86cba2;
-    background: #e8f6ed;
-    color: #17633b;
-  }
-
-  .dark .home-opinion-collection-live {
-    border-color: #357552;
-    background: #173c2a;
-    color: #b0edc5;
+    @apply inline-flex items-center gap-1.5 font-mono text-[11px] font-medium whitespace-nowrap;
+    color: var(--site-muted);
   }
 
   .home-opinion-collection-dot {
-    width: 7px;
-    height: 7px;
+    width: 6px;
+    height: 6px;
     flex: none;
     border-radius: 50%;
-    background: currentColor;
-    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 17%, transparent);
+    background: #2ea86a;
+    box-shadow: 0 0 0 3px color-mix(in srgb, #2ea86a 22%, transparent);
     animation: home-opinion-collection-pulse 2s ease-in-out infinite;
+  }
+
+  .dark .home-opinion-collection-dot {
+    background: #5bc987;
+    box-shadow: 0 0 0 3px color-mix(in srgb, #5bc987 20%, transparent);
   }
 
   @keyframes home-opinion-collection-pulse {

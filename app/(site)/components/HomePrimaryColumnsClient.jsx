@@ -49,7 +49,7 @@ export function HomeInspirations({ items, instance = 'desktop' }) {
           <h2 className="home-section-title"><T zh="灵感" en="Inspiration" /></h2>
         </div>
         <HomeSectionCouplet section="inspirations" />
-        <HomeSectionIconLink href="/feed" aria-label="查看全部灵感" title="查看全部">
+        <HomeSectionIconLink href="/feed" tone="inspirations" aria-label="查看全部灵感" title="查看全部">
           <HomeSectionIconGlyph icon={IconSparkles} />
         </HomeSectionIconLink>
       </div>

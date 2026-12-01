@@ -96,7 +96,7 @@ export default function HomeRuanYifengFeed() {
           <h2 id="home-rss-picks-title" className="home-section-title"><T zh="RSS 精选" en="RSS picks" /></h2>
         </div>
         <HomeSectionCouplet section="rss" />
-        <HomeSectionIconLink href="/resources/rss" aria-label="订阅 RSS 精选" title="订阅">
+        <HomeSectionIconLink href="/resources/rss" tone="rss" aria-label="订阅 RSS 精选" title="订阅">
           <HomeSectionIconGlyph icon={IconRss} />
         </HomeSectionIconLink>
       </div>

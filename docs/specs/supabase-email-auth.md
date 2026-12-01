@@ -6,7 +6,7 @@
 
 - Supabase Auth 负责邮箱密码、确认状态；用户注册后必须确认邮箱才能登录。
 - Resend 的 `mail.2aran.com` 已验证，Supabase 自定义 SMTP 使用 `2aran <noreply@mail.2aran.com>`、`smtp.resend.com:465`、用户名 `resend`。SMTP 密钥只保存在 Supabase，不写入仓库。
-- Supabase 项目 Site URL 为 `https://2aran.com`，Redirect URLs 包含 `https://2aran.com/login?emailConfirmed=1`。
+- Supabase 项目 Site URL 为 `https://2aran.com`。Redirect URLs 至少包含 `https://2aran.com/login?emailConfirmed=1`、`https://2aran.com/reset-password`；本地开发另加 `http://localhost:3000/login?emailConfirmed=1`、`http://localhost:3000/reset-password`。可用 `SUPABASE_ACCESS_TOKEN=sbp_… npm run supabase:auth-redirects:sync` 合并写入（脚本见 `scripts/sync-supabase-auth-redirect-urls.mjs`），不覆盖白名单中已有条目。
 - 网站 `SUPABASE_URL` 与 publishable key 位于 `wrangler.toml`；`SUPABASE_EMAIL_AUTH_ENABLED=true`。服务不可用时邮箱接口返回 503，不回退到旧 D1 密码验证。
 - 邮箱注册/登录的人机策略（2026-11-30）：Edge 限流兜底；Turnstile **可选**——有 token 且校验通过则写入 `gotrue_meta_security.captcha_token`；无 token 或仅网络不可用（`TURNSTILE_UPSTREAM` 等）则**降级**调用 Supabase（不带 captcha）。显式伪造 token 仍拒绝。签到 `/checkin` 仍要求 Turnstile 通过，不走此降级。
 - **公开页文案**：注册/登录不展示「人机验证可选」「脚本未加载」等说明；`TurnstileChallenge` 使用 `silent`，能加载则静默出 widget，失败则空白且按钮仍可提交。排障见下条与 `docs/runbooks/turnstile-checkin.md`。

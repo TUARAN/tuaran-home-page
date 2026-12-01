@@ -19,6 +19,7 @@ export default function HomeDiarySeries({ preview }) {
         </div>
         <HomeSectionIconLink
           href="/diary"
+          tone="diary"
           aria-label="查看全部日记记录"
           title="全部记录"
           data-analytics-event="entry_click"

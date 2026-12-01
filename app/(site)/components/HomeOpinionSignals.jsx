@@ -131,7 +131,7 @@ export default function HomeOpinionSignals() {
           {showCollectionStatus ? <CollectionStatus updated={updated} /> : null}
         </div>
         <div className="home-primary-heading-actions">
-          <HomeSectionIconLink href="/public-opinion" aria-label="查看全部热点观察" title="查看全部">
+          <HomeSectionIconLink href="/public-opinion" tone="opinion" aria-label="查看全部热点观察" title="查看全部">
             <HomeSectionIconGlyph icon={IconRadar} />
           </HomeSectionIconLink>
         </div>

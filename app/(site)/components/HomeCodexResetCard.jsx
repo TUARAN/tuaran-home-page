@@ -70,7 +70,7 @@ export default function HomeCodexResetCard() {
           </h2>
         </div>
         <HomeSectionCouplet section="resetCalendar" />
-        <HomeSectionIconLink href={CODEX_RESET_PATH} aria-label="查看 Codex 重置日历详情" title="详情">
+        <HomeSectionIconLink href={CODEX_RESET_PATH} tone="resetCalendar" aria-label="查看 Codex 重置日历详情" title="详情">
           <HomeSectionIconGlyph icon={IconCalendarEvent} />
         </HomeSectionIconLink>
       </div>

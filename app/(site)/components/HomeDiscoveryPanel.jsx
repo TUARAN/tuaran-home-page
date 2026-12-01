@@ -61,7 +61,7 @@ export default function HomeDiscoveryPanel({ groups }) {
           <h2 id="home-discovery-title" className="home-section-title"><T zh="探索" en="Explore" /></h2>
         </div>
         <HomeSectionCouplet section="explore" />
-        <HomeSectionIconLink href="/help#site-map" aria-label="查看全站导航" title="全站导航">
+        <HomeSectionIconLink href="/help#site-map" tone="explore" aria-label="查看全站导航" title="全站导航">
           <HomeSectionIconGlyph icon={IconMap2} />
         </HomeSectionIconLink>
       </div>

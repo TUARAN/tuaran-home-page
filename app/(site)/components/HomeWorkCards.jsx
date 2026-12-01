@@ -31,7 +31,7 @@ export function HomeBookCards() {
           <h2 id="home-books-title" className="home-section-title"><T zh="站长著作" en="Published books" /></h2>
         </div>
         <HomeSectionCouplet section="books" />
-        <HomeSectionIconLink href="/resources/books" aria-label="进入图书馆" title="进入图书馆">
+        <HomeSectionIconLink href="/resources/books" tone="books" aria-label="进入图书馆" title="进入图书馆">
           <LibraryMark size={23} stroke={1.5} aria-hidden="true" />
         </HomeSectionIconLink>
       </div>
@@ -64,7 +64,7 @@ export function HomeOpenClawCards() {
           <h2 id="home-openclaw-title" className="home-section-title"><T zh="开源贡献" en="Open source" /></h2>
         </div>
         <HomeSectionCouplet section="openSource" />
-        <HomeSectionIconLink href="/about#openclaw-contributions" aria-label="查看全部开源贡献 PR" title="全部 PR">
+        <HomeSectionIconLink href="/about#openclaw-contributions" tone="openSource" aria-label="查看全部开源贡献 PR" title="全部 PR">
           <HomeSectionIconGlyph icon={IconBrandGithub} />
         </HomeSectionIconLink>
       </div>
@@ -100,7 +100,7 @@ export function HomeDownloadCards() {
           <h2 id="home-downloads-title" className="home-section-title"><T zh="应用下载" en="App downloads" /></h2>
         </div>
         <HomeSectionCouplet section="downloads" />
-        <HomeSectionIconLink href="/tools#downloads" aria-label="查看全部应用下载" title="查看全部">
+        <HomeSectionIconLink href="/tools#downloads" tone="downloads" aria-label="查看全部应用下载" title="查看全部">
           <HomeSectionIconGlyph icon={IconDownload} />
         </HomeSectionIconLink>
       </div>

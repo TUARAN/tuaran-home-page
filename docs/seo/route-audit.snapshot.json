@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 252,
+    "routes": 253,
     "redirects": 23,
     "private": 61,
-    "registeredStatic": 122,
-    "indexable": 144,
-    "canonical": 165,
-    "openGraph": 98,
-    "jsonLd": 73,
+    "registeredStatic": 123,
+    "indexable": 145,
+    "canonical": 166,
+    "openGraph": 99,
+    "jsonLd": 74,
     "errors": 9,
     "warnings": 135
   },
@@ -2153,6 +2153,26 @@
         "openGraph": false,
         "jsonLd": false,
         "ogUrls": []
+      }
+    },
+    {
+      "path": "/honors",
+      "file": "app/(site)/honors/page.jsx",
+      "kind": "static",
+      "registered": true,
+      "indexable": true,
+      "sitemap": true,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [
+          "/honors"
+        ],
+        "noindex": "index",
+        "openGraph": true,
+        "jsonLd": true,
+        "ogUrls": [
+          "/honors"
+        ]
       }
     },
     {

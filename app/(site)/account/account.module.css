@@ -393,6 +393,44 @@
   color: #8c3d34;
 }
 
+.dangerCard {
+  border: 1px solid color-mix(in srgb, #c47a63 45%, var(--site-line));
+  border-radius: 0.85rem;
+  padding: 1rem;
+  background: color-mix(in srgb, #f7e8e4 35%, var(--page-bg));
+}
+
+.dangerTitle {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #8c3d34;
+}
+
+.dangerDesc {
+  margin: 0.45rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: color-mix(in srgb, #8c3d34 70%, var(--site-muted));
+}
+
+.dangerBtn {
+  margin-top: 0.85rem;
+  border: 1px solid #c47a63;
+  border-radius: 0.5rem;
+  background: transparent;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #963f35;
+  cursor: pointer;
+}
+
+.dangerBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .tokenBanner {
   margin-top: 1rem;
   border: 1px solid color-mix(in srgb, var(--site-green) 35%, var(--site-line));

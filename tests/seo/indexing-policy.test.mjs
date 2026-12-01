@@ -62,6 +62,7 @@ test('authentication variants have explicit canonical and noindex metadata', {
   assert.match(login, /canonical: '\/login'/)
   assert.match(login, /robots:[\s\S]*index: false[\s\S]*follow: false/)
   assert.match(register, /canonical: '\/register'/)
+  assert.match(register, /redirect\(/)
   assert.match(register, /robots:[\s\S]*index: false[\s\S]*follow: false/)
   assert.match(account, /canonical: '\/account'/)
   assert.match(account, /robots:[\s\S]*index: false[\s\S]*follow: false/)

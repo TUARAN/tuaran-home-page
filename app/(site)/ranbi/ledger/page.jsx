@@ -4,6 +4,7 @@ import { getD1 } from '../../../../lib/db/d1'
 import { loadRanbiPublicLedger } from '../../../../lib/ledger/ranbiPublicLedger'
 import { RANBI_TOTAL_SUPPLY } from '../../../../lib/ledger/points'
 import RanbiLedgerTransfers from './RanbiLedgerTransfers'
+import RanbiLedgerOnchainBanner from './RanbiLedgerOnchainBanner'
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
@@ -37,6 +38,7 @@ export default async function RanbiLedgerPage({ searchParams }) {
 
   return (
     <PageContainer width="narrow" className="py-12">
+      <RanbiLedgerOnchainBanner />
       <header className="mb-8 border-b border-[var(--site-line)] pb-6">
         <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#fbf3df] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-[#7a5b1e] dark:bg-amber-950/30 dark:text-amber-200">
           Ranbi Ledger · 公开账本
@@ -111,7 +113,7 @@ export default async function RanbiLedgerPage({ searchParams }) {
             <h2 className="mb-3 font-serif text-[20px] text-[var(--site-ink)]">快照哈希</h2>
             <p className="mb-3 text-[14px] leading-7 text-[var(--site-muted)]">
               快照哈希覆盖储备池余额、读者持有、销毁余额和全部转账摘要，不包含这份页面的生成时间。
-              下载 JSON 后，可以用同一套字段重算哈希。这个哈希可以写入 Base 上已有的内容证明，用来固定某一时刻公布的账。
+              下载 JSON 后，可以用同一套字段重算哈希。摘要 manifest 通过 BNB Chain 上的 TapeKit 锚点固定某一时刻公布的账（见页首说明）。
               发放、兑换和余额查询仍在站内完成，读者不需要连接钱包。
             </p>
             <p className="break-all rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] px-4 py-3 font-mono text-[12px] leading-6 text-[var(--site-ink)]">

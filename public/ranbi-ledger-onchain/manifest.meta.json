@@ -1,0 +1,11 @@
+{
+  "schema": "ranbi-onchain-ledger/v1",
+  "generatedAt": "2026-12-01T01:09:56.514Z",
+  "snapshotHash": "54fccd6ee1deb1045446f40a35e5cc42dd7390bad90810f00de6edc75f31bb6a",
+  "transfersHash": "11d6b63e829c7a208a64bd26f303a8373c25bebbd187f3d1095985a7cea572a5",
+  "transferCount": 35093,
+  "sha256": "b59aae48a3b9d067c14cb6ab70b39b079d12fc68492514f20df1e6f1d9ee02af",
+  "fileBytes": 489,
+  "onchainPath": "/ranbi-ledger/public-manifest-v1.json",
+  "canonical": "{\"schema\":\"ranbi-onchain-ledger/v1\",\"ledgerSchema\":\"ranbi-public-ledger/v1\",\"generatedAt\":\"2026-12-01T01:09:56.514Z\",\"snapshotHash\":\"54fccd6ee1deb1045446f40a35e5cc42dd7390bad90810f00de6edc75f31bb6a\",\"transfersHash\":\"11d6b63e829c7a208a64bd26f303a8373c25bebbd187f3d1095985a7cea572a5\",\"transferCount\":35093,\"totalSupply\":21000000,\"circulating\":1642843,\"burned\":194570,\"consistent\":true,\"verifyUrl\":\"https://2aran.com/api/ranbi/ledger?scope=all\",\"verifyPage\":\"https://2aran.com/ranbi/ledger\"}"
+}

@@ -85,7 +85,13 @@ test('Ranbi replaces the archived check-in channel after Circle', () => {
   assert.equal(keys.includes('checkin'), false)
   assert.equal(ranbi.match('/ranbi'), true)
   assert.equal(ranbi.match('/checkin'), true)
-  assert.deepEqual(Array.from(sectionsFor('ranbi')[0].items, (item) => item.label), ['每日签到', '燃币说明', '燃币账本'])
+  assert.deepEqual(Array.from(sectionsFor('ranbi')[0].items, (item) => item.label), [
+    '每日签到',
+    '燃币说明',
+    '燃币账本',
+    '账本链上记录',
+  ])
+  assert.equal(getActiveNavHref(sectionsFor('ranbi'), '/ranbi/ledger/onchain'), '/ranbi/ledger/onchain')
   assert.equal(getActiveNavHref(sectionsFor('ranbi'), '/ranbi/ledger'), '/ranbi/ledger')
   assert.equal(getActiveNavHref(sectionsFor('ranbi'), '/checkin'), '/checkin')
   assert.equal(getActiveNavHref(sectionsFor('ranbi'), '/ranbi'), '/ranbi')

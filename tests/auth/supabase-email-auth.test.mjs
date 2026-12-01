@@ -29,7 +29,9 @@ test('Supabase email registration requests confirmation on the 2aran login URL',
     })
     return { ok: true, json: async () => ({ id: 'new-user', email: 'reader@example.com' }) }
   })
-  assert.deepEqual(result, { ok: true, pendingConfirmation: true })
+  assert.equal(result.ok, true)
+  assert.equal(result.pendingConfirmation, true)
+  assert.equal(result.signupIssuedSession, false)
   assert.ok(autoName.includes('的'))
 })
 
@@ -66,7 +68,7 @@ test('Supabase email registration surfaces captcha failures from Auth', async ()
   assert.deepEqual(result, { ok: false, error: 'CAPTCHA_FAILED', status: 403 })
 })
 
-test('Supabase email sign-in requires a confirmed address before creating a site identity', async () => {
+test('Supabase email sign-in allows an unconfirmed address when upstream issues a session', async () => {
   const fetcher = async () => ({
     ok: true,
     json: async () => ({
@@ -74,9 +76,10 @@ test('Supabase email sign-in requires a confirmed address before creating a site
       user: { id: 'auth-user', email: 'reader@example.com', email_confirmed_at: null },
     }),
   })
-  assert.deepEqual(await signInSupabaseEmail(env, 'reader@example.com', 'password', fetcher), {
-    ok: false, error: 'EMAIL_NOT_CONFIRMED', status: 403,
-  })
+  const pending = await signInSupabaseEmail(env, 'reader@example.com', 'password', fetcher)
+  assert.equal(pending.ok, true)
+  assert.equal(pending.emailVerified, false)
+  assert.equal(pending.profile.status, 'pending')
   const result = await signInSupabaseEmail(env, 'reader@example.com', 'password', async () => ({
     ok: true,
     json: async () => ({
@@ -86,6 +89,7 @@ test('Supabase email sign-in requires a confirmed address before creating a site
   }))
   assert.equal(result.providerAccountId, 'auth-user')
   assert.equal(result.profile.email, 'reader@example.com')
+  assert.equal(result.profile.status, 'active')
   assert.doesNotMatch(JSON.stringify(result), /access_token|password/)
 })
 

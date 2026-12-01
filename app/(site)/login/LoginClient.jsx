@@ -15,7 +15,10 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 
 import { normalizeReturnTo } from '../../../lib/site/returnTo'
+import { EMAIL_AUTH_FRIENDLY_COPY } from '../../../lib/auth/emailVerificationGate'
 import AuthErrorSupport from '../components/AuthErrorSupport'
+import { EmailAuthUnifiedNotice } from '../components/EmailAuthFriendlyNotice'
+import { notifySessionChanged } from '../components/SessionProvider'
 import TurnstileChallenge from '../components/TurnstileChallenge'
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''
@@ -25,7 +28,8 @@ const ERROR_MESSAGES = {
   INVALID_CREDENTIALS: '邮箱或密码不正确。',
   INVALID_PASSWORD: '第一次使用这个邮箱时，密码长度需要至少 8 位。',
   LOGIN_FAILED: '登录失败，请稍后再试。',
-  EMAIL_NOT_CONFIRMED: '请先打开确认邮件，完成邮箱确认后再登录。',
+  EMAIL_NOT_CONFIRMED:
+    '暂时无法用这个密码登录：上游可能还在等确认信。请先到邮箱点确认链接，或一两分钟后再试；邮件也会在注册后补发。',
   SUPABASE_AUTH_UNAVAILABLE: '邮箱登录服务暂时不可用，请稍后再试。',
   RATE_LIMITED: '请求过于频繁，请稍后再试。',
   EMAIL_CONFIRMATION_FAILED: '邮箱确认链接无效或已过期，请重新发送确认邮件。',
@@ -110,6 +114,7 @@ export default function LoginClient() {
   const [showCredential, setShowCredential] = useState(false)
   const [emailConfirmed, setEmailConfirmed] = useState(false)
   const [captchaToken, setCaptchaToken] = useState('')
+  const [notice, setNotice] = useState('')
 
   const onCaptchaToken = useCallback((token) => {
     setCaptchaToken(token || '')
@@ -130,6 +135,7 @@ export default function LoginClient() {
     event.preventDefault()
     setSubmitting(true)
     setError('')
+    setNotice('')
     setCredentialError('')
     try {
       const response = await fetch('/api/auth/login', {
@@ -139,6 +145,15 @@ export default function LoginClient() {
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data?.error || 'LOGIN_FAILED')
+      if (data.loggedIn === false && data.confirmationEmailSent) {
+        setNotice(
+          data.loginBlockedReason === 'EMAIL_NOT_CONFIRMED'
+            ? ERROR_MESSAGES.EMAIL_NOT_CONFIRMED
+            : EMAIL_AUTH_FRIENDLY_COPY.registerSuccessMailOnly
+        )
+        return
+      }
+      notifySessionChanged()
       window.location.href = getReturnTo()
     } catch (err) {
       setError(ERROR_MESSAGES[err.message] || ERROR_MESSAGES.LOGIN_FAILED)
@@ -168,8 +183,6 @@ export default function LoginClient() {
     }
   }
 
-  const registerHref = `/register?returnTo=${encodeURIComponent(oauthReturnTo)}`
-
   return (
     <main className="min-h-[calc(100svh-var(--site-header-height))] border-l border-[#dedbd4] bg-[var(--page-bg)] px-5 py-8 dark:border-[#242d34] sm:px-8 sm:py-12">
       <section className="mx-auto w-full max-w-md">
@@ -179,14 +192,8 @@ export default function LoginClient() {
           <h1 className="mb-2 font-serif text-3xl font-semibold leading-none tracking-[-0.06em] text-[#151513] dark:text-[#f2efe8] sm:text-4xl">
             登录
           </h1>
-          <p className="mb-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#676660] dark:text-[#9ba2a5]">
-            <span>没有账号？</span>
-            <Link
-              href={registerHref}
-              className="inline-flex min-h-9 items-center rounded-lg border border-[#d5795f]/35 bg-[#f1e4d9] px-3.5 py-1.5 text-base font-semibold leading-none text-[#9c553d] no-underline shadow-[0_0_0_1px_rgba(213,121,95,0.08)] transition hover:border-[#c47a63] hover:bg-[#ead8ca] hover:text-[#7a3f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5795f]/45 dark:border-[#c97861]/45 dark:bg-[#4a2c27] dark:text-[#efb89f] dark:hover:border-[#dfa08b] dark:hover:bg-[#5a3830] dark:hover:text-[#f5d4c4]"
-            >
-              注册
-            </Link>
+          <p className="mb-0 text-sm leading-relaxed text-[#676660] dark:text-[#9ba2a5]">
+            有账号就登录；没有账号也会用同一组邮箱和密码自动注册，无需另开一页。
           </p>
         </header>
 
@@ -227,8 +234,14 @@ export default function LoginClient() {
           />
         </div>
 
-        <form onSubmit={login} className="mt-5 space-y-4">
-          {emailConfirmed ? <p className="text-sm text-emerald-700 dark:text-emerald-300">邮箱确认完成，请登录。</p> : null}
+        <div className="mt-5 mb-4">
+          <EmailAuthUnifiedNotice />
+        </div>
+
+        <form onSubmit={login} className="space-y-4">
+          {emailConfirmed ? (
+            <p className="text-sm text-emerald-700 dark:text-emerald-300">{EMAIL_AUTH_FRIENDLY_COPY.loginEmailConfirmedBanner}</p>
+          ) : null}
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold text-[#1b1b18] dark:text-gray-100">电子邮箱</span>
             <input
@@ -283,6 +296,11 @@ export default function LoginClient() {
             }}
           />
 
+          {notice ? (
+            <p className="rounded-md bg-[#eef5ea] px-3.5 py-2.5 text-sm leading-relaxed text-[#3f5a3a] dark:bg-[#1f2d24] dark:text-[#b5d4ad]">
+              {notice}
+            </p>
+          ) : null}
           {error ? (
             <p className="rounded-md bg-[#f7e8e4] px-3.5 py-2.5 text-sm text-[#963f35] dark:bg-[#442620] dark:text-[#e9a99e]" role="alert">
               {error}
@@ -296,7 +314,7 @@ export default function LoginClient() {
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-[#181817] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#33322f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5795f] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#f1eee7] dark:text-[#151513] dark:hover:bg-white dark:focus-visible:ring-offset-[#10161b]"
           >
             <IconArrowRight size={20} stroke={1.9} aria-hidden="true" />
-            <span>{submitting ? '登录中…' : '登录'}</span>
+            <span>{submitting ? '处理中…' : '继续'}</span>
             {lastLoginMethod === 'email' ? <span className="sr-only">上次使用</span> : null}
           </button>
         </form>

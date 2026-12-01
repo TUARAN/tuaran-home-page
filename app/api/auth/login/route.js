@@ -18,14 +18,10 @@ import {
   rateLimitResponse,
 } from '../../../../lib/auth/abuseControls'
 import { normalizeReturnTo } from '../../../../lib/site/returnTo'
-import { recordUserLogin } from '../../../../lib/auth/userDirectory'
-import { clearGuestCookie, mergeGuestFromRequest } from '../../../../lib/auth/guestSession'
-import { awardRegisterOnLogin } from '../../../../lib/ledger/points'
-import { ensureIdentityForUser, resolveIdentityForLogin } from '../../../../lib/auth/accountIdentities'
-import { funDisplayNameForAccount } from '../../../../lib/auth/userDisplayName'
 import { resolveEmailAuthCaptcha } from '../../../../lib/auth/authCaptchaGate'
+import { completeSupabaseEmailLoginOrRegister } from '../../../../lib/auth/supabaseEmailEntry'
 import { getIntegrationEnv } from '../../../../lib/site/integrationKeys'
-import { isSupabaseEmailAuthEnabled, signInSupabaseEmail } from '../../../../lib/supabase/emailAuth'
+import { isSupabaseEmailAuthEnabled } from '../../../../lib/supabase/emailAuth'
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
@@ -169,52 +165,39 @@ export async function POST(req) {
       return Response.json({ error: captcha.error || 'TURNSTILE_FAILED' }, { status: 403 })
     }
 
-    let user
-    const result = await signInSupabaseEmail(env, body?.email, body?.password, {
+    const result = await completeSupabaseEmailLoginOrRegister(req, db, env, {
+      email: body?.email,
+      password: body?.password,
       captchaToken: captcha.captchaTokenForSupabase,
     })
     if (!result.ok) {
       if (result.error === 'CAPTCHA_FAILED' && captcha.degraded) {
         return Response.json({ error: 'CAPTCHA_UNAVAILABLE' }, { status: 503 })
       }
+      if (result.outcome === 'register' && result.confirmationEmailSent) {
+        return Response.json({
+          ok: true,
+          loggedIn: false,
+          outcome: 'register',
+          confirmationEmailSent: true,
+          loginBlockedReason: result.loginBlockedReason || result.error,
+          emailVerificationPending: true,
+        })
+      }
       return Response.json({ error: result.error }, { status: result.status || 401 })
     }
-    const { providerAccountId, profile } = result
-    const fallbackUser = { id: `supabase:${providerAccountId}`, ...profile }
-    let resolved = await resolveIdentityForLogin({ provider: 'supabase', providerAccountId, profile, fallbackUser })
-    if (!resolved.ok) return Response.json({ error: resolved.error }, { status: resolved.status || 500 })
-    user = resolved.user
-    if (resolved.isNewAccount) {
-      profile.name = funDisplayNameForAccount(user.id)
-      user = { ...user, name: profile.name }
-      const ensured = await ensureIdentityForUser({ provider: 'supabase', providerAccountId, userId: user.id, profile })
-      if (!ensured.ok && ensured.error === 'IDENTITY_ALREADY_BOUND') {
-        resolved = await resolveIdentityForLogin({ provider: 'supabase', providerAccountId, profile, fallbackUser })
-        if (!resolved.ok || resolved.isNewAccount) return Response.json({ error: 'IDENTITY_RESOLUTION_FAILED' }, { status: 409 })
-        user = resolved.user
-      } else if (!ensured.ok) {
-        return Response.json({ error: ensured.error }, { status: ensured.status || 500 })
-      }
-    }
-    await recordUserLogin(user)
-    await awardRegisterOnLogin(user)
-    const mergedGid = await mergeGuestFromRequest(req, user)
     await cleanupRateLimits(db).catch(() => {})
-
-    const nowSeconds = Math.floor(Date.now() / 1000)
-    const token = await signSession(
-      { user, iat: nowSeconds, exp: nowSeconds + 7 * 24 * 60 * 60 },
-      sessionSecret
+    return Response.json(
+      {
+        ok: true,
+        user: result.user,
+        outcome: result.outcome || 'login',
+        loggedIn: true,
+        emailVerificationPending: result.emailVerificationPending,
+        confirmationEmailSent: result.outcome === 'register' ? result.confirmationEmailSent : false,
+      },
+      { headers: result.headers }
     )
-    const { secure } = cookiesConfig()
-    const headers = new Headers()
-    headers.append(
-      'Set-Cookie',
-      serializeCookie(cookieNames.session, token, { maxAge: 7 * 24 * 60 * 60, secure })
-    )
-    headers.append('Set-Cookie', serializeLastLoginMethodCookie('email', { secure }))
-    if (mergedGid) headers.append('Set-Cookie', clearGuestCookie())
-    return Response.json({ ok: true, user }, { headers })
   } catch (error) {
     console.error('email login failed', error)
     return Response.json({ error: 'LOGIN_FAILED' }, { status: 500 })

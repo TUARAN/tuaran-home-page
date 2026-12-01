@@ -506,7 +506,7 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
                 <input type="password" required autoComplete="current-password" value={supabasePassword} onChange={(event) => setSupabasePassword(event.target.value)} placeholder="邮箱登录密码" className={styles.input} />
                 <div className="flex flex-wrap items-center gap-3">
                   <button type="submit" disabled={bindingSupabase} className={styles.btnPrimary}>{bindingSupabase ? '绑定中…' : '验证并绑定'}</button>
-                  <Link href="/register" className="text-xs text-[var(--site-accent)] underline-offset-2 hover:underline">先注册邮箱</Link>
+                  <Link href={`/login?returnTo=${encodeURIComponent('/account')}`} className="text-xs text-[var(--site-accent)] underline-offset-2 hover:underline">用邮箱登录或注册</Link>
                 </div>
               </form> : null}
               {githubBound && googleBound && xBound && (wechatBound || !WECHAT_LOGIN_ENABLED) ? <p className="py-4 text-[13px] text-[var(--site-muted)]">当前可用的登录方式均已添加。</p> : null}

@@ -3,11 +3,14 @@ import test from 'node:test'
 
 import {
   containsInlineSvgOrHtmlFigure,
+  ensureDistributionHeaderOrder,
   listMarkdownImageUrls,
+  normalizeDistributionSourcesHeading,
   unifyIntroBlockquoteLines,
   prepareDistributionMarkdown,
   normalizeDistributionSourcesSection,
   relocateBoundaryNotesToEnd,
+  stripDistributionTranslationOpener,
   stripDuplicateTitleHeading,
 } from '../lib/distribution/markdownPrep.js'
 import { AUTHOR_INTRO_MARKDOWN } from '../lib/site/authorIntroMarkdown.js'
@@ -112,6 +115,40 @@ test('normalizeDistributionJobInput relocates boundary notes like site rendering
   })
   assert.match(input.markdown, /内容。[\s\S]*> 适用范围：[\s\S]*## 来源/)
   assert.doesNotMatch(input.markdown.split('## 正文')[0], /适用范围/)
+})
+
+test('prepareDistributionMarkdown inserts short link after author intro', () => {
+  const short = 'https://2aran.com/s/xyz99'
+  const out = prepareDistributionMarkdown('## 正文\n\n段落。', { title: '标题', firstPublishShortUrl: short })
+  assert.match(out, /^> ✨ 涂阿燃 ·[\s\S]*\nhttps:\/\/2aran\.com\/s\/xyz99\n\n## 正文/)
+})
+
+test('prepareDistributionMarkdown reorders short link before author intro', () => {
+  const short = 'https://2aran.com/s/abc12'
+  const raw = `${short}\n\n${AUTHOR_INTRO_MARKDOWN}\n\n## 正文\n\n段落。`
+  const out = prepareDistributionMarkdown(raw, { title: '标题' })
+  const idxIntro = out.indexOf('> ✨ 涂阿燃 ·')
+  const idxShort = out.indexOf(short)
+  const idxBody = out.indexOf('## 正文')
+  assert.ok(idxIntro < idxShort && idxShort < idxBody)
+})
+
+test('stripDistributionTranslationOpener removes translation lead-in only for distribution', () => {
+  const raw = '张三在 2026 年 1 月 1 日发表了英文原文。\n\n## 一、正文\n\n段落。'
+  const out = stripDistributionTranslationOpener(raw)
+  assert.doesNotMatch(out, /发表了英文原文/)
+  assert.match(out, /## 一、正文/)
+})
+
+test('normalizeDistributionSourcesHeading aligns footer heading', () => {
+  assert.equal(normalizeDistributionSourcesHeading('## 信息来源与说明\n\n- a'), '## 来源\n\n- a')
+})
+
+test('prepareDistributionMarkdown is idempotent with short link', () => {
+  const short = 'https://2aran.com/s/test1'
+  const once = prepareDistributionMarkdown('## 节\n\n正文', { title: 't', firstPublishShortUrl: short })
+  assert.equal(prepareDistributionMarkdown(once, { title: 't', firstPublishShortUrl: short }), once)
+  assert.equal(ensureDistributionHeaderOrder(once, { firstPublishShortUrl: short }), once)
 })
 
 test('offline task prompt drops duplicate title in markdown fence', () => {

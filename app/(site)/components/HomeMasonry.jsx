@@ -31,9 +31,28 @@ function measureMasonryGrid(grid) {
   }
 }
 
+// 水合前的兜底观察：首屏脚本量完一次后，流式内容替换 Suspense 占位、图片和字体加载都会改变卡片高度，
+// 但 React 的 ResizeObserver 要等水合后才挂上。这段时间行跨度停在旧值，卡片互相压住，页脚也被顶到网格中间。
+// 这里先挂一个轻量观察器持续重算，水合后由组件 effect 断开并接管。同样必须自包含。
+function watchMasonryGridBeforeHydration(grid, measure) {
+  if (!grid || typeof ResizeObserver === 'undefined') return
+  let frame = 0
+  const observer = new ResizeObserver(() => {
+    if (frame) return
+    frame = requestAnimationFrame(() => {
+      frame = 0
+      measure(grid)
+    })
+  })
+  for (const item of grid.children) {
+    if (item.classList.contains('home-masonry-item')) observer.observe(item)
+  }
+  grid.__masonryPrePaintObserver = observer
+}
+
 // 首屏内联脚本：紧跟在网格后面执行，在浏览器首次绘制前就排好 Grid，
 // 避免先按 CSS 多栏绘制、水合后再跳成 Grid 造成整页卡片换位闪烁。
-const MASONRY_PRE_PAINT_SCRIPT = `try{(${measureMasonryGrid.toString()})(document.currentScript&&document.currentScript.previousElementSibling)}catch(e){}`
+const MASONRY_PRE_PAINT_SCRIPT = `try{(function(g,m,w){m(g);w(g,m)})(document.currentScript&&document.currentScript.previousElementSibling,${measureMasonryGrid.toString()},${watchMasonryGridBeforeHydration.toString()})}catch(e){}`
 
 // 三区懒挂载：
 // - load：视口内，内容已挂载
@@ -55,7 +74,13 @@ export default function HomeMasonry({ children, eagerCount = SSR_EAGER_COUNT, pr
   // 瀑布流测量：mounted 变化后内容节点被替换，需要重新观察并重新计算 gridRowEnd。
   useEffect(() => {
     const grid = gridRef.current
-    if (!grid || typeof ResizeObserver === 'undefined') return undefined
+    if (!grid) return undefined
+    // 接管首屏脚本挂的水合前观察器，避免两套观察器重复测量。
+    if (grid.__masonryPrePaintObserver) {
+      grid.__masonryPrePaintObserver.disconnect()
+      delete grid.__masonryPrePaintObserver
+    }
+    if (typeof ResizeObserver === 'undefined') return undefined
     const nodes = [...grid.children].filter((item) => item.classList.contains('home-masonry-item'))
     let frame = 0
 

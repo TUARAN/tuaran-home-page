@@ -16,13 +16,18 @@ export default function DataTable({
   selection = null,
 }) {
   if (!rows?.length && empty) return empty
+  const scrollableTable = /\bmin-w-\[/.test(tableClassName)
   const selectableRows = selection
     ? rows.filter((row, i) => (selection.isSelectable ? selection.isSelectable(row, i) : true))
     : []
   const showSelection = Boolean(selection && selectableRows.length)
   return (
-    <div className={`admin-data-table max-w-full overflow-x-auto overscroll-x-contain ${className}`}>
-      <table className={`w-full min-w-0 border-collapse text-[13px] ${tableClassName}`}>
+    <div
+      className={`admin-data-table max-w-full overflow-x-auto overscroll-x-contain touch-pan-x ${className}`}
+    >
+      <table
+        className={`border-collapse text-[13px] ${scrollableTable ? 'w-max max-w-none' : 'w-full min-w-0'} ${tableClassName}`}
+      >
         <thead>
           <tr className="border-b border-[#eceee6] dark:border-[#1b2430]">
             {showSelection ? (

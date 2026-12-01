@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { IconRefresh } from '@tabler/icons-react'
 
-import { emailAuthStatusForUser } from '../../../../lib/auth/userDirectory'
+import { emailAuthStatusForUser } from '../../../../lib/auth/siteUserEmailAuthStatus'
 import { USER_ROLE_LABELS, VALID_USER_ROLES } from '../../../../lib/auth/userRoles'
 import { displayNameForUserId } from '../../../../lib/auth/userDisplayName'
 import { normalizeReturnTo } from '../../../../lib/site/returnTo'

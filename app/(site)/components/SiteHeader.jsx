@@ -7,7 +7,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   IconAdjustmentsHorizontal,
   IconBell,
-  IconBook2,
   IconCheck,
   IconChevronRight,
   IconDeviceDesktop,
@@ -564,9 +563,8 @@ function AccountMenu({ account, isOpen, onToggle, onClose, pathname, accountRef 
   const returnTo = getReturnPath(pathname)
   const loginHref = `/login?returnTo=${encodeURIComponent(returnTo)}`
   const logoutHref = `/api/auth/logout?returnTo=${encodeURIComponent(returnTo)}`
-  const { loading, user, isOwner, notifications, rssUpdates } = account
+  const { loading, user, isOwner, notifications } = account
   const unread = Number(notifications?.unread) || 0
-  const hasRssUpdates = Number(rssUpdates?.unread) > 0
   const showAdminLink = isAdminNavVisible(account, account?.navOverrides)
 
   useEffect(() => {
@@ -625,12 +623,6 @@ function AccountMenu({ account, isOpen, onToggle, onClose, pathname, accountRef 
             </AccountPopoverLink>
             <AccountPopoverLink href="/messages" onClick={onClose} icon={IconBell}>
               {pick(locale, '消息', 'Messages')}
-            </AccountPopoverLink>
-            <AccountPopoverLink href="/resources/rss" onClick={onClose} icon={IconRss} indicator={hasRssUpdates}>
-              {pick(locale, 'RSS 阅读', 'RSS reader')}
-            </AccountPopoverLink>
-            <AccountPopoverLink href="/help" onClick={onClose} icon={IconBook2}>
-              {pick(locale, '帮助与文档', 'Help & documentation')}
             </AccountPopoverLink>
           </div>
           <div className="site-account-section px-3 py-3">

@@ -75,6 +75,7 @@ import {
   IconShieldCheck,
   IconGitBranch,
   IconBooks,
+  IconFileOff,
 } from '@tabler/icons-react'
 
 const ICONS = {
@@ -109,6 +110,7 @@ const ICONS = {
   planning: IconTimelineEvent,
   logs: IconHistory,
   archive: IconArchive,
+  contentMaintenance: IconFileOff,
   aShareResearch: IconChartLine,
   morningGreeting: IconBrandX,
   chevronDown: IconChevronDown,

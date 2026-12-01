@@ -69,6 +69,7 @@ export async function POST(req) {
       streak: result.streak || 0,
       totalDays: result.totalDays || 0,
       week: result.week || [],
+      month: result.month || null,
       nextMilestone: result.nextMilestone || null,
       dailyReward: result.dailyReward ?? null,
     })

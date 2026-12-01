@@ -7,7 +7,7 @@ import { formatCheckinStatusNote } from '../../../lib/automation/checkinRewards'
 import RanbiBalance from '../components/RanbiBalance'
 import TurnstileChallenge from '../components/TurnstileChallenge'
 import CheckinRewardOutlook from './CheckinRewardOutlook'
-import CheckinWeekStrip from './CheckinWeekStrip'
+import CheckinMonthCalendar from './CheckinMonthCalendar'
 
 function statusCopy(result) {
   switch (result?.phase) {
@@ -68,6 +68,7 @@ async function safeJson(res) {
 export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin', initialStatus }) {
   const [result, setResult] = useState({ phase: siteKey ? 'verifying' : 'loading' })
   const [week, setWeek] = useState(initialStatus?.week || [])
+  const [month, setMonth] = useState(initialStatus?.month || null)
   const [streak, setStreak] = useState(initialStatus?.streak ?? 0)
   const [nextMilestone, setNextMilestone] = useState(initialStatus?.nextMilestone ?? null)
   const [dailyBase, setDailyBase] = useState(initialStatus?.dailyReward ?? 5)
@@ -123,6 +124,7 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
         totalDays: data.totalDays,
       })
       if (data.week?.length) setWeek(data.week)
+      if (data.month?.days?.length) setMonth(data.month)
       if (Number.isFinite(data.streak)) setStreak(data.streak)
       if (data.nextMilestone) setNextMilestone(data.nextMilestone)
       if (Number.isFinite(data.dailyReward)) setDailyBase(data.dailyReward)
@@ -139,6 +141,7 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
   }, [siteKey, submitCheckin])
 
   const copy = statusCopy(result)
+  const calendarMonth = month?.days?.length ? month : initialStatus?.month
 
   return (
     <>
@@ -153,7 +156,7 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
         <div className="mt-5">
           <RanbiBalance />
         </div>
-        {week.length ? <CheckinWeekStrip week={week} /> : null}
+        {calendarMonth?.days?.length ? <CheckinMonthCalendar month={calendarMonth} /> : null}
         {['awarded', 'already'].includes(result.phase) ? (
           <CheckinRewardOutlook
             streak={streak}

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
 import { getResearchMethod, listResearchMethodItems } from '../../lib/research/researchMethodCatalog.js'
+import { enrichResearchMethodNav, sectionsForResearchMethod } from '../../lib/research/researchMethodSections.js'
 
 const root = new URL('../../', import.meta.url)
 
@@ -55,6 +56,24 @@ test('research methods page embeds writing rules and styles behind the content n
 
   assert.match(page, /AdminPageGate/)
   assert.match(consoleSource, /ResearchStyleClient embedded view=\{selected\.view\}/)
-  assert.match(routes, /label: '审批调研'[\s\S]*label: '调研方法'/)
+  assert.match(routes, /label: '审批调研'[\s\S]*label: '写作方法论'/)
   assert.match(routes, /href: '\/admin\/research-methods'/)
+})
+
+test('writing methodology toc lists chapter sections including each style', () => {
+  const styleTemplates = [
+    { id: 'default-research', label: '默认分析风格' },
+    { id: 'human-research', label: '人味分析风格' },
+  ]
+  const styles = sectionsForResearchMethod('styles', styleTemplates)
+  assert.equal(styles[0].title, '第一节　写作顺序')
+  assert.equal(styles[1].title, '第二节　风格一览')
+  assert.ok(styles.some((entry) => entry.id === 'styles:detail:default-research'))
+  assert.ok(styles.some((entry) => entry.title.includes('翻译与去 AI 味')))
+
+  const groups = enrichResearchMethodNav(
+    [{ id: 'writing', label: '写法', items: listResearchMethodItems().filter((item) => item.id === 'styles') }],
+    styleTemplates,
+  )
+  assert.equal(groups[0].items[0].sections.length, styles.length)
 })

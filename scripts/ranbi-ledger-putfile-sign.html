@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <title>燃币账本 manifest · BSC 续期 + putFile</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { font: 16px/1.55 -apple-system, 'PingFang SC', sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; color: #111; }
+    h1 { font-size: 20px; }
+    code, pre { font-family: ui-monospace, Menlo, monospace; font-size: 13px; word-break: break-all; }
+    pre { background: #f4f4f4; padding: 12px; border-radius: 8px; white-space: pre-wrap; max-height: 280px; overflow: auto; }
+    button { font-size: 15px; padding: 10px 14px; margin: 6px 8px 6px 0; cursor: pointer; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .warn { background: #fff6e5; border-left: 4px solid #d08700; padding: 10px 14px; margin: 16px 0; }
+    .bad { color: #b3261e; }
+    .ok { color: #0a7a2f; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0 16px; }
+    td { border-bottom: 1px solid #eee; padding: 6px 4px; vertical-align: top; }
+    td:first-child { width: 34%; color: #555; }
+    ol.steps { margin: 8px 0 0; padding-left: 1.2rem; }
+    ol.steps li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <h1>燃币账本 manifest 上链（BSC Mainnet）</h1>
+  <div class="warn">
+    <strong>为什么 OKX「确认」是灰的？</strong> 钱包会先模拟链上执行；模拟 revert 就不会放行。
+    <ul>
+      <li><code>122.6.tape</code> 已于 <strong>2026-10-23</strong> 到期，须先 <code>bind</code> 续期再 <code>putFile</code>。</li>
+      <li>链上实测：即使用持有人 <code>0x500c…5245</code>，<code>bind</code> / <code>putFile</code> 仍返回 <code>NotOwner</code>。TapeKit 规则是：电路 <strong>#122 @ 处理器 6</strong> 若在 <strong>tapeout.market / HashPort</strong> 挂单中，容器会被冻结，不能改站。</li>
+      <li>请先在市场 <strong>撤单</strong>，再用官方控制台续期并上传（推荐），或回到本页点步骤 3、4。</li>
+    </ul>
+    <p>推荐入口：<a href="https://hashport.ai/app" target="_blank" rel="noopener">hashport.ai/app</a>（连同一钱包 → 选中电路 122.6 → 续期 → 上传单文件到路径 <code>ranbi-ledger/public-manifest-v1.json</code>）。</p>
+    <p>本地 manifest 仍在 <code>public/ranbi-ledger-onchain/manifest.json</code>，SHA-256 与发布页一致。</p>
+  </div>
+  <p>持有人钱包：<code id="holder"></code>。须与 OKX 当前签名账户一致。</p>
+  <table id="meta"></table>
+  <p>
+    <button id="connect" type="button">1. 连接钱包（BSC）</button>
+    <button id="revoke" type="button" disabled>2. 撤销 NFT 挂单授权（如需要）</button>
+    <button id="bind" type="button" disabled>3. 续期 122.6.tape（DomainBinding.bind）</button>
+    <button id="sign" type="button" disabled>4. 签名 putFile</button>
+  </p>
+  <ol class="steps">
+    <li>步骤 2 仅在检测到 token #122 已授权给第三方时需要；成功后才能续期。</li>
+    <li>步骤 3：合约费 <strong>0 BNB</strong>（当前 monthlyFee=0），只付 Gas。</li>
+    <li>步骤 4：路径 <code>ranbi-ledger/public-manifest-v1.json</code>，主链转账 0 BNB。</li>
+  </ol>
+  <pre id="log">请先连接钱包。</pre>
+  <script type="module">
+    const CHAIN_ID = '0x38'
+    const SITE_REGISTRY = '0xd006ffdd5Ae313B17729621A00999cD3C71CE5e6'
+    const DOMAIN_BINDING = '0x861EE183de2BBE4a6ecf9D15812C123b566a3DB7'
+    const PROCESSOR = '0xDDAB9ec73E07E96b1b000B5d84D60199a2Ff0Abd'
+    const TOKEN_ID = 122
+    const TAPE_NAME = '122.6.tape'
+    const CONTAINER = '0xFC74b698d4733e355d250Ed958cE21faf4a0DfD7'
+    const HOLDER = '0x500Cd93c857DFb31C824475337DeB11Bad755245'
+    const PATH = 'ranbi-ledger/public-manifest-v1.json'
+    const MIME = 'application/json'
+    const SHA256 = 'b59aae48a3b9d067c14cb6ab70b39b079d12fc68492514f20df1e6f1d9ee02af'
+    const MANIFEST_BYTES_HEX =
+      '0x7b22736368656d61223a2272616e62692d6f6e636861696e2d6c65646765722f7631222c226c6564676572536368656d61223a2272616e62692d7075626c69632d6c65646765722f7631222c2267656e6572617465644174223a22323032362d31322d30315430313a30393a35362e3531345a222c22736e617073686f7448617368223a2235346663636436656531646562313034353434366634306133356535636334326464373339306261643930383130663030646536656463373566333162623661222c227472616e736665727348617368223a2231316436623633653832396337613230386136346264323666333033613833373363323562656262643138376633643130393539383561376365613537326135222c227472616e73666572436f756e74223a33353039332c22746f74616c537570706c79223a32313030303030302c2263697263756c6174696e67223a313634323834332c226275726e6564223a3139343537302c22636f6e73697374656e74223a747275652c2276657269667955726c223a2268747470733a2f2f326172616e2e636f6d2f6170692f72616e62692f6c65646765723f73636f70653d616c6c222c2276657269667950616765223a2268747470733a2f2f326172616e2e636f6d2f72616e62692f6c6564676572227d0a'
+
+    const log = document.getElementById('log')
+    const revokeBtn = document.getElementById('revoke')
+    const bindBtn = document.getElementById('bind')
+    const signBtn = document.getElementById('sign')
+    const write = (line) => {
+      log.textContent += `\n${line}`
+      log.scrollTop = log.scrollHeight
+    }
+
+    document.getElementById('holder').textContent = HOLDER
+    document.getElementById('meta').innerHTML = [
+      ['网络', 'BNB Smart Chain (56)'],
+      ['DomainBinding', DOMAIN_BINDING],
+      ['SiteRegistry', SITE_REGISTRY],
+      ['处理器 #6', PROCESSOR],
+      ['容器', CONTAINER],
+      ['链上路径', PATH],
+      ['SHA-256', SHA256],
+    ].map(([k, v]) => `<tr><td>${k}</td><td><code>${v}</code></td></tr>`).join('')
+
+    const provider = () => window.okxwallet?.ethereum || window.ethereum
+
+    async function ensureBsc(eth) {
+      const chain = await eth.request({ method: 'eth_chainId' })
+      if (chain === CHAIN_ID) return
+      try {
+        await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: CHAIN_ID }] })
+      } catch (e) {
+        await eth.request({
+          method: 'wallet_addEthereumChain',
+          params: [{
+            chainId: CHAIN_ID,
+            chainName: 'BNB Smart Chain',
+            nativeCurrency: { name: 'BNB', symbol: 'BNB', decimals: 18 },
+            rpcUrls: ['https://bsc-dataseed.bnbchain.org'],
+            blockExplorerUrls: ['https://bscscan.com'],
+          }],
+        })
+      }
+    }
+
+    async function rpcCall(data) {
+      const body = {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_call',
+        params: [{ to: data.to, data: data.data }, 'latest'],
+      }
+      const res = await fetch('https://bsc-dataseed.bnbchain.org', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const json = await res.json()
+      if (json.error) throw new Error(json.error.message || 'rpc error')
+      return json.result
+    }
+
+    async function readChainStatus() {
+      const { Interface } = await import('https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm')
+      const bind = new Interface(['function isLive(string,address) view returns (bool)'])
+      const proc = new Interface([
+        'function getApproved(uint256) view returns (address)',
+        'function ownerOf(uint256) view returns (address)',
+      ])
+      const approvedData = proc.encodeFunctionData('getApproved', [TOKEN_ID])
+      const liveData = bind.encodeFunctionData('isLive', [TAPE_NAME, CONTAINER])
+      const approvedHex = await rpcCall({ to: PROCESSOR, data: approvedData })
+      const liveHex = await rpcCall({ to: DOMAIN_BINDING, data: liveData })
+      const approved = proc.decodeFunctionResult('getApproved', approvedHex)[0]
+      const live = bind.decodeFunctionResult('isLive', liveHex)[0]
+      return { approved, live }
+    }
+
+    async function sendTx(eth, tx) {
+      const accounts = await eth.request({ method: 'eth_accounts' })
+      const from = accounts[0]
+      if (!from || from.toLowerCase() !== HOLDER.toLowerCase()) {
+        throw new Error(`请在 OKX 中选中持有人账户 ${HOLDER}`)
+      }
+      return eth.request({
+        method: 'eth_sendTransaction',
+        params: [{ from, ...tx }],
+      })
+    }
+
+    document.getElementById('connect').onclick = async () => {
+      const eth = provider()
+      if (!eth) {
+        log.textContent = '未检测到钱包（OKX / MetaMask）。请用 http://127.0.0.1 打开本页，不要用 file://'
+        return
+      }
+      try {
+        await ensureBsc(eth)
+        const accounts = await eth.request({ method: 'eth_requestAccounts' })
+        write(`已连接: ${accounts[0]}`)
+        if (accounts[0].toLowerCase() !== HOLDER.toLowerCase()) {
+          write(`警告：OKX 当前账户不是持有人。请在钱包里切换到 ${HOLDER}`)
+        }
+        const { approved, live } = await readChainStatus()
+        write(`122.6.tape isLive: ${live ? '是' : '否（须先步骤 3 续期）'}`)
+        const zero = '0x0000000000000000000000000000000000000000'
+        if (approved.toLowerCase() !== zero) {
+          write(`检测到 token #122 已授权给: ${approved} → 先点步骤 2。`)
+          revokeBtn.disabled = false
+        } else {
+          write('token #122 当前无 ERC721 approve；若仍不能 bind，请在 tapeout.market 撤单。')
+        }
+        bindBtn.disabled = false
+        if (live) {
+          write('容器已 live，可直接步骤 4。')
+          signBtn.disabled = false
+        } else {
+          write('容器未 live：步骤 3 若仍无法确认，请走 HashPort 控制台。')
+        }
+      } catch (e) {
+        write(`连接失败: ${e.message || e}`)
+      }
+    }
+
+    document.getElementById('revoke').onclick = async () => {
+      const eth = provider()
+      const { Interface } = await import('https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm')
+      try {
+        const iface = new Interface(['function approve(address to, uint256 tokenId)'])
+        const data = iface.encodeFunctionData('approve', ['0x0000000000000000000000000000000000000000', TOKEN_ID])
+        write('请求撤销 NFT 授权…（交互合约应为处理器 #6，不是 SiteRegistry）')
+        const hash = await sendTx(eth, { to: PROCESSOR, data, value: '0x0' })
+        write(`步骤 2 已提交: ${hash}`)
+        write('等交易确认后再点步骤 3。')
+        bindBtn.disabled = false
+        revokeBtn.disabled = true
+      } catch (e) {
+        write(`步骤 2 失败: ${e.message || e}`)
+      }
+    }
+
+    document.getElementById('bind').onclick = async () => {
+      const eth = provider()
+      const { Interface } = await import('https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm')
+      try {
+        const iface = new Interface(['function bind(string name, address container, uint256 months) payable'])
+        const data = iface.encodeFunctionData('bind', [TAPE_NAME, CONTAINER, 1])
+        write('请求续期 bind… 合约 DomainBinding，金额 0 BNB，参数 122.6.tape / 容器 / 1 个月')
+        const hash = await sendTx(eth, { to: DOMAIN_BINDING, data, value: '0x0' })
+        write(`步骤 3 已提交: ${hash}`)
+        write('确认后刷新页面或等 1 分钟再点步骤 4。')
+        signBtn.disabled = false
+      } catch (e) {
+        write(`步骤 3 失败: ${e.message || e}`)
+      }
+    }
+
+    document.getElementById('sign').onclick = async () => {
+      const eth = provider()
+      const { Interface, getBytes, zeroPadValue } = await import('https://cdn.jsdelivr.net/npm/ethers@6.13.4/+esm')
+      try {
+        const { live } = await readChainStatus()
+        if (!live) {
+          write('isLive 仍为 false，请先完成步骤 3 并等待确认。')
+          return
+        }
+        const iface = new Interface([
+          'function putFile(address container, string path, string contentType, bytes32 sha256Hash, bytes data)',
+        ])
+        const data = iface.encodeFunctionData('putFile', [
+          CONTAINER,
+          PATH,
+          MIME,
+          zeroPadValue('0x' + SHA256, 32),
+          getBytes(MANIFEST_BYTES_HEX),
+        ])
+        write('请求 putFile… 若仍无法确认，把 OKX 截图发助手。')
+        const hash = await sendTx(eth, { to: SITE_REGISTRY, data, value: '0x0' })
+        write(`步骤 4 已提交: ${hash}`)
+        write(`BscScan: https://bscscan.com/tx/${hash}`)
+        write(`本地记录: node scripts/anchor-ranbi-ledger-onchain.mjs --mark-live ${hash}`)
+      } catch (e) {
+        write(`步骤 4 失败: ${e.message || e}`)
+      }
+    }
+  </script>
+</body>
+</html>

@@ -9,7 +9,12 @@ import {
   manifestJsonBytes,
   RANBI_ONCHAIN_MANIFEST_SCHEMA,
 } from '../lib/ledger/ranbiOnchainManifest.js'
-import { RANBI_ONCHAIN_RELEASE, RANBI_ONCHAIN_LEDGER_FILE, isRanbiLedgerOnchainLive } from '../lib/markets/ranbiOnchainLedger.js'
+import {
+  RANBI_ONCHAIN_ANCHOR_RECORD,
+  RANBI_ONCHAIN_RELEASE,
+  RANBI_ONCHAIN_LEDGER_FILE,
+  isRanbiLedgerOnchainLive,
+} from '../lib/markets/ranbiOnchainLedger.js'
 
 test('onchain manifest stays compact and hashes the public ledger summary', async () => {
   const ledger = {
@@ -45,6 +50,8 @@ test('ledger pages surface BNB anchor banner and onchain release route', async (
   assert.match(banner, /燃币消耗与公开转账记录已写入区块链/)
   assert.match(onchainPage, /SiteRegistry\.putFile/)
   assert.match(onchainPage, /tapeout-xiangqi/)
+  assert.match(onchainPage, /主网锚定过程/)
+  assert.match(RANBI_ONCHAIN_ANCHOR_RECORD.obstacles.map((o) => o.title).join(' '), /RPC rate limit/)
   assert.equal(RANBI_ONCHAIN_LEDGER_FILE.startsWith('/ranbi-ledger/'), true)
   assert.equal(isRanbiLedgerOnchainLive(), RANBI_ONCHAIN_RELEASE.status === 'live' && /^0x/.test(RANBI_ONCHAIN_RELEASE.transactionHash))
 })

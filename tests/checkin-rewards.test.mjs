@@ -7,9 +7,11 @@ import {
   canMakeupCheckin,
   calculateCheckinStreak,
   checkinDayKey,
+  buildCheckinRewardOutlook,
   formatCheckinStatusNote,
   nextCheckinMilestone,
   rewardForStreak,
+  streakAfterSigningToday,
 } from '../lib/automation/checkinRewards.js'
 
 test('check-in day switches at China Standard Time midnight', () => {
@@ -27,6 +29,27 @@ test('three-day and seven-day milestones repeat in weekly cycles', () => {
   assert.deepEqual(rewardForStreak(7), { cycleDay: 7, bonus: 15 })
   assert.deepEqual(rewardForStreak(10), { cycleDay: 3, bonus: 5 })
   assert.deepEqual(nextCheckinMilestone(3), { day: 7, remaining: 4, bonus: 15 })
+})
+
+test('reward outlook highlights tomorrow payout and next milestone', () => {
+  const week = buildCheckinWeek(['2026-09-28', '2026-09-29'], '2026-09-29')
+  assert.equal(streakAfterSigningToday(week), 2)
+  const afterDay2 = buildCheckinRewardOutlook({ streak: 2, week, checkedInToday: true, dailyBase: 5 })
+  assert.match(afterDay2.tomorrowLine, /预计可领 10 燃币/)
+  assert.match(afterDay2.milestoneLabel, /连续第 3 天.*\+5/)
+
+  const beforeDay7 = buildCheckinRewardOutlook({ streak: 6, week, checkedInToday: true, dailyBase: 5 })
+  assert.match(beforeDay7.tomorrowLine, /预计可领 20 燃币/)
+  assert.match(beforeDay7.milestoneLabel, /连续第 7 天.*\+15/)
+
+  const beforeToday = buildCheckinRewardOutlook({
+    streak: 0,
+    week: week.map((d) => ({ ...d, checked: d.day === '2026-09-28' })),
+    checkedInToday: false,
+    dailyBase: 5,
+  })
+  assert.equal(beforeToday.effectiveStreak, 2)
+  assert.match(beforeToday.tomorrowLine, /预计可领 10 燃币/)
 })
 
 test('status note combines streak and cumulative totals', () => {

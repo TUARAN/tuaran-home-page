@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatCheckinStatusNote } from '../../../lib/automation/checkinRewards'
 import RanbiBalance from '../components/RanbiBalance'
 import TurnstileChallenge from '../components/TurnstileChallenge'
+import CheckinRewardOutlook from './CheckinRewardOutlook'
 import CheckinWeekStrip from './CheckinWeekStrip'
 
 function statusCopy(result) {
@@ -18,7 +19,7 @@ function statusCopy(result) {
     case 'awarded':
       return {
         title: '今日签到成功',
-        body: `已领取 ${result.gained} 燃币${result.bonus ? `（含连续签到奖励 +${result.bonus}）` : ''}。${formatCheckinStatusNote(result)}明天再来本页即可继续。`,
+        body: `已领取 ${result.gained} 燃币${result.bonus ? `（含连续签到奖励 +${result.bonus}）` : ''}。${formatCheckinStatusNote(result)}`,
       }
     case 'already':
       return {
@@ -67,6 +68,9 @@ async function safeJson(res) {
 export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin', initialStatus }) {
   const [result, setResult] = useState({ phase: siteKey ? 'verifying' : 'loading' })
   const [week, setWeek] = useState(initialStatus?.week || [])
+  const [streak, setStreak] = useState(initialStatus?.streak ?? 0)
+  const [nextMilestone, setNextMilestone] = useState(initialStatus?.nextMilestone ?? null)
+  const [dailyBase, setDailyBase] = useState(initialStatus?.dailyReward ?? 5)
   const [turnstileMountKey, setTurnstileMountKey] = useState(0)
   const startedRef = useRef(false)
 
@@ -119,6 +123,9 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
         totalDays: data.totalDays,
       })
       if (data.week?.length) setWeek(data.week)
+      if (Number.isFinite(data.streak)) setStreak(data.streak)
+      if (data.nextMilestone) setNextMilestone(data.nextMilestone)
+      if (Number.isFinite(data.dailyReward)) setDailyBase(data.dailyReward)
     } catch {
       startedRef.current = false
       setResult({ phase: 'error' })
@@ -147,6 +154,23 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
           <RanbiBalance />
         </div>
         {week.length ? <CheckinWeekStrip week={week} /> : null}
+        {['awarded', 'already'].includes(result.phase) ? (
+          <CheckinRewardOutlook
+            streak={streak}
+            week={week}
+            checkedInToday
+            dailyBase={dailyBase}
+            nextMilestone={nextMilestone}
+          />
+        ) : initialStatus?.week?.length ? (
+          <CheckinRewardOutlook
+            streak={initialStatus.streak ?? 0}
+            week={initialStatus.week}
+            checkedInToday={false}
+            dailyBase={initialStatus.dailyReward ?? dailyBase}
+            nextMilestone={initialStatus.nextMilestone}
+          />
+        ) : null}
         {siteKey && ['verifying', 'loading', 'turnstile_failed', 'turnstile_required', 'error'].includes(result.phase) ? (
           <div className="mt-6 space-y-3">
             <TurnstileChallenge

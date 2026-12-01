@@ -7,7 +7,8 @@ import { getUserFromRequest } from '../../../lib/auth/edgeSession'
 import { getTurnstileSiteKey, isTurnstileConfigured } from '../../../lib/auth/turnstile'
 import { getD1 } from '../../../lib/db/d1'
 import { formatCheckinStatusNote } from '../../../lib/automation/checkinRewards'
-import { getCheckinStatus, hasCheckedInToday } from '../../../lib/ledger/points'
+import { getCheckinStatus, hasCheckedInToday, POINT_RULES } from '../../../lib/ledger/points'
+import CheckinRewardOutlook from './CheckinRewardOutlook'
 import CheckinVisitClient from './CheckinVisitClient'
 import CheckinWeekStrip from './CheckinWeekStrip'
 
@@ -81,7 +82,7 @@ function statusCopy(phase, extra = {}) {
   }
 }
 
-function StaticCheckinHeader({ copy, showLoginLink, week }) {
+function StaticCheckinHeader({ copy, showLoginLink, week, rewardOutlook }) {
   return (
     <header className="mb-8 border-b border-[var(--site-line)] pb-6">
       <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#fbf3df] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-[#7a5b1e] dark:bg-amber-950/30 dark:text-amber-200">
@@ -95,6 +96,15 @@ function StaticCheckinHeader({ copy, showLoginLink, week }) {
         <RanbiBalance />
       </div>
       {week?.length ? <CheckinWeekStrip week={week} /> : null}
+      {rewardOutlook ? (
+        <CheckinRewardOutlook
+          streak={rewardOutlook.streak}
+          week={rewardOutlook.week}
+          checkedInToday={rewardOutlook.checkedInToday}
+          dailyBase={rewardOutlook.dailyBase}
+          nextMilestone={rewardOutlook.nextMilestone}
+        />
+      ) : null}
       {showLoginLink ? (
         <p className="mt-4 text-[14px]">
           <Link href="/login?returnTo=%2Fcheckin" className="text-[#7a5b1e] underline underline-offset-2 dark:text-amber-200">
@@ -130,7 +140,11 @@ export default async function CheckinPage() {
     const copy = statusCopy('guest')
     return (
       <CheckinShell>
-        <StaticCheckinHeader copy={copy} showLoginLink />
+        <StaticCheckinHeader
+          copy={copy}
+          showLoginLink
+          rewardOutlook={{ checkedInToday: false, dailyBase: POINT_RULES.checkin }}
+        />
         <FooterLinks />
       </CheckinShell>
     )
@@ -157,7 +171,17 @@ export default async function CheckinPage() {
     const copy = statusCopy('already', { streak: status.streak, totalDays: status.totalDays })
     return (
       <CheckinShell>
-        <StaticCheckinHeader copy={copy} week={status.week} />
+        <StaticCheckinHeader
+          copy={copy}
+          week={status.week}
+          rewardOutlook={{
+            streak: status.streak,
+            week: status.week,
+            checkedInToday: true,
+            dailyBase: POINT_RULES.checkin,
+            nextMilestone: status.nextMilestone,
+          }}
+        />
         <FooterLinks />
       </CheckinShell>
     )
@@ -167,7 +191,11 @@ export default async function CheckinPage() {
 
   return (
     <CheckinShell>
-      <CheckinVisitClient siteKey={siteKey} turnstileAction="checkin" initialStatus={status} />
+      <CheckinVisitClient
+        siteKey={siteKey}
+        turnstileAction="checkin"
+        initialStatus={{ ...status, dailyReward: POINT_RULES.checkin }}
+      />
     </CheckinShell>
   )
 }

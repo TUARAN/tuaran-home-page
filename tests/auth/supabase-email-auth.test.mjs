@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import { funDisplayNameForEmailSignup } from '../../lib/auth/userDisplayName.js'
 import {
+  getSupabaseUserWithAccessToken,
   isSupabaseEmailAuthEnabled,
   requestSupabasePasswordReset,
   signInSupabaseEmail,
@@ -128,6 +129,25 @@ test('Supabase password update uses the recovery access token and returns a logi
   assert.equal(result.providerAccountId, 'auth-user')
   assert.equal(result.profile.email, 'reader@example.com')
   assert.doesNotMatch(JSON.stringify(result), /recovery-token|new-password/)
+})
+
+test('Supabase email confirmation access token loads the Auth user profile', async () => {
+  const result = await getSupabaseUserWithAccessToken(env, 'confirm-token', async (url, options) => {
+    assert.equal(url, 'https://example.supabase.co/auth/v1/user')
+    assert.equal(options.headers.authorization, 'Bearer confirm-token')
+    return {
+      ok: true,
+      json: async () => ({
+        id: 'auth-user',
+        email: 'reader@example.com',
+        email_confirmed_at: '2026-10-14T00:00:00Z',
+        user_metadata: { display_name: '读者' },
+      }),
+    }
+  })
+  assert.equal(result.providerAccountId, 'auth-user')
+  assert.equal(result.profile.status, 'active')
+  assert.equal(result.emailVerified, true)
 })
 
 test('registration rejects a malformed upstream success response', async () => {

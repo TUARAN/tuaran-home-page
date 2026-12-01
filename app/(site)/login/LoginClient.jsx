@@ -28,7 +28,7 @@ const ERROR_MESSAGES = {
   INVALID_PASSWORD: '第一次使用这个邮箱时，密码长度需要至少 8 位。',
   LOGIN_FAILED: '登录失败，请稍后再试。',
   EMAIL_NOT_CONFIRMED:
-    '暂时无法用这个密码登录：上游可能还在等确认信。请先到邮箱点确认链接，或一两分钟后再试；邮件也会在注册后补发。',
+    '请先打开收件箱里的确认邮件并点链接；点开后会尝试自动登录。若仍停在本页，用同一密码再点「继续」。',
   SUPABASE_AUTH_UNAVAILABLE: '邮箱登录服务暂时不可用，请稍后再试。',
   RATE_LIMITED: '请求过于频繁，请稍后再试。',
   EMAIL_CONFIRMATION_FAILED: '邮箱确认链接无效或已过期，请重新发送确认邮件。',
@@ -112,6 +112,7 @@ export default function LoginClient() {
   const [showPassword, setShowPassword] = useState(false)
   const [showCredential, setShowCredential] = useState(false)
   const [emailConfirmed, setEmailConfirmed] = useState(false)
+  const [emailConfirmAutoLogin, setEmailConfirmAutoLogin] = useState('idle')
   const [captchaToken, setCaptchaToken] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -122,11 +123,62 @@ export default function LoginClient() {
   useEffect(() => {
     setOauthReturnTo(getReturnTo())
     setLastLoginMethod(getCookie(LAST_LOGIN_METHOD_COOKIE))
-    const confirmationError = new URLSearchParams(window.location.hash.slice(1)).has('error')
-    setEmailConfirmed(new URLSearchParams(window.location.search).has('emailConfirmed') && !confirmationError)
-    if (confirmationError) setError('EMAIL_CONFIRMATION_FAILED')
-    if (window.location.hash.includes('access_token=') || confirmationError) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+
+    const hashParams = new URLSearchParams(window.location.hash.slice(1))
+    const queryParams = new URLSearchParams(window.location.search)
+    const confirmationError = hashParams.has('error')
+    const accessToken = hashParams.get('access_token')
+    const hashType = hashParams.get('type') || ''
+    const fromEmailConfirm = queryParams.has('emailConfirmed') && !confirmationError
+
+    setEmailConfirmed(fromEmailConfirm)
+
+    if (confirmationError) {
+      setError('EMAIL_CONFIRMATION_FAILED')
+    }
+
+    const stripAuthHash = () => {
+      if (window.location.hash) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search)
+      }
+    }
+
+    let cancelled = false
+
+    async function loginFromEmailConfirmation() {
+      if (!accessToken || confirmationError || hashType === 'recovery') {
+        if (accessToken || confirmationError) stripAuthHash()
+        return
+      }
+      if (cancelled) return
+      setEmailConfirmAutoLogin('loading')
+      try {
+        const response = await fetch('/api/auth/email/confirm-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ accessToken }),
+        })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data?.error || 'LOGIN_FAILED')
+        stripAuthHash()
+        notifySessionChanged()
+        window.location.href = getReturnTo()
+        return
+      } catch (err) {
+        if (cancelled) return
+        stripAuthHash()
+        setEmailConfirmAutoLogin('failed')
+        if (err.message && ERROR_MESSAGES[err.message]) {
+          setError(err.message)
+        }
+      }
+    }
+
+    loginFromEmailConfirmation()
+
+    return () => {
+      cancelled = true
     }
   }, [])
 
@@ -234,8 +286,17 @@ export default function LoginClient() {
         </div>
 
         <form onSubmit={login} className="mt-5 space-y-4">
-          {emailConfirmed ? (
-            <p className="text-sm text-emerald-700 dark:text-emerald-300">{EMAIL_AUTH_FRIENDLY_COPY.loginEmailConfirmedBanner}</p>
+          {emailConfirmed && emailConfirmAutoLogin === 'loading' ? (
+            <p className="text-sm text-emerald-700 dark:text-emerald-300" aria-live="polite">
+              {EMAIL_AUTH_FRIENDLY_COPY.loginEmailConfirming}
+            </p>
+          ) : null}
+          {emailConfirmed && emailConfirmAutoLogin !== 'loading' ? (
+            <p className="text-sm text-emerald-700 dark:text-emerald-300">
+              {emailConfirmAutoLogin === 'failed'
+                ? EMAIL_AUTH_FRIENDLY_COPY.loginEmailConfirmedManual
+                : EMAIL_AUTH_FRIENDLY_COPY.loginEmailConfirmedBanner}
+            </p>
           ) : null}
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold text-[#1b1b18] dark:text-gray-100">电子邮箱</span>

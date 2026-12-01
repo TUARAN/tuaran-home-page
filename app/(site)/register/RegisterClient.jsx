@@ -31,7 +31,7 @@ const ERROR_MESSAGES = {
   TURNSTILE_MISCONFIGURED: '人机验证未正确配置，请稍后再试。',
   CAPTCHA_UNAVAILABLE: '邮箱服务仍要求人机验证，本站已降级放行但未获 Supabase 接受。请改用 GitHub / Google 登录，或联系站长检查 Auth CAPTCHA 配置。',
   EMAIL_NOT_CONFIRMED:
-    '账号已创建，但上游暂时不允许立即登录。请打开确认邮件后再试，或等待一两分钟后用同一密码登录。',
+    '请先打开收件箱里的确认邮件并点链接；点开后会尝试自动登录。若仍停在本页，用同一密码再点「继续」。',
 }
 
 const inputClassName =

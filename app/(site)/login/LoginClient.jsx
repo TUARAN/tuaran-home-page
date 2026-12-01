@@ -179,11 +179,11 @@ export default function LoginClient() {
           <h1 className="mb-2 font-serif text-3xl font-semibold leading-none tracking-[-0.06em] text-[#151513] dark:text-[#f2efe8] sm:text-4xl">
             登录
           </h1>
-          <p className="mb-0 text-sm text-[#676660] dark:text-[#9ba2a5]">
-            没有账号？{' '}
+          <p className="mb-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[#676660] dark:text-[#9ba2a5]">
+            <span>没有账号？</span>
             <Link
               href={registerHref}
-              className="font-semibold text-[#55544f] underline decoration-[#8b8982] underline-offset-[6px] transition hover:text-[#151513] dark:text-[#c3c5c3] dark:hover:text-white"
+              className="inline-flex min-h-9 items-center rounded-lg border border-[#d5795f]/35 bg-[#f1e4d9] px-3.5 py-1.5 text-base font-semibold leading-none text-[#9c553d] no-underline shadow-[0_0_0_1px_rgba(213,121,95,0.08)] transition hover:border-[#c47a63] hover:bg-[#ead8ca] hover:text-[#7a3f2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5795f]/45 dark:border-[#c97861]/45 dark:bg-[#4a2c27] dark:text-[#efb89f] dark:hover:border-[#dfa08b] dark:hover:bg-[#5a3830] dark:hover:text-[#f5d4c4]"
             >
               注册
             </Link>

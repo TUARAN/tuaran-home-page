@@ -49,7 +49,7 @@ export async function GET(req) {
       uv: { total: null, today: null },
       db: { status: 'unavailable', tables: null, name: null },
       recent: { users: [], style },
-      today: { topContent: [], topReaders: [] },
+      today: { topContent: [], topReaders: [], topLoggedInReaders: [], audience: { breakdown: [] } },
       pay: null,
     })
   }

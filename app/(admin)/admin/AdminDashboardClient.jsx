@@ -340,6 +340,7 @@ export default function AdminDashboardClient() {
   const todayTopContent = overview?.today?.topContent || []
   const todayTopReaders = overview?.today?.topReaders || []
   const todayAudienceBreakdown = overview?.today?.audience?.breakdown || []
+  const todayLoggedInUv = todayAudienceBreakdown.find((row) => row.type === 'user')?.uv ?? null
   const todayReaderUv = todayAudienceBreakdown.reduce((sum, row) => sum + (Number(row.uv) || 0), 0) || null
   const systemHealthy = db?.status === 'connected' && ['reachable', 'access'].includes(ops?.status)
   const systemLabel = busy ? '正在同步' : systemHealthy ? '运行正常' : '需要留意'

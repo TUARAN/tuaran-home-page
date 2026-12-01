@@ -72,7 +72,43 @@ function formatTime(ts) {
   }
 }
 
-const providerLabels = { github: 'GitHub', google: 'Google', email: '邮箱' }
+const providerLabels = { github: 'GitHub', google: 'Google', email: '邮箱', supabase: '邮箱' }
+
+const AUDIENCE_LABELS = { user: '登录用户', guest: '稳定游客', anonymous: '匿名访客' }
+const AUDIENCE_COLORS = { user: 'bg-blue-500', guest: 'bg-emerald-500', anonymous: 'bg-stone-400' }
+
+function TodayAudienceStrip({ breakdown, loading }) {
+  if (loading) {
+    return <p className="border-b border-[#eceee6] px-4 py-3 text-[11px] text-[#929487] dark:border-[#1b2430] dark:text-gray-500 md:px-5">加载读者结构…</p>
+  }
+  if (!breakdown?.length) return null
+  const totalPv = breakdown.reduce((sum, row) => sum + (Number(row.pv) || 0), 0)
+  return (
+    <div className="border-b border-[#eceee6] px-4 py-3 dark:border-[#1b2430] md:px-5">
+      <div className="flex h-2 overflow-hidden rounded-full bg-[#efeee8] dark:bg-[#19222d]">
+        {breakdown.map((row) => (
+          <div
+            key={row.type}
+            className={AUDIENCE_COLORS[row.type] || AUDIENCE_COLORS.anonymous}
+            style={{ width: `${totalPv ? ((Number(row.pv) || 0) / totalPv) * 100 : 0}%` }}
+            title={`${AUDIENCE_LABELS[row.type] || row.type} ${row.uv} UV`}
+          />
+        ))}
+      </div>
+      <div className="mt-2.5 grid grid-cols-3 gap-2">
+        {breakdown.map((row) => (
+          <div key={row.type}>
+            <p className="text-[10px] text-[#8f9187] dark:text-gray-600">{AUDIENCE_LABELS[row.type] || row.type}</p>
+            <p className="mt-0.5 text-[12px] font-semibold tabular-nums text-[#15140f] dark:text-gray-100">
+              {row.uv}
+              <span className="ml-1 text-[10px] font-normal text-[#9a9b92] dark:text-gray-500">UV</span>
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 function TodayRankEmpty({ title, loading }) {
   return (
@@ -302,7 +338,9 @@ export default function AdminDashboardClient() {
   const recentUsers = overview?.recent?.users || []
   const activeStyle = overview?.recent?.style || null
   const todayTopContent = overview?.today?.topContent || []
-  const todayTopReaders = overview?.today?.topReaders || []
+  const todayTopLoggedInReaders = overview?.today?.topLoggedInReaders || []
+  const todayAudienceBreakdown = overview?.today?.audience?.breakdown || []
+  const todayLoggedInUv = todayAudienceBreakdown.find((row) => row.type === 'user')?.uv
   const systemHealthy = db?.status === 'connected' && ['reachable', 'access'].includes(ops?.status)
   const systemLabel = busy ? '正在同步' : systemHealthy ? '运行正常' : '需要留意'
   const systemTone = busy
@@ -346,7 +384,18 @@ export default function AdminDashboardClient() {
         <div className="grid grid-cols-2 border-t border-[#e6e7df] dark:border-[#1b2430] md:grid-cols-6">
           <DashboardMetric index={0} label="注册用户" value={users?.count != null ? users.count : '—'} sub="全部登录账号" icon="users" href="/admin/users" />
           <DashboardMetric index={1} label="今日阅读" value={pv?.today != null ? pv.today : '—'} sub={pv?.total != null ? `累计 ${pv.total.toLocaleString('zh-CN')}` : '有效阅读'} icon="analytics" href="/admin/content-weekly?days=1#reading" />
-          <DashboardMetric index={2} label="今日用户" value={uv?.today != null ? uv.today : '—'} sub={uv?.total != null ? `累计 ${uv.total.toLocaleString('zh-CN')}` : '独立读者'} icon="users" href="/admin/content-weekly?days=1#reading" />
+          <DashboardMetric
+            index={2}
+            label="今日登录"
+            value={todayLoggedInUv != null && todayLoggedInUv !== '' ? todayLoggedInUv : '—'}
+            sub={
+              uv?.today != null
+                ? `读者合计 ${uv.today}${uv?.total != null ? ` · 累计 ${uv.total.toLocaleString('zh-CN')}` : ''}`
+                : '已登录账号读者'
+            }
+            icon="users"
+            href="/admin/content-weekly?days=1#reading"
+          />
           <DashboardMetric
             index={3}
             label="今日收款"
@@ -371,10 +420,10 @@ export default function AdminDashboardClient() {
         <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[#e6e7df] px-4 py-3 dark:border-[#1b2430] md:px-5">
           <div>
             <h2 id="today-rankings-title" className="text-[13px] font-semibold text-[#15140f] dark:text-gray-100">
-              今日阅读与用户
+              今日阅读与登录用户
             </h2>
             <p className="mt-0.5 text-[10.5px] text-[#929487] dark:text-gray-500">
-              北京时间自然日 · 有效阅读口径 · 文章 / 调研 / 资源等 · 各显示前 8 名
+              北京时间自然日 · 有效阅读口径 · 右侧仅展示登录账号排行 · 各显示前 8 名
             </p>
           </div>
           <Link
@@ -397,17 +446,18 @@ export default function AdminDashboardClient() {
           </div>
           <div className="min-w-0 border-t border-[#e6e7df] dark:border-[#1b2430] md:border-t-0">
             <div className="flex items-baseline justify-between gap-2 border-b border-[#eceee6] px-4 py-2.5 dark:border-[#1b2430] md:px-5">
-              <h3 className="text-[12px] font-semibold text-[#3f4039] dark:text-gray-200">今日用户</h3>
+              <h3 className="text-[12px] font-semibold text-[#3f4039] dark:text-gray-200">今日登录用户</h3>
               <span className="text-[11px] tabular-nums text-[#67695d] dark:text-gray-400">
-                独立 <strong className="text-[#15140f] dark:text-gray-100">{uv?.today != null ? uv.today : '—'}</strong> 人
+                登录 <strong className="text-[#15140f] dark:text-gray-100">{todayLoggedInUv != null ? todayLoggedInUv : '—'}</strong> 人
               </span>
             </div>
+            <TodayAudienceStrip breakdown={todayAudienceBreakdown} loading={loadingOverview && !overview} />
             <ActiveReadersList
-              visitors={todayTopReaders}
+              visitors={todayTopLoggedInReaders}
               days={1}
               variant="dashboard"
               loading={loadingOverview && !overview}
-              emptyTitle="今天还没有独立读者"
+              emptyTitle="今天还没有登录用户阅读"
               returnTo="/admin"
             />
           </div>

@@ -408,9 +408,9 @@ auto_images: false
 
 ---
 
-## 信息来源与说明
+## 来源
 
-- 一手来源：Dan Koe（@thedankoe），[How to fix your entire life in 1 day](https://x.com/thedankoe/status/2010751592346030461)，2026-01-12 16:31 UTC（2026-01-13 00:31 Asia/Shanghai）。
+- 来源：转译自 Dan Koe（@thedankoe）的 [How to fix your entire life in 1 day](https://x.com/thedankoe/status/2010751592346030461)，2026-01-12 16:31 UTC（2026-01-13 00:31 Asia/Shanghai）。非站内原创。
 - 文内订阅入口 [letters.thedankoe.com](https://letters.thedankoe.com) 与 [Human 3.0](https://letters.thedankoe.com/p/human-30-a-map-to-reach-the-top-1) 按原文保留；正文来源是上述 X Article，不是同一站点上的其它信件。
 - 内文两张配图沿用原页地址：一张是 AQAL 整合地图，放在第四节九个自我发展阶段列表之前；一张是小船驶向灯塔的转向示意，放在第五节控制论循环步骤之后。封面为装饰性插画，未插入正文。
 - 资料截至 2026-12-01。英文正文若有更新，以原 X Article 为准。

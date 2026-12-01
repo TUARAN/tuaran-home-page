@@ -39,11 +39,11 @@ function StatPair({ value, label, hint }) {
   )
 }
 
-function StatGroup({ title, children }) {
+function StatRow({ title, children }) {
   return (
-    <div className="mt-2.5 first:mt-1.5">
-      <p className="text-[11px] font-medium tracking-wide text-[var(--site-faint)]">{title}</p>
-      <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">{children}</div>
+    <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 first:mt-1">
+      <span className="shrink-0 text-[11px] font-medium text-[var(--site-faint)]">{title}</span>
+      <span className="inline-flex flex-wrap items-baseline gap-x-3 gap-y-1">{children}</span>
     </div>
   )
 }
@@ -77,7 +77,7 @@ export default function SiteFooterTrafficStats({ className = '' }) {
 
   useEffect(() => {
     let active = true
-    fetch('/api/site-traffic-stats', { cache: 'default' })
+    fetch('/api/site-traffic-stats?v=2', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
       .then((payload) => {
         if (active && payload?.status === 'ok') setStats(payload)
@@ -98,7 +98,8 @@ export default function SiteFooterTrafficStats({ className = '' }) {
   const onlineValue = onlineCount == null ? '—' : formatCount(onlineCount, locale)
   const usingFallback = Boolean(stats?.fallback)
   const currentLatencyValue = formatResponseMs(responseMs)
-  const avgLatencyValue = formatResponseMs(stats?.avgLatencyMs)
+  const avgLatencyMs = stats?.avgLatencyMs ?? stats?.lastProbeLatencyMs
+  const avgLatencyValue = formatResponseMs(avgLatencyMs)
   const currentLatencyHint = pick(
     locale,
     '本页 HTML 首字节时间（TTFB），来自当前浏览器 Navigation Timing',
@@ -142,18 +143,18 @@ export default function SiteFooterTrafficStats({ className = '' }) {
         {pick(locale, '访问统计', 'Traffic')}
       </Link>
 
-      <StatGroup title={labels.qualifiedReads}>
+      <StatRow title={labels.qualifiedReads}>
         <StatPair value={totalPvValue} label={labels.totalPv} hint={hints.totalPv} />
         <StatPair value={weekPvValue} label={labels.weekPv} hint={hints.weekPv} />
         <StatPair value={weekUvValue} label={labels.weekUv} hint={hints.weekUv} />
-      </StatGroup>
+      </StatRow>
 
-      <StatGroup title={labels.siteLatency}>
+      <StatRow title={labels.siteLatency}>
         <StatPair value={currentLatencyValue} label={labels.currentLatency} hint={currentLatencyHint} />
         <StatPair value={avgLatencyValue} label={labels.avgLatency} hint={avgLatencyHint} />
-      </StatGroup>
+      </StatRow>
 
-      <StatGroup title={labels.visitors}>
+      <StatRow title={labels.visitors}>
         <StatPair value={totalVisitorsValue} label={labels.totalVisitors} hint={hints.totalVisitors} />
         <span className="inline-flex items-baseline gap-1.5" title={onlineHint}>
           {onlineCount != null ? (
@@ -164,7 +165,7 @@ export default function SiteFooterTrafficStats({ className = '' }) {
             <span className="text-[12px] text-[var(--site-faint)]">{labels.online}</span>
           </span>
         </span>
-      </StatGroup>
+      </StatRow>
 
       {usingFallback ? (
         <p className="mt-2 text-[11px] leading-relaxed text-[var(--site-faint)]">

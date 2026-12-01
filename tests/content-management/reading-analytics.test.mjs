@@ -83,7 +83,8 @@ test('public footer traffic uses umami share stats without owner auth', () => {
   assert.match(siteFooterTrafficSource, /useSitePresence/)
   assert.match(siteFooterTrafficSource, /7 日 UV/)
   assert.match(siteFooterTrafficSource, /\/traffic#qualified-reads/)
-  assert.match(siteTrafficStatsRouteSource, /fetchRecentProbeLatencyMs/)
+  assert.match(siteTrafficStatsRouteSource, /fetchProbeLatencySummary/)
+  assert.match(siteFooterTrafficSource, /site-traffic-stats\?v=2/)
 })
 
 test('admin analytics centralizes source roles and live integrations', () => {

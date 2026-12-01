@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 256,
+    "routes": 257,
     "redirects": 23,
-    "private": 61,
+    "private": 62,
     "registeredStatic": 126,
-    "indexable": 146,
+    "indexable": 145,
     "canonical": 169,
     "openGraph": 100,
-    "jsonLd": 75,
+    "jsonLd": 74,
     "errors": 9,
     "warnings": 135
   },
@@ -376,6 +376,22 @@
     {
       "path": "/admin/content",
       "file": "app/(admin)/admin/content/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/content-maintenance",
+      "file": "app/(admin)/admin/content-maintenance/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,
@@ -2563,16 +2579,14 @@
       "file": "app/(site)/products/new-message-phone/page.jsx",
       "kind": "static",
       "registered": false,
-      "indexable": true,
+      "indexable": false,
       "sitemap": false,
       "signals": {
         "canonical": true,
-        "canonicalValues": [
-          "/products/new-message-phone"
-        ],
-        "noindex": "inherited",
+        "canonicalValues": [],
+        "noindex": "conditional-or-explicit",
         "openGraph": true,
-        "jsonLd": true,
+        "jsonLd": false,
         "ogUrls": []
       }
     },

@@ -90,7 +90,6 @@ const HOME_EXPLORE_GROUPS = [
     label: '更多观察',
     labelEn: 'More notes',
     tone: 'knowledge',
-    collapsed: true,
     items: [
       { id: 'agents', href: '/topics/ai-agents', title: 'AI 智能体', titleEn: 'AI agents', desc: '智能体实践与 OpenClaw', descEn: 'Agent practice and OpenClaw', icon: IconRobot },
       { id: 'cloud', href: '/topics/frontend-cloud', title: '前端与云', titleEn: 'Frontend and cloud', desc: 'Next.js、Cloudflare 与站点工程', descEn: 'Next.js, Cloudflare and site engineering', icon: IconCloud },
@@ -103,7 +102,6 @@ const HOME_EXPLORE_GROUPS = [
     label: '作品与资源',
     labelEn: 'Works & resources',
     tone: 'works',
-    collapsed: true,
     items: [
       { id: 'codex-reset', href: '/codex-reset', title: 'Codex 重置', titleEn: 'Codex reset', desc: '额度重置与发卡日历', descEn: 'Quota reset and credit calendar', icon: IconCalendarEvent },
       { id: 'skill-center', href: '/skill-center', title: '智能应用中心', titleEn: 'App center', desc: 'Skill、MCP、Prompt 与 WorkBuddy', descEn: 'Skills, MCP, prompts and WorkBuddy', icon: IconBraces },
@@ -119,7 +117,6 @@ const HOME_EXPLORE_GROUPS = [
     label: '关于与连接',
     labelEn: 'About & connect',
     tone: 'collaborate',
-    collapsed: true,
     items: [
       { id: 'about', href: '/about', title: '了解作者', titleEn: 'About the author', desc: '经历与长期方向', descEn: 'Background and long-term direction', icon: IconUserCircle },
       { id: 'community', href: '/circles', title: '交友进社群', titleEn: 'Join the community', desc: '认识同行、交流实践', descEn: 'Meet peers and share practice', icon: IconMessages },
@@ -131,7 +128,6 @@ const HOME_EXPLORE_GROUPS = [
     label: '其他站点',
     labelEn: 'More sites',
     tone: 'external',
-    collapsed: true,
     items: [
       { id: 'poetry', href: 'https://poemcn.2aran.com/', title: '阿燃诗词', titleEn: 'Aran Poetry', desc: '古典诗词作品', descEn: 'Classical Chinese poetry', icon: IconFeather, external: true },
       { id: 'codex-credit', href: 'https://gptplus.2aran.com', title: '低价 Codex 直充', titleEn: 'Codex credits', desc: '独立服务入口', descEn: 'Independent service', icon: IconCoin, external: true },

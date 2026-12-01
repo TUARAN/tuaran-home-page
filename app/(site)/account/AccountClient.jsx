@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { IconArrowRight } from '@tabler/icons-react'
 
 import {
@@ -74,7 +74,20 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
   const [disablingCredential, setDisablingCredential] = useState('')
   const [deactivateConfirm, setDeactivateConfirm] = useState('')
   const [deactivating, setDeactivating] = useState(false)
+  const [deactivateModalOpen, setDeactivateModalOpen] = useState(false)
+  const deactivateDialogTitleId = useId()
   const deactivateGraceDays = Math.round(ACCOUNT_DEACTIVATION_GRACE_MS / (24 * 60 * 60 * 1000))
+
+  function openDeactivateModal() {
+    setDeactivateConfirm('')
+    setDeactivateModalOpen(true)
+  }
+
+  function closeDeactivateModal() {
+    if (deactivating) return
+    setDeactivateModalOpen(false)
+    setDeactivateConfirm('')
+  }
 
   useEffect(() => {
     setDisplayNameDraft(user?.name || '')
@@ -479,32 +492,6 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
           ))}
         </section>
 
-        <section className={`${styles.card} ${styles.dangerCard}`}>
-          <h2 className={styles.dangerTitle}>注销账号</h2>
-          <p className={styles.dangerDesc}>
-            注销后立即退出，原登录方式在 {deactivateGraceDays} 天内不可用；期满后可使用同一邮箱或第三方身份重新注册为新账号。评论、燃币与解锁记录仍保留在站点审计数据中，不会公开显示你的昵称。
-          </p>
-          <form onSubmit={deactivateAccount} className="mt-3 space-y-3">
-            <label className="block">
-              <span className={styles.fieldLabel}>输入「{ACCOUNT_DEACTIVATION_CONFIRM_PHRASE}」确认</span>
-              <input
-                type="text"
-                value={deactivateConfirm}
-                onChange={(event) => setDeactivateConfirm(event.target.value)}
-                autoComplete="off"
-                className={styles.input}
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={deactivating || deactivateConfirm.trim() !== ACCOUNT_DEACTIVATION_CONFIRM_PHRASE}
-              className={styles.dangerBtn}
-            >
-              {deactivating ? '处理中…' : '确认注销并退出'}
-            </button>
-          </form>
-        </section>
-
         <section className={styles.card}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -523,6 +510,18 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
             查看完整记录 <IconArrowRight size={14} aria-hidden="true" />
           </button>
         </section>
+
+        <p className={styles.deactivateEntryWrap}>
+          <button
+            type="button"
+            onClick={openDeactivateModal}
+            className={styles.deactivateEntry}
+            aria-haspopup="dialog"
+            aria-expanded={deactivateModalOpen}
+          >
+            注销账号
+          </button>
+        </p>
       </div>
     ) : null}
 
@@ -684,6 +683,58 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
             )) : <p className="py-4 text-[13px] text-[var(--site-muted)]">暂无已授权的 MCP 客户端。</p>}
           </div>
         </section>
+      </div>
+    ) : null}
+
+    {deactivateModalOpen ? (
+      <div className="fixed inset-0 z-[120] flex items-end justify-center p-4 sm:items-center sm:p-6">
+        <button
+          type="button"
+          className="absolute inset-0 bg-black/40 dark:bg-black/55"
+          aria-label="关闭"
+          onClick={closeDeactivateModal}
+        />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={deactivateDialogTitleId}
+          className={`${styles.dangerCard} relative z-[1] w-full max-w-md rounded-2xl p-5 shadow-[0_24px_64px_color-mix(in_srgb,#000_22%,transparent)]`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <h2 id={deactivateDialogTitleId} className={styles.dangerTitle}>注销账号</h2>
+            <button
+              type="button"
+              onClick={closeDeactivateModal}
+              disabled={deactivating}
+              className="shrink-0 border-0 bg-transparent p-1 text-[13px] text-[var(--site-faint)] hover:text-[var(--site-muted)]"
+              aria-label="关闭"
+            >
+              关闭
+            </button>
+          </div>
+          <p className={styles.dangerDesc}>
+            注销后立即退出，原登录方式在 {deactivateGraceDays} 天内不可用；期满后可使用同一邮箱或第三方身份重新注册为新账号。评论、燃币与解锁记录仍保留在站点审计数据中，不会公开显示你的昵称。
+          </p>
+          <form onSubmit={deactivateAccount} className="mt-3 space-y-3">
+            <label className="block">
+              <span className={styles.fieldLabel}>输入「{ACCOUNT_DEACTIVATION_CONFIRM_PHRASE}」确认</span>
+              <input
+                type="text"
+                value={deactivateConfirm}
+                onChange={(event) => setDeactivateConfirm(event.target.value)}
+                autoComplete="off"
+                className={styles.input}
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={deactivating || deactivateConfirm.trim() !== ACCOUNT_DEACTIVATION_CONFIRM_PHRASE}
+              className={styles.dangerBtn}
+            >
+              {deactivating ? '处理中…' : '确认注销并退出'}
+            </button>
+          </form>
+        </div>
       </div>
     ) : null}
   </main>

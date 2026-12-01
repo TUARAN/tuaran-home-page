@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 
+import { getResearchMethod, listResearchMethodItems } from '../../../../lib/research/researchMethodCatalog'
 import { RESEARCH_STYLE_TEMPLATES, UNIVERSAL_BAN_PHRASES } from '../../../../lib/research/researchStyleTemplates'
 import { RESEARCH_STYLE_AUDIT } from '../../../../lib/research/styleAudit'
 import { AdminPage } from '../../components/ui'
@@ -11,11 +12,52 @@ import {
   BookPoints,
   BookProse,
   BookSection,
+  BookSegment,
   BookTable,
   PaperPage,
   chapterLabel,
+  createNumbering,
   folioFor,
 } from '../../components/ResearchBook'
+
+/** 章号跟随调研方法目录里的位置，不在这里写死。 */
+function bookChapter(id) {
+  const index = Math.max(0, listResearchMethodItems().findIndex((item) => item.id === id))
+  const title = getResearchMethod(id)?.title || id
+  return { index, title, chapter: chapterLabel(index, title), folio: folioFor(index) }
+}
+
+/** 外文翻译的两步工具约定：先去英文味，再去 AI 味，最后跑站内审计。 */
+const TRANSLATION_PIPELINE = [
+  ['外文原文', '定好受众'],
+  ['baoyu-translate', '精翻去英文味'],
+  ['Humanizer-zh', '润色去 AI 味'],
+  ['style-audit', '站内禁语审计'],
+]
+
+const TRANSLATION_TOOLS = [
+  [
+    '一',
+    '去英文味',
+    'JimLiu/baoyu-skills 的 baoyu-translate',
+    '/translate <文件或链接> --mode refined --to zh-CN',
+    '精翻模式走分析、初译、审校、润色四步，按中文语序拆长句，术语走词表。',
+  ],
+  [
+    '二',
+    '去 AI 味',
+    'op7418/Humanizer-zh',
+    '/humanizer-zh',
+    '对照 31 条 AI 写作特征逐条改：铺垫套话、公式化节奏、空洞拔高、装饰性格式、聊天残留。事实与确定程度保持不变。',
+  ],
+  [
+    '三',
+    '站内审计',
+    '本仓库',
+    'npm run research:style-audit',
+    '扫通用禁语与自我指涉，确认目标规则没有待修复项。',
+  ],
+]
 
 function ResearchStyleFrame({ embedded, children }) {
   if (embedded) return children
@@ -207,26 +249,30 @@ const WRITING_ORDER = [
 ]
 
 function WritingOrderFigure() {
+  return <FlowFigure id="book-order-arrow" steps={WRITING_ORDER} label="写作顺序" />
+}
+
+function FlowFigure({ id, steps, label }) {
   const boxW = 112
   const boxH = 44
   const gap = 30
   const y = 12
-  const totalW = WRITING_ORDER.length * boxW + (WRITING_ORDER.length - 1) * gap
+  const totalW = steps.length * boxW + (steps.length - 1) * gap
 
   return (
     <svg
       viewBox={`0 0 ${totalW} 72`}
       width="100%"
       role="img"
-      aria-label="写作顺序：选风格，列事实，写判断，审措辞"
+      aria-label={`${label}：${steps.map(([name]) => name).join('，')}`}
       style={{ display: 'block', height: 'auto' }}
     >
       <defs>
-        <marker id="book-order-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+        <marker id={id} markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
           <path d="M0,0 L7,3.5 L0,7 Z" fill="currentColor" />
         </marker>
       </defs>
-      {WRITING_ORDER.map(([name, sub], i) => {
+      {steps.map(([name, sub], i) => {
         const x = i * (boxW + gap)
         return (
           <g key={name}>
@@ -237,7 +283,7 @@ function WritingOrderFigure() {
             <text x={x + boxW / 2} y={y + 35} textAnchor="middle" fontSize="10" fill="currentColor" opacity="0.68">
               {sub}
             </text>
-            {i < WRITING_ORDER.length - 1 ? (
+            {i < steps.length - 1 ? (
               <line
                 x1={x + boxW + 5}
                 y1={y + boxH / 2}
@@ -245,7 +291,7 @@ function WritingOrderFigure() {
                 y2={y + boxH / 2}
                 stroke="currentColor"
                 strokeWidth="1"
-                markerEnd="url(#book-order-arrow)"
+                markerEnd={`url(#${id})`}
               />
             ) : null}
           </g>
@@ -255,59 +301,103 @@ function WritingOrderFigure() {
   )
 }
 
-function BookStyleDetail({ style }) {
+function BookStyleDetail({ style, num, tables }) {
   if (!style) return null
   const toRows = (items) => (items || []).map((it) => [it.phrase, it.why])
 
   return (
-    <>
-      <BookSection num="第三节" title={`${style.label} · 定位`}>
+    <BookSection num={num} title={style.label}>
+      <BookSegment num="（一）" title="定位">
         <BookPara>{style.summary}</BookPara>
         <BookPara>{style.whyItMatters}</BookPara>
         {style.sourceSkills?.length ? (
           <BookPara>关联技能：{style.sourceSkills.join('、')}。</BookPara>
         ) : null}
-      </BookSection>
+      </BookSegment>
 
-      <BookSection num="第四节" title="适用场景">
+      <BookSegment num="（二）" title="适用场景">
         <BookPara>{style.trigger}</BookPara>
-      </BookSection>
+      </BookSegment>
 
-      <BookSection num="第五节" title="调用指令">
+      <BookSegment num="（三）" title="调用指令">
         <BookPoints items={style.commandHints} />
-      </BookSection>
+      </BookSegment>
 
-      <BookSection num="第六节" title="核心原则">
+      <BookSegment num="（四）" title="核心原则">
         <BookPoints items={style.principles} />
-      </BookSection>
+      </BookSegment>
 
-      <BookSection num="第七节" title="结构骨架">
+      <BookSegment num="（五）" title="结构骨架">
         <BookPoints items={style.structure} ordered />
-      </BookSection>
+      </BookSegment>
 
-      <BookSection num="第八节" title="禁用表达">
+      <BookSegment num="（六）" title="禁用表达">
         <BookTable
-          label="表二"
+          label={tables.bad}
           title={`${style.label} · 禁用表达`}
           head={['表达', '为什么禁']}
           rows={toRows(style.badPhrases)}
-          note="通用禁语见表一；此处只列本风格补充的条目。"
+          note="通用禁语见第一章表一；此处只列本风格补充的条目。"
         />
-      </BookSection>
+      </BookSegment>
 
-      <BookSection num="第九节" title="建议表达">
+      <BookSegment num="（七）" title="建议表达">
         <BookTable
-          label="表三"
+          label={tables.good}
           title={`${style.label} · 建议表达`}
           head={['表达', '为什么用']}
           rows={toRows(style.goodPhrases)}
         />
-      </BookSection>
+      </BookSegment>
 
-      <BookSection num="第十节" title="落地清单">
+      <BookSegment num="（八）" title="落地清单">
         <BookPoints items={style.howToApply} ordered />
-      </BookSection>
-    </>
+      </BookSegment>
+    </BookSection>
+  )
+}
+
+function BookTranslationSection({ num, figure, table }) {
+  return (
+    <BookSection num={num} title="翻译与去 AI 味">
+      <BookPara>
+        外文稿件翻成中文，固定走两步工具：先用 baoyu-translate 精翻，去掉英文语序和直译腔；再用 Humanizer-zh
+        润色，去掉套话和公式化节奏。两步都过完，再跑一次站内措辞审计。顺序不能反：先润色再翻译，英文腔会被原样带回来。
+      </BookPara>
+      <BookFigure label={figure} title="外文转中文的两步工具链" note="每步只改一类问题：先改语序与用词，再改腔调，最后查站内禁语。">
+        <FlowFigure id="book-translate-arrow" steps={TRANSLATION_PIPELINE} label="翻译工具链" />
+      </BookFigure>
+
+      <BookSegment num="（一）" title="工具与命令">
+        <BookTable
+          label={table}
+          title="翻译与润色工具"
+          head={['步', '目标', '工具', '命令', '做什么']}
+          rows={TRANSLATION_TOOLS}
+          note="两个技能都装在 Claude Code 的技能目录里，命令以各仓库 README 为准。"
+        />
+      </BookSegment>
+
+      <BookSegment num="（二）" title="安装">
+        <BookPoints
+          items={[
+            <code key="baoyu">npx skills add jimliu/baoyu-skills</code>,
+            <code key="humanizer">npx skills add https://github.com/op7418/Humanizer-zh.git</code>,
+          ]}
+        />
+      </BookSegment>
+
+      <BookSegment num="（三）" title="注意事项">
+        <BookPoints
+          items={[
+            '受众按读者选：技术稿用 --audience technical，大众稿保持默认 general。',
+            'Humanizer-zh 只改腔调，不改事实、数字和确定程度；改完逐段对照原文核一次。',
+            '收录时按流畅转译风格写来源说明与版权边界，翻译过程不写进标题和正文。',
+            '每日自动翻译流程走 DeepSeek，不在此列；人工收录的长文才走这两步。',
+          ]}
+        />
+      </BookSegment>
+    </BookSection>
   )
 }
 
@@ -384,10 +474,10 @@ function RulesPanel({ defaultOpen = false }) {
 function BookRulesPanel() {
   return (
     <PaperPage
-      chapter={chapterLabel(0, '写作规范')}
-      title="写作规范"
+      chapter={bookChapter('rules').chapter}
+      title={bookChapter('rules').title}
       summary="所有调研共同遵守的措辞底线。机器负责扫出候选句，是否要改由人结合上下文判断。"
-      folio={folioFor(0)}
+      folio={bookChapter('rules').folio}
     >
       <BookProse>
         <BookRulesContent />
@@ -413,35 +503,28 @@ function StylesPanel({ book = false }) {
   )
 
   if (book) {
+    const meta = bookChapter('styles')
+    const num = createNumbering()
+    const orderSection = num.section()
+    const orderFigure = num.figure()
+    const listSection = num.section()
+    const listTable = num.table()
+    const detailSection = num.section()
+    const detailTables = { bad: num.table(), good: num.table() }
+    const translateSection = num.section()
+    const translateFigure = num.figure()
+    const translateTable = num.table()
+
     return (
       <PaperPage
-        chapter={chapterLabel(1, '调研风格')}
-        title="调研风格"
-        summary="先定写法，再写内容。同一组事实用不同风格写出来，取舍仍由人做。"
-        folio={folioFor(1)}
+        chapter={meta.chapter}
+        title={meta.title}
+        summary="先定写法，再写内容。同一组事实用不同风格写出来，取舍仍由人做；外文稿件另走翻译工具链。"
+        folio={meta.folio}
       >
-        <BookSection num="第一节" title="六种写法">
-          <BookPara>
-            写法决定材料的取舍和语气。选中一种，下文展开它的定位、原则与骨架。
-          </BookPara>
-          <BookTable
-            label="表一"
-            title="六种写法对照"
-            head={['序', '写法', '类别']}
-            rows={styles.map((style, i) => [
-              CN_NUM[i] || String(i + 1),
-              style.label,
-              STATUS_LABEL[style.status] || style.status,
-            ])}
-            onSelect={(i) => setSelectedId(styles[i].id)}
-            activeRow={activeRow}
-            note="选中一行，下文展开该写法的完整体例。"
-          />
-        </BookSection>
-
-        <BookSection num="第二节" title="写作顺序">
+        <BookSection num={orderSection} title="写作顺序">
           <BookFigure
-            label="图一"
+            label={orderFigure}
             title="从选风格到审计措辞"
             note="先定写法，再摊开事实、落下判断，最后跑一次措辞审计。"
           >
@@ -449,7 +532,29 @@ function StylesPanel({ book = false }) {
           </BookFigure>
         </BookSection>
 
-        <BookStyleDetail style={selected} />
+        <BookSection num={listSection} title="风格一览">
+          <BookPara>
+            写法决定材料的取舍和语气。现有 {styles.length} 种风格，选中一行，下一节展开它的定位、原则与骨架。
+          </BookPara>
+          <BookTable
+            label={listTable}
+            title={`${styles.length} 种写法对照`}
+            head={['序', '写法', '类别', '状态']}
+            rows={styles.map((style, i) => [
+              CN_NUM[i] || String(i + 1),
+              style.label,
+              style.category || '—',
+              STATUS_LABEL[style.status] || style.status,
+            ])}
+            onSelect={(i) => setSelectedId(styles[i].id)}
+            activeRow={activeRow}
+            note="选中一行，下一节展开该写法的完整体例。"
+          />
+        </BookSection>
+
+        <BookStyleDetail style={selected} num={detailSection} tables={detailTables} />
+
+        <BookTranslationSection num={translateSection} figure={translateFigure} table={translateTable} />
       </PaperPage>
     )
   }

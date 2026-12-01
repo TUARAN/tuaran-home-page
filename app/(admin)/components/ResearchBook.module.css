@@ -422,6 +422,23 @@
 .sectionBody > :last-child {
   margin-bottom: 0;
 }
+.segment {
+  margin: 0 0 18px;
+}
+.segment:last-child {
+  margin-bottom: 0;
+}
+.segmentHead {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0 0 8px;
+  color: var(--rb-ink);
+  font: 600 13.5px/1.6 Georgia, 'Noto Serif SC', serif;
+}
+.segmentNum {
+  color: var(--rb-gold);
+}
 .para {
   max-width: 56em;
   margin: 0 0 12px;

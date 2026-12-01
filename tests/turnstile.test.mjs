@@ -26,6 +26,12 @@ test('turnstile is off until both site key and secret are set', () => {
   else process.env.TURNSTILE_SECRET_KEY = previousSecret
 })
 
+test('turnstile widget waits for turnstile.ready before timing out', async () => {
+  const source = await readFile(new URL('../app/(site)/components/TurnstileChallenge.jsx', import.meta.url), 'utf8')
+  assert.match(source, /turnstile\.ready/)
+  assert.match(source, /RENDER_POLL_MS/)
+})
+
 test('check-in wires turnstile before awarding points', async () => {
   const [checkinPage, checkinClient, checkinApi] = await Promise.all([
     readFile(new URL('../app/(site)/checkin/page.jsx', import.meta.url), 'utf8'),

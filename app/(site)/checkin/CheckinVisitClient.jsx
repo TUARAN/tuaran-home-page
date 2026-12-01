@@ -12,8 +12,8 @@ function statusCopy(result) {
   switch (result?.phase) {
     case 'verifying':
       return {
-        title: '正在完成验证',
-        body: '通过 Cloudflare Turnstile 人机校验后，将自动领取今日燃币。',
+        title: '完成验证后即可签到',
+        body: '请在下方的 Cloudflare 人机验证中勾选或完成挑战；验证通过会自动领取今日燃币。',
       }
     case 'awarded':
       return {
@@ -39,7 +39,7 @@ function statusCopy(result) {
     case 'turnstile_failed':
       return {
         title: '人机验证未通过',
-        body: '请刷新本页重试；若持续失败，可稍后再来或联系站长。',
+        body: '签到前须先通过 Cloudflare 验证。若脚本被拦截，请关闭广告插件、放行 challenges.cloudflare.com，再点「重新验证并签到」。',
       }
     case 'error':
       return {
@@ -67,7 +67,14 @@ async function safeJson(res) {
 export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin', initialStatus }) {
   const [result, setResult] = useState({ phase: siteKey ? 'verifying' : 'loading' })
   const [week, setWeek] = useState(initialStatus?.week || [])
+  const [turnstileMountKey, setTurnstileMountKey] = useState(0)
   const startedRef = useRef(false)
+
+  const retryTurnstileCheckin = useCallback(() => {
+    startedRef.current = false
+    setTurnstileMountKey((key) => key + 1)
+    setResult({ phase: 'verifying' })
+  }, [])
 
   const submitCheckin = useCallback(async (turnstileToken) => {
     if (startedRef.current) return
@@ -82,6 +89,7 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
       })
       const data = await safeJson(res)
       if (res.status === 403 && data?.error === 'EMAIL_ACTIVATION_REQUIRED') {
+        startedRef.current = false
         setResult({
           phase: 'email_pending',
           pendingCheckinLimit: data.pendingCheckinLimit,
@@ -89,14 +97,17 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
         return
       }
       if (res.status === 403 && String(data?.error || '').startsWith('TURNSTILE')) {
+        startedRef.current = false
         setResult({ phase: data.error === 'TURNSTILE_REQUIRED' ? 'turnstile_required' : 'turnstile_failed' })
         return
       }
       if (res.status === 429) {
+        startedRef.current = false
         setResult({ phase: 'rate_limited' })
         return
       }
       if (!res.ok || !data?.ok) {
+        startedRef.current = false
         setResult({ phase: 'error' })
         return
       }
@@ -109,6 +120,7 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
       })
       if (data.week?.length) setWeek(data.week)
     } catch {
+      startedRef.current = false
       setResult({ phase: 'error' })
     }
   }, [])
@@ -135,14 +147,28 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
           <RanbiBalance />
         </div>
         {week.length ? <CheckinWeekStrip week={week} /> : null}
-        {siteKey && ['verifying', 'loading', 'turnstile_failed', 'turnstile_required'].includes(result.phase) ? (
-          <div className="mt-6">
+        {siteKey && ['verifying', 'loading', 'turnstile_failed', 'turnstile_required', 'error'].includes(result.phase) ? (
+          <div className="mt-6 space-y-3">
             <TurnstileChallenge
+              key={turnstileMountKey}
               siteKey={siteKey}
               action={turnstileAction}
               onToken={(token) => submitCheckin(token)}
-              onError={() => setResult({ phase: 'turnstile_failed' })}
+              onError={() => {
+                startedRef.current = false
+                setResult({ phase: 'turnstile_failed' })
+              }}
+              onRetry={retryTurnstileCheckin}
             />
+            {['turnstile_failed', 'turnstile_required', 'error'].includes(result.phase) ? (
+              <button
+                type="button"
+                onClick={retryTurnstileCheckin}
+                className="rounded-full border border-[#7a5b1e] bg-[#fbf3df] px-4 py-2 text-[13px] font-semibold text-[#7a5b1e] transition hover:bg-[#f3e6c8] dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/60"
+              >
+                重新验证并签到
+              </button>
+            ) : null}
           </div>
         ) : null}
       </header>

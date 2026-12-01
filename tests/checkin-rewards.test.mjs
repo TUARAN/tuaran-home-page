@@ -68,6 +68,7 @@ test('visit check-in uses shared flow and publishing habit stays archived', asyn
     readFile(new URL('../lib/ledger/points.js', import.meta.url), 'utf8'),
   ])
   assert.match(checkinClient, /\/api\/points\/checkin/)
+  assert.match(checkinClient, /重新验证并签到/)
   assert.match(checkinApi, /runVisitCheckin/)
   assert.match(checkinApi, /verifyTurnstileToken/)
   assert.match(visitFlow, /hasCheckedInToday/)

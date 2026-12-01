@@ -11,6 +11,13 @@ export const metadata = {
     '2aran.com 的站点荣誉墙：记录 Google 搜索影响力等平台里程碑、徽章与外部认可，附原始截图与时间。',
   keywords: ['涂阿燃', 'tuaran', '2aran.com', '站点荣誉', 'Google 搜索影响力', '里程碑'],
   alternates: { canonical: '/honors' },
+  openGraph: {
+    title: '站点荣誉墙',
+    description:
+      '2aran.com 的站点荣誉墙：记录 Google 搜索影响力等平台里程碑、徽章与外部认可，附原始截图与时间。',
+    url: '/honors',
+    type: 'website',
+  },
   robots: {
     index: true,
     follow: true,

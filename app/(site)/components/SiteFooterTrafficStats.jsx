@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { Children, Fragment, useEffect, useState } from 'react'
 
 import { pick } from '../../../lib/site/i18n'
 import { useLocale } from './LocaleProvider'
@@ -33,17 +33,48 @@ function formatResponseMs(ms) {
 function StatPair({ value, label, hint }) {
   return (
     <span className="inline-flex items-baseline gap-1.5" title={hint || undefined}>
-      <span className="tabular-nums text-[13px] font-medium text-[var(--site-ink)]">{value}</span>
       <span className="text-[12px] text-[var(--site-faint)]">{label}</span>
+      <span className="tabular-nums text-[13px] font-medium text-[var(--site-ink)]">{value}</span>
+    </span>
+  )
+}
+
+const sectionRuleClass =
+  'border-b border-[color-mix(in_srgb,var(--site-line)_48%,transparent)] pb-2'
+
+function StatVRule() {
+  return (
+    <span
+      className="mx-2.5 inline-block h-[0.85em] w-px shrink-0 translate-y-[0.06em] bg-[color-mix(in_srgb,var(--site-line)_62%,transparent)]"
+      aria-hidden="true"
+    />
+  )
+}
+
+function StatMetrics({ children }) {
+  const items = Children.toArray(children).filter(Boolean)
+  return (
+    <span className="inline-flex flex-wrap items-baseline gap-y-1">
+      {items.map((item, index) => (
+        <Fragment key={index}>
+          {index > 0 ? <StatVRule /> : null}
+          {item}
+        </Fragment>
+      ))}
     </span>
   )
 }
 
 function StatRow({ title, children }) {
   return (
-    <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 first:mt-1">
-      <span className="shrink-0 text-[11px] font-medium text-[var(--site-faint)]">{title}</span>
-      <span className="inline-flex flex-wrap items-baseline gap-x-3 gap-y-1">{children}</span>
+    <div className="mt-2.5 flex flex-wrap items-baseline gap-y-1">
+      {title ? (
+        <>
+          <span className="shrink-0 text-[11px] font-medium text-[var(--site-muted)]">{title}</span>
+          <StatVRule />
+        </>
+      ) : null}
+      <StatMetrics>{children}</StatMetrics>
     </div>
   )
 }
@@ -120,7 +151,6 @@ export default function SiteFooterTrafficStats({ className = '' }) {
     avgLatency: pick(locale, '平均延时', 'Avg'),
     totalVisitors: pick(locale, '累计访问人数', 'Total visitors'),
     online: pick(locale, '当前在线人数', 'Online now'),
-    qualifiedReads: pick(locale, '有效阅读量', 'Qualified reads'),
     siteLatency: pick(locale, '网站延时', 'Site latency'),
     visitors: pick(locale, '访问人数', 'Visitors'),
   }
@@ -135,15 +165,17 @@ export default function SiteFooterTrafficStats({ className = '' }) {
       aria-label={pick(locale, '本站访问数据', 'Site visit stats')}
       aria-busy={!stats}
     >
-      <Link
-        href={detailPath}
-        className="text-[13px] font-semibold text-[var(--site-ink)] underline decoration-[var(--site-line)] underline-offset-[3px] transition-colors hover:decoration-[var(--site-muted)]"
-        title={pick(locale, '查看完整访问统计', 'Open traffic dashboard')}
-      >
-        {pick(locale, '访问统计', 'Traffic')}
-      </Link>
+      <div className={sectionRuleClass}>
+        <Link
+          href={detailPath}
+          className="text-[13px] font-semibold text-[var(--site-ink)] underline decoration-[color-mix(in_srgb,var(--site-line)_75%,transparent)] underline-offset-[3px] transition-colors hover:decoration-[var(--site-muted)]"
+          title={pick(locale, '查看完整访问统计', 'Open traffic dashboard')}
+        >
+          {pick(locale, '访问统计', 'Traffic')}
+        </Link>
+      </div>
 
-      <StatRow title={labels.qualifiedReads}>
+      <StatRow>
         <StatPair value={totalPvValue} label={labels.totalPv} hint={hints.totalPv} />
         <StatPair value={weekPvValue} label={labels.weekPv} hint={hints.weekPv} />
         <StatPair value={weekUvValue} label={labels.weekUv} hint={hints.weekUv} />
@@ -157,13 +189,11 @@ export default function SiteFooterTrafficStats({ className = '' }) {
       <StatRow title={labels.visitors}>
         <StatPair value={totalVisitorsValue} label={labels.totalVisitors} hint={hints.totalVisitors} />
         <span className="inline-flex items-baseline gap-1.5" title={onlineHint}>
+          <span className="text-[12px] text-[var(--site-faint)]">{labels.online}</span>
           {onlineCount != null ? (
             <span className="mb-[2px] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
           ) : null}
-          <span className="inline-flex items-baseline gap-1.5">
-            <span className="tabular-nums text-[13px] font-medium text-[var(--site-ink)]">{onlineValue}</span>
-            <span className="text-[12px] text-[var(--site-faint)]">{labels.online}</span>
-          </span>
+          <span className="tabular-nums text-[13px] font-medium text-[var(--site-ink)]">{onlineValue}</span>
         </span>
       </StatRow>
 

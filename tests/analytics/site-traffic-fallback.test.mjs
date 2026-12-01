@@ -56,7 +56,7 @@ test('footer and traffic page document the fallback link and qualified-read anch
   assert.match(route, /statsVersion: 2/)
   assert.match(footer, /stats\?\.fallback/)
   assert.match(footer, /\/traffic#qualified-reads/)
-  assert.match(footer, /有效阅读量/)
+  assert.doesNotMatch(footer, /title=\{labels\.qualifiedReads\}/)
   assert.match(trafficPage, /id="qualified-reads"/)
   assert.match(trafficPage, /TrafficSourceNotice/)
 })

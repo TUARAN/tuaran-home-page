@@ -48,6 +48,8 @@ test('公开首页展示账号池全部智能体，登录后台只留账号与�
   assert.match(frame, /noopener noreferrer/)
   assert.match(xLayout, /SharedSessionProvider/)
   assert.match(frame, /useSharedSession/)
+  assert.match(frame, /className=\{s\.hdrMain\}[^>]*href="https:\/\/2aran\.com\/"/)
+  assert.match(frame, /阿燃主站/)
   assert.match(frame, /2aran\.com\/account/)
   assert.match(frame, /api\/auth\/logout/)
   assert.doesNotMatch(frame, /name="q"/)

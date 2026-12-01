@@ -540,7 +540,7 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview }) {
       <div className="home-footer flex justify-center pb-20 text-xs md:hidden">
         <OnlinePresenceStatus />
       </div>
-      <SiteFooter className="home-footer hidden md:block" showOnline />
+      <SiteFooter className="home-footer hidden md:block" />
     </main>
   )
 }

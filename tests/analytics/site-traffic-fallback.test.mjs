@@ -44,16 +44,18 @@ test('site-traffic-stats falls back to D1 when Umami is unavailable', async () =
     assert.equal(payload.totalPv, 99)
     assert.equal(payload.weekPv, 5)
     assert.equal(payload.weekUv, 12)
+    assert.equal(payload.totalVisitors, 12)
   } finally {
     globalThis.fetch = originalFetch
   }
 })
 
 test('footer and traffic page document the fallback link and qualified-read anchor', () => {
-  assert.match(route, /fetchPublicSiteTrafficSummary\(getIntegrationEnv\(\), Date\.now\(\), db\)/)
+  assert.match(route, /fetchPublicSiteTrafficSummary\(getIntegrationEnv\(\), now, db\)/)
+  assert.match(route, /fetchRecentProbeLatencyMs/)
   assert.match(footer, /stats\?\.fallback/)
   assert.match(footer, /\/traffic#qualified-reads/)
-  assert.match(footer, /有效阅读/)
+  assert.match(footer, /有效阅读量/)
   assert.match(trafficPage, /id="qualified-reads"/)
   assert.match(trafficPage, /TrafficSourceNotice/)
 })

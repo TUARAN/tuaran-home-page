@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 
 import { pick } from '../../../lib/site/i18n'
 import { useLocale } from './LocaleProvider'
+import { useSitePresence } from './SitePresenceProvider'
 
 function formatCount(value, locale) {
   const n = Number(value)
@@ -29,47 +30,44 @@ function formatResponseMs(ms) {
   return `${Math.round(ms)}ms`
 }
 
-function StatPair({ value, label, hint, prominent = false }) {
+function StatPair({ value, label, hint }) {
   return (
     <span className="inline-flex items-baseline gap-1.5" title={hint || undefined}>
-      <span
-        className={[
-          'tabular-nums text-[var(--site-ink)]',
-          prominent ? 'text-[17px] font-semibold leading-none tracking-tight sm:text-[18px]' : 'text-[13px] font-medium',
-        ].join(' ')}
-      >
-        {value}
-      </span>
-      <span className={prominent ? 'text-[12px] text-[var(--site-muted)]' : 'text-[12px] text-[var(--site-faint)]'}>
-        {label}
-      </span>
+      <span className="tabular-nums text-[13px] font-medium text-[var(--site-ink)]">{value}</span>
+      <span className="text-[12px] text-[var(--site-faint)]">{label}</span>
     </span>
   )
 }
 
-function labelsForSource(source, locale) {
+function StatGroup({ title, children }) {
+  return (
+    <div className="mt-2.5 first:mt-1.5">
+      <p className="text-[11px] font-medium tracking-wide text-[var(--site-faint)]">{title}</p>
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">{children}</div>
+    </div>
+  )
+}
+
+function metricHints(source, locale) {
   if (source === 'internal') {
     return {
-      total: pick(locale, '有效阅读', 'Qualified reads'),
-      weekPv: pick(locale, '7 日有效阅读', '7d qualified reads'),
-      weekUv: pick(locale, '7 日读者', '7d readers'),
-      totalHint: pick(locale, '站内 D1 · 白名单内容页可见 ≥8 秒后累计', 'Site D1 · content pages visible ≥8s'),
-      weekPvHint: pick(locale, '近 7 天有效阅读次数', 'Qualified reads in the last 7 days'),
-      weekUvHint: pick(locale, '近 7 天去重读者（账号或访客指纹）', 'Distinct readers in the last 7 days'),
+      totalPv: pick(locale, '站内 D1 · 白名单内容页可见 ≥8 秒后累计', 'Site D1 · content pages visible ≥8s'),
+      weekPv: pick(locale, '近 7 天有效阅读次数', 'Qualified reads in the last 7 days'),
+      weekUv: pick(locale, '近 7 天去重读者（账号或访客指纹）', 'Distinct readers in the last 7 days'),
+      totalVisitors: pick(locale, '历史去重读者（账号或访客指纹）', 'Distinct readers all time'),
     }
   }
   return {
-    total: pick(locale, '总浏览', 'Total views'),
-    weekPv: pick(locale, '7 日 PV', '7d PV'),
-    weekUv: pick(locale, '7 日 UV', '7d UV'),
-    totalHint: pick(locale, 'Umami · 历史累计 PV', 'Umami · all-time pageviews'),
-    weekPvHint: pick(locale, '近 7 天页面浏览', 'Pageviews in the last 7 days'),
-    weekUvHint: pick(locale, '近 7 天访客', 'Visitors in the last 7 days'),
+    totalPv: pick(locale, 'Umami · 历史累计 PV', 'Umami · all-time pageviews'),
+    weekPv: pick(locale, '近 7 天页面浏览', 'Pageviews in the last 7 days'),
+    weekUv: pick(locale, '近 7 天访客', 'Visitors in the last 7 days'),
+    totalVisitors: pick(locale, 'Umami · 历史累计访客', 'Umami · all-time visitors'),
   }
 }
 
 export default function SiteFooterTrafficStats({ className = '' }) {
   const { locale } = useLocale()
+  const onlineCount = useSitePresence()
   const [stats, setStats] = useState(null)
   const [responseMs, setResponseMs] = useState(null)
 
@@ -91,45 +89,83 @@ export default function SiteFooterTrafficStats({ className = '' }) {
   }, [])
 
   const source = stats?.source === 'internal' ? 'internal' : 'umami'
-  const labels = labelsForSource(source, locale)
+  const hints = metricHints(source, locale)
   const detailPath = stats?.detailPath || '/traffic'
-  const totalValue = formatCount(stats?.totalPv, locale)
+  const totalPvValue = formatCount(stats?.totalPv, locale)
   const weekPvValue = formatCount(stats?.weekPv, locale)
   const weekUvValue = formatCount(stats?.weekUv, locale)
+  const totalVisitorsValue = formatCount(stats?.totalVisitors, locale)
+  const onlineValue = onlineCount == null ? '—' : formatCount(onlineCount, locale)
   const usingFallback = Boolean(stats?.fallback)
-  const responseValue = formatResponseMs(responseMs)
-  const responseHint = pick(
+  const currentLatencyValue = formatResponseMs(responseMs)
+  const avgLatencyValue = formatResponseMs(stats?.avgLatencyMs)
+  const currentLatencyHint = pick(
     locale,
     '本页 HTML 首字节时间（TTFB），来自当前浏览器 Navigation Timing',
     'Time to first byte for this page (Navigation Timing in your browser)',
   )
-  const responseLabel = pick(locale, '响应', 'Response')
+  const avgLatencyHint = pick(
+    locale,
+    '近 24 小时站点可用性探测成功样本的平均响应耗时',
+    'Mean response time from successful availability probes in the last 24 hours',
+  )
+  const onlineHint = pick(locale, '过去 25 分钟内活跃的浏览器数量', 'Browsers active in the past 25 minutes')
+
+  const labels = {
+    totalPv: pick(locale, '总浏览量', 'Total views'),
+    weekPv: pick(locale, '7 日 PV', '7d PV'),
+    weekUv: pick(locale, '7 日 UV', '7d UV'),
+    currentLatency: pick(locale, '现在延时', 'Now'),
+    avgLatency: pick(locale, '平均延时', 'Avg'),
+    totalVisitors: pick(locale, '累计访问人数', 'Total visitors'),
+    online: pick(locale, '当前在线人数', 'Online now'),
+    qualifiedReads: pick(locale, '有效阅读量', 'Qualified reads'),
+    siteLatency: pick(locale, '网站延时', 'Site latency'),
+    visitors: pick(locale, '访问人数', 'Visitors'),
+  }
 
   return (
     <div
       className={[
-        'site-footer-traffic-stats mt-5 max-w-xs text-[13px] leading-snug',
+        'site-footer-traffic-stats mt-5 max-w-sm text-[13px] leading-snug',
         !stats ? 'opacity-80' : '',
         className,
       ].join(' ')}
       aria-label={pick(locale, '本站访问数据', 'Site visit stats')}
       aria-busy={!stats}
     >
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <Link
-          href={detailPath}
-          className="shrink-0 text-[13px] font-semibold text-[var(--site-ink)] underline decoration-[var(--site-line)] underline-offset-[3px] transition-colors hover:decoration-[var(--site-muted)]"
-          title={pick(locale, '查看完整访问统计', 'Open traffic dashboard')}
-        >
-          {pick(locale, '访问统计', 'Traffic')}
-        </Link>
-        <StatPair value={totalValue} label={labels.total} hint={labels.totalHint} prominent />
-        <StatPair value={responseValue} label={responseLabel} hint={responseHint} />
-      </div>
-      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[var(--site-muted)]">
-        <StatPair value={weekPvValue} label={labels.weekPv} hint={labels.weekPvHint} />
-        <StatPair value={weekUvValue} label={labels.weekUv} hint={labels.weekUvHint} />
-      </div>
+      <Link
+        href={detailPath}
+        className="text-[13px] font-semibold text-[var(--site-ink)] underline decoration-[var(--site-line)] underline-offset-[3px] transition-colors hover:decoration-[var(--site-muted)]"
+        title={pick(locale, '查看完整访问统计', 'Open traffic dashboard')}
+      >
+        {pick(locale, '访问统计', 'Traffic')}
+      </Link>
+
+      <StatGroup title={labels.qualifiedReads}>
+        <StatPair value={totalPvValue} label={labels.totalPv} hint={hints.totalPv} />
+        <StatPair value={weekPvValue} label={labels.weekPv} hint={hints.weekPv} />
+        <StatPair value={weekUvValue} label={labels.weekUv} hint={hints.weekUv} />
+      </StatGroup>
+
+      <StatGroup title={labels.siteLatency}>
+        <StatPair value={currentLatencyValue} label={labels.currentLatency} hint={currentLatencyHint} />
+        <StatPair value={avgLatencyValue} label={labels.avgLatency} hint={avgLatencyHint} />
+      </StatGroup>
+
+      <StatGroup title={labels.visitors}>
+        <StatPair value={totalVisitorsValue} label={labels.totalVisitors} hint={hints.totalVisitors} />
+        <span className="inline-flex items-baseline gap-1.5" title={onlineHint}>
+          {onlineCount != null ? (
+            <span className="mb-[2px] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
+          ) : null}
+          <span className="inline-flex items-baseline gap-1.5">
+            <span className="tabular-nums text-[13px] font-medium text-[var(--site-ink)]">{onlineValue}</span>
+            <span className="text-[12px] text-[var(--site-faint)]">{labels.online}</span>
+          </span>
+        </span>
+      </StatGroup>
+
       {usingFallback ? (
         <p className="mt-2 text-[11px] leading-relaxed text-[var(--site-faint)]">
           <Link

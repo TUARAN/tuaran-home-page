@@ -1,22 +1,10 @@
-import {
-  cookieNames,
-  cookiesConfig,
-  getSecrets,
-  serializeLastLoginMethodCookie,
-  serializeCookie,
-  signSession,
-} from '../../../../lib/auth/edgeSession'
+import { issueSiteSessionForSupabaseLogin } from '../../../../lib/auth/supabaseEmailSession'
 import {
   cleanupRateLimits,
   enforceRateLimits,
   getClientIp,
   rateLimitResponse,
 } from '../../../../lib/auth/abuseControls'
-import { ensureIdentityForUser, resolveIdentityForLogin } from '../../../../lib/auth/accountIdentities'
-import { funDisplayNameForAccount } from '../../../../lib/auth/userDisplayName'
-import { recordUserLogin } from '../../../../lib/auth/userDirectory'
-import { clearGuestCookie, mergeGuestFromRequest } from '../../../../lib/auth/guestSession'
-import { awardRegisterOnLogin } from '../../../../lib/ledger/points'
 import { getIntegrationEnv } from '../../../../lib/site/integrationKeys'
 import { getD1 } from '../../../../lib/db/d1'
 import { isSupabaseEmailAuthEnabled, updateSupabaseUserPassword } from '../../../../lib/supabase/emailAuth'
@@ -29,10 +17,6 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 export async function POST(req) {
   try {
-    const { sessionSecret } = getSecrets()
-    if (!sessionSecret) {
-      return Response.json({ error: 'MISSING_AUTH_CONFIG', missing: ['NEXTAUTH_SECRET'] }, { status: 500 })
-    }
     const env = getIntegrationEnv()
     if (!isSupabaseEmailAuthEnabled(env)) {
       return Response.json({ error: 'SUPABASE_AUTH_UNAVAILABLE' }, { status: 503 })
@@ -58,44 +42,12 @@ export async function POST(req) {
       return Response.json({ error: result.error }, { status: result.status || 400 })
     }
 
-    const { providerAccountId, profile } = result
-    const fallbackUser = { id: `supabase:${providerAccountId}`, ...profile }
-    let resolved = await resolveIdentityForLogin({ provider: 'supabase', providerAccountId, profile, fallbackUser })
-    if (!resolved.ok) return Response.json({ error: resolved.error }, { status: resolved.status || 500 })
-    let user = resolved.user
-    if (resolved.isNewAccount) {
-      profile.name = funDisplayNameForAccount(user.id)
-      user = { ...user, name: profile.name }
-      const ensured = await ensureIdentityForUser({ provider: 'supabase', providerAccountId, userId: user.id, profile })
-      if (!ensured.ok && ensured.error === 'IDENTITY_ALREADY_BOUND') {
-        resolved = await resolveIdentityForLogin({ provider: 'supabase', providerAccountId, profile, fallbackUser })
-        if (!resolved.ok || resolved.isNewAccount) {
-          return Response.json({ error: 'IDENTITY_RESOLUTION_FAILED' }, { status: 409 })
-        }
-        user = resolved.user
-      } else if (!ensured.ok) {
-        return Response.json({ error: ensured.error }, { status: ensured.status || 500 })
-      }
+    const session = await issueSiteSessionForSupabaseLogin(req, db, result)
+    if (!session.ok) {
+      return Response.json({ error: session.error }, { status: session.status || 500 })
     }
-    await recordUserLogin(user)
-    await awardRegisterOnLogin(user)
-    const mergedGid = await mergeGuestFromRequest(req, user)
     await cleanupRateLimits(db).catch(() => {})
-
-    const nowSeconds = Math.floor(Date.now() / 1000)
-    const token = await signSession(
-      { user, iat: nowSeconds, exp: nowSeconds + 7 * 24 * 60 * 60 },
-      sessionSecret
-    )
-    const { secure } = cookiesConfig()
-    const headers = new Headers()
-    headers.append(
-      'Set-Cookie',
-      serializeCookie(cookieNames.session, token, { maxAge: 7 * 24 * 60 * 60, secure })
-    )
-    headers.append('Set-Cookie', serializeLastLoginMethodCookie('email', { secure }))
-    if (mergedGid) headers.append('Set-Cookie', clearGuestCookie())
-    return Response.json({ ok: true, user }, { headers })
+    return Response.json({ ok: true, user: session.user }, { headers: session.headers })
   } catch (error) {
     console.error('password reset failed', error)
     return Response.json({ error: 'PASSWORD_RESET_FAILED' }, { status: 500 })

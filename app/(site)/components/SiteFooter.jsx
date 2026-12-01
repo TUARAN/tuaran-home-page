@@ -113,7 +113,7 @@ export default function SiteFooter({ className = '', showOnline = false }) {
             <span className="font-serif text-lg font-semibold tracking-wide text-[var(--site-ink)]">TUARAN</span>
           </Link>
           <p className="mt-4 max-w-xs text-sm leading-6 text-[var(--site-muted)]">
-            {pick(locale, '前端与 AI 工程、技术情报、知识库与调研。', 'Frontend & AI engineering, tech intel, knowledge base and research.')}
+            {pick(locale, '前端与 AI 工程、技术情报、知识库与社会调研。', 'Frontend & AI engineering, tech intel, knowledge base and research.')}
           </p>
           <SiteFooterTrafficStats />
           <p className="mt-4 text-xs text-[var(--site-faint)]">

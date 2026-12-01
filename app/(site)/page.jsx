@@ -464,7 +464,7 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview }) {
         }}
       />
       <h1 className="sr-only">
-        <T zh="涂阿燃的网络日志：前端与 AI 工程、技术情报、知识库与调研" en="TUARAN's web log: frontend and AI engineering, tech intelligence, knowledge base and research" />
+        <T zh="涂阿燃的网络日志：前端与 AI 工程、技术情报、知识库与社会调研" en="TUARAN's web log: frontend and AI engineering, tech intelligence, knowledge base and research" />
       </h1>
       <div className="home-backdrop" aria-hidden="true" />
       <HomeAllianceBanner />

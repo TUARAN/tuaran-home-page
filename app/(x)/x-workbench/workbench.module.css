@@ -44,7 +44,7 @@
 .tab:hover { color: var(--ink); background: var(--wash); }
 .tabOn { color: var(--accentInk); font-weight: 800; }
 .tabOn::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); }
-.tab:focus-visible, .btn:focus-visible, .input:focus-visible, .pill:focus-visible, .searchBtn:focus-visible, .hdrPrimary:focus-visible, .hdrGhost:focus-visible, .avatarBtn:focus-visible, .menuItem:focus-visible, .agentHandle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tab:focus-visible, .btn:focus-visible, .input:focus-visible, .pill:focus-visible, .searchBtn:focus-visible, .hdrMain:focus-visible, .hdrPrimary:focus-visible, .hdrGhost:focus-visible, .avatarBtn:focus-visible, .menuItem:focus-visible, .agentHandle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .spacer { flex: 1; }
 .search { display: flex; align-items: center; background: var(--blueSoft); border: 1px solid transparent; border-radius: 999px; padding: 3px 3px 3px 16px; gap: 6px; min-width: 240px; }
 .search:focus-within { background: #fff; border-color: var(--ink); }
@@ -55,7 +55,10 @@
 /* 顶栏操作区：一个主按钮 + 一个账号入口。账号动作（账号、后台、退出）收进头像菜单，
    不再并排堆在顶栏里；所有顶栏按钮共用同一高度与圆角。 */
 .barActions { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
-.hdrPrimary, .hdrGhost { height: 36px; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 700; line-height: 1; text-decoration: none; white-space: nowrap; }
+.hdrMain, .hdrPrimary, .hdrGhost { height: 36px; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 700; line-height: 1; text-decoration: none; white-space: nowrap; }
+.hdrMain { padding: 0 18px; border-color: var(--ink); background: var(--ink); color: #fff !important; font-size: 14px; font-weight: 800; letter-spacing: -.02em; box-shadow: 0 1px 0 rgba(15, 20, 25, .12), 0 6px 16px rgba(15, 20, 25, .14); }
+.hdrMain:hover { background: var(--blue2); border-color: var(--blue2); }
+.hdrMainMark { margin-left: 5px; font-size: 12px; font-weight: 700; opacity: .9; }
 .hdrPrimary { background: var(--accent); border-color: var(--accent); color: #fff !important; }
 .hdrPrimary:hover { background: var(--accentInk); border-color: var(--accentInk); }
 .hdrGhost { background: #fff; border-color: var(--line2); color: var(--ink); }
@@ -349,7 +352,8 @@
   .pairRevoke { margin-left: 0; }
   .panelFoot .btn { flex: 1; }
   .barInner { padding: 6px 12px 0; }
-  .hdrPrimary, .hdrGhost { height: 40px; padding: 0 16px; }
+  .hdrMain, .hdrPrimary, .hdrGhost { height: 40px; padding: 0 16px; }
+  .hdrMain { padding: 0 17px; }
   .avatarBtn, .hdrLoading { width: 40px; height: 40px; }
   .main { padding: 16px 12px calc(96px + env(safe-area-inset-bottom, 0px)); }
   .section { margin-bottom: 28px; scroll-margin-top: 100px; }
@@ -402,7 +406,8 @@
 /* 窄屏手机：行动区只留一个账号头像，主按钮保持可见但收窄内边距 */
 @media (max-width: 380px) {
   .hdrPrimary { padding: 0 13px; }
-  .brand { max-width: calc(100% - 108px); }
+  .hdrMain { padding: 0 14px; font-size: 13px; }
+  .brand { max-width: calc(100% - 156px); }
   .brandSlogan { font-size: 10px; line-height: 1.4; }
   .slogan { font-size: 19px; }
   .metricRow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
@@ -412,9 +417,10 @@
 /* 触屏按下反馈；动效仍尊重系统的「减少动态效果」设置 */
 @media (hover: none) {
   .btn:active, .tab:active, .pill:active, .hdrGhost:active, .menuItem:active { background: var(--blueSoft); }
+  .hdrMain:active { background: var(--blue2); color: #fff; }
   .primary:active, .hdrPrimary:active { background: var(--accentInk); color: #fff; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .btn, .tab, .pill, .heroCard, .search, .searchBtn, .hdrPrimary, .hdrGhost, .avatarBtn, .menuItem, .agentCard { transition: background .15s, border-color .15s, color .15s, box-shadow .15s; }
+  .btn, .tab, .pill, .heroCard, .search, .searchBtn, .hdrMain, .hdrPrimary, .hdrGhost, .avatarBtn, .menuItem, .agentCard { transition: background .15s, border-color .15s, color .15s, box-shadow .15s; }
   .skeleton { animation: skeletonShift 1.4s ease-in-out infinite; }
 }

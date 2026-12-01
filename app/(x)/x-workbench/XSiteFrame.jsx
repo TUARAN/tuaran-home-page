@@ -72,6 +72,9 @@ export default function XSiteFrame({ active, children }) {
             ))}
           </nav>
           <div className={s.barActions}>
+            <a className={s.hdrMain} href="https://2aran.com/" rel="noopener noreferrer">
+              阿燃主站<span className={s.hdrMainMark} aria-hidden="true">↗</span>
+            </a>
             <Link className={s.hdrPrimary} href="/extension">获取插件</Link>
             {loading ? <span className={s.hdrLoading} aria-hidden="true" /> : null}
             {!loading && signedIn ? (

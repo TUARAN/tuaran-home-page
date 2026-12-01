@@ -3,8 +3,10 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { formatCheckinStatusNote } from '../../../lib/automation/checkinRewards'
 import RanbiBalance from '../components/RanbiBalance'
 import TurnstileChallenge from '../components/TurnstileChallenge'
+import CheckinWeekStrip from './CheckinWeekStrip'
 
 function statusCopy(result) {
   switch (result?.phase) {
@@ -16,12 +18,12 @@ function statusCopy(result) {
     case 'awarded':
       return {
         title: '今日签到成功',
-        body: `已领取 ${result.gained} 燃币${result.bonus ? `（含连续签到奖励 +${result.bonus}）` : ''}。明天再来本页即可继续。`,
+        body: `已领取 ${result.gained} 燃币${result.bonus ? `（含连续签到奖励 +${result.bonus}）` : ''}。${formatCheckinStatusNote(result)}明天再来本页即可继续。`,
       }
     case 'already':
       return {
         title: '今日已签到',
-        body: `今天已经记过到。${result.streak ? `已连续 ${result.streak} 天。` : ''}`,
+        body: `今天已经记过到。${formatCheckinStatusNote(result)}`,
       }
     case 'rate_limited':
       return {
@@ -62,8 +64,9 @@ async function safeJson(res) {
   }
 }
 
-export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin' }) {
+export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin', initialStatus }) {
   const [result, setResult] = useState({ phase: siteKey ? 'verifying' : 'loading' })
+  const [week, setWeek] = useState(initialStatus?.week || [])
   const startedRef = useRef(false)
 
   const submitCheckin = useCallback(async (turnstileToken) => {
@@ -102,7 +105,9 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
         gained: data.gained,
         bonus: data.bonus,
         streak: data.streak,
+        totalDays: data.totalDays,
       })
+      if (data.week?.length) setWeek(data.week)
     } catch {
       setResult({ phase: 'error' })
     }
@@ -129,6 +134,7 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
         <div className="mt-5">
           <RanbiBalance />
         </div>
+        {week.length ? <CheckinWeekStrip week={week} /> : null}
         {siteKey && ['verifying', 'loading', 'turnstile_failed', 'turnstile_required'].includes(result.phase) ? (
           <div className="mt-6">
             <TurnstileChallenge

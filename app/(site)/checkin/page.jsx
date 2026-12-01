@@ -6,8 +6,10 @@ import RanbiBalance from '../components/RanbiBalance'
 import { getUserFromRequest } from '../../../lib/auth/edgeSession'
 import { getTurnstileSiteKey, isTurnstileConfigured } from '../../../lib/auth/turnstile'
 import { getD1 } from '../../../lib/db/d1'
+import { formatCheckinStatusNote } from '../../../lib/automation/checkinRewards'
 import { getCheckinStatus, hasCheckedInToday } from '../../../lib/ledger/points'
 import CheckinVisitClient from './CheckinVisitClient'
+import CheckinWeekStrip from './CheckinWeekStrip'
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
@@ -62,7 +64,7 @@ function statusCopy(phase, extra = {}) {
     case 'already':
       return {
         title: '今日已签到',
-        body: `今天已经记过到，无需重复操作。${extra.streak ? `已连续 ${extra.streak} 天。` : ''}`,
+        body: `今天已经记过到，无需重复操作。${formatCheckinStatusNote(extra)}`,
       }
     case 'blocked':
       return {
@@ -79,7 +81,7 @@ function statusCopy(phase, extra = {}) {
   }
 }
 
-function StaticCheckinHeader({ copy, showLoginLink }) {
+function StaticCheckinHeader({ copy, showLoginLink, week }) {
   return (
     <header className="mb-8 border-b border-[var(--site-line)] pb-6">
       <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#fbf3df] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-[#7a5b1e] dark:bg-amber-950/30 dark:text-amber-200">
@@ -92,6 +94,7 @@ function StaticCheckinHeader({ copy, showLoginLink }) {
       <div className="mt-5">
         <RanbiBalance />
       </div>
+      {week?.length ? <CheckinWeekStrip week={week} /> : null}
       {showLoginLink ? (
         <p className="mt-4 text-[14px]">
           <Link href="/login?returnTo=%2Fcheckin" className="text-[#7a5b1e] underline underline-offset-2 dark:text-amber-200">
@@ -148,12 +151,13 @@ export default async function CheckinPage() {
     )
   }
 
+  const status = await getCheckinStatus(db, user.id)
+
   if (await hasCheckedInToday(db, user.id)) {
-    const status = await getCheckinStatus(db, user.id)
-    const copy = statusCopy('already', { streak: status.streak })
+    const copy = statusCopy('already', { streak: status.streak, totalDays: status.totalDays })
     return (
       <CheckinShell>
-        <StaticCheckinHeader copy={copy} />
+        <StaticCheckinHeader copy={copy} week={status.week} />
         <FooterLinks />
       </CheckinShell>
     )
@@ -163,7 +167,7 @@ export default async function CheckinPage() {
 
   return (
     <CheckinShell>
-      <CheckinVisitClient siteKey={siteKey} turnstileAction="checkin" />
+      <CheckinVisitClient siteKey={siteKey} turnstileAction="checkin" initialStatus={status} />
     </CheckinShell>
   )
 }

@@ -44,8 +44,11 @@ test('homepage exploration uses one grouped sidebar panel instead of competing n
   for (const label of ['内容与研究', '作品与资源', '关于与连接', '其他站点']) {
     assert.match(page, new RegExp(`label: '${label}'`))
   }
+  assert.doesNotMatch(page, /collapsed: true/)
   assert.match(discovery, /className="home-explore-groups"/)
-  assert.match(discovery, /group\.collapsed/)
+  assert.match(discovery, /className="home-explore-icon-grid"/)
+  assert.doesNotMatch(discovery, /group\.collapsed/)
+  assert.doesNotMatch(discovery, /home-explore-more/)
   assert.doesNotMatch(discovery, /DISCOVERY_ITEMS/)
 })
 

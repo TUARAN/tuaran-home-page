@@ -53,7 +53,7 @@ test('H5 feed hides search and batch buttons in favor of pull-to-refresh', async
   assert.match(communitySource, /community-feed-filters/)
   assert.match(communitySource, /community-stats/)
   assert.match(accountSource, /h5-account-page/)
-  assert.match(accountSource, /account-metric-grid/)
+  assert.match(accountSource, /styles\.statCard/)
 })
 
 test('unlocked resources and claim history live in their own profile tab', async () => {

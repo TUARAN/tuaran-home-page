@@ -6,6 +6,7 @@ import {
   listMarkdownImageUrls,
   unifyIntroBlockquoteLines,
   prepareDistributionMarkdown,
+  normalizeDistributionSourcesSection,
   relocateBoundaryNotesToEnd,
   stripDuplicateTitleHeading,
 } from '../lib/distribution/markdownPrep.js'
@@ -105,10 +106,11 @@ test('normalizeDistributionJobInput relocates boundary notes like site rendering
   const input = normalizeDistributionJobInput({
     title: '标题 A',
     url: 'https://2aran.com/articles/x',
-    markdown: '> 适用范围：边界。\n\n## 正文\n\n内容。\n\n## 信息来源\n\n- a',
+    markdown:
+      '> 适用范围：边界。\n\n## 正文\n\n内容。\n\n## 信息来源\n\n- 参考：[示例](https://example.com/ref)，2026-01-01。',
     platformIds: ['juejin'],
   })
-  assert.match(input.markdown, /内容。[\s\S]*> 适用范围：[\s\S]*## 信息来源/)
+  assert.match(input.markdown, /内容。[\s\S]*> 适用范围：[\s\S]*## 来源/)
   assert.doesNotMatch(input.markdown.split('## 正文')[0], /适用范围/)
 })
 
@@ -133,4 +135,64 @@ test('listMarkdownImageUrls flags on-site images', () => {
 test('containsInlineSvgOrHtmlFigure detects research diagrams', () => {
   assert.equal(containsInlineSvgOrHtmlFigure('<figure><svg></svg></figure>'), true)
   assert.equal(containsInlineSvgOrHtmlFigure('# 纯 Markdown'), false)
+})
+
+const COPILOT_SOURCE_BODY = [
+  '## 正文',
+  '',
+  '段落。',
+  '',
+  '## 来源',
+  '',
+  '- 原创：2aran.com/s/IybRzRz',
+  '- 转译原文：Alejandro Carderera de Diego、Timothée Defoin, More agents, fewer blind spots: Inside GitHub Copilot code review, github.blog/…, 2026-11-30, GitHub Blog.',
+].join('\n')
+
+test('normalizeDistributionSourcesSection removes 原创/转译原文 labels and short link repeat', () => {
+  const out = normalizeDistributionSourcesSection(COPILOT_SOURCE_BODY)
+  assert.match(out, /## 来源\n\n- Alejandro Carderera de Diego/)
+  assert.doesNotMatch(out, /原创/u)
+  assert.doesNotMatch(out, /转译原文/u)
+  assert.doesNotMatch(out, /转译/u)
+  assert.doesNotMatch(out, /2aran\.com\/s\//i)
+})
+
+test('normalizeDistributionSourcesSection collapses site 信息来源 bullets to one external line', () => {
+  const raw = [
+    '## 一、正文',
+    '',
+    '段落。',
+    '',
+    '## 信息来源与说明',
+    '',
+    '- 一手来源：Alejandro Carderera de Diego & Timothée Defoin，[More agents](https://github.blog/ai-and-ml/github-copilot/more-agents-fewer-blind-spots-inside-github-copilot-code-review/)，2026-11-30，GitHub Blog。',
+    '- 资料截至 2026-12-01。',
+    '- 版权归 GitHub 所有。',
+  ].join('\n')
+  const out = normalizeDistributionSourcesSection(raw)
+  assert.match(out, /^## 一、正文[\s\S]*## 来源\n\n- Alejandro Carderera de Diego/u)
+  assert.doesNotMatch(out, /资料截至/)
+  assert.doesNotMatch(out, /一手来源/)
+})
+
+test('normalizeDistributionSourcesSection omits footer when no external source', () => {
+  const raw = [
+    '## 正文',
+    '',
+    '纯原创段落。',
+    '',
+    '## 信息来源',
+    '',
+    '- 本文由站长撰写。',
+    '- 首发：2aran.com/s/abc99',
+  ].join('\n')
+  const out = normalizeDistributionSourcesSection(raw)
+  assert.doesNotMatch(out, /^##\s+(?:信息来源|来源)/m)
+})
+
+test('prepareDistributionMarkdown applies source footer tightening at job prep', () => {
+  const out = prepareDistributionMarkdown(COPILOT_SOURCE_BODY, { title: 'Copilot review' })
+  assert.match(out, /段落。[\s\S]*## 来源\n\n- Alejandro/u)
+  assert.doesNotMatch(out, /2aran\.com\/s\/IybRzRz/i)
+  assert.doesNotMatch(out, /转译/u)
 })

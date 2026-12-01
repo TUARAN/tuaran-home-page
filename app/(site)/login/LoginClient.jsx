@@ -243,7 +243,15 @@ export default function LoginClient() {
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold text-[#1b1b18] dark:text-gray-100">密码</span>
+            <span className="mb-1.5 flex items-center justify-between gap-2 text-sm font-semibold text-[#1b1b18] dark:text-gray-100">
+              <span>密码</span>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-medium text-[#74736d] underline decoration-[#aaa69d] underline-offset-[4px] transition hover:text-[#151513] dark:text-[#9ba2a5] dark:hover:text-white"
+              >
+                忘记密码？
+              </Link>
+            </span>
             <span className="relative block">
               <input
                 type={showPassword ? 'text' : 'password'}

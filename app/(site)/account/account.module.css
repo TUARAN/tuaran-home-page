@@ -393,6 +393,26 @@
   color: #8c3d34;
 }
 
+.deactivateEntryWrap {
+  margin: 0.25rem 0 0;
+  text-align: right;
+}
+
+.deactivateEntry {
+  border: 0;
+  background: transparent;
+  padding: 0.15rem 0;
+  font-size: 0.72rem;
+  color: var(--site-faint);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.deactivateEntry:hover {
+  color: var(--site-muted);
+}
+
 .dangerCard {
   border: 1px solid color-mix(in srgb, #c47a63 45%, var(--site-line));
   border-radius: 0.85rem;

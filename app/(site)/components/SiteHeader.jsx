@@ -1004,9 +1004,12 @@ export default function SiteHeader() {
       <header className="site-header fixed left-0 right-0 top-0 z-[120] w-full border-b backdrop-blur">
         <div className="mx-auto flex h-[var(--site-header-height)] w-full max-w-[1880px] items-center justify-between gap-2 px-3 py-1 sm:px-6 sm:gap-4 lg:px-10">
           <div className="site-brand-lockup relative min-w-0 shrink-0">
-            <Link href="/" className="group flex min-w-0 items-center gap-2.5 no-underline hover:no-underline" aria-label={pick(locale, '返回首页', 'Back to home')}>
+            <Link href="/" className="group flex min-w-0 items-center gap-2.5 no-underline hover:no-underline" aria-label={pick(locale, '返回首页：涂阿燃的网络日志', "Back to home: TUARAN's Weblog")}>
               <span className="site-brand-mark" aria-hidden="true">T</span>
-              <div className="hidden min-w-0 flex-col leading-tight sm:inline-flex">
+              <span className="site-brand-h5-title min-w-0 truncate md:hidden">
+                {pick(locale, '涂阿燃的网络日志', "TUARAN's Weblog")}
+              </span>
+              <div className="hidden min-w-0 flex-col leading-tight md:inline-flex">
                 <span className="site-brand-text font-serif text-base font-semibold tracking-wide sm:text-lg">
                   TUARAN
                 </span>

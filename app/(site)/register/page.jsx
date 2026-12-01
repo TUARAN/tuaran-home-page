@@ -3,9 +3,9 @@ import { redirect } from 'next/navigation'
 export const dynamic = 'force-static'
 
 export const metadata = {
-  title: '登录',
-  description: '使用邮箱登录或注册 2aran.com 账号。',
-  alternates: { canonical: '/login' },
+  title: '注册',
+  description: '注册 2aran.com 账号（将跳转到登录页完成注册）。',
+  alternates: { canonical: '/register' },
   robots: {
     index: false,
     follow: false,

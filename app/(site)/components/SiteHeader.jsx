@@ -760,7 +760,6 @@ function MobileAccountPanel({ account, pathname, onNavigate, embedded = false })
   const { loading, user, isOwner, notifications } = account
   const unread = Number(notifications?.unread) || 0
   const showAdminLink = isAdminNavVisible(account, account?.navOverrides)
-  const hasActivity = Array.isArray(notifications?.items) && notifications.items.some((item) => !item.readAt)
   const shell = embedded
     ? ''
     : 'site-mobile-card mb-4 overflow-hidden rounded-2xl border'
@@ -797,22 +796,51 @@ function MobileAccountPanel({ account, pathname, onNavigate, embedded = false })
       </div>
       {!loading && user ? (
         <div>
-          {hasActivity ? (
-            <div className="border-b border-[var(--site-line)] px-2.5 py-2.5">
-              <div className="mb-1.5 flex items-center justify-between px-1">
-                <p className="site-mobile-drawer-block-title mb-0 normal-case tracking-[0.08em]">
-                  {pick(locale, '最近互动', 'Recent activity')}
-                </p>
-                <NotificationBadge count={unread} />
-              </div>
-              <NotificationList
-                notifications={notifications}
-                onNavigate={onNavigate}
-                onRead={(id) => { void account.markNotificationsRead({ id }) }}
-                emptyLabel={pick(locale, '暂无新互动', 'No new activity.')}
-              />
+          <div className="site-mobile-drawer-account-links border-b border-[var(--site-line)]">
+            <Link href="/account" onClick={onNavigate} className="site-mobile-drawer-row">
+              <span className="flex items-center gap-2.5">
+                <IconUser size={18} stroke={1.65} aria-hidden="true" />
+                <span>{pick(locale, '个人资料', 'Profile')}</span>
+              </span>
+              <MobileDrawerChevron />
+            </Link>
+            <Link href="/community" onClick={onNavigate} className="site-mobile-drawer-row">
+              <span className="flex items-center gap-2.5">
+                <IconMessageCircle size={18} stroke={1.65} aria-hidden="true" />
+                <span>{pick(locale, '交流广场', 'Community')}</span>
+              </span>
+              <MobileDrawerChevron />
+            </Link>
+            <Link href="/messages" onClick={onNavigate} className="site-mobile-drawer-row">
+              <span className="flex items-center gap-2.5">
+                <IconBell size={18} stroke={1.65} aria-hidden="true" />
+                <span>{pick(locale, '消息', 'Messages')}</span>
+              </span>
+              <MobileDrawerChevron />
+            </Link>
+          </div>
+          <div className="border-b border-[var(--site-line)] px-2.5 py-2.5">
+            <div className="mb-1.5 flex items-center justify-between px-1">
+              <p className="site-mobile-drawer-block-title mb-0 normal-case tracking-[0.08em]">
+                {pick(locale, '最近互动', 'Recent activity')}
+              </p>
+              <NotificationBadge count={unread} />
             </div>
-          ) : null}
+            <NotificationList
+              notifications={notifications}
+              onNavigate={onNavigate}
+              onRead={(id) => { void account.markNotificationsRead({ id }) }}
+              emptyLabel={pick(locale, '暂无新互动', 'No new activity.')}
+            />
+            <Link
+              href="/messages"
+              onClick={onNavigate}
+              className="mt-1 flex items-center justify-between rounded-lg px-2 py-1.5 text-xs font-medium text-[var(--site-faint)] transition-colors hover:bg-[color-mix(in_srgb,var(--site-line)_52%,transparent)] hover:text-[var(--site-ink)]"
+            >
+              <span>{pick(locale, '查看全部消息', 'View all messages')}</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          </div>
           <div className="site-mobile-drawer-account-links">
             {showAdminLink ? (
               <Link
@@ -820,24 +848,15 @@ function MobileAccountPanel({ account, pathname, onNavigate, embedded = false })
                 onClick={onNavigate}
                 className="site-mobile-drawer-row"
               >
-                <span>{navLabel(SITE_ADMIN_NAV_LINK, locale)}</span>
+                <span className="flex items-center gap-2.5">
+                  <IconLayoutDashboard size={18} stroke={1.65} aria-hidden="true" />
+                  <span>{navLabel(SITE_ADMIN_NAV_LINK, locale)}</span>
+                </span>
                 <MobileDrawerChevron />
               </Link>
             ) : null}
-            <Link href="/account" onClick={onNavigate} className="site-mobile-drawer-row">
-              <span>{pick(locale, '账号中心', 'Account center')}</span>
-              <MobileDrawerChevron />
-            </Link>
-            <Link href="/community" onClick={onNavigate} className="site-mobile-drawer-row">
-              <span>{pick(locale, '交流广场', 'Community')}</span>
-              <MobileDrawerChevron />
-            </Link>
-            <Link href="/messages" onClick={onNavigate} className="site-mobile-drawer-row">
-              <span>{pick(locale, '消息', 'Messages')}</span>
-              <MobileDrawerChevron />
-            </Link>
             <a href={logoutHref} className="site-mobile-drawer-row site-mobile-drawer-row-muted">
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-2.5">
                 <IconLogout size={17} stroke={1.65} aria-hidden="true" />
                 <span>{pick(locale, '退出登录', 'Sign out')}</span>
               </span>
@@ -1061,26 +1080,39 @@ export default function SiteHeader() {
               {HEADER_RECOMMENDATIONS.map((item) => <RecommendationLink key={item.href} item={item} onNavigate={() => setOpenChannel(null)} />)}
             </div>
             {!account.loading && !account.user ? <SettingsButton /> : null}
-            <AccountMenu
-              account={account}
-              isOpen={accountOpen}
-              onToggle={() => setAccountOpen((cur) => !cur)}
-              onClose={() => setAccountOpen(false)}
-              pathname={pathname}
-              accountRef={accountRef}
-            />
           </div>
 
           <div className="hidden shrink-0 items-center gap-1 border-l border-[var(--site-line)] pl-2 md:flex xl:hidden" aria-label={pick(locale, '推荐', 'Picks')}>
             {HEADER_RECOMMENDATIONS.map((item) => <RecommendationLink key={item.href} item={item} />)}
           </div>
 
+          <AccountMenu
+            account={account}
+            isOpen={accountOpen}
+            onToggle={() => {
+              setAccountOpen((cur) => {
+                const next = !cur
+                if (next) setMobileMenuOpen(false)
+                return next
+              })
+            }}
+            onClose={() => setAccountOpen(false)}
+            pathname={pathname}
+            accountRef={accountRef}
+          />
+
           <div className="flex items-center gap-1 xl:hidden">
             <button
               type="button"
               aria-label={mobileMenuOpen ? pick(locale, '关闭导航菜单', 'Close menu') : pick(locale, '打开导航菜单', 'Open menu')}
               aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              onClick={() => {
+                setMobileMenuOpen((prev) => {
+                  const next = !prev
+                  if (next) setAccountOpen(false)
+                  return next
+                })
+              }}
               className="header-icon-link"
             >
               <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className="h-[18px] w-[18px]">

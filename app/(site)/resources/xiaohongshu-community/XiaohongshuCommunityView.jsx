@@ -1,73 +1,84 @@
 import Link from 'next/link'
 
-// 喜欢 / 收藏是封面装饰，不绑定真实互动，也不展示数量。
-const TONES = [
-  { src: '/images/xiaohongshu-community/cover-blush.svg', fg: 'text-[#9d2946]', height: 'h-[7.25rem]' },
-  { src: '/images/xiaohongshu-community/cover-peach.svg', fg: 'text-[#94501f]', height: 'h-[9.25rem]' },
-  { src: '/images/xiaohongshu-community/cover-coral.svg', fg: 'text-[#9a3d32]', height: 'h-[8rem]' },
-  { src: '/images/xiaohongshu-community/cover-lilac.svg', fg: 'text-[#873a5c]', height: 'h-[10rem]' },
-  { src: '/images/xiaohongshu-community/cover-apricot.svg', fg: 'text-[#8a5a10]', height: 'h-[7.75rem]' },
-  { src: '/images/xiaohongshu-community/cover-rose.svg', fg: 'text-[#a12b4a]', height: 'h-[9rem]' },
-]
+const ACCENT = '#c8323f'
 
-function Decorations() {
+function pad(n) {
+  return String(n).padStart(2, '0')
+}
+
+function ArrowIcon({ className = '' }) {
   return (
-    <span className="inline-flex items-center gap-2 text-[#e85a78]" aria-hidden="true">
-      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 20s-7-4.35-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4.65-7 9-7 9z" />
-      </svg>
-      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M7 4h9a1 1 0 0 1 1 1v15l-5.5-3.2L6 20V5a1 1 0 0 1 1-1z" />
-      </svg>
+    <svg viewBox="0 0 20 20" aria-hidden="true" className={className} fill="none" stroke="currentColor" strokeWidth="1.6">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M5 15 15 5M7 5h8v8" />
+    </svg>
+  )
+}
+
+function Seal({ size = 'md' }) {
+  const box = size === 'lg' ? 'h-14 w-14 text-[22px]' : 'h-10 w-10 text-[16px]'
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-flex shrink-0 items-center justify-center rounded-[10px] border-2 font-serif font-bold leading-none ${box}`}
+      style={{ borderColor: ACCENT, color: ACCENT }}
+    >
+      燃
     </span>
   )
 }
 
-function NoteCard({ item, tone }) {
+function ResourceCard({ item, index }) {
   const placeholder = item.status === 'placeholder' || !item.href
+  const number = pad(index)
+
   const body = (
     <>
-      <div
-        className={`relative flex flex-col justify-between overflow-hidden bg-cover bg-center p-3 ${tone.height}`}
-        style={{ backgroundImage: `url("${tone.src}")` }}
+      <span className="flex items-center justify-between gap-3">
+        <span className="font-serif text-[13px] tabular-nums tracking-[0.2em] text-[#a8a29e]">No.{number}</span>
+        <span
+          className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium tracking-wide ${
+            placeholder ? 'border border-dashed border-[#d6d3d1] text-[#a8a29e]' : 'bg-[#f5efe6] text-[#57534e]'
+          }`}
+        >
+          {placeholder ? '陆续补充' : item.kicker}
+        </span>
+      </span>
+      <h3
+        className={`mb-0 mt-3 font-serif text-[1.15rem] sm:mt-5 font-semibold leading-snug tracking-tight ${
+          placeholder ? 'text-[#a8a29e]' : 'text-[#1c1917]'
+        }`}
       >
-        <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/25 to-transparent" />
-        <span className="relative flex items-start justify-between gap-2">
-          <span className="text-[28px] leading-none" aria-hidden="true">{item.emoji}</span>
-          {placeholder ? (
-            <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-medium text-[#c23b58]">陆续补充</span>
-          ) : (
-            <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-medium text-[#a84860]">笔记</span>
-          )}
-        </span>
-        <span className={`relative text-[22px] font-semibold leading-none ${tone.fg}`}>{item.cover}</span>
-      </div>
-      <div className="px-3 pb-3 pt-2.5">
-        <h3 className="mb-0 text-[14px] font-semibold leading-snug text-[#3a2a2e]">{item.title}</h3>
-        <span className="mt-1 block text-[12px] leading-5 text-[#6f4552]">{item.note}</span>
-        <span className="mt-2 flex items-center justify-between gap-2">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span aria-hidden="true" className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#ffd0db] text-[10px] font-semibold text-[#c23b58]">燃</span>
-            <span className="truncate text-[11px] text-[#7a4e5a]">{item.kicker}</span>
-          </span>
-          <Decorations />
-        </span>
-      </div>
+        {item.title}
+      </h3>
+      <span className={`mt-2 block text-[13.5px] leading-6 ${placeholder ? 'text-[#b8b2ad]' : 'text-[#57534e]'}`}>
+        {item.note}
+      </span>
+      <span className="mt-auto flex items-center justify-between pt-4 text-[12px] sm:pt-5">
+        {placeholder ? (
+          <span className="text-[#b8b2ad]">整理中，补齐后群内同步</span>
+        ) : (
+          <>
+            <span className="font-medium tracking-wide text-[#1c1917]">打开领取</span>
+            <span className="inline-flex h-7 w-7 items-center sm:h-8 sm:w-8 justify-center rounded-full border border-[#e7e0d6] text-[#1c1917] transition group-hover:border-[#1c1917] group-hover:bg-[#1c1917] group-hover:text-[#faf7f2]">
+              <ArrowIcon className="h-3.5 w-3.5" />
+            </span>
+          </>
+        )}
+      </span>
     </>
   )
 
-  const className = 'block overflow-hidden rounded-[18px] bg-white text-inherit no-underline shadow-[0_8px_22px_rgba(180,70,95,0.12)]'
+  const base = 'flex h-full flex-col rounded-2xl px-5 py-4 no-underline sm:p-6'
   if (placeholder) {
     return (
-      <article className={className} aria-label={`${item.title}，陆续补充`}>
+      <article className={`${base} border border-dashed border-[#e2dbd0] bg-[#faf7f2]/60`} aria-label={`${item.title}，陆续补充`}>
         {body}
       </article>
     )
   }
 
-  const external = item.href.startsWith('http')
-  const linkClass = `${className} transition hover:shadow-[0_12px_28px_rgba(180,70,95,0.18)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e85a78]`
-  if (external) {
+  const linkClass = `group ${base} border border-[#ebe4d9] bg-white text-inherit shadow-[0_1px_0_rgba(28,25,23,0.04)] transition duration-300 hover:-translate-y-0.5 hover:border-[#d6cec2] hover:shadow-[0_18px_40px_-18px_rgba(28,25,23,0.25)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1c1917]`
+  if (item.href.startsWith('http')) {
     return (
       <a href={item.href} className={linkClass} target="_blank" rel="noreferrer">
         {body}
@@ -81,77 +92,152 @@ function NoteCard({ item, tone }) {
   )
 }
 
-export default function XiaohongshuCommunityView({ page }) {
+export default function XiaohongshuCommunityView({ page, shareSlot = null }) {
+  const allItems = page.sections.flatMap((section) => section.items)
+  const liveCount = allItems.filter((item) => item.status === 'live' && item.href).length
+  let running = 0
+
   return (
-    <div
-      className="relative overflow-hidden rounded-[28px] bg-[#fff8f6]/80 px-3 py-5 text-[#3a2a2e] shadow-[0_18px_60px_rgba(177,91,105,0.08)] sm:px-5 sm:py-6"
-    >
-      <header className="relative overflow-hidden rounded-[22px]">
-        <div
+    <div className="text-[#1c1917]">
+      <p className="mb-0 flex flex-wrap items-center gap-2 text-[12px] tracking-wide text-[#78716c]">
+        <Link href="/resources" className="no-underline hover:text-[#1c1917]">资源</Link>
+        <span aria-hidden="true">/</span>
+        <span>小红书社群</span>
+      </p>
+
+      {/* 福利卡 */}
+      <header className="relative mt-4 overflow-hidden rounded-[28px] bg-[#1c1917] px-6 py-8 text-[#faf7f2] shadow-[0_30px_80px_-30px_rgba(28,25,23,0.55)] sm:px-10 sm:py-12">
+        <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: 'url("/images/xiaohongshu-community/hero.svg")' }}
+          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-40 blur-3xl"
+          style={{ background: `radial-gradient(circle, ${ACCENT} 0%, transparent 70%)` }}
         />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#fff8f6]/75 via-[#fff8f6]/40 to-transparent" />
-        <div className="relative px-4 py-5 sm:px-5">
-        <p className="mb-0 flex flex-wrap items-center gap-2 text-[12px] text-[#7a4e5a]">
-          <Link href="/resources" className="no-underline hover:text-[#c23b58]">资源</Link>
-          <span aria-hidden="true">/</span>
-          <span>小红书社群</span>
-          <span aria-hidden="true">·</span>
-          <time dateTime={page.date}>{page.date}</time>
-        </p>
-        <div className="mt-4 flex items-center gap-3">
-          <span aria-hidden="true" className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#ffd0db] text-[18px] font-semibold text-[#c23b58]">燃</span>
+        <span aria-hidden="true" className="pointer-events-none absolute inset-3 rounded-[22px] border border-white/10 sm:inset-4" />
+
+        <div className="relative flex items-start justify-between gap-4">
+          <p className="mb-0 text-[11px] font-medium uppercase tracking-[0.32em] text-[#d6c7b0]">
+            Members Only · 群友福利
+          </p>
+          <p className="mb-0 font-serif text-[13px] tracking-[0.2em] text-[#d6c7b0]">{page.edition}</p>
+        </div>
+
+        <div className="relative mt-8 flex items-center gap-4">
+          <span
+            aria-hidden="true"
+            className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-[12px] border-2 font-serif text-[22px] font-bold"
+            style={{ borderColor: '#e5484d', color: '#e5484d' }}
+          >
+            燃
+          </span>
           <div className="min-w-0">
-            <p className="mb-0 text-[13px] font-semibold tracking-wide text-[#c23b58]">{page.groupName}</p>
-            <h1 className="mb-0 mt-0.5 text-[1.55rem] font-semibold leading-tight tracking-tight text-[#3a2a2e] sm:text-[2rem]">
-              {page.title}
-            </h1>
+            <p className="mb-0 text-[13px] tracking-[0.3em] text-[#a8a29e]">小红书社群</p>
+            <p className="mb-0 mt-1 font-serif text-[1.4rem] font-semibold tracking-[0.12em] text-white">{page.groupName}</p>
           </div>
         </div>
-        <p className="mb-0 mt-3 max-w-xl text-[15px] leading-6 text-[#3a2a2e]">{page.purpose}</p>
-        <p className="mb-0 mt-1 max-w-xl text-[13px] leading-5 text-[#6f4552]">{page.honesty}</p>
-        <nav aria-label="页内分区" className="mt-4 flex gap-2 overflow-x-auto pb-1">
-          {page.sections.map((section) => (
-            <a
-              key={section.id}
-              href={`#${section.id}`}
-              className="shrink-0 rounded-full bg-white px-3 py-1.5 text-[13px] font-medium text-[#c23b58] no-underline shadow-[0_4px_12px_rgba(180,70,95,0.08)] hover:bg-[#fff0f3]"
-            >
-              {section.title}
-            </a>
+
+        <h1 className="relative mb-0 mt-8 max-w-2xl font-serif text-[1.85rem] font-semibold leading-[1.25] tracking-tight text-white sm:text-[2.6rem]">
+          {page.title}
+        </h1>
+        <p className="relative mb-0 mt-4 max-w-xl text-[15px] leading-7 text-[#d6d3d1]">{page.purpose}</p>
+
+        <dl className="relative mt-8 grid max-w-lg grid-cols-3 gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10">
+          {[
+            { label: '可领取', value: liveCount, unit: '份' },
+            { label: '分区', value: page.sections.length, unit: '个' },
+            { label: '更新', value: page.date.slice(5).replace('-', '.'), unit: '' },
+          ].map((stat) => (
+            <div key={stat.label} className="bg-[#1c1917] px-4 py-3">
+              <dt className="text-[11px] tracking-[0.2em] text-[#a8a29e]">{stat.label}</dt>
+              <dd className="mb-0 mt-1 font-serif text-[1.35rem] font-semibold tabular-nums text-white">
+                {stat.value}
+                {stat.unit ? <span className="ml-0.5 text-[12px] font-normal text-[#a8a29e]">{stat.unit}</span> : null}
+              </dd>
+            </div>
           ))}
-        </nav>
+        </dl>
+
+        <div className="relative mt-8 flex flex-wrap items-center gap-3">
+          <a
+            href={`#${page.sections[0].id}`}
+            className="inline-flex items-center gap-2 rounded-full bg-[#faf7f2] px-5 py-2.5 text-[14px] font-medium text-[#1c1917] no-underline transition hover:bg-white"
+          >
+            开始领取
+            <svg viewBox="0 0 20 20" aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M10 4v12m0 0-5-5m5 5 5-5" />
+            </svg>
+          </a>
+          <time dateTime={page.date} className="text-[12px] tracking-wide text-[#a8a29e]">
+            {page.date} 起持续更新
+          </time>
         </div>
       </header>
 
-      <div className="mt-5 space-y-6">
+      {/* 目录 */}
+      <nav aria-label="页内分区" className="mt-8 grid gap-px overflow-hidden rounded-2xl border border-[#ebe4d9] bg-[#ebe4d9] sm:grid-cols-3">
+        {page.sections.map((section, i) => (
+          <a
+            key={section.id}
+            href={`#${section.id}`}
+            className="group flex items-center justify-between gap-3 bg-[#fffdf9] px-5 py-4 no-underline transition hover:bg-white"
+          >
+            <span className="flex items-baseline gap-3">
+              <span className="font-serif text-[13px] tabular-nums text-[#a8a29e]">{pad(i + 1)}</span>
+              <span className="text-[15px] font-medium text-[#1c1917]">{section.title}</span>
+            </span>
+            <span className="text-[12px] text-[#a8a29e] group-hover:text-[#1c1917]">{section.items.length} 份</span>
+          </a>
+        ))}
+      </nav>
+
+      <div className="mt-14 space-y-16">
         {page.sections.map((section, sectionIndex) => (
           <section key={section.id} id={section.id} aria-labelledby={`${section.id}-title`} className="scroll-mt-24">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 id={`${section.id}-title`} className="mb-0 flex items-center gap-2 text-[1.15rem] font-semibold text-[#3a2a2e]">
-                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#e85a78]" />
-                {section.title}
-              </h2>
-              <span className="text-[12px] text-[#7a4e5a]">{section.items.length} 篇</span>
+            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-[#e7e0d6] pb-4">
+              <div className="flex items-end gap-4">
+                <span aria-hidden="true" className="font-serif text-[2.75rem] font-semibold leading-none tabular-nums" style={{ color: ACCENT }}>
+                  {pad(sectionIndex + 1)}
+                </span>
+                <div>
+                  <h2 id={`${section.id}-title`} className="mb-0 font-serif text-[1.5rem] font-semibold tracking-tight text-[#1c1917]">
+                    {section.title}
+                  </h2>
+                  <p className="mb-0 mt-1 text-[13.5px] text-[#78716c]">{section.note}</p>
+                </div>
+              </div>
+              <span className="text-[12px] tracking-wide text-[#a8a29e]">{section.items.length} 份资源</span>
             </div>
-            <p className="mb-0 mt-1 text-[13px] leading-5 text-[#6f4552]">{section.note}</p>
-            <ul className="mt-3 columns-2 gap-2.5 p-0 md:columns-3">
-              {section.items.map((item, itemIndex) => (
-                <li key={item.id} className="mb-2.5 break-inside-avoid">
-                  <NoteCard item={item} tone={TONES[(sectionIndex * 2 + itemIndex) % TONES.length]} />
-                </li>
-              ))}
+            <ul className="mt-6 grid list-none gap-4 p-0 sm:grid-cols-2">
+              {section.items.map((item) => {
+                running += 1
+                return (
+                  <li key={item.id} className="m-0">
+                    <ResourceCard item={item} index={running} />
+                  </li>
+                )
+              })}
             </ul>
           </section>
         ))}
       </div>
 
-      <footer className="mt-2 border-t border-[#f3d5dc] pt-4">
-        <Link href="/resources" className="inline-flex rounded-full bg-white px-4 py-2 text-[13px] text-[#c23b58] no-underline shadow-[0_4px_12px_rgba(180,70,95,0.08)] hover:bg-[#fff0f3]">
-          回资源目录
-        </Link>
+      {/* 收尾：转发 */}
+      <footer className="mt-16 rounded-[24px] border border-[#ebe4d9] bg-[#fffdf9] px-6 py-8 sm:flex sm:items-center sm:justify-between sm:gap-8 sm:px-10">
+        <div className="flex items-start gap-4">
+          <Seal />
+          <div>
+            <p className="mb-0 font-serif text-[1.15rem] font-semibold text-[#1c1917]">觉得有用，转给群里的朋友</p>
+            <p className="mb-0 mt-1 text-[13.5px] leading-6 text-[#78716c]">{page.honesty}</p>
+          </div>
+        </div>
+        <div className="mt-5 flex shrink-0 flex-wrap items-center gap-3 sm:mt-0">
+          {shareSlot}
+          <Link
+            href="/resources"
+            className="inline-flex items-center rounded-full border border-[#e7e0d6] px-4 py-2 text-[13px] text-[#57534e] no-underline transition hover:border-[#1c1917] hover:text-[#1c1917]"
+          >
+            更多资源
+          </Link>
+        </div>
       </footer>
     </div>
   )

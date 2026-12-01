@@ -5438,6 +5438,23 @@
     color: var(--site-faint);
   }
 
+  .site-brand-h5-title {
+    max-width: min(42vw, 11rem);
+    color: var(--site-ink);
+    font-family: ui-serif, Georgia, "Songti SC", serif;
+    font-size: 0.88rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: 0.02em;
+  }
+
+  @media (min-width: 480px) and (max-width: 639px) {
+    .site-brand-h5-title {
+      max-width: min(48vw, 13rem);
+      font-size: 0.92rem;
+    }
+  }
+
   .site-search { position: relative; min-width: 0; }
   .site-search-mobile { flex: 1 1 auto; }
   .site-search-desktop { flex: 1 1 140px; max-width: 210px; min-width: 115px; margin-left: auto; }

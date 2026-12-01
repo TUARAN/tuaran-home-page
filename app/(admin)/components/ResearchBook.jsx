@@ -10,10 +10,34 @@ export const BOOK = {
   line: 'AI 把材料摊得更开、排得更快；哪些事实重要、哪些缺口值得追、结论能走多远，由人决定。',
 }
 
-const NUMERALS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
+const DIGITS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九']
 
+/** 1–99 的中文数字：1 → 一，12 → 十二，20 → 二十。 */
+export function cnNum(n) {
+  if (!Number.isInteger(n) || n < 1 || n > 99) return String(n)
+  if (n < 10) return DIGITS[n]
+  const tens = Math.floor(n / 10)
+  const ones = n % 10
+  return `${tens === 1 ? '' : DIGITS[tens]}十${ones ? DIGITS[ones] : ''}`
+}
+
+/** 全书层级：篇 → 章 → 节 → 段 → 点，表、图在章内连续编号。 */
 export function chapterNumber(index) {
-  return NUMERALS[index] || String(index + 1).padStart(2, '0')
+  return cnNum(index + 1)
+}
+
+export function partLabel(index, label) {
+  return `第${cnNum(index + 1)}篇 · ${label}`
+}
+
+/** 章内编号器：节 / 表 / 图各自从「一」起连续计数，条件渲染的节也不会跳号。 */
+export function createNumbering() {
+  const counts = { section: 0, table: 0, figure: 0 }
+  return {
+    section: () => `第${cnNum(++counts.section)}节`,
+    table: () => `表${cnNum(++counts.table)}`,
+    figure: () => `图${cnNum(++counts.figure)}`,
+  }
 }
 
 export function folioFor(index) {
@@ -53,9 +77,15 @@ export function BookCover({ title = BOOK.title, subtitle = BOOK.subtitle, editio
 }
 
 export function BookToc({ groups, method, onSelect, onOverview }) {
+  let chapter = 0
+  const numbered = groups.map((group, partIndex) => ({
+    ...group,
+    label: partLabel(partIndex, group.label),
+    items: group.items.map((item) => ({ ...item, title: `第${chapterNumber(chapter++)}章　${item.title}` })),
+  }))
   return <BookNavigation title="调研方法" activeId={method || 'overview'} onSelect={id => id === 'overview' ? onOverview() : onSelect(id)} groups={[
     { id: 'preface', label: '序 · 全书概览', items: [{ id: 'overview', title: '翻开这本书' }] },
-    ...groups,
+    ...numbered,
   ]} />
 }
 
@@ -131,7 +161,12 @@ export function BookProse({ children }) {
   return <div className={styles.bookProse}>{children}</div>
 }
 
-/* 章内体例：节 / 段 / 点 / 表 / 图 -------------------------------------- */
+/* 章内体例：节 / 段 / 点 / 表 / 图 --------------------------------------
+ * 节：第一节、第二节……（BookSection）
+ * 段：节下的小标题（一）（二）……（BookSegment），正文段落用 BookPara
+ * 点：分条列举（BookPoints）
+ * 表、图：章内连续编号，表一、图一……（BookTable / BookFigure）
+ */
 
 /** 节：章下面的分节，用中文数字编号。 */
 export function BookSection({ num, title, children }) {
@@ -146,7 +181,20 @@ export function BookSection({ num, title, children }) {
   )
 }
 
-/** 段：书页正文段落，首行缩进。 */
+/** 段：节下面的小标题，用（一）（二）编号。 */
+export function BookSegment({ num, title, children }) {
+  return (
+    <div className={styles.segment}>
+      <h4 className={styles.segmentHead}>
+        <span className={styles.segmentNum}>{num}</span>
+        <span>{title}</span>
+      </h4>
+      {children}
+    </div>
+  )
+}
+
+/** 段落：书页正文，首行缩进。 */
 export function BookPara({ children }) {
   return <p className={styles.para}>{children}</p>
 }

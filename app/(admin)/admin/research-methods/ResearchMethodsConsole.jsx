@@ -24,7 +24,10 @@ import {
   PullQuote,
   BOOK,
   chapterLabel,
+  chapterNumber,
+  createNumbering,
   folioFor,
+  partLabel,
 } from '../../components/ResearchBook'
 import ResearchStyleClient from '../research-style/ResearchStyleClient'
 
@@ -63,8 +66,6 @@ function methodMeta(method) {
   }
 }
 
-const CN_NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
-
 function Overview({ onSelect }) {
   const allItems = RESEARCH_METHOD_NAV.flatMap((group) => group.items)
 
@@ -93,16 +94,19 @@ function Overview({ onSelect }) {
       </BookSection>
 
       <BookSection num="第二节" title="全书篇目">
-        <BookPara>全书分两卷。卷一讲写法，卷二按对象分章。选中一行即可展开对应章节。</BookPara>
+        <BookPara>
+          全书分 {RESEARCH_METHOD_NAV.length} 篇 {allItems.length} 章。第一篇讲写法，第二篇按观察对象分章。
+          章下分节，节下分段，段内分点；表、图在章内连续编号。选中一行即可展开对应章节。
+        </BookPara>
         {RESEARCH_METHOD_NAV.map((group, groupIndex) => (
           <div key={group.id}>
-            <BookPara><strong>卷{'一二'[groupIndex] || groupIndex + 1} · {group.label}</strong>　{PART_PREFACE[group.id]}</BookPara>
+            <BookPara><strong>{partLabel(groupIndex, group.label)}</strong>　{PART_PREFACE[group.id]}</BookPara>
             <BookTable
-              label={`表${CN_NUM[groupIndex] || groupIndex + 1}`}
-              title={`卷${'一二'[groupIndex] || groupIndex + 1} · ${group.label}`}
-              head={['章', '篇名', '内容']}
+              label={`表${chapterNumber(groupIndex)}`}
+              title={partLabel(groupIndex, group.label)}
+              head={['章', '章名', '内容']}
               rows={group.items.map((item) => [
-                CN_NUM[METHOD_INDEX.get(item.id)] || String(METHOD_INDEX.get(item.id) + 1),
+                `第${chapterNumber(METHOD_INDEX.get(item.id))}章`,
                 item.title,
                 item.summary,
               ])}
@@ -118,6 +122,7 @@ function Overview({ onSelect }) {
 function MethodDetail({ method }) {
   const [copied, setCopied] = useState(false)
   const { chapter, folio } = methodMeta(method)
+  const num = createNumbering()
 
   async function copyPrompt() {
     try {
@@ -132,9 +137,9 @@ function MethodDetail({ method }) {
   return (
     <PaperPage chapter={chapter} title={method.title} summary={method.summary} folio={folio}>
       <BookProse>
-        <BookSection num="第一节" title="出处与版本">
+        <BookSection num={num.section()} title="出处与版本">
           <BookTable
-            label="表一"
+            label={num.table()}
             title="本法的来源与去向"
             head={['项', '内容']}
             rows={[
@@ -152,27 +157,24 @@ function MethodDetail({ method }) {
           ) : null}
         </BookSection>
 
-        <BookSection num="第二节" title="现行步骤">
+        <BookSection num={num.section()} title="现行步骤">
           <BookPoints ordered items={method.steps} />
         </BookSection>
 
         {method.platforms?.length ? (
-          <BookSection num="第三节" title="要打开的平台">
+          <BookSection num={num.section()} title="要打开的平台">
             <BookPoints items={method.platforms} />
           </BookSection>
         ) : null}
 
         {method.sections?.length ? (
-          <BookSection num={method.platforms?.length ? '第四节' : '第三节'} title="成稿章节">
+          <BookSection num={num.section()} title="成稿章节">
             <BookPoints ordered items={method.sections} />
           </BookSection>
         ) : null}
 
         {method.prompt ? (
-          <BookSection
-            num={method.platforms?.length && method.sections?.length ? '第五节' : method.platforms?.length || method.sections?.length ? '第四节' : '第三节'}
-            title="提示词全文"
-          >
+          <BookSection num={num.section()} title="提示词全文">
             <div className="mb-3 flex items-center justify-between gap-3">
               <p className="m-0 font-serif text-[12px] tracking-[0.08em] text-[#8a8577] dark:text-[#8b8577]">可整段复制，替换其中的占位项。</p>
               <button
@@ -201,7 +203,7 @@ export default function ResearchMethodsConsole() {
     <AdminPage
       hideTitle
       title="调研方法"
-      description="写作规范、调研风格和各类对象的现行方法都在这里。这些页面只给站长查阅，不作为前台调研文章发布。"
+      description="写作规范、写作方法和各类对象的现行方法都在这里。这些页面只给站长查阅，不作为前台调研文章发布。"
       stickyHeader
     >
       <BookShell>

@@ -69,7 +69,12 @@ function Row({ item, pending, onSchedule, onRestore }) {
   return (
     <tr className="border-t border-[#e4e5dc] align-top dark:border-[#1f2731]">
       <td className="px-3 py-2">
-        <a href={item.path} target="_blank" rel="noreferrer" className="break-all font-mono text-xs text-[#15140f] underline-offset-2 hover:underline dark:text-gray-100">{item.path}</a>
+        {item.title ? (
+          <p className="text-sm font-semibold text-[#15140f] dark:text-gray-100">{item.title}</p>
+        ) : (
+          <p className="text-sm font-medium text-[#6b6d63] dark:text-gray-400">（无标题记录，见路径）</p>
+        )}
+        <a href={item.path} target="_blank" rel="noreferrer" className="mt-1 block break-all font-mono text-xs text-[#53554d] underline-offset-2 hover:underline dark:text-gray-400">{item.path}</a>
         {item.note ? <p className="mt-1 text-xs text-[#6b6d63] dark:text-gray-400">{item.note}</p> : null}
         {item.inStaticList ? <p className="mt-1 text-xs text-[#8a7a55]">在静态清单内：sitemap / RSS 等构建期产物仍会隐藏，彻底恢复需同步删除代码清单</p> : null}
       </td>
@@ -204,7 +209,7 @@ export default function ContentMaintenanceConsole() {
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="bg-[#f3f4ee] text-xs text-[#6b6d63] dark:bg-[#121922] dark:text-gray-400">
             <tr>
-              <th className="px-3 py-2 font-medium">路径</th>
+              <th className="px-3 py-2 font-medium">标题 / 路径</th>
               <th className="px-3 py-2 font-medium">状态</th>
               <th className="px-3 py-2 font-medium">定时上架</th>
               <th className="px-3 py-2 font-medium">更新</th>

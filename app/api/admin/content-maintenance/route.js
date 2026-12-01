@@ -6,6 +6,7 @@ import {
   normalizeMaintenancePath,
 } from '../../../../lib/content/maintenanceContent'
 import { isMaintenanceRowActive, listMaintenanceRows } from '../../../../lib/content/maintenanceRuntime'
+import { loadMaintenanceTitlesByHref, titleForMaintenancePath } from '../../../../lib/content/maintenanceDisplay'
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
@@ -65,8 +66,11 @@ export async function GET(req) {
   const now = Date.now()
   try {
     const rows = await listMaintenanceRows(db)
+    const paths = rows.map((row) => row.path)
+    const titlesByHref = await loadMaintenanceTitlesByHref(db, paths).catch(() => new Map())
     const items = rows.map((row) => ({
       path: row.path,
+      title: titleForMaintenancePath(row.path, titlesByHref),
       note: row.note || '',
       restoreAt: row.restore_at == null ? null : Number(row.restore_at),
       createdAt: Number(row.created_at) || null,

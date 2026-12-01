@@ -10,6 +10,7 @@ import {
   isValidMaintenancePath,
   normalizeMaintenancePath,
 } from '../lib/content/maintenanceContent.js'
+import { titleForMaintenancePath } from '../lib/content/maintenanceDisplay.js'
 
 test('normalizeMaintenancePath strips query, hash and trailing slash', () => {
   assert.equal(normalizeMaintenancePath('/a/b/?x=1#top'), '/a/b')
@@ -44,6 +45,20 @@ test('rows expire at restore_at', () => {
   assert.ok(!isMaintenanceRowActive({ restore_at: now }, now))
   assert.ok(!isMaintenanceRowActive({ restore_at: now - 1 }, now))
   assert.ok(!isMaintenanceRowActive(null, now))
+})
+
+test('titleForMaintenancePath resolves research catalog and product pages', () => {
+  const titles = new Map()
+  assert.match(
+    titleForMaintenancePath('/articles/research/topics/workbuddy-sms-rcs-channel', titles),
+    /WorkBuddy/
+  )
+  assert.equal(titleForMaintenancePath('/products/new-message-phone', titles), '新消息手机｜硬件平台原生消息应用')
+  titles.set('/articles/research/topics/cpaas-industry-evolution', '来自 D1 的标题')
+  assert.equal(
+    titleForMaintenancePath('/articles/research/topics/cpaas-industry-evolution', titles),
+    '来自 D1 的标题'
+  )
 })
 
 test('static list matches migration 0148 seed', () => {

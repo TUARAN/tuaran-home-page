@@ -1,6 +1,8 @@
 import Link from 'next/link'
 
+import JsonLd from '../../../components/JsonLd'
 import PageContainer from '../../../components/PageContainer'
+import { SITE_URL } from '../../../../../lib/site/richPageSeo'
 import {
   RANBI_LEDGER_BSC,
   RANBI_ONCHAIN_RELEASE,
@@ -10,11 +12,28 @@ import {
 
 export const dynamic = 'force-static'
 
+const PAGE_TITLE = '燃币账本链上发布记录 · BNB Chain'
+const PAGE_DESCRIPTION =
+  '燃币公开账本摘要通过 TapeKit SiteRegistry.putFile 写入 BNB Smart Chain。链上保存快照哈希与转账摘要，完整消耗记录可在站内 JSON 复核。'
+
 export const metadata = {
-  title: '燃币账本链上发布记录 · BNB Chain',
-  description:
-    '燃币公开账本摘要通过 TapeKit SiteRegistry.putFile 写入 BNB Smart Chain。链上保存快照哈希与转账摘要，完整消耗记录可在站内 JSON 复核。',
+  title: PAGE_TITLE,
+  description: PAGE_DESCRIPTION,
   alternates: { canonical: '/ranbi/ledger/onchain' },
+  openGraph: {
+    title: PAGE_TITLE,
+    description: PAGE_DESCRIPTION,
+    url: '/ranbi/ledger/onchain',
+    type: 'website',
+  },
+}
+
+const pageJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: PAGE_TITLE,
+  description: PAGE_DESCRIPTION,
+  url: `${SITE_URL}/ranbi/ledger/onchain`,
 }
 
 export default function RanbiLedgerOnchainPage() {
@@ -23,6 +42,7 @@ export default function RanbiLedgerOnchainPage() {
 
   return (
     <PageContainer width="narrow" className="py-12">
+      <JsonLd data={pageJsonLd} />
       <header className="mb-8 border-b border-[var(--site-line)] pb-6">
         <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#fbf3df] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-[#7a5b1e] dark:bg-amber-950/30 dark:text-amber-200">
           Ranbi · BNB Chain

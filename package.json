@@ -61,6 +61,7 @@
     "test:deepseek-keys": "node --test tests/deepseek-keys.test.mjs",
     "test:ollama": "node --test tests/ollama-core.test.mjs",
     "supabase:auth-redirects:sync": "node scripts/sync-supabase-auth-redirect-urls.mjs",
+    "supabase:auth-email-templates:sync": "node scripts/sync-supabase-auth-email-templates.mjs",
     "credential:add": "node scripts/manage-login-credentials.mjs",
     "credential:disable": "node scripts/manage-login-credentials.mjs --disable",
     "test:credentials": "node --test tests/credential-auth.test.mjs",

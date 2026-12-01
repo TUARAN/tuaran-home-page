@@ -52,7 +52,8 @@ test('site-traffic-stats falls back to D1 when Umami is unavailable', async () =
 
 test('footer and traffic page document the fallback link and qualified-read anchor', () => {
   assert.match(route, /fetchPublicSiteTrafficSummary\(getIntegrationEnv\(\), now, db\)/)
-  assert.match(route, /fetchRecentProbeLatencyMs/)
+  assert.match(route, /fetchProbeLatencySummary/)
+  assert.match(route, /statsVersion: 2/)
   assert.match(footer, /stats\?\.fallback/)
   assert.match(footer, /\/traffic#qualified-reads/)
   assert.match(footer, /有效阅读量/)

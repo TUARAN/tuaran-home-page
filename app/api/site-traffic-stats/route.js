@@ -1,6 +1,6 @@
 import { getD1 } from '../../../lib/db/d1'
 import { getIntegrationEnv } from '../../../lib/site/integrationKeys'
-import { fetchRecentProbeLatencyMs } from '../../../lib/site/probeLatencyStats.mjs'
+import { fetchProbeLatencySummary } from '../../../lib/site/probeLatencyStats.mjs'
 import { fetchPublicSiteTrafficSummary } from '../../../lib/site/umamiShareStats.mjs'
 
 export const runtime = 'edge'
@@ -14,11 +14,16 @@ export async function GET() {
     db = null
   }
   const now = Date.now()
-  const [payload, avgLatencyMs] = await Promise.all([
+  const [payload, probeLatency] = await Promise.all([
     fetchPublicSiteTrafficSummary(getIntegrationEnv(), now, db),
-    db ? fetchRecentProbeLatencyMs(db, now) : Promise.resolve(null),
+    db ? fetchProbeLatencySummary(db, now) : Promise.resolve({ avgLatencyMs: null, lastProbeLatencyMs: null }),
   ])
-  return Response.json({ ...payload, avgLatencyMs: avgLatencyMs ?? null }, {
+  return Response.json({
+    ...payload,
+    statsVersion: 2,
+    avgLatencyMs: probeLatency?.avgLatencyMs ?? probeLatency?.lastProbeLatencyMs ?? null,
+    lastProbeLatencyMs: probeLatency?.lastProbeLatencyMs ?? null,
+  }, {
     headers: {
       'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
     },

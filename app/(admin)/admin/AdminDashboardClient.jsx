@@ -338,9 +338,9 @@ export default function AdminDashboardClient() {
   const recentUsers = overview?.recent?.users || []
   const activeStyle = overview?.recent?.style || null
   const todayTopContent = overview?.today?.topContent || []
-  const todayTopLoggedInReaders = overview?.today?.topLoggedInReaders || []
+  const todayTopReaders = overview?.today?.topReaders || []
   const todayAudienceBreakdown = overview?.today?.audience?.breakdown || []
-  const todayLoggedInUv = todayAudienceBreakdown.find((row) => row.type === 'user')?.uv
+  const todayReaderUv = todayAudienceBreakdown.reduce((sum, row) => sum + (Number(row.uv) || 0), 0) || null
   const systemHealthy = db?.status === 'connected' && ['reachable', 'access'].includes(ops?.status)
   const systemLabel = busy ? '正在同步' : systemHealthy ? '运行正常' : '需要留意'
   const systemTone = busy
@@ -420,10 +420,10 @@ export default function AdminDashboardClient() {
         <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[#e6e7df] px-4 py-3 dark:border-[#1b2430] md:px-5">
           <div>
             <h2 id="today-rankings-title" className="text-[13px] font-semibold text-[#15140f] dark:text-gray-100">
-              今日阅读与登录用户
+              今日阅读与读者
             </h2>
             <p className="mt-0.5 text-[10.5px] text-[#929487] dark:text-gray-500">
-              北京时间自然日 · 有效阅读口径 · 右侧仅展示登录账号排行 · 各显示前 8 名
+              北京时间自然日 · 有效阅读口径 · 右侧含登录用户与游客排行 · 各显示前 8 名
             </p>
           </div>
           <Link
@@ -446,18 +446,18 @@ export default function AdminDashboardClient() {
           </div>
           <div className="min-w-0 border-t border-[#e6e7df] dark:border-[#1b2430] md:border-t-0">
             <div className="flex items-baseline justify-between gap-2 border-b border-[#eceee6] px-4 py-2.5 dark:border-[#1b2430] md:px-5">
-              <h3 className="text-[12px] font-semibold text-[#3f4039] dark:text-gray-200">今日登录用户</h3>
+              <h3 className="text-[12px] font-semibold text-[#3f4039] dark:text-gray-200">今日读者</h3>
               <span className="text-[11px] tabular-nums text-[#67695d] dark:text-gray-400">
-                登录 <strong className="text-[#15140f] dark:text-gray-100">{todayLoggedInUv != null ? todayLoggedInUv : '—'}</strong> 人
+                合计 <strong className="text-[#15140f] dark:text-gray-100">{todayReaderUv != null ? todayReaderUv : '—'}</strong> UV
               </span>
             </div>
             <TodayAudienceStrip breakdown={todayAudienceBreakdown} loading={loadingOverview && !overview} />
             <ActiveReadersList
-              visitors={todayTopLoggedInReaders}
+              visitors={todayTopReaders}
               days={1}
               variant="dashboard"
               loading={loadingOverview && !overview}
-              emptyTitle="今天还没有登录用户阅读"
+              emptyTitle="今天还没有读者"
               returnTo="/admin"
             />
           </div>

@@ -1,6 +1,7 @@
 import ContentEngagement from '../../components/ContentEngagement'
 import ContentPvBeacon from '../../components/ContentPvBeacon'
 import PageContainer from '../../components/PageContainer'
+import SharePageButton from '../../components/SharePageButton'
 import {
   XIAOHONGSHU_COMMUNITY,
   XIAOHONGSHU_COMMUNITY_SLUG,
@@ -14,7 +15,7 @@ export const dynamic = 'force-static'
 export const metadata = {
   title: XIAOHONGSHU_COMMUNITY.title,
   description: XIAOHONGSHU_COMMUNITY.description,
-  keywords: ['小红书社群', '专供小红书社群', '硅基前沿', '种草', '笔记', '群公告', '涂阿燃', 'tuaran'],
+  keywords: ['小红书社群', '专供小红书社群', '硅基前沿', '资源福利', '群公告', '涂阿燃', 'tuaran'],
   alternates: { canonical: '/resources/xiaohongshu-community' },
   openGraph: {
     title: XIAOHONGSHU_COMMUNITY.title,
@@ -37,9 +38,21 @@ export default function XiaohongshuCommunityPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       <div className={styles.pageBackdrop}>
-        <PageContainer className="py-6 md:py-8">
+        <PageContainer className="py-8 md:py-12">
           <ContentPvBeacon category="resource" slug={XIAOHONGSHU_COMMUNITY_SLUG} />
-          <XiaohongshuCommunityView page={XIAOHONGSHU_COMMUNITY} />
+          <XiaohongshuCommunityView
+            page={XIAOHONGSHU_COMMUNITY}
+            shareSlot={
+              <span className={styles.share}>
+                <SharePageButton
+                  title={XIAOHONGSHU_COMMUNITY.title}
+                  text={XIAOHONGSHU_COMMUNITY.shareText}
+                  url={XIAOHONGSHU_COMMUNITY.url}
+                  idleLabel="转发福利包"
+                />
+              </span>
+            }
+          />
         </PageContainer>
         <ContentEngagement contentKey={`resource:${XIAOHONGSHU_COMMUNITY_SLUG}`} width="standard" />
       </div>

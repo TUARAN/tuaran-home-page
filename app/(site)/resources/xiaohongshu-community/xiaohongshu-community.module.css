@@ -1,16 +1,26 @@
 .pageBackdrop {
-  background-color: #fff1f4;
+  background-color: #f7f3ec;
   background-image:
-    url('/images/xiaohongshu-community/page-background.webp'),
-    linear-gradient(180deg, #fff5f3 0%, #fff1f4 48%, #ffece6 100%);
-  background-position: center top;
+    radial-gradient(1200px 520px at 85% -10%, rgba(200, 50, 63, 0.07), transparent 60%),
+    radial-gradient(900px 480px at -10% 30%, rgba(214, 199, 176, 0.35), transparent 65%);
   background-repeat: no-repeat;
-  background-size: 100% auto, cover;
   min-height: 100%;
 }
 
-@media (max-width: 768px) {
-  .pageBackdrop {
-    background-size: auto 760px, cover;
-  }
+.share :global(.article-action-button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  border: 1px solid #1c1917;
+  background: #1c1917;
+  color: #faf7f2;
+  padding: 0.5rem 1.1rem;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.2s ease;
+}
+
+.share :global(.article-action-button:hover) {
+  background: #3a3532;
 }

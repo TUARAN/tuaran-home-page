@@ -70,6 +70,7 @@ export async function POST(req) {
       totalDays: result.totalDays || 0,
       week: result.week || [],
       nextMilestone: result.nextMilestone || null,
+      dailyReward: result.dailyReward ?? null,
     })
   } catch {
     return Response.json({ error: 'INTERNAL_SERVER_ERROR' }, { status: 500 })

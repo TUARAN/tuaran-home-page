@@ -471,8 +471,16 @@ function DirectChannelLink({ channel, isActive, onNavigate }) {
   )
 }
 
-function getAccountId(user) {
-  return user?.login || user?.email || user?.id || '已登录'
+function getAccountDisplayName(user) {
+  const name = String(user?.name || '').trim()
+  if (name) return name
+  const login = String(user?.login || '').trim()
+  if (login) return login
+  const email = String(user?.email || '').trim()
+  if (email) return email
+  const id = String(user?.id || '').trim()
+  if (id) return id
+  return '已登录'
 }
 
 function getReturnPath(pathname) {
@@ -492,7 +500,7 @@ function AccountIdentity({ user, isOwner, loading, size = 'sm' }) {
             isLg ? 'text-[15px]' : 'text-[13.5px]',
           ].join(' ')}
         >
-          {loading ? pick(locale, '检查登录状态…', 'Checking sign-in…') : getAccountId(user)}
+          {loading ? pick(locale, '检查登录状态…', 'Checking sign-in…') : getAccountDisplayName(user)}
         </p>
       </div>
     </div>
@@ -612,7 +620,7 @@ function AccountMenu({ account, isOpen, onToggle, onClose, pathname, accountRef 
           <div className="site-account-name px-4 py-3">
             {loading
               ? pick(locale, '检查登录状态…', 'Checking sign-in…')
-              : `@${String(getAccountId(user)).replace(/^@/, '')}`}
+              : getAccountDisplayName(user)}
           </div>
           <div className="site-account-section">
             <AccountPopoverLink href="/account" onClick={onClose} icon={IconUser}>

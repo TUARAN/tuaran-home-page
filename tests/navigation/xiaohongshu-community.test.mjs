@@ -24,7 +24,7 @@ const LIVE_PAGES = {
   '/topics/ai-agents': 'app/(site)/topics/ai-agents/page.jsx',
   '/frontend-weekly': 'app/(site)/frontend-weekly/page.jsx',
   '/bookmarks/dev-resources': 'app/(site)/bookmarks/dev-resources/page.jsx',
-  '/prompt-center': 'app/(site)/prompt-center/page.jsx',
+  '/skill-center': 'app/(site)/skill-center/page.jsx',
   '/resources/ai-learning-library': 'app/(site)/resources/ai-learning-library/page.jsx',
   '/resources/edge-agent-development': 'app/(site)/resources/edge-agent-development/page.jsx',
 }
@@ -88,7 +88,7 @@ test('xiaohongshu community landing has three sections, real links, and honest p
     ['今日想安利', '上手小抄', '一起慢慢学'],
   )
   assert.doesNotMatch(
-    XIAOHONGSHU_COMMUNITY.sections.flatMap((section) => section.items).map((item) => `${item.title} ${item.note} ${item.cover}`).join('\n'),
+    XIAOHONGSHU_COMMUNITY.sections.flatMap((section) => section.items).map((item) => `${item.title} ${item.note} ${item.kicker}`).join('\n'),
     /AI 智能体|前端周看|开发资源|Prompt|智能体|DevOps/,
   )
 
@@ -118,7 +118,7 @@ test('xiaohongshu community landing has three sections, real links, and honest p
     assert.equal(existsSync(path.join(ROOT, LIVE_PAGES[pathname])), true, item.href)
   }
 
-  const promptSource = read('app/(site)/prompt-center/page.jsx')
+  const promptSource = read('app/(site)/agent-centers/promptTemplates.js')
   assert.match(promptSource, /id: 'task-brief'/)
   assert.match(promptSource, /id: 'rewrite'/)
 
@@ -144,32 +144,23 @@ test('xiaohongshu community page metadata and markup stay announcement-safe', as
   const html = await renderView()
   assert.match(html, /<h1[^>]*>专供小红书社群「硅基前沿」<\/h1>/)
   assert.match(html, /硅基前沿/)
-  assert.match(html, /群公告贴这里/)
+  assert.match(html, /群公告里点开即用/)
   assert.match(html, /今日想安利/)
   assert.match(html, /上手小抄/)
   assert.match(html, /一起慢慢学/)
   assert.match(html, /让它自己去跑一趟/)
   assert.match(html, /可以直接抄的说话稿/)
-  assert.match(html, /columns-2/)
-  assert.match(html, /rounded-\[18px\]/)
-  assert.match(html, /\/images\/xiaohongshu-community\/page-bg\.svg/)
-  assert.match(html, /\/images\/xiaohongshu-community\/hero\.svg/)
-  assert.match(html, /\/images\/xiaohongshu-community\/cover-blush\.svg/)
-  for (const file of [
-    'public/images/xiaohongshu-community/page-bg.svg',
-    'public/images/xiaohongshu-community/hero.svg',
-    'public/images/xiaohongshu-community/cover-blush.svg',
-    'public/images/xiaohongshu-community/cover-peach.svg',
-    'public/images/xiaohongshu-community/cover-coral.svg',
-    'public/images/xiaohongshu-community/cover-lilac.svg',
-    'public/images/xiaohongshu-community/cover-apricot.svg',
-    'public/images/xiaohongshu-community/cover-rose.svg',
-  ]) {
-    assert.equal(existsSync(path.join(ROOT, file)), true, file)
-  }
+  assert.match(html, /资源福利/)
+  assert.match(html, /Vol\.01/)
+  assert.match(html, /No\.01/)
+  assert.match(html, /开始领取/)
+  assert.match(html, /打开领取/)
+  assert.match(html, /sm:grid-cols-2/)
+  assert.match(html, /font-serif/)
+  assert.doesNotMatch(html, /\/images\/xiaohongshu-community\//)
   assert.doesNotMatch(html, /xhscdn|ci\.xiaohongshu\.com/)
-  assert.match(html, /href="\/prompt-center"/)
-  assert.match(html, /href="\/prompt-center#task-brief"/)
+  assert.match(html, /href="\/skill-center#prompt"/)
+  assert.match(html, /href="\/skill-center#task-brief"/)
   assert.match(html, /href="\/topics\/ai-agents"/)
   assert.match(html, /href="\/articles\/research\/companies\/matrixlink-blogger-alliance"/)
   assert.match(html, /陆续补充/)

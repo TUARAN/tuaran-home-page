@@ -17,7 +17,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { normalizeReturnTo } from '../../../lib/site/returnTo'
 import { EMAIL_AUTH_FRIENDLY_COPY } from '../../../lib/auth/emailVerificationGate'
 import AuthErrorSupport from '../components/AuthErrorSupport'
-import { EmailAuthUnifiedNotice } from '../components/EmailAuthFriendlyNotice'
 import { notifySessionChanged } from '../components/SessionProvider'
 import TurnstileChallenge from '../components/TurnstileChallenge'
 
@@ -190,10 +189,10 @@ export default function LoginClient() {
 
         <header className="mb-5">
           <h1 className="mb-2 font-serif text-3xl font-semibold leading-none tracking-[-0.06em] text-[#151513] dark:text-[#f2efe8] sm:text-4xl">
-            登录
+            登录/注册
           </h1>
           <p className="mb-0 text-sm leading-relaxed text-[#676660] dark:text-[#9ba2a5]">
-            有账号就登录；没有账号也会用同一组邮箱和密码自动注册，无需另开一页。
+            有账号可直接登录，没有账号也会用同一组邮箱和密码自动注册，7天内在邮件中激活即可。
           </p>
         </header>
 
@@ -234,11 +233,7 @@ export default function LoginClient() {
           />
         </div>
 
-        <div className="mt-5 mb-4">
-          <EmailAuthUnifiedNotice />
-        </div>
-
-        <form onSubmit={login} className="space-y-4">
+        <form onSubmit={login} className="mt-5 space-y-4">
           {emailConfirmed ? (
             <p className="text-sm text-emerald-700 dark:text-emerald-300">{EMAIL_AUTH_FRIENDLY_COPY.loginEmailConfirmedBanner}</p>
           ) : null}

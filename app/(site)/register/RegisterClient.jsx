@@ -11,7 +11,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { EMAIL_AUTH_FRIENDLY_COPY } from '../../../lib/auth/emailVerificationGate'
 import { normalizeReturnTo } from '../../../lib/site/returnTo'
 import AuthErrorSupport from '../components/AuthErrorSupport'
-import { EmailAuthRegisterNotice } from '../components/EmailAuthFriendlyNotice'
 import { notifySessionChanged } from '../components/SessionProvider'
 import TurnstileChallenge from '../components/TurnstileChallenge'
 
@@ -121,10 +120,6 @@ export default function RegisterClient() {
             </Link>
           </p>
         </header>
-
-        <div className="mb-5">
-          <EmailAuthRegisterNotice />
-        </div>
 
         <form onSubmit={register} className="space-y-4">
           <label className="block">

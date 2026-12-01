@@ -3,8 +3,8 @@ import LoginClient from './LoginClient'
 export const dynamic = 'force-static'
 
 export const metadata = {
-  title: '登录',
-  description: '登录 2aran.com 账号。',
+  title: '登录/注册',
+  description: '登录或注册 2aran.com 账号。',
   alternates: { canonical: '/login' },
   robots: {
     index: false,

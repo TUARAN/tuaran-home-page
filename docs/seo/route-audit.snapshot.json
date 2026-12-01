@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 253,
+    "routes": 256,
     "redirects": 23,
     "private": 61,
-    "registeredStatic": 123,
-    "indexable": 145,
-    "canonical": 166,
-    "openGraph": 99,
-    "jsonLd": 74,
+    "registeredStatic": 126,
+    "indexable": 146,
+    "canonical": 169,
+    "openGraph": 100,
+    "jsonLd": 75,
     "errors": 9,
     "warnings": 135
   },
@@ -2054,6 +2054,24 @@
       }
     },
     {
+      "path": "/forgot-password",
+      "file": "app/(site)/forgot-password/page.jsx",
+      "kind": "static",
+      "registered": true,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [
+          "/forgot-password"
+        ],
+        "noindex": "explicit",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
       "path": "/frontend-weekly",
       "file": "app/(site)/frontend-weekly/page.jsx",
       "kind": "static",
@@ -2700,6 +2718,26 @@
       }
     },
     {
+      "path": "/ranbi/ledger/onchain",
+      "file": "app/(site)/ranbi/ledger/onchain/page.jsx",
+      "kind": "static",
+      "registered": true,
+      "indexable": true,
+      "sitemap": true,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [
+          "/ranbi/ledger/onchain"
+        ],
+        "noindex": "inherited",
+        "openGraph": true,
+        "jsonLd": true,
+        "ogUrls": [
+          "/ranbi/ledger/onchain"
+        ]
+      }
+    },
+    {
       "path": "/rank",
       "file": "app/(rank)/rank/page.jsx",
       "kind": "static",
@@ -2748,6 +2786,24 @@
         "canonical": true,
         "canonicalValues": [
           "/register"
+        ],
+        "noindex": "explicit",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/reset-password",
+      "file": "app/(site)/reset-password/page.jsx",
+      "kind": "static",
+      "registered": true,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [
+          "/reset-password"
         ],
         "noindex": "explicit",
         "openGraph": false,

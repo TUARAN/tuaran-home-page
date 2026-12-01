@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import styles from './ResearchBook.module.css'
 
-export default function BookNavigation({ title, groups, activeId, onSelect }) {
+export default function BookNavigation({ title, groups, activeId, activeChapterId, onSelect, onSelectSection }) {
   const [hash, setHash] = useState('')
   useEffect(() => {
     const update = () => {
@@ -28,14 +28,34 @@ export default function BookNavigation({ title, groups, activeId, onSelect }) {
     return () => observer.disconnect()
   }, [groups, onSelect])
   const current = activeId ?? (hash || groups[0]?.items[0]?.id)
+  const currentChapter = activeChapterId ?? current
+
   return <details className={styles.toc} open>
     <summary className={styles.tocHead}><span className={styles.tocHeadZh}>目录</span><span className={styles.tocHeadEn}>{title}</span></summary>
     <nav aria-label={`${title}目录`}>
       {groups.map(group => <div key={group.id} className={styles.tocPart}>
         {group.label ? <p className={styles.tocPartLabel}>{group.label}</p> : null}
         <ul className={styles.tocList}>{group.items.map(item => <li key={item.id}>
-          {onSelect ? <button type="button" className={styles.tocButton} aria-current={current === item.id ? 'page' : undefined} onClick={() => onSelect(item.id)}>{item.title}</button>
-            : <a className={styles.tocButton} href={`#${item.id}`} aria-current={current === item.id ? 'location' : undefined}>{item.title}</a>}
+          {onSelect ? <button
+            type="button"
+            className={styles.tocButton}
+            aria-current={currentChapter === item.id && current === item.id ? 'page' : undefined}
+            onClick={() => onSelect(item.id)}
+          >{item.title}</button>
+            : <a className={styles.tocButton} href={`#${item.id}`} aria-current={currentChapter === item.id ? 'location' : undefined}>{item.title}</a>}
+          {item.sections?.length ? (
+            <ul className={styles.tocSections}>
+              {item.sections.map((section) => <li key={section.id}>
+                {onSelectSection ? <button
+                  type="button"
+                  className={styles.tocSectionButton}
+                  aria-current={current === section.id ? 'page' : undefined}
+                  onClick={() => onSelectSection(section.id, item.id)}
+                >{section.title}</button>
+                  : <a className={styles.tocSectionButton} href={`#${section.id}`} aria-current={current === section.id ? 'location' : undefined}>{section.title}</a>}
+              </li>)}
+            </ul>
+          ) : null}
         </li>)}</ul>
       </div>)}
     </nav>

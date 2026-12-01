@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
 import {
@@ -8,6 +8,15 @@ import {
   listResearchMethodItems,
   RESEARCH_METHOD_NAV,
 } from '../../../../lib/research/researchMethodCatalog'
+import {
+  enrichResearchMethodNav,
+  isResearchMethodSectionId,
+  methodIdFromSection,
+  RESEARCH_METHOD_BOOK_TITLE,
+  sectionDomId,
+  sectionsForResearchMethod,
+} from '../../../../lib/research/researchMethodSections'
+import { RESEARCH_STYLE_TEMPLATES } from '../../../../lib/research/researchStyleTemplates'
 import { AdminButton, AdminPage } from '../../components/ui'
 import {
   BookCover,
@@ -45,16 +54,48 @@ function useMethodSelection() {
   const searchParams = useSearchParams()
   const raw = searchParams.get('method')
   const method = METHOD_IDS.has(raw) ? raw : ''
+  const rawSection = searchParams.get('section') || ''
+  const methodSections = sectionsForResearchMethod(method, RESEARCH_STYLE_TEMPLATES)
+  const section = method && isResearchMethodSectionId(rawSection, RESEARCH_STYLE_TEMPLATES) && methodSections.some((entry) => entry.id === rawSection)
+    ? rawSection
+  : ''
 
-  function setMethod(next) {
+  function pushSelection(nextMethod, nextSection = '') {
     const params = new URLSearchParams(searchParams.toString())
-    if (!next) params.delete('method')
-    else params.set('method', next)
+    if (!nextMethod) {
+      params.delete('method')
+      params.delete('section')
+    } else {
+      params.set('method', nextMethod)
+      const allowed = sectionsForResearchMethod(nextMethod, RESEARCH_STYLE_TEMPLATES)
+      if (nextSection && allowed.some((entry) => entry.id === nextSection)) params.set('section', nextSection)
+      else params.delete('section')
+    }
     const query = params.toString()
     router.push(query ? `${pathname}?${query}` : pathname, { scroll: false })
   }
 
-  return [method, setMethod]
+  function setMethod(nextMethod) {
+    pushSelection(nextMethod, '')
+  }
+
+  function setSection(nextSection, nextMethod = method) {
+    const targetMethod = METHOD_IDS.has(nextMethod) ? nextMethod : methodIdFromSection(nextSection)
+    pushSelection(targetMethod, nextSection)
+  }
+
+  return [method, section, setMethod, setSection]
+}
+
+function useScrollToSection(section) {
+  useEffect(() => {
+    if (!section) return undefined
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.getElementById(sectionDomId(section))
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [section])
 }
 
 function methodMeta(method) {
@@ -119,7 +160,8 @@ function Overview({ onSelect }) {
   )
 }
 
-function MethodDetail({ method }) {
+function MethodDetail({ method, section }) {
+  useScrollToSection(section)
   const [copied, setCopied] = useState(false)
   const { chapter, folio } = methodMeta(method)
   const num = createNumbering()
@@ -137,7 +179,7 @@ function MethodDetail({ method }) {
   return (
     <PaperPage chapter={chapter} title={method.title} summary={method.summary} folio={folio}>
       <BookProse>
-        <BookSection num={num.section()} title="出处与版本">
+        <BookSection id={sectionDomId(`${method.id}:source`)} num={num.section()} title="出处与版本">
           <BookTable
             label={num.table()}
             title="本法的来源与去向"
@@ -157,24 +199,24 @@ function MethodDetail({ method }) {
           ) : null}
         </BookSection>
 
-        <BookSection num={num.section()} title="现行步骤">
+        <BookSection id={sectionDomId(`${method.id}:steps`)} num={num.section()} title="现行步骤">
           <BookPoints ordered items={method.steps} />
         </BookSection>
 
         {method.platforms?.length ? (
-          <BookSection num={num.section()} title="要打开的平台">
+          <BookSection id={sectionDomId(`${method.id}:platforms`)} num={num.section()} title="要打开的平台">
             <BookPoints items={method.platforms} />
           </BookSection>
         ) : null}
 
         {method.sections?.length ? (
-          <BookSection num={num.section()} title="成稿章节">
+          <BookSection id={sectionDomId(`${method.id}:outline`)} num={num.section()} title="成稿章节">
             <BookPoints ordered items={method.sections} />
           </BookSection>
         ) : null}
 
         {method.prompt ? (
-          <BookSection num={num.section()} title="提示词全文">
+          <BookSection id={sectionDomId(`${method.id}:prompt`)} num={num.section()} title="提示词全文">
             <div className="mb-3 flex items-center justify-between gap-3">
               <p className="m-0 font-serif text-[12px] tracking-[0.08em] text-[#8a8577] dark:text-[#8b8577]">可整段复制，替换其中的占位项。</p>
               <button
@@ -196,29 +238,35 @@ function MethodDetail({ method }) {
 }
 
 export default function ResearchMethodsConsole() {
-  const [method, setMethod] = useMethodSelection()
+  const [method, section, setMethod, setSection] = useMethodSelection()
   const selected = method ? getResearchMethod(method) : null
+  const tocGroups = useMemo(() => enrichResearchMethodNav(RESEARCH_METHOD_NAV, RESEARCH_STYLE_TEMPLATES), [])
 
   return (
     <AdminPage
       hideTitle
-      title="调研方法"
+      title={RESEARCH_METHOD_BOOK_TITLE}
       description="写作规范、写作方法和各类对象的现行方法都在这里。这些页面只给站长查阅，不作为前台调研文章发布。"
       stickyHeader
     >
       <BookShell>
-        <BookCover />
+        <BookCover spine={RESEARCH_METHOD_BOOK_TITLE} />
         <BookSpread>
           <BookToc
-            groups={RESEARCH_METHOD_NAV}
+            groups={tocGroups}
             method={method}
+            section={section}
+            bookTitle={RESEARCH_METHOD_BOOK_TITLE}
             onSelect={setMethod}
+            onSelectSection={setSection}
             onOverview={() => setMethod('')}
           />
           <div className="min-w-0">
             {!selected ? <Overview onSelect={setMethod} /> : null}
-            {selected?.kind === 'embed' ? <ResearchStyleClient embedded view={selected.view} book /> : null}
-            {selected?.kind === 'method' ? <MethodDetail method={selected} /> : null}
+            {selected?.kind === 'embed' ? (
+              <ResearchStyleClient embedded view={selected.view} book section={section} onStyleSectionSelect={setSection} />
+            ) : null}
+            {selected?.kind === 'method' ? <MethodDetail method={selected} section={section} /> : null}
           </div>
         </BookSpread>
       </BookShell>

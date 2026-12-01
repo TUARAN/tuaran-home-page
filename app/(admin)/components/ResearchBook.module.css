@@ -1,4 +1,4 @@
-/* 调研方法手册：封面 + 目录 + 书页。仅供站长后台，沿用站内纸张/衬线/金色的视觉语言。 */
+/* 写作方法论文册：封面 + 目录 + 书页。仅供站长后台，沿用站内纸张/衬线/金色的视觉语言。 */
 
 .book {
   --rb-ink: #22201a;
@@ -218,6 +218,32 @@
   width: 3px;
   border-radius: 2px;
   background: var(--rb-claret);
+}
+.tocSections {
+  margin: 2px 0 6px;
+  padding: 0 0 2px 10px;
+  border-left: 1px solid var(--rb-line);
+  list-style: none;
+}
+.tocSectionButton {
+  display: block;
+  width: 100%;
+  padding: 5px 4px 5px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--rb-faint);
+  font: 12px/1.55 Georgia, 'Noto Serif SC', serif;
+  text-align: left;
+  cursor: pointer;
+}
+.tocSectionButton:hover {
+  color: var(--rb-ink-soft);
+}
+.tocSectionButton[aria-current] {
+  color: var(--rb-ink);
+  font-weight: 600;
+  background: var(--rb-gold-soft);
+  border-radius: 3px;
 }
 .tocFoot {
   margin: 20px 0 0;

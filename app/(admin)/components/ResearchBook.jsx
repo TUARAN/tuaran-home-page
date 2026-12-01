@@ -57,7 +57,7 @@ export function BookSpread({ children }) {
   return <div className={styles.spread}>{children}</div>
 }
 
-export function BookCover({ title = BOOK.title, subtitle = BOOK.subtitle, edition = BOOK.edition, spine = '调研方法', line = BOOK.line }) {
+export function BookCover({ title = BOOK.title, subtitle = BOOK.subtitle, edition = BOOK.edition, spine = '写作方法论', line = BOOK.line }) {
   return (
     <header className={styles.cover}>
       <div className={styles.spine} aria-hidden="true">
@@ -76,17 +76,25 @@ export function BookCover({ title = BOOK.title, subtitle = BOOK.subtitle, editio
   )
 }
 
-export function BookToc({ groups, method, onSelect, onOverview }) {
+export function BookToc({ groups, method, section, onSelect, onSelectSection, onOverview, bookTitle = '写作方法论' }) {
   let chapter = 0
   const numbered = groups.map((group, partIndex) => ({
     ...group,
     label: partLabel(partIndex, group.label),
     items: group.items.map((item) => ({ ...item, title: `第${chapterNumber(chapter++)}章　${item.title}` })),
   }))
-  return <BookNavigation title="调研方法" activeId={method || 'overview'} onSelect={id => id === 'overview' ? onOverview() : onSelect(id)} groups={[
-    { id: 'preface', label: '序 · 全书概览', items: [{ id: 'overview', title: '翻开这本书' }] },
-    ...numbered,
-  ]} />
+  const tocActive = section || method || 'overview'
+  return <BookNavigation
+    title={bookTitle}
+    activeId={tocActive}
+    activeChapterId={method || 'overview'}
+    onSelect={id => id === 'overview' ? onOverview() : onSelect(id)}
+    onSelectSection={onSelectSection}
+    groups={[
+      { id: 'preface', label: '序 · 全书概览', items: [{ id: 'overview', title: '翻开这本书' }] },
+      ...numbered,
+    ]}
+  />
 }
 
 export function PaperPage({ chapter, title, summary, folio, running = BOOK.title, children }) {
@@ -169,9 +177,9 @@ export function BookProse({ children }) {
  */
 
 /** 节：章下面的分节，用中文数字编号。 */
-export function BookSection({ num, title, children }) {
+export function BookSection({ id, num, title, children }) {
   return (
-    <section className={styles.section}>
+    <section id={id} className={styles.section}>
       <h3 className={styles.sectionHead}>
         <span className={styles.sectionNum}>{num}</span>
         <span className={styles.sectionTitle}>{title}</span>

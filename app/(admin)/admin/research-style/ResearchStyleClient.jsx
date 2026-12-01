@@ -1,8 +1,9 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { getResearchMethod, listResearchMethodItems } from '../../../../lib/research/researchMethodCatalog'
+import { sectionDomId } from '../../../../lib/research/researchMethodSections'
 import { RESEARCH_STYLE_TEMPLATES, UNIVERSAL_BAN_PHRASES } from '../../../../lib/research/researchStyleTemplates'
 import { RESEARCH_STYLE_AUDIT } from '../../../../lib/research/styleAudit'
 import { AdminPage } from '../../components/ui'
@@ -20,7 +21,7 @@ import {
   folioFor,
 } from '../../components/ResearchBook'
 
-/** 章号跟随调研方法目录里的位置，不在这里写死。 */
+/** 章号跟随写作方法论目录里的位置，不在这里写死。 */
 function bookChapter(id) {
   const index = Math.max(0, listResearchMethodItems().findIndex((item) => item.id === id))
   const title = getResearchMethod(id)?.title || id
@@ -211,14 +212,14 @@ function BookRulesContent() {
 
   return (
     <>
-      <BookSection num="第一节" title="规则的来源">
+      <BookSection id={sectionDomId('rules:1')} num="第一节" title="规则的来源">
         <BookPara>
           措辞规则分成两层。通用禁语对所有风格生效，各风格自己的禁用表达是补充。构建之前先扫描稿件的
           Markdown，强制禁语直接列为待改，其余候选句由人结合上下文判断。
         </BookPara>
       </BookSection>
 
-      <BookSection num="第二节" title="通用禁语一览">
+      <BookSection id={sectionDomId('rules:2')} num="第二节" title="通用禁语一览">
         <BookPara>
           「不是 X，而是 Y」属于强制禁语，需要表达对照时拆成两句具体事实。其余候选表达由规则扫出，是否改动由人决定。
         </BookPara>
@@ -230,7 +231,7 @@ function BookRulesContent() {
         />
       </BookSection>
 
-      <BookSection num="第三节" title="存量处置">
+      <BookSection id={sectionDomId('rules:3')} num="第三节" title="存量处置">
         <BookPara>
           本次共扫描 {RESEARCH_STYLE_AUDIT.scannedFiles} 篇稿件，其中待修改{' '}
           {RESEARCH_STYLE_AUDIT.fixCount} 处，待人工判断 {RESEARCH_STYLE_AUDIT.reviewCount} 处。
@@ -301,12 +302,12 @@ function FlowFigure({ id, steps, label }) {
   )
 }
 
-function BookStyleDetail({ style, num, tables }) {
+function BookStyleDetail({ style, num, tables, sectionKey }) {
   if (!style) return null
   const toRows = (items) => (items || []).map((it) => [it.phrase, it.why])
 
   return (
-    <BookSection num={num} title={style.label}>
+    <BookSection id={sectionDomId(sectionKey)} num={num} title={style.label}>
       <BookSegment num="（一）" title="定位">
         <BookPara>{style.summary}</BookPara>
         <BookPara>{style.whyItMatters}</BookPara>
@@ -359,7 +360,7 @@ function BookStyleDetail({ style, num, tables }) {
 
 function BookTranslationSection({ num, figure, table }) {
   return (
-    <BookSection num={num} title="翻译与去 AI 味">
+    <BookSection id={sectionDomId('styles:translate')} num={num} title="翻译与去 AI 味">
       <BookPara>
         外文稿件翻成中文，固定走两步工具：先用 baoyu-translate 精翻，去掉英文语序和直译腔；再用 Humanizer-zh
         润色，去掉套话和公式化节奏。两步都过完，再跑一次站内措辞审计。顺序不能反：先润色再翻译，英文腔会被原样带回来。
@@ -471,7 +472,15 @@ function RulesPanel({ defaultOpen = false }) {
   return <RulesContent defaultOpen={defaultOpen} />
 }
 
-function BookRulesPanel() {
+function BookRulesPanel({ section }) {
+  useEffect(() => {
+    if (!section) return undefined
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(sectionDomId(section))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [section])
+
   return (
     <PaperPage
       chapter={bookChapter('rules').chapter}
@@ -486,12 +495,27 @@ function BookRulesPanel() {
   )
 }
 
-function StylesPanel({ book = false }) {
+function StylesPanel({ book = false, section = '', onStyleSectionSelect }) {
   const styles = useMemo(() => [...RESEARCH_STYLE_TEMPLATES], [])
   const initial = styles.find((t) => t.status === 'active') || styles[0]
   const [selectedId, setSelectedId] = useState(initial?.id)
   const selected = styles.find((t) => t.id === selectedId) || initial
   const activeRow = Math.max(0, styles.findIndex((s) => s.id === selected?.id))
+
+  useEffect(() => {
+    const match = section?.match(/^styles:detail:(.+)$/)
+    if (!match) return
+    const styleId = match[1]
+    if (styles.some((entry) => entry.id === styleId)) setSelectedId(styleId)
+  }, [section, styles])
+
+  useEffect(() => {
+    if (!section) return undefined
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(sectionDomId(section))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [section, selectedId])
 
   const orderNote = (
     <div className="rounded-xl border border-dashed border-[#caccc0] bg-transparent p-3 text-[11px] leading-relaxed text-[#73746a] dark:border-[#2d3744] dark:text-[#9aa3b3]">
@@ -522,7 +546,7 @@ function StylesPanel({ book = false }) {
         summary="先定写法，再写内容。同一组事实用不同风格写出来，取舍仍由人做；外文稿件另走翻译工具链。"
         folio={meta.folio}
       >
-        <BookSection num={orderSection} title="写作顺序">
+        <BookSection id={sectionDomId('styles:order')} num={orderSection} title="写作顺序">
           <BookFigure
             label={orderFigure}
             title="从选风格到审计措辞"
@@ -532,7 +556,7 @@ function StylesPanel({ book = false }) {
           </BookFigure>
         </BookSection>
 
-        <BookSection num={listSection} title="风格一览">
+        <BookSection id={sectionDomId('styles:list')} num={listSection} title="风格一览">
           <BookPara>
             写法决定材料的取舍和语气。现有 {styles.length} 种风格，选中一行，下一节展开它的定位、原则与骨架。
           </BookPara>
@@ -546,13 +570,22 @@ function StylesPanel({ book = false }) {
               style.category || '—',
               STATUS_LABEL[style.status] || style.status,
             ])}
-            onSelect={(i) => setSelectedId(styles[i].id)}
+            onSelect={(i) => {
+              const style = styles[i]
+              setSelectedId(style.id)
+              onStyleSectionSelect?.(`styles:detail:${style.id}`, 'styles')
+            }}
             activeRow={activeRow}
             note="选中一行，下一节展开该写法的完整体例。"
           />
         </BookSection>
 
-        <BookStyleDetail style={selected} num={detailSection} tables={detailTables} />
+        <BookStyleDetail
+          style={selected}
+          num={detailSection}
+          tables={detailTables}
+          sectionKey={selected ? `styles:detail:${selected.id}` : ''}
+        />
 
         <BookTranslationSection num={translateSection} figure={translateFigure} table={translateTable} />
       </PaperPage>
@@ -585,15 +618,21 @@ function StylesPanel({ book = false }) {
   )
 }
 
-export default function ResearchStyleClient({ embedded = false, view = 'all', book = false }) {
+export default function ResearchStyleClient({
+  embedded = false,
+  view = 'all',
+  book = false,
+  section = '',
+  onStyleSectionSelect,
+}) {
   const showRules = view === 'all' || view === 'rules'
   const showStyles = view === 'all' || view === 'styles'
 
   if (book) {
     return (
       <>
-        {showRules ? <BookRulesPanel /> : null}
-        {showStyles ? <StylesPanel book /> : null}
+        {showRules ? <BookRulesPanel section={view === 'rules' ? section : ''} /> : null}
+        {showStyles ? <StylesPanel book section={view === 'styles' ? section : ''} onStyleSectionSelect={onStyleSectionSelect} /> : null}
       </>
     )
   }

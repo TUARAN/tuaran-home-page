@@ -13,7 +13,7 @@ import JsonLd from './components/JsonLd'
 
 const SITE_URL = 'https://2aran.com'
 const SITE_TITLE = '涂阿燃的网络日志'
-const SITE_DESCRIPTION = '前端与 AI 工程、技术情报、知识库与调研。'
+const SITE_DESCRIPTION = '前端与 AI 工程、技术情报、知识库与社会调研。'
 
 const structuredData = {
   '@context': 'https://schema.org',

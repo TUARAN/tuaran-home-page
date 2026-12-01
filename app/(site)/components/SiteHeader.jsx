@@ -564,7 +564,7 @@ function NotificationList({ notifications, onNavigate, onRead, emptyLabel }) {
   )
 }
 
-function AccountMenu({ account, isOpen, onToggle, onClose, pathname, accountRef }) {
+function AccountMenu({ account, isOpen, onAvatarToggle, onClose, pathname, accountRef }) {
   const { locale, setLocale } = useLocale()
   const { resolvedTheme, setTheme } = useTheme()
   const [languageOpen, setLanguageOpen] = useState(false)
@@ -594,20 +594,19 @@ function AccountMenu({ account, isOpen, onToggle, onClose, pathname, accountRef 
 
   return (
     <div className="relative flex items-center gap-1.5" ref={accountRef}>
-      <button
-        type="button"
-        onClick={onToggle}
+      <Link
+        href="/messages"
+        onClick={onClose}
         aria-label={pick(locale, '查看消息', 'View messages')}
-        aria-expanded={isOpen}
-        className="site-account-notification-button"
+        className="site-account-notification-button no-underline"
       >
         <IconBell size={19} stroke={1.7} aria-hidden="true" />
         <NotificationBadge count={unread} />
-      </button>
+      </Link>
       <button
         type="button"
-        onClick={onToggle}
-        aria-haspopup="true"
+        onClick={onAvatarToggle}
+        aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label={pick(locale, '打开个人菜单', 'Open account menu')}
         className="site-account-avatar-button"
@@ -616,7 +615,11 @@ function AccountMenu({ account, isOpen, onToggle, onClose, pathname, accountRef 
       </button>
 
       {isOpen ? (
-        <div className="site-account-popover absolute right-0 top-full z-[130] mt-2 w-[min(92vw,320px)] overflow-hidden rounded-[14px] border">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="site-account-popover site-account-popover-panel absolute right-0 top-full z-[130] mt-2 w-[min(92vw,320px)] overflow-hidden rounded-[14px] border"
+        >
           <div className="site-account-name px-4 py-3">
             {loading
               ? pick(locale, '检查登录状态…', 'Checking sign-in…')
@@ -1088,12 +1091,9 @@ export default function SiteHeader() {
             <AccountMenu
               account={account}
               isOpen={accountOpen}
-              onToggle={() => {
-                setAccountOpen((cur) => {
-                  const next = !cur
-                  if (next) setMobileMenuOpen(false)
-                  return next
-                })
+              onAvatarToggle={() => {
+                setMobileMenuOpen(false)
+                setAccountOpen((cur) => !cur)
               }}
               onClose={() => setAccountOpen(false)}
               pathname={pathname}
@@ -1137,6 +1137,15 @@ export default function SiteHeader() {
         </div>
       </header>
 
+      {accountOpen ? (
+        <button
+          type="button"
+          className="site-account-popover-scrim fixed inset-0 z-[125] bg-black/30 xl:hidden"
+          aria-label={pick(locale, '关闭个人菜单', 'Close account menu')}
+          onClick={() => setAccountOpen(false)}
+        />
+      ) : null}
+
       <div
         className={[
           'fixed inset-0 z-[115] bg-[color-mix(in_srgb,var(--site-accent-strong)_18%,transparent)] transition-opacity duration-200 xl:hidden',
@@ -1159,12 +1168,14 @@ export default function SiteHeader() {
             </div>
           </MobileDrawerBlock>
           <MobileDrawerBlock ariaLabel={pick(locale, '账户', 'Account')}>
-            <MobileAccountPanel
-              account={account}
-              pathname={pathname}
-              embedded
-              onNavigate={() => setMobileMenuOpen(false)}
-            />
+            {!account.loading && !account.user ? (
+              <MobileAccountPanel
+                account={account}
+                pathname={pathname}
+                embedded
+                onNavigate={() => setMobileMenuOpen(false)}
+              />
+            ) : null}
             {!installed ? (
               <button
                 type="button"

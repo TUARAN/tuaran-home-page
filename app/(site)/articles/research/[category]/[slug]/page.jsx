@@ -33,6 +33,9 @@ import { parseResearchSourcePath } from '../../../../../../lib/research/research
 import DownloadPptButton from './DownloadPptButton'
 import EncryptedArticle from './EncryptedArticle'
 import ResearchBody from './ResearchBody'
+import MaintenanceNotice from '../../../../components/MaintenanceNotice'
+import { MAINTENANCE_NOTICE } from '../../../../../../lib/content/maintenanceContent'
+import { isMaintenanceResearchActive } from '../../../../../../lib/content/maintenanceRuntime'
 import RanbiPaywall from '../../../../components/RanbiPaywall'
 import LifeTrafficTest from './LifeTrafficTest'
 import RebuttalPersonalityTest from './RebuttalPersonalityTest'
@@ -52,6 +55,12 @@ export const dynamic = 'force-dynamic'
 
 export async function generateMetadata({ params }) {
   const { category, slug } = await params
+  if (await isMaintenanceResearchActive(category, slug)) {
+    return {
+      title: MAINTENANCE_NOTICE,
+      robots: { index: false, follow: false },
+    }
+  }
   const entry = await getRuntimeResearchEntry(category, slug)
   if (!entry) {
     return {
@@ -105,6 +114,7 @@ export async function generateMetadata({ params }) {
 export default async function ResearchDetailPage({ params }) {
   const { category, slug } = await params
   if (!RESEARCH_CATEGORIES.includes(category)) notFound()
+  if (await isMaintenanceResearchActive(category, slug)) return <MaintenanceNotice />
   const entry = await getRuntimeResearchEntry(category, slug)
   if (!entry) notFound()
   if (entry.slug !== slug) redirect(`/articles/research/${entry.category}/${entry.slug}`)

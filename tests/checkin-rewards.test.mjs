@@ -7,6 +7,7 @@ import {
   canMakeupCheckin,
   calculateCheckinStreak,
   checkinDayKey,
+  formatCheckinStatusNote,
   nextCheckinMilestone,
   rewardForStreak,
 } from '../lib/automation/checkinRewards.js'
@@ -26,6 +27,12 @@ test('three-day and seven-day milestones repeat in weekly cycles', () => {
   assert.deepEqual(rewardForStreak(7), { cycleDay: 7, bonus: 15 })
   assert.deepEqual(rewardForStreak(10), { cycleDay: 3, bonus: 5 })
   assert.deepEqual(nextCheckinMilestone(3), { day: 7, remaining: 4, bonus: 15 })
+})
+
+test('status note combines streak and cumulative totals', () => {
+  assert.equal(formatCheckinStatusNote({ streak: 2, totalDays: 18 }), '已连续 2 天，累计签到 18 天。')
+  assert.equal(formatCheckinStatusNote({ streak: 0, totalDays: 3 }), '累计签到 3 天。')
+  assert.equal(formatCheckinStatusNote({ streak: 0, totalDays: 0 }), '')
 })
 
 test('week view includes today and checked state', () => {

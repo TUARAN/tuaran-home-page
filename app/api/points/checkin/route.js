@@ -67,6 +67,7 @@ export async function POST(req) {
       balance: result.balance,
       alreadyCheckedIn,
       streak: result.streak || 0,
+      totalDays: result.totalDays || 0,
       week: result.week || [],
       nextMilestone: result.nextMilestone || null,
     })

@@ -1014,11 +1014,9 @@ export default function SiteHeader() {
             </Link>
           </div>
 
-          {pathname === '/' ? <div className="hidden min-w-0 flex-1 md:block xl:hidden"><SiteSearch mobile /></div> : <SiteSearch mobile />}
-
-          {pathname === '/' ? <div className="site-header-compact-picks flex shrink-0 items-center gap-1 sm:gap-2 md:hidden" aria-label={pick(locale, '推荐', 'Picks')}>
-            {HEADER_RECOMMENDATIONS.map((item) => <RecommendationLink key={item.href} item={item} />)}
-          </div> : null}
+          <div className="hidden min-w-0 flex-1 md:block xl:hidden">
+            <SiteSearch mobile />
+          </div>
 
           <div className="hidden min-w-0 flex-1 items-center gap-2 xl:flex">
             <nav ref={navWrapRef} aria-label={pick(locale, '主导航', 'Main navigation')} className="site-header-nav flex shrink-0 items-center gap-2">
@@ -1086,22 +1084,22 @@ export default function SiteHeader() {
             {HEADER_RECOMMENDATIONS.map((item) => <RecommendationLink key={item.href} item={item} />)}
           </div>
 
-          <AccountMenu
-            account={account}
-            isOpen={accountOpen}
-            onToggle={() => {
-              setAccountOpen((cur) => {
-                const next = !cur
-                if (next) setMobileMenuOpen(false)
-                return next
-              })
-            }}
-            onClose={() => setAccountOpen(false)}
-            pathname={pathname}
-            accountRef={accountRef}
-          />
+          <div className="site-header-trailing flex shrink-0 items-center gap-1">
+            <AccountMenu
+              account={account}
+              isOpen={accountOpen}
+              onToggle={() => {
+                setAccountOpen((cur) => {
+                  const next = !cur
+                  if (next) setMobileMenuOpen(false)
+                  return next
+                })
+              }}
+              onClose={() => setAccountOpen(false)}
+              pathname={pathname}
+              accountRef={accountRef}
+            />
 
-          <div className="flex items-center gap-1 xl:hidden">
             <button
               type="button"
               aria-label={mobileMenuOpen ? pick(locale, '关闭导航菜单', 'Close menu') : pick(locale, '打开导航菜单', 'Open menu')}
@@ -1113,7 +1111,7 @@ export default function SiteHeader() {
                   return next
                 })
               }}
-              className="header-icon-link"
+              className="header-icon-link xl:hidden"
             >
               <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className="h-[18px] w-[18px]">
                 {mobileMenuOpen ? (

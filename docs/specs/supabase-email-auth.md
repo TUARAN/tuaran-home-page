@@ -6,6 +6,7 @@
 
 - Supabase Auth 负责邮箱密码与确认状态。站内策略：**`/login` 单入口**——同一组邮箱密码点「继续」时先登录，若邮箱尚未注册则自动创建；`/register` 仅重定向到登录页。确认邮件用于找回密码、换设备与满额签到等长期权益，不作为继续浏览的硬门槛（未确认时降权见 `lib/auth/emailVerificationGate.js`）。实现见 `lib/auth/supabaseEmailEntry.js`。
 - Resend 的 `mail.2aran.com` 已验证，Supabase 自定义 SMTP 使用 `2aran <noreply@mail.2aran.com>`、`smtp.resend.com:465`、用户名 `resend`。SMTP 密钥只保存在 Supabase，不写入仓库。
+- 注册确认、找回密码、换绑邮箱等 **Auth 邮件正文与主题** 以仓库 `lib/supabase/authEmailTemplates.js` 为准（中文、礼貌口吻）；推到 hosted 项目：`SUPABASE_ACCESS_TOKEN=sbp_… npm run supabase:auth-email-templates:sync`（脚本见 `scripts/sync-supabase-auth-email-templates.mjs`）。未跑 sync 前 Supabase 控制台仍可能显示英文默认模板。
 - Supabase 项目 Site URL 为 `https://2aran.com`。Redirect URLs 至少包含 `https://2aran.com/login?emailConfirmed=1`、`https://2aran.com/reset-password`；本地开发另加 `http://localhost:3000/login?emailConfirmed=1`、`http://localhost:3000/reset-password`。可用 `SUPABASE_ACCESS_TOKEN=sbp_… npm run supabase:auth-redirects:sync` 合并写入（脚本见 `scripts/sync-supabase-auth-redirect-urls.mjs`），不覆盖白名单中已有条目。
 - 网站 `SUPABASE_URL` 与 publishable key 位于 `wrangler.toml`；`SUPABASE_EMAIL_AUTH_ENABLED=true`。服务不可用时邮箱接口返回 503，不回退到旧 D1 密码验证。
 - 邮箱注册/登录的人机策略（2026-11-30）：Edge 限流兜底；Turnstile **可选**——有 token 且校验通过则写入 `gotrue_meta_security.captcha_token`；无 token 或仅网络不可用（`TURNSTILE_UPSTREAM` 等）则**降级**调用 Supabase（不带 captcha）。显式伪造 token 仍拒绝。签到 `/checkin` 仍要求 Turnstile 通过，不走此降级。

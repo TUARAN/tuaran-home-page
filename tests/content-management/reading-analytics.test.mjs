@@ -77,7 +77,7 @@ test('public footer traffic uses umami share stats without owner auth', () => {
   assert.match(siteFooterTrafficSource, /现在延时/)
   assert.match(siteFooterTrafficSource, /平均延时/)
   assert.match(siteFooterTrafficSource, /readPageResponseMs/)
-  assert.match(siteFooterTrafficSource, /有效阅读量/)
+  assert.match(siteFooterTrafficSource, /StatVRule/)
   assert.match(siteFooterTrafficSource, /累计访问人数/)
   assert.match(siteFooterTrafficSource, /当前在线人数/)
   assert.match(siteFooterTrafficSource, /useSitePresence/)

@@ -49,7 +49,7 @@ const PAGE_TABS = Object.freeze([
 const PAGE_TAB_IDS = new Set(PAGE_TABS.map((item) => item.id))
 
 const CREATE_ERRORS = {
-  MIGRATION_REQUIRED: '任务表未建：请在 Cloudflare 执行迁移 0139 / 0141。',
+  MIGRATION_REQUIRED: '任务表未建：请在 Cloudflare 执行迁移 0139 / 0141 / 0150。',
   PLATFORMS_REQUIRED: '至少选一个平台。',
   MARKDOWN_TOO_LARGE: '正文超过 40 万字符，无法建任务。',
   BODY_TEXT_REQUIRED: '观点帖正文不能为空。',
@@ -372,6 +372,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
       token: data.token,
       title: titleForPrompt,
       contentShape,
+      plannedAt: data.plannedAt,
       origin: window.location.origin,
     }))
     setJobsVersion((value) => value + 1)

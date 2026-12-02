@@ -1,15 +1,6 @@
-import { getHomeRecommendationBootstrap } from '../../../lib/home/homeRecommendationBootstrap'
 import HomeFeaturedReadingClient from './HomeFeaturedReadingClient'
 
-export default async function HomeFeaturedReadingSlot() {
-  const bootstrap = await getHomeRecommendationBootstrap()
-  return (
-    <HomeFeaturedReadingClient
-      catalog={bootstrap.catalog}
-      initialSettings={bootstrap.settings}
-      initialRuntimeCatalogReady={bootstrap.runtimeCatalogReady}
-      recommendationPrimed={bootstrap.recommendationPrimed}
-      initialItems={bootstrap.initialItems}
-    />
-  )
+// 页面只生成加载占位，文章统一由线上推荐接口提供。
+export default function HomeFeaturedReadingSlot() {
+  return <HomeFeaturedReadingClient />
 }

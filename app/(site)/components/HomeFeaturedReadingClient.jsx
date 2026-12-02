@@ -18,7 +18,6 @@ import {
   HOME_RECOMMENDATION_RELOAD_GUARD,
   homeArticleScopeSurface,
   listHomeArticleScopeCatalog,
-  mergeHomeRecommendationCatalog,
   mergeHomeRecommendationSettings,
   nextHomeRecommendationBatchOffset,
   readHomeRecommendationBatchOffset,
@@ -86,6 +85,9 @@ export default function HomeFeaturedReadingClient({
   recommendationPrimed = false,
   initialItems,
 }) {
+  const [latestPreview, setLatestPreview] = useState(null)
+  const [latestReady, setLatestReady] = useState(false)
+  const [latestError, setLatestError] = useState(false)
   const [catalog, setCatalog] = useState(initialCatalog)
   const firstBatchLockedRef = useRef(true)
   const firstBatchItemsRef = useRef(
@@ -173,26 +175,40 @@ export default function HomeFeaturedReadingClient({
       return items.slice(0, HOME_DESKTOP_RECOMMENDED_COUNT)
     }
     if (scope === 'latest') {
-      return sliceHomeArticleScopeItems(latestWithPins, HOME_DESKTOP_RECOMMENDED_COUNT)
+      return latestPreview || sliceHomeArticleScopeItems(latestWithPins, HOME_DESKTOP_RECOMMENDED_COUNT)
     }
     return sliceHomeArticleScopeItems(scopeCatalog, HOME_PREVIEW_COUNT)
-  }, [items, latestWithPins, scope, scopeCatalog])
+  }, [items, latestPreview, latestWithPins, scope, scopeCatalog])
+  const listPending = scope === 'latest' ? !latestReady : !recommendationSynced
   const analyticsSurface = homeArticleScopeSurface(scope)
   const pinnedIds = useMemo(() => new Set(settings.pinnedIds), [settings.pinnedIds])
   useEffect(() => {
     let alive = true
-    fetch('/api/recommendations/home', { cache: 'no-store' })
-      .then((response) => response.ok ? response.json() : null)
+    fetch('/api/recommendations/home?view=latest-preview', { cache: 'no-store', signal: AbortSignal.timeout(15000) })
+      .then((response) => { if (!response.ok) throw new Error('preview failed'); return response.json() })
       .then((data) => {
         if (!alive) return
-        if (!data) {
+        if (!Array.isArray(data.catalog)) throw new Error('invalid preview')
+        setLatestPreview(data.catalog)
+        setLatestReady(true)
+        if (data.settings) setSettings(mergeHomeRecommendationSettings(data.settings))
+      })
+      .catch(() => {})
+      .then(() => alive ? fetch('/api/recommendations/home', { cache: 'no-store', signal: AbortSignal.timeout(15000) }) : null)
+      .then((response) => response?.ok ? response.json() : null)
+      .then((data) => {
+        if (!alive) return
+        if (!data || !Array.isArray(data.catalog)) {
+          setLatestError(true)
           if (!recommendationPrimedRef.current) setRecommendationSynced(true)
           return
         }
+        setLatestPreview(null)
+        setLatestReady(true)
         const wasUnprimed = !recommendationPrimedRef.current
         if (wasUnprimed) {
           const nextCatalog = Array.isArray(data.catalog)
-            ? mergeHomeRecommendationCatalog(initialCatalog, data.catalog)
+            ? data.catalog
             : initialCatalog
           const nextSettings = mergeHomeRecommendationSettings(
             data.settings || initialSettings || DEFAULT_HOME_RECOMMENDATION_CLIENT_SETTINGS,
@@ -207,7 +223,7 @@ export default function HomeFeaturedReadingClient({
           return
         }
         if (Array.isArray(data.catalog)) {
-          setCatalog((current) => mergeHomeRecommendationCatalog(current, data.catalog))
+          setCatalog(data.catalog)
         }
         if (data.settings) {
           const next = mergeHomeRecommendationSettings(data.settings)
@@ -219,7 +235,10 @@ export default function HomeFeaturedReadingClient({
         }
       })
       .catch(() => {
-        if (alive && !recommendationPrimedRef.current) setRecommendationSynced(true)
+        if (alive) {
+          setLatestError(true)
+          if (!recommendationPrimedRef.current) setRecommendationSynced(true)
+        }
       })
     return () => { alive = false }
   }, [])
@@ -386,19 +405,19 @@ export default function HomeFeaturedReadingClient({
           })}
         </nav>
       </div>
-      <div className={`relative${!recommendationSynced && scope === 'recommended' ? ' home-article-list-pending' : ''}`}>
+      <div className={`relative${listPending ? ' home-article-list-pending' : ''}`}>
         <div
           id="home-article-list"
           role="tabpanel"
           aria-labelledby={`home-article-scope-${scope}`}
           className={`home-reading-list transition-opacity duration-200 ${changing && scope === 'recommended' ? 'opacity-55' : 'opacity-100'}`}
           aria-live="polite"
-          aria-busy={!recommendationSynced && scope === 'recommended' ? 'true' : undefined}
+          aria-busy={listPending ? 'true' : undefined}
         >
-          {!recommendationSynced && scope === 'recommended' ? (
-            <HomeReadingListSkeleton />
+          {listPending ? (
+            latestError && scope === 'latest' ? <p role="status">最新文章暂时加载失败，请刷新重试。</p> : <HomeReadingListSkeleton />
           ) : null}
-          {(recommendationSynced || scope !== 'recommended') ? displayedItems.map((item, index) => (
+          {(!listPending) ? displayedItems.map((item, index) => (
             <FeaturedLink
               key={item.id}
               item={item}
@@ -408,7 +427,7 @@ export default function HomeFeaturedReadingClient({
               surface={analyticsSurface}
             />
           )) : null}
-          {recommendationSynced && !displayedItems.length ? (
+          {!listPending && !displayedItems.length ? (
             <div className="py-10 text-center text-[14px] text-[#77746a] dark:text-[#98a3b1]">
               {scope === 'resources' ? '暂时没有可展示的资源' : '暂时没有可展示的内容'}
             </div>

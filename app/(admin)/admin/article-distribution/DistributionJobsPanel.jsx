@@ -73,6 +73,18 @@ function formatTime(value) {
   return new Date(value).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
+function toDatetimeLocal(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (part) => String(part).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function plannedAtOf(job) {
+  return job.plannedAt || job.createdAt
+}
+
 function hasText(value) {
   return Boolean(value && value.trim() && value.trim() !== '无')
 }
@@ -192,7 +204,41 @@ function JobAdminNoteSection({ job, busy, onSave }) {
   )
 }
 
-function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote }) {
+function JobPlannedAtSection({ job, busy, onSave }) {
+  const saved = toDatetimeLocal(plannedAtOf(job))
+  const [draft, setDraft] = useState(saved)
+  useEffect(() => {
+    setDraft(saved)
+  }, [job.id, saved])
+  const dirty = draft !== saved
+  return (
+    <section className="space-y-2 rounded-lg border border-[#e1e2d9] p-3 dark:border-[#263142]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="m-0 text-[13px] font-semibold">计划执行时间</h3>
+        <span className="text-[11px] text-[#82847a] dark:text-gray-500">写入列表和领取指令。接口不拦截提前领取。</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="datetime-local"
+          aria-label="计划执行时间"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          className="min-w-0 rounded-lg border border-[#d8dad0] bg-white px-3 py-1.5 text-[12px] text-[#3f4039] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:bg-[#0c1118] dark:text-gray-200"
+        />
+        <AdminButton
+          type="button"
+          size="sm"
+          disabled={busy || !dirty || !draft}
+          onClick={() => onSave(new Date(draft).getTime())}
+        >
+          保存时间
+        </AdminButton>
+      </div>
+    </section>
+  )
+}
+
+function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedAt }) {
   useEffect(() => {
     function onKey(event) {
       if (event.key === 'Escape') onClose()
@@ -204,6 +250,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote }) {
   const status = JOB_STATUS[job.status] || JOB_STATUS.pending
   const results = new Map(job.results.map((result) => [result.platformId, result]))
   const meta = [
+    ['计划执行', formatTime(plannedAtOf(job))],
     ['创建', formatTime(job.createdAt)],
     ['领取', formatTime(job.claimedAt)],
     ['结束', formatTime(job.finishedAt)],
@@ -272,6 +319,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote }) {
             </div>
           ) : null}
 
+          <JobPlannedAtSection job={job} busy={busy} onSave={onSavePlannedAt} />
           <JobAdminNoteSection job={job} busy={busy} onSave={onSaveNote} />
 
           <div className="space-y-3">
@@ -400,7 +448,7 @@ export default function DistributionJobsPanel({ className = '' }) {
       if (query) params.set('q', query)
       const response = await fetch(`/api/admin/distribution-jobs?${params}`, { cache: 'no-store' })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表字段不全：请在 Cloudflare D1 依次执行迁移 0139、0141、0142、0143、0144、0145。' : data.error || `HTTP ${response.status}`)
+      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表字段不全：请在 Cloudflare D1 依次执行迁移 0139、0141、0142、0143、0144、0145、0150。' : data.error || `HTTP ${response.status}`)
       const total = Number(data.total) || 0
       const maxPage = Math.max(1, Math.ceil(total / JOBS_PAGE_SIZE))
       if (jobsPage > maxPage) {
@@ -503,6 +551,25 @@ export default function DistributionJobsPanel({ className = '' }) {
     }
   }
 
+  async function savePlannedAt(job, plannedAt) {
+    setBusyId(job.id)
+    try {
+      const response = await fetch('/api/admin/distribution-jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set_planned_at', id: job.id, plannedAt }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+      await load()
+      setState((current) => ({ ...current, notice: '计划执行时间已保存。', error: '' }))
+    } catch (error) {
+      setState((current) => ({ ...current, error: error.message }))
+    } finally {
+      setBusyId('')
+    }
+  }
+
   async function saveAdminNote(job, adminNote) {
     setBusyId(job.id)
     try {
@@ -541,6 +608,7 @@ export default function DistributionJobsPanel({ className = '' }) {
           token: data.token,
           title: job.title,
           contentShape: job.contentShape || 'article',
+          plannedAt: plannedAtOf(job),
         }))
         notice = copied ? '已复制新的领取指令，旧指令作废。' : '新 token 已签发，但复制失败，请重试。'
       }
@@ -594,7 +662,7 @@ export default function DistributionJobsPanel({ className = '' }) {
               {job.title}
             </a>
             <p className="m-0 mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-[11px] tabular-nums text-[#82847a] dark:text-gray-500">
-              <span className="shrink-0">{formatTime(job.createdAt)}</span>
+              <span className="shrink-0" title={`计划执行时间 ${formatTime(plannedAtOf(job))}`}>计划执行 {formatTime(plannedAtOf(job))}</span>
               {count ? (
                 <span className="inline-flex min-w-0 items-center gap-0.5 truncate text-amber-700 dark:text-amber-300" title={`${count} 个平台回报了手册偏差`}>
                   <IconAlertTriangle size={12} className="shrink-0" aria-hidden="true" />
@@ -693,7 +761,7 @@ export default function DistributionJobsPanel({ className = '' }) {
     <Section
       className={className}
       title="智能体任务台"
-      description="长文与观点帖任务及逐平台回报。列表可按形态、执行者（智能体 · 模型）筛选；详情含观点帖预览、各平台成稿链与执行者。"
+      description="长文与观点帖任务及逐平台回报。列表写出计划执行时间，可按形态、执行者（智能体 · 模型）筛选；详情可改计划时间，并含观点帖预览、各平台成稿链与执行者。"
       actions={(
         <AdminButton type="button" size="sm" onClick={load} disabled={state.loading}>
           <IconRefresh size={15} /> 刷新
@@ -792,6 +860,7 @@ export default function DistributionJobsPanel({ className = '' }) {
           onClose={closeDetail}
           onAct={act}
           onSaveNote={(adminNote) => saveAdminNote(detailJob, adminNote)}
+          onSavePlannedAt={(plannedAt) => savePlannedAt(detailJob, plannedAt)}
         />
       ) : null}
     </Section>

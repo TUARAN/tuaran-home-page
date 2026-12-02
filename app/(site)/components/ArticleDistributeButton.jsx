@@ -56,7 +56,7 @@ export default function ArticleDistributeButton({
         const job = await response.json()
         return {
           mode: 'job',
-          text: buildDistributionClaimPrompt({ jobId: job.id, token: job.token, title, origin: window.location.origin }),
+          text: buildDistributionClaimPrompt({ jobId: job.id, token: job.token, title, plannedAt: job.plannedAt, origin: window.location.origin }),
         }
       }
     } catch {

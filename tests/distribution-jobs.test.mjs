@@ -16,12 +16,14 @@ import {
   finishDistributionJob,
   hashDistributionToken,
   listDistributionJobs,
+  parsePlannedAt,
   recordDistributionJobEvent,
   reissueDistributionJobToken,
   reportDistributionResult,
   reportDistributionRetro,
   summarizeJobStatus,
   updateDistributionJobAdminNote,
+  updateDistributionJobPlannedAt,
 } from '../lib/distribution/jobs.js'
 import { buildDistributionClaimPrompt } from '../lib/distribution/taskPrompt.js'
 
@@ -34,6 +36,7 @@ async function createD1() {
   sqlite.exec(await readFile(new URL('../migrations/0143_distribution_result_attempts.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0144_distribution_job_retros.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0145_distribution_job_admin_note.sql', import.meta.url), 'utf8'))
+  sqlite.exec(await readFile(new URL('../migrations/0150_distribution_job_planned_at.sql', import.meta.url), 'utf8'))
   return {
     sqlite,
     prepare(sql) {
@@ -83,6 +86,7 @@ test('同 contentKey 重复建任务默认冲突，可复用或强制新建', as
   const reused = await createDistributionJob(db, payload, { now: 3_000, duplicatePolicy: 'reuse' })
   assert.equal(reused.id, first.id)
   assert.equal(reused.reused, true)
+  assert.equal(reused.plannedAt, first.plannedAt)
   assert.notEqual(reused.token, first.token)
   assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM distribution_jobs').get().n, 1)
   await createDistributionJob(db, payload, { now: 4_000, duplicatePolicy: 'create_new' })
@@ -300,9 +304,42 @@ test('领取指令只带任务地址和 token，不带正文', () => {
   assert.ok(prompt.includes('- 任务地址：http://localhost:3000/api/distribution/agent/jobs/abc'))
   assert.ok(prompt.includes('- token：tok'))
   assert.ok(prompt.includes('- 文章：T 1'))
+  assert.ok(!prompt.includes('计划执行时间'))
   assert.ok(buildDistributionClaimPrompt({ jobId: 'abc', token: 'tok', title: '短', contentShape: 'short' }).includes('形态：观点帖'))
   assert.ok(!prompt.includes('markdown'))
   assert.ok(buildDistributionClaimPrompt({ jobId: 'abc', token: 't' }).includes(`${SITE_ORIGIN}/api/distribution/agent/jobs/abc`))
+  const planned = buildDistributionClaimPrompt({
+    jobId: 'abc',
+    token: 'tok',
+    title: 'T',
+    plannedAt: Date.parse('2026-12-02T05:21:00.000Z'),
+  })
+  assert.ok(planned.includes('- 计划执行时间：2026-12-02 13:21（北京时间）'))
+})
+
+test('计划执行时间默认等于创建时间，可改写', async () => {
+  const db = await createD1()
+  const now = 1_700_000_000_000
+  const created = await createDistributionJob(db, { ...ARTICLE, contentKey: 'plan', platformIds: ['juejin'] }, { now })
+  assert.equal(created.plannedAt, now)
+  assert.equal(parsePlannedAt(undefined, now), now)
+  const { jobs } = await listDistributionJobs(db)
+  assert.equal(jobs[0].plannedAt, now)
+
+  const future = now + 3_600_000
+  const updated = await updateDistributionJobPlannedAt(db, created.id, future, now + 1_000)
+  assert.equal(updated.plannedAt, future)
+  const { jobs: after } = await listDistributionJobs(db)
+  assert.equal(after[0].plannedAt, future)
+
+  const explicit = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'plan-2', platformIds: ['csdn'], plannedAt: future },
+    { now },
+  )
+  assert.equal(explicit.plannedAt, future)
+  await assert.rejects(updateDistributionJobPlannedAt(db, created.id, 'nope', now), /INVALID_PLANNED_AT/)
+  await assert.rejects(updateDistributionJobPlannedAt(db, created.id, now + 400 * 24 * 60 * 60 * 1000, now), /INVALID_PLANNED_AT/)
 })
 
 test('执行者标签：逐平台去重，缺逐平台记录时退回任务级字段（#711）', async () => {

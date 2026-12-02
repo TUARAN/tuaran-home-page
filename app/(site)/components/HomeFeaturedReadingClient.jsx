@@ -10,8 +10,11 @@ import {
   getHomeRecommendationBatchNumber,
   getHomeRecommendationNavigationType,
   getHomeRecommendationRotateDelayMs,
-  HOME_ARTICLE_SCOPE_KEYS,
+  HOME_ARTICLE_HOME_VISIBLE_COUNT,
   HOME_ARTICLE_SCOPE_META,
+  HOME_ARTICLE_SCOPE_TAB_KEYS,
+  chooseHomeLatestInitialBatch,
+  orderHomeLatestCatalogWithPins,
   HOME_RECOMMENDATION_RELOAD_GUARD,
   homeArticleScopeSurface,
   listHomeArticleScopeCatalog,
@@ -36,7 +39,7 @@ import { T } from './LocaleProvider'
 
 const CHANGE_BATCH_MS = 260
 const HOME_PREVIEW_COUNT = 6
-const HOME_DESKTOP_RECOMMENDED_COUNT = 10
+const HOME_DESKTOP_RECOMMENDED_COUNT = HOME_ARTICLE_HOME_VISIBLE_COUNT
 
 function clearHomeBatchReloadHint() {
   if (typeof document === 'undefined') return
@@ -96,7 +99,7 @@ export default function HomeFeaturedReadingClient({
   const [automaticBatchNumber, setAutomaticBatchNumber] = useState(0)
   const [batchOffset, setBatchOffset] = useState(0)
   const [changing, setChanging] = useState(false)
-  const [scope, setScope] = useState('recommended')
+  const [scope, setScope] = useState('latest')
   const [recommendationSynced, setRecommendationSynced] = useState(
     recommendationPrimed && Array.isArray(initialItems) && initialItems.length > 0,
   )
@@ -161,11 +164,19 @@ export default function HomeFeaturedReadingClient({
     () => listHomeArticleScopeCatalog(catalog, settings, scope),
     [catalog, settings, scope],
   )
-  const scopedItems = useMemo(
-    () => (scope === 'recommended' ? items : sliceHomeArticleScopeItems(scopeCatalog, HOME_PREVIEW_COUNT)),
-    [items, scope, scopeCatalog],
+  const latestWithPins = useMemo(
+    () => orderHomeLatestCatalogWithPins(catalog, settings),
+    [catalog, settings],
   )
-  const displayedItems = scope === 'recommended' ? items.slice(0, HOME_DESKTOP_RECOMMENDED_COUNT) : scopedItems
+  const displayedItems = useMemo(() => {
+    if (scope === 'recommended') {
+      return items.slice(0, HOME_DESKTOP_RECOMMENDED_COUNT)
+    }
+    if (scope === 'latest') {
+      return sliceHomeArticleScopeItems(latestWithPins, HOME_DESKTOP_RECOMMENDED_COUNT)
+    }
+    return sliceHomeArticleScopeItems(scopeCatalog, HOME_PREVIEW_COUNT)
+  }, [items, latestWithPins, scope, scopeCatalog])
   const analyticsSurface = homeArticleScopeSurface(scope)
   const pinnedIds = useMemo(() => new Set(settings.pinnedIds), [settings.pinnedIds])
   useEffect(() => {
@@ -186,13 +197,7 @@ export default function HomeFeaturedReadingClient({
           const nextSettings = mergeHomeRecommendationSettings(
             data.settings || initialSettings || DEFAULT_HOME_RECOMMENDATION_CLIENT_SETTINGS,
           )
-          firstBatchItemsRef.current = chooseHomeRecommendationBatch(
-            nextCatalog,
-            nextSettings,
-            0,
-            [],
-            { includeHighlights: true },
-          )
+          firstBatchItemsRef.current = chooseHomeLatestInitialBatch(nextCatalog, nextSettings)
           firstBatchLockedRef.current = true
           recommendationPrimedRef.current = true
           setCatalog(nextCatalog)
@@ -361,7 +366,7 @@ export default function HomeFeaturedReadingClient({
           <HomeSectionCouplet section="articles" />
         </div>
         <nav className="home-section-tabs" role="tablist" aria-label="首页文章范围">
-          {HOME_ARTICLE_SCOPE_KEYS.map((key) => {
+          {HOME_ARTICLE_SCOPE_TAB_KEYS.map((key) => {
             const active = scope === key
             const meta = HOME_ARTICLE_SCOPE_META[key]
             return (
@@ -397,7 +402,7 @@ export default function HomeFeaturedReadingClient({
             <FeaturedLink
               key={item.id}
               item={item}
-              isPinned={scope === 'recommended' && pinnedIds.has(item.id)}
+              isPinned={(scope === 'recommended' || scope === 'latest') && pinnedIds.has(item.id)}
               desktopOnly={scope === 'recommended' && index >= HOME_PREVIEW_COUNT}
               position={index + 1}
               surface={analyticsSurface}

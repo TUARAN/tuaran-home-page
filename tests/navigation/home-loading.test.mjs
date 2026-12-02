@@ -134,7 +134,7 @@ test('initial recommendations are deterministic for matching server and hydratio
   assert.equal(first, second)
 })
 
-test('home article list does not paint a built-in pin before admin settings load', () => {
+test('home latest list does not show admin pins before recommendation settings load', () => {
   const batchCatalog = [
     {
       id: 'research:topics:workbuddy-tutorial-resources',
@@ -155,8 +155,9 @@ test('home article list does not paint a built-in pin before admin settings load
     recommendationPrimed: false,
     initialRuntimeCatalogReady: false,
   })))
-  assert.match(html, /aria-busy="true"/)
-  assert.doesNotMatch(html, /置顶|home-badge-pinned|腾讯 WorkBuddy 免费学习资源/)
+  assert.match(html, /home-article-scope-latest[^>]*aria-selected="true"/)
+  assert.doesNotMatch(html, /置顶|home-badge-pinned/)
+  assert.doesNotMatch(html, /腾讯 WorkBuddy 免费学习资源/)
 })
 
 test('home article list paints pinned items when recommendations are primed on the server', () => {
@@ -174,7 +175,7 @@ test('home article list paints pinned items when recommendations are primed on t
   }
   const batchCatalog = [workbuddy, ...catalog]
   const initialSettings = { pinnedIds: [pinnedId] }
-  const initialItems = engine.chooseHomeRecommendationBatch(batchCatalog, initialSettings, 0, [], { includeHighlights: true })
+  const initialItems = engine.chooseHomeLatestInitialBatch(batchCatalog, initialSettings)
   const html = renderToStaticMarkup(React.createElement(Reading, {
     catalog: batchCatalog,
     initialSettings,
@@ -186,15 +187,17 @@ test('home article list paints pinned items when recommendations are primed on t
   assert.match(html, /腾讯 WorkBuddy 免费学习资源/)
 })
 
-test('home article list keeps the latest tab and does not render a latest badge', () => {
+test('home article list defaults to latest, hides core tab, and does not render a latest badge', () => {
   const html = renderToStaticMarkup(React.createElement(Reading, readingProps()))
   assert.match(html, /首屏文章/)
-  assert.match(html, /推荐/)
   assert.match(html, /最新/)
   assert.match(html, /资源/)
   assert.match(html, /home-article-scope-ai_dev/)
   assert.match(html, />AI</)
   assert.match(html, /home-article-scope-observation/)
+  assert.match(html, /home-article-scope-latest[^>]*aria-selected="true"/)
+  assert.doesNotMatch(html, /home-article-scope-recommended/)
+  assert.doesNotMatch(html, />主线</)
   assert.doesNotMatch(html, /home-badge-latest/)
 })
 

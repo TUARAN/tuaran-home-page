@@ -189,6 +189,10 @@ const bookGroups = [
     id: 'masters',
     title: '第三层：投资大师与长期主义',
     description: '从人物和信件里学判断力、约束感、机会成本，而不是只抄持仓。',
+    related: {
+      label: '人物调研：沃伦·巴菲特的 61 年复利与交接',
+      href: '/articles/research/people/warren-buffett',
+    },
     books: [
       {
         title: '滚雪球',
@@ -380,6 +384,16 @@ export default function SpeedrunInvestingPage() {
                         {group.title}
                       </h2>
                       <p className="mt-2 text-sm leading-7 text-[var(--site-muted)]">{group.description}</p>
+                      {group.related ? (
+                        <p className="mt-2 text-sm leading-7">
+                          <Link
+                            href={group.related.href}
+                            className="font-semibold text-[var(--site-accent)] underline underline-offset-4 hover:text-[var(--site-accent-strong)]"
+                          >
+                            {group.related.label}
+                          </Link>
+                        </p>
+                      ) : null}
                     </div>
 
                     <div className="divide-y divide-[var(--site-line)] border-y border-[var(--site-line)]">

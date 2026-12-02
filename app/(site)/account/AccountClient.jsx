@@ -10,6 +10,7 @@ import {
 } from '../../../lib/auth/accountDeactivation.constants'
 import { useSessionAccount } from '../components/SessionProvider'
 import UserAvatar from '../components/UserAvatar'
+import AccountHubSection from './AccountHubSection'
 import AccountUnlocksPanel from './AccountUnlocksPanel'
 import styles from './account.module.css'
 
@@ -510,6 +511,8 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
             查看完整记录 <IconArrowRight size={14} aria-hidden="true" />
           </button>
         </section>
+
+        <AccountHubSection />
 
         <p className={styles.deactivateEntryWrap}>
           <button

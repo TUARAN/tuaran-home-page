@@ -29,6 +29,7 @@ import { useLocale } from './LocaleProvider'
 import { usePwaInstall } from './PwaInstallGuide'
 import { useSessionAccount } from './SessionProvider'
 import { pick } from '../../../lib/site/i18n'
+import { getOwnerAdminHref } from '../../../lib/admin/adminRoutes'
 import {
   SITE_ADMIN_NAV_LINK,
   SITE_AUTHORITY_LINKS,
@@ -724,7 +725,7 @@ function AccountMenu({ account, isOpen, onAvatarToggle, onClose, pathname, accou
           <div className="site-account-section">
             {showAdminLink ? (
               <AccountPopoverLink
-                href={SITE_ADMIN_NAV_LINK.href}
+                href={getOwnerAdminHref('/admin')}
                 onClick={onClose}
                 icon={IconLayoutDashboard}
               >
@@ -746,11 +747,24 @@ function AccountMenu({ account, isOpen, onAvatarToggle, onClose, pathname, accou
 }
 
 function AccountPopoverLink({ href, onClick, icon: Icon, children, indicator = false }) {
-  return (
-    <Link href={href} onClick={onClick} className="site-account-menu-item">
+  const className = 'site-account-menu-item'
+  const body = (
+    <>
       <Icon size={20} stroke={1.65} aria-hidden="true" />
       <span>{children}</span>
       {indicator ? <span className="ml-auto h-2 w-2 rounded-full bg-rose-600" aria-label="有新内容" /> : null}
+    </>
+  )
+  if (/^https?:\/\//.test(href)) {
+    return (
+      <a href={href} onClick={onClick} className={className}>
+        {body}
+      </a>
+    )
+  }
+  return (
+    <Link href={href} onClick={onClick} className={className}>
+      {body}
     </Link>
   )
 }
@@ -846,8 +860,8 @@ function MobileAccountPanel({ account, pathname, onNavigate, embedded = false })
           </div>
           <div className="site-mobile-drawer-account-links">
             {showAdminLink ? (
-              <Link
-                href={SITE_ADMIN_NAV_LINK.href}
+              <a
+                href={getOwnerAdminHref('/admin')}
                 onClick={onNavigate}
                 className="site-mobile-drawer-row"
               >
@@ -856,7 +870,7 @@ function MobileAccountPanel({ account, pathname, onNavigate, embedded = false })
                   <span>{navLabel(SITE_ADMIN_NAV_LINK, locale)}</span>
                 </span>
                 <MobileDrawerChevron />
-              </Link>
+              </a>
             ) : null}
             <a href={logoutHref} className="site-mobile-drawer-row site-mobile-drawer-row-muted">
               <span className="flex items-center gap-2.5">
@@ -1091,17 +1105,19 @@ export default function SiteHeader() {
           </div>
 
           <div className="site-header-trailing flex shrink-0 items-center gap-1">
-            <AccountMenu
-              account={account}
-              isOpen={accountOpen}
-              onAvatarToggle={() => {
-                setMobileMenuOpen(false)
-                setAccountOpen((cur) => !cur)
-              }}
-              onClose={() => setAccountOpen(false)}
-              pathname={pathname}
-              accountRef={accountRef}
-            />
+            <div className="hidden md:contents">
+              <AccountMenu
+                account={account}
+                isOpen={accountOpen}
+                onAvatarToggle={() => {
+                  setMobileMenuOpen(false)
+                  setAccountOpen((cur) => !cur)
+                }}
+                onClose={() => setAccountOpen(false)}
+                pathname={pathname}
+                accountRef={accountRef}
+              />
+            </div>
 
             <button
               type="button"
@@ -1143,7 +1159,7 @@ export default function SiteHeader() {
       {accountOpen ? (
         <button
           type="button"
-          className="site-account-popover-scrim fixed inset-0 z-[125] bg-black/30 xl:hidden"
+          className="site-account-popover-scrim fixed inset-0 z-[110] hidden bg-black/30 md:block xl:hidden"
           aria-label={pick(locale, '关闭个人菜单', 'Close account menu')}
           onClick={() => setAccountOpen(false)}
         />
@@ -1170,34 +1186,36 @@ export default function SiteHeader() {
               <SiteSearch mobile />
             </div>
           </MobileDrawerBlock>
-          <MobileDrawerBlock ariaLabel={pick(locale, '账户', 'Account')}>
-            {!account.loading && !account.user ? (
-              <MobileAccountPanel
-                account={account}
-                pathname={pathname}
-                embedded
-                onNavigate={() => setMobileMenuOpen(false)}
-              />
-            ) : null}
-            {!installed ? (
-              <button
-                type="button"
-                className="site-mobile-drawer-row border-t border-[var(--site-line)]"
-                onClick={() => {
-                  setMobileMenuOpen(false)
-                  openInstallGuide()
-                }}
-              >
-                <span className="flex items-center gap-2.5">
-                  <IconDeviceMobile size={18} stroke={1.7} aria-hidden="true" />
-                  <span>{pick(locale, '添加到桌面', 'Add to Home Screen')}</span>
-                </span>
-                <MobileDrawerChevron />
-              </button>
-            ) : null}
-            <MobileDrawerDisplaySettings />
-            <MobileDrawerRssRow account={account} onNavigate={() => setMobileMenuOpen(false)} />
-          </MobileDrawerBlock>
+          <div className="hidden md:block">
+            <MobileDrawerBlock ariaLabel={pick(locale, '账户', 'Account')}>
+              {!account.loading && !account.user ? (
+                <MobileAccountPanel
+                  account={account}
+                  pathname={pathname}
+                  embedded
+                  onNavigate={() => setMobileMenuOpen(false)}
+                />
+              ) : null}
+              {!installed ? (
+                <button
+                  type="button"
+                  className="site-mobile-drawer-row border-t border-[var(--site-line)]"
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    openInstallGuide()
+                  }}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <IconDeviceMobile size={18} stroke={1.7} aria-hidden="true" />
+                    <span>{pick(locale, '添加到桌面', 'Add to Home Screen')}</span>
+                  </span>
+                  <MobileDrawerChevron />
+                </button>
+              ) : null}
+              <MobileDrawerDisplaySettings />
+              <MobileDrawerRssRow account={account} onNavigate={() => setMobileMenuOpen(false)} />
+            </MobileDrawerBlock>
+          </div>
           <MobileDrawerBlock title={pick(locale, '推荐', 'Picks')} ariaLabel={pick(locale, '推荐', 'Picks')}>
             <div className="site-mobile-picks">
               {HEADER_RECOMMENDATIONS.map((item) => (

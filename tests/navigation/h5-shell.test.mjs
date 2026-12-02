@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-const [navSource, chromeSource, headerSource, pageSource, layoutSource, swSource, manifestSource, settingsControlsSource] = await Promise.all([
+const [navSource, chromeSource, headerSource, accountSource, accountHubSource, pageSource, layoutSource, swSource, manifestSource, settingsControlsSource] = await Promise.all([
   readFile(new URL('../../lib/site/siteMobileNav.js', import.meta.url), 'utf8'),
   readFile(new URL('../../app/(site)/components/LayoutChromeControls.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../../app/(site)/components/SiteHeader.jsx', import.meta.url), 'utf8'),
+  readFile(new URL('../../app/(site)/account/AccountClient.jsx', import.meta.url), 'utf8'),
+  readFile(new URL('../../app/(site)/account/AccountHubSection.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../../app/(site)/page.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../../app/layout.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../../public/sw.js', import.meta.url), 'utf8'),
@@ -54,14 +56,13 @@ function mobileDrawerStack(source) {
   return source.slice(start, end)
 }
 
-test('H5 drawer orders search, account (with settings and RSS), picks, channels, and core topics', () => {
+test('H5 drawer orders search, tablet account block, picks, channels, and core topics', () => {
   const drawer = mobileDrawerStack(headerSource)
   const markers = [
     'site-mobile-drawer-search-field',
     '<SiteSearch mobile',
-    '<MobileAccountPanel',
+    'hidden md:block',
     '<MobileDrawerDisplaySettings',
-    '<MobileDrawerRssRow',
     'HEADER_RECOMMENDATIONS.map',
     "pick(locale, '频道', 'Channels')",
     '<AuthorityDrawerLinks',
@@ -73,19 +74,20 @@ test('H5 drawer orders search, account (with settings and RSS), picks, channels,
     last = idx
   }
   const authorityIdx = drawer.indexOf('<AuthorityDrawerLinks')
-  assert.ok(drawer.indexOf('<MobileDrawerDisplaySettings') < authorityIdx, 'settings should live in the account block before 主线')
-  assert.ok(drawer.indexOf('<MobileDrawerRssRow') < authorityIdx, 'RSS should live in the account block before 主线')
+  assert.ok(drawer.indexOf('<MobileDrawerDisplaySettings') < authorityIdx, 'tablet settings stay before 主线')
   assert.doesNotMatch(drawer.slice(authorityIdx), /<MobileDrawerDisplaySettings|<MobileDrawerRssRow/)
   const accountPanel = headerSource.match(/function MobileAccountPanel[\s\S]*?^}/m)?.[0] ?? ''
   assert.doesNotMatch(accountPanel, /href="\/resources\/rss"/)
 })
 
-test('H5 folds display settings into the drawer and keeps a home Codex reset entry', () => {
+test('H5 account hub owns settings and owner admin; phone header skips avatar menu', () => {
   // 右上角 < xl 不再单独摆设置图标；桌面 xl 区块仍保留 SettingsButton
   assert.doesNotMatch(headerSource, /<div className="xl:hidden"><SettingsButton \/>/)
   assert.match(headerSource, /<SettingsButton \/>/)
-  // 完整设置控件收进汉堡菜单抽屉
-  assert.match(headerSource, /site-mobile-drawer[\s\S]*<SiteSettingsControls \/>/)
+  assert.match(headerSource, /hidden md:contents[\s\S]*<AccountMenu/)
+  assert.match(accountSource, /<AccountHubSection \/>/)
+  assert.match(accountHubSource, /SiteSettingsControls/)
+  assert.match(accountHubSource, /getOwnerAdminHref/)
   assert.match(headerSource, /显示设置/)
   assert.match(headerSource, /site-mobile-shortcut-row/)
   assert.match(headerSource, /site-mobile-picks/)

@@ -9,6 +9,9 @@ import {
   HOME_ARTICLE_SCOPE_KEYS,
   HOME_ARTICLE_SCOPE_META,
   HOME_ARTICLE_SCOPE_PAGE_SIZE,
+  HOME_ARTICLE_SCOPE_TAB_KEYS,
+  chooseHomeLatestInitialBatch,
+  orderHomeLatestCatalogWithPins,
   HOME_RECOMMENDATION_BATCH_OFFSET_STORAGE_KEY,
   homeArticleScopeSurface,
   isHomeArticleScope,
@@ -299,6 +302,32 @@ test('page reload advances the stored batch offset the same way as 换一批', (
   )
   assert.deepEqual(afterReload.map((item) => item.id), afterClick.map((item) => item.id))
   assert.notDeepEqual(afterReload.map((item) => item.id), first.map((item) => item.id))
+})
+
+test('home article latest scope puts admin pins ahead of recency', () => {
+  const mixed = [
+    { id: 'column-new', section: 'column', sortKey: '2026-09-20T00:00:00' },
+    { id: 'research-mid', section: 'research', sortKey: '2026-09-10T12:00:00' },
+    { id: 'column-old', section: 'column', sortKey: '2026-08-01T00:00:00' },
+  ]
+  const ordered = orderHomeLatestCatalogWithPins(mixed, { pinnedIds: ['column-old'] })
+  assert.deepEqual(ordered.map((item) => item.id), ['column-old', 'column-new', 'research-mid'])
+  assert.deepEqual(
+    chooseHomeLatestInitialBatch(mixed, { pinnedIds: ['column-old'] }, 2).map((item) => item.id),
+    ['column-old', 'column-new'],
+  )
+})
+
+test('home article tabs hide the core batch scope for now', () => {
+  assert.deepEqual(HOME_ARTICLE_SCOPE_TAB_KEYS, [
+    'latest',
+    'ai_dev',
+    'web_cloud',
+    'workbuddy',
+    'resources',
+    'observation',
+  ])
+  assert.ok(!HOME_ARTICLE_SCOPE_TAB_KEYS.includes('recommended'))
 })
 
 test('home article latest scope lists enabled items by recency, resources stay in their own tab', () => {

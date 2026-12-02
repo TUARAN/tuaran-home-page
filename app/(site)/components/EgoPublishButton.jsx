@@ -22,7 +22,7 @@ export default function EgoPublishButton({ title, url, summary = '', tags = [], 
       })
       if (response.ok) {
         const job = await response.json()
-        return { mode: 'job', text: buildDistributionClaimPrompt({ jobId: job.id, token: job.token, title, origin: window.location.origin }) }
+        return { mode: 'job', text: buildDistributionClaimPrompt({ jobId: job.id, token: job.token, title, plannedAt: job.plannedAt, origin: window.location.origin }) }
       }
     } catch {
       // 网络失败同样退回离线任务。

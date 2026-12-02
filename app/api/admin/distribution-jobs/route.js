@@ -14,6 +14,7 @@ import {
   reissueDistributionJobToken,
   summarizeDistributionExecutors,
   updateDistributionJobAdminNote,
+  updateDistributionJobPlannedAt,
 } from '../../../../lib/distribution/jobs'
 
 export const runtime = 'edge'
@@ -71,6 +72,9 @@ export async function POST(req) {
     }
     if (action === 'set_admin_note') {
       return Response.json(await updateDistributionJobAdminNote(db, id, body?.adminNote), { headers: NO_STORE })
+    }
+    if (action === 'set_planned_at') {
+      return Response.json(await updateDistributionJobPlannedAt(db, id, body?.plannedAt), { headers: NO_STORE })
     }
     if (action === 'reissue') return Response.json(await reissueDistributionJobToken(db, id), { headers: NO_STORE })
     throw new RangeError('INVALID_ACTION')

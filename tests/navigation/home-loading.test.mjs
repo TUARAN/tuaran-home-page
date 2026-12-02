@@ -91,18 +91,18 @@ function renderHomeColumns({ reading = null, inspirations: sparks = props.inspir
   ))
 }
 
-test('server HTML contains readable recommendations and inspirations before any network effects', () => {
+test('server HTML contains article loading state and readable inspirations without a baked catalog', () => {
   const html = renderHomeColumns(props)
-  assert.match(html, /首屏文章/)
+  assert.doesNotMatch(html, /首屏文章/)
   assert.match(html, /首屏灵感/)
   assert.match(html, /href="\/feed\/first-spark"/)
-  assert.doesNotMatch(html, /skeleton|invisible|aria-hidden="true"[^>]*>首屏|正在加载/)
+  assert.match(html, /home-reading-skeleton/)
 })
 
 test('inspirations remain readable even when the recommendation catalog is empty', () => {
   const html = renderHomeColumns({ reading: React.createElement(Reading, { catalog: [] }) })
   assert.match(html, /首屏灵感/)
-  assert.doesNotMatch(html, /skeleton|invisible|aria-busy="true"/)
+  assert.match(html, /aria-busy="true"/)
 })
 
 test('homepage inspiration preview keeps two mobile items and shows more on desktop', () => {
@@ -160,7 +160,7 @@ test('home latest list does not show admin pins before recommendation settings l
   assert.doesNotMatch(html, /腾讯 WorkBuddy 免费学习资源/)
 })
 
-test('home article list paints pinned items when recommendations are primed on the server', () => {
+test('home article list ignores obsolete server catalog props including pinned items', () => {
   const pinnedId = 'research:topics:workbuddy-tutorial-resources'
   const workbuddy = {
     id: pinnedId,
@@ -183,13 +183,13 @@ test('home article list paints pinned items when recommendations are primed on t
     recommendationPrimed: true,
     initialItems,
   }))
-  assert.match(html, /home-badge-pinned/)
-  assert.match(html, /腾讯 WorkBuddy 免费学习资源/)
+  assert.doesNotMatch(html, /home-badge-pinned/)
+  assert.doesNotMatch(html, /腾讯 WorkBuddy 免费学习资源/)
 })
 
 test('home article list defaults to latest, hides core tab, and does not render a latest badge', () => {
   const html = renderToStaticMarkup(React.createElement(Reading, readingProps()))
-  assert.match(html, /首屏文章/)
+  assert.doesNotMatch(html, /首屏文章/)
   assert.match(html, /最新/)
   assert.match(html, /资源/)
   assert.match(html, /home-article-scope-ai_dev/)
@@ -207,12 +207,12 @@ test('home featured reading keeps the first painted batch after the recommendati
     readFile(new URL('../../lib/home/homeRecommendationCatalogCore.js', import.meta.url), 'utf8'),
     readFile(new URL('../../lib/research/researchKnowledgeItem.js', import.meta.url), 'utf8'),
   ])
-  assert.match(clientSource, /mergeHomeRecommendationCatalog/)
+  assert.doesNotMatch(clientSource, /mergeHomeRecommendationCatalog/)
   assert.match(clientSource, /selectHomeRecommendationItems/)
   assert.match(clientSource, /firstBatchLockedRef/)
   assert.match(clientSource, /runtimeCatalogReady/)
   assert.match(clientSource, /recommendationPrimed/)
-  assert.match(clientSource, /initialItems/)
+  assert.doesNotMatch(clientSource, /initialItems|initialCatalog|initialSettings/)
   assert.match(clientSource, /HomeReadingListSkeleton/)
   assert.match(clientSource, /home-article-list-pending/)
   assert.doesNotMatch(clientSource, /home-badge-latest/)

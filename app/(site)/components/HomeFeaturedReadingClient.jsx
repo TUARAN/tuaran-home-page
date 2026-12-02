@@ -78,32 +78,26 @@ function FeaturedLink({ item, isPinned, desktopOnly = false, position = 0, surfa
     : <Link href={item.href} className={className} {...analyticsProps}>{content}</Link>
 }
 
-export default function HomeFeaturedReadingClient({
-  catalog: initialCatalog = [],
-  initialSettings,
-  initialRuntimeCatalogReady = false,
-  recommendationPrimed = false,
-  initialItems,
-}) {
+export default function HomeFeaturedReadingClient() {
   const [latestPreview, setLatestPreview] = useState(null)
   const [latestReady, setLatestReady] = useState(false)
   const [latestError, setLatestError] = useState(false)
-  const [catalog, setCatalog] = useState(initialCatalog)
+  const [catalog, setCatalog] = useState([])
   const firstBatchLockedRef = useRef(true)
   const firstBatchItemsRef = useRef(
-    Array.isArray(initialItems) && initialItems.length ? initialItems : null,
+    null,
   )
-  const recommendationPrimedRef = useRef(recommendationPrimed)
+  const recommendationPrimedRef = useRef(false)
   const [settings, setSettings] = useState(() => mergeHomeRecommendationSettings(
-    initialSettings || DEFAULT_HOME_RECOMMENDATION_CLIENT_SETTINGS,
+    DEFAULT_HOME_RECOMMENDATION_CLIENT_SETTINGS,
   ))
-  const [runtimeCatalogReady, setRuntimeCatalogReady] = useState(initialRuntimeCatalogReady)
+  const [runtimeCatalogReady, setRuntimeCatalogReady] = useState(false)
   const [automaticBatchNumber, setAutomaticBatchNumber] = useState(0)
   const [batchOffset, setBatchOffset] = useState(0)
   const [changing, setChanging] = useState(false)
   const [scope, setScope] = useState('latest')
   const [recommendationSynced, setRecommendationSynced] = useState(
-    recommendationPrimed && Array.isArray(initialItems) && initialItems.length > 0,
+    false,
   )
   const batchNumber = automaticBatchNumber + batchOffset
   const previousIds = useMemo(
@@ -132,9 +126,7 @@ export default function HomeFeaturedReadingClient({
     ),
     [batchNumber, batchOffset, catalog, previousIds, settings],
   )
-  if (!firstBatchItemsRef.current && Array.isArray(initialItems) && initialItems.length) {
-    firstBatchItemsRef.current = initialItems
-  } else if (!firstBatchItemsRef.current && computedItems.length) {
+  if (!firstBatchItemsRef.current && computedItems.length) {
     firstBatchItemsRef.current = computedItems
   }
   if (firstBatchLockedRef.current && firstBatchItemsRef.current && !recommendationPrimedRef.current) {
@@ -200,18 +192,15 @@ export default function HomeFeaturedReadingClient({
         if (!alive) return
         if (!data || !Array.isArray(data.catalog)) {
           setLatestError(true)
-          if (!recommendationPrimedRef.current) setRecommendationSynced(true)
           return
         }
         setLatestPreview(null)
         setLatestReady(true)
         const wasUnprimed = !recommendationPrimedRef.current
         if (wasUnprimed) {
-          const nextCatalog = Array.isArray(data.catalog)
-            ? data.catalog
-            : initialCatalog
+          const nextCatalog = data.catalog
           const nextSettings = mergeHomeRecommendationSettings(
-            data.settings || initialSettings || DEFAULT_HOME_RECOMMENDATION_CLIENT_SETTINGS,
+            data.settings || DEFAULT_HOME_RECOMMENDATION_CLIENT_SETTINGS,
           )
           firstBatchItemsRef.current = chooseHomeLatestInitialBatch(nextCatalog, nextSettings)
           firstBatchLockedRef.current = true
@@ -237,7 +226,6 @@ export default function HomeFeaturedReadingClient({
       .catch(() => {
         if (alive) {
           setLatestError(true)
-          if (!recommendationPrimedRef.current) setRecommendationSynced(true)
         }
       })
     return () => { alive = false }
@@ -350,7 +338,7 @@ export default function HomeFeaturedReadingClient({
     return () => window.removeEventListener('keydown', handlePageKeyDown)
   }, [canRotateRecommended, changeBatch, changing])
 
-  if (!settings.enabled || (!catalog.length && !items.length)) return null
+  if (!settings.enabled) return null
 
   return (
     <H5PullToRefresh onRefresh={changeBatch} disabled={changing || scope !== 'recommended'}>
@@ -412,10 +400,10 @@ export default function HomeFeaturedReadingClient({
           aria-labelledby={`home-article-scope-${scope}`}
           className={`home-reading-list transition-opacity duration-200 ${changing && scope === 'recommended' ? 'opacity-55' : 'opacity-100'}`}
           aria-live="polite"
-          aria-busy={listPending ? 'true' : undefined}
+          aria-busy={listPending && !latestError ? 'true' : undefined}
         >
           {listPending ? (
-            latestError && scope === 'latest' ? <p role="status">最新文章暂时加载失败，请刷新重试。</p> : <HomeReadingListSkeleton />
+            latestError ? <p role="status">最新文章暂时加载失败，请刷新重试。</p> : <HomeReadingListSkeleton />
           ) : null}
           {(!listPending) ? displayedItems.map((item, index) => (
             <FeaturedLink

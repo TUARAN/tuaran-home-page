@@ -80,14 +80,16 @@ test('H5 drawer orders search, tablet account block, picks, channels, and core t
   assert.doesNotMatch(accountPanel, /href="\/resources\/rss"/)
 })
 
-test('H5 account hub owns settings and owner admin; phone header skips avatar menu', () => {
+test('H5 account page keeps sign-out only; shortcuts and display settings live in header drawer', () => {
   // 右上角 < xl 不再单独摆设置图标；桌面 xl 区块仍保留 SettingsButton
   assert.doesNotMatch(headerSource, /<div className="xl:hidden"><SettingsButton \/>/)
   assert.match(headerSource, /<SettingsButton \/>/)
   assert.match(headerSource, /hidden md:contents[\s\S]*<AccountMenu/)
   assert.match(accountSource, /<AccountHubSection \/>/)
-  assert.match(accountHubSource, /SiteSettingsControls/)
-  assert.match(accountHubSource, /getOwnerAdminHref/)
+  assert.doesNotMatch(accountHubSource, /SiteSettingsControls/)
+  assert.doesNotMatch(accountHubSource, /常用入口/)
+  assert.doesNotMatch(accountHubSource, /getOwnerAdminHref/)
+  assert.match(accountHubSource, /退出登录/)
   assert.match(headerSource, /显示设置/)
   assert.match(headerSource, /site-mobile-shortcut-row/)
   assert.match(headerSource, /site-mobile-picks/)

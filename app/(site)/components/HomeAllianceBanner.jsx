@@ -91,8 +91,14 @@ export default function HomeAllianceBanner() {
       frame = requestAnimationFrame(tick)
     }, { threshold: 0.25 })
     observer.observe(banner)
+    const failsafe = window.setTimeout(() => {
+      setCountProgress(1)
+      observer.disconnect()
+      if (frame) cancelAnimationFrame(frame)
+    }, 2200)
 
     return () => {
+      window.clearTimeout(failsafe)
       observer.disconnect()
       if (frame) cancelAnimationFrame(frame)
     }

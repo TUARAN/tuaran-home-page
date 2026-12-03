@@ -3,8 +3,8 @@
 import { useMemo, useState } from 'react'
 
 import {
-  GROKBOT_PLAYBOOK_VERSION,
   grokbotBatchPhases,
+  grokbotExperimentRecord,
   grokbotGrayRules,
   grokbotLayers,
   grokbotQualityChecks,
@@ -38,6 +38,20 @@ const endorsements = [
   },
 ]
 
+const experimentFields = [
+  { key: 'theme', label: '主题' },
+  { key: 'account', label: '账号' },
+  { key: 'window', label: '时间' },
+  { key: 'snapshot', label: '快照' },
+  { key: 'results', label: '结果' },
+  { key: 'skipReasons', label: '跳过原因' },
+  { key: 'publicFollowing', label: '公开关注' },
+  { key: 'followers', label: '粉丝' },
+  { key: 'cadence', label: '节奏' },
+  { key: 'byDay', label: '按日（批次 / 成功 / 跳过）' },
+  { key: 'status', label: '状态' },
+]
+
 function useRuleSelection(initial = GROKBOT_DEFAULT_SELECTION) {
   const [set, setSet] = useState(() => selectionSetFromGroups(initial))
   function toggle(group, id) {
@@ -57,7 +71,26 @@ function useRuleSelection(initial = GROKBOT_DEFAULT_SELECTION) {
   return { selection, toggle, resetDefaults, isOn }
 }
 
-function CopyPromptHero({ prompt, onReset }) {
+function ExperimentRecord() {
+  return (
+    <section className={styles.experiment} aria-labelledby="grokbot-experiment-title">
+      <h2 id="grokbot-experiment-title">实验记录</h2>
+      <p className={styles.experimentLead}>
+        下方为 2026-11-25～12-03 将「没回关就取关」交给 Grokbot 连续执行的汇总；不含账号明细与实现细节。
+      </p>
+      <dl className={styles.experimentDl}>
+        {experimentFields.map(({ key, label }) => (
+          <div key={key} className={styles.experimentRow}>
+            <dt>{label}</dt>
+            <dd>{grokbotExperimentRecord[key]}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+function GeneratedCommandPanel({ prompt, onReset }) {
   const [copied, setCopied] = useState(false)
   async function copy() {
     try {
@@ -69,25 +102,24 @@ function CopyPromptHero({ prompt, onReset }) {
     }
   }
   return (
-    <section className={styles.hero} aria-labelledby="grokbot-hero-title">
-      <p className={styles.heroKicker}>一步交给 @grokbot</p>
-      <h2 id="grokbot-hero-title">复制下面整段，粘贴到 Grokbot 对话即可完成关注列表治理（先出名单）</h2>
-      <p className={styles.heroLead}>默认已勾选常用 UF / RT / GZ / QC。改勾选后提示词会实时更新，再点复制即可。</p>
+    <div className={styles.commandPanel} aria-labelledby="grokbot-command-title">
+      <p className={styles.commandKicker}>生成指令</p>
+      <h2 id="grokbot-command-title">勾选左侧规则后，右侧指令实时更新；复制整段交给 Grokbot 连续执行</h2>
+      <p className={styles.commandLead}>
+        仅处理 following、不动 followers；确认前不代发帖；不擅自扩大范围。默认勾选常用 UF / RT / GZ / QC。
+      </p>
       <div className={styles.promptBox}>
         <pre className={styles.promptPreview}>{prompt}</pre>
-        <div className={styles.heroActions}>
+        <div className={styles.commandActions}>
           <button type="button" className={styles.copyBtn} onClick={copy}>
-            {copied ? '已复制' : '复制提示词'}
+            {copied ? '已复制' : '复制指令'}
           </button>
           <button type="button" className={styles.resetBtn} onClick={onReset}>
             恢复默认勾选
           </button>
-          <a className={styles.botLink} href="https://x.com/grokbot" target="_blank" rel="noopener noreferrer">
-            打开 @grokbot
-          </a>
         </div>
       </div>
-    </section>
+    </div>
   )
 }
 
@@ -173,47 +205,124 @@ export default function GrokbotPlaybook() {
   const [whitelist, setWhitelist] = useState('')
 
   const prompt = useMemo(
-    () => buildGrokbotFollowingPrompt({ selection, batchLimit, whitelist, listOnly: true }),
+    () => buildGrokbotFollowingPrompt({ selection, batchLimit, whitelist, listOnly: false }),
     [selection, batchLimit, whitelist],
   )
 
+  function handleReset() {
+    resetDefaults()
+    setBatchLimit(50)
+    setWhitelist('')
+  }
+
   return (
     <>
-      <CopyPromptHero
-        prompt={prompt}
-        onReset={() => {
-          resetDefaults()
-          setBatchLimit(50)
-          setWhitelist('')
-        }}
-      />
+      <ExperimentRecord />
 
-      <div className={styles.optionsBar}>
-        <label>
-          本批候选上限
-          <input
-            type="number"
-            min={1}
-            max={500}
-            value={batchLimit}
-            onChange={(e) => setBatchLimit(Number(e.target.value) || 50)}
-          />
-        </label>
-        <label className={styles.whitelistField}>
-          白名单（空格或逗号分隔 @）
-          <input
-            type="text"
-            value={whitelist}
-            placeholder="例如 @合作方 @同事"
-            onChange={(e) => setWhitelist(e.target.value)}
-          />
-        </label>
-      </div>
+      <section className={styles.syncShell} aria-label="规则勾选与生成指令">
+        <div className={styles.syncLeft}>
+          <h2 className={styles.syncHeading}>勾选规则与参数</h2>
+          <div className={styles.optionsBar}>
+            <label>
+              单批取关上限
+              <input
+                type="number"
+                min={1}
+                max={500}
+                value={batchLimit}
+                onChange={(e) => setBatchLimit(Number(e.target.value) || 50)}
+              />
+            </label>
+            <label className={styles.whitelistField}>
+              白名单（空格或逗号分隔 @）
+              <input
+                type="text"
+                value={whitelist}
+                placeholder="例如 @合作方 @同事"
+                onChange={(e) => setWhitelist(e.target.value)}
+              />
+            </label>
+          </div>
+
+          <section className={styles.compactSection} aria-labelledby="grokbot-unfollow-sync">
+            <h3 id="grokbot-unfollow-sync">取关规则（UF）</h3>
+            <p className={styles.compactLead}>保留规则优先；UF-01 本轮口径为「没回关就取关」（快照锁定候选）。</p>
+            <SelectableTable
+              group="uf"
+              caption="取关规则 · 勾选写入右侧指令"
+              isOn={isOn}
+              onToggle={toggle}
+              columns={[
+                { key: 'id', label: '编号', render: (r) => <code>{r.id}</code> },
+                { key: 'signal', label: '信号', render: (r) => r.signal },
+                { key: 'threshold', label: '阈值', render: (r) => r.threshold },
+              ]}
+              rows={grokbotUnfollowRules}
+              getKey={(r) => r.id}
+            />
+          </section>
+
+          <section className={styles.compactSection} aria-labelledby="grokbot-retain-sync">
+            <h3 id="grokbot-retain-sync">保留规则（RT）</h3>
+            <SelectableTable
+              group="rt"
+              caption="保留规则 · 勾选写入右侧指令"
+              isOn={isOn}
+              onToggle={toggle}
+              columns={[
+                { key: 'id', label: '编号', render: (r) => <code>{r.id}</code> },
+                { key: 'signal', label: '信号', render: (r) => r.signal },
+                { key: 'threshold', label: '阈值', render: (r) => r.threshold },
+              ]}
+              rows={grokbotRetainRules}
+              getKey={(r) => r.id}
+            />
+          </section>
+
+          <section className={styles.compactSection} aria-labelledby="grokbot-gray-sync">
+            <h3 id="grokbot-gray-sync">灰区（GZ）</h3>
+            <SelectableTable
+              group="gz"
+              caption="灰区 · 勾选写入右侧指令"
+              isOn={isOn}
+              onToggle={toggle}
+              columns={[
+                { key: 'id', label: '编号', render: (r) => <code>{r.id}</code> },
+                { key: 'cue', label: '场景', render: (r) => r.cue },
+                { key: 'resolution', label: '处理', render: (r) => r.resolution },
+              ]}
+              rows={grokbotGrayRules}
+              getKey={(r) => r.id}
+            />
+          </section>
+
+          <section className={styles.compactSection} aria-labelledby="grokbot-qc-sync">
+            <h3 id="grokbot-qc-sync">质检（QC）</h3>
+            <SelectableTable
+              group="qc"
+              caption="质检项 · 勾选写入右侧指令"
+              isOn={isOn}
+              onToggle={toggle}
+              columns={[
+                { key: 'id', label: '编号', render: (r) => <code>{r.id}</code> },
+                { key: 'item', label: '项', render: (r) => r.item },
+                { key: 'pass', label: '通过标准', render: (r) => r.pass },
+              ]}
+              rows={grokbotQualityChecks}
+              getKey={(r) => r.id}
+            />
+          </section>
+        </div>
+
+        <div className={styles.syncRight}>
+          <GeneratedCommandPanel prompt={prompt} onReset={handleReset} />
+        </div>
+      </section>
 
       <section className={styles.section} aria-labelledby="grokbot-layers">
         <h2 id="grokbot-layers">策略层级（L0–L4）</h2>
         <p className={styles.lead}>
-          自上而下：先划红线，再写目标与规则族，批次执行，最后质检闭环。勾选会写入顶部提示词（除本说明表外）。
+          自上而下：先划红线，再写目标与规则族，按规则连续批次执行，最后质检闭环。左侧勾选会写入同步区指令。
         </p>
         <StaticTable
           caption="五层策略与交付物"
@@ -230,19 +339,17 @@ export default function GrokbotPlaybook() {
       </section>
 
       <section className={styles.section} aria-labelledby="grokbot-unfollow">
-        <h2 id="grokbot-unfollow">取关规则（UF）</h2>
-        <p className={styles.lead}>硬取关优先；任一保留规则命中则不得进入执行名单。</p>
-        <SelectableTable
-          group="uf"
-          caption="取关规则矩阵 · 勾选写入提示词"
-          isOn={isOn}
-          onToggle={toggle}
+        <h2 id="grokbot-unfollow">取关规则详表（UF）</h2>
+        <p className={styles.lead}>硬取关须在保留规则未命中时执行；证据不足或当时已回关则跳过。</p>
+        <StaticTable
+          caption="取关规则完整矩阵"
           columns={[
             { key: 'id', label: '编号', render: (r) => <code>{r.id}</code> },
             { key: 'tier', label: '强度', render: (r) => r.tier },
             { key: 'signal', label: '信号', render: (r) => r.signal },
             { key: 'threshold', label: '阈值', render: (r) => r.threshold },
             { key: 'action', label: '动作', render: (r) => r.action },
+            { key: 'exception', label: '例外', render: (r) => r.exception },
           ]}
           rows={grokbotUnfollowRules}
           getKey={(r) => r.id}
@@ -250,13 +357,9 @@ export default function GrokbotPlaybook() {
       </section>
 
       <section className={styles.section} aria-labelledby="grokbot-retain">
-        <h2 id="grokbot-retain">保留规则（RT）</h2>
-        <p className={styles.lead}>建设性批评要留；运营号建议勾选 RT-02。</p>
-        <SelectableTable
-          group="rt"
-          caption="保留规则矩阵 · 勾选写入提示词"
-          isOn={isOn}
-          onToggle={toggle}
+        <h2 id="grokbot-retain">保留规则详表（RT）</h2>
+        <StaticTable
+          caption="保留规则完整矩阵"
           columns={[
             { key: 'id', label: '编号', render: (r) => <code>{r.id}</code> },
             { key: 'tier', label: '强度', render: (r) => r.tier },
@@ -269,26 +372,9 @@ export default function GrokbotPlaybook() {
         />
       </section>
 
-      <section className={styles.section} aria-labelledby="grokbot-gray">
-        <h2 id="grokbot-gray">灰区规则（GZ）</h2>
-        <SelectableTable
-          group="gz"
-          caption="灰区与人工裁定 · 勾选写入提示词"
-          isOn={isOn}
-          onToggle={toggle}
-          columns={[
-            { key: 'id', label: '编号', render: (r) => <code>{r.id}</code> },
-            { key: 'cue', label: '场景', render: (r) => r.cue },
-            { key: 'condition', label: '条件', render: (r) => r.condition },
-            { key: 'resolution', label: '处理', render: (r) => r.resolution },
-          ]}
-          rows={grokbotGrayRules}
-          getKey={(r) => r.id}
-        />
-      </section>
-
       <section className={styles.section} aria-labelledby="grokbot-batch">
         <h2 id="grokbot-batch">批次流程（P1–P6）</h2>
+        <p className={styles.lead}>在规则书面化后按批连续执行，不再「先出整张候选表、逐批签字后再取关」。</p>
         <StaticTable
           caption="执行阶段与人机分工"
           columns={[
@@ -296,27 +382,10 @@ export default function GrokbotPlaybook() {
             { key: 'step', label: '步骤', render: (r) => r.step },
             { key: 'grokbot', label: 'Grokbot', render: (r) => r.grokbot },
             { key: 'human', label: '人工', render: (r) => r.human },
+            { key: 'output', label: '产出', render: (r) => r.output },
           ]}
           rows={grokbotBatchPhases}
           getKey={(r) => r.phase}
-        />
-      </section>
-
-      <section className={styles.section} aria-labelledby="grokbot-qc">
-        <h2 id="grokbot-qc">质量管理（QC）</h2>
-        <p className={styles.lead}>版本 {GROKBOT_PLAYBOOK_VERSION} · 规则冲突时保留类（RT）优先。</p>
-        <SelectableTable
-          group="qc"
-          caption="质检项 · 勾选写入提示词"
-          isOn={isOn}
-          onToggle={toggle}
-          columns={[
-            { key: 'id', label: '编号', render: (r) => <code>{r.id}</code> },
-            { key: 'item', label: '项', render: (r) => r.item },
-            { key: 'pass', label: '通过标准', render: (r) => r.pass },
-          ]}
-          rows={grokbotQualityChecks}
-          getKey={(r) => r.id}
         />
       </section>
 

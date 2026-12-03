@@ -20,7 +20,7 @@ export const metadata = {
     '数字员工',
     '博主联盟',
     '前端周看',
-    '阿燃分发 Skill',
+    '东尼分发 Skill',
   ],
   alternates: { canonical: '/services' },
 }
@@ -76,7 +76,7 @@ const productLinks = [
   },
   {
     href: '/tools/aran-distributor',
-    label: '阿燃分发 Skill',
+    label: '东尼分发 Skill',
     desc: 'Skill + ego lite，本机多平台发文',
   },
 ]

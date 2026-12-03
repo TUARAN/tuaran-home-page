@@ -4,13 +4,13 @@ import test from 'node:test'
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
 
-test('阿燃分发 Skill 公开页与文章访客按钮', async () => {
+test('东尼分发 Skill 公开页与文章访客按钮', async () => {
   const [landing, guestButton, published] = await Promise.all([
     read('../app/(site)/tools/aran-distributor/page.jsx'),
     read('../app/(site)/components/ArticleGuestDistributeButton.jsx'),
     read('../app/(site)/articles/[slug]/PublishedArticle.jsx'),
   ])
-  assert.match(landing, /阿燃分发 Skill/)
+  assert.match(landing, /东尼分发 Skill/)
   assert.match(landing, /\/skill-center\/2aran-distributor/)
   assert.match(landing, /legacy-plugin/)
   assert.match(landing, /openGraph/)

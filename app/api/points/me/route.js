@@ -2,7 +2,7 @@ import { getD1 } from '../../../../lib/db/d1'
 import { getUserFromRequest } from '../../../../lib/auth/edgeSession'
 import { isPendingEmailVerification } from '../../../../lib/auth/emailVerificationGate'
 import { GUEST_USER_PREFIX, getGuestId } from '../../../../lib/auth/guestSession'
-import { countCheckins, getBalance, getCheckinStatus, getPointRules, hasCheckedInToday } from '../../../../lib/ledger/points'
+import { getBalance, getCheckinStatus, getPointRules, hasCheckedInToday } from '../../../../lib/ledger/points'
 import { listUnlocksForUser } from '../../../../lib/content/resourceUnlocks'
 import { listResourceEventsForUser } from '../../../../lib/content/resourceEvents'
 
@@ -48,13 +48,12 @@ export async function GET(req) {
 
     const userId = String(user.id)
     const isPendingEmail = isPendingEmailVerification(user)
-    const [balance, checkedInToday, checkinStatus, unlocks, resourceEvents, pendingCheckins] = await Promise.all([
+    const [balance, checkedInToday, checkinStatus, unlocks, resourceEvents] = await Promise.all([
       getBalance(db, userId),
       hasCheckedInToday(db, userId),
       getCheckinStatus(db, userId),
       listUnlocksForUser(db, userId, { limit: 100 }),
       listResourceEventsForUser(db, userId, { limit: 100 }),
-      isPendingEmail ? countCheckins(db, userId) : Promise.resolve(0),
     ])
     return Response.json({
       authed: true,
@@ -62,8 +61,8 @@ export async function GET(req) {
       checkedInToday,
       checkinStatus,
       activationRequired: isPendingEmail,
-      pendingCheckins,
-      pendingCheckinLimit: isPendingEmail ? rules.pendingCheckinLimit : null,
+      pendingCheckins: 0,
+      pendingCheckinLimit: isPendingEmail ? 0 : null,
       rules,
       unlockCount: unlocks.length,
       unlocks,

@@ -85,7 +85,7 @@ export default function EmailActivationPrompt() {
         className="pointer-events-auto mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#e2d8c6] bg-[#faf7ef] px-4 py-2 text-sm shadow-sm dark:border-amber-900/50 dark:bg-[#1a1711] sm:rounded-full"
       >
         <p className="m-0 min-w-0 text-[13px] leading-5 text-[#5a5648] dark:text-amber-100 sm:text-sm">
-          已为你保留阅读记录和 100 燃币。激活邮箱后，可换设备登录、找回密码，并保留长期权益。
+          公开内容可以先看。点确认邮件后才会发放注册燃币并开放签到；激活后也可换设备登录和找回密码。
         </p>
         <button
           type="button"

@@ -28,7 +28,7 @@ const ERROR_MESSAGES = {
   INVALID_PASSWORD: '第一次使用这个邮箱时，密码长度需要至少 8 位。',
   LOGIN_FAILED: '登录失败，请稍后再试。',
   EMAIL_NOT_CONFIRMED:
-    '确认邮件已发出。你可以先点「我稍后再去激活，先登录」使用本站；点邮件链接可完成验证并方便换设备登录。',
+    '确认邮件已发出。确认前可以先浏览公开内容；点邮件链接后登录，才会发放注册燃币并开放签到。',
   SUPABASE_AUTH_UNAVAILABLE: '邮箱登录服务暂时不可用，请稍后再试。',
   RATE_LIMITED: '请求过于频繁，请稍后再试。',
   EMAIL_CONFIRMATION_FAILED: '邮箱确认链接无效或已过期，请重新发送确认邮件。',
@@ -190,7 +190,6 @@ export default function LoginClient() {
     setError('')
     setNotice('')
     setCredentialError('')
-    const loginOnly = pendingActivationLogin
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
@@ -199,7 +198,6 @@ export default function LoginClient() {
           email,
           password,
           captchaToken,
-          ...(loginOnly ? { loginOnly: true, registerIfMissing: false } : {}),
         }),
       })
       const data = await response.json()
@@ -261,7 +259,7 @@ export default function LoginClient() {
             登录/注册
           </h1>
           <p className="mb-0 text-sm leading-relaxed text-[#676660] dark:text-[#9ba2a5]">
-            有账号可直接登录，没有账号也会用同一组邮箱和密码自动注册，7天内在邮件中激活即可。
+            有账号可直接登录，没有账号也会用同一组邮箱和密码自动注册。邮箱需点确认邮件后才发放注册燃币并可签到；确认前可以先浏览。
           </p>
         </header>
 
@@ -387,21 +385,25 @@ export default function LoginClient() {
           ) : null}
           {error ? <AuthErrorSupport scene="login" /> : null}
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-[#181817] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#33322f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5795f] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#f1eee7] dark:text-[#151513] dark:hover:bg-white dark:focus-visible:ring-offset-[#10161b]"
-          >
-            <IconArrowRight size={20} stroke={1.9} aria-hidden="true" />
-            <span>
-              {submitting
-                ? '处理中…'
-                : pendingActivationLogin
-                  ? EMAIL_AUTH_FRIENDLY_COPY.loginPendingActivationButton
-                  : '继续'}
-            </span>
-            {lastLoginMethod === 'email' ? <span className="sr-only">上次使用</span> : null}
-          </button>
+          {pendingActivationLogin ? (
+            <Link
+              href={oauthReturnTo || '/'}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-[#181817] px-4 py-2.5 text-sm font-semibold text-white no-underline transition hover:bg-[#33322f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5795f] focus-visible:ring-offset-2 dark:bg-[#f1eee7] dark:text-[#151513] dark:hover:bg-white dark:focus-visible:ring-offset-[#10161b]"
+            >
+              <IconArrowRight size={20} stroke={1.9} aria-hidden="true" />
+              <span>{EMAIL_AUTH_FRIENDLY_COPY.loginPendingActivationButton}</span>
+            </Link>
+          ) : (
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-[#181817] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#33322f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5795f] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#f1eee7] dark:text-[#151513] dark:hover:bg-white dark:focus-visible:ring-offset-[#10161b]"
+            >
+              <IconArrowRight size={20} stroke={1.9} aria-hidden="true" />
+              <span>{submitting ? '处理中…' : '继续'}</span>
+              {lastLoginMethod === 'email' ? <span className="sr-only">上次使用</span> : null}
+            </button>
+          )}
         </form>
 
 

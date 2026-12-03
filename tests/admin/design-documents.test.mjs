@@ -3,11 +3,11 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
 async function loadDesignDocuments() {
-  const source = await readFile(new URL('../../app/(admin)/admin/design/designDocuments.js', import.meta.url), 'utf8')
+  const source = await readFile(new URL('../../app/(admin)/admin/books/design/designDocuments.js', import.meta.url), 'utf8')
   return import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)
 }
 
-const pageSource = await readFile(new URL('../../app/(admin)/admin/design/page.jsx', import.meta.url), 'utf8')
+const pageSource = await readFile(new URL('../../app/(admin)/admin/books/design/page.jsx', import.meta.url), 'utf8')
 const seoRoadmapSource = await readFile(new URL('../../app/(admin)/admin/seo/SeoGrowthRoadmap.jsx', import.meta.url), 'utf8')
 const collapsibleSource = await readFile(new URL('../../app/(admin)/components/ui/CollapsibleSection.jsx', import.meta.url), 'utf8')
 const auditSource = await readFile(new URL('../../docs/context/ui-ux-audit-roadmap.md', import.meta.url), 'utf8')

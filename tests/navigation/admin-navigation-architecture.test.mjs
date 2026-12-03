@@ -14,10 +14,10 @@ import {
   resolveAdminTrail,
 } from '../../lib/admin/adminRoutes.js'
 
-test('admin navigation exposes six focused workspaces without duplicate dashboard entries', () => {
+test('admin navigation exposes seven focused workspaces without duplicate dashboard entries', () => {
   assert.deepEqual(
     ADMIN_CONSOLE_ITEMS.map((item) => item.label),
-    ['内容', '数据', '自动化', '工程与运维', '用户与权限', '私密数据']
+    ['手册', '内容', '数据', '自动化', '工程与运维', '用户与权限', '私密数据']
   )
   assert.equal(new Set(ADMIN_CONSOLE_ITEMS.map((item) => item.href)).size, ADMIN_CONSOLE_ITEMS.length)
 })
@@ -26,7 +26,11 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/articles').map((item) => item.label), ['内容', '内容管理'])
   assert.deepEqual(resolveAdminTrail('/admin/articles/new').map((item) => item.label), ['内容', '内容管理'])
   assert.deepEqual(resolveAdminTrail('/admin/articles/research-import').map((item) => item.label), ['内容', '审批调研'])
-  assert.deepEqual(resolveAdminTrail('/admin/research-methods').map((item) => item.label), ['内容', '写作方法论'])
+  assert.deepEqual(resolveAdminTrail('/admin/books/research-methods').map((item) => item.label), ['手册', '写作方法论'])
+  assert.deepEqual(resolveAdminTrail('/admin/books/branch-rules').map((item) => item.label), ['手册', '分支规范'])
+  assert.deepEqual(resolveAdminTrail('/admin/books/design').map((item) => item.label), ['手册', 'UI 设计'])
+  assert.deepEqual(resolveAdminTrail('/admin/books/architecture').map((item) => item.label), ['手册', '站点架构'])
+  assert.deepEqual(resolveAdminTrail('/admin/books/memory').map((item) => item.label), ['手册', '站点记忆'])
   assert.deepEqual(resolveAdminTrail('/admin/content-taxonomy').map((item) => item.label), ['内容', '分类管理'])
   assert.deepEqual(resolveAdminTrail('/admin/content-weekly').map((item) => item.label), ['数据', '数据统计'])
   assert.deepEqual(resolveAdminTrail('/admin/db').map((item) => item.label), ['数据', '数据库管理'])
@@ -39,8 +43,7 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/points').map((item) => item.label), ['用户与权限', '燃币与权益'])
   assert.deepEqual(resolveAdminTrail('/admin/pay').map((item) => item.label), ['用户与权限', '支付订单'])
   assert.deepEqual(resolveAdminTrail('/admin/access/grants').map((item) => item.label), ['用户与权限', '授权管理'])
-  assert.deepEqual(resolveAdminTrail('/admin/security-self-check').map((item) => item.label), ['工程与运维', '涉密自检'])
-  assert.deepEqual(resolveAdminTrail('/admin/design').map((item) => item.label), ['工程与运维', 'UI 设计'])
+  assert.deepEqual(resolveAdminTrail('/admin/security-self-check').map((item) => item.label), ['工程与运维', '安全自查'])
   assert.deepEqual(resolveAdminTrail('/admin/site-health').map((item) => item.label), ['工程与运维', '异常监控'])
   assert.deepEqual(resolveAdminTrail('/admin/site-health', 'tab=probe').map((item) => item.label), ['工程与运维', '可用性探测'])
   assert.deepEqual(resolveAdminTrail('/admin/site-health', 'tab=incidents').map((item) => item.label), ['工程与运维', '故障公告'])
@@ -75,7 +78,7 @@ test('engineering workspace groups each tool by responsibility without repeated 
   const projects = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/projects')
   const titles = projects.sections.flatMap((section) => section.items.map((item) => item.label))
 
-  assert.deepEqual(titles, ['项目管理', '开发发布', 'UI 设计', '分支规范', '站点架构', '二级站点', '站点记忆', '配置中心', '异常监控', '可用性探测', '故障公告', '用量监控', '站点体检', '巡检看板', '涉密自检', '逆向测试'])
+  assert.deepEqual(titles, ['项目管理', '开发发布', '二级站点', '配置中心', '异常监控', '可用性探测', '故障公告', '用量监控', '站点体检', '巡检看板', '安全自查', '逆向测试'])
   assert.deepEqual(projects.sections.map((section) => section.label), ['规划与交付', '站点与配置', '现场运行', '检查与验证'])
   assert.ok(projects.sections.every((section) => section.items.length >= 2))
   assert.equal(new Set(projects.sections.flatMap((section) => section.items.map((item) => item.href))).size, titles.length)
@@ -91,7 +94,7 @@ test('operations directory separates live tools from review records', () => {
 
   assert.deepEqual(groups.map((group) => group.label), ['现场运行', '检查记录'])
   assert.deepEqual(groups[0].items.map((item) => item.label), ['异常监控', '可用性探测', '故障公告', '用量监控'])
-  assert.deepEqual(groups[1].items.map((item) => item.label), ['站点体检', '巡检看板', '涉密自检'])
+  assert.deepEqual(groups[1].items.map((item) => item.label), ['站点体检', '巡检看板', '安全自查'])
   assert.equal(groups.flatMap((group) => group.items).some((item) => item.href === '/admin/subsites'), false)
 })
 
@@ -128,6 +131,12 @@ test('merged admin tools redirect in middleware without dedicated edge pages', a
       '/admin/life': '/admin/private-data',
       '/admin/community-actions/monitor': '/admin/community-actions?tab=extension',
       '/admin/community-actions/x-monitor': '/admin/community-actions?tab=extension',
+      '/admin/research-methods': '/admin/books/research-methods',
+      '/admin/research-style': '/admin/books/research-methods?method=styles',
+      '/admin/branch-rules': '/admin/books/branch-rules',
+      '/admin/design': '/admin/books/design',
+      '/admin/cloudflare-personal-site-map': '/admin/books/architecture',
+      '/admin/context-memory': '/admin/books/memory',
     }
   )
   const middlewareSource = await readFile(new URL('../../middleware.js', import.meta.url), 'utf8')
@@ -166,13 +175,34 @@ test('every workspace child path keeps its parent workspace expanded', () => {
   }
 })
 
+test('handbook workspace groups writing, branch, design and site books', () => {
+  const books = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/books')
+  const hub = getWorkspaceHubProps('/admin/books')
+
+  assert.deepEqual(
+    listWorkspaceChildren(books).map((item) => item.href),
+    [
+      '/admin/books/research-methods',
+      '/admin/books/branch-rules',
+      '/admin/books/design',
+      '/admin/books/architecture',
+      '/admin/books/memory',
+    ],
+  )
+  assert.deepEqual(books.sections.map((section) => section.label), ['现行规则', '站点认知'])
+  assert.deepEqual(
+    hub.sections.map((section) => [section.title, section.items.map((item) => item.title)]),
+    books.sections.map((section) => [section.label, section.items.map((item) => item.label)]),
+  )
+})
+
 test('content workspace hub and sidebar share the same grouped entries', () => {
   const content = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/content')
   const hub = getWorkspaceHubProps('/admin/content')
 
   assert.deepEqual(
     listWorkspaceChildren(content).map((item) => item.label),
-    ['内容管理', '审批调研', '写作方法论', '分类管理', '推荐管理', '节日横幅', '分发任务台', 'SEO 管理', '短链管理', 'RSS 与分发', '存档管理']
+    ['内容管理', '审批调研', '分类管理', '推荐管理', '节日横幅', '分发任务台', 'SEO 管理', '短链管理', 'RSS 与分发', '存档管理', '内容下架']
   )
   assert.deepEqual(
     hub.sections.map((section) => [section.title, section.items.map((item) => item.title)]),

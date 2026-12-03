@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "summary": {
     "routes": 257,
-    "redirects": 23,
-    "private": 62,
+    "redirects": 22,
+    "private": 63,
     "registeredStatic": 126,
     "indexable": 145,
     "canonical": 169,
@@ -326,8 +326,8 @@
       }
     },
     {
-      "path": "/admin/branch-rules",
-      "file": "app/(admin)/admin/branch-rules/page.jsx",
+      "path": "/admin/books",
+      "file": "app/(admin)/admin/books/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,
@@ -342,8 +342,72 @@
       }
     },
     {
-      "path": "/admin/cloudflare-personal-site-map",
-      "file": "app/(admin)/admin/cloudflare-personal-site-map/page.jsx",
+      "path": "/admin/books/architecture",
+      "file": "app/(admin)/admin/books/architecture/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/books/branch-rules",
+      "file": "app/(admin)/admin/books/branch-rules/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/books/design",
+      "file": "app/(admin)/admin/books/design/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/books/memory",
+      "file": "app/(admin)/admin/books/memory/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/books/research-methods",
+      "file": "app/(admin)/admin/books/research-methods/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,
@@ -438,22 +502,6 @@
       }
     },
     {
-      "path": "/admin/context-memory",
-      "file": "app/(admin)/admin/context-memory/page.jsx",
-      "kind": "private",
-      "registered": false,
-      "indexable": false,
-      "sitemap": false,
-      "signals": {
-        "canonical": false,
-        "canonicalValues": [],
-        "noindex": "inherited",
-        "openGraph": false,
-        "jsonLd": false,
-        "ogUrls": []
-      }
-    },
-    {
       "path": "/admin/contract-renewal",
       "file": "app/(admin)/admin/contract-renewal/page.jsx",
       "kind": "private",
@@ -520,22 +568,6 @@
     {
       "path": "/admin/deepseek-tasks",
       "file": "app/(admin)/admin/deepseek-tasks/page.jsx",
-      "kind": "private",
-      "registered": false,
-      "indexable": false,
-      "sitemap": false,
-      "signals": {
-        "canonical": false,
-        "canonicalValues": [],
-        "noindex": "inherited",
-        "openGraph": false,
-        "jsonLd": false,
-        "ogUrls": []
-      }
-    },
-    {
-      "path": "/admin/design",
-      "file": "app/(admin)/admin/design/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,
@@ -826,39 +858,6 @@
       "path": "/admin/recommendations",
       "file": "app/(admin)/admin/recommendations/page.jsx",
       "kind": "private",
-      "registered": false,
-      "indexable": false,
-      "sitemap": false,
-      "signals": {
-        "canonical": false,
-        "canonicalValues": [],
-        "noindex": "inherited",
-        "openGraph": false,
-        "jsonLd": false,
-        "ogUrls": []
-      }
-    },
-    {
-      "path": "/admin/research-methods",
-      "file": "app/(admin)/admin/research-methods/page.jsx",
-      "kind": "private",
-      "registered": false,
-      "indexable": false,
-      "sitemap": false,
-      "signals": {
-        "canonical": false,
-        "canonicalValues": [],
-        "noindex": "inherited",
-        "openGraph": false,
-        "jsonLd": false,
-        "ogUrls": []
-      }
-    },
-    {
-      "path": "/admin/research-style",
-      "file": "app/(admin)/admin/research-style/page.jsx",
-      "kind": "redirect",
-      "redirect": "/admin/research-methods?method=styles",
       "registered": false,
       "indexable": false,
       "sitemap": false,

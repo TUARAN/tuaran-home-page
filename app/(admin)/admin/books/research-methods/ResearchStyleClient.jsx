@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useState } from 'react'
 
-import { getResearchMethod, listResearchMethodItems } from '../../../../lib/research/researchMethodCatalog'
-import { sectionDomId } from '../../../../lib/research/researchMethodSections'
-import { RESEARCH_STYLE_TEMPLATES, UNIVERSAL_BAN_PHRASES } from '../../../../lib/research/researchStyleTemplates'
-import { RESEARCH_STYLE_AUDIT } from '../../../../lib/research/styleAudit'
-import { AdminPage } from '../../components/ui'
+import { getResearchMethod, listResearchMethodItems } from '../../../../../lib/research/researchMethodCatalog'
+import { sectionDomId } from '../../../../../lib/research/researchMethodSections'
+import { RESEARCH_STYLE_TEMPLATES, UNIVERSAL_BAN_PHRASES } from '../../../../../lib/research/researchStyleTemplates'
+import { RESEARCH_STYLE_AUDIT } from '../../../../../lib/research/styleAudit'
+import { AdminPage } from '../../../components/ui'
 import {
   BookFigure,
   BookPara,
@@ -19,7 +19,7 @@ import {
   chapterLabel,
   createNumbering,
   folioFor,
-} from '../../components/ResearchBook'
+} from '../../../components/ResearchBook'
 
 /** 章号跟随写作方法论目录里的位置，不在这里写死。 */
 function bookChapter(id) {

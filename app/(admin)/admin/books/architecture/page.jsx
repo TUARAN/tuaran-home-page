@@ -1,9 +1,9 @@
-import AdminBook, { AdminBookChapter } from '../../components/AdminBook'
+import AdminBook, { AdminBookChapter } from '../../../components/AdminBook'
 import Link from 'next/link'
 
-import { DOMAIN_REGISTRY, DOMAIN_REGISTRY_UPDATED_AT } from '../../../../lib/site/domainRegistry'
-import AdminPageGate from '../../components/AdminPageGate'
-import { AdminPage } from '../../components/ui'
+import { DOMAIN_REGISTRY, DOMAIN_REGISTRY_UPDATED_AT } from '../../../../../lib/site/domainRegistry'
+import AdminPageGate from '../../../components/AdminPageGate'
+import { AdminPage } from '../../../components/ui'
 import {
   AI_PRODUCTS,
   CORE_STACK,
@@ -384,7 +384,7 @@ export default function CloudflarePersonalSiteMapPage() {
   return (
     <AdminPageGate
       label="站点架构"
-      returnTo="/admin/cloudflare-personal-site-map"
+      returnTo="/admin/books/architecture"
       description="本站 Cloudflare 架构、public/admin/API 边界与后续技术细节，仅站长本人可见。"
     >
       <CloudflarePersonalSiteMapContent />

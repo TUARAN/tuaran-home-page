@@ -2,7 +2,14 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-import { AGENT_JOB_MODE_RULES, DISTRIBUTOR_SKILL_NAME, HARNESS_RULES, HARNESS_VERSION, SITE_ORIGIN } from '../lib/distribution/harness.js'
+import {
+  AGENT_JOB_MODE_RULES,
+  DISTRIBUTOR_SKILL_NAME,
+  HARNESS_RULES,
+  HARNESS_VERSION,
+  PRIMARY_EXECUTION_PATH_RULES,
+  SITE_ORIGIN,
+} from '../lib/distribution/harness.js'
 import {
   DISTRIBUTION_AGENT_PLATFORM_IDS,
   DISTRIBUTION_PLAYBOOKS,
@@ -67,6 +74,8 @@ test('skill 带版本、全部规则和手册', () => {
   assert.ok(skill.includes('## 自备账号模式'))
   assert.ok(skill.includes('## 任务台模式'))
   for (const rule of AGENT_JOB_MODE_RULES) assert.ok(skill.includes(rule), rule)
+  for (const rule of PRIMARY_EXECUTION_PATH_RULES) assert.ok(skill.includes(rule), rule)
+  assert.ok(!skill.includes('建议换非快速档模型'))
 })
 
 test('提交的 SKILL.md 与生成结果一致（改了规则或手册要运行 npm run distributor:skill）', async () => {

@@ -23,6 +23,7 @@ import {
   reportDistributionRetro,
   summarizeJobStatus,
   updateDistributionJobAdminNote,
+  updateDistributionJobInvokedBy,
   updateDistributionJobPlannedAt,
 } from '../lib/distribution/jobs.js'
 import { buildDistributionClaimPrompt } from '../lib/distribution/taskPrompt.js'
@@ -116,18 +117,34 @@ test('建任务只存 token 哈希，入参校验', async () => {
 test('调用者：站长手动与 Grokbot 定时', async () => {
   const { invokedByLabel } = await import('../lib/distribution/invokers.js')
   const db = await createD1()
-  const manual = await createDistributionJob(db, { ...ARTICLE, contentKey: 'manual' }, { invokedBy: 'owner_manual', now: 1_000 })
+  const defaulted = await createDistributionJob(db, { ...ARTICLE, contentKey: 'default-invoker' }, { now: 1_000 })
+  const manual = await createDistributionJob(db, { ...ARTICLE, contentKey: 'manual' }, { invokedBy: 'owner_manual', now: 1_001 })
   const scheduled = await createDistributionJob(
     db,
     { ...ARTICLE, contentKey: 'bot', plannedAt: Date.parse('2026-12-03T06:00:00+08:00') },
     { invokedBy: 'grokbot_schedule', now: Date.parse('2026-12-02T12:00:00+08:00') },
   )
+  assert.equal(defaulted.invokedBy, 'owner_manual')
   assert.equal(manual.invokedBy, 'owner_manual')
   assert.equal(scheduled.invokedBy, 'grokbot_schedule')
   assert.equal(invokedByLabel('grokbot_schedule'), 'Grokbot 定时')
   const listed = await listDistributionJobs(db, { invokedBy: 'grokbot_schedule' })
   assert.equal(listed.total, 1)
   assert.equal(listed.jobs[0].contentKey, 'bot')
+})
+
+test('调用者可由站长更正，非法取值拒绝', async () => {
+  const db = await createD1()
+  const now = Date.parse('2026-12-03T08:00:00+08:00')
+  const created = await createDistributionJob(db, { ...ARTICLE, contentKey: 'fix-invoker' }, { invokedBy: 'owner_manual', now })
+  assert.equal(created.invokedBy, 'owner_manual')
+  await updateDistributionJobInvokedBy(db, created.id, 'grokbot_schedule', now + 1)
+  const row = db.sqlite.prepare('SELECT invoked_by FROM distribution_jobs WHERE id = ?').get(created.id)
+  assert.equal(row.invoked_by, 'grokbot_schedule')
+  const { jobs: [listed] } = await listDistributionJobs(db, { invokedBy: 'grokbot_schedule' })
+  assert.equal(listed.id, created.id)
+  await assert.rejects(updateDistributionJobInvokedBy(db, created.id, 'cron', now + 2), /INVALID_INVOKED_BY/)
+  await assert.rejects(updateDistributionJobInvokedBy(db, created.id, '', now + 2), /INVALID_INVOKED_BY/)
 })
 
 test('智能体领取、逐平台回报、收尾后 token 失效', async () => {

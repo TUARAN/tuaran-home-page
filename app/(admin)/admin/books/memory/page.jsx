@@ -1,5 +1,5 @@
-import AdminPageGate from '../../components/AdminPageGate'
-import { AdminPage } from '../../components/ui'
+import AdminPageGate from '../../../components/AdminPageGate'
+import { AdminPage } from '../../../components/ui'
 import MemoryVault from './MemoryVault'
 
 // 标题与描述只在这里维护一次，metadata、页面头部与书籍封面共用。

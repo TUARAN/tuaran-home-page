@@ -27,6 +27,9 @@
 .collectionHeading h2 { margin: 0; font: 700 23px Georgia, 'Noto Serif SC', serif; }
 .collectionHeading p { margin: 5px 0 0; color: var(--site-muted); font-size: 12px; line-height: 1.55; }
 .sectionCount { color: var(--site-faint); font: 12px ui-monospace, monospace; white-space: nowrap; }
+.group + .group { margin-top: 28px; }
+.groupTitle { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 14px; font: 700 15px/1.4 Georgia, 'Noto Serif SC', serif; }
+.groupTitle span { color: var(--site-faint); font: 12px ui-monospace, monospace; font-weight: 400; }
 .resultCount { margin: 0 0 12px; color: var(--site-faint); font-size: 11px; }
 .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px 22px; }
 .book { display: flex; min-width: 0; flex-direction: column; }
@@ -69,9 +72,9 @@
 .externalKind { color: #426275; }
 :global(.dark) .mineKind { color: #d5ad7e; }
 :global(.dark) .externalKind { color: #9cc7dc; }
-.bookInfo h3 { margin: 8px 0 0; font: 700 17px/1.45 Georgia, 'Noto Serif SC', serif; }
-.bookInfo h3 a { color: var(--site-ink); text-decoration: none; }
-.bookInfo h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bookInfo h3, .bookInfo h4 { margin: 8px 0 0; font: 700 17px/1.45 Georgia, 'Noto Serif SC', serif; }
+.bookInfo h3 a, .bookInfo h4 a { color: var(--site-ink); text-decoration: none; }
+.bookInfo h3 a:hover, .bookInfo h4 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .source { margin: 6px 0 0; color: var(--site-muted); font-size: 11px; }
 .blurb { flex: 1; margin: 10px 0 0; color: var(--site-muted); font-size: 12px; line-height: 1.65; }
 .action { align-self: flex-start; margin-top: 14px; padding: 7px 0; border-bottom: 1px solid var(--site-ink); color: var(--site-ink); font-size: 12px; font-weight: 700; text-decoration: none; }
@@ -80,5 +83,5 @@
 @media (max-width: 1100px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .intro { align-items: start; flex-direction: column; } }
-@media (max-width: 640px) { .library { padding: 18px 14px 60px; } .intro { padding-bottom: 18px; } .masthead { gap: 11px; } .librarySeal { width: 30px; height: 38px; } .description { margin-left: 0; } .controls { margin-top: 18px; } .search { width: 100%; } .collection { padding: 18px 0 28px; } .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 23px 14px; } .coverLink { max-width: none; } .fallbackCover { padding: 15px 13px; } .coverTitle { font-size: 17px; } .bookInfo h3 { font-size: 15px; } .blurb { font-size: 11px; } }
+@media (max-width: 640px) { .library { padding: 18px 14px 60px; } .intro { padding-bottom: 18px; } .masthead { gap: 11px; } .librarySeal { width: 30px; height: 38px; } .description { margin-left: 0; } .controls { margin-top: 18px; } .search { width: 100%; } .collection { padding: 18px 0 28px; } .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 23px 14px; } .coverLink { max-width: none; } .fallbackCover { padding: 15px 13px; } .coverTitle { font-size: 17px; } .bookInfo h3, .bookInfo h4 { font-size: 15px; } .blurb { font-size: 11px; } }
 @media (prefers-reduced-motion: reduce) { .coverLink { transition: none; } }

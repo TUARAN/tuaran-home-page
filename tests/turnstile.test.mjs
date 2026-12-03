@@ -26,10 +26,13 @@ test('turnstile is off until both site key and secret are set', () => {
   else process.env.TURNSTILE_SECRET_KEY = previousSecret
 })
 
-test('turnstile widget waits for turnstile.ready before timing out', async () => {
+test('turnstile widget waits out a premature script error before giving up', async () => {
   const source = await readFile(new URL('../app/(site)/components/TurnstileChallenge.jsx', import.meta.url), 'utf8')
   assert.match(source, /turnstile\.ready/)
   assert.match(source, /RENDER_POLL_MS/)
+  assert.match(source, /SCRIPT_ERROR_GRACE_MS/)
+  assert.doesNotMatch(source, /next\/script/)
+  assert.doesNotMatch(source, /setLoadFailed\(true\)[\s\S]{0,80}TURNSTILE_SCRIPT_ERROR/)
 })
 
 test('check-in wires turnstile before awarding points', async () => {

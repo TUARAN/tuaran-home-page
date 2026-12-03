@@ -18,6 +18,23 @@ const env = {
   NEXTAUTH_URL: 'https://2aran.com',
 }
 
+test('Supabase email registration reads nested session access tokens', async () => {
+  const result = await signUpSupabaseEmail(env, {
+    email: 'reader@example.com',
+    password: 'a-valid-password',
+    name: '读者',
+  }, async () => ({
+    ok: true,
+    json: async () => ({
+      user: { id: 'new-user', email: 'reader@example.com' },
+      session: { access_token: 'nested-token' },
+    }),
+  }))
+  assert.equal(result.ok, true)
+  assert.equal(result.signupIssuedSession, true)
+  assert.equal(result.accessToken, 'nested-token')
+})
+
 test('Supabase email registration requests confirmation on the 2aran login URL', async () => {
   const autoName = funDisplayNameForEmailSignup('reader@example.com')
   const result = await signUpSupabaseEmail(env, {

@@ -165,15 +165,19 @@ export async function POST(req) {
       return Response.json({ error: captcha.error || 'TURNSTILE_FAILED' }, { status: 403 })
     }
 
+    const registerIfMissing = body?.registerIfMissing !== false && body?.loginOnly !== true
     const result = await completeSupabaseEmailLoginOrRegister(req, db, env, {
       email: body?.email,
       password: body?.password,
       captchaToken: captcha.captchaTokenForSupabase,
+      registerIfMissing,
     })
     if (!result.ok) {
       if (result.error === 'CAPTCHA_FAILED' && captcha.degraded) {
         return Response.json({ error: 'CAPTCHA_UNAVAILABLE' }, { status: 503 })
       }
+      const pendingVerification =
+        result.loginBlockedReason === 'EMAIL_NOT_CONFIRMED' || result.error === 'EMAIL_NOT_CONFIRMED'
       if (result.outcome === 'register' && result.confirmationEmailSent) {
         return Response.json({
           ok: true,
@@ -181,6 +185,16 @@ export async function POST(req) {
           outcome: 'register',
           confirmationEmailSent: true,
           loginBlockedReason: result.loginBlockedReason || result.error,
+          emailVerificationPending: true,
+        })
+      }
+      if (pendingVerification) {
+        return Response.json({
+          ok: true,
+          loggedIn: false,
+          outcome: result.outcome || 'login',
+          confirmationEmailSent: Boolean(result.confirmationEmailSent),
+          loginBlockedReason: 'EMAIL_NOT_CONFIRMED',
           emailVerificationPending: true,
         })
       }

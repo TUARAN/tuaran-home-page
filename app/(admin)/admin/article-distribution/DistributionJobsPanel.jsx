@@ -33,8 +33,8 @@ const JOB_STATUS = {
   cancelled: { label: '已取消', tone: 'neutral' },
 }
 
-// 行内最多显示的平台数，其余折叠为 +N；宽表会多露几枚，仍可在详情里看全量。
-const MAX_ROW_PLATFORMS = 5
+// 一行就是一篇文章的全部平台；超过这个数才折叠，避免把同一次任务的平台藏起来。
+const MAX_ROW_PLATFORMS = 12
 const JOBS_PAGE_SIZE = 10
 
 function JobsPagination({ page, total, pageSize, onChange }) {
@@ -284,6 +284,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedA
   const results = new Map(job.results.map((result) => [result.platformId, result]))
   const meta = [
     ['计划执行', formatTime(plannedAtOf(job))],
+    job.passCount > 1 ? ['执行', `分 ${job.passCount} 次，按文章记为一条`] : '',
     ['创建', formatTime(job.createdAt)],
     ['领取', formatTime(job.claimedAt)],
     ['结束', formatTime(job.finishedAt)],
@@ -422,8 +423,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedA
   )
 }
 
-// 智能体任务台：本页建的任务，以及智能体逐平台回报的结果。
-// 每个任务一行，可按状态、平台、关键词筛选；回报全文在详情弹窗里看。
+// 智能体任务台：同一篇文章多次执行只记一行。回报全文在详情弹窗里看。
 // 执行者表现（#717）：按智能体 · 模型统计逐平台成功率，未全成功时给出换模型或拆任务的建议。
 function ExecutorStats({ stats }) {
   if (!stats.length) return null
@@ -718,6 +718,7 @@ export default function DistributionJobsPanel({ className = '' }) {
             </a>
             <p className="m-0 mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-[11px] tabular-nums text-[#82847a] dark:text-gray-500">
               <span className="shrink-0" title={`计划执行时间 ${formatTime(plannedAtOf(job))}`}>计划执行 {formatTime(plannedAtOf(job))}</span>
+              {job.passCount > 1 ? <span className="shrink-0">分 {job.passCount} 次执行</span> : null}
               {count ? (
                 <span className="inline-flex min-w-0 items-center gap-0.5 truncate text-amber-700 dark:text-amber-300" title={`${count} 个平台回报了手册偏差`}>
                   <IconAlertTriangle size={12} className="shrink-0" aria-hidden="true" />
@@ -826,7 +827,7 @@ export default function DistributionJobsPanel({ className = '' }) {
     <Section
       className={className}
       title="智能体任务台"
-      description="长文与观点帖任务及逐平台回报。列表写出计划执行时间与调用者（站长手动 / Grokbot 定时），可按形态、调用者、执行者（智能体 · 模型）筛选；详情可改计划时间，并含观点帖预览、各平台成稿链与执行者。"
+      description="同一篇文章只记一条，分几次执行都并进这一行。列表写出计划执行时间与调用者（站长手动 / Grokbot 定时），可按形态、调用者、执行者（智能体 · 模型）筛选；详情可改计划时间，并含各平台成稿链与执行者。"
       actions={(
         <AdminButton type="button" size="sm" onClick={load} disabled={state.loading}>
           <IconRefresh size={15} /> 刷新

@@ -38,7 +38,7 @@ test('quotes admin page and its owner-only api are retired', async () => {
   assert.equal(mentions.length, 1, 'only the legacy redirect should mention /admin/quotes')
   assert.match(adminRoutesSource, /'\/admin\/quotes': '\/admin\/archives'/)
   assert.doesNotMatch(contentCenterSource, /href: '\/admin\/quotes'/)
-  assert.match(automationCenterSource, /getWorkspaceHubProps\('\/admin\/automation'\)/)
+  assert.match(automationCenterSource, /getWorkspaceHubProps\('\/admin\/projects'\)/)
 })
 
 test('quote table retains generated history with automation metadata', () => {

@@ -46,7 +46,7 @@ test('发现表把可做项排在搁置和卫生项前面', () => {
 })
 
 test('巡检看板挂在工程运行导航，并回到自动化台账', async () => {
-  assert.deepEqual(resolveAdminTrail('/admin/autopilot-scans').map((item) => item.label), ['工程与运维', '巡检看板'])
+  assert.deepEqual(resolveAdminTrail('/admin/autopilot-scans').map((item) => item.label), ['站点维护', '巡检看板'])
   const engineering = ADMIN_NAV_GROUPS.flatMap((group) => group.items).find((item) => item.href === '/admin/projects')
   assert.ok(engineering.activePaths.includes('/admin/autopilot-scans'))
   const reviews = engineering.sections.find((section) => section.id === 'reviews')

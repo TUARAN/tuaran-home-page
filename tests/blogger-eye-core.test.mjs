@@ -39,7 +39,7 @@ test('admin exposes a cloud-first blogger eye while the legacy service stays loo
   const engineering = ADMIN_NAV_GROUPS.flatMap((group) => group.items).find((item) => item.href === '/admin/projects')
   assert.ok(engineering.activePaths.includes('/admin/blogger-eye'))
   assert.ok(engineering.sections.flatMap((section) => section.items).some((item) => item.href === '/admin/site-health?tab=probe'))
-  assert.deepEqual(resolveAdminTrail('/admin/site-health', 'tab=probe').map((item) => item.label), ['工程与运维', '可用性探测'])
+  assert.deepEqual(resolveAdminTrail('/admin/site-health', 'tab=probe').map((item) => item.label), ['站点维护', '可用性探测'])
   const [page, consoleSource, route, server, service, packageJson] = await Promise.all([
     readFile(new URL('../app/(admin)/admin/blogger-eye/page.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../app/(admin)/admin/blogger-eye/BloggerEyeConsole.jsx', import.meta.url), 'utf8'),

@@ -8,8 +8,8 @@ import { DISTRIBUTION_PLATFORMS } from '../lib/distribution/platforms.js'
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
 
-test('分发任务台入口在 内容 → 分发与触达，页面不再依赖浏览器插件', async () => {
-  assert.deepEqual(resolveAdminTrail('/admin/article-distribution').map((item) => item.label), ['内容', '分发任务台'])
+test('分发任务台入口在 内容分发，页面不再依赖浏览器插件', async () => {
+  assert.deepEqual(resolveAdminTrail('/admin/article-distribution').map((item) => item.label), ['内容分发', '分发任务台'])
   const [page, routes] = await Promise.all([
     read('../app/(admin)/admin/article-distribution/ArticleDistributionClient.jsx'),
     read('../lib/admin/adminRoutes.js'),

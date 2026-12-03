@@ -2,14 +2,14 @@ import AdminPageGate from '../../components/AdminPageGate'
 import SystemOperations from './SystemOperations'
 
 export const metadata = {
-  title: '工程与运维',
-  description: '旧站点运维入口，内容已合并到工程与运维。',
+  title: '站点维护',
+  description: '旧站点运维入口，内容已合并到站点维护。',
   robots: { index: false, follow: false },
 }
 
 export default function AdminSystemOperationsPage() {
   return (
-    <AdminPageGate label="工程与运维" returnTo="/admin/projects" description="从项目规划、站点配置到现场运行和检查验证的统一入口，仅站长本人可见。">
+    <AdminPageGate label="站点维护" returnTo="/admin/projects" description="工程交付、站点运行、任务观测和站长私密数据，仅站长本人可见。">
       <SystemOperations />
     </AdminPageGate>
   )

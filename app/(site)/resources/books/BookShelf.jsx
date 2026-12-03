@@ -37,29 +37,41 @@ function BookCover({ book, index }) {
   )
 }
 
-function BookSection({ title, description, books, id, number }) {
+function BookGrid({ books, titleTag: TitleTag = 'h3' }) {
+  return (
+    <div className={styles.grid}>
+      {books.map((book, index) => (
+        <article key={book.href} className={styles.book}>
+          <Link href={book.href} className={styles.coverLink} aria-label={`${book.action}：${book.title}`}><BookCover book={book} index={index} /></Link>
+          <div className={styles.bookInfo}>
+            <span className={`${styles.bookKind} ${book.ownership === 'self' ? styles.mineKind : styles.externalKind}`}>{book.ownership === 'self' ? `我的作品 · ${book.category}` : `外部资源书 · ${book.kind}`}</span>
+            <TitleTag><Link href={book.href}>{book.title}</Link></TitleTag>
+            <p className={styles.source}>{book.creditLabel}：{book.credit}</p>
+            {book.publisher ? <p className={styles.source}>{book.publisherLabel}：{book.publisher}</p> : null}
+            <p className={styles.blurb}>{book.description}</p>
+            <Link href={book.href} className={styles.action}>{book.action} <span aria-hidden="true">→</span></Link>
+          </div>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+function BookSection({ title, description, books, id, number, groups }) {
   if (!books.length) return null
+  const visibleGroups = groups?.filter((group) => group.books.length) || []
   return (
     <section className={styles.collection} aria-labelledby={id}>
       <div className={styles.collectionHeading}>
-        <div className={styles.collectionTitle}><span className={styles.sectionNumber}>{number}</span><div><h2 id={id}>{title}</h2><p>{description}</p></div></div>
+        <div className={styles.collectionTitle}><span className={styles.sectionNumber}>{number}</span><div><h2 id={id}>{title}</h2>{description ? <p>{description}</p> : null}</div></div>
         <span className={styles.sectionCount}>{books.length} 本</span>
       </div>
-      <div className={styles.grid}>
-        {books.map((book, index) => (
-          <article key={book.href} className={styles.book}>
-            <Link href={book.href} className={styles.coverLink} aria-label={`${book.action}：${book.title}`}><BookCover book={book} index={index} /></Link>
-            <div className={styles.bookInfo}>
-              <span className={`${styles.bookKind} ${book.ownership === 'self' ? styles.mineKind : styles.externalKind}`}>{book.ownership === 'self' ? `我的作品 · ${book.category}` : `外部资源书 · ${book.kind}`}</span>
-              <h3><Link href={book.href}>{book.title}</Link></h3>
-              <p className={styles.source}>{book.creditLabel}：{book.credit}</p>
-              {book.publisher ? <p className={styles.source}>{book.publisherLabel}：{book.publisher}</p> : null}
-              <p className={styles.blurb}>{book.description}</p>
-              <Link href={book.href} className={styles.action}>{book.action} <span aria-hidden="true">→</span></Link>
-            </div>
-          </article>
-        ))}
-      </div>
+      {visibleGroups.length ? visibleGroups.map((group) => (
+        <div key={group.title} className={styles.group}>
+          <h3 className={styles.groupTitle}>{group.title}<span>{group.books.length} 本</span></h3>
+          <BookGrid books={group.books} titleTag="h4" />
+        </div>
+      )) : <BookGrid books={books} />}
     </section>
   )
 }
@@ -73,6 +85,8 @@ export default function BookShelf() {
     return matchesFilter && (!search || `${book.title} ${book.category} ${book.kind} ${book.credit} ${book.publisher || ''} ${book.description}`.toLocaleLowerCase().includes(search))
   }), [filter, query])
   const myBooks = visibleBooks.filter((book) => book.ownership === 'self')
+  const printBooks = myBooks.filter((book) => book.category === '出版社图书')
+  const onlineBooks = myBooks.filter((book) => book.category !== '出版社图书')
   const externalBooks = visibleBooks.filter((book) => book.ownership === 'external')
 
   return (
@@ -105,7 +119,7 @@ export default function BookShelf() {
       <p className={styles.resultCount} role="status">当前显示 {visibleBooks.length} 本</p>
       {visibleBooks.length ? (
         <>
-          <BookSection id="my-books" number="01" title="我的作品" description="出版社图书 · 电子小册 · 指南手册 · 其他原创资源" books={myBooks} />
+          <BookSection id="my-books" number="01" title="我的作品" books={myBooks} groups={[{ title: '出版社纸质书', books: printBooks }, { title: '网络电子书', books: onlineBooks }]} />
           <BookSection id="external-books" number="02" title="外部资源书" description="原作者或来源机构标在每本书下；本站提供阅读或资料入口。" books={externalBooks} />
         </>
       ) : <p className={styles.empty}>没有找到匹配的书。试试别的书名或分类。</p>}

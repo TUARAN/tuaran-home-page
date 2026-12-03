@@ -148,8 +148,8 @@ const CORE_RULES = [
 
 const RECOMMENDED_LINKS = [
   {
-    label: '阿燃分发 Skill',
-    cta: '了解阿燃分发 Skill',
+    label: '东尼分发 Skill',
+    cta: '了解东尼分发 Skill',
     href: '/tools/aran-distributor',
     desc: '本机 Skill + ego lite：把公开文章链回原文发到你的掘金、知乎、X 等内容平台账号。',
     note: '适合想把「持续写作」铺到多平台、且愿在本机浏览器登录自己账号的创作者。',
@@ -241,7 +241,7 @@ export default function WritingMonetizationDashboardPage() {
               推荐工具
             </p>
             <p className="mb-0 text-sm text-[#333431] dark:text-gray-200">
-              如果你希望把这页「机制-平台-赛道-路径」框架直接落地到日常创作流程，可以优先试试阿燃分发 Skill。
+              如果你希望把这页「机制-平台-赛道-路径」框架直接落地到日常创作流程，可以优先试试东尼分发 Skill。
             </p>
             <p className="mb-0 mt-1 text-xs text-[#616253] dark:text-[#acaf9d]">
               从内容策略到转化动作，减少试错周期，把写作增长变成可复用系统。

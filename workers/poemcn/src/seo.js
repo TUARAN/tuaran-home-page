@@ -1,8 +1,8 @@
 import { collectionPath, listCollections } from "./collections.js";
 export const SITE_URL = "https://poemcn.2aran.com";
-export const SITE_NAME = "阿燃诗词";
+export const SITE_NAME = "懂你诗词";
 export const SITEMAP_SIZE = 1000;
-export const DESCRIPTION = "阿燃诗词，涂阿燃整理的古诗词与文言文阅读库。按诗名、作者和诗句查找唐诗、宋词、元曲，阅读原文及已有注释，查看作品来源。";
+export const DESCRIPTION = "懂你诗词，涂阿燃整理的古诗词与文言文阅读库。按诗名、作者和诗句查找唐诗、宋词、元曲，阅读原文及已有注释，查看作品来源。";
 
 export const escapeHtml = (value) => String(value ?? "")
   .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -18,7 +18,7 @@ function httpUrl(value) {
 function metadata(title, description, path, entity = null) {
   const url = SITE_URL + path;
   const website = { "@type": "WebSite", "@id": `${SITE_URL}/#website`, name: SITE_NAME,
-    alternateName: "Aran Poetry", url: `${SITE_URL}/`, inLanguage: "zh-CN",
+    alternateName: "Dongni Poetry", url: `${SITE_URL}/`, inLanguage: "zh-CN",
     publisher: { "@type": "Person", name: "涂阿燃", url: "https://2aran.com/about" } };
   return `<title>${escapeHtml(title)}</title>
     <meta name="description" content="${escapeHtml(description)}" />
@@ -167,7 +167,7 @@ export function renderCollection(template, collection) {
 }
 
 export function renderMissing(template) {
-  return documentWith(template, '<h1>没有找到这篇诗文</h1><p><a href="/">返回阿燃诗词，搜索诗名或作者。</a></p>',
+  return documentWith(template, '<h1>没有找到这篇诗文</h1><p><a href="/">返回懂你诗词，搜索诗名或作者。</a></p>',
     `诗文未找到｜${SITE_NAME}`, "这篇诗文不存在。", "/");
 }
 

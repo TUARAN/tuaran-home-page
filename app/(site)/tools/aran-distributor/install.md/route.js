@@ -3,7 +3,7 @@ import { buildDistributorInstallGuide } from '../../../../../lib/distribution/in
 export const dynamic = 'force-static'
 export const revalidate = 3600
 
-/** 给 Agent 读的阿燃分发 Skill 安装说明。 */
+/** 给 Agent 读的东尼分发 Skill 安装说明。 */
 export function GET() {
   return new Response(buildDistributorInstallGuide(), {
     headers: {

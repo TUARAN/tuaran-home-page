@@ -1,7 +1,7 @@
 ---
 name: 2aran-distributor
 description: >
-  阿燃分发 Skill（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
+  东尼分发 Skill（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
   Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/观点帖同步到自己的内容平台账号。
 metadata:
   version: "1.12.0"
@@ -9,7 +9,7 @@ metadata:
 
 # 2aran-distributor
 
-由 2aran.com 的 `lib/distribution/` 生成，不要直接修改本文件。公开下载见站内「阿燃分发 Skill」；站长在仓库运行 `npm run distributor:skill:install` 同步到本机。
+由 2aran.com 的 `lib/distribution/` 生成，不要直接修改本文件。公开下载见站内「东尼分发 Skill」；站长在仓库运行 `npm run distributor:skill:install` 同步到本机。
 
 ## 开工前
 

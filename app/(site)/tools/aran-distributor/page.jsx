@@ -19,14 +19,14 @@ export const dynamic = 'force-static'
 
 const PAGE_PATH = '/tools/aran-distributor'
 const PAGE_URL = `https://2aran.com${PAGE_PATH}`
-const TITLE = '阿燃分发 Skill｜让你的 Agent 把文章发到各平台'
+const TITLE = '东尼分发 Skill｜让你的 Agent 把文章发到各平台'
 const AGENT_LINE = SUPPORTED_AGENTS.map((agent) => agent.name).join('、')
 const DESCRIPTION = `装进 ${AGENT_LINE} 的分发 Skill：Agent 操作 ego lite 浏览器，把公开文章或自备 Markdown 发到你的掘金、CSDN、X、小红书、知乎、头条账号。三步上手。`
 
 export const metadata = {
   title: TITLE,
   description: DESCRIPTION,
-  keywords: ['阿燃分发 Skill', '2aran-distributor', 'ego lite', '多平台分发', 'Skill', 'Claude Code', 'Codex', 'Cursor', 'WorkBuddy', '豆包办公'],
+  keywords: ['东尼分发 Skill', '2aran-distributor', 'ego lite', '多平台分发', 'Skill', 'Claude Code', 'Codex', 'Cursor', 'WorkBuddy', '豆包办公'],
   alternates: { canonical: PAGE_PATH },
   openGraph: {
     title: TITLE,
@@ -57,12 +57,12 @@ export default function AranDistributorPage() {
         <Link href="/tools" className="hover:underline">
           工具与下载
         </Link>{' '}
-        / 阿燃分发 Skill
+        / 东尼分发 Skill
       </nav>
 
       <header className="mt-6 rounded-3xl bg-slate-950 p-7 text-white sm:p-12">
         <p className="text-xs font-medium tracking-widest text-emerald-300">Skill + ego lite · harness {HARNESS_VERSION}</p>
-        <h1 className="mt-4 text-4xl font-semibold sm:text-5xl">阿燃分发 Skill</h1>
+        <h1 className="mt-4 text-4xl font-semibold sm:text-5xl">东尼分发 Skill</h1>
         <p className="mt-5 max-w-2xl text-base leading-8 text-slate-300">
           装进你常用的 Agent，由 Agent 操作 ego lite 浏览器，按平台手册把文章填进各家编辑器，发到你自己的账号。支持 2aran 公开文章（自动链回原文），也支持自备 Markdown。
         </p>
@@ -74,7 +74,7 @@ export default function AranDistributorPage() {
             下载 ego lite
           </a>
           <SharePageButton
-            title="阿燃分发 Skill"
+            title="东尼分发 Skill"
             text="装进 Agent 的分发 Skill，操作 ego lite 把文章发到你的内容平台。"
             url="https://2aran.com/tools/aran-distributor"
           />

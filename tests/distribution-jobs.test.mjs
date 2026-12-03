@@ -37,6 +37,7 @@ async function createD1() {
   sqlite.exec(await readFile(new URL('../migrations/0144_distribution_job_retros.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0145_distribution_job_admin_note.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0150_distribution_job_planned_at.sql', import.meta.url), 'utf8'))
+  sqlite.exec(await readFile(new URL('../migrations/0151_distribution_job_invoked_by.sql', import.meta.url), 'utf8'))
   return {
     sqlite,
     prepare(sql) {
@@ -110,6 +111,23 @@ test('建任务只存 token 哈希，入参校验', async () => {
   await assert.rejects(createDistributionJob(db, { ...ARTICLE, markdown: '' }), /MARKDOWN_REQUIRED/)
   await assert.rejects(createDistributionJob(db, { ...ARTICLE, url: 'javascript:alert(1)' }), /INVALID_URL/)
   await assert.rejects(createDistributionJob(db, { ...ARTICLE, platformIds: ['unknown'] }), /PLATFORMS_REQUIRED/)
+})
+
+test('调用者：站长手动与 Grokbot 定时', async () => {
+  const { invokedByLabel } = await import('../lib/distribution/invokers.js')
+  const db = await createD1()
+  const manual = await createDistributionJob(db, { ...ARTICLE, contentKey: 'manual' }, { invokedBy: 'owner_manual', now: 1_000 })
+  const scheduled = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'bot', plannedAt: Date.parse('2026-12-03T06:00:00+08:00') },
+    { invokedBy: 'grokbot_schedule', now: Date.parse('2026-12-02T12:00:00+08:00') },
+  )
+  assert.equal(manual.invokedBy, 'owner_manual')
+  assert.equal(scheduled.invokedBy, 'grokbot_schedule')
+  assert.equal(invokedByLabel('grokbot_schedule'), 'Grokbot 定时')
+  const listed = await listDistributionJobs(db, { invokedBy: 'grokbot_schedule' })
+  assert.equal(listed.total, 1)
+  assert.equal(listed.jobs[0].contentKey, 'bot')
 })
 
 test('智能体领取、逐平台回报、收尾后 token 失效', async () => {

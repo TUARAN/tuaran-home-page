@@ -49,7 +49,7 @@ const PAGE_TABS = Object.freeze([
 const PAGE_TAB_IDS = new Set(PAGE_TABS.map((item) => item.id))
 
 const CREATE_ERRORS = {
-  MIGRATION_REQUIRED: '任务表未建：请在 Cloudflare 执行迁移 0139 / 0141 / 0150。',
+  MIGRATION_REQUIRED: '任务表未建：请在 Cloudflare 执行迁移 0139 / 0141 / 0150 / 0151。',
   PLATFORMS_REQUIRED: '至少选一个平台。',
   MARKDOWN_TOO_LARGE: '正文超过 40 万字符，无法建任务。',
   BODY_TEXT_REQUIRED: '观点帖正文不能为空。',
@@ -333,6 +333,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
       return {
         payload: {
           action: 'create',
+          invokedBy: 'owner_manual',
           contentShape: 'short',
           appendSourceLink,
           platformIds: selectedPlatforms,
@@ -345,7 +346,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     }
     const article = await readArticle(selectedItem)
     return {
-      payload: { action: 'create', contentKey: selectedItem.contentKey, platformIds: selectedPlatforms, ...article },
+      payload: { action: 'create', invokedBy: 'owner_manual', contentKey: selectedItem.contentKey, platformIds: selectedPlatforms, ...article },
       titleForPrompt: article.title,
       contentShape: 'article',
       sizeHint: `${article.markdown.length.toLocaleString('zh-CN')} 字符`,

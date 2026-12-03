@@ -6,7 +6,7 @@ export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
 
 export const metadata = {
-  title: '个人资料',
+  title: '个人中心',
   description: '查看 2aran.com 账号资料、燃币余额、已解锁资源，并管理登录方式与授权。',
   alternates: { canonical: '/account' },
   robots: { index: false, follow: false },

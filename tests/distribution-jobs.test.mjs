@@ -392,6 +392,136 @@ test('执行者标签：逐平台去重，缺逐平台记录时退回任务级�
   assert.deepEqual(jobExecutors({ results: [] }), [])
 })
 
+test('同一篇文章多次执行在台账里只记一条', async () => {
+  const db = await createD1()
+  const agent = { agent: 'Cursor', model: 'composer-2.5' }
+  const key = 'research:topics:split-once'
+  const first = await createDistributionJob(db, {
+    ...ARTICLE,
+    contentKey: key,
+    title: '同一篇',
+    platformIds: ['juejin', 'zhihu'],
+  }, { now: 1_000 })
+  await claimDistributionJob(db, first.id, first.token, 1_100)
+  await reportDistributionResult(db, first.id, first.token, {
+    platformId: 'juejin',
+    status: 'published',
+    articleUrl: 'https://juejin.cn/post/1',
+    ...agent,
+  }, 1_200)
+  await reportDistributionResult(db, first.id, first.token, {
+    platformId: 'zhihu',
+    status: 'published',
+    articleUrl: 'https://zhuanlan.zhihu.com/p/1',
+    ...agent,
+  }, 1_300)
+  const second = await createDistributionJob(db, {
+    ...ARTICLE,
+    contentKey: key,
+    title: '同一篇',
+    platformIds: ['csdn', 'weibo'],
+  }, { now: 2_000, duplicatePolicy: 'create_new' })
+
+  const listed = await listDistributionJobs(db, { query: '同一篇' })
+  assert.equal(listed.total, 1)
+  assert.equal(listed.jobs.length, 1)
+  const record = listed.jobs[0]
+  assert.equal(record.passCount, 2)
+  assert.deepEqual(record.memberIds, [first.id, second.id])
+  assert.deepEqual(record.platformIds, ['juejin', 'zhihu', 'weibo', 'csdn'])
+  assert.equal(record.status, 'claimed')
+  assert.deepEqual(record.results.map((result) => result.platformId), ['juejin', 'zhihu'])
+  assert.equal(record.id, second.id, '进行中的记录指向最近一次执行，方便复制领取指令')
+
+  const byPlatform = await listDistributionJobs(db, { platform: 'weibo', query: '同一篇' })
+  assert.equal(byPlatform.total, 1)
+  assert.ok(byPlatform.jobs[0].platformIds.includes('juejin'), '按平台筛选仍返回整篇文章')
+  assert.equal((await listDistributionJobs(db, { status: 'done', query: '同一篇' })).total, 0)
+
+  await createDistributionJob(db, { ...ARTICLE, contentKey: 'research:topics:other', title: '另一篇', platformIds: ['csdn'] }, { now: 3_000 })
+  assert.equal((await listDistributionJobs(db, { shape: 'article', query: '篇' })).total, 2)
+
+  await createDistributionJob(db, { ...ARTICLE, title: '无键 A', platformIds: ['csdn'] }, { now: 4_000 })
+  await createDistributionJob(db, { ...ARTICLE, title: '无键 B', platformIds: ['juejin'] }, { now: 4_100 })
+  assert.equal((await listDistributionJobs(db, { query: '无键' })).total, 2, '没有内容键的任务不能并成一篇')
+
+  const short = await createDistributionJob(db, {
+    contentShape: 'short',
+    contentKey: key,
+    title: '同一篇的观点帖',
+    url: ARTICLE.url,
+    bodyText: '观点帖正文',
+    platformIds: ['juejin'],
+  }, { now: 4_200 })
+  const shapes = await listDistributionJobs(db, { query: key })
+  assert.equal(shapes.total, 0, '内容键不在标题和备注里')
+  const bothShapes = await listDistributionJobs(db)
+  assert.equal(bothShapes.jobs.filter((job) => job.contentKey === key).length, 2, '长文和观点帖各记一条')
+  assert.equal(bothShapes.jobs.find((job) => job.id === short.id).contentShape, 'short')
+
+  await updateDistributionJobAdminNote(db, second.id, '同篇备注', 4_300)
+  const noted = await listDistributionJobs(db, { query: '同篇备注' })
+  assert.equal(noted.total, 1)
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM distribution_jobs WHERE content_key = ? AND admin_note = ?').get(key, '同篇备注').n, 2)
+
+  await cancelDistributionJob(db, first.id, 5_000)
+  const cancelled = await listDistributionJobs(db, { query: '同一篇', shape: 'article' })
+  assert.equal(cancelled.total, 1)
+  assert.equal(cancelled.jobs[0].status, 'cancelled')
+  assert.equal(db.sqlite.prepare(`SELECT COUNT(*) AS n FROM distribution_jobs WHERE content_key = ? AND content_shape = 'article' AND status = 'cancelled'`).get(key).n, 2)
+  await deleteDistributionJob(db, second.id)
+  assert.equal(db.sqlite.prepare(`SELECT COUNT(*) AS n FROM distribution_jobs WHERE content_key = ? AND content_shape = 'article'`).get(key).n, 0)
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM distribution_jobs WHERE id = ?').get(short.id).n, 1, '观点帖不跟着长文删')
+
+  const doneKey = 'research:topics:done-split'
+  const donePass = await createDistributionJob(db, {
+    ...ARTICLE,
+    contentKey: doneKey,
+    title: '做完的一篇',
+    platformIds: ['juejin'],
+  }, { now: 6_000 })
+  await claimDistributionJob(db, donePass.id, donePass.token, 6_100)
+  await reportDistributionResult(db, donePass.id, donePass.token, {
+    platformId: 'juejin',
+    status: 'published',
+    articleUrl: 'https://juejin.cn/post/9',
+    ...agent,
+  }, 6_200)
+  await reportDistributionRetro(db, donePass.id, donePass.token, { ...agent, summary: '掘金已发', issues: [] }, 6_300)
+  assert.equal((await finishDistributionJob(db, donePass.id, donePass.token, 6_400)).status, 'done')
+  const failedPass = await createDistributionJob(db, {
+    ...ARTICLE,
+    contentKey: doneKey,
+    title: '做完的一篇',
+    platformIds: ['csdn'],
+  }, { now: 7_000, duplicatePolicy: 'create_new' })
+  await claimDistributionJob(db, failedPass.id, failedPass.token, 7_100)
+  await reportDistributionResult(db, failedPass.id, failedPass.token, {
+    platformId: 'csdn',
+    status: 'failed',
+    notes: '第一次失败',
+    ...agent,
+  }, 7_200)
+  await reportDistributionResult(db, failedPass.id, failedPass.token, {
+    platformId: 'csdn',
+    status: 'failed',
+    notes: '重试仍失败',
+    ...agent,
+  }, 7_300)
+  await reportDistributionRetro(db, failedPass.id, failedPass.token, {
+    ...agent,
+    summary: 'CSDN 未发出',
+    issues: [{ category: 'other', cause: 'platform', platformId: 'csdn', detail: '发布失败' }],
+  }, 7_400)
+  assert.equal((await finishDistributionJob(db, failedPass.id, failedPass.token, 7_500)).status, 'failed')
+  const combined = await listDistributionJobs(db, { query: '做完的一篇' })
+  assert.equal(combined.total, 1)
+  assert.equal(combined.jobs[0].status, 'partial')
+  assert.deepEqual(combined.jobs[0].platformIds, ['juejin', 'csdn'])
+  assert.equal(combined.jobs[0].results.find((result) => result.platformId === 'juejin').status, 'published')
+  assert.equal(combined.jobs[0].results.find((result) => result.platformId === 'csdn').status, 'failed')
+})
+
 test('任务列表分页、总数与标题筛选', async () => {
   const db = await createD1()
   for (let i = 0; i < 5; i += 1) {

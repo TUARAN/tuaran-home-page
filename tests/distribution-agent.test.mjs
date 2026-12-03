@@ -41,6 +41,8 @@ test('每条手册字段完整', () => {
     'xiaohongshu',
     'toutiao',
     '51cto',
+    'segmentfault',
+    'wechat',
   ])
   for (const [id, playbook] of Object.entries(DISTRIBUTION_PLAYBOOKS)) {
     assert.match(playbook.verifiedAt, /^\d{4}-\d{2}-\d{2}$/, id)
@@ -133,7 +135,12 @@ test('任务提示词默认覆盖全部有手册的平台', () => {
   assert.ok(prompt.includes('- 知乎（`zhihu`）'))
   assert.ok(prompt.includes('- 头条（`toutiao`）'))
   assert.ok(prompt.includes('- 51CTO（`51cto`）'))
+  assert.ok(prompt.includes('- 思否（`segmentfault`）'))
+  assert.ok(prompt.includes('- 公众号（`wechat`）'))
   assert.ok(prompt.includes('- 微博（`weibo`）'))
+  const sf = prompt.indexOf('- 思否（`segmentfault`）')
+  const wx = prompt.indexOf('- 公众号（`wechat`）')
+  assert.ok(sf > prompt.indexOf('- 51CTO（`51cto`）') && wx > sf)
   assert.match(prompt, /```markdown\n> ✨ 涂阿燃 ·[\s\S]*\nbody\n```/)
   assert.ok(prompt.includes('## 作者介绍 HTML（富文本平台先粘这段，再粘站内正文）'))
 })

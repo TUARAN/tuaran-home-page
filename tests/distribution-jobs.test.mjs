@@ -405,6 +405,10 @@ test('成稿链校验：成功态拒绝编辑器、草稿和后台首页（#717�
   reject('juejin', 'https://juejin.cn/creator/home', /NON_FINAL_ARTICLE_URL:掘金创作者后台/)
   reject('juejin', 'https://juejin.cn/editor/drafts/123', /NON_FINAL_ARTICLE_URL/)
   reject('51cto', 'https://blog.51cto.com/blogger/draft/2123148', /NON_FINAL_ARTICLE_URL/)
+  reject('segmentfault', 'https://segmentfault.com/write?freshman=1', /NON_FINAL_ARTICLE_URL/)
+  reject('segmentfault', 'https://segmentfault.com/howtowrite', /NON_FINAL_ARTICLE_URL/)
+  reject('wechat', 'https://mp.weixin.qq.com/cgi-bin/appmsg?action=list_card', /NON_FINAL_ARTICLE_URL/)
+  reject('wechat', 'https://mp.weixin.qq.com/s/abc?tempkey=1', /NON_FINAL_ARTICLE_URL/)
   reject('toutiao', 'https://mp.toutiao.com/profile_v4/graphic/publish?pgc_id=1', /NON_FINAL_ARTICLE_URL/)
   reject('weibo', 'https://card.weibo.com/article/v5/editor#/draft/4132260', /NON_FINAL_ARTICLE_URL/)
   reject('zhihu', 'https://zhuanlan.zhihu.com/p/1/edit', /NON_FINAL_ARTICLE_URL/)
@@ -421,6 +425,8 @@ test('成稿链校验：成功态拒绝编辑器、草稿和后台首页（#717�
     ['weibo', 'https://weibo.com/ttarticle/p/show?id=230940'],
     ['toutiao', 'https://www.toutiao.com/item/7713516980292878882/'],
     ['xiaohongshu', 'https://www.xiaohongshu.com/explore/abc'],
+    ['segmentfault', 'https://segmentfault.com/a/1190000000000000'],
+    ['wechat', 'https://mp.weixin.qq.com/s/AbCdEfGhIj'],
   ]) {
     assert.equal(nonFinalUrlReason(platformId, url), '', `${platformId} ${url}`)
     assert.doesNotThrow(() => assertResultUrl({ platformId, status: 'published', articleUrl: url }))

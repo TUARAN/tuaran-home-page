@@ -4,7 +4,7 @@
 
 ## 邮箱注册与登录
 
-- Supabase Auth 负责邮箱密码与确认状态。站内策略：**`/login` 单入口**——同一组邮箱密码点「继续」时先登录，若邮箱尚未注册则自动创建；`/register` 仅重定向到登录页。确认邮件用于找回密码、换设备与满额签到等长期权益，不作为继续浏览的硬门槛（未确认时降权见 `lib/auth/emailVerificationGate.js`）。实现见 `lib/auth/supabaseEmailEntry.js`。
+- Supabase Auth 负责邮箱密码与确认状态。站内策略：**`/login` 单入口**——同一组邮箱密码点「继续」时先登录，若邮箱尚未注册则自动创建；`/register` 仅重定向到登录页。确认前可以浏览公开内容；注册燃币和签到要等点了确认邮件再发。确认邮件同时用于换设备登录与找回密码（未确认时降权见 `lib/auth/emailVerificationGate.js`）。实现见 `lib/auth/supabaseEmailEntry.js`。
 - Resend 的 `mail.2aran.com` 已验证，Supabase 自定义 SMTP 使用 `2aran <noreply@mail.2aran.com>`、`smtp.resend.com:465`、用户名 `resend`。SMTP 密钥只保存在 Supabase，不写入仓库。
 - 注册确认、找回密码、换绑邮箱等 **Auth 邮件正文与主题** 以仓库 `lib/supabase/authEmailTemplates.js` 为准（中文、礼貌口吻）；推到 hosted 项目：`SUPABASE_ACCESS_TOKEN=sbp_… npm run supabase:auth-email-templates:sync`（脚本见 `scripts/sync-supabase-auth-email-templates.mjs`）。未跑 sync 前 Supabase 控制台仍可能显示英文默认模板。
 - Supabase 项目 Site URL 为 `https://2aran.com`。Redirect URLs 至少包含 `https://2aran.com/login?emailConfirmed=1`、`https://2aran.com/reset-password`；本地开发另加 `http://localhost:3000/login?emailConfirmed=1`、`http://localhost:3000/reset-password`。可用 `SUPABASE_ACCESS_TOKEN=sbp_… npm run supabase:auth-redirects:sync` 合并写入（脚本见 `scripts/sync-supabase-auth-redirect-urls.mjs`），不覆盖白名单中已有条目。

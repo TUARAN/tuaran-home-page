@@ -1,8 +1,8 @@
-import AdminBook, { AdminBookChapter } from '../../components/AdminBook'
-import AdminPageGate from '../../components/AdminPageGate'
-import { AdminPage } from '../../components/ui'
-import { renderMarkdown } from '../../../../lib/research/markdown'
-import rules from '../../../../docs/specs/branch-management.md?raw'
+import AdminBook, { AdminBookChapter } from '../../../components/AdminBook'
+import AdminPageGate from '../../../components/AdminPageGate'
+import { AdminPage } from '../../../components/ui'
+import { renderMarkdown } from '../../../../../lib/research/markdown'
+import rules from '../../../../../docs/specs/branch-management.md?raw'
 
 export const metadata = {
   title: '分支规范',
@@ -30,7 +30,7 @@ export default function AdminBranchRulesPage() {
     return { id: `branch-rules-${index + 1}`, title: section.slice(0, split).trim(), body: section.slice(split + 1) }
   })
   return (
-    <AdminPageGate label="分支规范" returnTo="/admin/branch-rules">
+    <AdminPageGate label="分支规范" returnTo="/admin/books/branch-rules">
       <AdminPage hideTitle title="分支规范">
         <AdminBook title="分支规范" description="分支命名、生命周期、追溯与归档" groups={[{ id: "rules", items: [{ id: "scope", title: "适用范围" }, ...chapters.map(({ id, title }) => ({ id, title }))] }]}><AdminBookChapter id="scope" title="适用范围">
           <div

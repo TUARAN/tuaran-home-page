@@ -75,6 +75,8 @@ test('admin build verification follows the merged long compass entry point', () 
   assert.match(adminVerifierSource, /ALLOWED_DYNAMIC_ADMIN_PAGES[\s\S]*['"]\/admin\/logs['"]/)
   assert.match(adminVerifierSource, /REQUIRED_EDGE_ROUTES[\s\S]*['"]\/admin\/logs['"]/)
   assert.doesNotMatch(adminVerifierSource, /REQUIRED_PRERENDERED_ROUTES[\s\S]*['"]\/admin\/long-compass['"]/)
+  assert.match(adminVerifierSource, /REQUIRED_PRERENDERED_ROUTES[\s\S]*['"]\/admin\/books\/memory['"]/)
+  assert.doesNotMatch(adminVerifierSource, /REQUIRED_PRERENDERED_ROUTES[\s\S]*['"]\/admin\/context-memory['"]/)
 })
 
 test('search-param admin pages run on the Edge worker and stay covered by build verification', async () => {

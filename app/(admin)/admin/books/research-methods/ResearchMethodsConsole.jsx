@@ -7,7 +7,7 @@ import {
   getResearchMethod,
   listResearchMethodItems,
   RESEARCH_METHOD_NAV,
-} from '../../../../lib/research/researchMethodCatalog'
+} from '../../../../../lib/research/researchMethodCatalog'
 import {
   enrichResearchMethodNav,
   isResearchMethodSectionId,
@@ -15,9 +15,9 @@ import {
   RESEARCH_METHOD_BOOK_TITLE,
   sectionDomId,
   sectionsForResearchMethod,
-} from '../../../../lib/research/researchMethodSections'
-import { RESEARCH_STYLE_TEMPLATES } from '../../../../lib/research/researchStyleTemplates'
-import { AdminButton, AdminPage } from '../../components/ui'
+} from '../../../../../lib/research/researchMethodSections'
+import { RESEARCH_STYLE_TEMPLATES } from '../../../../../lib/research/researchStyleTemplates'
+import { AdminButton, AdminPage } from '../../../components/ui'
 import {
   BookCover,
   BookPara,
@@ -37,8 +37,8 @@ import {
   createNumbering,
   folioFor,
   partLabel,
-} from '../../components/ResearchBook'
-import ResearchStyleClient from '../research-style/ResearchStyleClient'
+} from '../../../components/ResearchBook'
+import ResearchStyleClient from './ResearchStyleClient'
 
 const METHOD_IDS = new Set(listResearchMethodItems().map((item) => item.id))
 const METHOD_INDEX = new Map(listResearchMethodItems().map((item, index) => [item.id, index]))

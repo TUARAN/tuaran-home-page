@@ -23,8 +23,8 @@ const contentListRouteSource = await readFile(
   new URL('../../app/api/admin/content-list/route.js', import.meta.url),
   'utf8'
 )
-const researchStylePageSource = await readFile(
-  new URL('../../app/(admin)/admin/research-style/page.jsx', import.meta.url),
+const routesSource = await readFile(
+  new URL('../../lib/admin/adminRoutes.js', import.meta.url),
   'utf8'
 )
 const centerSource = await readFile(
@@ -160,15 +160,15 @@ test('admin exposes one content management entry and one unified list', () => {
   assert.doesNotMatch(consoleSource, /ResearchStyleClient/)
   assert.doesNotMatch(consoleSource, /label: '写作规范'/)
   assert.doesNotMatch(consoleSource, /label: '调研风格'/)
-  assert.match(consoleSource, /href="\/admin\/research-methods"/)
+  assert.match(consoleSource, /href="\/admin\/books\/research-methods"/)
   assert.doesNotMatch(consoleSource, /ContentIndexConsole/)
   assert.doesNotMatch(consoleSource, /panel === 'import'/)
   assert.doesNotMatch(consoleSource, /ResearchImportConsole/)
-  assert.match(consoleSource, /\/admin\/research-methods\?method=styles/)
+  assert.match(consoleSource, /\/admin\/books\/research-methods\?method=styles/)
   assert.doesNotMatch(consoleSource, /href="\/admin\/research-style"/)
   assert.doesNotMatch(consoleSource, /href="\/admin\/content-index/)
   assert.match(consoleSource, /href="\/admin\/articles\/research-import"/)
   assert.match(consoleSource, /审批调研/)
   assert.doesNotMatch(consoleSource, /导入调研/)
-  assert.match(researchStylePageSource, /redirect\('\/admin\/research-methods\?method=styles'\)/)
+  assert.match(routesSource, /'\/admin\/research-style': '\/admin\/books\/research-methods\?method=styles'/)
 })

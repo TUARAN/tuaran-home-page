@@ -1,11 +1,11 @@
-import AdminBook, { AdminBookChapter } from '../../components/AdminBook'
-import AdminPageGate from '../../components/AdminPageGate'
-import { AdminPage, StatusPill } from '../../components/ui'
-import { renderMarkdown } from '../../../../lib/research/markdown'
-import audit from '../../../../docs/context/ui-ux-audit-roadmap.md?raw'
-import language from '../../../../docs/specs/site-design-language.md?raw'
-import motion from '../../../../docs/specs/loading-motion-system.md?raw'
-import bookReader from '../../../../docs/specs/resource-book-reader.md?raw'
+import AdminBook, { AdminBookChapter } from '../../../components/AdminBook'
+import AdminPageGate from '../../../components/AdminPageGate'
+import { AdminPage, StatusPill } from '../../../components/ui'
+import { renderMarkdown } from '../../../../../lib/research/markdown'
+import audit from '../../../../../docs/context/ui-ux-audit-roadmap.md?raw'
+import language from '../../../../../docs/specs/site-design-language.md?raw'
+import motion from '../../../../../docs/specs/loading-motion-system.md?raw'
+import bookReader from '../../../../../docs/specs/resource-book-reader.md?raw'
 import { countAuditTasks } from './designDocuments'
 
 export const metadata = {
@@ -22,10 +22,10 @@ const documents = [
 ]
 
 const documentLinks = {
-  'ui-ux-audit-roadmap.md': '/admin/design#audit',
-  'site-design-language.md': '/admin/design#language',
-  'loading-motion-system.md': '/admin/design#motion',
-  'resource-book-reader.md': '/admin/design#book-reader',
+  'ui-ux-audit-roadmap.md': '/admin/books/design#audit',
+  'site-design-language.md': '/admin/books/design#language',
+  'loading-motion-system.md': '/admin/books/design#motion',
+  'resource-book-reader.md': '/admin/books/design#book-reader',
   'seo-geo-growth-roadmap.md': '/admin/seo#growth-roadmap',
 }
 
@@ -96,7 +96,7 @@ function DocumentSection({ document }) {
 
 export default function AdminDesignPage() {
   return (
-    <AdminPageGate label="UI 设计" returnTo="/admin/design">
+    <AdminPageGate label="UI 设计" returnTo="/admin/books/design">
       <AdminPage hideTitle title="UI 设计">
         <AdminBook title="UI 设计" description="设计规范与界面审计" groups={documents.map(document => ({ id: document.id, label: document.title, items: [
           { id: document.id, title: '概览与来源' },

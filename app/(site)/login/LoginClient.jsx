@@ -28,7 +28,7 @@ const ERROR_MESSAGES = {
   INVALID_PASSWORD: '第一次使用这个邮箱时，密码长度需要至少 8 位。',
   LOGIN_FAILED: '登录失败，请稍后再试。',
   EMAIL_NOT_CONFIRMED:
-    '请先打开收件箱里的确认邮件并点链接；点开后会尝试自动登录。若仍停在本页，用同一密码再点「继续」。',
+    '确认邮件已发出。你可以先点「我稍后再去激活，先登录」使用本站；点邮件链接可完成验证并方便换设备登录。',
   SUPABASE_AUTH_UNAVAILABLE: '邮箱登录服务暂时不可用，请稍后再试。',
   RATE_LIMITED: '请求过于频繁，请稍后再试。',
   EMAIL_CONFIRMATION_FAILED: '邮箱确认链接无效或已过期，请重新发送确认邮件。',
@@ -116,6 +116,7 @@ export default function LoginClient() {
   const [emailConfirmAutoLogin, setEmailConfirmAutoLogin] = useState('idle')
   const [captchaToken, setCaptchaToken] = useState('')
   const [notice, setNotice] = useState('')
+  const [pendingActivationLogin, setPendingActivationLogin] = useState(false)
 
   const onCaptchaToken = useCallback((token) => {
     setCaptchaToken(token || '')
@@ -189,11 +190,17 @@ export default function LoginClient() {
     setError('')
     setNotice('')
     setCredentialError('')
+    const loginOnly = pendingActivationLogin
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, captchaToken }),
+        body: JSON.stringify({
+          email,
+          password,
+          captchaToken,
+          ...(loginOnly ? { loginOnly: true, registerIfMissing: false } : {}),
+        }),
       })
       const data = await response.json()
       if (!response.ok) {
@@ -205,7 +212,8 @@ export default function LoginClient() {
         }
         throw new Error(data?.error || 'LOGIN_FAILED')
       }
-      if (data.loggedIn === false && data.confirmationEmailSent) {
+      if (data.loggedIn === false && (data.confirmationEmailSent || data.emailVerificationPending)) {
+        setPendingActivationLogin(true)
         setNotice(
           data.loginBlockedReason === 'EMAIL_NOT_CONFIRMED'
             ? ERROR_MESSAGES.EMAIL_NOT_CONFIRMED
@@ -314,7 +322,10 @@ export default function LoginClient() {
               autoComplete="email"
               required
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value)
+                setPendingActivationLogin(false)
+              }}
               placeholder="输入您的电子邮箱"
               className={inputClassName}
             />
@@ -336,7 +347,10 @@ export default function LoginClient() {
                 autoComplete="current-password"
                 required
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={(event) => {
+                  setPassword(event.target.value)
+                  setPendingActivationLogin(false)
+                }}
                 placeholder="输入密码"
                 className={`${inputClassName} pr-11`}
               />
@@ -379,7 +393,13 @@ export default function LoginClient() {
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-[#181817] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#33322f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d5795f] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#f1eee7] dark:text-[#151513] dark:hover:bg-white dark:focus-visible:ring-offset-[#10161b]"
           >
             <IconArrowRight size={20} stroke={1.9} aria-hidden="true" />
-            <span>{submitting ? '处理中…' : '继续'}</span>
+            <span>
+              {submitting
+                ? '处理中…'
+                : pendingActivationLogin
+                  ? EMAIL_AUTH_FRIENDLY_COPY.loginPendingActivationButton
+                  : '继续'}
+            </span>
             {lastLoginMethod === 'email' ? <span className="sr-only">上次使用</span> : null}
           </button>
         </form>

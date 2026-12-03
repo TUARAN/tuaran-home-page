@@ -20,7 +20,7 @@
 
 ## 关键目录
 
-- `app/`：页面、布局、API 路由；`app/(admin)/admin/*` 为站长后台，由 `AdminPageGate` 鉴权。
+- `app/`：页面、布局、API 路由；`app/(admin)/admin/*` 为站长后台，由 `AdminPageGate` 鉴权。后台书籍式手册只放在 `app/(admin)/admin/books/`，规则见「后台手册」。
 - `ios/`：SwiftUI iPhone/iPad 应用。首页读取 `https://2aran.com/api/content`；内容、工具、圈子、我的用 WKWebView 打开对应公开页。签名和 TestFlight 需要本机完整 Xcode 与 Apple Developer 团队。
 - `lib/`：运行时封装与数据，按域分子目录，不再往根上加文件。`lib/auth/edgeSession.js` 处理自定义 GitHub OAuth 与签名 Cookie；`lib/db/d1.js` 读取 D1 binding；`lib/research/researchStyleTemplates.js` 是调研风格库；`lib/content/contentPipeline.js` 是文章、调研、资源的统一内容注册表，`contentKey` 与评论的 `articleKey`、燃币的 `resourceKey` 使用同一套约定。
 - `research/`：调研知识库（companies / topics / people），Markdown 落盘，构建时由 loader 渲染到 `/articles`。
@@ -34,6 +34,14 @@
 - 调研风格与措辞：以 `lib/research/researchStyleTemplates.js` 中 `status === 'active'` 的版本为唯一正本；写调研前必须先选择并读取当前生效风格，不得凭旧模板复述。
 - 架构细节：参考 `docs/context/architecture.md`，但它是带日期的历史快照；与当前代码冲突时，以当前代码和配置为准。
 - 工具专属入口只负责兼容加载或专属命令，不得复制通用规则；发现重复时应回收到本文件。
+- 后台书籍式手册：以 `docs/specs/admin-books.md` 为准。页面只做阅读入口，不另写一份正文。
+
+## 后台手册（强制遵守）
+
+- 后台用书籍外壳阅读的规则、规范和站点认知页，只放在 `app/(admin)/admin/books/<手册名>/`，URL 为 `/admin/books/<手册名>`。工作台入口是 `/admin/books`。
+- 新手册不得在 `app/(admin)/admin/` 其他目录新建。操作台、可写控制台、任务台账不进这个目录。
+- 正本仍在 `docs/specs/`、`docs/context/` 或 `lib/`。新手册默认用 `AdminBook`；写作方法论继续用 `ResearchBook`。
+- 旧地址写入 `ADMIN_LEGACY_REDIRECTS`，不留空壳 `page.jsx`。细则见 `docs/specs/admin-books.md`。
 
 ## 调研知识库协作
 
@@ -42,7 +50,7 @@
 - 不要自动提交调研产出，须由站长确认后再提交。
 - 网站不调用任何大模型；调研作者统一记为 `TUARAN`，AI 仅作为协助工具标注在 `assistance` 字段。
 - 必要的适用范围、风险与合规说明写成白名单引用，渲染在文末。写法以 `research/README.md` 为准。不要用「写在前面」当通用外壳。
-- 外文稿件翻译成中文时固定走两步工具，顺序不能反：先用 [JimLiu/baoyu-skills](https://github.com/JimLiu/baoyu-skills) 的 `baoyu-translate` 精翻去英文味（`/translate <文件或链接> --mode refined --to zh-CN`），再用 [op7418/Humanizer-zh](https://github.com/op7418/Humanizer-zh) 润色去 AI 味（`/humanizer-zh`，只改腔调，不改事实与数字），最后按流畅转译风格收尾并运行 `npm run research:style-audit`。中文稿只需去 AI 味时，直接用 Humanizer-zh。每日自动翻译流程（DeepSeek）不在此列。说明页见 `/admin/research-methods?method=styles`「翻译与去 AI 味」。
+- 外文稿件翻译成中文时固定走两步工具，顺序不能反：先用 [JimLiu/baoyu-skills](https://github.com/JimLiu/baoyu-skills) 的 `baoyu-translate` 精翻去英文味（`/translate <文件或链接> --mode refined --to zh-CN`），再用 [op7418/Humanizer-zh](https://github.com/op7418/Humanizer-zh) 润色去 AI 味（`/humanizer-zh`，只改腔调，不改事实与数字），最后按流畅转译风格收尾并运行 `npm run research:style-audit`。中文稿只需去 AI 味时，直接用 Humanizer-zh。每日自动翻译流程（DeepSeek）不在此列。说明页见 `/admin/books/research-methods?method=styles`「翻译与去 AI 味」。
 
 ## 避免自我指涉（强制遵守）
 
@@ -99,7 +107,7 @@
 
 - **提交作者名**：向本仓提交时 Git `user.name` 统一为 `TUARAN`（与 GitHub 账号一致）；勿使用 `CodeMiner-掘金安东尼` 等历史署名。邮箱保持站长常用邮箱不变；不重写历史提交的作者字段。
 - **改动规模**：**小改动**（文案、文档、单点修复、规范小补丁，或站长当次说「直接改」「别开 Issue」）默认在主 worktree 的 `main` 上改、提交、推送，不必开分支或卫星 worktree。`pre-commit` 拒绝主工作区提交时，用 `ALLOW_MAIN_COMMIT=1 git commit ...` 绕过。**非琐碎改动**（多文件、页面结构、运行时/接口、共享组件、架构、调研批量治理等）在独立 worktree 的短分支上开工：`npm run worktree:add -- <类型> <任务名>` 创建卫星并链主仓 `node_modules`（会先自动拆掉已合并且干净的卫星）；`npm run worktree:prune` / `worktree:prune -- --apply` 见 `docs/specs/branch-management.md`「合并后清理」。数量上限、任务型 worktree 与按智能体占坑的槽位见同文件「Worktree：任务型与智能体槽位」与「依赖与磁盘」。**卫星 worktree 禁止 `npm install` / `npm ci`**；缺依赖只在主仓安装。主工作区常被多个智能体共享，在其中 `checkout` 新分支**不算隔离**——目录相同，他人未提交改动仍混在一起。助手未经站长明确点名，不要在主 worktree 上随意 `git switch` 到其他分支。云端 VM 的 clone 不带本机钩子配置，仍须按本条自觉开工。
-- 分支命名、数量上限、合并后清理与归档，以 `docs/specs/branch-management.md` 为准（后台 `/admin/branch-rules`）。默认用 merge commit 合 PR，图谱与 `git branch --merged` 可保留分支合流关系；分支线上的逐笔提交由 GitHub `refs/pull/<N>/head` 追溯，不打标签。没有 PR 的搁置分支推到 `refs/archive/<名称>` 归档。标签只用于发布与版本。
+- 分支命名、数量上限、合并后清理与归档，以 `docs/specs/branch-management.md` 为准（后台 `/admin/books/branch-rules`）。默认用 merge commit 合 PR，图谱与 `git branch --merged` 可保留分支合流关系；分支线上的逐笔提交由 GitHub `refs/pull/<N>/head` 追溯，不打标签。没有 PR 的搁置分支推到 `refs/archive/<名称>` 归档。标签只用于发布与版本。
 - 用户说“push”时，只提交当前任务范围内的改动并推送当前分支；如果当前分支是 `main`，就直接推送 `main`。不要因此自动创建分支或 Pull Request。
 - 用户说“开 PR”或“建分支”时，按任务类型选前缀，创建 `<类型>/<简短任务名>` 分支，提交任务范围内的改动，推送分支并创建 Pull Request。前缀白名单与选型见 `docs/specs/branch-management.md`。
 - 非琐碎需求即使站长说「开 PR」，也先完成「Issue 优先」里的 Issue 和分诊，除非命中该节的例外。

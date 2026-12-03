@@ -5,10 +5,10 @@ import test from 'node:test'
 const pageSource = await readFile(new URL('../../app/(admin)/admin/site-health/page.jsx', import.meta.url), 'utf8')
 const monitorSource = await readFile(new URL('../../app/(admin)/admin/site-health/ExceptionMonitorClient.jsx', import.meta.url), 'utf8')
 const reportSource = await readFile(new URL('../../docs/context/site-health-audit.md', import.meta.url), 'utf8')
-const designSource = await readFile(new URL('../../app/(admin)/admin/design/page.jsx', import.meta.url), 'utf8')
+const designSource = await readFile(new URL('../../app/(admin)/admin/books/design/page.jsx', import.meta.url), 'utf8')
 const nextConfigSource = await readFile(new URL('../../next.config.js', import.meta.url), 'utf8')
 
-test('UI design stays in engineering while runtime tools stay on the operations pages', () => {
+test('UI design stays in the books workspace while runtime tools stay on the operations pages', () => {
   assert.match(designSource, /title="UI 设计"/)
   assert.doesNotMatch(designSource, /<StatCard|<AdminButton/)
   assert.doesNotMatch(designSource, /site-health-audit\.md/)

@@ -50,7 +50,7 @@ function PublishChannels() {
           <p className="mb-1 font-mono text-[11px] tracking-wide text-[#8b8d82]">通道一</p>
           <h3 className="font-serif text-[1.02rem] font-semibold text-[#15140f] dark:text-gray-100">Git 调研</h3>
           <p className="mt-2 flex-1 text-[13px] leading-6 text-[#55574f] dark:text-gray-400">
-            正本在 GitHub 的 <code>research/*.md</code>。push 之后打开「审批调研」，核对正文再发布。commit 加上 <code>[CF-Pages-Skip]</code>。写法在 <Link href="/admin/research-methods" className="underline">调研方法</Link>。
+            正本在 GitHub 的 <code>research/*.md</code>。push 之后打开「审批调研」，核对正文再发布。commit 加上 <code>[CF-Pages-Skip]</code>。写法在 <Link href="/admin/books/research-methods" className="underline">调研方法</Link>。
           </p>
           <div className="mt-3">
             <AdminButton href="/admin/articles/research-import" size="sm">
@@ -151,8 +151,8 @@ function ArticlesConsoleBody() {
   const legacyPanel = searchParams.get('panel')
 
   useEffect(() => {
-    if (legacyPanel === 'style') router.replace('/admin/research-methods?method=rules')
-    if (legacyPanel === 'research-style') router.replace('/admin/research-methods?method=styles')
+    if (legacyPanel === 'style') router.replace('/admin/books/research-methods?method=rules')
+    if (legacyPanel === 'research-style') router.replace('/admin/books/research-methods?method=styles')
   }, [legacyPanel, router])
   const [items, setItems] = useState([])
   const [total, setTotal] = useState(0)

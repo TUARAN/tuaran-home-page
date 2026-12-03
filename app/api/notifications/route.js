@@ -1,6 +1,7 @@
 import { loadContentKeyMeta, resolveContentKeyLite } from '../../../lib/content/contentKeyLite'
 import { getD1 } from '../../../lib/db/d1'
 import { getUserFromRequest } from '../../../lib/auth/edgeSession'
+import { resolveActorDisplay } from '../../../lib/site/notificationActorDisplay'
 import { presentNotification } from '../../../lib/site/siteNotificationsDisplay'
 import { notificationOpenHref } from '../../../lib/site/notificationNavigation'
 
@@ -16,17 +17,27 @@ function resolveNotificationContent(row, metaMap) {
 }
 
 function mapNotification(row, metaMap) {
-  const presented = presentNotification(row, resolveNotificationContent(row, metaMap))
+  const actor = resolveActorDisplay({
+    actorUserId: row.actor_user_id || '',
+    actorUserProvider: row.actor_user_provider || '',
+    actorUserName: row.actor_user_name || '',
+    actorUserImage: row.actor_user_image || '',
+  })
+  const presented = presentNotification(
+    { ...row, actor_user_name: actor.actorUserName },
+    resolveNotificationContent(row, metaMap),
+  )
   return {
     id: Number(row.id),
     type: presented.type,
     category: presented.category,
     typeLabel: presented.typeLabel,
     title: presented.title,
-    actorUserId: row.actor_user_id || '',
-    actorUserProvider: row.actor_user_provider || '',
-    actorUserName: row.actor_user_name || '',
-    actorUserImage: row.actor_user_image || '',
+    actorUserId: actor.actorUserId,
+    actorUserProvider: actor.actorUserProvider,
+    actorUserName: actor.actorUserName,
+    actorUserImage: actor.actorUserImage,
+    avatarSeed: actor.avatarSeed,
     articleKey: row.article_key || '',
     articleTitle: presented.articleTitle,
     href: notificationOpenHref(presented.href, row.id),

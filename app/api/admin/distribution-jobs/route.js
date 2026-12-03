@@ -14,6 +14,7 @@ import {
   reissueDistributionJobToken,
   summarizeDistributionExecutors,
   updateDistributionJobAdminNote,
+  updateDistributionJobInvokedBy,
   updateDistributionJobPlannedAt,
 } from '../../../../lib/distribution/jobs'
 
@@ -77,6 +78,9 @@ export async function POST(req) {
     }
     if (action === 'set_planned_at') {
       return Response.json(await updateDistributionJobPlannedAt(db, id, body?.plannedAt), { headers: NO_STORE })
+    }
+    if (action === 'set_invoked_by') {
+      return Response.json(await updateDistributionJobInvokedBy(db, id, body?.invokedBy), { headers: NO_STORE })
     }
     if (action === 'reissue') return Response.json(await reissueDistributionJobToken(db, id), { headers: NO_STORE })
     throw new RangeError('INVALID_ACTION')

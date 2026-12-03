@@ -205,6 +205,38 @@ function JobAdminNoteSection({ job, busy, onSave }) {
   )
 }
 
+function JobInvokedBySection({ job, busy, onSave }) {
+  const saved = DISTRIBUTION_JOB_INVOKERS.includes(job.invokedBy) ? job.invokedBy : 'owner_manual'
+  const [draft, setDraft] = useState(saved)
+  useEffect(() => {
+    setDraft(saved)
+  }, [job.id, saved])
+  const dirty = draft !== saved
+  return (
+    <section className="space-y-2 rounded-lg border border-[#e1e2d9] p-3 dark:border-[#263142]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="m-0 text-[13px] font-semibold">调用者</h3>
+        <span className="text-[11px] text-[#82847a] dark:text-gray-500">写入任务台列表与筛选，与计划时间无关。</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label="任务调用者"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          className="min-w-[10rem] rounded-lg border border-[#d8dad0] bg-white px-3 py-1.5 text-[12px] text-[#3f4039] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:bg-[#0c1118] dark:text-gray-200"
+        >
+          {DISTRIBUTION_JOB_INVOKERS.map((value) => (
+            <option key={value} value={value}>{invokedByLabel(value)}</option>
+          ))}
+        </select>
+        <AdminButton type="button" size="sm" disabled={busy || !dirty} onClick={() => onSave(draft)}>
+          保存调用者
+        </AdminButton>
+      </div>
+    </section>
+  )
+}
+
 function JobPlannedAtSection({ job, busy, onSave }) {
   const saved = toDatetimeLocal(plannedAtOf(job))
   const [draft, setDraft] = useState(saved)
@@ -239,7 +271,7 @@ function JobPlannedAtSection({ job, busy, onSave }) {
   )
 }
 
-function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedAt }) {
+function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedAt, onSaveInvokedBy }) {
   useEffect(() => {
     function onKey(event) {
       if (event.key === 'Escape') onClose()
@@ -321,6 +353,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedA
             </div>
           ) : null}
 
+          <JobInvokedBySection job={job} busy={busy} onSave={onSaveInvokedBy} />
           <JobPlannedAtSection job={job} busy={busy} onSave={onSavePlannedAt} />
           <JobAdminNoteSection job={job} busy={busy} onSave={onSaveNote} />
 
@@ -585,6 +618,25 @@ export default function DistributionJobsPanel({ className = '' }) {
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
       await load()
       setState((current) => ({ ...current, notice: '备注已保存。', error: '' }))
+    } catch (error) {
+      setState((current) => ({ ...current, error: error.message }))
+    } finally {
+      setBusyId('')
+    }
+  }
+
+  async function saveInvokedBy(job, invokedBy) {
+    setBusyId(job.id)
+    try {
+      const response = await fetch('/api/admin/distribution-jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set_invoked_by', id: job.id, invokedBy }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+      await load()
+      setState((current) => ({ ...current, notice: '调用者已保存。', error: '' }))
     } catch (error) {
       setState((current) => ({ ...current, error: error.message }))
     } finally {
@@ -878,6 +930,7 @@ export default function DistributionJobsPanel({ className = '' }) {
           onAct={act}
           onSaveNote={(adminNote) => saveAdminNote(detailJob, adminNote)}
           onSavePlannedAt={(plannedAt) => savePlannedAt(detailJob, plannedAt)}
+          onSaveInvokedBy={(invokedBy) => saveInvokedBy(detailJob, invokedBy)}
         />
       ) : null}
     </Section>

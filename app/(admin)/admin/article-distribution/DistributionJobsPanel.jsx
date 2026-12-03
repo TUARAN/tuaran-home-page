@@ -8,6 +8,7 @@ import { CONTENT_SHAPE_FILTER_OPTIONS, contentShapeLabel, platformModeLabel } fr
 import { shortPlatformProduct } from '../../../../lib/distribution/shortPlatformLabels'
 import { DISTRIBUTION_PLATFORMS, distributionPlatformShortLabel } from '../../../../lib/distribution/platforms'
 import { executorLabel, jobExecutors } from '../../../../lib/distribution/executors'
+import { DISTRIBUTION_JOB_INVOKERS, invokedByLabel } from '../../../../lib/distribution/invokers'
 import { RETRO_CAUSES, RETRO_ISSUE_CATEGORIES } from '../../../../lib/distribution/retro'
 import { buildDistributionClaimPrompt } from '../../../../lib/distribution/taskPrompt'
 import { copyPlainText } from '../../../../lib/content/contentClipboard'
@@ -255,6 +256,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedA
     ['领取', formatTime(job.claimedAt)],
     ['结束', formatTime(job.finishedAt)],
     ['harness', job.harnessVersion],
+    ['调用者', invokedByLabel(job.invokedBy)],
     ['执行者', jobExecutors(job).join('；')],
     ['领取指令有效期', isActive(job) && job.tokenExpiresAt ? `${formatTime(job.tokenExpiresAt)} 前` : ''],
     ['内容键', job.contentKey],
@@ -429,7 +431,7 @@ export default function DistributionJobsPanel({ className = '' }) {
   const [busyId, setBusyId] = useState('')
   const [batchBusy, setBatchBusy] = useState(false)
   const [selectedIds, setSelectedIds] = useState(() => new Set())
-  const [filters, setFilters] = useState({ status: '', platform: '', shape: '', executor: '', query: '' })
+  const [filters, setFilters] = useState({ status: '', platform: '', shape: '', executor: '', invokedBy: '', query: '' })
   const [detailId, setDetailId] = useState('')
   const selectAllRef = useRef(null)
 
@@ -444,11 +446,12 @@ export default function DistributionJobsPanel({ className = '' }) {
       if (filters.shape) params.set('shape', filters.shape)
       if (filters.platform) params.set('platform', filters.platform)
       if (filters.executor) params.set('executor', filters.executor)
+      if (filters.invokedBy) params.set('invokedBy', filters.invokedBy)
       const query = filters.query.trim()
       if (query) params.set('q', query)
       const response = await fetch(`/api/admin/distribution-jobs?${params}`, { cache: 'no-store' })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表字段不全：请在 Cloudflare D1 依次执行迁移 0139、0141、0142、0143、0144、0145、0150。' : data.error || `HTTP ${response.status}`)
+      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表字段不全：请在 Cloudflare D1 依次执行迁移 0139、0141、0142、0143、0144、0145、0150、0151。' : data.error || `HTTP ${response.status}`)
       const total = Number(data.total) || 0
       const maxPage = Math.max(1, Math.ceil(total / JOBS_PAGE_SIZE))
       if (jobsPage > maxPage) {
@@ -632,7 +635,7 @@ export default function DistributionJobsPanel({ className = '' }) {
 
   function clearFilters() {
     setJobsPage(1)
-    setFilters({ status: '', platform: '', shape: '', executor: '', query: '' })
+    setFilters({ status: '', platform: '', shape: '', executor: '', invokedBy: '', query: '' })
   }
 
   const columns = [
@@ -708,6 +711,16 @@ export default function DistributionJobsPanel({ className = '' }) {
       },
     },
     {
+      key: 'invokedBy',
+      header: '调用者',
+      hideSm: true,
+      width: '7.5rem',
+      minWidth: '7.5rem',
+      render: (job) => (
+        <span className="text-[11px] text-[#53554d] dark:text-gray-300">{invokedByLabel(job.invokedBy)}</span>
+      ),
+    },
+    {
       key: 'executor',
       header: '执行者',
       hideSm: true,
@@ -743,7 +756,7 @@ export default function DistributionJobsPanel({ className = '' }) {
     },
   ]
 
-  const filtered = filters.status || filters.platform || filters.shape || filters.executor || filters.query.trim()
+  const filtered = filters.status || filters.platform || filters.shape || filters.executor || filters.invokedBy || filters.query.trim()
 
   const tableSelection = jobs.length
     ? {
@@ -761,7 +774,7 @@ export default function DistributionJobsPanel({ className = '' }) {
     <Section
       className={className}
       title="智能体任务台"
-      description="长文与观点帖任务及逐平台回报。列表写出计划执行时间，可按形态、执行者（智能体 · 模型）筛选；详情可改计划时间，并含观点帖预览、各平台成稿链与执行者。"
+      description="长文与观点帖任务及逐平台回报。列表写出计划执行时间与调用者（站长手动 / Grokbot 定时），可按形态、调用者、执行者（智能体 · 模型）筛选；详情可改计划时间，并含观点帖预览、各平台成稿链与执行者。"
       actions={(
         <AdminButton type="button" size="sm" onClick={load} disabled={state.loading}>
           <IconRefresh size={15} /> 刷新
@@ -783,6 +796,10 @@ export default function DistributionJobsPanel({ className = '' }) {
               <select aria-label="按平台筛选" className={`${controlClass} w-full min-w-0 sm:w-auto`} value={filters.platform} onChange={(event) => setFilter('platform', event.target.value)}>
                 <option value="">全部平台</option>
                 {platformOptions.map((platform) => <option key={platform.id} value={platform.id}>{platform.shortLabel}</option>)}
+              </select>
+              <select aria-label="按调用者筛选" className={`${controlClass} w-full min-w-0 sm:w-auto`} value={filters.invokedBy} onChange={(event) => setFilter('invokedBy', event.target.value)}>
+                <option value="">全部调用者</option>
+                {DISTRIBUTION_JOB_INVOKERS.map((value) => <option key={value} value={value}>{invokedByLabel(value)}</option>)}
               </select>
               {executorOptions.length ? (
                 <select aria-label="按执行者筛选" className={`${controlClass} w-full min-w-0 sm:w-auto`} value={filters.executor} onChange={(event) => setFilter('executor', event.target.value)}>

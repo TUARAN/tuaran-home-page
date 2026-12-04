@@ -6,7 +6,8 @@ import AgentTab from './AgentTab'
 import XSiteFrame from './XSiteFrame'
 import PluginConsole from './ops/PluginConsole'
 import { call } from './api'
-import s from './workbench.module.css'
+import u from './ui.module.css'
+import s from './ops.module.css'
 
 export default function OperatorClient() {
   const [signedIn, setSignedIn] = useState(false)
@@ -36,11 +37,11 @@ export default function OperatorClient() {
 
   return (
     <XSiteFrame active="/x-workbench">
-      {!ready && <p className={s.hint}>读取中</p>}
+      {!ready && <p className={u.hint}>读取中</p>}
       {ready && !signedIn && (
-        <section className={s.card}>
-          <h1 className={s.h2}>登录后继续</h1>
-          <a className={`${s.btn} ${s.primary}`} href={loginHref}>登录</a>
+        <section className={u.card}>
+          <h1 className={u.h2}>登录后继续</h1>
+          <a className={`${u.btn} ${u.primary}`} href={loginHref}>登录</a>
         </section>
       )}
       {ready && signedIn && (
@@ -48,12 +49,12 @@ export default function OperatorClient() {
           <header className={s.opsHead}>
             <div className={s.opsIntro}>
               <h1 className={s.opsTitle}>X 大互动智能体</h1>
-              <p className={s.hint}>在这里绑定 X 账号、配对浏览器插件。人格与记忆直接在插件里设置。</p>
+              <p className={u.hint}>在这里绑定 X 账号、配对浏览器插件。人格与记忆直接在插件里设置。</p>
             </div>
             {accounts.length > 0 && (
               <label className={s.accountRow}>
                 <span className={s.accountLabel}>当前 X 账号</span>
-                <select className={`${s.input} ${s.accountSelect}`} value={handle} onChange={(event) => setHandle(event.target.value)}>
+                <select className={`${u.input} ${s.accountSelect}`} value={handle} onChange={(event) => setHandle(event.target.value)}>
                   {accounts.map((account) => <option key={account.handle} value={account.handle}>@{account.handle}</option>)}
                 </select>
               </label>

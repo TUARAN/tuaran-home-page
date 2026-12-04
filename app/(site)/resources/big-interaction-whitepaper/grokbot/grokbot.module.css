@@ -18,6 +18,49 @@
   font-size: 14px;
   line-height: 1.75;
 }
+.experimentList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.experimentItem {
+  border: 1px solid #c6dac7;
+  border-radius: 12px;
+  background: #fbfcf8;
+  overflow: hidden;
+}
+.experimentSummary {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px 12px 36px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #173d2a;
+}
+.experimentSummary::-webkit-details-marker { display: none; }
+.experimentItem > .experimentSummary::before {
+  content: '▸';
+  position: absolute;
+  margin-left: -22px;
+  color: #1d6840;
+  font-weight: 700;
+}
+.experimentItem[open] > .experimentSummary::before { content: '▾'; }
+.experimentSummaryTitle {
+  font-weight: 800;
+  color: #173d2a;
+}
+.experimentSummaryLine {
+  color: #3d5c48;
+}
+.experimentItem .experimentDl {
+  margin: 0;
+  padding: 0 14px 12px;
+  border-top: 1px solid #d5e4d2;
+}
 .experimentDl { margin: 0; }
 .experimentRow {
   display: grid;

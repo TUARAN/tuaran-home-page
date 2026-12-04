@@ -1,21 +1,22 @@
 // 公开导航：产品入口 + 读本。运营工具在登录后的 /x-workbench/ops。
+// short 用在顶栏（品牌已是 X大互动，不再逐项重复「大互动」）；label 用在页头与上一页 / 下一页。
 export const WORKBENCH_MENU_GROUPS = [
   {
     id: 'product',
     label: '产品',
     items: [
-      { id: 'agents', label: '大互动智能体', href: '/x-workbench#agents' },
-      { id: 'docs', label: '大互动智能体手册', href: '/docs' },
+      { id: 'agents', label: '大互动智能体', short: '智能体', href: '/x-workbench#agents' },
+      { id: 'docs', label: '大互动智能体手册', short: '手册', href: '/docs' },
     ],
   },
   {
     id: 'reading',
     label: '读本',
     items: [
-      { id: 'theory', label: '大互动理论', href: '/theory' },
-      { id: 'calendar', label: '大互动日历', href: '/calendar' },
-      { id: 'roundtable', label: '大互动圆桌', href: '/roundtable' },
-      { id: 'grokbot', label: 'Grokbot 秘籍', href: '/grokbot' },
+      { id: 'theory', label: '大互动理论', short: '理论', href: '/theory' },
+      { id: 'calendar', label: '大互动日历', short: '日历', href: '/calendar' },
+      { id: 'roundtable', label: '大互动圆桌', short: '圆桌', href: '/roundtable' },
+      { id: 'grokbot', label: 'Grokbot 秘籍', short: 'Grokbot', href: '/grokbot' },
     ],
   },
 ]

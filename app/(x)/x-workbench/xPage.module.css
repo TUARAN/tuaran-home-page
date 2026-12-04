@@ -17,6 +17,8 @@
 .pagerNext { text-align: right; }
 @media (max-width: 640px) {
   .head { margin-bottom: 18px; padding-left: 12px; }
+  /* 分组名已在导航里体现，手机页头只留标题 */
+  .kicker { display: none; }
   .headRowSub { margin-top: 8px; }
   .meta { margin-left: 0; }
   .intro { font-size: 15px; }

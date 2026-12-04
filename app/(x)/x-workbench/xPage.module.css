@@ -9,8 +9,8 @@
 /* 只有日期这类天然不可断的短元素保持整行；整句说明作为普通文本必须可换行，
    否则 H5 上会把页面撑出视口、被全局 overflow-x: clip 硬裁掉右半边。 */
 .meta time { white-space: nowrap; }
-.pager { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--cardLine); }
-.pagerLink { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--cardLine); border-radius: 12px; color: var(--ink); text-decoration: none; transition: border-color .15s, background .15s; }
+.pager { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--edge); }
+.pagerLink { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--edge); border-radius: 12px; color: var(--ink); text-decoration: none; transition: border-color .15s, background .15s; }
 .pagerLink:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .pagerLink span { color: var(--sub); font-size: 12px; }
 .pagerLink b { font-size: 15px; font-weight: 700; }

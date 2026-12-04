@@ -3,17 +3,29 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import AgentTab from './AgentTab'
-import XSiteFrame from './XSiteFrame'
+import OpsFrame from './ops/OpsFrame'
 import PluginConsole from './ops/PluginConsole'
+import { useSharedSession } from './sharedSession'
 import { call } from './api'
 import u from './ui.module.css'
 import s from './ops.module.css'
 
+// 后台分区。普通用户只有「账号与插件」；排班和动作明细只给站长，不留占位。
+const TABS = [
+  { id: 'accounts', label: '账号与插件' },
+  { id: 'schedule', label: '排班', owner: true },
+  { id: 'events', label: '动作明细', owner: true },
+]
+
+const readTab = () => new URLSearchParams(window.location.search).get('tab') || 'accounts'
+
 export default function OperatorClient() {
+  const { isOwner, loading: sessionLoading } = useSharedSession()
   const [signedIn, setSignedIn] = useState(false)
   const [ready, setReady] = useState(false)
   const [accounts, setAccounts] = useState([])
   const [handle, setHandle] = useState('')
+  const [tab, setTab] = useState('accounts')
   const [returnTo, setReturnTo] = useState('https://x.2aran.com/x-workbench/ops')
 
   const loadAccounts = useCallback(async () => {
@@ -31,12 +43,43 @@ export default function OperatorClient() {
   }, [])
 
   useEffect(() => { loadAccounts() }, [loadAccounts])
-  useEffect(() => { setReturnTo(window.location.href) }, [])
+  useEffect(() => {
+    setReturnTo(window.location.href)
+    setTab(readTab())
+    const onPop = () => setTab(readTab())
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+
+  const tabs = TABS.filter((item) => !item.owner || isOwner)
+  const title = isOwner ? '站长后台' : '账号与插件'
+  // 会话读完前先停在默认分区，读完后非站长访问 ?tab=schedule 也落回账号与插件
+  const current = !sessionLoading && tabs.some((item) => item.id === tab) ? tab : 'accounts'
+
+  useEffect(() => {
+    if (sessionLoading) return
+    document.title = `${title} · X大互动`
+    if (current !== tab) {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('tab')
+      window.history.replaceState(null, '', url)
+    }
+  }, [sessionLoading, title, current, tab])
+
+  const pickTab = (id) => {
+    if (id === current) return
+    setTab(id)
+    const url = new URL(window.location.href)
+    if (id === 'accounts') url.searchParams.delete('tab')
+    else url.searchParams.set('tab', id)
+    window.history.pushState(null, '', url)
+    window.scrollTo({ top: 0 })
+  }
 
   const loginHref = `https://2aran.com/login?returnTo=${encodeURIComponent(returnTo)}`
 
   return (
-    <XSiteFrame active="/x-workbench">
+    <OpsFrame title={title} tabs={signedIn ? tabs : []} current={current} onTab={pickTab} returnTo={returnTo}>
       {!ready && <p className={u.hint}>读取中</p>}
       {ready && !signedIn && (
         <section className={u.card}>
@@ -44,26 +87,26 @@ export default function OperatorClient() {
           <a className={`${u.btn} ${u.primary}`} href={loginHref}>登录</a>
         </section>
       )}
-      {ready && signedIn && (
+      {ready && signedIn && current === 'accounts' && (
         <>
-          <header className={s.opsHead}>
-            <div className={s.opsIntro}>
-              <h1 className={s.opsTitle}>X 大互动智能体</h1>
-              <p className={u.hint}>在这里绑定 X 账号、配对浏览器插件。人格与记忆直接在插件里设置。</p>
-            </div>
-            {accounts.length > 0 && (
-              <label className={s.accountRow}>
-                <span className={s.accountLabel}>当前 X 账号</span>
-                <select className={`${u.input} ${s.accountSelect}`} value={handle} onChange={(event) => setHandle(event.target.value)}>
-                  {accounts.map((account) => <option key={account.handle} value={account.handle}>@{account.handle}</option>)}
-                </select>
-              </label>
-            )}
-          </header>
+          <h1 className={u.srOnly}>{title} · 账号与插件</h1>
+          <p className={`${u.hint} ${s.opsLead}`}>绑定 X 账号、配对浏览器插件。人格与记忆直接在插件里设置。</p>
           <AgentTab accounts={accounts} active={handle} onSelect={setHandle} onAccounts={loadAccounts} />
-          <PluginConsole />
+          <PluginConsole view="devices" />
         </>
       )}
-    </XSiteFrame>
+      {ready && signedIn && current === 'schedule' && (
+        <>
+          <h1 className={u.srOnly}>站长后台 · 排班</h1>
+          <PluginConsole view="schedule" />
+        </>
+      )}
+      {ready && signedIn && current === 'events' && (
+        <>
+          <h1 className={u.srOnly}>站长后台 · 动作明细</h1>
+          <PluginConsole view="events" />
+        </>
+      )}
+    </OpsFrame>
   )
 }

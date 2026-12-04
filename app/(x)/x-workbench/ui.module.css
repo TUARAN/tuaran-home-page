@@ -94,3 +94,6 @@
   .btn { transition: background .15s, border-color .15s, color .15s; }
   .skeleton { animation: skeletonShift 1.4s ease-in-out infinite; }
 }
+
+/* 只给读屏的标题 */
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

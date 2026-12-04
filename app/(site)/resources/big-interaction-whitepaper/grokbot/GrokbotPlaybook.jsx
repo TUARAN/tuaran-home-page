@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 
 import {
   grokbotBatchPhases,
-  grokbotExperimentRecord,
+  grokbotExperimentRecords,
   grokbotGrayRules,
   grokbotLayers,
   grokbotQualityChecks,
@@ -38,19 +38,25 @@ const endorsements = [
   },
 ]
 
-const experimentFields = [
+const experimentFieldMeta = [
   { key: 'theme', label: '主题' },
   { key: 'account', label: '账号' },
   { key: 'window', label: '时间' },
   { key: 'snapshot', label: '快照' },
   { key: 'results', label: '结果' },
   { key: 'skipReasons', label: '跳过原因' },
+  { key: 'scope', label: '范围' },
   { key: 'publicFollowing', label: '公开关注' },
   { key: 'followers', label: '粉丝' },
   { key: 'cadence', label: '节奏' },
   { key: 'byDay', label: '按日（批次 / 成功 / 跳过）' },
+  { key: 'byBatch', label: '按批（成功 / 跳过）' },
   { key: 'status', label: '状态' },
 ]
+
+function experimentFieldsFor(record) {
+  return experimentFieldMeta.filter(({ key }) => record[key] != null && record[key] !== '')
+}
 
 function useRuleSelection(initial = GROKBOT_DEFAULT_SELECTION) {
   const [set, setSet] = useState(() => selectionSetFromGroups(initial))
@@ -71,21 +77,38 @@ function useRuleSelection(initial = GROKBOT_DEFAULT_SELECTION) {
   return { selection, toggle, resetDefaults, isOn }
 }
 
+function ExperimentRecordItem({ record }) {
+  const fields = experimentFieldsFor(record)
+  return (
+    <details className={styles.experimentItem}>
+      <summary className={styles.experimentSummary}>
+        <span className={styles.experimentSummaryTitle}>{record.title}</span>
+        <span className={styles.experimentSummaryLine}>{record.summary}</span>
+      </summary>
+      <dl className={styles.experimentDl}>
+        {fields.map(({ key, label }) => (
+          <div key={key} className={styles.experimentRow}>
+            <dt>{label}</dt>
+            <dd>{record[key]}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  )
+}
+
 function ExperimentRecord() {
   return (
     <section className={styles.experiment} aria-labelledby="grokbot-experiment-title">
       <h2 id="grokbot-experiment-title">实验记录</h2>
       <p className={styles.experimentLead}>
-        下方为 2026-11-25～12-03 将「没回关就取关」交给 Grokbot 连续执行的汇总；不含账号明细与实现细节。
+        下方为 Grokbot 在 following 上的连续执行汇总（含 2026-11-25～12-03 与 2026-12-04）；不含账号明细与实现细节。点击标题或一行摘要展开全文。
       </p>
-      <dl className={styles.experimentDl}>
-        {experimentFields.map(({ key, label }) => (
-          <div key={key} className={styles.experimentRow}>
-            <dt>{label}</dt>
-            <dd>{grokbotExperimentRecord[key]}</dd>
-          </div>
+      <div className={styles.experimentList}>
+        {grokbotExperimentRecords.map((record) => (
+          <ExperimentRecordItem key={record.id} record={record} />
         ))}
-      </dl>
+      </div>
     </section>
   )
 }

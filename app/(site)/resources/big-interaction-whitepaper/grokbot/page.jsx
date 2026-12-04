@@ -7,8 +7,10 @@ export const dynamic = 'force-static'
 const path = '/grokbot'
 const canonicalUrl = 'https://x.2aran.com/grokbot'
 const title = 'Grokbot 秘籍'
-const intro = '勾选规则，复制顶部提示词发给 @grokbot，先出 following 取关候选名单；确认后再让他执行。'
-const description = 'Grokbot 关注列表治理：默认勾选 UF/RT/GZ/QC，一键复制动态提示词，规则矩阵可对照修改。'
+const intro =
+  '勾选规则，右侧指令实时同步；复制整段交给 Grokbot，按规则连续执行 following 治理（不是先出候选名单再确认）。'
+const description =
+  'Grokbot 关注列表治理：没回关则取关、保留优先、左右同步生成指令；含 2026-11 连续执行实验汇总。'
 const jsonLd = { '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url: canonicalUrl, inLanguage: 'zh-CN' }
 
 export const metadata = {
@@ -24,7 +26,7 @@ export default function GrokbotPage() {
       active="/grokbot"
       title={title}
       intro={intro}
-      meta={<span>Playbook {GROKBOT_PLAYBOOK_VERSION} · 默认勾选常用规则 · 改勾选即改提示词</span>}
+      meta={<span>Playbook {GROKBOT_PLAYBOOK_VERSION} · 左勾选右指令 · 连续执行</span>}
     >
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <GrokbotPlaybook />

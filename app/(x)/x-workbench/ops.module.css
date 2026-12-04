@@ -1,14 +1,18 @@
-/* 站长后台（/x-workbench/ops）：页头、账号切换、配对、插件控制台。
+/* 站长后台（/x-workbench/ops）：外框、账号、配对、插件控制台。
    卡片、按钮、输入、标签用 ui.module.css；这里只写后台特有的排布。 */
 
-/* 页头 */
-.opsHead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; margin: 4px 0 22px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
-.opsIntro { flex: 1 1 420px; min-width: 0; }
-.opsTitle { font-size: 28px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 6px; }
-.opsIntro p { margin: 0; max-width: 46em; }
-.accountRow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0; }
-.accountLabel { font-size: 13px; font-weight: 700; color: var(--sub); white-space: nowrap; }
-.accountSelect { min-width: 12rem; }
+/* 后台外框：回 X大互动 ｜ 标题 */
+.opsBrand { gap: 12px; }
+.opsBack { display: inline-flex; align-items: center; gap: 8px; color: var(--sub); font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.opsBack:hover { color: var(--ink); }
+.opsBack:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 999px; }
+.opsBackMark { font-size: 22px; font-weight: 500; line-height: 1; margin-right: -2px; color: var(--faint); }
+.opsDivider { flex: none; width: 1px; height: 18px; background: var(--line2); }
+.opsNavGap { grid-area: nav; }
+@media (max-width: 640px) { .opsBackText { display: none; } }
+
+/* 页内说明 */
+.opsLead { margin: 0 0 18px; max-width: 46em; }
 .opsStatus { position: sticky; top: calc(var(--stickTop) + 12px); z-index: 4; margin: 0 0 16px; padding: 10px 14px; border-radius: var(--rCtl); background: var(--accentSoft); border: 1px solid var(--accentLine); color: var(--accentInk); font-size: 14px; font-weight: 600; }
 .opsStack { display: grid; gap: 16px; margin-bottom: 16px; min-width: 0; }
 .panelNote { margin: 12px 0 0; line-height: 1.6; }
@@ -55,14 +59,10 @@
 .consoleCommands { list-style: none; margin: 0; padding: 0; font-size: 12.5px; color: var(--sub); }
 .consoleCommands li { padding: 6px 0; border-top: 1px solid var(--line); }
 .consoleCommands li:first-child { border-top: 0; }
-.consoleEvents { margin-top: 14px; }
+.consoleEvents { margin: 0; }
 .consoleEvents .consoleSub { margin: 0; flex: 1 1 auto; }
 
 @media (max-width: 640px) {
-  .opsTitle { font-size: 24px; }
-  .opsHead { padding-bottom: 16px; margin-bottom: 16px; }
-  .accountRow { display: grid; grid-template-columns: auto 1fr; width: 100%; }
-  .accountSelect { width: 100%; }
   .bindForm { width: 100%; }
   .bindForm input { flex: 1 1 8rem; }
   .pairCode { width: 100%; }

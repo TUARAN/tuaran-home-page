@@ -169,7 +169,7 @@ export default function RanbiPaywall({ resourceKey, children, unitLabel = '内�
                     onClick={goToLogin}
                     className="rounded-full border border-[#caa86a] bg-[#7a5b1e] px-6 py-2 text-sm font-medium text-white hover:bg-[#6a4f19] dark:border-amber-700 dark:bg-amber-700 dark:hover:bg-amber-600"
                   >
-                    注册 / 登录，立得 100 燃币
+                    注册 / 登录可领 100 燃币
                   </button>
                   <span className="text-xs text-[#8a7a55] dark:text-amber-300/70">
                     绑定后之前解锁过的内容仍免费可读

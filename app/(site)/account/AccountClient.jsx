@@ -13,6 +13,7 @@ import UserAvatar from '../components/UserAvatar'
 import AccountHubSection from './AccountHubSection'
 import AccountUnlocksPanel from './AccountUnlocksPanel'
 import styles from './account.module.css'
+import { adminSiteUrl } from '../../../lib/admin/publicAdminOrigin'
 
 const PROVIDER_LABELS = {
   wechat: '微信',
@@ -47,7 +48,7 @@ function formatTime(ts) {
 }
 
 export default function AccountClient({ supabaseEmailEnabled = false }) {
-  const { loading, user, refresh } = useSessionAccount()
+  const { loading, user, isOwner, refresh } = useSessionAccount()
   const [activeTab, setActiveTab] = useState('overview')
   const [identities, setIdentities] = useState([])
   const [oauthGrants, setOauthGrants] = useState([])
@@ -379,7 +380,9 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
     }
   }
 
-  if (!loading && !user) {
+  if (loading) return <main className={`${styles.page} p-6`} aria-busy="true">正在加载个人中心…</main>
+
+  if (!user) {
     return (
       <main className={`h5-account-page ${styles.page} ${styles.emptyGuest} px-4 py-10 md:py-16`}>
         <p className={styles.kicker}>Account</p>
@@ -393,9 +396,10 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
   const unlocks = Array.isArray(pointsInfo?.unlocks) ? pointsInfo.unlocks : []
   const resourceEvents = Array.isArray(pointsInfo?.resourceEvents) ? pointsInfo.resourceEvents : []
   const tabs = [
-    { id: 'overview', label: '资料概览' },
+    { id: 'overview', label: '我的' },
+    { id: 'profile', label: '个人资料' },
     { id: 'unlocks', label: '我已解锁' },
-    { id: 'connections', label: '连接账号' },
+    { id: 'connections', label: '账号安全' },
     { id: 'access', label: '授权管理' },
   ]
 
@@ -403,24 +407,13 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
     <main className={`h5-account-page ${styles.page} mx-auto w-full max-w-[1080px] px-3 py-5 md:px-5 md:py-8 lg:py-12`}>
     <header>
       <p className={styles.kicker}>Account</p>
-      <h1 className={styles.title}>个人资料</h1>
-      <p className={styles.subtitle}>管理站内身份、燃币权益、登录方式与智能体凭证。</p>
+      <h1 className={styles.title}>个人中心</h1>
+      <p className={styles.subtitle}>查看我的权益与资源，管理个人资料和账号。</p>
     </header>
 
-    <div className={styles.tabList} role="tablist" aria-label="个人资料分类">
-      {tabs.map((tab) => (
-        <button
-          key={tab.id}
-          type="button"
-          role="tab"
-          aria-selected={activeTab === tab.id}
-          onClick={() => setActiveTab(tab.id)}
-          className={activeTab === tab.id ? `${styles.tab} ${styles.tabActive}` : styles.tab}
-        >
-          {tab.label}
-        </button>
-      ))}
-    </div>
+    {activeTab !== 'overview' ? (
+      <button type="button" className={`${styles.btnGhost} mt-4`} onClick={() => setActiveTab('overview')}>← 返回个人中心</button>
+    ) : null}
 
     {result && RESULT_MESSAGES[result] ? (
       <p className={`${styles.alert} ${result === 'belongs_to_other_account' || result === 'login_required' ? styles.alertError : ''}`}>
@@ -434,23 +427,54 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
         <section className={styles.card}>
           <div className={styles.profileRow}>
             <div className={styles.profileMain}>
-              <UserAvatar user={user} isOwner={false} size={56} />
+              <UserAvatar user={user} isOwner={isOwner} size={56} />
               <div className="min-w-0 flex-1">
                 <h2 className={styles.profileName}>{user?.name || user?.login || '已登录用户'}</h2>
-                <p className={styles.profileHandle}>@{user?.login || user?.email || user?.id}</p>
+                <p className={styles.profileHandle}>{isOwner ? '站长' : '站内会员'}</p>
               </div>
             </div>
-            <dl className={styles.metaList}>
-              <div className={styles.metaItem}>
-                <dt className={styles.metaLabel}>平台 ID</dt>
-                <dd className={styles.metaValue}>{platformId || user?.id || '读取中…'}</dd>
-              </div>
-              <div className={styles.metaItem}>
-                <dt className={styles.metaLabel}>登录方式</dt>
-                <dd className={styles.metaValue}>{identitiesLoaded ? `${identities.length} 种` : '读取中…'}</dd>
-              </div>
-            </dl>
+            <button type="button" className={styles.btnGhost} onClick={() => setActiveTab('profile')}>编辑资料 →</button>
           </div>
+          {isOwner ? <a className={styles.ownerEntry} href={adminSiteUrl('/admin', typeof window === 'undefined' ? '' : window.location.hostname)}>进入后台 <IconArrowRight size={18} aria-hidden="true" /></a> : null}
+
+        </section>
+
+        <section className={styles.statGrid} aria-label="账号权益概览">
+          {[
+            { label: '当前燃币', value: pointsLoaded ? (pointsInfo?.balance ?? 0) : '—', suffix: '枚' },
+            { label: '已解锁', value: pointsLoaded ? unlocks.length : '—', suffix: '项' },
+            { label: '领取记录', value: pointsLoaded ? resourceEvents.length : '—', suffix: '次' },
+          ].map((metric) => (
+            <div key={metric.label} className={styles.statCard}>
+              <p className={styles.statLabel}>{metric.label}</p>
+              <p className={styles.statValue}>
+                {metric.value}
+                <span className={styles.statSuffix}>{metric.suffix}</span>
+              </p>
+            </div>
+          ))}
+        </section>
+
+        <section className={styles.card} aria-label="常用功能">
+          <h2 className={styles.cardTitle}>常用功能</h2>
+          <div className={styles.rowList}>
+            {tabs.filter((tab) => tab.id !== 'overview').map((tab) => (
+              <button key={tab.id} type="button" className={styles.menuRow} onClick={() => setActiveTab(tab.id)}><span>{tab.label}</span><IconArrowRight size={17} aria-hidden="true" /></button>
+            ))}
+            <Link href="/ranbi" className={styles.menuRow}><span>燃币与权益说明</span><IconArrowRight size={17} aria-hidden="true" /></Link>
+          </div>
+        </section>
+
+        <AccountHubSection />
+
+
+      </div>
+    ) : null}
+
+    {activeTab === 'profile' ? (
+      <section className={`${styles.panel} ${styles.card}`}>
+        <h2 className={styles.cardTitle}>个人资料</h2>
+        <p className={styles.cardDesc}>平台 ID：{platformId || user?.id}</p>
           <form onSubmit={saveDisplayName} className={styles.divider}>
             <label className="block">
               <span className={styles.fieldLabel}>昵称</span>
@@ -475,57 +499,7 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
               {displayNameNotice ? <p className="text-sm text-[var(--site-green)]">{displayNameNotice}</p> : null}
             </div>
           </form>
-        </section>
-
-        <section className={styles.statGrid} aria-label="账号权益概览">
-          {[
-            { label: '当前燃币', value: pointsLoaded ? (pointsInfo?.balance ?? 0) : '—', suffix: '枚' },
-            { label: '已解锁', value: pointsLoaded ? unlocks.length : '—', suffix: '项' },
-            { label: '领取记录', value: pointsLoaded ? resourceEvents.length : '—', suffix: '次' },
-          ].map((metric) => (
-            <div key={metric.label} className={styles.statCard}>
-              <p className={styles.statLabel}>{metric.label}</p>
-              <p className={styles.statValue}>
-                {metric.value}
-                <span className={styles.statSuffix}>{metric.suffix}</span>
-              </p>
-            </div>
-          ))}
-        </section>
-
-        <section className={styles.card}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className={styles.cardTitle}>已解锁资源</h2>
-              <p className={styles.cardDesc}>解锁后永久保留在当前账号中。</p>
-            </div>
-            <Link href="/ranbi" className="text-[12px] font-medium text-[var(--site-accent)] no-underline hover:underline">
-              燃币说明
-            </Link>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActiveTab('unlocks')}
-            className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--site-accent)] hover:underline"
-          >
-            查看完整记录 <IconArrowRight size={14} aria-hidden="true" />
-          </button>
-        </section>
-
-        <AccountHubSection />
-
-        <p className={styles.deactivateEntryWrap}>
-          <button
-            type="button"
-            onClick={openDeactivateModal}
-            className={styles.deactivateEntry}
-            aria-haspopup="dialog"
-            aria-expanded={deactivateModalOpen}
-          >
-            注销账号
-          </button>
-        </p>
-      </div>
+      </section>
     ) : null}
 
     {activeTab === 'unlocks' ? (
@@ -537,7 +511,7 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
     {activeTab === 'connections' ? (
       <div className={`${styles.panel} ${styles.grid2}`} role="tabpanel">
         <section className={styles.card}>
-          <h2 className={styles.cardTitle}>已连接账号</h2>
+          <h2 className={styles.cardTitle}>账号安全</h2>
           <p className={styles.cardDesc}>这些方式均可登录同一个站内账号。</p>
           <div className={styles.rowList}>
             {loadError ? <p className={`${styles.alert} ${styles.alertError} mt-0`}>{loadError}</p> : null}
@@ -668,6 +642,18 @@ export default function AccountClient({ supabaseEmailEnabled = false }) {
         </section>
       </div>
     ) : null}
+
+    {activeTab === 'connections' && !isOwner ? (        <p className={styles.deactivateEntryWrap}>
+          <button
+            type="button"
+            onClick={openDeactivateModal}
+            className={styles.deactivateEntry}
+            aria-haspopup="dialog"
+            aria-expanded={deactivateModalOpen}
+          >
+            注销账号
+          </button>
+        </p>) : null}
 
     {activeTab === 'access' ? (
       <div className={styles.panel} role="tabpanel">

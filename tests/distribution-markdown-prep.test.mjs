@@ -233,3 +233,21 @@ test('prepareDistributionMarkdown applies source footer tightening at job prep',
   assert.doesNotMatch(out, /2aran\.com\/s\/IybRzRz/i)
   assert.doesNotMatch(out, /转译/u)
 })
+
+test('normalizeDistributionSourcesSection strips 来源 label and 非站内原创 from research-style bullets', () => {
+  const raw = [
+    '## 正文',
+    '',
+    '段落。',
+    '',
+    '## 来源',
+    '',
+    '- 来源：转译自 Dan Koe（@thedankoe）的 [How to fix your entire life in 1 day](https://x.com/thedankoe/status/2010751592346030461)，2026-01-12 16:31 UTC（2026-01-13 00:31 Asia/Shanghai）。非站内原创。',
+  ].join('\n')
+  const out = normalizeDistributionSourcesSection(raw)
+  const bodyAfterHeading = out.split('## 来源\n\n')[1] || ''
+  assert.match(out, /## 来源\n\n- 自 Dan Koe/u)
+  assert.doesNotMatch(bodyAfterHeading, /来源/u)
+  assert.doesNotMatch(out, /非站内原创/u)
+  assert.doesNotMatch(out, /转译/u)
+})

@@ -8,6 +8,7 @@ import { CONTENT_SHAPE_FILTER_OPTIONS, contentShapeLabel, platformModeLabel } fr
 import { shortPlatformProduct } from '../../../../lib/distribution/shortPlatformLabels'
 import { DISTRIBUTION_PLATFORMS, distributionPlatformShortLabel } from '../../../../lib/distribution/platforms'
 import { executorLabel, jobExecutors } from '../../../../lib/distribution/executors'
+import { DISTRIBUTION_JOB_INVOKERS, invokedByLabel } from '../../../../lib/distribution/invokers'
 import { RETRO_CAUSES, RETRO_ISSUE_CATEGORIES } from '../../../../lib/distribution/retro'
 import { buildDistributionClaimPrompt } from '../../../../lib/distribution/taskPrompt'
 import { copyPlainText } from '../../../../lib/content/contentClipboard'
@@ -32,8 +33,8 @@ const JOB_STATUS = {
   cancelled: { label: '已取消', tone: 'neutral' },
 }
 
-// 行内最多显示的平台数，其余折叠为 +N；宽表会多露几枚，仍可在详情里看全量。
-const MAX_ROW_PLATFORMS = 5
+// 一行就是一篇文章的全部平台；超过这个数才折叠，避免把同一次任务的平台藏起来。
+const MAX_ROW_PLATFORMS = 12
 const JOBS_PAGE_SIZE = 10
 
 function JobsPagination({ page, total, pageSize, onChange }) {
@@ -204,6 +205,38 @@ function JobAdminNoteSection({ job, busy, onSave }) {
   )
 }
 
+function JobInvokedBySection({ job, busy, onSave }) {
+  const saved = DISTRIBUTION_JOB_INVOKERS.includes(job.invokedBy) ? job.invokedBy : 'owner_manual'
+  const [draft, setDraft] = useState(saved)
+  useEffect(() => {
+    setDraft(saved)
+  }, [job.id, saved])
+  const dirty = draft !== saved
+  return (
+    <section className="space-y-2 rounded-lg border border-[#e1e2d9] p-3 dark:border-[#263142]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="m-0 text-[13px] font-semibold">调用者</h3>
+        <span className="text-[11px] text-[#82847a] dark:text-gray-500">写入任务台列表与筛选，与计划时间无关。</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label="任务调用者"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          className="min-w-[10rem] rounded-lg border border-[#d8dad0] bg-white px-3 py-1.5 text-[12px] text-[#3f4039] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:bg-[#0c1118] dark:text-gray-200"
+        >
+          {DISTRIBUTION_JOB_INVOKERS.map((value) => (
+            <option key={value} value={value}>{invokedByLabel(value)}</option>
+          ))}
+        </select>
+        <AdminButton type="button" size="sm" disabled={busy || !dirty} onClick={() => onSave(draft)}>
+          保存调用者
+        </AdminButton>
+      </div>
+    </section>
+  )
+}
+
 function JobPlannedAtSection({ job, busy, onSave }) {
   const saved = toDatetimeLocal(plannedAtOf(job))
   const [draft, setDraft] = useState(saved)
@@ -238,7 +271,7 @@ function JobPlannedAtSection({ job, busy, onSave }) {
   )
 }
 
-function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedAt }) {
+function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedAt, onSaveInvokedBy }) {
   useEffect(() => {
     function onKey(event) {
       if (event.key === 'Escape') onClose()
@@ -251,10 +284,12 @@ function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedA
   const results = new Map(job.results.map((result) => [result.platformId, result]))
   const meta = [
     ['计划执行', formatTime(plannedAtOf(job))],
+    job.passCount > 1 ? ['执行', `分 ${job.passCount} 次，按文章记为一条`] : '',
     ['创建', formatTime(job.createdAt)],
     ['领取', formatTime(job.claimedAt)],
     ['结束', formatTime(job.finishedAt)],
     ['harness', job.harnessVersion],
+    ['调用者', invokedByLabel(job.invokedBy)],
     ['执行者', jobExecutors(job).join('；')],
     ['领取指令有效期', isActive(job) && job.tokenExpiresAt ? `${formatTime(job.tokenExpiresAt)} 前` : ''],
     ['内容键', job.contentKey],
@@ -319,6 +354,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedA
             </div>
           ) : null}
 
+          <JobInvokedBySection job={job} busy={busy} onSave={onSaveInvokedBy} />
           <JobPlannedAtSection job={job} busy={busy} onSave={onSavePlannedAt} />
           <JobAdminNoteSection job={job} busy={busy} onSave={onSaveNote} />
 
@@ -387,8 +423,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedA
   )
 }
 
-// 智能体任务台：本页建的任务，以及智能体逐平台回报的结果。
-// 每个任务一行，可按状态、平台、关键词筛选；回报全文在详情弹窗里看。
+// 智能体任务台：同一篇文章多次执行只记一行。回报全文在详情弹窗里看。
 // 执行者表现（#717）：按智能体 · 模型统计逐平台成功率，未全成功时给出换模型或拆任务的建议。
 function ExecutorStats({ stats }) {
   if (!stats.length) return null
@@ -429,7 +464,7 @@ export default function DistributionJobsPanel({ className = '' }) {
   const [busyId, setBusyId] = useState('')
   const [batchBusy, setBatchBusy] = useState(false)
   const [selectedIds, setSelectedIds] = useState(() => new Set())
-  const [filters, setFilters] = useState({ status: '', platform: '', shape: '', executor: '', query: '' })
+  const [filters, setFilters] = useState({ status: '', platform: '', shape: '', executor: '', invokedBy: '', query: '' })
   const [detailId, setDetailId] = useState('')
   const selectAllRef = useRef(null)
 
@@ -444,11 +479,12 @@ export default function DistributionJobsPanel({ className = '' }) {
       if (filters.shape) params.set('shape', filters.shape)
       if (filters.platform) params.set('platform', filters.platform)
       if (filters.executor) params.set('executor', filters.executor)
+      if (filters.invokedBy) params.set('invokedBy', filters.invokedBy)
       const query = filters.query.trim()
       if (query) params.set('q', query)
       const response = await fetch(`/api/admin/distribution-jobs?${params}`, { cache: 'no-store' })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表字段不全：请在 Cloudflare D1 依次执行迁移 0139、0141、0142、0143、0144、0145、0150。' : data.error || `HTTP ${response.status}`)
+      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表字段不全：请在 Cloudflare D1 依次执行迁移 0139、0141、0142、0143、0144、0145、0150、0151。' : data.error || `HTTP ${response.status}`)
       const total = Number(data.total) || 0
       const maxPage = Math.max(1, Math.ceil(total / JOBS_PAGE_SIZE))
       if (jobsPage > maxPage) {
@@ -589,6 +625,25 @@ export default function DistributionJobsPanel({ className = '' }) {
     }
   }
 
+  async function saveInvokedBy(job, invokedBy) {
+    setBusyId(job.id)
+    try {
+      const response = await fetch('/api/admin/distribution-jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set_invoked_by', id: job.id, invokedBy }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+      await load()
+      setState((current) => ({ ...current, notice: '调用者已保存。', error: '' }))
+    } catch (error) {
+      setState((current) => ({ ...current, error: error.message }))
+    } finally {
+      setBusyId('')
+    }
+  }
+
   async function act(job, action) {
     if (action === 'cancel' && !window.confirm(`取消任务「${job.title}」？已发出的领取指令随之失效。`)) return
     if (action === 'delete' && !window.confirm(`删除任务「${job.title}」？回报、复盘与拒绝事件将一并清除，且不可恢复。`)) return
@@ -632,7 +687,7 @@ export default function DistributionJobsPanel({ className = '' }) {
 
   function clearFilters() {
     setJobsPage(1)
-    setFilters({ status: '', platform: '', shape: '', executor: '', query: '' })
+    setFilters({ status: '', platform: '', shape: '', executor: '', invokedBy: '', query: '' })
   }
 
   const columns = [
@@ -663,6 +718,7 @@ export default function DistributionJobsPanel({ className = '' }) {
             </a>
             <p className="m-0 mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-[11px] tabular-nums text-[#82847a] dark:text-gray-500">
               <span className="shrink-0" title={`计划执行时间 ${formatTime(plannedAtOf(job))}`}>计划执行 {formatTime(plannedAtOf(job))}</span>
+              {job.passCount > 1 ? <span className="shrink-0">分 {job.passCount} 次执行</span> : null}
               {count ? (
                 <span className="inline-flex min-w-0 items-center gap-0.5 truncate text-amber-700 dark:text-amber-300" title={`${count} 个平台回报了手册偏差`}>
                   <IconAlertTriangle size={12} className="shrink-0" aria-hidden="true" />
@@ -708,6 +764,16 @@ export default function DistributionJobsPanel({ className = '' }) {
       },
     },
     {
+      key: 'invokedBy',
+      header: '调用者',
+      hideSm: true,
+      width: '7.5rem',
+      minWidth: '7.5rem',
+      render: (job) => (
+        <span className="text-[11px] text-[#53554d] dark:text-gray-300">{invokedByLabel(job.invokedBy)}</span>
+      ),
+    },
+    {
       key: 'executor',
       header: '执行者',
       hideSm: true,
@@ -743,7 +809,7 @@ export default function DistributionJobsPanel({ className = '' }) {
     },
   ]
 
-  const filtered = filters.status || filters.platform || filters.shape || filters.executor || filters.query.trim()
+  const filtered = filters.status || filters.platform || filters.shape || filters.executor || filters.invokedBy || filters.query.trim()
 
   const tableSelection = jobs.length
     ? {
@@ -761,7 +827,7 @@ export default function DistributionJobsPanel({ className = '' }) {
     <Section
       className={className}
       title="智能体任务台"
-      description="长文与观点帖任务及逐平台回报。列表写出计划执行时间，可按形态、执行者（智能体 · 模型）筛选；详情可改计划时间，并含观点帖预览、各平台成稿链与执行者。"
+      description="同一篇文章只记一条，分几次执行都并进这一行。列表写出计划执行时间与调用者（站长手动 / Grokbot 定时），可按形态、调用者、执行者（智能体 · 模型）筛选；详情可改计划时间，并含各平台成稿链与执行者。"
       actions={(
         <AdminButton type="button" size="sm" onClick={load} disabled={state.loading}>
           <IconRefresh size={15} /> 刷新
@@ -783,6 +849,10 @@ export default function DistributionJobsPanel({ className = '' }) {
               <select aria-label="按平台筛选" className={`${controlClass} w-full min-w-0 sm:w-auto`} value={filters.platform} onChange={(event) => setFilter('platform', event.target.value)}>
                 <option value="">全部平台</option>
                 {platformOptions.map((platform) => <option key={platform.id} value={platform.id}>{platform.shortLabel}</option>)}
+              </select>
+              <select aria-label="按调用者筛选" className={`${controlClass} w-full min-w-0 sm:w-auto`} value={filters.invokedBy} onChange={(event) => setFilter('invokedBy', event.target.value)}>
+                <option value="">全部调用者</option>
+                {DISTRIBUTION_JOB_INVOKERS.map((value) => <option key={value} value={value}>{invokedByLabel(value)}</option>)}
               </select>
               {executorOptions.length ? (
                 <select aria-label="按执行者筛选" className={`${controlClass} w-full min-w-0 sm:w-auto`} value={filters.executor} onChange={(event) => setFilter('executor', event.target.value)}>
@@ -861,6 +931,7 @@ export default function DistributionJobsPanel({ className = '' }) {
           onAct={act}
           onSaveNote={(adminNote) => saveAdminNote(detailJob, adminNote)}
           onSavePlannedAt={(plannedAt) => savePlannedAt(detailJob, plannedAt)}
+          onSaveInvokedBy={(invokedBy) => saveInvokedBy(detailJob, invokedBy)}
         />
       ) : null}
     </Section>

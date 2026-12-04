@@ -34,7 +34,7 @@ function statusCopy(result) {
     case 'email_pending':
       return {
         title: '请先激活邮箱',
-        body: `未激活邮箱的账号最多可先签到 ${result.pendingCheckinLimit} 次，请完成邮箱验证后再继续。`,
+        body: '邮箱尚未确认，确认前不能签到。请打开收件箱里的确认邮件并点链接，然后再回来领取。',
       }
     case 'turnstile_required':
     case 'turnstile_failed':

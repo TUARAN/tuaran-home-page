@@ -44,14 +44,27 @@ test('插件页用共用外壳，标题统一后缀', async () => {
   assert.match(source, /title: \{ absolute: 'X 大互动智能体插件｜X大互动' \}/)
 })
 
-test('后台入口收进账号菜单并标为开发中', async () => {
-  const frame = await page('(x)/x-workbench/XSiteFrame.jsx')
+test('后台入口收进账号菜单，站长叫站长后台，普通用户叫账号与插件', async () => {
+  const [frame, menu] = await Promise.all([page('(x)/x-workbench/XSiteFrame.jsx'), page('(x)/x-workbench/AccountMenu.jsx')])
   // 账号动作不再并排堆在顶栏：头像按钮 + role="menu" 弹层收纳账号、后台、退出
-  assert.match(frame, /className=\{s\.avatarBtn\}[^>]*aria-haspopup="menu"/)
-  assert.match(frame, /role="menu"/)
-  assert.match(frame, /href="\/x-workbench\/ops"[^>]*>站长后台<span className=\{s\.beta\}>开发中<\/span>/)
-  assert.match(frame, /href=\{logoutHref\}>退出登录</)
-  assert.doesNotMatch(frame, /className=\{s\.accountBar\}|className=\{s\.cta\}/)
+  assert.match(frame, /<AccountMenu returnTo=\{returnTo\} \/>/)
+  assert.match(menu, /className=\{s\.avatarBtn\}[^>]*aria-haspopup="menu"/)
+  assert.match(menu, /role="menu"/)
+  assert.match(menu, /href="\/x-workbench\/ops">\{isOwner \? '站长后台' : '账号与插件'\}/)
+  assert.match(menu, /href=\{logoutHref\}>退出登录</)
+  assert.doesNotMatch(`${frame}\n${menu}`, /开发中|className=\{s\.accountBar\}|className=\{s\.cta\}/)
+})
+
+test('站长后台有独立外框：回 X大互动、标题与分区，排班和动作明细只给站长', async () => {
+  const [opsFrame, operator] = await Promise.all([page('(x)/x-workbench/ops/OpsFrame.jsx'), page('(x)/x-workbench/OperatorClient.jsx')])
+  assert.match(opsFrame, /href="\/x-workbench"/)
+  assert.match(opsFrame, /role="tablist"/)
+  assert.doesNotMatch(opsFrame, /WORKBENCH_MENU_GROUPS|XSiteFrame/)
+  assert.match(operator, /<OpsFrame /)
+  assert.doesNotMatch(operator, /XSiteFrame|只对站长开放/)
+  assert.match(operator, /\{ id: 'schedule', label: '排班', owner: true \}/)
+  assert.match(operator, /\{ id: 'events', label: '动作明细', owner: true \}/)
+  assert.match(operator, /isOwner \? '站长后台' : '账号与插件'/)
 })
 
 test('首页账号卡用机器人头像，五个账号各有专属造型', async () => {

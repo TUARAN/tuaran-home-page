@@ -23,6 +23,7 @@ import {
   reportDistributionRetro,
   summarizeJobStatus,
   updateDistributionJobAdminNote,
+  updateDistributionJobInvokedBy,
   updateDistributionJobPlannedAt,
 } from '../lib/distribution/jobs.js'
 import { buildDistributionClaimPrompt } from '../lib/distribution/taskPrompt.js'
@@ -37,6 +38,7 @@ async function createD1() {
   sqlite.exec(await readFile(new URL('../migrations/0144_distribution_job_retros.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0145_distribution_job_admin_note.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0150_distribution_job_planned_at.sql', import.meta.url), 'utf8'))
+  sqlite.exec(await readFile(new URL('../migrations/0151_distribution_job_invoked_by.sql', import.meta.url), 'utf8'))
   return {
     sqlite,
     prepare(sql) {
@@ -110,6 +112,39 @@ test('建任务只存 token 哈希，入参校验', async () => {
   await assert.rejects(createDistributionJob(db, { ...ARTICLE, markdown: '' }), /MARKDOWN_REQUIRED/)
   await assert.rejects(createDistributionJob(db, { ...ARTICLE, url: 'javascript:alert(1)' }), /INVALID_URL/)
   await assert.rejects(createDistributionJob(db, { ...ARTICLE, platformIds: ['unknown'] }), /PLATFORMS_REQUIRED/)
+})
+
+test('调用者：站长手动与 Grokbot 定时', async () => {
+  const { invokedByLabel } = await import('../lib/distribution/invokers.js')
+  const db = await createD1()
+  const defaulted = await createDistributionJob(db, { ...ARTICLE, contentKey: 'default-invoker' }, { now: 1_000 })
+  const manual = await createDistributionJob(db, { ...ARTICLE, contentKey: 'manual' }, { invokedBy: 'owner_manual', now: 1_001 })
+  const scheduled = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'bot', plannedAt: Date.parse('2026-12-03T06:00:00+08:00') },
+    { invokedBy: 'grokbot_schedule', now: Date.parse('2026-12-02T12:00:00+08:00') },
+  )
+  assert.equal(defaulted.invokedBy, 'owner_manual')
+  assert.equal(manual.invokedBy, 'owner_manual')
+  assert.equal(scheduled.invokedBy, 'grokbot_schedule')
+  assert.equal(invokedByLabel('grokbot_schedule'), 'Grokbot 定时')
+  const listed = await listDistributionJobs(db, { invokedBy: 'grokbot_schedule' })
+  assert.equal(listed.total, 1)
+  assert.equal(listed.jobs[0].contentKey, 'bot')
+})
+
+test('调用者可由站长更正，非法取值拒绝', async () => {
+  const db = await createD1()
+  const now = Date.parse('2026-12-03T08:00:00+08:00')
+  const created = await createDistributionJob(db, { ...ARTICLE, contentKey: 'fix-invoker' }, { invokedBy: 'owner_manual', now })
+  assert.equal(created.invokedBy, 'owner_manual')
+  await updateDistributionJobInvokedBy(db, created.id, 'grokbot_schedule', now + 1)
+  const row = db.sqlite.prepare('SELECT invoked_by FROM distribution_jobs WHERE id = ?').get(created.id)
+  assert.equal(row.invoked_by, 'grokbot_schedule')
+  const { jobs: [listed] } = await listDistributionJobs(db, { invokedBy: 'grokbot_schedule' })
+  assert.equal(listed.id, created.id)
+  await assert.rejects(updateDistributionJobInvokedBy(db, created.id, 'cron', now + 2), /INVALID_INVOKED_BY/)
+  await assert.rejects(updateDistributionJobInvokedBy(db, created.id, '', now + 2), /INVALID_INVOKED_BY/)
 })
 
 test('智能体领取、逐平台回报、收尾后 token 失效', async () => {
@@ -357,6 +392,136 @@ test('执行者标签：逐平台去重，缺逐平台记录时退回任务级�
   assert.deepEqual(jobExecutors({ results: [] }), [])
 })
 
+test('同一篇文章多次执行在台账里只记一条', async () => {
+  const db = await createD1()
+  const agent = { agent: 'Cursor', model: 'composer-2.5' }
+  const key = 'research:topics:split-once'
+  const first = await createDistributionJob(db, {
+    ...ARTICLE,
+    contentKey: key,
+    title: '同一篇',
+    platformIds: ['juejin', 'zhihu'],
+  }, { now: 1_000 })
+  await claimDistributionJob(db, first.id, first.token, 1_100)
+  await reportDistributionResult(db, first.id, first.token, {
+    platformId: 'juejin',
+    status: 'published',
+    articleUrl: 'https://juejin.cn/post/1',
+    ...agent,
+  }, 1_200)
+  await reportDistributionResult(db, first.id, first.token, {
+    platformId: 'zhihu',
+    status: 'published',
+    articleUrl: 'https://zhuanlan.zhihu.com/p/1',
+    ...agent,
+  }, 1_300)
+  const second = await createDistributionJob(db, {
+    ...ARTICLE,
+    contentKey: key,
+    title: '同一篇',
+    platformIds: ['csdn', 'weibo'],
+  }, { now: 2_000, duplicatePolicy: 'create_new' })
+
+  const listed = await listDistributionJobs(db, { query: '同一篇' })
+  assert.equal(listed.total, 1)
+  assert.equal(listed.jobs.length, 1)
+  const record = listed.jobs[0]
+  assert.equal(record.passCount, 2)
+  assert.deepEqual(record.memberIds, [first.id, second.id])
+  assert.deepEqual(record.platformIds, ['juejin', 'zhihu', 'weibo', 'csdn'])
+  assert.equal(record.status, 'claimed')
+  assert.deepEqual(record.results.map((result) => result.platformId), ['juejin', 'zhihu'])
+  assert.equal(record.id, second.id, '进行中的记录指向最近一次执行，方便复制领取指令')
+
+  const byPlatform = await listDistributionJobs(db, { platform: 'weibo', query: '同一篇' })
+  assert.equal(byPlatform.total, 1)
+  assert.ok(byPlatform.jobs[0].platformIds.includes('juejin'), '按平台筛选仍返回整篇文章')
+  assert.equal((await listDistributionJobs(db, { status: 'done', query: '同一篇' })).total, 0)
+
+  await createDistributionJob(db, { ...ARTICLE, contentKey: 'research:topics:other', title: '另一篇', platformIds: ['csdn'] }, { now: 3_000 })
+  assert.equal((await listDistributionJobs(db, { shape: 'article', query: '篇' })).total, 2)
+
+  await createDistributionJob(db, { ...ARTICLE, title: '无键 A', platformIds: ['csdn'] }, { now: 4_000 })
+  await createDistributionJob(db, { ...ARTICLE, title: '无键 B', platformIds: ['juejin'] }, { now: 4_100 })
+  assert.equal((await listDistributionJobs(db, { query: '无键' })).total, 2, '没有内容键的任务不能并成一篇')
+
+  const short = await createDistributionJob(db, {
+    contentShape: 'short',
+    contentKey: key,
+    title: '同一篇的观点帖',
+    url: ARTICLE.url,
+    bodyText: '观点帖正文',
+    platformIds: ['juejin'],
+  }, { now: 4_200 })
+  const shapes = await listDistributionJobs(db, { query: key })
+  assert.equal(shapes.total, 0, '内容键不在标题和备注里')
+  const bothShapes = await listDistributionJobs(db)
+  assert.equal(bothShapes.jobs.filter((job) => job.contentKey === key).length, 2, '长文和观点帖各记一条')
+  assert.equal(bothShapes.jobs.find((job) => job.id === short.id).contentShape, 'short')
+
+  await updateDistributionJobAdminNote(db, second.id, '同篇备注', 4_300)
+  const noted = await listDistributionJobs(db, { query: '同篇备注' })
+  assert.equal(noted.total, 1)
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM distribution_jobs WHERE content_key = ? AND admin_note = ?').get(key, '同篇备注').n, 2)
+
+  await cancelDistributionJob(db, first.id, 5_000)
+  const cancelled = await listDistributionJobs(db, { query: '同一篇', shape: 'article' })
+  assert.equal(cancelled.total, 1)
+  assert.equal(cancelled.jobs[0].status, 'cancelled')
+  assert.equal(db.sqlite.prepare(`SELECT COUNT(*) AS n FROM distribution_jobs WHERE content_key = ? AND content_shape = 'article' AND status = 'cancelled'`).get(key).n, 2)
+  await deleteDistributionJob(db, second.id)
+  assert.equal(db.sqlite.prepare(`SELECT COUNT(*) AS n FROM distribution_jobs WHERE content_key = ? AND content_shape = 'article'`).get(key).n, 0)
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM distribution_jobs WHERE id = ?').get(short.id).n, 1, '观点帖不跟着长文删')
+
+  const doneKey = 'research:topics:done-split'
+  const donePass = await createDistributionJob(db, {
+    ...ARTICLE,
+    contentKey: doneKey,
+    title: '做完的一篇',
+    platformIds: ['juejin'],
+  }, { now: 6_000 })
+  await claimDistributionJob(db, donePass.id, donePass.token, 6_100)
+  await reportDistributionResult(db, donePass.id, donePass.token, {
+    platformId: 'juejin',
+    status: 'published',
+    articleUrl: 'https://juejin.cn/post/9',
+    ...agent,
+  }, 6_200)
+  await reportDistributionRetro(db, donePass.id, donePass.token, { ...agent, summary: '掘金已发', issues: [] }, 6_300)
+  assert.equal((await finishDistributionJob(db, donePass.id, donePass.token, 6_400)).status, 'done')
+  const failedPass = await createDistributionJob(db, {
+    ...ARTICLE,
+    contentKey: doneKey,
+    title: '做完的一篇',
+    platformIds: ['csdn'],
+  }, { now: 7_000, duplicatePolicy: 'create_new' })
+  await claimDistributionJob(db, failedPass.id, failedPass.token, 7_100)
+  await reportDistributionResult(db, failedPass.id, failedPass.token, {
+    platformId: 'csdn',
+    status: 'failed',
+    notes: '第一次失败',
+    ...agent,
+  }, 7_200)
+  await reportDistributionResult(db, failedPass.id, failedPass.token, {
+    platformId: 'csdn',
+    status: 'failed',
+    notes: '重试仍失败',
+    ...agent,
+  }, 7_300)
+  await reportDistributionRetro(db, failedPass.id, failedPass.token, {
+    ...agent,
+    summary: 'CSDN 未发出',
+    issues: [{ category: 'other', cause: 'platform', platformId: 'csdn', detail: '发布失败' }],
+  }, 7_400)
+  assert.equal((await finishDistributionJob(db, failedPass.id, failedPass.token, 7_500)).status, 'failed')
+  const combined = await listDistributionJobs(db, { query: '做完的一篇' })
+  assert.equal(combined.total, 1)
+  assert.equal(combined.jobs[0].status, 'partial')
+  assert.deepEqual(combined.jobs[0].platformIds, ['juejin', 'csdn'])
+  assert.equal(combined.jobs[0].results.find((result) => result.platformId === 'juejin').status, 'published')
+  assert.equal(combined.jobs[0].results.find((result) => result.platformId === 'csdn').status, 'failed')
+})
+
 test('任务列表分页、总数与标题筛选', async () => {
   const db = await createD1()
   for (let i = 0; i < 5; i += 1) {
@@ -387,6 +552,10 @@ test('成稿链校验：成功态拒绝编辑器、草稿和后台首页（#717�
   reject('juejin', 'https://juejin.cn/creator/home', /NON_FINAL_ARTICLE_URL:掘金创作者后台/)
   reject('juejin', 'https://juejin.cn/editor/drafts/123', /NON_FINAL_ARTICLE_URL/)
   reject('51cto', 'https://blog.51cto.com/blogger/draft/2123148', /NON_FINAL_ARTICLE_URL/)
+  reject('segmentfault', 'https://segmentfault.com/write?freshman=1', /NON_FINAL_ARTICLE_URL/)
+  reject('segmentfault', 'https://segmentfault.com/howtowrite', /NON_FINAL_ARTICLE_URL/)
+  reject('wechat', 'https://mp.weixin.qq.com/cgi-bin/appmsg?action=list_card', /NON_FINAL_ARTICLE_URL/)
+  reject('wechat', 'https://mp.weixin.qq.com/s/abc?tempkey=1', /NON_FINAL_ARTICLE_URL/)
   reject('toutiao', 'https://mp.toutiao.com/profile_v4/graphic/publish?pgc_id=1', /NON_FINAL_ARTICLE_URL/)
   reject('weibo', 'https://card.weibo.com/article/v5/editor#/draft/4132260', /NON_FINAL_ARTICLE_URL/)
   reject('zhihu', 'https://zhuanlan.zhihu.com/p/1/edit', /NON_FINAL_ARTICLE_URL/)
@@ -403,6 +572,8 @@ test('成稿链校验：成功态拒绝编辑器、草稿和后台首页（#717�
     ['weibo', 'https://weibo.com/ttarticle/p/show?id=230940'],
     ['toutiao', 'https://www.toutiao.com/item/7713516980292878882/'],
     ['xiaohongshu', 'https://www.xiaohongshu.com/explore/abc'],
+    ['segmentfault', 'https://segmentfault.com/a/1190000000000000'],
+    ['wechat', 'https://mp.weixin.qq.com/s/AbCdEfGhIj'],
   ]) {
     assert.equal(nonFinalUrlReason(platformId, url), '', `${platformId} ${url}`)
     assert.doesNotThrow(() => assertResultUrl({ platformId, status: 'published', articleUrl: url }))

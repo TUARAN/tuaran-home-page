@@ -123,7 +123,7 @@ export default function ArticleGuestDistributeButton({
                   ）。
                 </li>
                 <li>
-                  在你的 Agent 里装好阿燃分发 Skill：对它说「按 https://2aran.com/tools/aran-distributor/install.md 的说明安装阿燃分发 Skill」，见{' '}
+                  在你的 Agent 里装好东尼分发 Skill：对它说「按 https://2aran.com/tools/aran-distributor/install.md 的说明安装东尼分发 Skill」，见{' '}
                   <Link href="/tools/aran-distributor#quick-start" className="font-medium text-[var(--site-accent)] underline underline-offset-2" onClick={close}>
                     三步上手
                   </Link>

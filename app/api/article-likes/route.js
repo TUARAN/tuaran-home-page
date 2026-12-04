@@ -6,8 +6,8 @@ import {
   rateLimitResponse,
 } from '../../../lib/auth/abuseControls'
 import { getUserFromRequest } from '../../../lib/auth/edgeSession'
-import { isOwnerUser } from '../../../lib/auth/ownerAuth'
-import { notifyOwner } from '../../../lib/site/siteNotifications'
+import { buildLikeActor, makeLikeVoterKey } from '../../../lib/auth/likeActor'
+import { notifyContentLike, retractUnreadContentLike } from '../../../lib/site/siteNotifications'
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
@@ -27,11 +27,6 @@ function normalizeVisitorKey(value) {
   return visitorKey
 }
 
-function makeVoterKey(user, visitorKey) {
-  if (user?.id) return `user:${String(user.id).slice(0, 160)}`
-  if (visitorKey) return `visitor:${visitorKey}`
-  return ''
-}
 
 async function getLikeState(db, articleKey, voterKey) {
   const countRow = await db
@@ -58,7 +53,8 @@ export async function GET(req) {
 
     const user = await getUserFromRequest(req)
     const visitorKey = normalizeVisitorKey(searchParams.get('visitorKey'))
-    const voterKey = makeVoterKey(user, visitorKey)
+    const likeActor = await buildLikeActor(req, user, visitorKey)
+    const voterKey = makeLikeVoterKey(user, visitorKey, likeActor?.guestGid || '')
     const db = getD1()
     const state = await getLikeState(db, articleKey, voterKey)
     return Response.json(state)
@@ -83,7 +79,9 @@ export async function POST(req) {
 
     const user = await getUserFromRequest(req)
     const visitorKey = normalizeVisitorKey(body?.visitorKey)
-    const voterKey = makeVoterKey(user, visitorKey)
+    const likeActor = await buildLikeActor(req, user, visitorKey)
+    const guestGid = likeActor?.guestGid || ''
+    const voterKey = makeLikeVoterKey(user, visitorKey, guestGid)
     if (!voterKey) {
       return Response.json({ error: 'INVALID_VISITOR_KEY' }, { status: 400 })
     }
@@ -107,6 +105,12 @@ export async function POST(req) {
         .prepare('DELETE FROM article_likes WHERE article_key = ?1 AND voter_key = ?2')
         .bind(articleKey, voterKey)
         .run()
+      if (likeActor?.id) {
+        await retractUnreadContentLike(db, {
+          actor: likeActor,
+          articleKey,
+        }).catch(() => {})
+      }
     } else {
       const inserted = await db
         .prepare(
@@ -115,19 +119,19 @@ export async function POST(req) {
            ON CONFLICT(article_key, voter_key) DO NOTHING
            RETURNING id`
         )
-        .bind(articleKey, voterKey, user?.id ? String(user.id) : null, Date.now())
+        .bind(
+          articleKey,
+          voterKey,
+          user?.id
+            ? String(user.id)
+            : (likeActor?.id && !String(likeActor.id).startsWith('visitor:') ? String(likeActor.id) : null),
+          Date.now(),
+        )
         .first()
 
-      if (inserted?.id) {
-        await notifyOwner(db, {
-          type: 'content_like',
-          actor: {
-            id: user?.id || voterKey,
-            provider: user?.provider || 'guest',
-            name: user?.name || user?.login || '一位访客',
-            image: user?.image || null,
-            isOwner: isOwnerUser(user),
-          },
+      if (inserted?.id && likeActor) {
+        await notifyContentLike(db, {
+          actor: likeActor,
           articleKey,
           commentId: inserted.id,
           messageExcerpt: '点赞了这篇内容',

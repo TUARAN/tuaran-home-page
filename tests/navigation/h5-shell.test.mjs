@@ -102,3 +102,12 @@ test('H5 account page keeps sign-out only; shortcuts and display settings live i
   assert.match(pageSource, /<HomeCodexResetCard/)
   assert.doesNotMatch(pageSource, /home_distributor_mobile/)
 })
+
+test('account exposes owner admin entry and keeps profile editing off overview', () => {
+  assert.match(accountSource, /const \{ loading, user, isOwner, refresh \} = useSessionAccount/)
+  assert.match(accountSource, /\{isOwner \? <a[^\n]+adminSiteUrl\('\/admin'/)
+  assert.match(accountSource, /isOwner=\{isOwner\}/)
+  assert.match(accountSource, /activeTab === 'profile'[\s\S]+onSubmit=\{saveDisplayName\}/)
+  assert.match(accountSource, /activeTab === 'connections' && !isOwner/)
+  assert.match(accountSource, /返回个人中心/)
+})

@@ -56,7 +56,7 @@ function NotificationCard({ item, onOpen }) {
       <span className="notification-inbox-aside">
         <span className={unread ? 'notification-inbox-dot is-on' : 'notification-inbox-dot'} aria-hidden="true" />
         <UserAvatar
-          seed={item.actorUserName || item.actorUserId || item.type}
+          seed={item.avatarSeed || item.actorUserId || item.actorUserName || item.type}
           size="md"
           title={item.actorUserName || item.typeLabel || '通知'}
         />

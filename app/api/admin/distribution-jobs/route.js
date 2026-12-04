@@ -14,6 +14,7 @@ import {
   reissueDistributionJobToken,
   summarizeDistributionExecutors,
   updateDistributionJobAdminNote,
+  updateDistributionJobInvokedBy,
   updateDistributionJobPlannedAt,
 } from '../../../../lib/distribution/jobs'
 
@@ -37,6 +38,7 @@ export async function GET(req) {
       shape: url.searchParams.get('shape') || '',
       platform: url.searchParams.get('platform') || '',
       executor: url.searchParams.get('executor') || '',
+      invokedBy: url.searchParams.get('invokedBy') || '',
       query: url.searchParams.get('q') || url.searchParams.get('query') || '',
     })
     const executors = await listDistributionJobExecutorLabels(db)
@@ -57,8 +59,9 @@ export async function POST(req) {
     if (action === 'create') {
       const createdBy = auth.user?.login || auth.user?.name || ''
       const duplicatePolicy = ['check', 'reuse', 'create_new'].includes(body?.duplicatePolicy) ? body.duplicatePolicy : 'check'
+      const invokedBy = body?.invokedBy
       return Response.json(
-        await createDistributionJob(db, body, { createdBy, duplicatePolicy }),
+        await createDistributionJob(db, body, { createdBy, invokedBy, duplicatePolicy }),
         { status: 201, headers: NO_STORE },
       )
     }
@@ -75,6 +78,9 @@ export async function POST(req) {
     }
     if (action === 'set_planned_at') {
       return Response.json(await updateDistributionJobPlannedAt(db, id, body?.plannedAt), { headers: NO_STORE })
+    }
+    if (action === 'set_invoked_by') {
+      return Response.json(await updateDistributionJobInvokedBy(db, id, body?.invokedBy), { headers: NO_STORE })
     }
     if (action === 'reissue') return Response.json(await reissueDistributionJobToken(db, id), { headers: NO_STORE })
     throw new RangeError('INVALID_ACTION')

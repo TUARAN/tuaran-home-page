@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { IconRefresh } from '@tabler/icons-react'
 
+import { paginateUserDirectory, USERS_DIRECTORY_PAGE_SIZE } from '../../../../lib/admin/userDirectoryPage'
 import { emailAuthStatusForUser } from '../../../../lib/auth/siteUserEmailAuthStatus'
 import { USER_ROLE_LABELS, VALID_USER_ROLES } from '../../../../lib/auth/userRoles'
 import { displayNameForUserId } from '../../../../lib/auth/userDisplayName'
 import { normalizeReturnTo } from '../../../../lib/site/returnTo'
-import { AdminPage, Section, StatCard, DataTable, EmptyState, AdminButton } from '../../components/ui'
+import { AdminPage, Section, StatCard, DataTable, EmptyState, AdminButton, AdminPagination } from '../../components/ui'
 
 const roleStyles = {
   member: 'bg-[#eef1f6] text-[#475467] dark:bg-gray-800 dark:text-gray-300',
@@ -115,6 +116,7 @@ export default function UsersConsole({
   const [message, setMessage] = useState('')
   const [query, setQuery] = useState(initialSearchQuery)
   const [roleFilter, setRoleFilter] = useState('all')
+  const [usersOffset, setUsersOffset] = useState(0)
   const [drafts, setDrafts] = useState({})
   const [savingId, setSavingId] = useState('')
   const [rowError, setRowError] = useState({ id: '', text: '' })
@@ -273,6 +275,19 @@ export default function UsersConsole({
         .includes(q)
     })
   }, [users, query, roleFilter])
+
+  useEffect(() => {
+    setUsersOffset(0)
+  }, [query, roleFilter])
+
+  const pagedUsers = useMemo(
+    () => paginateUserDirectory(filtered, usersOffset, USERS_DIRECTORY_PAGE_SIZE),
+    [filtered, usersOffset],
+  )
+
+  useEffect(() => {
+    if (pagedUsers.offset !== usersOffset) setUsersOffset(pagedUsers.offset)
+  }, [pagedUsers.offset, usersOffset])
 
   const usersById = useMemo(() => Object.fromEntries(users.map((user) => [user.id, user])), [users])
 
@@ -443,7 +458,7 @@ export default function UsersConsole({
   }, [guestUnlockFromDeepLink, initialReturnTo, router])
 
   const inputCls =
-    'rounded-md border border-[#d8dad0] bg-white px-2 py-1.5 text-xs text-[#15140f] outline-none focus:border-[#15140f] dark:border-[#2d3744] dark:bg-[#0d1218] dark:text-gray-100 dark:focus:border-[#4a5568]'
+    'rounded-md border border-[#d8dad0] bg-white px-2 py-0.5 text-xs text-[#15140f] outline-none focus:border-[#15140f] dark:border-[#2d3744] dark:bg-[#0d1218] dark:text-gray-100 dark:focus:border-[#4a5568]'
 
   const tabCls = (value) =>
     `rounded-full px-3 py-1.5 text-xs font-medium transition ${
@@ -472,23 +487,23 @@ export default function UsersConsole({
       thClassName: stickyUserTh,
       tdClassName: `${stickyUserTd} w-[260px] min-w-[260px] max-w-[260px]`,
       render: (user) => (
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {user.image ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={user.image}
               alt=""
-              width={28}
-              height={28}
-              className="h-7 w-7 shrink-0 rounded-full border border-[#e2e6ee] object-cover dark:border-gray-700"
+              width={24}
+              height={24}
+              className="h-6 w-6 shrink-0 rounded-full border border-[#e2e6ee] object-cover dark:border-gray-700"
             />
           ) : (
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#eef1f6] text-xs font-semibold text-[#667085] dark:bg-gray-800 dark:text-gray-300">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#eef1f6] text-[10px] font-semibold text-[#667085] dark:bg-gray-800 dark:text-gray-300">
               {(user.name || user.login || '?').slice(0, 1).toUpperCase()}
             </span>
           )}
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 font-medium text-[#17202a] dark:text-gray-100">
+          <div className="min-w-0 leading-tight">
+            <p className="flex items-center gap-1 font-medium text-[#17202a] dark:text-gray-100">
               <span className="truncate">{user.name || user.login || user.id}</span>
               {user.isOwner ? (
                 <span className="shrink-0 rounded-full bg-[#dae4c7] px-1.5 py-0.5 text-[10px] text-[#3f5212] dark:bg-[#3a4a1a] dark:text-[#c3d69b]">
@@ -496,7 +511,7 @@ export default function UsersConsole({
                 </span>
               ) : null}
             </p>
-            <p className="truncate font-mono text-[11px] text-[#94a3b8] dark:text-gray-500">
+            <p className="truncate font-mono text-[10px] text-[#94a3b8] dark:text-gray-500">
               {user.email || user.login || user.id}
             </p>
           </div>
@@ -523,14 +538,14 @@ export default function UsersConsole({
       width: '136px',
       render: (user) =>
         user.isOwner ? (
-          <span className={`inline-block rounded-full px-2 py-1 text-xs ${roleStyles[user.role] || roleStyles.member}`}>
+          <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${roleStyles[user.role] || roleStyles.member}`}>
             {USER_ROLE_LABELS[user.role] || user.role}（锁定）
           </span>
         ) : (
           <select
             value={draftFor(user).role}
             onChange={(event) => setDraft(user, { role: event.target.value })}
-            className={`${inputCls} w-32`}
+            className={`${inputCls} h-7 w-28`}
           >
             {VALID_USER_ROLES.map((role) => (
               <option key={role} value={role}>
@@ -584,9 +599,9 @@ export default function UsersConsole({
       align: 'right',
       render: (user) => (
         <div className="text-right">
-          <p className="font-mono text-xs text-[#67695d] dark:text-gray-400">{Number(user.unlockCount || 0)}</p>
+          <p className="font-mono text-[11px] leading-tight text-[#67695d] dark:text-gray-400">{Number(user.unlockCount || 0)}</p>
           {user.lastUnlockAt ? (
-            <p className="text-[10px] text-[#94a3b8] dark:text-gray-500">{formatTime(user.lastUnlockAt)}</p>
+            <p className="text-[10px] leading-tight text-[#94a3b8] dark:text-gray-500">{formatTime(user.lastUnlockAt)}</p>
           ) : null}
         </div>
       ),
@@ -598,10 +613,11 @@ export default function UsersConsole({
       thClassName: stickyActionTh,
       tdClassName: `${stickyActionTd} w-[300px] min-w-[300px] max-w-[300px] max-md:min-w-[8.5rem] max-md:max-w-none`,
       render: (user) => (
-        <div className="flex max-md:flex-col max-md:items-stretch flex-nowrap items-center gap-2 whitespace-nowrap max-md:whitespace-normal">
+        <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
           <AdminButton
             variant="primary"
             size="sm"
+            className="!h-7 px-2 text-[11px]"
             onClick={() => saveUser(user)}
             disabled={!isDirty(user) || savingId === user.id}
           >
@@ -610,14 +626,14 @@ export default function UsersConsole({
           <button
             type="button"
             onClick={() => goToPoints(user.id, 'ledger')}
-            className="inline-flex h-8 items-center rounded-md border border-[#c9d4e5] px-2.5 text-[11px] font-medium text-blue-700 hover:bg-blue-50 dark:border-blue-900/50 dark:text-blue-300 dark:hover:bg-blue-950/30"
+            className="inline-flex h-7 items-center rounded-md border border-[#c9d4e5] px-2 text-[11px] font-medium text-blue-700 hover:bg-blue-50 dark:border-blue-900/50 dark:text-blue-300 dark:hover:bg-blue-950/30"
           >
             流水/解锁
           </button>
           <button
             type="button"
             onClick={() => goToPoints(user.id, 'adjust')}
-            className="inline-flex h-8 items-center rounded-md border border-[#d8dad0] px-2.5 text-[11px] font-medium text-[#53554d] hover:border-[#818472] dark:border-[#2d3744] dark:text-gray-300"
+            className="inline-flex h-7 items-center rounded-md border border-[#d8dad0] px-2 text-[11px] font-medium text-[#53554d] hover:border-[#818472] dark:border-[#2d3744] dark:text-gray-300"
           >
             调整燃币
           </button>
@@ -819,7 +835,7 @@ export default function UsersConsole({
 
       {activeTab === 'users' ? (
         <>
-          <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-7">
+          <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
             <StatCard label="用户总数" value={stats.total} icon="users" />
             <StatCard
               label="邮箱未确认"
@@ -874,9 +890,10 @@ export default function UsersConsole({
             className="min-w-0"
           >
             <DataTable
+              compact
               className="-mx-4 px-4 md:-mx-5 md:px-5"
               columns={columns}
-              rows={status === 'loading' ? [] : filtered}
+              rows={status === 'loading' ? [] : pagedUsers.rows}
               rowKey={(user) => user.id}
               tableClassName="min-w-[1374px] table-fixed"
               empty={
@@ -898,6 +915,14 @@ export default function UsersConsole({
                 />
               }
             />
+            {status !== 'loading' && filtered.length ? (
+              <AdminPagination
+                total={filtered.length}
+                offset={pagedUsers.offset}
+                limit={USERS_DIRECTORY_PAGE_SIZE}
+                onOffsetChange={setUsersOffset}
+              />
+            ) : null}
           </Section>
 
           <p className="mt-4 text-xs leading-6 text-[#94a3b8] dark:text-gray-500">

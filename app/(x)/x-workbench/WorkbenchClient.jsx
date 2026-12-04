@@ -8,10 +8,11 @@ import AgentRobotAvatar from './AgentRobotAvatar'
 import { call, compact } from './api'
 import { interactionMarketLabel } from '../../../lib/interaction/marketProfile.js'
 import { ACTION_LABELS, OBSERVED_AGENTS, actionCount, agentFootnote } from '../../../lib/x/workbench/observeCore'
-import s from './workbench.module.css'
+import u from './ui.module.css'
+import s from './board.module.css'
 
 function Metric({ ready, value }) {
-  if (!ready) return <span className={s.skeleton} aria-hidden="true" />
+  if (!ready) return <span className={u.skeleton} aria-hidden="true" />
   if (value == null) return <span className={s.missing}>—</span>
   return compact(value)
 }
@@ -30,15 +31,15 @@ export default function WorkbenchClient() {
     <XPage
       active="/x-workbench"
       title="大互动智能体"
-      intro="插件形态本地运行，本站实时汇总状态与日报，手机或外网打开即可监看。"
+      intro="插件形态本地运行，本站实时汇总状态与日报。"
       meta="使用智能体插件的账号今天各自执行了哪些动作，数据来自插件日报，只统计自有账号。"
     >
-      <section id="agents" className={s.section}>
+      <section id="agents" className={u.section}>
         <div className={s.agentGrid}>
           {agents.map((agent) => {
             const hasReport = ready && Object.values(agent.actions || {}).some((value) => value != null)
             return (
-              <article key={agent.handle} className={s.agentCard}>
+              <article key={agent.handle} className={`${u.card} ${s.agentCard}`}>
                 <div className={s.agentCardHead}>
                   <AgentRobotAvatar handle={agent.handle} className={s.agentRobot} />
                   <div className={s.agentIdentity}>
@@ -50,7 +51,7 @@ export default function WorkbenchClient() {
                       </span>
                     ) : null}
                   </div>
-                  <span className={`${s.statusChip} ${hasReport ? s.statusOk : ''}`}>
+                  <span className={`${u.chip} ${hasReport ? u.chipOk : ''}`}>
                     {!ready ? '读取中' : hasReport ? '今日已汇总' : '未采集'}
                   </span>
                 </div>
@@ -67,12 +68,12 @@ export default function WorkbenchClient() {
           })}
         </div>
         <div className={s.scopeNote}>
-          <h3 className={s.subHead}>统计口径</h3>
-          <p className={s.hint}>
+          <h3 className={u.subHead}>统计口径</h3>
+          <p className={u.hint}>
             {observe?.footnote || agentFootnote({ reportDate: observe?.reportDate, pendingUpdate: observe === null })}
           </p>
         </div>
-        {(observe?.gaps || []).map((gap) => <p key={gap} className={s.hint}>{gap}</p>)}
+        {(observe?.gaps || []).map((gap) => <p key={gap} className={u.hint}>{gap}</p>)}
       </section>
       <MonitorSection />
     </XPage>

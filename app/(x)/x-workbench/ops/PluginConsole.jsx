@@ -4,15 +4,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { COMMAND_STATUS_LABELS } from '../../../../lib/x/workbench/monitorPublic'
 import { ago, call } from '../api'
-import s from '../workbench.module.css'
+import u from '../ui.module.css'
+import s from '../ops.module.css'
 
 const DEVICE_PHASE = {
-  running: ['运行中', s.phaseOk],
-  paused: ['已暂停', s.phaseWarn],
-  stopping: ['停止中', s.phaseWarn],
-  idle: ['空闲', s.phaseIdle],
-  offline: ['离线', s.phaseOff],
-  unknown: ['待心跳', s.phaseOff],
+  running: ['运行中', u.chipOk],
+  paused: ['已暂停', u.chipWarn],
+  stopping: ['停止中', u.chipWarn],
+  idle: ['空闲', ''],
+  offline: ['离线', u.chipMuted],
+  unknown: ['待心跳', u.chipMuted],
 }
 
 const TASK_PHASE = {
@@ -36,7 +37,7 @@ const COMMAND_LABEL = {
 }
 
 const RESULT_LABEL = { success: '成功', failed: '失败', skipped: '跳过', limited: '受限' }
-const RESULT_CLASS = { success: s.resultOk, failed: s.resultBad, skipped: s.resultMuted, limited: s.resultWarn }
+const RESULT_CLASS = { success: u.chipOk, failed: u.chipBad, skipped: u.chipMuted, limited: u.chipWarn }
 
 const todayInShanghai = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 const clock = (value) => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value))
@@ -133,16 +134,16 @@ export default function PluginConsole() {
   const today = todayInShanghai()
 
   return (
-    <section id="plugin-console" className={s.section}>
-      <div className={s.sectionHead}>
-        <span className={s.sectionMark} aria-hidden="true" />
-        <h2 className={s.sectionTitle}>插件与排班</h2>
-        <p className={s.sectionQ}>任务队列、远程启停与动作明细</p>
+    <section id="plugin-console" className={u.section}>
+      <div className={u.sectionHead}>
+        <span className={u.sectionMark} aria-hidden="true" />
+        <h2 className={u.sectionTitle}>插件与排班</h2>
+        <p className={u.sectionQ}>任务队列、远程启停与动作明细</p>
       </div>
 
-      {error ? <p className={s.hint} role="status">{error}，稍后自动重试。</p> : null}
-      {note ? <p className={s.hint} role="status">{note} · 更新于 {clock(Date.now())}</p> : null}
-      {!loading && data && !owner ? <p className={s.hint}>排班与指令只对站长开放；这里只显示执行状态。</p> : null}
+      {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}
+      {note ? <p className={u.hint} role="status">{note} · 更新于 {clock(Date.now())}</p> : null}
+      {!loading && data && !owner ? <p className={u.hint}>排班与指令只对站长开放；这里只显示执行状态。</p> : null}
 
       <div className={s.consoleGrid}>
         {devices.map((device) => {
@@ -151,25 +152,25 @@ export default function PluginConsole() {
           const joined = tasks.filter((task) => ruleEnabled(device, task.mode)).length
           const flowBusy = busyKey.startsWith(`${device.id}:`)
           return (
-            <article key={device.id || device.accountHandle} className={s.consoleDevice}>
+            <article key={device.id || device.accountHandle} className={u.card}>
               <div className={s.consoleHead}>
                 <span className={s.consoleWho}>@{device.accountHandle || '账号待识别'}</span>
-                <span className={`${s.phaseChip} ${phaseClass || ''}`}>{phaseLabel}</span>
+                <span className={`${u.chip} ${phaseClass || ''}`}>{phaseLabel}</span>
               </div>
               <p className={s.consoleMetaRow}>
                 <span>v{device.extensionVersion || '—'}</span>
                 <span>心跳 {device.lastSeenAt ? ago(device.lastSeenAt) : '—'}</span>
-                {device.updateAvailable ? <span className={s.deviceUpdate}>可更新到 v{data?.latestExtensionVersion}</span> : null}
+                {device.updateAvailable ? <span className={u.update}>可更新到 v{data?.latestExtensionVersion}</span> : null}
               </p>
 
               {owner ? (
                 <div className={s.consoleActions}>
                   {device.schedule?.enabled ? (
-                    <button type="button" className={s.btn} disabled={flowBusy} onClick={() => send(device.id, 'flow-pause')}>暂停全部</button>
+                    <button type="button" className={`${u.btn} ${u.sm}`} disabled={flowBusy} onClick={() => send(device.id, 'flow-pause')}>暂停全部</button>
                   ) : (
-                    <button type="button" className={`${s.btn} ${s.primary}`} disabled={flowBusy} onClick={() => send(device.id, 'flow-start')}>全流程启动</button>
+                    <button type="button" className={`${u.btn} ${u.sm} ${u.primary}`} disabled={flowBusy} onClick={() => send(device.id, 'flow-start')}>全流程启动</button>
                   )}
-                  <button type="button" className={s.btn} disabled={flowBusy || busyKey === `${device.id}:ext-update:`} onClick={() => send(device.id, 'ext-update')}>更新插件</button>
+                  <button type="button" className={`${u.btn} ${u.sm}`} disabled={flowBusy || busyKey === `${device.id}:ext-update:`} onClick={() => send(device.id, 'ext-update')}>更新插件</button>
                 </div>
               ) : null}
 
@@ -193,7 +194,7 @@ export default function PluginConsole() {
                             <>
                               <button
                                 type="button"
-                                className={s.consoleTaskBtn}
+                                className={`${u.btn} ${u.sm}`}
                                 disabled={taskBusy || flowBusy && !active}
                                 onClick={() => send(device.id, active ? 'task-stop' : 'task-start', task.mode)}
                               >
@@ -217,7 +218,7 @@ export default function PluginConsole() {
                   </ul>
                 </>
               ) : (
-                <p className={s.hint}>{device.telemetry ? '插件还没上报任务列表。' : '等待插件上报任务状态。'}</p>
+                <p className={u.hint}>{device.telemetry ? '插件还没上报任务列表。' : '等待插件上报任务状态。'}</p>
               )}
 
               {owner && (device.commands || []).length ? (
@@ -235,15 +236,15 @@ export default function PluginConsole() {
             </article>
           )
         })}
-        {!devices.length ? <p className={s.hint}>{loading ? '正在读取插件实例。' : '还没有插件上报心跳。'}</p> : null}
+        {!devices.length ? <p className={u.hint}>{loading ? '正在读取插件实例。' : '还没有插件上报心跳。'}</p> : null}
       </div>
 
-      <div className={s.consoleEvents}>
-        <div className={s.calendarNav}>
+      <div className={`${u.card} ${s.consoleEvents}`}>
+        <div className={u.toolbar}>
           <h3 className={s.consoleSub}>动作明细 · {date === today ? '今天' : date}</h3>
           <input
             type="date"
-            className={s.calendarInput}
+            className={`${u.input} ${u.inputSm}`}
             value={date}
             max={data?.maxDate || today}
             min={data?.minDate || undefined}
@@ -255,12 +256,12 @@ export default function PluginConsole() {
               load({ nextDate: next })
             }}
           />
-          <button type="button" className={s.calendarToday} disabled={date === today} onClick={() => { setDate(today); load({ nextDate: today }) }}>今天</button>
+          <button type="button" className={`${u.btn} ${u.sm}`} disabled={date === today} onClick={() => { setDate(today); load({ nextDate: today }) }}>今天</button>
         </div>
         {owner ? (
           events.length ? (
-            <div className={s.tableWrap}>
-              <table className={s.taskTable}>
+            <div className={u.tableWrap}>
+              <table className={u.table}>
                 <thead>
                   <tr><th scope="col">时间</th><th scope="col">任务</th><th scope="col">结果</th><th scope="col">错误码</th></tr>
                 </thead>
@@ -269,15 +270,15 @@ export default function PluginConsole() {
                     <tr key={event.id}>
                       <th scope="row">{clock(event.occurredAt)}</th>
                       <td>{event.taskLabel || event.task}</td>
-                      <td><span className={`${s.resultChip} ${RESULT_CLASS[event.result] || ''}`}>{RESULT_LABEL[event.result] || event.result}</span></td>
+                      <td><span className={`${u.chip} ${u.chipSm} ${RESULT_CLASS[event.result] || ''}`}>{RESULT_LABEL[event.result] || event.result}</span></td>
                       <td>{event.errorCode || '—'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          ) : <p className={s.hint}>{loading ? '正在读取动作明细。' : '这一天没有确认动作。'}</p>
-        ) : <p className={s.hint}>动作明细只对站长开放。</p>}
+          ) : <p className={u.hint}>{loading ? '正在读取动作明细。' : '这一天没有确认动作。'}</p>
+        ) : <p className={u.hint}>动作明细只对站长开放。</p>}
       </div>
     </section>
   )

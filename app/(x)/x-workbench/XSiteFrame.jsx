@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 
 import { sessionUserLabel, useSharedSession } from './sharedSession'
 import { WORKBENCH_MENU_GROUPS } from './tabs'
-import s from './workbench.module.css'
+import s from './frame.module.css'
+import u from './ui.module.css'
 
 const MAIN_SITE = 'https://2aran.com/'
 
@@ -66,7 +67,7 @@ export default function XSiteFrame({ active, children }) {
                   const section = href.includes('#')
                   const on = href === active || (active === '/x-workbench' && section && href.endsWith(hash || '#agents'))
                   const className = `${s.tab} ${on ? s.tabOn : ''}`
-                  const label = <>{item.short || item.label}{item.beta ? <span className={s.beta}>beta</span> : null}</>
+                  const label = <>{item.short || item.label}{item.beta ? <span className={`${u.chip} ${u.chipSm}`}>beta</span> : null}</>
                   return item.external
                     ? <a key={item.id} className={className} href={href} target="_blank" rel="noopener noreferrer" title={item.label}>{label}</a>
                     : <Link key={item.id} className={className} href={href} title={item.label} aria-current={on ? 'page' : undefined}>{label}</Link>
@@ -88,7 +89,7 @@ export default function XSiteFrame({ active, children }) {
                   <div className={s.accountMenu} role="menu">
                     <p className={s.menuWho}>已登录 · {accountLabel}</p>
                     <a className={s.menuItem} role="menuitem" href="https://2aran.com/account">账号与订阅</a>
-                    <Link className={s.menuItem} role="menuitem" href="/x-workbench/ops">站长后台<span className={s.beta}>开发中</span></Link>
+                    <Link className={s.menuItem} role="menuitem" href="/x-workbench/ops">站长后台<span className={`${u.chip} ${u.chipSm}`}>开发中</span></Link>
                     <a className={s.menuItem} role="menuitem" href={MAIN_SITE}>阿燃主站<span className={s.hdrMainMark} aria-hidden="true">↗</span></a>
                     <a className={`${s.menuItem} ${s.menuExit}`} role="menuitem" href={logoutHref}>退出登录</a>
                   </div>

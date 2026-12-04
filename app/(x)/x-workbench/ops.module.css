@@ -1,0 +1,70 @@
+/* 站长后台（/x-workbench/ops）：页头、账号切换、配对、插件控制台。
+   卡片、按钮、输入、标签用 ui.module.css；这里只写后台特有的排布。 */
+
+/* 页头 */
+.opsHead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; margin: 4px 0 22px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.opsIntro { flex: 1 1 420px; min-width: 0; }
+.opsTitle { font-size: 28px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 6px; }
+.opsIntro p { margin: 0; max-width: 46em; }
+.accountRow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0; }
+.accountLabel { font-size: 13px; font-weight: 700; color: var(--sub); white-space: nowrap; }
+.accountSelect { min-width: 12rem; }
+.opsStatus { position: sticky; top: calc(var(--stickTop) + 12px); z-index: 4; margin: 0 0 16px; padding: 10px 14px; border-radius: var(--rCtl); background: var(--accentSoft); border: 1px solid var(--accentLine); color: var(--accentInk); font-size: 14px; font-weight: 600; }
+.opsStack { display: grid; gap: 16px; margin-bottom: 16px; min-width: 0; }
+.panelNote { margin: 12px 0 0; line-height: 1.6; }
+
+/* 已绑定账号：选中 + 解绑合在一枚胶囊里 */
+.accountChips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.accountChip { display: inline-flex; align-items: center; border: 1px solid var(--line2); border-radius: 999px; background: var(--paper); overflow: hidden; }
+.accountChipOn { border-color: var(--accentLine); background: var(--accentSoft); }
+.accountPick { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); padding: 0 4px 0 14px; min-height: var(--hSm); cursor: pointer; }
+.accountChipOn .accountPick { color: var(--accentInk); }
+.accountDrop { border: 0; background: none; font: inherit; font-size: 16px; line-height: 1; color: var(--faint); width: var(--hSm); min-height: var(--hSm); cursor: pointer; }
+.accountDrop:hover { color: var(--badInk); }
+.accountPick:focus-visible, .accountDrop:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.bindForm { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.bindForm input { flex: 1 1 10rem; }
+
+/* 配对 */
+.opsSteps { list-style: none; padding: 0; margin: 14px 0 16px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.step { background: var(--wash); border: 1px solid var(--line); border-radius: var(--rCtl); padding: 14px; font-size: 14px; color: var(--sub); }
+.step b { display: block; color: var(--ink); margin-bottom: 4px; }
+.pairRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pairCode { flex: 1 1 10rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.pairNote { font-size: 13px; color: var(--sub); }
+.pairRevoke { margin-left: auto; color: var(--sub); }
+.opsLinks { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+.opsLinks a { color: var(--accentInk); text-decoration: none; }
+.opsLinks a:hover { text-decoration: underline; }
+
+/* 插件控制台：每台设备一张卡，任务一行一个 */
+.consoleGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.consoleHead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.consoleWho { font-size: 15px; font-weight: 800; color: var(--ink); }
+.consoleMetaRow { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 4px 0 0; color: var(--sub); font-size: 12px; }
+.consoleActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.consoleNow { margin: 10px 0 0; font-size: 13px; color: var(--sub); line-height: 1.5; }
+.consoleNow strong { color: var(--ink); font-weight: 700; }
+.consoleSub { margin: 14px 0 6px; font-size: 12px; font-weight: 800; letter-spacing: .02em; color: var(--faint); }
+.consoleTasks { list-style: none; margin: 0; padding: 0; }
+.consoleTask { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.consoleTask:first-child { border-top: 0; }
+.consoleTaskName { flex: 1 1 auto; min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.consoleTaskState { flex: none; font-size: 11.5px; color: var(--sub); }
+.consoleJoin { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--sub); cursor: pointer; }
+.consoleCommands { list-style: none; margin: 0; padding: 0; font-size: 12.5px; color: var(--sub); }
+.consoleCommands li { padding: 6px 0; border-top: 1px solid var(--line); }
+.consoleCommands li:first-child { border-top: 0; }
+.consoleEvents { margin-top: 14px; }
+.consoleEvents .consoleSub { margin: 0; flex: 1 1 auto; }
+
+@media (max-width: 640px) {
+  .opsTitle { font-size: 24px; }
+  .opsHead { padding-bottom: 16px; margin-bottom: 16px; }
+  .accountRow { display: grid; grid-template-columns: auto 1fr; width: 100%; }
+  .accountSelect { width: 100%; }
+  .bindForm { width: 100%; }
+  .bindForm input { flex: 1 1 8rem; }
+  .pairCode { width: 100%; }
+  .pairRevoke { margin-left: 0; }
+}

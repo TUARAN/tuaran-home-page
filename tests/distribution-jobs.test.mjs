@@ -588,7 +588,8 @@ test('快速档识别与执行建议（#717）', async () => {
   for (const model of ['composer-2.5-fast', 'gpt-5.5-mini', 'gemini-3-flash', 'claude-haiku-5-5', 'xx-lite']) assert.ok(isFastModel(model), model)
   for (const model of ['gpt-5.5', 'claude-opus-5-5', 'claude-sonnet-5-5', 'composer-2.5', 'unknown']) assert.ok(!isFastModel(model), model)
   assert.equal(executorAdvice({ agent: 'Codex', model: 'gpt-5.5', succeeded: 8, total: 8 }), '')
-  assert.match(executorAdvice({ agent: 'Cursor', model: 'composer-2.5-fast', succeeded: 4, total: 8 }), /快速档模型，4\/8 个平台成功.*建议下次换用非快速档/)
+  assert.match(executorAdvice({ agent: 'Cursor', model: 'composer-2.5-fast', succeeded: 4, total: 8 }), /4\/8 个平台成功.*每批不超过 4 个平台/)
+  assert.doesNotMatch(executorAdvice({ agent: 'Cursor', model: 'composer-2.5-fast', succeeded: 4, total: 8 }), /换用非快速档|不超过 3 个平台/)
   assert.match(executorAdvice({ agent: 'Codex', model: 'gpt-5.5', succeeded: 5, total: 8 }), /拆成每批不超过 4 个平台/)
 })
 
@@ -606,7 +607,7 @@ test('执行者表现统计成功率与重试（#717）', async () => {
   assert.equal(stat.succeeded, 1)
   assert.equal(stat.retried, 1)
   assert.equal(stat.fast, true)
-  assert.match(stat.advice, /快速档/)
+  assert.match(stat.advice, /问题与处理/)
 })
 
 test('复盘：分类校验、客观信号要求列问题、收尾门槛与拒绝事件', async () => {

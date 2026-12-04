@@ -2,14 +2,14 @@ import AdminPageGate from '../../components/AdminPageGate'
 import ContentCenter from './ContentCenter'
 
 export const metadata = {
-  title: '内容',
-  description: '内容生产、组织治理、分发触达与资源归档。',
+  title: '内容生产',
+  description: '稿件入库与自动研究。',
   robots: { index: false, follow: false },
 }
 
 export default function AdminContentCenterPage() {
   return (
-    <AdminPageGate label="内容" returnTo="/admin/content" description="管理内容从生产、组织到分发和归档的完整流程，仅站长本人可见。">
+    <AdminPageGate label="内容生产" returnTo="/admin/content" description="管理稿件和自动研究，仅站长本人可见。">
       <ContentCenter />
     </AdminPageGate>
   )

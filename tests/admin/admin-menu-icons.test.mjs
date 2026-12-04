@@ -41,6 +41,6 @@ test('every admin menu icon key maps to a distinct Tabler component', () => {
 
 test('站点记忆 sits right after 站点架构', () => {
   const hrefs = entries.map((entry) => entry.href)
-  const architecture = hrefs.indexOf('/admin/cloudflare-personal-site-map')
-  assert.equal(hrefs[architecture + 1], '/admin/context-memory')
+  const architecture = hrefs.indexOf('/admin/books/architecture')
+  assert.equal(hrefs[architecture + 1], '/admin/books/memory')
 })

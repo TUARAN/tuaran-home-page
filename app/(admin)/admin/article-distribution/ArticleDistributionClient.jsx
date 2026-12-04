@@ -9,6 +9,7 @@ import { HARNESS_CHANGELOG } from '../../../../lib/distribution/harnessChangelog
 import { DISTRIBUTION_PLAYBOOKS, DISTRIBUTION_SHORT_AGENT_PLATFORM_IDS, DISTRIBUTION_SHORT_PLAYBOOKS } from '../../../../lib/distribution/playbooks'
 import { DISTRIBUTION_PLATFORMS, getDistributionPlatform } from '../../../../lib/distribution/platforms'
 import { shortPlatformRowLabel } from '../../../../lib/distribution/shortPlatformLabels'
+import { DISTRIBUTION_JOB_INVOKERS, invokedByLabel } from '../../../../lib/distribution/invokers'
 import { buildDistributionClaimPrompt } from '../../../../lib/distribution/taskPrompt'
 import { copyPlainText } from '../../../../lib/content/contentClipboard'
 import AdminButton from '../../components/ui/AdminButton'
@@ -49,7 +50,7 @@ const PAGE_TABS = Object.freeze([
 const PAGE_TAB_IDS = new Set(PAGE_TABS.map((item) => item.id))
 
 const CREATE_ERRORS = {
-  MIGRATION_REQUIRED: '任务表未建：请在 Cloudflare 执行迁移 0139 / 0141 / 0150。',
+  MIGRATION_REQUIRED: '任务表未建：请在 Cloudflare 执行迁移 0139 / 0141 / 0150 / 0151。',
   PLATFORMS_REQUIRED: '至少选一个平台。',
   MARKDOWN_TOO_LARGE: '正文超过 40 万字符，无法建任务。',
   BODY_TEXT_REQUIRED: '观点帖正文不能为空。',
@@ -214,6 +215,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   const [shortCatalogError, setShortCatalogError] = useState('')
   const [selectedShortId, setSelectedShortId] = useState('')
   const [appendSourceLink, setAppendSourceLink] = useState(true)
+  const [createInvokedBy, setCreateInvokedBy] = useState('owner_manual')
   const [message, setMessage] = useState({ tone: 'neutral', text: '选内容源和平台，建任务后把领取指令交给本机智能体。' })
   const [loading, setLoading] = useState(false)
   const [jobsVersion, setJobsVersion] = useState(0)
@@ -333,6 +335,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
       return {
         payload: {
           action: 'create',
+          invokedBy: createInvokedBy,
           contentShape: 'short',
           appendSourceLink,
           platformIds: selectedPlatforms,
@@ -345,7 +348,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     }
     const article = await readArticle(selectedItem)
     return {
-      payload: { action: 'create', contentKey: selectedItem.contentKey, platformIds: selectedPlatforms, ...article },
+      payload: { action: 'create', invokedBy: createInvokedBy, contentKey: selectedItem.contentKey, platformIds: selectedPlatforms, ...article },
       titleForPrompt: article.title,
       contentShape: 'article',
       sizeHint: `${article.markdown.length.toLocaleString('zh-CN')} 字符`,
@@ -633,6 +636,22 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
                   </button>
                 )
               })}
+            </div>
+            <div className="mt-4 space-y-3">
+              <label className="flex flex-wrap items-center gap-2 text-xs text-[#53554d] dark:text-gray-300">
+                <span className="shrink-0 font-medium">调用者</span>
+                <select
+                  aria-label="建任务调用者"
+                  value={createInvokedBy}
+                  onChange={(event) => setCreateInvokedBy(event.target.value)}
+                  className="h-9 min-w-[10rem] rounded-lg border border-[#d8dad0] bg-white px-2.5 text-sm dark:border-[#2d3744] dark:bg-[#10161f]"
+                >
+                  {DISTRIBUTION_JOB_INVOKERS.map((value) => (
+                    <option key={value} value={value}>{invokedByLabel(value)}</option>
+                  ))}
+                </select>
+                <span className="text-[#82847a] dark:text-gray-500">译文和分发助手建单请选「Grokbot 定时」。</span>
+              </label>
             </div>
             <div className="mt-4 flex flex-col gap-3 rounded-xl border border-[#e1e2d9] bg-[#fafbf6] p-4 dark:border-[#263142] dark:bg-[#0e141d] sm:flex-row sm:items-center sm:justify-between">
               <p aria-live="polite" className={`m-0 text-sm leading-6 ${messageClass}`}>{message.text}</p>

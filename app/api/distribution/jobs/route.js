@@ -11,7 +11,8 @@ export async function POST(req) {
   if (!auth.ok) return auth.response
   try {
     const createdBy = auth.user?.login || auth.user?.name || ''
-    const job = await createDistributionJob(getD1(), await req.json(), { createdBy })
+    const body = await req.json()
+    const job = await createDistributionJob(getD1(), body, { createdBy, invokedBy: body?.invokedBy })
     return Response.json(job, { status: 201, headers: NO_STORE })
   } catch (error) {
     return distributionJobErrorResponse(error, 'Create distribution job')

@@ -26,7 +26,7 @@ function BookCover({ book, index }) {
       ) : (
         <span className={styles.fallbackCover} aria-hidden="true">
           <Image src={TONE_COVER[tone] || LIBRARY_COLLECTION_COVER} alt="" fill sizes="(max-width: 640px) 40vw, (max-width: 1024px) 25vw, 190px" className={styles.collectionCoverImage} />
-          {tone ? null : <span className={styles.collectionBadge}>阿燃典藏</span>}
+          {tone ? null : <span className={styles.collectionBadge}>东尼典藏</span>}
           <span className={tone ? styles.coverSeries : styles.coverType}>{book.seriesLabel || (tone === 'yellow' ? '黄皮书' : tone === 'green' ? '绿皮书' : book.ownership === 'self' ? '原创作品' : '外部资源书')}</span>
           <span className={styles.coverTitle}>{book.title}</span>
           <span className={styles.coverRule} />
@@ -81,7 +81,7 @@ export default function BookShelf() {
         <div className={styles.introCopy}>
           <div className={styles.masthead}>
             <span className={styles.librarySeal}><LibraryMark size={25} stroke={1.5} aria-hidden="true" /></span>
-            <div><p className={styles.eyebrow}>阿燃典藏 <span aria-hidden="true">/</span> LIBRARY</p><h1>图书馆</h1></div>
+            <div><p className={styles.eyebrow}>东尼典藏 <span aria-hidden="true">/</span> LIBRARY</p><h1>图书馆</h1></div>
           </div>
           <p className={styles.description}>出版图书、电子小册与在线读本。按创作归属陈列，每本书都标明作者或来源。</p>
         </div>

@@ -8,7 +8,7 @@ const platformLabels = DISTRIBUTION_AGENT_PLATFORM_IDS.map((id) => distributionP
 export const ARAN_DISTRIBUTOR_SKILL = {
   id: '2aran-distributor',
   name: '2aran-distributor',
-  title: '阿燃分发 Skill',
+  title: '东尼分发 Skill',
   category: '创作与分发',
   status: '已上架',
   desc: '在本机用 ego lite 浏览器，把 2aran 公开文章或自备 Markdown 发到你的掘金、CSDN、X、小红书、知乎、头条等账号；Agent 按平台手册填表，你在浏览器里登录并点发布。',
@@ -34,7 +34,7 @@ export const ARAN_DISTRIBUTOR_SKILL = {
     packageLabel: '下载 SKILL.md',
     skillMd: `---
 name: 2aran-distributor
-description: 阿燃分发 Skill — ego lite 多平台发文。站内公开页或 ${platformLabels.join('、')} 等。
+description: 东尼分发 Skill — ego lite 多平台发文。站内公开页或 ${platformLabels.join('、')} 等。
 metadata:
   version: "${HARNESS_VERSION}"
 ---
@@ -43,7 +43,7 @@ metadata:
 
 完整规则与六份平台手册请使用上方「下载 SKILL.md」。安装后粘贴「自备账号」分发任务或站长「任务台」领取指令即可开工。`,
     openaiYaml: `interface:
-  display_name: "阿燃分发 Skill"
+  display_name: "东尼分发 Skill"
   short_description: "ego lite 多平台内容分发"
   default_prompt: "Use $2aran-distributor to publish using my guest distribution task and ego lite."`,
   },

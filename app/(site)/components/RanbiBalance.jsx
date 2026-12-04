@@ -55,7 +55,7 @@ export default function RanbiBalance({ className = '' }) {
         <Link
           href="/login"
           className="rounded-full border border-[#caa86a] bg-white/80 px-3 py-1 text-xs font-medium text-[#7a5b1e] no-underline hover:bg-white dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
-          title="注册 / 登录立得 100 燃币"
+          title="注册 / 登录可领 100 燃币；邮箱需先点确认邮件"
         >
           注册得 100
         </Link>

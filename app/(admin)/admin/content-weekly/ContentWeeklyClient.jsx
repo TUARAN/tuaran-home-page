@@ -20,8 +20,15 @@ import { AdminButton, AdminPage, EmptyState, Section } from '../../components/ui
 import { ActiveReadersList } from '../../components/ActiveReadersList'
 import { LoadingSpinner, Skeleton } from '../../../components/loading/LoadingPrimitives'
 import { parseContentWeeklyDays } from '../../../../lib/admin/contentWeeklyDays.mjs'
+import {
+  readerAccountSearchHref,
+  readerUnlockAdminHref,
+} from '../../../../lib/admin/readerAccountAdmin.mjs'
 import { ANALYTICS_METRIC_DEFINITIONS, VIBECAFE_ANALYTICS } from '../../../../lib/site/analyticsSources.mjs'
+import { normalizeReturnTo } from '../../../../lib/site/returnTo.js'
 import VibeCafeUvTest from './VibeCafeUvTest'
+
+const GUEST_USER_PREFIX = 'guest:'
 
 const PERIODS = [
   { days: 1, label: '今日' },
@@ -395,27 +402,149 @@ function CommentFollowUp({ comments, loading, deletingId, onDelete }) {
   ))}</ol>
 }
 
-function LikedContentList({ likes, loading }) {
+function likerAccountHref(item, returnTo) {
+  const rt = normalizeReturnTo(returnTo, '')
+  let accountUserId = String(item?.userId || '').trim()
+  if (!accountUserId && String(item?.voterKey || '').startsWith(`user:${GUEST_USER_PREFIX}`)) {
+    accountUserId = `guest:${String(item.voterKey).slice(`user:${GUEST_USER_PREFIX}`.length)}`
+  }
+  if (accountUserId.startsWith(GUEST_USER_PREFIX)) {
+    return readerUnlockAdminHref(accountUserId, rt)
+  }
+  if (accountUserId && !accountUserId.startsWith('visitor:')) {
+    return readerAccountSearchHref({ key: accountUserId, type: 'user' }, rt)
+  }
+  return null
+}
+
+function ArticleLikeRoster({ article, periodStart, periodEnd, returnTo, onClose }) {
+  const [status, setStatus] = useState('idle')
+  const [error, setError] = useState('')
+  const [payload, setPayload] = useState(null)
+
+  useEffect(() => {
+    if (!article?.key) return
+    let cancelled = false
+    const load = async () => {
+      setStatus('loading')
+      setError('')
+      try {
+        const params = new URLSearchParams({ articleKey: article.key, limit: '100' })
+        if (periodStart > 0) params.set('since', String(periodStart))
+        if (periodEnd > 0) params.set('until', String(periodEnd))
+        const res = await fetch(`/api/admin/article-likes?${params}`, { cache: 'no-store', credentials: 'same-origin' })
+        const json = await safeJson(res)
+        if (!res.ok) throw new Error(json?.detail || json?.error || `HTTP_${res.status}`)
+        if (!cancelled) {
+          setPayload(json)
+          setStatus('ok')
+        }
+      } catch (e) {
+        if (!cancelled) {
+          setError(e?.message || 'LOAD_FAILED')
+          setStatus('error')
+        }
+      }
+    }
+    load()
+    return () => { cancelled = true }
+  }, [article?.key, periodEnd, periodStart])
+
+  const items = payload?.items || []
+  const scoped = periodStart > 0
+
+  return (
+    <div className="mt-4 rounded-xl border border-[#dfe1d8] bg-[#faf9f5] p-4 dark:border-[#273240] dark:bg-[#0e141d]">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-emerald-700 dark:text-emerald-400">点赞名单</p>
+          <h3 className="mt-1 truncate text-sm font-semibold text-[#171611] dark:text-gray-100">{article.title || article.key}</h3>
+          <p className="mt-1 text-[11px] text-[#77786f] dark:text-gray-500">
+            {scoped ? '当前统计周期内、已排除站内互动机器人' : '全部读者点赞，已排除站内互动机器人'}
+            {status === 'ok' ? ` · 共 ${number(payload?.total || items.length)} 人` : ''}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {article.href ? (
+            <a href={article.href} target="_blank" rel="noreferrer" className="text-[11px] text-[#59736a] hover:underline dark:text-emerald-400">
+              打开内容
+            </a>
+          ) : null}
+          <button type="button" onClick={onClose} className="text-[11px] text-[#77786f] hover:text-[#171611] dark:text-gray-400 dark:hover:text-gray-100">
+            收起
+          </button>
+        </div>
+      </div>
+      {error ? <p className="mt-3 text-xs text-rose-600 dark:text-rose-400">{error}</p> : null}
+      {status === 'loading' ? <div className="mt-3"><LoadingRows /></div> : null}
+      {status === 'ok' && !items.length ? (
+        <p className="mt-3 text-xs text-[#77786f] dark:text-gray-500">这一周期内还没有可识别的读者点赞。</p>
+      ) : null}
+      {status === 'ok' && items.length ? (
+        <ol className="mt-3 divide-y divide-[#e8e8e1] dark:divide-[#25303e]">
+          {items.map((item) => {
+            const adminHref = likerAccountHref(item, returnTo)
+            return (
+              <li key={item.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-medium text-[#171611] dark:text-gray-100">{item.displayName || item.voterKey}</p>
+                  <p className="mt-0.5 font-mono text-[10px] text-[#aaa99f] dark:text-gray-600">
+                    {item.provider ? `${item.provider} · ` : ''}
+                    {item.voterKey}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <time className="text-[11px] text-[#9a9b92]" dateTime={item.createdAt ? new Date(item.createdAt).toISOString() : undefined}>
+                    {formatDateTime(item.createdAt)}
+                  </time>
+                  {adminHref ? (
+                    <Link href={adminHref} className="text-[11px] text-[#59736a] hover:underline dark:text-emerald-400">
+                      查身份
+                    </Link>
+                  ) : null}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      ) : null}
+    </div>
+  )
+}
+
+function LikedContentList({ likes, loading, selectedKey, onSelect }) {
   const rows = likes?.top || []
   if (loading) return <LoadingRows />
   if (!rows.length) return <EmptyState title="暂无获赞文章" description="当前周期产生点赞后，会在这里列出对应文章。" />
   return (
     <ol className="divide-y divide-[#ecece5] dark:divide-[#202a37]">
-      {rows.map((row) => (
-        <li key={row.key} className="flex items-center justify-between gap-4 py-2.5">
-          <div className="min-w-0">
-            {row.href ? (
-              <a href={row.href} target="_blank" rel="noreferrer" className="block truncate text-xs font-medium text-[#171611] hover:underline dark:text-gray-100">
-                {row.title}
-              </a>
-            ) : (
-              <p className="truncate text-xs font-medium text-[#171611] dark:text-gray-100">{row.title}</p>
-            )}
-            <p className="mt-0.5 truncate font-mono text-[10px] text-[#aaa99f] dark:text-gray-700">{row.key}</p>
-          </div>
-          <span className="shrink-0 text-xs font-semibold text-[#55574f] dark:text-gray-300">{number(row.total)} 赞</span>
-        </li>
-      ))}
+      {rows.map((row) => {
+        const active = selectedKey === row.key
+        return (
+          <li key={row.key} className="flex items-center justify-between gap-4 py-2.5">
+            <div className="min-w-0">
+              {row.href ? (
+                <a href={row.href} target="_blank" rel="noreferrer" className="block truncate text-xs font-medium text-[#171611] hover:underline dark:text-gray-100">
+                  {row.title}
+                </a>
+              ) : (
+                <p className="truncate text-xs font-medium text-[#171611] dark:text-gray-100">{row.title}</p>
+              )}
+              <p className="mt-0.5 truncate font-mono text-[10px] text-[#aaa99f] dark:text-gray-700">{row.key}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="text-xs font-semibold text-[#55574f] dark:text-gray-300">{number(row.total)} 赞</span>
+              <button
+                type="button"
+                onClick={() => onSelect?.(active ? null : row)}
+                className={`rounded-lg px-2 py-1 text-[11px] font-medium transition ${active ? 'bg-emerald-700 text-white' : 'border border-[#dfe1d8] text-[#59736a] hover:bg-white dark:border-[#273240] dark:text-emerald-400 dark:hover:bg-[#1b2531]'}`}
+              >
+                {active ? '已选' : '谁点的'}
+              </button>
+            </div>
+          </li>
+        )
+      })}
     </ol>
   )
 }
@@ -453,6 +582,7 @@ export default function ContentWeeklyClient({ initialDays = 7 } = {}) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [deletingCommentId, setDeletingCommentId] = useState(null)
+  const [selectedLikeArticle, setSelectedLikeArticle] = useState(null)
 
   const refresh = useCallback(async (nextDays = days) => {
     setLoading(true); setError('')
@@ -473,6 +603,10 @@ export default function ContentWeeklyClient({ initialDays = 7 } = {}) {
   }, [days])
 
   useEffect(() => { refresh(days) }, [days, refresh])
+
+  useEffect(() => {
+    setSelectedLikeArticle(null)
+  }, [days])
 
   const changePeriod = useCallback((nextDays) => {
     if (nextDays === days) return
@@ -499,6 +633,12 @@ export default function ContentWeeklyClient({ initialDays = 7 } = {}) {
   const todayAudience = useMemo(() => ({ breakdown: [], visitors: today.visitors || [] }), [today.visitors])
   const label = periodLabel(days)
   const cumulative = days === 'all'
+  const likeRosterReturnTo = useMemo(() => {
+    const q = searchParams?.toString()
+    return `${pathname || '/admin/content-weekly'}${q ? `?${q}` : ''}#engagement`
+  }, [pathname, searchParams])
+  const likePeriodStart = cumulative ? 0 : Number(data?.window?.periodStart) || 0
+  const likePeriodEnd = Number(data?.generatedAt) || 0
 
   return (
     <AdminPage
@@ -573,18 +713,35 @@ export default function ContentWeeklyClient({ initialDays = 7 } = {}) {
       </details>
       </> : null}
 
-      {view === 'engagement' ? <div className="grid gap-4 xl:grid-cols-2">
-        <Section title="互动与留存" description={`${label}点赞、评论与订阅沉淀，用于观察阅读后的进一步行动。`}>
-          <div className="grid grid-cols-3 gap-3"><div><p className="text-[10px] text-[#8f9187]">点赞</p><p className="mt-1 text-xl font-semibold">{loading ? '—' : number(data?.likes?.total)}</p>{cumulative ? <p className="mt-1 text-[10px] text-[#9a9b92]">历史累计</p> : <Delta value={(data?.likes?.total || 0) - (data?.likes?.previousTotal || 0)} />}</div><div><p className="text-[10px] text-[#8f9187]">评论</p><p className="mt-1 text-xl font-semibold">{loading ? '—' : number(data?.comments?.total?.period)}</p><p className="mt-1 text-[10px] text-[#9a9b92]">累计 {number(data?.comments?.total?.all)}</p></div><div><p className="text-[10px] text-[#8f9187]">有效订阅</p><p className="mt-1 text-xl font-semibold">{loading ? '—' : number(data?.newsletter?.active)}</p><p className="mt-1 text-[10px] text-[#9a9b92]">{cumulative ? `累计加入 ${number(data?.newsletter?.period)}` : `周期新增 +${number(data?.newsletter?.period)}`}</p></div></div>
-          <div className="mt-5 border-t border-[#e5e6de] pt-4 dark:border-[#25303e]">
-            <h3 className="mb-2 text-[10px] font-medium uppercase tracking-[0.13em] text-[#8f9187] dark:text-gray-600">{label}获赞文章</h3>
-            <LikedContentList likes={data?.likes} loading={loading} />
-          </div>
-        </Section>
-        <Section title="最新评论" description="保留内容运营所需的评论跟进入口。">
-          <CommentFollowUp comments={data?.comments} loading={loading} deletingId={deletingCommentId} onDelete={deleteComment} />
-        </Section>
-      </div> : null}
+      {view === 'engagement' ? <>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Section title="互动与留存" description={`${label}点赞、评论与订阅沉淀，用于观察阅读后的进一步行动。`}>
+            <div className="grid grid-cols-3 gap-3"><div><p className="text-[10px] text-[#8f9187]">点赞</p><p className="mt-1 text-xl font-semibold">{loading ? '—' : number(data?.likes?.total)}</p>{cumulative ? <p className="mt-1 text-[10px] text-[#9a9b92]">历史累计</p> : <Delta value={(data?.likes?.total || 0) - (data?.likes?.previousTotal || 0)} />}</div><div><p className="text-[10px] text-[#8f9187]">评论</p><p className="mt-1 text-xl font-semibold">{loading ? '—' : number(data?.comments?.total?.period)}</p><p className="mt-1 text-[10px] text-[#9a9b92]">累计 {number(data?.comments?.total?.all)}</p></div><div><p className="text-[10px] text-[#8f9187]">有效订阅</p><p className="mt-1 text-xl font-semibold">{loading ? '—' : number(data?.newsletter?.active)}</p><p className="mt-1 text-[10px] text-[#9a9b92]">{cumulative ? `累计加入 ${number(data?.newsletter?.period)}` : `周期新增 +${number(data?.newsletter?.period)}`}</p></div></div>
+            <div className="mt-5 border-t border-[#e5e6de] pt-4 dark:border-[#25303e]">
+              <h3 className="mb-2 text-[10px] font-medium uppercase tracking-[0.13em] text-[#8f9187] dark:text-gray-600">{label}获赞文章</h3>
+              <p className="mb-2 text-[11px] leading-5 text-[#77786f] dark:text-gray-500">点「谁点的」查看该文在本周期内的点赞读者；纯 localStorage 访客会显示稳定趣味昵称，游客 Cookie 与登录账号可跳到身份管理。</p>
+              <LikedContentList
+                likes={data?.likes}
+                loading={loading}
+                selectedKey={selectedLikeArticle?.key || ''}
+                onSelect={(row) => setSelectedLikeArticle(row ? { key: row.key, title: row.title, href: row.href } : null)}
+              />
+            </div>
+          </Section>
+          <Section title="最新评论" description="保留内容运营所需的评论跟进入口。">
+            <CommentFollowUp comments={data?.comments} loading={loading} deletingId={deletingCommentId} onDelete={deleteComment} />
+          </Section>
+        </div>
+        {selectedLikeArticle ? (
+          <ArticleLikeRoster
+            article={selectedLikeArticle}
+            periodStart={likePeriodStart}
+            periodEnd={likePeriodEnd}
+            returnTo={likeRosterReturnTo}
+            onClose={() => setSelectedLikeArticle(null)}
+          />
+        ) : null}
+      </> : null}
     </AdminPage>
   )
 }

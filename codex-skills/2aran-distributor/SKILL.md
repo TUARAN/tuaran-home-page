@@ -1,19 +1,19 @@
 ---
 name: 2aran-distributor
 description: >
-  阿燃分发 Skill（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
+  东尼分发 Skill（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
   Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/观点帖同步到自己的内容平台账号。
 metadata:
-  version: "1.12.0"
+  version: "1.14.0"
 ---
 
 # 2aran-distributor
 
-由 2aran.com 的 `lib/distribution/` 生成，不要直接修改本文件。公开下载见站内「阿燃分发 Skill」；站长在仓库运行 `npm run distributor:skill:install` 同步到本机。
+由 2aran.com 的 `lib/distribution/` 生成，不要直接修改本文件。公开下载见站内「东尼分发 Skill」；站长在仓库运行 `npm run distributor:skill:install` 同步到本机。
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.12.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（站长运行 `npm run distributor:skill:install`；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.14.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（站长运行 `npm run distributor:skill:install`；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
 - 站长通过 Grok Bot 调度分发时：任务在站长 Mac 上由已连接的本地 Cursor worker 执行，模型为 Composer 2.5 Fast，浏览器为 ego lite「Aran / Profile 1」（见「站长任务台 · 浏览器与账号」）。
 - 本 skill 当前优先服务上述路径；站长未另行要求复制前，不要拆成给其他智能体客户端或其他模型的并行手册。
 - Composer 2.5 Fast 是当前路径的既定执行模型，开工前不要建议换成非快速档或其它标准档模型。
@@ -47,11 +47,11 @@ metadata:
 ## 内容处理
 
 - 正文使用任务里的 Markdown 原文，保留图片、代码块、引用和标题层级；文首顺序为：单块三行作者 blockquote → 单独一行本篇首发短链（`https://2aran.com/s/…`）→ 正文（建任务已预处理）。不要把短链放在作者介绍前，也不要删掉短链。建任务时已将「适用范围」等边界说明引用挪到文末（紧贴「## 来源」之前）；转译稿分发时会去掉「某某在某日写了…」类开场。不要把三行作者介绍合并成普通段落或拆成多个引用块。
-- 文末「## 来源」仅保留一条外部原文出处（作者、原标题、原链、日期、刊物等）；不出现「原创」「转译原文」等标签，正文不出现「转译」二字，也不重复文首已写的首发短链 `https://2aran.com/s/…`。无外部出处时整节省略，不要用短链或「原创」占位。建任务已预处理。
+- 文末「## 来源」节标题已写明来源；节内不要再写「来源」二字，直接列作者、原标题、原链、日期、刊物等。仅保留一条外部原文出处；不出现「原创」「转译原文」等标签，正文不出现「转译」二字，不写「非站内原创」，也不重复文首已写的首发短链 `https://2aran.com/s/…`。无外部出处时整节省略，不要用短链或「原创」占位。建任务已预处理。
 - 平台编辑页有独立「标题」输入框时：标题只填该输入框，正文不得再保留与标题相同的首条 `#` 标题（建任务时已去掉；若仍出现，发布前先删掉）。
 - 正文里指代站点的「本站」改成「我的个人站」，其他内容不改写。
 - 掘金：站内图床（2aran.com）与预览「转存失败」/裂图必须走「下载 → 编辑器上传 → 替换 Markdown 链接」；含 `<figure>`/`<svg>` 的 HTML 需截图或导出 PNG 后上传替换，不能只粘贴原始 HTML。详见掘金手册「图床替换」。
-- 站内 TL;DR 旁的作者介绍不在 `article.prose-tuaran` 里。掘金/CSDN/51CTO 用任务 `markdown`（含文首作者 blockquote 与首发短链单行）；富文本平台（知乎、今日头条、微博头条）须先粘 `authorIntroHtml`，再粘领取 JSON 的 `richArticleBodyPaste.html`（已去掉文首作者 blockquote 与短链行），**勿**把整份 `markdown` 渲染进正文（会重复两遍作者介绍）。平台「简要介绍 / 导语 / 摘要」只填任务 `summary` 或 `richArticleBodyPaste.subtitle`（文章 TL;DR），**禁止**填 `authorIntroHtml` 纯文本或作者署名。**X 例外**：只粘一次领取 JSON 的 `xArticlePaste`（文首作者介绍 → 首发短链行 → 正文）；缩略简介 / 卡片摘要填 `xArticlePaste.cardSummary`（只取正文首段，不是短链也不是作者介绍）；若有 Subtitle 字段可填 `subtitle`（TL;DR）。banner 必填，用 `xArticlePaste.coverImageUrl`。**小红书长文例外**：禁止把 `authorIntroHtml` / 三行 blockquote 粘进 tiptap（一键排版后第 1 张图易空白）；标题只填长文标题框，tiptap 文首勿再粘同款标题。tiptap 只用 `xhsTiptapPaste` 或 `distributor-xhs-paste.mjs` 输出：`keyboard.paste` 后文首为摘要首句 + 正文。51CTO 优先整篇 Markdown，不行再走 HTML。
+- 站内 TL;DR 旁的作者介绍不在 `article.prose-tuaran` 里。掘金/CSDN/51CTO/思否 用任务 `markdown`（含文首作者 blockquote 与首发短链单行）；富文本平台（知乎、今日头条、微博头条、微信公众号）须先粘 `authorIntroHtml`，再粘领取 JSON 的 `richArticleBodyPaste.html`（已去掉文首作者 blockquote 与短链行），**勿**把整份 `markdown` 渲染进正文（会重复两遍作者介绍）。平台「简要介绍 / 导语 / 摘要」只填任务 `summary` 或 `richArticleBodyPaste.subtitle`（文章 TL;DR），**禁止**填 `authorIntroHtml` 纯文本或作者署名。**X 例外**：只粘一次领取 JSON 的 `xArticlePaste`（文首作者介绍 → 首发短链行 → 正文）；缩略简介 / 卡片摘要填 `xArticlePaste.cardSummary`（只取正文首段，不是短链也不是作者介绍）；若有 Subtitle 字段可填 `subtitle`（TL;DR）。banner 必填，用 `xArticlePaste.coverImageUrl`。**小红书长文例外**：禁止把 `authorIntroHtml` / 三行 blockquote 粘进 tiptap（一键排版后第 1 张图易空白）；标题只填长文标题框，tiptap 文首勿再粘同款标题。tiptap 只用 `xhsTiptapPaste` 或 `distributor-xhs-paste.mjs` 输出：`keyboard.paste` 后文首为摘要首句 + 正文。51CTO 与思否优先整篇 Markdown，不行再走 HTML。思否正文写入 `.sf-editor .CodeMirror`。公众号正文是另一个 `.ProseMirror`，作者栏最多 8 字，只填署名，不把三行作者介绍粘进作者栏。
 - 标题超过平台字数上限时，取原标题冒号前的部分；仍超出就从原标题里删减，不新编措辞，并记进回报。
 - 文章类型：正文开头注明转译或转载外部原文时，按「翻译」或「转载」发布并填写那个原文链接；否则选「原创」。**CSDN 例外（站长任务台）**：转译文章基本都经过二次创作，直接选「原创」发布，不选「翻译」、不填原文链接；站长已授权，这一项不用再问。
 - 摘要按平台字数限制从任务里的摘要压缩，不编造正文没有的信息。
@@ -73,6 +73,8 @@ metadata:
 - 头条：仅在 `profile_v4/graphic/articles`（或带「审核中」）出现才可记 reviewing/published；只在 `manage/draft` 则为 draft。
 - 小红书：须在笔记管理「已发布」或「审核中」看到标题匹配项；长文排版页停留不算成功。
 - 51CTO：须在创作中心文章管理出现该标题；勿把 `/blogger/draft/` 编辑链当已发布。
+- 思否：须离开 `/write` 并打开 `https://segmentfault.com/a/<id>` 核对标题；`/write` 与 `/howtowrite` 不是成稿。
+- 公众号：须在近期发表或发表记录看到该标题，读者链为 `https://mp.weixin.qq.com/s/…` 且不含 `tempkey`；草稿箱、`cgi-bin/appmsg` 编辑页和临时预览记草稿。
 - 微博：须有个人主页「文章」或已发布列表中的成稿链；`#/draft/` 仅为草稿。
 
 ## 平台手册
@@ -306,6 +308,57 @@ await page.keyboard.paste({ text: paste.text, html: paste.html });
 - 核对：发布成功会跳到 `https://blog.51cto.com/blogger/success/<id>`。再打开 https://blog.51cto.com/creative-center/manager 在「文章管理」按任务 title 匹配；或打开 `https://blog.51cto.com/blogger/draft/<did>` 仅当手册确认仍为草稿且列表无已发布项时用 `status: draft`。
 - 成功标志：文章管理列表出现该标题且状态为已发布/审核通过；`articleUrl` 填读者链 `https://blog.51cto.com/u_<uid>/<id>`（成功页或列表给出的博文链），勿只填 `blogger/publish` 或草稿 edit 链。
 
+### 思否（`segmentfault`，2026-12-03 实测）
+
+- 入口：https://segmentfault.com/write
+- 登录判断：发文页没有标题框 `#title`，或停在登录页，就是未登录。已登录时第一次可能停在 `https://segmentfault.com/howtowrite`，点「我已知晓，继续撰写」进入 `/write?freshman=1`，这不是未登录。
+- 步骤：
+  1. 打开 https://segmentfault.com/write。若页面是「如何写文章」，点「我已知晓，继续撰写」。
+  2. 标题填 `#title`（placeholder「请输入标题」）。正文不要再放与标题相同的首条 `#` 标题。
+  3. 正文是 `.sf-editor` 里的 CodeMirror，占位文案是「内容描述」，这就是正文，不是单独的摘要框。用 `CodeMirror.setValue` 写入任务 Markdown（含文首作者介绍与首发短链）。
+  4. 标签点「+ 添加标签」，从任务 tags 就近添加。
+  5. 文章类型默认「原创」（`#formHorizontalRadios1`）。只有文章本身是转载或翻译时才改选。定时发布 `#isTiming`、注明版权 `#license` 默认关闭，不要为了发出去打开。
+  6. 封面选填。需要封面时点「设置封面」，比例 21:9，用正文里的配图。
+  7. 点「提交」，不要点「舍弃草稿」。仍停在 `/write` 只能记草稿。
+- 写入思否正文：
+
+  ```js
+  document.querySelector('.sf-editor .CodeMirror').CodeMirror.setValue(markdown)
+  ```
+
+- 核对：提交后离开 `/write`，打开成稿页核对标题与首段。仍停在 `/write` 或 `/howtowrite` 记 `draft`，不能记 published。
+- 成功标志：读者链形如 `https://segmentfault.com/a/<id>`。勿把 `/write`、`/howtowrite` 或仍在编辑器里的地址当成已发布。
+
+### 公众号（`wechat`，2026-12-03 实测）
+
+- 入口：https://mp.weixin.qq.com/cgi-bin/appmsg?t=media/appmsg_edit_v2&action=edit&isNew=1&type=77
+- 登录判断：打开 https://mp.weixin.qq.com/ 后是扫码登录页，就是未登录。
+- 步骤：
+  1. 从公众号首页「新的创作 → 文章」进入编辑器。新手引导 `.education-dialog` 会叠多层，DOM 里第一条可能是隐藏的。只点宽高大于 200 的对话框里的「我知道了」，直到没有可见引导。
+  2. 标题是可见的 `.ProseMirror`（placeholder「请在这里输入标题」），上限 64。隐藏的 `textarea#title` 尺寸为 0，`page.fill` 会失败。滚进视口后点标题区，用 `keyboard.insertText`。粘贴正文会把标题滚出视口，填标题前先滚回来。
+  3. 作者栏 `input.js_author`（placeholder「请输入作者」）上限 8 字，是署名，不是三行作者介绍。任务默认留空。声明原创时对话框要求作者非空：填账号显示名，派发 `input` 事件后再点确定；只改 `.value` 校验仍会说作者为空。
+  4. 正文是另一个 `.ProseMirror`。先粘 `authorIntroHtml`，再粘 `richArticleBodyPaste.html`。聚焦后 `keyboard.paste({ text, html })`，`text` 给短纯文本，`html` 给全文。图片会转到 `mmbiz.qpic.cn`。
+  5. 摘要是 `textarea.js_desc`，选填，上限 120，填任务 summary。改值后派发 `input` 和 `change`。
+  6. 封面点 `.js_cover_btn_area`（「拖拽或选择封面」），从正文已插入的图片里选第一张，下一步，在「编辑封面」里确认。确认按钮可能在视口外，先 `scrollIntoView`。成功是 `.js_cover_preview_new` 出现 `mmbiz.qpic.cn` 背景图。正文工具栏「本地上传」不是封面入口。
+  7. 原创：设置行显示「未声明」时点开，选「文字原创」。快捷转载默认开启（所有账号均可转载），这是转载许可，关掉，文案变为「未开启，只有白名单账号才能转载」。勾选原创协议后确定，行内应显示「文字原创 · 作者: …」。
+  8. 首次发表可能弹出「创作来源」。文章不涉及时事、公共政策、社会事件，也未声明为 AI 生成时，点「无需声明并发表」。
+  9. 发表会进入群发通知，并消耗当日通知次数。若弹出「微信验证」管理员扫码，把任务空间交给站长，不要绕过。扫码完成前不得记 published。
+  10. 草稿列表能看到标题只说明已保存。带 `tempkey` 的预览写着「此为临时预览链接，将在短期内失效」，不是读者链。
+- 关掉可见的新手引导：
+
+  ```js
+  for (const dialog of document.querySelectorAll('.education-dialog')) { const box = dialog.getBoundingClientRect(); if (box.width < 200) continue; const button = [...dialog.querySelectorAll('button')].find((node) => node.innerText.trim() === '我知道了'); button?.click() }
+  ```
+
+- 原创作者栏触发校验：
+
+  ```js
+  const input = document.querySelector('input[placeholder="请输入作者"].js_author'); input.focus(); input.value = name; input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }))
+  ```
+
+- 核对：首页「近期发表」或发表记录出现该标题且为已发表。`articleUrl` 必须是 `https://mp.weixin.qq.com/s/…` 且不含 `tempkey`。草稿列表、`cgi-bin/appmsg` 编辑页、临时预览都记 `draft`。
+- 成功标志：读者链为 `https://mp.weixin.qq.com/s/<id>`，不含 `tempkey`，且不在 `cgi-bin/appmsg` 编辑页或公众号首页。
+
 ### 观点帖手册
 
 ### 掘金 · 观点帖（`juejin`，2026-11-29 实测）
@@ -391,7 +444,7 @@ if (el) {
 ## 任务台模式
 
 - 任务给出「任务地址」和「token」时用任务台模式；任务直接带 Markdown 原文时是离线任务，跳过本节，处理完在对话里回报。
-- 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。长文 JSON：title、url、summary、tags、platformIds、`contentShape: article`、markdown、`authorIntroHtml`、`richArticleBodyPaste`（含 X/知乎/头条/微博时）、`xArticlePaste`（含 twitter 时）、`xhsTiptapPaste`（含 xiaohongshu 时）、harnessVersion、results。观点帖 JSON：`contentShape: short`、body、variants、media、platformModes、appendSourceLink，无 markdown/authorIntroHtml。长文：Markdown 平台用 markdown；富文本先 authorIntroHtml 再 `richArticleBodyPaste.html`；X 只用 `xArticlePaste`；小红书长文只用 `xhsTiptapPaste`。观点帖：按各平台 short 手册用 `variants` 填对应产品编辑器（沸点/推文/想法等）。
+- 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。长文 JSON：title、url、summary、tags、platformIds、`contentShape: article`、markdown、`authorIntroHtml`、`richArticleBodyPaste`（含 X/知乎/头条/微博/公众号时）、`xArticlePaste`（含 twitter 时）、`xhsTiptapPaste`（含 xiaohongshu 时）、harnessVersion、results。观点帖 JSON：`contentShape: short`、body、variants、media、platformModes、appendSourceLink，无 markdown/authorIntroHtml。长文：Markdown 平台用 markdown；富文本先 authorIntroHtml 再 `richArticleBodyPaste.html`；X 只用 `xArticlePaste`；小红书长文只用 `xhsTiptapPaste`。观点帖：按各平台 short 手册用 `variants` 填对应产品编辑器（沸点/推文/想法等）。
 - 领取 JSON 的 harnessVersion 与本 skill 版本不一致时，先按 skill「开工前」主动更新 skill，确认已加载后再继续；无法自行更新时再停下说明。
 - 每条回报必填 `agent`（智能体客户端名，如 `Codex`、`Claude Code`、`Claude Desktop`、`Cursor`）和 `model`（当前会话实际使用的模型 ID，如 `gpt-5.5`、`claude-opus-5-5`；系统提示里写明的模型 ID 优先）。照实填写，无法确认时填 `unknown`，不得编造；同一任务中途换了模型，就按各平台实际执行时的模型填。缺这两个字段接口返回 400 `AGENT_REQUIRED` / `MODEL_REQUIRED`。
 - results 里已有 `published` / `reviewing` 的平台直接跳过，不重复发布、不改已公开页；只有 `draft` / `failed` 的平台从已有草稿接着发，发成后重新回报。任务里若已有大量草稿或失败记录，优先用已有草稿补完发布，对失败平台在本单内按手册重试，不要为此停下来问站长。

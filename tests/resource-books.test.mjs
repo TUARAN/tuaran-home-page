@@ -44,7 +44,7 @@ test('馆藏同时收录出版作品和在线书，封面路径可用', () => {
   assert.equal(all.length, new Set(all.map((book) => book.href)).size)
   assert.ok(PUBLISHED_WORKS.length > 0)
   assert.ok(RESOURCE_BOOKS.length > 0)
-  assert.ok(existsSync(join(process.cwd(), 'public', LIBRARY_COLLECTION_COVER.slice(1))), '阿燃典藏统一封面不存在')
+  assert.ok(existsSync(join(process.cwd(), 'public', LIBRARY_COLLECTION_COVER.slice(1))), '东尼典藏统一封面不存在')
   assert.ok(existsSync(join(process.cwd(), 'public', LIBRARY_YELLOW_COVER.slice(1))), '黄皮书封面不存在')
   assert.ok(existsSync(join(process.cwd(), 'public', LIBRARY_GREEN_COVER.slice(1))), '绿皮书封面不存在')
   const toneCover = { yellow: LIBRARY_YELLOW_COVER, green: LIBRARY_GREEN_COVER }
@@ -73,6 +73,6 @@ test('黄皮书和绿皮书正文页使用对应纸色', () => {
   assert.match(read('app/(site)/components/book-reader/manualPaper.module.css'), /--manual-cloth: #1e5c3a/)
   assert.match(read('app/(site)/resources/books/bookShelf.module.css'), /coverSeries/)
   const shelf = read('app/(site)/resources/books/BookShelf.jsx')
-  assert.match(shelf, /tone \? null : <span className=\{styles\.collectionBadge\}>阿燃典藏<\/span>/)
+  assert.match(shelf, /tone \? null : <span className=\{styles\.collectionBadge\}>东尼典藏<\/span>/)
   assert.match(shelf, /tone === 'yellow' \? '黄皮书' : tone === 'green' \? '绿皮书'/)
 })

@@ -195,7 +195,7 @@ test('全面拥抱 xAI：从多订阅到一个池 keeps the confirmed draft verb
   )
   assert.doesNotMatch(text, /^# 全面拥抱 xAI/)
   assert.doesNotMatch(text, /2026年11月19日/)
-  assert.equal(article.content[0].label, 'Opus 5.5 的信')
+  assert.equal(article.content[0].label, '写给博主联盟')
   assert.deepEqual(
     diaryContentFromMarkdown(legacyArticleToMarkdown({ content: [heading, ...blocks] })),
     [heading, ...blocks],
@@ -223,7 +223,7 @@ test('Token 不够用 keeps the reviewed oral draft verbatim', () => {
   assert.doesNotMatch(text, /^# Token 不够用/)
   assert.doesNotMatch(text, /2026年11月18日/)
   assert.doesNotMatch(text, /本文由站长口述/)
-  assert.equal(article.content[0].label, 'Opus 5.5 的信')
+  assert.equal(article.content[0].label, '写给博主联盟')
   assert.deepEqual(
     diaryContentFromMarkdown(legacyArticleToMarkdown({ content: [heading, ...blocks] })),
     [heading, ...blocks],
@@ -237,7 +237,7 @@ test('异世界的冲击 keeps the oral account and stays within the public draf
   assert.equal(heading.date, '2026-11-12')
   assert.equal(heading.sourceNote, DIARY_ORAL_SOURCE_NOTE)
   const marked = diaryArticle().content.filter((block) => block?.sourceNote)
-  assert.deepEqual(marked.map((block) => block.label), ['Opus 5.5 的信', 'Token 不够用', '避而不谈的问题', '每天接受检验', '下班的时候', '异世界的冲击'])
+  assert.deepEqual(marked.map((block) => block.label), ['内容平权的三层', 'Opus 5.5 的信', 'Token 不够用', '避而不谈的问题', '每天接受检验', '下班的时候', '异世界的冲击'])
   assert.match(text, /异世界的冲击/)
   assert.match(text, /这里的「异」是异同的异/)
   assert.match(text, /腿部手术已经住院/)
@@ -324,33 +324,33 @@ test('Opus 5.5 的信 keeps the letter verbatim with an explicit external source
   assert.doesNotMatch(text, /站长口述/)
   assert.doesNotMatch(text, /^# Opus 5\.5/)
   assert.match(text, /Opus 5\.5\n2026-11-21$/)
-  assert.equal(article.content[0].label, 'Opus 5.5 的信')
+  assert.equal(article.content[0].label, '写给博主联盟')
 })
 
 test('homepage preview uses the same series and leads with the latest record', () => {
   const preview = previewFromDiary(diaryArticle())
   assert.equal(preview.title, '浮生日记')
   assert.equal(preview.startedOn, '2026-01-05')
-  assert.equal(preview.entries[0].label, 'Opus 5.5 的信')
-  assert.equal(preview.entries[0].span, '2026-11-21')
-  assert.match(preview.entries[0].lead, /写于 2026-11-21。依据：本地仓库 tuaran-home-page/)
-  assert.ok(!preview.entries[0].lead.startsWith('>'))
-  assert.equal(preview.entries[0].sourceNote, 'Opus 5.5 写给站长的信，2026-11-21')
-  assert.equal(preview.entries[0].detail, '')
-  assert.equal(preview.entries[1].label, '全面拥抱 xAI：从多订阅到一个池')
-  assert.equal(preview.entries[1].span, '2026-11-19')
-  assert.match(preview.entries[1].lead, /今天正式从旧的 Cursor Pro\+ \+ X Premium 切到/)
+  assert.equal(preview.entries[0].label, '写给博主联盟')
+  assert.equal(preview.entries[0].span, '2026-12-03')
+  assert.equal(preview.entries[0].lead, '各位博主都是有创作精神的。')
+  assert.match(preview.entries[0].closing, /^长期来看，我们会把重心放在原创/)
+  assert.equal(preview.entries[0].sourceNote, '')
+  assert.equal(preview.entries[1].label, '内容平权的三层')
+  assert.equal(preview.entries[1].span, '2026-12-03')
+  assert.match(preview.entries[1].lead, /^有人说，我们通过博主联盟/)
   assert.equal(preview.entries[1].closing, '')
-  assert.match(preview.entries[0].closing, /Opus 5\.5 2026-11-21/)
-  assert.equal(preview.entries[1].sourceNote, '')
-  assert.equal(preview.entries[2].label, 'Token 不够用')
-  assert.equal(preview.entries[2].span, '2026-11-18')
-  assert.match(preview.entries[2].lead, /我越来越觉得/)
-  assert.equal(preview.entries[2].sourceNote, DIARY_ORAL_SOURCE_NOTE)
-  assert.equal(preview.entries[3].label, '避而不谈的问题')
-  assert.equal(preview.entries[3].span, '2026-11-18')
-  assert.match(preview.entries[3].lead, /有什么问题，是在我和你的对话当中/)
-  assert.equal(preview.entries[3].sourceNote, '我的问题 · 豆包的回答 · 原文照录')
+  assert.equal(preview.entries[1].sourceNote, '站长与朋友的讨论，Claude 整理')
+  assert.equal(preview.entries[2].label, 'Opus 5.5 的信')
+  assert.equal(preview.entries[2].span, '2026-11-21')
+  assert.match(preview.entries[2].lead, /写于 2026-11-21。依据：本地仓库 tuaran-home-page/)
+  assert.ok(!preview.entries[2].lead.startsWith('>'))
+  assert.equal(preview.entries[2].sourceNote, 'Opus 5.5 写给站长的信，2026-11-21')
+  assert.equal(preview.entries[2].detail, '')
+  assert.equal(preview.entries[3].label, '全面拥抱 xAI：从多订阅到一个池')
+  assert.equal(preview.entries[3].span, '2026-11-19')
+  assert.match(preview.entries[3].lead, /今天正式从旧的 Cursor Pro\+ \+ X Premium 切到/)
+  assert.equal(preview.entries[3].sourceNote, '')
   assert.equal(preview.entries.length, 4)
   assert.ok(preview.entries.slice(4).every((entry) => !entry.sourceNote))
   assert.equal(preview.entries[0].href, `/diary#${preview.entries[0].id}`)
@@ -360,7 +360,7 @@ test('homepage preview uses the same series and leads with the latest record', (
 
 test('an older published snapshot does not hide a later repository entry', () => {
   const archived = diaryArticle()
-  assert.equal(archived.content[0].label, 'Opus 5.5 的信')
+  assert.equal(archived.content[0].label, '写给博主联盟')
   assert.ok(archived.content.some((block) => block?.label === '避而不谈的问题'))
   const firstOldEntry = archived.content.findIndex((block) => block?.label === '异世界的冲击')
   assert.ok(firstOldEntry > 0)
@@ -374,7 +374,7 @@ test('an older published snapshot does not hide a later repository entry', () =>
   const newer = {
     title: '线上更新',
     summary: '线上',
-    content: [{ date: '2026-12-01', label: '之后的记录', category: '日记' }, '后写的一条'],
+    content: [{ date: '2026-12-31', label: '之后的记录', category: '日记' }, '后写的一条'],
   }
   assert.equal(selectDiarySeries(archived, newer), newer)
 })

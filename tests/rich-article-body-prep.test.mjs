@@ -9,7 +9,8 @@ import { AUTHOR_INTRO_MARKDOWN } from '../lib/site/authorIntroMarkdown.js'
 
 test('needsRichArticleBodyPaste 只对富文本长文平台', () => {
   assert.equal(needsRichArticleBodyPaste(['twitter', 'juejin']), true)
-  assert.equal(needsRichArticleBodyPaste(['juejin', 'csdn']), false)
+  assert.equal(needsRichArticleBodyPaste(['juejin', 'csdn', 'segmentfault']), false)
+  assert.equal(needsRichArticleBodyPaste(['wechat']), true)
 })
 
 test('buildRichArticleBodyPasteFromMarkdown 不含文首作者 blockquote', () => {

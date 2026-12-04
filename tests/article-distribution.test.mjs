@@ -8,8 +8,8 @@ import { DISTRIBUTION_PLATFORMS } from '../lib/distribution/platforms.js'
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
 
-test('分发任务台入口在 内容 → 分发与触达，页面不再依赖浏览器插件', async () => {
-  assert.deepEqual(resolveAdminTrail('/admin/article-distribution').map((item) => item.label), ['内容', '分发任务台'])
+test('分发任务台入口在 内容分发，页面不再依赖浏览器插件', async () => {
+  assert.deepEqual(resolveAdminTrail('/admin/article-distribution').map((item) => item.label), ['内容分发', '分发任务台'])
   const [page, routes] = await Promise.all([
     read('../app/(admin)/admin/article-distribution/ArticleDistributionClient.jsx'),
     read('../lib/admin/adminRoutes.js'),
@@ -41,6 +41,9 @@ test('分发任务台入口在 内容 → 分发与触达，页面不再依赖�
   assert.match(panel, /批量删除/)
   assert.match(panel, /站长备注/)
   assert.match(panel, /set_admin_note/)
+  assert.match(panel, /set_invoked_by/)
+  assert.match(page, /建任务调用者/)
+  assert.match(page, /createInvokedBy/)
   assert.match(page, /min-w-0 max-w-full/)
   assert.match(page, /pageTab === 'jobs'/)
 })
@@ -79,6 +82,7 @@ test('后台任务台接口支持站长建任务，读取文章页接口只接�
   assert.match(jobsRoute, /cancel_batch/)
   assert.match(jobsRoute, /delete_batch/)
   assert.match(jobsRoute, /set_admin_note/)
+  assert.match(jobsRoute, /set_invoked_by/)
   assert.match(jobsRoute, /createDistributionJob\(db, body/)
   assert.match(jobsRoute, /status: 201/)
   assert.match(articleRoute, /getOwnerOrReject/)

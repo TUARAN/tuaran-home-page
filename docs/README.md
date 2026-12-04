@@ -4,7 +4,7 @@
 
 | 目录                                                    | 放什么              | 谁读取                                                  |
 | ----------------------------------------------------- | ---------------- | ---------------------------------------------------- |
-| [specs/](specs/site-design-language.md)               | 现行规范             | 后台 `/admin/design` 直接读取。和组件、令牌冲突时，以代码为准，并在同一次修改里更新文档 |
+| [specs/](specs/site-design-language.md)               | 现行规范             | 后台 `/admin/books/design` 直接读取。和组件、令牌冲突时，以代码为准，并在同一次修改里更新文档 |
 | [context/](context/README.md)                         | 带日期的架构、审查、交接和路线图 | 按需引用。顶层 Markdown 会加密进记忆库；时效以各文档落款为准，和代码冲突时以代码为准      |
 | [runbooks/](runbooks/site-autopilot.md)               | 仍在用的操作说明         | 脚本注释和站长查阅                                            |
 | [plans/](plans/2026-09-10-content-storage.md)         | 一次性实施计划          | 对照当时的任务范围，不作为现行规范                                    |
@@ -20,7 +20,8 @@
 | [site-design-language.md](specs/site-design-language.md)   | 颜色、排版、状态和交互的总纲 |
 | [loading-motion-system.md](specs/loading-motion-system.md) | 加载、等待和减少动态     |
 | [resource-book-reader.md](specs/resource-book-reader.md) | 资源书籍阅读结构、目录与组件 |
-| [branch-management.md](specs/branch-management.md) | 分支命名、生命周期、数量上限、合并后清理与归档（后台 `/admin/branch-rules`） |
+| [branch-management.md](specs/branch-management.md) | 分支命名、生命周期、数量上限、合并后清理与归档（后台 `/admin/books/branch-rules`） |
+| [admin-books.md](specs/admin-books.md) | 后台书籍式手册目录、正本与阅读入口（后台 `/admin/books`） |
 
 ## runbooks
 

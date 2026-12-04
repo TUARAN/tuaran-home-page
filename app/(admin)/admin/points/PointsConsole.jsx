@@ -65,7 +65,7 @@ const RULE_FIELDS = [
   ['guestSeed', '游客试用额度', '首次匿名访问一次性发放'],
   ['register', '注册 / 绑定奖励', '正式账号首次登录一次性发放'],
   ['checkin', '每日签到奖励', '每个自然日一次'],
-  ['pendingCheckinLimit', '待激活签到次数', '邮箱激活前的总次数上限'],
+  ['pendingCheckinLimit', '待激活签到次数（已停用）', '未确认邮箱不可签到，此项不再生效'],
   ['comment', '有效评论奖励', '每条成功评论'],
   ['commentDailyCap', '评论每日上限', '单日最多获得的评论燃币'],
   ['researchDefaultCost', '调研内容默认价', '未单独配置 research:*'],

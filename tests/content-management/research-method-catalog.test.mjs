@@ -49,15 +49,15 @@ test('research methods stay in the admin catalog and out of public article direc
   await assert.rejects(readFile(new URL('research/people/2026-11-03-person-research-method.md', root), 'utf8'))
 })
 
-test('research methods page embeds writing rules and styles behind the content nav entry', async () => {
-  const page = await readFile(new URL('app/(admin)/admin/research-methods/page.jsx', root), 'utf8')
-  const consoleSource = await readFile(new URL('app/(admin)/admin/research-methods/ResearchMethodsConsole.jsx', root), 'utf8')
+test('research methods page embeds writing rules and styles in the books workspace', async () => {
+  const page = await readFile(new URL('app/(admin)/admin/books/research-methods/page.jsx', root), 'utf8')
+  const consoleSource = await readFile(new URL('app/(admin)/admin/books/research-methods/ResearchMethodsConsole.jsx', root), 'utf8')
   const routes = await readFile(new URL('lib/admin/adminRoutes.js', root), 'utf8')
 
   assert.match(page, /AdminPageGate/)
   assert.match(consoleSource, /ResearchStyleClient embedded view=\{selected\.view\}/)
-  assert.match(routes, /label: '审批调研'[\s\S]*label: '写作方法论'/)
-  assert.match(routes, /href: '\/admin\/research-methods'/)
+  assert.match(routes, /href: '\/admin\/books\/research-methods'/)
+  assert.match(routes, /label: '写作方法论'/)
 })
 
 test('writing methodology toc lists chapter sections including each style', () => {

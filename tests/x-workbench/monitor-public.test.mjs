@@ -115,7 +115,9 @@ test('X 监控与排班在 X 站后台，主站不再保留插件监控页', asy
     source('app/(x)/x-workbench/ops/PluginConsole.jsx'),
     source('app/(admin)/admin/community-actions/CommunityActionsClient.jsx'),
   ])
-  assert.match(ops, /<PluginConsole \/>/)
+  assert.match(ops, /<PluginConsole view="devices" \/>/)
+  assert.match(ops, /<PluginConsole view="schedule" \/>/)
+  assert.match(ops, /<PluginConsole view="events" \/>/)
   assert.match(consoleSrc, /schedule-set/)
   assert.match(consoleSrc, /task-start/)
   assert.match(consoleSrc, /动作明细/)

@@ -9,18 +9,8 @@ const kolRoster = globalThis.XrcKolRoster || (typeof require === "function" ? re
 const replyHistory = globalThis.XrcReplyHistory?.createReplyHistory(globalThis.chrome?.storage?.local, globalThis.indexedDB);
 
 const AI_SETTINGS_KEY = "xrcAiSettings";
-const DEEPSEEK_ENDPOINT = "https://api.deepseek.com/chat/completions";
-const DEEPSEEK_MODEL = "deepseek-flash";
-const NAS_FALLBACK_ENDPOINT = "https://2aran.com/api/community-actions/model-fallback";
-const BAI_ENDPOINT = "https://api.b.ai/v1/responses";
-const BAI_MODEL = "gpt-6-luna";
-const BAI_COOLDOWN_KEY = "xrcBaiAccessCooldown";
-// 写作与规划共用的回退顺序：DeepSeek → B.AI → NAS → 本地桥接（MobileOffice）。
-const REPLY_PROVIDER_ORDER = ["deepseek", "bai", "nas", "mobileoffice"];
-const DEFAULT_REPLY_PROVIDERS = [];
-const REPLY_PROVIDERS_DEFAULT_VERSION = 3;
-const MOBILEOFFICE_ENDPOINT = "http://127.0.0.1:8765/chat";
-const REQUEST_TIMEOUT_MS = 10000;
+const DEFAULT_MODEL_ENDPOINT = "https://2aran.com/api/community-actions/model-chat";
+const REQUEST_TIMEOUT_MS = 20000;
 const OFFSCREEN_DOCUMENT_PATH = "offscreen.html";
 const TASK_TABS_KEY = "xrcTaskTabs";
 const PLUGIN_RUNTIME_KEY = "xrcPluginRuntime";
@@ -322,23 +312,22 @@ function resolvePromptBundle(settings = {}, market = "zh") {
   };
 }
 
-// 保存即启用：密钥可用就算启用，不需要另外勾选；「停用」把该来源写进 replyProvidersDisabled。
-// NAS 与社区回执共用一条密钥，仍要显式保存过一次才参与回退，避免只配了回执就把生成请求发去自家服务。
-function resolveReplyProviders(settings) {
-  const saved = Array.isArray(settings?.replyProviders) ? settings.replyProviders : null;
-  const disabled = Array.isArray(settings?.replyProvidersDisabled) ? settings.replyProvidersDisabled : [];
-  const configured = REPLY_PROVIDER_ORDER.filter((provider) => provider === "deepseek"
-    ? /^sk-\S{8,}$/u.test(String(settings?.apiKey || "").trim())
-    : provider === "bai"
-      ? /^sk-\S{8,}$/u.test(String(settings?.baiApiKey || "").trim())
-      : provider === "nas"
-        ? settings?.nasSecretAvailable === true
-        : provider === "mobileoffice" && Boolean(String(settings?.mobileOfficeToken || "").trim()));
-  const providers = REPLY_PROVIDER_ORDER.filter((provider) => configured.includes(provider)
-    && !disabled.includes(provider)
-    && (provider !== "nas" || (saved || []).includes("nas")));
-  const persist = Boolean(providers.length) && !Array.isArray(settings?.replyProviders);
-  return { providers, persist };
+// 模型只有两种：默认模型走 2aran 代理（密钥在站点服务端，插件包里没有）；
+// 自定义模型是任意 OpenAI 兼容接口（接口地址 + 可选密钥 + 模型名）。
+function normalizeModelBaseUrl(value) {
+  const raw = String(value || "").trim().replace(/\/+$/u, "").replace(/\/chat\/completions$/u, "");
+  if (!/^https?:\/\/[^\s/]+/iu.test(raw)) return "";
+  return raw;
+}
+
+function resolveModelConfig(settings = {}) {
+  if (settings?.modelMode === "custom") {
+    const baseUrl = normalizeModelBaseUrl(settings.customBaseUrl);
+    const model = String(settings.customModel || "").trim().slice(0, 120);
+    const apiKey = String(settings.customApiKey || "").trim();
+    return { mode: "custom", ready: Boolean(baseUrl && model), baseUrl, model, apiKey, label: model || "自定义模型" };
+  }
+  return { mode: "default", ready: true, baseUrl: "", model: "", apiKey: "", label: "默认模型" };
 }
 
 async function readStoredAiSettings() {
@@ -353,123 +342,56 @@ async function readStoredAiSettings() {
   }
 }
 
-function aiSettingsStamp(value = {}) {
-  return JSON.stringify({
-    apiKey: value.apiKey || "",
-    baiApiKey: value.baiApiKey || "",
-    mobileOfficeToken: value.mobileOfficeToken || "",
-    mobileOfficeVerified: value.mobileOfficeVerified === true,
-    replyProviders: value.replyProviders || null,
-    replyProvidersDisabled: value.replyProvidersDisabled || null
-  });
+// 账号人格（智能体对话里「账号人格与记忆」的定位和说话方式）同时作用于评论和发帖，
+// 不再单独维护多份写作提示词框。
+const AGENT_PROFILE_KEY = "xrcAgentProfilesV1";
+const WRITING_PROMPT_FIELDS = ["replyTimelinePrompt", "replyCommentPrompt", "postNormalPrompt", "postPremiumPrompt", "postXPrompt", "postMutualPrompt", "postEnPrompt"];
+
+function personaWritingLine(persona = {}, english = false) {
+  const clean = (value, limit) => String(value || "").replace(/\s+/gu, " ").trim().slice(0, limit);
+  const role = clean(persona?.role, 120);
+  const tone = clean(persona?.tone, 80);
+  if (!role && !tone) return "";
+  if (english) {
+    return ["Account persona set by the owner (follow it; safety and platform rules still come first):", role && `Positioning: ${role}`, tone && `Voice: ${tone}`].filter(Boolean).join("\n");
+  }
+  return ["账号人格（站长为当前账号设定，写作时照此执行；与安全和平台规则冲突时以规则为准）：", role && `定位：${role}`, tone && `说话方式：${tone}`].filter(Boolean).join("\n");
+}
+
+async function readWritingPersona(english = false) {
+  try {
+    if (!chrome.storage?.local) return "";
+    const [stored, handle] = await Promise.all([chrome.storage.local.get(AGENT_PROFILE_KEY), savedAccountHandle()]);
+    const key = String(handle || "").replace(/^@/u, "").toLowerCase();
+    if (!key) return "";
+    return personaWritingLine(stored?.[AGENT_PROFILE_KEY]?.accounts?.[key]?.persona, english);
+  } catch (error) {
+    return "";
+  }
+}
+
+function withPersona(prompts, line) {
+  if (!line) return prompts;
+  const next = { ...prompts };
+  for (const field of WRITING_PROMPT_FIELDS) if (next[field]) next[field] = `${next[field]}\n\n${line}`;
+  return next;
 }
 
 async function readAiSettings(market = "zh") {
-  let settings = await readStoredAiSettings();
-  const nasSecretAvailable = Boolean(await globalThis.XrcCommunityReceipt?.readSecret?.().catch(() => ""));
-  if (nasSecretAvailable) settings = { ...settings, nasSecretAvailable: true };
-  const seen = settings;
-  const resolved = resolveReplyProviders(settings);
-  if (resolved.persist && typeof chrome.storage?.local?.set === "function") {
-    const latest = await readStoredAiSettings();
-    if (aiSettingsStamp(latest) === aiSettingsStamp(seen)) {
-      settings = {
-        ...latest,
-        ...(nasSecretAvailable ? { nasSecretAvailable: true } : {}),
-        replyProviders: resolved.providers,
-        replyProvidersDefaultVersion: REPLY_PROVIDERS_DEFAULT_VERSION
-      };
-      const storedSettings = { ...settings };
-      delete storedSettings.nasSecretAvailable;
-      await chrome.storage.local.set({ [AI_SETTINGS_KEY]: storedSettings });
-    } else {
-      settings = latest;
-    }
-  }
-  const providers = resolveReplyProviders(settings).providers;
-  const apiKey = String(settings.apiKey || "").trim();
-  const prompts = resolvePromptBundle(settings, market);
+  const settings = await readStoredAiSettings();
+  const english = String(market || "").toLowerCase() === "en";
+  const prompts = withPersona(resolvePromptBundle(settings, market), await readWritingPersona(english));
   return {
-    apiKey: /^sk-\S{8,}$/u.test(apiKey) ? apiKey : "",
-    baiApiKey: /^sk-\S{8,}$/u.test(String(settings.baiApiKey || "").trim()) ? String(settings.baiApiKey).trim() : "",
-    mobileOfficeToken: String(settings.mobileOfficeToken || "").trim(),
-    mobileOfficeVerified: settings.mobileOfficeVerified === true,
-    replyProviders: providers,
+    model: resolveModelConfig(settings),
+    plannerSystemPrompt: settings.plannerSystemPrompt || "",
     ...prompts,
     replyPrompt: prompts.replyTimelinePrompt,
     postPrompt: prompts.postNormalPrompt
   };
 }
 
-async function callMobileOffice(prompt, token, signal) {
-  if (!token) throw new Error("请先填写 MobileOffice 连接码并测试");
-  const request = timedRequestController(125000, signal);
-  try {
-    const response = await fetch(MOBILEOFFICE_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Bridge-Token": token },
-      body: JSON.stringify({ prompt }),
-      signal: request.signal
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || `MobileOffice 请求失败（${response.status}）`);
-    const reply = String(data.reply || "").trim();
-    if (!reply) throw new Error("MobileOffice 没有返回内容");
-    return reply;
-  } catch (error) {
-    if (error?.name === "AbortError") throw new Error("MobileOffice 等待回复超时");
-    throw error;
-  } finally {
-    request.dispose();
-  }
-}
-
-function usesMobileOffice(settings) {
-  return settings.replyProviders.includes("mobileoffice");
-}
-
-async function fetchConfiguredModel(url, options) {
-  const settings = await readAiSettings();
-  if (!settings.replyProviders.length) throw new Error("请至少启用一个模型");
-  const messages = JSON.parse(options.body).messages || [];
-  const failures = [];
-  for (const provider of settings.replyProviders) {
-    if (options.signal?.aborted) throw new Error("生成任务已取消");
-    try {
-      let reply;
-      if (provider === "mobileoffice") {
-        if (!settings.mobileOfficeVerified) throw new Error("请先在模型设置中测试 MobileOffice 连接");
-        const prompt = messages.map((item) => `${item.role === "system" ? "规则" : "内容"}：\n${item.content}`).join("\n\n");
-        reply = await callMobileOffice(prompt, settings.mobileOfficeToken, options.signal);
-      } else if (provider === "deepseek") {
-        if (!settings.apiKey) throw new Error("未配置 API Key");
-        const response = await fetch(url, options);
-        if (!response.ok) {
-          const data = await response.json().catch(() => ({}));
-          throw new Error(data?.error?.message || `请求失败（${response.status}）`);
-        }
-        reply = (await response.json())?.choices?.[0]?.message?.content;
-      } else if (provider === "nas") {
-        reply = await callNasReplyFallback(messages, options.signal, 12000);
-      } else if (provider === "bai") {
-        reply = await callBaiReplyFallback(messages, options.signal, 12000);
-      }
-      if (!String(reply || "").trim()) throw new Error("没有返回内容");
-      return { ok: true, async json() { return { choices: [{ message: { content: reply } }] }; } };
-    } catch (error) {
-      if (options.signal?.aborted) throw error;
-      failures.push(`${provider}: ${error?.message || error}`);
-    }
-  }
-  throw new Error(failures.join("；"));
-}
-
-function isTransientDeepSeekFailure(error) {
-  const status = Number(error?.status) || 0;
-  return [429, 500, 502, 503, 504, 524].includes(status)
-    || error?.name === "AbortError"
-    || error?.name === "TypeError"
-    || /service is too busy|temporarily switch|overloaded|请求超时|请求超过/u.test(String(error?.message || "").toLowerCase());
+function modelNotReadyError() {
+  return new Error("自定义模型缺少接口地址或模型名，请到模型设置补全，或切回默认模型");
 }
 
 function timedRequestController(timeoutMs, parentSignal) {
@@ -487,124 +409,83 @@ function timedRequestController(timeoutMs, parentSignal) {
   };
 }
 
-async function callNasReplyFallback(messages, signal, maxLength = 100) {
-  const secret = await globalThis.XrcCommunityReceipt?.readSecret?.();
-  if (!secret) throw new Error("NAS 回退未配置扩展上报密钥");
-  const account = await chrome.storage.local.get(ACCOUNT_HANDLE_KEY);
-  const request = timedRequestController(95000, signal);
+function modelErrorText(config, status, data) {
+  const code = String(data?.error?.code || "");
+  const message = String(data?.error?.message || data?.error || "").slice(0, 160);
+  if (config.mode === "default") {
+    if (status === 401) return "默认模型拒绝了社区邀请码：请向站长确认邀请码是否有效，或改用自定义模型";
+    if (status === 429) return "默认模型本小时额度已用完，稍后再试，或改用自定义模型";
+    if (code === "MISSING_DEEPSEEK_API_KEY") return "默认模型暂未开通，请联系站长，或改用自定义模型";
+    if (status === 404) return "默认模型接口还没上线（404）";
+    return `默认模型请求失败（${status}）${message ? `：${message}` : ""}`;
+  }
+  if (status === 401 || status === 403) return `自定义模型拒绝了密钥（${status}）`;
+  if (status === 404) return "自定义模型接口地址或模型名不对（404）";
+  return `自定义模型请求失败（${status}）${message ? `：${message}` : ""}`;
+}
+
+// 唯一的模型调用口。body 用标准 OpenAI chat 格式；返回 { content, finishReason, model, label }。
+async function chatCompletion(body = {}, { signal, timeoutMs = 30000, settings } = {}) {
+  const config = settings?.model || resolveModelConfig(settings || await readStoredAiSettings());
+  if (!config.ready) throw modelNotReadyError();
+  const payload = { ...body, stream: false };
+  delete payload.thinking;
+  let url;
+  const headers = { "content-type": "application/json" };
+  if (config.mode === "custom") {
+    url = `${config.baseUrl}/chat/completions`;
+    payload.model = config.model;
+    if (config.apiKey) headers.authorization = `Bearer ${config.apiKey}`;
+  } else {
+    const secret = String(await globalThis.XrcCommunityReceipt?.readSecret?.().catch(() => "") || "").trim();
+    if (!secret) throw new Error("默认模型需要社区邀请码：请用站长发的插件包，或在模型设置里改用自定义模型");
+    url = DEFAULT_MODEL_ENDPOINT;
+    delete payload.model;
+    headers["x-community-action-secret"] = secret;
+  }
+  const request = timedRequestController(timeoutMs, signal);
   try {
-    const response = await fetch(NAS_FALLBACK_ENDPOINT, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-community-action-secret": secret },
-      body: JSON.stringify({ kind: "reply", messages, accountHandle: account?.[ACCOUNT_HANDLE_KEY] || "" }),
-      signal: request.signal
-    });
+    const response = await fetch(url, { method: "POST", headers, body: JSON.stringify(payload), signal: request.signal });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      if (response.status === 404) throw new Error("2aran 模型回退接口未上线（404）");
-      throw new Error(data?.detail || data?.error || `NAS 回退请求失败（${response.status}）`);
-    }
-    const reply = maxLength > 1000 ? String(data?.content || "").trim() : cleanReply(data?.content, maxLength);
-    if (!reply) throw new Error("NAS 没有返回可用回复");
-    return reply;
+    if (!response.ok) throw Object.assign(new Error(modelErrorText(config, response.status, data)), { status: response.status });
+    const choice = data?.choices?.[0];
+    const content = String(choice?.message?.content || "").trim();
+    if (!content) throw new Error(`${config.label}没有返回内容`);
+    return { content, finishReason: String(choice?.finish_reason || ""), model: String(data?.model || config.model || ""), label: config.label };
   } catch (error) {
-    if (signal?.aborted) throw new Error("回复任务已取消");
-    if (error?.name === "AbortError") throw new Error("NAS 回复超过 95 秒");
+    if (signal?.aborted) throw new Error("生成任务已取消");
+    if (error?.name === "AbortError") throw new Error(`${config.label}请求超过 ${Math.round(timeoutMs / 1000)} 秒`);
+    if (error?.name === "TypeError" && config.mode === "custom") {
+      throw new Error("自定义模型连不上：检查接口地址，或该服务不允许浏览器扩展跨域访问");
+    }
     throw error;
   } finally {
     request.dispose();
   }
 }
 
-async function callBaiReplyFallback(messages, signal, maxLength = 100) {
-  const { baiApiKey } = await readAiSettings();
-  if (!baiApiKey) throw new Error("请在设置中填写 B.AI API Key");
-  const cooldown = (await chrome.storage.local.get(BAI_COOLDOWN_KEY))?.[BAI_COOLDOWN_KEY];
-  if (cooldown?.keyTail === baiApiKey.slice(-8) && Number(cooldown.until) > Date.now()) {
-    throw new Error("B.AI 余额或模型权限不足，暂缓重复请求；充值或换 Key 后可重试");
-  }
-  const request = timedRequestController(30000, signal);
-  try {
-    const response = await fetch(BAI_ENDPOINT, {
-      method: "POST",
-      headers: { "authorization": `Bearer ${baiApiKey}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        model: BAI_MODEL,
-        instructions: messages[0].content,
-        input: [{ role: "user", content: messages[1].content }],
-        reasoning: { effort: "none" },
-        max_output_tokens: maxLength > 1000 ? 4000 : 160,
-        stream: false
-      }),
-      signal: request.signal
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      if ([402, 403].includes(response.status)) {
-        await chrome.storage.local.set({ [BAI_COOLDOWN_KEY]: { keyTail: baiApiKey.slice(-8), until: Date.now() + 15 * 60 * 1000 } });
-        throw new Error(`B.AI 余额或模型权限不足（${response.status}），15 分钟内不重复请求`);
-      }
-      throw new Error(`B.AI 请求失败（${response.status}）：${String(data?.error?.message || "请检查密钥与模型权限").slice(0, 160)}`);
-    }
-    const output = Array.isArray(data?.output) ? data.output : [];
-    const raw = output.flatMap((item) => item?.type === "message" && Array.isArray(item.content)
-      ? item.content.filter((part) => part?.type === "output_text").map((part) => part.text || "") : []).join(maxLength > 1000 ? "\n" : " ");
-    const reply = maxLength > 1000 ? raw.trim() : cleanReply(raw, maxLength);
-    if (!reply) throw new Error("B.AI 没有返回可用回复");
-    return reply;
-  } catch (error) {
-    if (signal?.aborted) throw new Error("回复任务已取消");
-    if (error?.name === "AbortError") throw new Error("B.AI 回复超过 30 秒");
-    throw error;
-  } finally {
-    request.dispose();
-  }
+// 旧调用口保留形状：按 body 调 chatCompletion，返回带 json() 的结果。
+async function fetchConfiguredModel(_url, options = {}) {
+  const body = JSON.parse(options.body || "{}");
+  const result = await chatCompletion(body, { signal: options.signal, timeoutMs: options.timeoutMs || 45000 });
+  return { ok: true, async json() { return { choices: [{ message: { content: result.content }, finish_reason: result.finishReason }] }; } };
 }
 
-async function callPlannerProvider(provider, system, user) {
-  const settings = await readAiSettings();
+async function callPlannerProvider(_provider, system, user) {
   const messages = [
     { role: "system", content: String(system || "") },
     // The planner already fits the message to CONTEXT_BUDGET.message; this is only a guard.
     { role: "user", content: String(user || "").slice(0, Number(globalThis.XrcAgentPlanner?.CONTEXT_BUDGET?.message) || 7000) }
   ];
-  if (provider === "deepseek") {
-    if (!settings.apiKey) throw new Error("未配置 API Key");
-    const request = timedRequestController(20000);
-    try {
-      const response = await fetch(DEEPSEEK_ENDPOINT, {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${settings.apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: DEEPSEEK_MODEL,
-          messages,
-          thinking: { type: "disabled" },
-          // One JSON step with up to three sentences; 240 cut answers mid-string.
-          max_tokens: 480,
-          // The system prompt asks for one JSON step; JSON mode keeps prose out.
-          response_format: { type: "json_object" },
-          stream: false
-        }),
-        signal: request.signal
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data?.error?.message || `DeepSeek 请求失败（${response.status}）`);
-      const reply = String(data?.choices?.[0]?.message?.content || "").trim();
-      if (!reply) throw new Error("DeepSeek 没有返回内容");
-      if (data?.choices?.[0]?.finish_reason === "length") throw new Error("DeepSeek 回复被截断");
-      return reply;
-    } finally {
-      request.dispose();
-    }
-  }
-  if (provider === "bai") return callBaiReplyFallback(messages, undefined, 2000);
-  if (provider === "mobileoffice") {
-    if (!settings.mobileOfficeVerified) throw new Error("请先测试 MobileOffice 连接");
-    const prompt = messages.map((item) => `${item.role === "system" ? "规则" : "内容"}：\n${item.content}`).join("\n\n");
-    return callMobileOffice(prompt, settings.mobileOfficeToken);
-  }
-  if (provider === "nas") return callNasReplyFallback(messages, undefined, 2000);
-  throw new Error("没有这个规划模型");
+  const result = await chatCompletion({
+    messages,
+    // One JSON step with up to three sentences; 240 cut answers mid-string.
+    max_tokens: 480,
+    // The system prompt asks for one JSON step; JSON mode keeps prose out.
+    response_format: { type: "json_object" }
+  }, { timeoutMs: 25000 });
+  if (result.finishReason === "length") throw new Error(`${result.label}回复被截断`);
+  return result.content;
 }
 
 function notificationConversationText(conversation, english = false) {
@@ -696,8 +577,9 @@ function buildReplyUserContent({ postText, conversation, avoidReply, english }) 
 async function callDeepSeek({ postText, conversation = null, avoidReply = "", inviteGrok = false, mode = "timeline", interactionMarket = "zh", onProgress = () => {}, signal }) {
   onProgress("正在读取模型设置…");
   const market = String(interactionMarket || "").toLowerCase() === "en" ? "en" : "zh";
-  const { apiKey, replyTimelinePrompt, replyCommentPrompt, replyProviders, mobileOfficeToken, mobileOfficeVerified } = await readAiSettings(market);
-  if (!replyProviders.length) throw new Error("请至少启用一个回复模型");
+  const settings = await readAiSettings(market);
+  const { replyTimelinePrompt, replyCommentPrompt } = settings;
+  if (!settings.model.ready) throw modelNotReadyError();
 
   const communityNote = mode === "community-share";
   const commentReply = !communityNote && (mode === "notifications" || Boolean(conversation));
@@ -727,64 +609,11 @@ async function callDeepSeek({ postText, conversation = null, avoidReply = "", in
       : `${replyPromptForModel}\n${replyStyle}` },
     { role: "user", content: userContent }
   ];
-  const failures = [];
-  if (replyProviders.includes("mobileoffice")) {
-    try {
-      if (!mobileOfficeVerified) throw new Error("请先在模型设置中测试 MobileOffice 连接");
-      onProgress("正在请求 MobileOffice 生成回复…");
-      const prompt = messages.map((item) => `${item.role === "system" ? (market === "en" ? "Rules" : "规则") : (market === "en" ? "Content" : "内容")}：\n${item.content}`).join("\n\n") + (market === "en" ? "\n\nOutput only the reply text." : "\n\n只输出回复正文。");
-      const reply = cleanReply(await callMobileOffice(prompt, mobileOfficeToken, signal), replyMaxLength);
-      if (!reply) throw new Error("MobileOffice 没有返回可用回复");
-      return deliverReply(reply, grokReply, market);
-    } catch (error) {
-      if (signal?.aborted) throw error;
-      failures.push(`MobileOffice：${error?.message || error}`);
-    }
-  }
-  if (replyProviders.includes("deepseek")) {
-    if (!apiKey) {
-      failures.push("DeepSeek 未配置 API Key");
-    } else {
-      const request = timedRequestController(REQUEST_TIMEOUT_MS, signal);
-      try {
-        onProgress("正在请求 DeepSeek 生成回复…");
-        const response = await fetch(DEEPSEEK_ENDPOINT, {
-          method: "POST",
-          headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ model: DEEPSEEK_MODEL, messages, thinking: { type: "disabled" }, max_tokens: grokReply ? 160 : 96, stream: false }),
-          signal: request.signal
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw Object.assign(new Error(data?.error?.message || `DeepSeek 请求失败（${response.status}）`), { status: response.status });
-        const reply = cleanReply(data?.choices?.[0]?.message?.content, replyMaxLength);
-        if (!reply) throw new Error("DeepSeek 没有返回可用内容");
-        return deliverReply(reply, grokReply, market);
-      } catch (error) {
-        if (signal?.aborted) throw new Error("回复任务已取消");
-        failures.push(error?.name === "AbortError" ? "DeepSeek 请求超过 10 秒" : error?.message || "DeepSeek 暂不可用");
-      } finally {
-        request.dispose();
-      }
-    }
-  }
-  if (replyProviders.includes("nas")) {
-    onProgress(failures.length ? "DeepSeek 暂不可用，正在尝试 NAS 模型…" : "正在请求 NAS 模型生成回复…");
-    try { return deliverReply(await callNasReplyFallback(messages, signal, replyMaxLength), grokReply, market); }
-    catch (error) {
-      if (signal?.aborted) throw error;
-      failures.push(`NAS 回退失败：${error?.message || error}`);
-    }
-  }
-  if (replyProviders.includes("bai")) {
-    onProgress(failures.some((failure) => failure.startsWith("NAS"))
-      ? "NAS 暂不可用，正在尝试 B.AI 模型…" : "正在请求 B.AI 模型生成回复…");
-    try { return deliverReply(await callBaiReplyFallback(messages, signal, replyMaxLength), grokReply, market); }
-    catch (error) {
-      if (signal?.aborted) throw error;
-      failures.push(`B.AI 回退失败：${error?.message || error}`);
-    }
-  }
-  throw new Error(failures.join("；") || "没有可用的回复模型");
+  onProgress(`正在请求${settings.model.label}生成回复…`);
+  const result = await chatCompletion({ messages, max_tokens: grokReply ? 160 : 96 }, { signal, timeoutMs: REQUEST_TIMEOUT_MS, settings });
+  const reply = cleanReply(result.content, replyMaxLength);
+  if (!reply) throw new Error(`${result.label}没有返回可用内容`);
+  return deliverReply(reply, grokReply, market);
 }
 
 const NEWS_REWRITE_SYSTEM_PROMPT = [
@@ -980,10 +809,10 @@ async function rewriteNewsPost({ title, summary = "", source = "", recentTopics 
   const market = englishPost ? "en" : "zh";
   const settings = await readAiSettings(market);
   const prompts = resolvePromptBundle(settings, market);
-  const { apiKey, postPremiumPrompt, postXPrompt, postMutualPrompt } = settings;
+  const { postPremiumPrompt, postXPrompt, postMutualPrompt } = settings;
   const postNormalPrompt = prompts.postNormalPrompt;
   const postEnPrompt = prompts.postEnPrompt;
-  if (!settings.replyProviders.length) throw new Error("请至少启用一个模型");
+  if (!settings.model.ready) throw modelNotReadyError();
   const premium = postKind === "premium";
   const xTheme = postKind === "x";
   const mutual = postKind === "mutual";
@@ -1013,11 +842,9 @@ async function rewriteNewsPost({ title, summary = "", source = "", recentTopics 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 300000);
   try {
-    const response = await fetchConfiguredModel(DEEPSEEK_ENDPOINT, {
+    const response = await fetchConfiguredModel(null, {
       method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: DEEPSEEK_MODEL,
         messages: [
           { role: "system", content: `${postPrompt}\n\n${avoidance}${avoidance ? "\n\n" : ""}${englishPost ? EN_NEWS_REWRITE_SYSTEM_PROMPT : mutual ? MUTUAL_REWRITE_SYSTEM_PROMPT : NEWS_REWRITE_SYSTEM_PROMPT}\n\n${openingDirective}\n\n${lengthDirective}${source === "evergreen" ? "\n\n这是常用民生观点池的取材：它不是一条待核实的新闻。请从给出的领域和观点出发，直接写一条可发布的原创短帖；不要因为没有新闻时间、人物或链接而返回 skip。可以结合普通人的生活选择展开，但不要虚构具体数字、事件或当事人。" : ""}${source === "xtheme" ? "\n\n这是 X 主题卡片的取材：它不是一条待核实的新闻。请只围绕给出的公司或产品写判断，不要因为没有新闻时间或链接而返回 skip。不要改写成与这些公司无关的社会新闻。" : ""}` },
           { role: "user", content: englishPost
@@ -1031,7 +858,7 @@ async function rewriteNewsPost({ title, summary = "", source = "", recentTopics 
       signal: controller.signal
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data?.error?.message || `DeepSeek 请求失败（${response.status}）`);
+    if (!response.ok) throw new Error(data?.error?.message || `模型请求失败（${response.status}）`);
     const rewritten = parseSourceRewrite(data?.choices?.[0]?.message?.content, title);
     if (!rewritten.skip && englishPost && globalThis.XrcMarketProfile?.textHasCjk?.(rewritten.post)) {
       return { skip: true, topic: "", post: "" };
@@ -1063,24 +890,24 @@ function parseSourceRewrite(value, sourceTitle = "") {
   let parsed = null;
   try { parsed = JSON.parse(raw); }
   catch (error) {
-    if (!raw || /^[\[{]/u.test(raw)) throw new Error("DeepSeek 没有返回可解析的草稿");
+    if (!raw || /^[\[{]/u.test(raw)) throw new Error("模型没有返回可解析的草稿");
     const post = cleanRewrite(raw);
     const topic = String(sourceTitle || "").trim().slice(0, 60);
-    if (!post || !topic) throw new Error("DeepSeek 没有返回可用草稿");
+    if (!post || !topic) throw new Error("模型没有返回可用草稿");
     return { skip: false, topic, post };
   }
-  if (!parsed || typeof parsed !== "object") throw new Error("DeepSeek 没有返回可用草稿");
+  if (!parsed || typeof parsed !== "object") throw new Error("模型没有返回可用草稿");
   if (parsed.skip === true) return { skip: true, topic: "", post: "" };
   const topic = String(parsed.topic || sourceTitle || "").trim().slice(0, 60);
   const post = cleanRewrite(parsed.post);
-  if (!topic || !post) throw new Error("DeepSeek 没有返回完整草稿和主题");
+  if (!topic || !post) throw new Error("模型没有返回完整草稿和主题");
   return { skip: false, topic, post };
 }
 
 async function generateTopicalPost({ contextText, lastPost, postKind = "normal" }) {
   const settings = await readAiSettings();
-  const { apiKey, postNormalPrompt, postPremiumPrompt, postXPrompt } = settings;
-  if (!settings.replyProviders.length) throw new Error("请至少启用一个模型");
+  const { postNormalPrompt, postPremiumPrompt, postXPrompt } = settings;
+  if (!settings.model.ready) throw modelNotReadyError();
   const context = String(contextText || "").trim().slice(0, 6000);
   if (!context) throw new Error("没有读取到可用的话题素材");
   const postPrompt = postKind === "mutual" ? settings.postMutualPrompt : postKind === "x" ? postXPrompt : postKind === "premium" ? postPremiumPrompt : postNormalPrompt;
@@ -1091,14 +918,9 @@ async function generateTopicalPost({ contextText, lastPost, postKind = "normal" 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 300000);
   try {
-    const response = await fetchConfiguredModel(DEEPSEEK_ENDPOINT, {
+    const response = await fetchConfiguredModel(null, {
       method: "POST",
-      headers: {
-        "Authorization": `Bearer ${apiKey}`,
-        "Content-Type": "application/json"
-      },
       body: JSON.stringify({
-        model: DEEPSEEK_MODEL,
         messages: [
           { role: "system", content: `${postPrompt}\n\n${avoidance}\n\n正文直接写素材中的具体事件与一边的看法；不要正反对照。不用‘不是……而是……’等假对比，不用‘本文’‘这条推文’介绍写作过程。不要补行业总结或素材没有提到的后续人事变化；别硬加空赞。` },
           {
@@ -1113,12 +935,12 @@ async function generateTopicalPost({ contextText, lastPost, postKind = "normal" 
       signal: controller.signal
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data?.error?.message || `DeepSeek 请求失败（${response.status}）`);
+    if (!response.ok) throw new Error(data?.error?.message || `模型请求失败（${response.status}）`);
     const post = cleanPost(data?.choices?.[0]?.message?.content);
-    if (!post) throw new Error("DeepSeek 没有返回可用推文");
+    if (!post) throw new Error("模型没有返回可用推文");
     return post;
   } catch (error) {
-    if (error?.name === "AbortError") throw new Error("DeepSeek 请求超过 10 秒，请稍后重试");
+    if (error?.name === "AbortError") throw new Error("模型请求超时，请稍后重试");
     throw error;
   } finally {
     clearTimeout(timeout);
@@ -1129,8 +951,7 @@ async function generateArticleDraft() {
   const core = globalThis.XrcArticleDraft;
   if (!core?.cleanArticle) throw new Error("发文模块没有加载");
   const settings = await readAiSettings();
-  const { apiKey } = settings;
-  if (!settings.replyProviders.length) throw new Error("请至少启用一个模型");
+  if (!settings.model.ready) throw modelNotReadyError();
   const newsResponse = await fetch(ARTICLE_NEWS_URL, { signal: AbortSignal.timeout(15000) });
   if (!newsResponse.ok) throw new Error(`资讯读取失败（${newsResponse.status}）`);
   const news = await newsResponse.json();
@@ -1143,12 +964,10 @@ async function generateArticleDraft() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 300000);
   try {
-    const response = await fetchConfiguredModel(DEEPSEEK_ENDPOINT, {
+    const response = await fetchConfiguredModel(null, {
       method: "POST",
       signal: controller.signal,
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: DEEPSEEK_MODEL,
         messages: [
           { role: "system", content: ARTICLE_SYSTEM_PROMPT },
           { role: "user", content: JSON.stringify({ title: item.title, sourceUrl: item.url }) }
@@ -1159,12 +978,12 @@ async function generateArticleDraft() {
       })
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data?.error?.message || `DeepSeek 请求失败（${response.status}）`);
+    if (!response.ok) throw new Error(data?.error?.message || `模型请求失败（${response.status}）`);
     const draft = core.cleanArticle(data?.choices?.[0]?.message?.content);
     if (draft.sourceUrl !== item.url) throw new Error("生成内容的来源链接发生变化");
     return { ...draft, sourceId: String(item.objectID) };
   } catch (error) {
-    if (error?.name === "AbortError") throw new Error("DeepSeek 请求超过 60 秒，请稍后重试");
+    if (error?.name === "AbortError") throw new Error("模型请求超时，请稍后重试");
     throw error;
   } finally {
     clearTimeout(timeout);
@@ -1197,28 +1016,27 @@ async function handleMessage(message, onProgress = () => {}, signal) {
   if (message?.type === "xrc-ai-big-interaction-classify") {
     const text = String(message.text || "").trim().slice(0, 3000);
     if (!text) return { ok: true, belongs: false, topic: "", reason: "空帖" };
-    const { apiKey } = await readAiSettings();
-    if (!apiKey) throw new Error("请先在模型设置中保存 DeepSeek API Key");
-    const response = await fetch(DEEPSEEK_ENDPOINT, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: DEEPSEEK_MODEL, stream: false, thinking: { type: "disabled" }, max_tokens: 120,
-        messages: [
-          { role: "system", content: "判断这条作者原帖是否实质讨论“大互动理论”或“关注突破”（通过互动建立反馈、扩大交流、关注增长的实践与复盘）。纯泛泛互动、广告、转发别人的内容不收录。只输出 JSON：{\"belongs\":true/false,\"topic\":\"大互动理论/关注突破/两者/无\",\"reason\":\"简短理由\"}。" },
-          { role: "user", content: text }
-        ] })
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data?.error?.message || `模型请求失败（${response.status}）`);
-    const raw = String(data?.choices?.[0]?.message?.content || "");
+    const settings = await readAiSettings();
+    if (!settings.model.ready) throw modelNotReadyError();
+    const result = await chatCompletion({ max_tokens: 120,
+      messages: [
+        { role: "system", content: "判断这条作者原帖是否实质讨论“大互动理论”或“关注突破”（通过互动建立反馈、扩大交流、关注增长的实践与复盘）。纯泛泛互动、广告、转发别人的内容不收录。只输出 JSON：{\"belongs\":true/false,\"topic\":\"大互动理论/关注突破/两者/无\",\"reason\":\"简短理由\"}。" },
+        { role: "user", content: text }
+      ] }, { signal, settings });
+    const raw = String(result.content || "");
     const parsed = JSON.parse(raw.match(/\{[\s\S]*\}/u)?.[0] || "{}");
     if (typeof parsed.belongs !== "boolean") throw new Error("模型没有返回有效分类");
     return { ok: true, belongs: parsed.belongs, topic: String(parsed.topic || "无").slice(0, 20), reason: String(parsed.reason || "").slice(0, 100) };
   }
-  if (message?.type === "xrc-ai-mobileoffice-test") {
-    const reply = await callMobileOffice("只回复：连接成功", String(message.token || "").trim(), signal);
-    if (!reply.includes("连接成功")) throw new Error(`MobileOffice 已响应，但测试内容不符合预期：${reply.slice(0, 80)}`);
-    return { ok: true, reply };
+  if (message?.type === "xrc-ai-model-test") {
+    // 测试表单里还没保存的配置；没带就测已保存的。
+    const settings = message.model && typeof message.model === "object"
+      ? { model: resolveModelConfig(message.model) }
+      : await readAiSettings();
+    if (!settings.model.ready) throw modelNotReadyError();
+    const result = await chatCompletion({ max_tokens: 16, messages: [{ role: "user", content: "只回复：连接成功" }] }, { signal, timeoutMs: 20000, settings });
+    if (!result.content.includes("连接成功")) throw new Error(`${result.label}已响应，但测试内容不符合预期：${result.content.slice(0, 80)}`);
+    return { ok: true, reply: result.content, label: result.label };
   }
   if (message?.type === "xrc-ai-news-sources") {
     return { ok: true, ...await collectNewsSources(message.tier) };
@@ -3298,13 +3116,71 @@ function commentReplyRestricted(plan, now = Date.now()) {
   });
 }
 
+// 每日计划：一个每日目标 + 一个活跃时段，替代各任务的速度档位。
+// target 为 0 表示不设目标；时段按上海时间整点，start === 0 且 end === 24 表示全天。
+const DAILY_PLAN_DEFAULT = Object.freeze({ target: 0, startHour: 0, endHour: 24 });
+const DAILY_TARGET_MAX = 500;
+
+function normalizeDailyPlan(value) {
+  const raw = value && typeof value === "object" ? value : {};
+  const int = (input, min, max, fallback) => {
+    const number = Math.floor(Number(input));
+    return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
+  };
+  const startHour = int(raw.startHour, 0, 23, DAILY_PLAN_DEFAULT.startHour);
+  let endHour = int(raw.endHour, 1, 24, DAILY_PLAN_DEFAULT.endHour);
+  if (endHour === startHour) endHour = Math.min(24, startHour + 1);
+  return { target: int(raw.target, 0, DAILY_TARGET_MAX, 0), startHour, endHour };
+}
+
+// 目标越高，节奏越快；只在已有档位里选，风控间隔下限仍由各任务自己的 minGapMs 守住。
+function paceForDailyTarget(target) {
+  const value = Math.max(0, Number(target) || 0);
+  if (!value) return "";
+  if (value <= 60) return "slow";
+  if (value <= 150) return "medium";
+  return "fast";
+}
+
+function dailyPlanHoursOpen(dailyPlan, now = Date.now()) {
+  const plan = normalizeDailyPlan(dailyPlan);
+  if (plan.startHour === 0 && plan.endHour === 24) return true;
+  const hour = new Date(now + 8 * 60 * 60000).getUTCHours();
+  return plan.startHour < plan.endHour
+    ? hour >= plan.startHour && hour < plan.endHour
+    : hour >= plan.startHour || hour < plan.endHour;
+}
+
+function dailyPlanDoneToday(plan, now = Date.now()) {
+  const done = plan?.dailyDone;
+  return done && done.date === shanghaiDateKey(now) ? Math.max(0, Number(done.count) || 0) : 0;
+}
+
+function dailyPlanGate(plan, now = Date.now()) {
+  const dailyPlan = normalizeDailyPlan(plan?.dailyPlan);
+  if (!dailyPlanHoursOpen(dailyPlan, now)) return `不在活跃时段（${dailyPlan.startHour}:00–${dailyPlan.endHour}:00）`;
+  if (dailyPlan.target > 0 && dailyPlanDoneToday(plan, now) >= dailyPlan.target) return `今日目标 ${dailyPlan.target} 条已完成`;
+  return "";
+}
+
+function applyDailyPlanPace(rules, dailyPlan) {
+  const pace = paceForDailyTarget(normalizeDailyPlan(dailyPlan).target);
+  if (!pace) return rules;
+  const next = { ...rules };
+  for (const mode of QUEUED_TASKS) if (next[mode]) next[mode] = { ...next[mode], pace, minGapMs: undefined };
+  return normalizedTaskRules(next);
+}
+
 function dueTaskModes(plan, now = Date.now()) {
   const rules = normalizedTaskRules(plan.rules);
   const manualFocusMode = scheduledManualFocusMode(plan, now);
   const queue = scheduleQueue(plan);
+  const planGated = Boolean(dailyPlanGate(plan, now));
   return QUEUED_TASKS.map((mode, index) => ({ mode, index, item: plan.items?.[mode] || {}, rule: rules[mode] }))
     .filter(({ mode, item, rule }) => {
       if (manualFocusMode && mode !== manualFocusMode) return false;
+      // 每日计划只拦自动排班；站长手动点的单个任务照常执行。
+      if (planGated && !(Number(item.manualRequestedAt) > 0) && manualFocusMode !== mode) return false;
       const gapUntil = taskGapReadyAt(item, rule, now);
       const manuallyRequested = Number(item.manualRequestedAt) > 0 && mode !== "poster-premium";
       const replyRiskWait = REPLY_TASKS.includes(mode) && Number(item.resumeAt) > now
@@ -4681,6 +4557,8 @@ async function noteScheduledAction(event) {
   if (!mode || !["success", "limited"].includes(event?.result)) return;
   const item = plan.items[mode] || {};
   if (event.result === "success") {
+    const today = shanghaiDateKey(Date.now());
+    plan.dailyDone = { date: today, count: (plan.dailyDone?.date === today ? Math.max(0, Number(plan.dailyDone.count) || 0) : 0) + 1 };
     item.confirmedActions = Math.max(0, Number(item.confirmedActions) || 0) + 1;
     if (plan.current === mode) item.sliceActions = Math.max(0, Number(item.sliceActions) || 0) + 1;
     if (mode === "article" || mode === "site-forward") item.resumeAt = Math.max(Number(item.resumeAt) || 0, Number(event.resumeAt) || 0);
@@ -6458,6 +6336,17 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
       work.then(sendResponse, (error) => sendResponse({ ok: false, error: error?.message || "队列排序保存失败" }));
       return true;
     }
+    if (message?.type === "xrc-daily-plan-set") {
+      (async () => {
+        const schedule = await readTaskSchedule();
+        schedule.dailyPlan = normalizeDailyPlan(message.dailyPlan);
+        schedule.rules = applyDailyPlanPace(schedule.rules, schedule.dailyPlan);
+        await saveTaskSchedule(schedule);
+        if (schedule.enabled) await tickTaskSchedule();
+        return { ok: true, dailyPlan: schedule.dailyPlan, dailyDone: dailyPlanDoneToday(schedule), gate: dailyPlanGate(schedule), rules: schedule.rules };
+      })().then(sendResponse, (error) => sendResponse({ ok: false, error: error?.message || "每日计划保存失败" }));
+      return true;
+    }
     if (message?.type === "xrc-schedule-config-set") {
       (async () => {
         const schedule = await readTaskSchedule();
@@ -6712,7 +6601,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     };
     handleMessage(message, onProgress, requestController?.signal)
       .then(sendResponse)
-      .catch((error) => sendResponse({ ok: false, error: error?.message || "DeepSeek 请求失败" }))
+      .catch((error) => sendResponse({ ok: false, error: error?.message || "模型请求失败" }))
       .finally(() => { if (requestKey) activeReplyRequests.delete(requestKey); });
     return true;
   });
@@ -6748,6 +6637,17 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
 
 if (typeof module === "object" && module.exports) {
   module.exports = {
+    resolveModelConfig,
+    normalizeDailyPlan,
+    paceForDailyTarget,
+    dailyPlanHoursOpen,
+    dailyPlanGate,
+    applyDailyPlanPace,
+    personaWritingLine,
+    withPersona,
+    readAiSettings,
+    normalizeModelBaseUrl,
+    chatCompletion,
     runWorkbenchSchedule,
     syncWorkbenchProfile,
     readRunFacts,
@@ -6901,7 +6801,6 @@ if (typeof module === "object" && module.exports) {
     isLegacyBuiltInPostPrompt,
     isLegacyBuiltInReplyCommentPrompt,
     NEWS_REWRITE_SYSTEM_PROMPT,
-    DEEPSEEK_MODEL,
     REQUEST_TIMEOUT_MS,
     readDailyTopTransport
   };

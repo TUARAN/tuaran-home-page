@@ -125,13 +125,11 @@ function runtimeHost(overrides = {}) {
   return host
 }
 
-test('planner prompt stays separate and falls back DeepSeek, B.AI, NAS, MobileOffice', async () => {
+test('planner prompt stays separate and uses the one configured model', async () => {
   const planner = require('../../tools/x-reply-clipboard-extension/agentPlanner.js')
-  const background = await readFile(new URL('background.js', extensionDir), 'utf8')
   const content = await readFile(new URL('content.js', extensionDir), 'utf8')
-  assert.deepEqual([...planner.PROVIDER_ORDER], ['deepseek', 'bai', 'nas', 'mobileoffice'])
-  assert.match(background, /const REPLY_PROVIDER_ORDER = \["deepseek", "bai", "nas", "mobileoffice"\]/)
-  assert.match(content, /const REPLY_PROVIDER_ORDER = \["deepseek", "bai", "nas", "mobileoffice"\]/)
+  assert.deepEqual([...planner.PROVIDER_ORDER], ['model'])
+  assert.doesNotMatch(content, /REPLY_PROVIDER_ORDER/)
   assert.equal(planner.readPlannerPrompt({
     replyTimelinePrompt: '写得幽默一点',
     postNormalPrompt: '发帖风格',
@@ -144,31 +142,22 @@ test('planner prompt stays separate and falls back DeepSeek, B.AI, NAS, MobileOf
   assert.doesNotMatch(planner.DEFAULT_PROMPT, /写得幽默/)
 
   const calls = []
-  const failed = await planner.callPlannerProviders({
-    apiKey: 'sk-deepseekkey',
-    baiApiKey: 'sk-baibaibai',
-    mobileOfficeToken: 'token',
-    mobileOfficeVerified: true,
-    nasSecretAvailable: true,
-  }, async (provider, prompt) => {
+  const failed = await planner.callPlannerProviders({ model: { ready: true } }, async (provider, prompt) => {
     calls.push(provider)
     assert.equal(prompt, planner.DEFAULT_PROMPT)
-    return { ok: false, error: `${provider} down` }
+    return { ok: false, error: 'down' }
   })
-  assert.deepEqual(calls, ['deepseek', 'bai', 'nas', 'mobileoffice'])
+  assert.deepEqual(calls, ['model'])
   assert.equal(failed.ok, false)
   assert.equal(failed.fallback, 'status-buttons')
 
-  const stopped = []
-  const recovered = await planner.callPlannerProviders({
-    apiKey: 'sk-deepseekkey',
-    baiApiKey: 'sk-baibaibai',
-  }, async (provider) => {
-    stopped.push(provider)
-    return provider === 'bai' ? { ok: true } : { ok: false }
-  })
-  assert.deepEqual(stopped, ['deepseek', 'bai'])
-  assert.equal(recovered.provider, 'bai')
+  const ok = await planner.callPlannerProviders({ model: { ready: true } }, async () => ({ ok: true }))
+  assert.equal(ok.provider, 'model')
+
+  const unfinished = []
+  const skipped = await planner.callPlannerProviders({ model: { ready: false } }, async (provider) => { unfinished.push(provider); return { ok: true } })
+  assert.deepEqual(unfinished, [])
+  assert.equal(skipped.ok, false)
 })
 
 test('this slice does not call the planner while routing status, pause and start', async () => {
@@ -316,13 +305,13 @@ test('v5 home is wired without publishing or changing the writing provider order
   const catalog = await readFile(new URL('../../lib/content/resourceCatalog.js', import.meta.url), 'utf8')
   const siteVersion = await readFile(new URL('../../lib/community/xExtensionVersion.js', import.meta.url), 'utf8')
   const scripts = manifest.content_scripts[3].js
-  assert.equal(manifest.version, '5.10.1')
+  assert.equal(manifest.version, '5.12.0')
   assert.equal(manifest.name, 'X 大互动智能体')
   assert.ok(scripts.indexOf('agentPlanner.js') < scripts.indexOf('agentChat.js'))
   assert.ok(scripts.indexOf('agentChat.js') < scripts.indexOf('content.js'))
   assert.ok(scripts.indexOf('experiments.js') > scripts.indexOf('content.js'))
   assert.ok(manifest.content_scripts[3].css.includes('agentChat.css'))
-  assert.match(readme, /当前本地源码为 v5\.10\.1/)
+  assert.match(readme, /当前本地源码为 v5\.12\.0/)
   assert.match(readme, /v5\.8\.1（2026-11-24，本地测试）/)
   assert.match(chat, /大互动智能体/)
   assert.match(chat, /xrc-agent-typing/)
@@ -402,7 +391,7 @@ test('an empty thread offers read-only starters and the header carries live run 
 test('a proposed write becomes a confirm card that can be declined without running anything', async () => {
   const host = runtimeHost({
     async harness() {
-      return { ok: true, provider: 'deepseek', stopReason: 'confirm', answer: '最近报警 6 次，建议先暂停。', steps: [{ call: { tool: 'alerts.recent' }, result: { ok: true } }, { call: { tool: 'facts.today' }, result: { ok: false } }], pending: [{ tool: 'schedule.pauseAll', label: '暂停全部', why: '报警连续出现' }] }
+      return { ok: true, provider: 'model', stopReason: 'confirm', answer: '最近报警 6 次，建议先暂停。', steps: [{ call: { tool: 'alerts.recent' }, result: { ok: true } }, { call: { tool: 'facts.today' }, result: { ok: false } }], pending: [{ tool: 'schedule.pauseAll', label: '暂停全部', why: '报警连续出现' }] }
     },
   })
   const { chat, home } = await mountedHome(host)
@@ -415,7 +404,7 @@ test('a proposed write becomes a confirm card that can be declined without runni
   assert.match(textOf(card), /报警连续出现/)
   assert.equal(card.querySelector('[data-xrc-agent-command="暂停全部"]').textContent, '确认暂停全部')
   assert.match(textOf(log.querySelector('.xrc-agent-trace')), /调用 2 个工具 · 1 个失败/)
-  assert.match(textOf(log.querySelector('.xrc-agent-meta')), /DeepSeek/)
+  assert.doesNotMatch(textOf(log.querySelector('.xrc-agent-meta')), /DeepSeek|model/)
   await home.listeners.click[0]({ target: card.querySelector('[data-xrc-agent-action="dismiss-confirm"]') })
   assert.equal(host.calls.includes('xrc-flow-pause'), false)
   const saved = host.storage.data[chat.SESSION_KEY]
@@ -716,7 +705,7 @@ test('排班失败写进对话：需要人选择时给选项，自己会恢复�
   const chat = require('../../tools/x-reply-clipboard-extension/agentChat.js')
   const labels = { timeline: '评论首页' }
   assert.equal(chat.alertTurn({ id: 'a1', task: 'timeline', kind: 'self-healed', message: 'x' }, labels), null)
-  const failed = chat.alertTurn({ id: 'a2', task: 'timeline', kind: 'retry-exhausted', message: '页内启动失败：MobileOffice 未测试' }, labels)
+  const failed = chat.alertTurn({ id: 'a2', task: 'timeline', kind: 'retry-exhausted', message: '页内启动失败：自定义模型接口地址不对' }, labels)
   assert.equal(failed.alertId, 'a2')
   assert.ok(failed.text.includes('评论首页没有跑成'))
   assert.deepEqual(failed.confirm, ['重新启动评论首页', '模型设置'])

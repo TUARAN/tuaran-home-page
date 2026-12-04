@@ -35,7 +35,7 @@
 
   function plannerApi() {
     return root.XrcAgentPlanner || {
-      PROVIDER_ORDER: ["deepseek", "bai", "mobileoffice", "nas"],
+      PROVIDER_ORDER: ["model"],
       planTurn: async () => ({ used: false, ok: false, fallback: "command-route" })
     };
   }
@@ -258,7 +258,7 @@
     } else {
       text = `${label}没有跑成：${clip(message, 140) || "原因未记录"}。`;
       why = help || "需要你决定是重新启动，还是先放一放。";
-      if (/模型|密钥|API|MobileOffice|DeepSeek|B\.AI|NAS/u.test(message)) confirm.push("模型设置");
+      if (/模型|密钥|API|接口/u.test(message)) confirm.push("模型设置");
       if (mode && labels[mode]) confirm.unshift(`重新启动${label}`);
     }
     // 需要选择的卡片带倒计时；人不处理，到点自动按第一个「重新启动」处理。
@@ -882,7 +882,7 @@
     return node;
   }
 
-  const PROVIDER_NAMES = Object.freeze({ deepseek: "DeepSeek", bai: "B.AI", mobileoffice: "MobileOffice", nas: "NAS" });
+  const PROVIDER_NAMES = Object.freeze({ model: "" });
   const ROUTE_TOOLS = Object.freeze({
     "xrc-runtime-get": "读取运行状态",
     "xrc-flow-pause": "暂停全部",
@@ -1106,7 +1106,7 @@
     const meta = el("div", "xrc-agent-meta");
     meta.append(el("time", "xrc-agent-time", clockOf(turn.at)));
     const provider = turn.planner?.used && turn.planner?.ok
-      ? (PROVIDER_NAMES[turn.planner.provider] || turn.planner.provider || "")
+      ? String(PROVIDER_NAMES[turn.planner.provider] ?? "")
       : "";
     if (provider) meta.append(el("span", "xrc-agent-provider", provider));
     meta.append(metaButton("复制", "copy", "copy", index));
@@ -1251,13 +1251,13 @@
     const persona = el("section", "xrc-docs-section");
     const personaTitle = el("div", "xrc-docs-title");
     const personaCopy = el("span");
-    personaCopy.append(el("strong", "", "人格"), el("small", "", "只作用于当前账号，排在原则和角色提示词之后"));
+    personaCopy.append(el("strong", "", "人格"), el("small", "", "只作用于当前账号；评论、发帖和对话都按它写，排在原则之后"));
     personaTitle.append(personaCopy);
     persona.append(personaTitle);
     for (const [field, label, hint] of [
       ["role", "账号定位", "例如：中文 AI 工具圈，主做开发者互动"],
       ["goal", "当前目标", "例如：这周先把评论回复做稳"],
-      ["tone", "回复方式", "例如：先给结论，一两句话"]
+      ["tone", "说话方式", "例如：先给结论，一两句话，少用感叹号"]
     ]) {
       const row = el("label", "xrc-agent-profile-field");
       const input = el("textarea", "xrc-agent-profile-input");
@@ -1559,7 +1559,7 @@
   }
 
   // Today's confirmed actions per category; content.js renderTodaySummary fills the numbers.
-  const TODAY_CHIPS = [["comment", "评论"], ["like", "点赞"], ["follow", "关注"], ["post", "发帖"], ["community", "社群"], ["clean", "清理"]];
+  const TODAY_CHIPS = [["comment", "互动"], ["post", "发帖"], ["follow", "互关"], ["clean", "清理"]];
 
   function todayChips() {
     const box = el("div", "xrc-agent-today");

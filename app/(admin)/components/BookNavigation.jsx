@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from 'react'
+import { BOOK_CONVENTION } from '../../../lib/admin/bookConvention'
 import styles from './ResearchBook.module.css'
 
 export default function BookNavigation({ title, groups, activeId, activeChapterId, onSelect, onSelectSection }) {
@@ -33,6 +34,13 @@ export default function BookNavigation({ title, groups, activeId, activeChapterI
   return <details className={styles.toc} open>
     <summary className={styles.tocHead}><span className={styles.tocHeadZh}>目录</span><span className={styles.tocHeadEn}>{title}</span></summary>
     <nav aria-label={`${title}目录`}>
+      <details className={styles.tocConvention}>
+        <summary>
+          <span className={styles.tocConventionLabel}>{BOOK_CONVENTION.label}</span>
+          <span>{BOOK_CONVENTION.entry}</span>
+        </summary>
+        <p>{BOOK_CONVENTION.summary}</p>
+      </details>
       {groups.map(group => <div key={group.id} className={styles.tocPart}>
         {group.label ? <p className={styles.tocPartLabel}>{group.label}</p> : null}
         <ul className={styles.tocList}>{group.items.map(item => <li key={item.id}>

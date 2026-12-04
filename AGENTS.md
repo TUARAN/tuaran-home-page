@@ -41,6 +41,7 @@
 - 后台用书籍外壳阅读的规则、规范和站点认知页，只放在 `app/(admin)/admin/books/<手册名>/`，URL 为 `/admin/books/<手册名>`。工作台入口是 `/admin/books`。
 - 新手册不得在 `app/(admin)/admin/` 其他目录新建。操作台、可写控制台、任务台账不进这个目录。
 - 正本仍在 `docs/specs/`、`docs/context/` 或 `lib/`。新手册默认用 `AdminBook`；写作方法论继续用 `ResearchBook`。
+- 各手册共用同一套体例：封面书名是一句判断，目录按篇、章、节，章内分段、分点，表和图在章内编号。说明在 `docs/specs/admin-books.md`「手册体例」。阅读页只在目录最前放一行入口。
 - 旧地址写入 `ADMIN_LEGACY_REDIRECTS`，不留空壳 `page.jsx`。细则见 `docs/specs/admin-books.md`。
 
 ## 调研知识库协作

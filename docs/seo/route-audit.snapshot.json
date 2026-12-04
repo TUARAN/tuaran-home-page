@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 257,
-    "redirects": 22,
-    "private": 63,
+    "routes": 259,
+    "redirects": 26,
+    "private": 61,
     "registeredStatic": 126,
     "indexable": 145,
     "canonical": 169,
@@ -136,7 +136,8 @@
     {
       "path": "/admin/access",
       "file": "app/(admin)/admin/access/page.jsx",
-      "kind": "private",
+      "kind": "redirect",
+      "redirect": "/admin/operations",
       "registered": false,
       "indexable": false,
       "sitemap": false,
@@ -264,7 +265,8 @@
     {
       "path": "/admin/automation",
       "file": "app/(admin)/admin/automation/page.jsx",
-      "kind": "private",
+      "kind": "redirect",
+      "redirect": "/admin/projects",
       "registered": false,
       "indexable": false,
       "sitemap": false,
@@ -536,7 +538,8 @@
     {
       "path": "/admin/data",
       "file": "app/(admin)/admin/data/page.jsx",
-      "kind": "private",
+      "kind": "redirect",
+      "redirect": "/admin/operations",
       "registered": false,
       "indexable": false,
       "sitemap": false,
@@ -568,6 +571,22 @@
     {
       "path": "/admin/deepseek-tasks",
       "file": "app/(admin)/admin/deepseek-tasks/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/distribution",
+      "file": "app/(admin)/admin/distribution/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,
@@ -711,6 +730,22 @@
       }
     },
     {
+      "path": "/admin/operations",
+      "file": "app/(admin)/admin/operations/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
       "path": "/admin/ops",
       "file": "app/(admin)/admin/ops/page.jsx",
       "kind": "private",
@@ -809,7 +844,8 @@
     {
       "path": "/admin/private-data",
       "file": "app/(admin)/admin/private-data/page.jsx",
-      "kind": "private",
+      "kind": "redirect",
+      "redirect": "/admin/projects",
       "registered": false,
       "indexable": false,
       "sitemap": false,

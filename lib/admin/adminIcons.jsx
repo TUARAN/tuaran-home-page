@@ -78,6 +78,7 @@ import {
   IconBooks,
   IconFileOff,
   IconSend,
+  IconNews,
 } from '@tabler/icons-react'
 
 const ICONS = {
@@ -127,6 +128,7 @@ const ICONS = {
   life: IconCalendarEvent,
   contentHub: IconStack2,
   distribution: IconSend,
+  consumption: IconNews,
   recommend: IconThumbUp,
   statistics: IconChartPie,
   usage: IconGauge,

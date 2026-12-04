@@ -1,0 +1,89 @@
+/* 公开看板（/x-workbench 首页）：智能体账号卡、插件现场、日历。
+   卡片外框、按钮、标签、分区标题一律用 ui.module.css，这里只写看板特有的内部排布。 */
+
+/* 智能体账号卡：头像 + 身份行，下方一条数据行 */
+.agentGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.agentCard:hover { border-color: var(--accentLine); }
+.agentCardHead { display: flex; align-items: center; gap: 12px; }
+.agentRobot { flex: none; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; display: block; }
+.agentRobot svg { width: 100%; height: 100%; display: block; }
+.agentIdentity { min-width: 0; flex: 1; }
+.agentName { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.agentHandle { display: inline-block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--accentInk); text-decoration: none; overflow-wrap: anywhere; }
+.agentHandle:hover { text-decoration: underline; text-underline-offset: 3px; }
+.agentHandle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.agentMarket { display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 650; line-height: 1.2; color: var(--faint); }
+.agentMarketEn { color: var(--okInk); }
+.metricRow { display: flex; gap: 8px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.metricCell { flex: 1 1 0; min-width: 0; }
+.metricCell dd { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--ink); }
+.metricCell dt { margin-top: 3px; color: var(--sub); font-size: 12px; line-height: 1.3; white-space: nowrap; }
+.missing { color: var(--faint); font-weight: 600; }
+.scopeNote { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.scopeNote h3 { font-size: 14px; margin-bottom: 8px; }
+.scopeNote p { margin: 0; font-size: 12px; line-height: 1.65; }
+
+/* 插件现场：四格指标 + 设备列表 */
+.monitorBoard { display: grid; gap: 16px; }
+.monitorMetrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+.monitorMetric { padding: 14px 16px; border-left: 1px solid var(--line); min-width: 0; }
+.monitorMetric:first-child { border-left: 0; }
+.monitorMetric dt { color: var(--sub); font-size: 12px; }
+.monitorMetric dd { margin: 4px 0 0; font-size: 22px; font-weight: 800; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums; }
+.monitorMetric p { margin: 4px 0 0; color: var(--faint); font-size: 11px; line-height: 1.4; }
+.deviceList { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.deviceHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.deviceWho { font-size: 14px; font-weight: 800; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deviceMeta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; color: var(--faint); font-size: 12px; }
+.deviceEvent { margin: 8px 0 0; color: var(--sub); font-size: 12.5px; line-height: 1.6; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.deviceAgo { color: var(--faint); font-size: 11px; }
+
+/* 日历：折叠条 + 账号切换 + 近 14 天柱 + 单日明细 */
+.calendarPanel { margin-top: 16px; }
+.calendarToggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 800; color: var(--ink); cursor: pointer; text-align: left; min-height: 52px; }
+.calendarToggle:hover { background: var(--wash); }
+.calendarToggle:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.calendarHint { color: var(--sub); font-size: 12px; font-weight: 500; }
+.calendarBody { border-top: 1px solid var(--line); padding: 14px 16px 18px; }
+.calendarAccounts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.trendScroll { margin-top: 14px; overflow-x: auto; padding-bottom: 2px; }
+.trendRow { display: flex; align-items: flex-end; gap: 6px; min-width: 460px; }
+.trendDay { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; border: 0; background: none; padding: 0; cursor: pointer; font: inherit; }
+.trendCount { font-size: 10.5px; color: var(--sub); font-variant-numeric: tabular-nums; height: 14px; }
+.trendBar { width: 100%; max-width: 26px; height: 96px; display: flex; align-items: flex-end; background: var(--wash); border-radius: 6px 6px 2px 2px; overflow: hidden; }
+.trendBar i { display: block; width: 100%; background: var(--line2); border-radius: 6px 6px 0 0; }
+.trendDayOn .trendBar i { background: var(--accent); }
+.trendDayOn .trendCount, .trendDayOn .trendDate { color: var(--accentInk); font-weight: 700; }
+.trendDate { font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.daySummary { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.actionGrid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0; }
+.actionGrid dd { margin: 0; font-size: 18px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.actionGrid dt { margin-top: 2px; color: var(--sub); font-size: 11.5px; white-space: nowrap; }
+
+@media (max-width: 960px) {
+  .agentGrid { grid-template-columns: 1fr; gap: 12px; }
+}
+@media (max-width: 640px) {
+  .agentGrid { gap: 10px; }
+  .agentCardHead { gap: 10px; }
+  .agentRobot { width: 36px; height: 36px; }
+  .agentName { font-size: 15px; }
+  .metricRow { margin-top: 11px; padding-top: 9px; gap: 6px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .metricCell dd { font-size: 16px; }
+  .metricCell dt { font-size: 11px; }
+  .monitorMetrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .monitorMetric { border-top: 1px solid var(--line); }
+  .monitorMetric:nth-child(-n+2) { border-top: 0; }
+  .monitorMetric:nth-child(odd) { border-left: 0; }
+  .deviceList { grid-template-columns: 1fr; }
+  .actionGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 8px; }
+  .calendarBody { padding: 12px 12px 16px; }
+  .calendarToggle { padding: 12px; }
+}
+@media (max-width: 380px) {
+  .metricRow { gap: 8px 12px; }
+  .metricCell dd { font-size: 15px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .agentCard { transition: border-color .15s; }
+}

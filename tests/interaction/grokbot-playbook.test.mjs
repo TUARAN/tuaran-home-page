@@ -3,7 +3,9 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
 import {
+  GROKBOT_PLAYBOOK_VERSION,
   grokbotExperimentRecord,
+  grokbotExperimentRecords,
   grokbotLayers,
   grokbotQualityChecks,
   grokbotRetainRules,
@@ -31,7 +33,9 @@ test('UF-01 uses no-follow-back rule, not 90-day one-way follow', () => {
 })
 
 test('default prompt executes continuously and does not require list-only confirm', () => {
+  assert.equal(GROKBOT_PLAYBOOK_VERSION, '2026-12-03')
   const full = buildGrokbotFollowingPrompt({ selection: GROKBOT_DEFAULT_SELECTION })
+  assert.match(full, /规则包版本 2026-12-03/)
   assert.match(full, /Grokbot/)
   assert.match(full, /连续执行取关/)
   assert.match(full, /UF-01/)
@@ -53,6 +57,22 @@ test('experiment record matches issue #804 figures', () => {
   assert.match(grokbotExperimentRecord.byDay, /12-03 6\/64\/0/)
 })
 
+test('experiment records include 2026-12-04 run (#818)', () => {
+  assert.equal(grokbotExperimentRecords.length, 2)
+  const dec04 = grokbotExperimentRecords.find((r) => r.id === '2026-12-04')
+  assert.ok(dec04)
+  assert.equal(dec04.results, '成功取关 50，跳过 128，失败 0')
+  assert.match(dec04.byBatch, /第 4 批 12\/5/)
+  assert.match(dec04.publicFollowing, /8694/)
+  assert.match(dec04.publicFollowing, /8656/)
+  assert.doesNotMatch(dec04.publicFollowing, /8706/)
+  assert.match(dec04.status, /回执认为/)
+  assert.doesNotMatch(dec04.status, /已经没有可取关账号/)
+  const novRun = grokbotExperimentRecords.find((r) => r.id === '2026-11-25-12-03')
+  assert.ok(novRun)
+  assert.match(novRun.window, /107 批/)
+})
+
 test('grokbot page mounts sync layout without wrong X profile link', async () => {
   const [page, client] = await Promise.all([
     readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/grokbot/page.jsx', import.meta.url), 'utf8'),
@@ -62,7 +82,9 @@ test('grokbot page mounts sync layout without wrong X profile link', async () =>
   assert.match(page, /连续执行/)
   assert.match(client, /复制指令/)
   assert.match(client, /syncShell/)
-  assert.match(client, /grokbotExperimentRecord/)
+  assert.match(client, /grokbotExperimentRecords/)
+  assert.match(client, /<details/)
+  assert.match(client, /experimentSummary/)
   assert.match(client, /buildGrokbotFollowingPrompt/)
   assert.doesNotMatch(client, /x\.com\/grokbot/)
   assert.doesNotMatch(client, /打开 @grokbot/)

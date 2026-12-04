@@ -2,9 +2,9 @@
   "use strict";
 
   // Planning fallback is independent from the writing chain.
-  // Writing stays DeepSeek → B.AI → NAS → MobileOffice in background.js.
-  const PROVIDER_ORDER = Object.freeze(["deepseek", "bai", "nas", "mobileoffice"]);
-  const PROVIDER_NAMES = Object.freeze({ deepseek: "DeepSeek", bai: "B.AI", mobileoffice: "MobileOffice", nas: "NAS" });
+  // Writing uses the same single model path in background.js.
+  const PROVIDER_ORDER = Object.freeze(["model"]);
+  const PROVIDER_NAMES = Object.freeze({ model: "模型" });
   const PROMPT_FIELD = "plannerSystemPrompt";
   // Role text the person may rewrite in settings. It sits under the fixed principles
   // and cannot remove them.
@@ -66,20 +66,9 @@
   });
   const MEMORY_TYPES = Object.freeze({ account: "账号事实", preference: "站长偏好", rule: "协作约定" });
 
-  function configured(settings, provider) {
-    if (provider === "deepseek") return /^sk-\S{8,}$/u.test(String(settings?.apiKey || "").trim());
-    if (provider === "bai") return /^sk-\S{8,}$/u.test(String(settings?.baiApiKey || "").trim());
-    if (provider === "mobileoffice") {
-      return Boolean(String(settings?.mobileOfficeToken || "").trim()) && settings?.mobileOfficeVerified === true;
-    }
-    if (provider === "nas") return settings?.nasSecretAvailable === true;
-    return false;
-  }
-
+  // One model path: the default site model, or one OpenAI-compatible custom model.
   function plannerProviderOrder(settings = {}) {
-    const manual = settings?.replyProvidersManual === true;
-    const enabled = new Set(Array.isArray(settings?.replyProviders) ? settings.replyProviders : []);
-    return PROVIDER_ORDER.filter((provider) => configured(settings, provider) && (!manual || enabled.has(provider)));
+    return settings?.model?.ready === false ? [] : ["model"];
   }
 
   function readPlannerPrompt(settings = {}) {

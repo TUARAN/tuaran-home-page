@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "X 大互动智能体",
-  "version": "5.10.1",
+  "version": "5.12.0",
 
   "description": "在 Chrome 本地运行，按任务状态调度 X 评论、点赞、关注管理和定时发帖。",
   "icons": {
@@ -28,9 +28,6 @@
   "host_permissions": [
     "https://x.com/*",
     "https://twitter.com/*",
-    "https://api.deepseek.com/*",
-    "http://127.0.0.1:8765/*",
-    "https://api.b.ai/*",
     "https://2aran.com/*",
     "https://x.2aran.com/*",
     "https://aihot.news/*",
@@ -116,6 +113,7 @@
         "idleTaskWindowAlert.js",
         "agentPlanner.js",
         "agentChat.js",
+        "statusLight.js",
         "content.js",
         "experiments.js"
       ],

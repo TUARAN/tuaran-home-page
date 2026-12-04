@@ -278,10 +278,6 @@
     "xrc-docs-maintenance": "maintenance",
     "xrc-docs-releases": "releases"
   };
-  // 写作与规划共用的回退顺序：DeepSeek → B.AI → NAS → 本地桥接（MobileOffice）。
-  const REPLY_PROVIDER_ORDER = ["deepseek", "bai", "nas", "mobileoffice"];
-  const DEFAULT_REPLY_PROVIDERS = [];
-  const REPLY_PROVIDERS_DEFAULT_VERSION = 3;
   const REPLY_EDITOR_SELECTOR = '[data-testid^="tweetTextarea_"][contenteditable="true"][role="textbox"]';
   const ASSISTANT_MODES = new Set(["timeline", "notifications", "kol", "likes-posts", "likes-replies", "mutual", "poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "poster-xhs", "article", "site-forward", "community-share", "community-copy", "prune-posts", "prune-replies"]);
   const ZH_ONLY_POSTER_TASKS = Object.freeze(["poster", "poster-mutual", "poster-x", "poster-premium"]);
@@ -327,14 +323,11 @@
     replyMode: "ai",
     grokInviteTimeline: false,
     grokInviteNotifications: false,
-    aiKey: "",
-    baiKey: "",
-    replyProviders: [],
-    replyProvidersDisabled: [],
-    nasSecretAvailable: false,
-    aiKeySaved: false,
+    modelMode: "default",
+    customBaseUrl: "",
+    customModel: "",
+    customApiKey: "",
     aiSettingsStatus: "loading",
-    aiKeyHint: "",
     replyTimelinePrompt: "",
     replyCommentPrompt: "",
     postNormalPrompt: "",
@@ -343,7 +336,7 @@
     plannerSystemPrompt: "",
     replyPrompt: "",
     postPrompt: "",
-    aiStatus: "尚未配置 DeepSeek API Key",
+    aiStatus: "默认模型，可以直接开始",
     pendingReply: "",
     pendingTweetId: "",
     pendingGrokInvite: false,
@@ -351,7 +344,7 @@
     mutual: mutualApi?.snapshot?.() || { running: false, stopping: false, mode: "", status: "", unfollowed: 0, followedBack: 0, targetFollowed: 0, sharedDailyFollowed: 0, sharedBatchProgress: 0, skipped: 0, errors: 0, cooldownUntil: 0 },
     poster: postApi?.snapshot?.() || { running: false, stopping: false, status: "待命。先读知乎、头条，必要时补充 AI HOT，最后改写常用社会观察。", count: 0, errors: 0, startedAt: null, nextPostAt: 0, currentPost: "", lastPost: "", publishQueue: [] },
     errors: 0,
-    status: "待命。点开始后，DeepSeek 会阅读原帖并生成回复。",
+    status: "待命。点开始后，模型会阅读原帖并生成回复。",
     phraseIndex: null,
     loopPromise: null
   };
@@ -975,8 +968,8 @@
     if (!scheduledStart && !await resumeManuallyStoppedTask("article")) return;
     if (await flushConfigSave() === false) return;
     await loadAiSettings();
-    if (!state.aiKey && !(state.replyProviders.includes("mobileoffice") && state.mobileOfficeVerified)) {
-      articleState = { ...articleState, status: "请先在模型设置中配置 DeepSeek 或测试 MobileOffice，才能写文章草稿", errors: (articleState.errors || 0) + 1 };
+    if (!modelReady()) {
+      articleState = { ...articleState, status: "自定义模型缺少接口地址或模型名，请先在模型设置补全", errors: (articleState.errors || 0) + 1 };
       openModelSettingsForKey(document.getElementById(PANEL_ID));
       renderPanel();
       return;
@@ -1503,32 +1496,34 @@
   let dailyReports = [];
   let dailyUploadSchedule = null;
   const REPORT_METRICS = ["comments", "timelineComments", "notificationComments", "kolComments", "likes", "follows", "unfollows", "followBacks", "posts", "prunes", "replyPrunes", "articleDrafts", "siteForwards", "communityShares"];
+  // 低频工具的后台入口：复用 X 站「账号与插件」页，远程启停与排班都在那里。
+  const ADMIN_TOOLS_URL = "https://x.2aran.com/x-workbench/ops#plugin-console";
+  // 四类意图：互动（评论 + 点赞）、发帖（含文章与社群）、互关、清理。
+  // 内部任务模式不变，排班和统计数据照旧按模式记录，只在界面上归并。
   const TASK_CATEGORIES = Object.freeze([
-    { id: "comment", label: "评论", icon: "✎" },
-    { id: "like", label: "点赞", icon: "♥" },
-    { id: "follow", label: "关注", icon: "↗" },
+    { id: "comment", label: "互动", icon: "✎" },
     { id: "post", label: "发帖", icon: "▣" },
-    { id: "community", label: "社群", icon: "◎" },
+    { id: "follow", label: "互关", icon: "↗" },
     { id: "clean", label: "清理", icon: "✧" }
   ]);
   const TASK_CATEGORY_BY_MODE = Object.freeze({
     timeline: "comment", notifications: "comment", kol: "comment",
-    "likes-posts": "like", "likes-replies": "like",
+    "likes-posts": "comment", "likes-replies": "comment",
     "mutual-followBack": "follow", "mutual-targetFollow": "follow", "mutual-unfollow": "follow", "mutual-unfollowNonSc": "follow",
     poster: "post", "poster-en": "post", "poster-premium": "post", "poster-x": "post", "poster-mutual": "post", "poster-xhs": "post", article: "post", "site-forward": "post",
-    "community-share": "community",
-    "community-copy": "community",
+    "community-share": "post",
+    "community-copy": "post",
     "prune-posts": "clean", "prune-replies": "clean"
   });
   const TODAY_TASKS = [
     ["notifications", "评论回复", "comment", "notificationComments"], ["timeline", "评论首页", "comment", "timelineComments"], ["kol", "评论大V", "comment", "kolComments"],
-    ["likes-posts", "点赞帖子", "like"], ["likes-replies", "点赞评论", "like"],
+    ["likes-posts", "点赞帖子", "comment"], ["likes-replies", "点赞评论", "comment"],
     ["mutual-followBack", "回关粉丝", "follow", "followBacks"], ["mutual-targetFollow", "关注候选", "follow", "follows"],
     ["mutual-unfollow", "清理未回关", "follow", "unfollows"], ["mutual-unfollowNonSc", "清理非简中", "follow", "unfollows"],
     ["poster-premium", "文字图片发帖", "post"], ["poster", "热点发帖", "post"], ["poster-en", "EN发帖", "post"], ["poster-x", "X主题发帖", "post"], ["poster-mutual", "互关发帖", "post"], ["article", "普通发文", "post", "articleDrafts"], ["site-forward", "站长转发", "post", "siteForwards"],
-    ["community-share", "社群分发", "community", "communityShares"],
+    ["community-share", "社群分发", "post", "communityShares"],
 
-    ["community-copy", "社群问安", "community", "communityShares"],
+    ["community-copy", "社群问安", "post", "communityShares"],
     ["prune-posts", "清理低质帖", "clean", "prunes"], ["prune-replies", "清理差评论", "clean", "replyPrunes"]
 
   ];
@@ -1600,10 +1595,8 @@
     strip.removeAttribute("title");
     strip.setAttribute("aria-label", `${today} · ${scopeLabel} · 今日已确认成功的动作`);
     const categories = {
-      comment: comments,
-      like: counts.likes,
-      post: counts.posts + counts.articleDrafts + counts.siteForwards,
-      community: counts.communityShares,
+      comment: comments + counts.likes,
+      post: counts.posts + counts.articleDrafts + counts.siteForwards + counts.communityShares,
       follow: counts.follows + counts.followBacks + counts.unfollows,
       clean: counts.prunes + counts.replyPrunes
     };
@@ -1637,6 +1630,7 @@
   let idleWindowDismissLoaded = false;
   let idleWindowRotateTimer = 0;
   let idleWindowSlide = 0;
+  let idleWindowAlerts = [];
 
   async function loadIdleWindowDismiss() {
     try {
@@ -1715,6 +1709,8 @@
       dismissed: idleWindowDismiss,
       accountHandle: handle
     });
+    idleWindowAlerts = alerts;
+    paintStatusLight(panel);
     if (!alerts.length) {
       host.hidden = true;
       host.innerHTML = "";
@@ -1839,10 +1835,6 @@
 
   function validReplyMode() {
     return "ai";
-  }
-
-  function validDeepSeekApiKey(value) {
-    return /^sk-\S{8,}$/u.test(String(value || "").trim());
   }
 
   function validAssistantMode(value) {
@@ -2163,6 +2155,62 @@
     });
   }
 
+  // 每日计划：目标条数 + 活跃时段（上海时间）。设了目标后，各任务的速度表由目标推出，界面上隐藏。
+  function dailyPlanFrom(schedule = taskSchedule) {
+    const raw = schedule?.dailyPlan || {};
+    const int = (value, min, max, fallback) => {
+      const number = Math.floor(Number(value));
+      return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
+    };
+    return { target: int(raw.target, 0, 500, 0), startHour: int(raw.startHour, 0, 23, 0), endHour: int(raw.endHour, 1, 24, 24) };
+  }
+
+  function dailyPlanStatusText(plan, done = 0) {
+    const allDay = plan.startHour === 0 && plan.endHour === 24;
+    const hours = allDay ? "全天可排班" : `每天 ${plan.startHour}:00–${plan.endHour}:00 排班`;
+    if (!plan.target) return `未设目标：各任务按原来的节奏运行，${hours}。`;
+    const pace = plan.target <= 60 ? "慢" : plan.target <= 150 ? "中" : "快";
+    return `今日 ${Math.min(done, plan.target)}/${plan.target} 条 · ${hours} · 节奏自动按「${pace}」安排，达标后自动排班暂停，手动启动的任务不受影响。`;
+  }
+
+  function renderDailyPlan(panel = document.getElementById(PANEL_ID)) {
+    if (!panel) return;
+    const plan = dailyPlanFrom();
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(Date.now());
+    const done = taskSchedule?.dailyDone?.date === today ? Math.max(0, Number(taskSchedule.dailyDone.count) || 0) : 0;
+    panel.dataset.xrcDailyPlan = plan.target > 0 ? "on" : "off";
+    const section = panel.querySelector("[data-xrc-daily-plan]");
+    if (!section) return;
+    const target = section.querySelector("[data-xrc-daily-target]");
+    const start = section.querySelector("[data-xrc-daily-start]");
+    const end = section.querySelector("[data-xrc-daily-end]");
+    if (target && document.activeElement !== target) target.value = plan.target ? String(plan.target) : "";
+    if (start) start.value = String(plan.startHour);
+    if (end) end.value = String(plan.endHour);
+    const status = section.querySelector("[data-xrc-daily-status]");
+    if (status) status.textContent = dailyPlanStatusText(plan, done);
+  }
+
+  async function saveDailyPlan(panel) {
+    const section = panel?.querySelector("[data-xrc-daily-plan]");
+    if (!section) return;
+    const status = section.querySelector("[data-xrc-daily-status]");
+    const dailyPlan = {
+      target: Number(section.querySelector("[data-xrc-daily-target]")?.value) || 0,
+      startHour: Number(section.querySelector("[data-xrc-daily-start]")?.value),
+      endHour: Number(section.querySelector("[data-xrc-daily-end]")?.value)
+    };
+    try {
+      const saved = await sendExtensionMessage({ type: "xrc-daily-plan-set", dailyPlan });
+      if (!saved?.ok) throw new Error(saved?.error || "每日计划保存失败");
+      taskSchedule = { ...taskSchedule, dailyPlan: saved.dailyPlan, rules: saved.rules || taskSchedule.rules };
+      renderDailyPlan(panel);
+      if (status && saved.gate) status.textContent = `${status.textContent} 现在：${saved.gate}。`;
+    } catch (error) {
+      if (status) status.textContent = error?.message || "每日计划保存失败";
+    }
+  }
+
   async function loadPluginRuntime() {
     try {
       const response = await readRuntimeMessage("xrc-runtime-get");
@@ -2173,6 +2221,7 @@
       scheduleLoaded = true;
       scheduleLoadError = false;
       lastScheduleReadAt = Date.now();
+      renderDailyPlan();
     } catch (error) {
       pluginRuntime = { startedAt: null, tasks: {} };
       scheduleLoaded = false;
@@ -4809,23 +4858,27 @@
     return /^\/notifications(?:\/|$)/.test(window.location.pathname);
   }
 
-  // 保存即启用：密钥可用就算启用，不需要另外勾选；「停用」把该来源写进 replyProvidersDisabled。
-  // NAS 与社区回执共用一条密钥，仍要显式保存过一次才参与回退。
-  function resolveReplyProviders(settings) {
-    const saved = Array.isArray(settings?.replyProviders) ? settings.replyProviders : null;
-    const disabled = Array.isArray(settings?.replyProvidersDisabled) ? settings.replyProvidersDisabled : [];
-    const configured = REPLY_PROVIDER_ORDER.filter((provider) => provider === "deepseek"
-      ? validDeepSeekApiKey(String(settings?.apiKey || "").trim())
-      : provider === "bai"
-        ? /^sk-\S{8,}$/u.test(String(settings?.baiApiKey || "").trim())
-        : provider === "nas"
-          ? settings?.nasSecretAvailable === true
-          : provider === "mobileoffice" && Boolean(String(settings?.mobileOfficeToken || "").trim()));
-    const providers = REPLY_PROVIDER_ORDER.filter((provider) => configured.includes(provider)
-      && !disabled.includes(provider)
-      && (provider !== "nas" || (saved || []).includes("nas")));
-    const persist = Boolean(providers.length) && !Array.isArray(settings?.replyProviders);
-    return { providers, persist };
+  // 模型只有两种：默认（站点托管，开箱即用）或一个 OpenAI 兼容的自定义模型。
+  function normalizeModelSettings(settings = {}) {
+    const customBaseUrl = String(settings?.customBaseUrl || "").trim();
+    const customModel = String(settings?.customModel || "").trim();
+    const customApiKey = String(settings?.customApiKey || "").trim();
+    const modelMode = settings?.modelMode === "custom" ? "custom" : "default";
+    return { modelMode, customBaseUrl, customModel, customApiKey };
+  }
+
+  function modelReady() {
+    if (state.modelMode !== "custom") return true;
+    return Boolean(state.customBaseUrl && state.customModel);
+  }
+
+  function modelLabel() {
+    return state.modelMode === "custom" ? (state.customModel || "自定义模型") : "默认模型";
+  }
+
+  function modelStatusText() {
+    if (state.modelMode !== "custom") return "默认模型，可以直接开始";
+    return modelReady() ? `自定义模型 ${state.customModel}，可以直接开始` : "自定义模型缺少接口地址或模型名";
   }
 
   function showModelSaveNotice(message) {
@@ -4872,100 +4925,23 @@
           return (await chrome.storage.local.get("xrcAiSettings"))?.xrcAiSettings || {};
         }
       };
-      const settingsStamp = (value = {}) => JSON.stringify({
-        apiKey: value.apiKey || "",
-        baiApiKey: value.baiApiKey || "",
-        mobileOfficeToken: value.mobileOfficeToken || "",
-        mobileOfficeVerified: value.mobileOfficeVerified === true,
-        replyProviders: value.replyProviders || null,
-        replyProvidersDisabled: value.replyProvidersDisabled || null
-      });
       const SETTINGS_READ_MS = 2500;
       const settingsUnread = { unread: true };
       const settleWithin = (promise, fallback) => new Promise((resolve) => {
-        let settled = false;
-        const timer = setTimeout(() => {
-          if (settled) return;
-          settled = true;
-          resolve(fallback);
-        }, SETTINGS_READ_MS);
-        Promise.resolve(promise).then((value) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          resolve(value);
-        }, () => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          resolve(fallback);
-        });
+        const timer = setTimeout(() => resolve(fallback), SETTINGS_READ_MS);
+        Promise.resolve(promise).then((value) => { clearTimeout(timer); resolve(value); }, () => { clearTimeout(timer); resolve(fallback); });
       });
-      let settings = await settleWithin(readSettings(), settingsUnread);
+      const settings = await settleWithin(readSettings(), settingsUnread);
       if (settings === settingsUnread) {
         if (readId !== aiSettingsReadId) return;
-        const stillCallable = state.aiKeySaved
-          || (Array.isArray(state.replyProviders) && state.replyProviders.includes("mobileoffice") && state.mobileOfficeVerified)
-          || (Array.isArray(state.replyProviders) && state.replyProviders.includes("nas") && state.nasSecretAvailable)
-          || Boolean(state.baiKey);
-        state.aiSettingsStatus = stillCallable ? "ready" : "deferred";
+        state.aiSettingsStatus = modelReady() ? "ready" : "deferred";
         return;
       }
-      const nasSecretAvailable = Boolean(await settleWithin(
-        globalThis.XrcCommunityReceipt?.readSecret?.().catch(() => "") || "",
-        ""
-      ));
-      if (nasSecretAvailable) settings = { ...settings, nasSecretAvailable: true };
-      const seenStamp = settingsStamp(settings);
-      const savedValue = String(settings.apiKey || "").trim();
-      let apiKey = validDeepSeekApiKey(savedValue) ? savedValue : "";
-      if (savedValue && !apiKey) {
-        const latest = await readSettings();
-        if (settingsStamp(latest) === seenStamp) {
-          settings = { ...latest, apiKey: "" };
-          await chrome.storage.local.set({ xrcAiSettings: settings });
-        } else {
-          settings = latest;
-          const latestValue = String(latest.apiKey || "").trim();
-          apiKey = validDeepSeekApiKey(latestValue) ? latestValue : "";
-        }
-      }
-      if (nasSecretAvailable) settings = { ...settings, nasSecretAvailable: true };
-      const resolvedProviders = resolveReplyProviders(settings);
-      if (resolvedProviders.persist) {
-        if (readId !== aiSettingsReadId) return;
-        const latest = await readSettings();
-        if (settingsStamp(latest) === settingsStamp(settings)) {
-          settings = {
-            ...latest,
-            ...(nasSecretAvailable ? { nasSecretAvailable: true } : {}),
-            replyProviders: resolvedProviders.providers,
-            replyProvidersDefaultVersion: REPLY_PROVIDERS_DEFAULT_VERSION
-          };
-          const storedSettings = { ...settings };
-          delete storedSettings.nasSecretAvailable;
-          await chrome.storage.local.set({ xrcAiSettings: storedSettings });
-        } else {
-          settings = latest;
-        }
-      }
       if (readId !== aiSettingsReadId) return;
-      if (nasSecretAvailable) settings = { ...settings, nasSecretAvailable: true };
-      const settledProviders = resolveReplyProviders(settings);
-      const settledValue = String(settings.apiKey || "").trim();
-      apiKey = validDeepSeekApiKey(settledValue) ? settledValue : "";
+      Object.assign(state, normalizeModelSettings(settings));
       state.replyMode = validReplyMode(settings.replyMode || state.replyMode);
       state.grokInviteTimeline = settings.grokInviteTimeline === true;
       state.grokInviteNotifications = settings.grokInviteNotifications === true;
-      state.aiKey = apiKey;
-      state.baiKey = /^sk-\S{8,}$/u.test(String(settings.baiApiKey || "").trim()) ? String(settings.baiApiKey).trim() : "";
-      state.mobileOfficeToken = String(settings.mobileOfficeToken || "").trim();
-      state.mobileOfficeVerified = settings.mobileOfficeVerified === true;
-      state.replyProviders = settledProviders.providers;
-      state.replyProvidersDisabled = Array.isArray(settings.replyProvidersDisabled) ? settings.replyProvidersDisabled : [];
-      state.nasSecretAvailable = nasSecretAvailable;
-      state.aiKeySaved = Boolean(apiKey);
-      state.aiKeyHint = apiKey ? `已保存 ····${apiKey.slice(-4)}` : "";
       const legacyReply = String(settings.replyPrompt || "").trim();
       const legacyPost = String(settings.postPrompt || "").trim();
       const legacyPostIsBuiltin = !legacyPost
@@ -4992,17 +4968,11 @@
       state.plannerSystemPrompt = String(settings.plannerSystemPrompt || "").trim();
       state.replyPrompt = state.replyTimelinePrompt;
       state.postPrompt = state.postNormalPrompt;
-      state.aiStatus = apiKey
-        ? `${state.aiKeyHint}，可以直接开始`
-        : savedValue ? "已清除误填内容；请粘贴以 sk- 开头的 DeepSeek API Key" : "尚未配置 DeepSeek API Key";
+      state.aiStatus = modelStatusText();
       state.aiSettingsStatus = "ready";
     } catch (error) {
       if (readId !== aiSettingsReadId) return;
-      const stillCallable = state.aiKeySaved
-        || (state.replyProviders.includes("mobileoffice") && state.mobileOfficeVerified)
-        || (state.replyProviders.includes("nas") && state.nasSecretAvailable)
-        || Boolean(state.baiKey);
-      if (stillCallable) {
+      if (modelReady()) {
         state.aiSettingsStatus = "ready";
         return;
       }
@@ -5311,78 +5281,43 @@
     return `${hour}:${minute}`;
   }
 
-  function providerLabel(which) {
-    return { bai: "B.AI", nas: "NAS", mobileoffice: "MobileOffice 本地桥接" }[which] || "DeepSeek";
+  function readModelForm(panel) {
+    const mode = panel.querySelector("[data-xrc-model-mode]:checked")?.value === "custom" ? "custom" : "default";
+    const read = (selector, fallback) => {
+      const input = panel.querySelector(selector);
+      return String(input ? input.value : fallback || "").trim();
+    };
+    return {
+      modelMode: mode,
+      customBaseUrl: read("[data-xrc-custom-base-url]", state.customBaseUrl),
+      customApiKey: read("[data-xrc-custom-api-key]", state.customApiKey),
+      customModel: read("[data-xrc-custom-model]", state.customModel)
+    };
   }
 
-  // 停用：只写 replyProvidersDisabled，密钥留在本机，下次保存即可重新启用。
-  async function stopReplyProvider(panel, which) {
-    const status = panel.querySelector("[data-xrc-config-status]");
-    if (!globalThis.chrome?.storage?.local) {
-      if (status) status.textContent = "当前环境无法保存扩展配置";
-      return false;
-    }
-    const stored = await chrome.storage.local.get("xrcAiSettings");
-    const settings = stored?.xrcAiSettings || {};
-    const replyProviders = (Array.isArray(settings.replyProviders) ? settings.replyProviders : []).filter((provider) => provider !== which);
-    const disabled = Array.isArray(settings.replyProvidersDisabled) ? settings.replyProvidersDisabled : [];
-    if (!disabled.includes(which)) disabled.push(which);
-    await chrome.storage.local.set({ xrcAiSettings: { ...settings, replyProviders, replyProvidersDisabled: disabled } });
-    await loadAiSettings();
-    renderPanel();
-    return true;
+  function modelFormError(model) {
+    if (model.modelMode !== "custom") return "";
+    if (!model.customBaseUrl) return "请填写自定义模型的接口地址";
+    if (!/^https?:\/\//iu.test(model.customBaseUrl)) return "接口地址需要以 http:// 或 https:// 开头";
+    if (!model.customModel) return "请填写模型名";
+    return "";
   }
 
-  // 保存即启用：密钥校验通过就写进 replyProviders，不再需要单独勾选。
-  async function saveSingleApiKey(panel, which) {
+  // 保存默认 / 自定义模型选择；提示词等其他设置原样保留。
+  async function saveModelChoice(panel) {
     const status = panel.querySelector("[data-xrc-config-status]");
-    const value = String((which === "bai"
-      ? panel.querySelector("[data-xrc-config-bai-key]")?.value
-      : which === "mobileoffice"
-        ? panel.querySelector("[data-xrc-mobileoffice-token]")?.value
-        : which === "nas"
-          ? panel.querySelector("[data-xrc-nas-secret]")?.value
-          : panel.querySelector("[data-xrc-config-key]")?.value) || "").trim();
-    if (!value) {
-      if (status) status.textContent = "请先填写密钥或连接码再保存；只想停用就点「停用」";
-      return false;
-    }
-    if (which === "deepseek" && !validDeepSeekApiKey(value)) {
-      if (status) status.textContent = "请输入以 sk- 开头的 DeepSeek API Key，不要填写 X 登录密码";
-      return false;
-    }
-    if (which === "bai" && !/^sk-\S{8,}$/u.test(value)) {
-      if (status) status.textContent = "请输入有效的 B.AI API Key";
-      return false;
-    }
-    if (which === "mobileoffice" && (state.mobileOfficeVerified !== true || value !== String(state.mobileOfficeToken || "").trim())) {
-      if (status) status.textContent = "先点「测试连接」，连接码通过后再保存并启用";
+    const model = readModelForm(panel);
+    const problem = modelFormError(model);
+    if (problem) {
+      if (status) status.textContent = problem;
       return false;
     }
     if (!globalThis.chrome?.storage?.local) {
       if (status) status.textContent = "当前环境无法保存扩展配置";
       return false;
     }
-    if (which === "nas") {
-      await globalThis.XrcCommunityReceipt?.saveSecret?.(value);
-      state.nasSecretAvailable = Boolean(value);
-    }
     const stored = await chrome.storage.local.get("xrcAiSettings");
-    const settings = stored?.xrcAiSettings || {};
-    const selected = new Set(Array.isArray(settings.replyProviders) ? settings.replyProviders : []);
-    selected.add(which);
-    const replyProvidersDisabled = Array.isArray(settings.replyProvidersDisabled)
-      ? settings.replyProvidersDisabled.filter((provider) => provider !== which)
-      : [];
-    const replyProviders = REPLY_PROVIDER_ORDER.filter((provider) => selected.has(provider));
-    await chrome.storage.local.set({
-      xrcAiSettings: {
-        ...settings,
-        ...(which === "bai" ? { baiApiKey: value } : which === "deepseek" ? { apiKey: value } : which === "mobileoffice" ? { mobileOfficeToken: value, mobileOfficeVerified: value === state.mobileOfficeToken && state.mobileOfficeVerified === true } : {}),
-        replyProviders,
-        replyProvidersDisabled
-      }
-    });
+    await chrome.storage.local.set({ xrcAiSettings: { ...(stored?.xrcAiSettings || {}), ...model } });
     await loadAiSettings();
     renderPanel();
     return true;
@@ -5396,14 +5331,7 @@
     }
     const stored = await chrome.storage.local.get("xrcAiSettings");
     const settings = stored?.xrcAiSettings || {};
-    const typedKey = String(panel.querySelector("[data-xrc-config-key]")?.value || "").trim();
-    const typedBai = String(panel.querySelector("[data-xrc-config-bai-key]")?.value || "").trim();
-    const typedToken = String(panel.querySelector("[data-xrc-mobileoffice-token]")?.value || "").trim();
-    const formReady = state.aiSettingsStatus === "ready";
-    const key = typedKey || String(state.aiKey || settings.apiKey || "").trim();
-    const baiKey = typedBai || String(state.baiKey || settings.baiApiKey || "").trim();
-    const mobileOfficeToken = typedToken || String(state.mobileOfficeToken || settings.mobileOfficeToken || "").trim();
-    const replyProviders = Array.isArray(settings.replyProviders) ? settings.replyProviders : [];
+    const model = readModelForm(panel);
     const replyTimelinePrompt = String(state.replyTimelinePrompt || DEFAULT_REPLY_TIMELINE_PROMPT).trim();
     const replyCommentPrompt = String(state.replyCommentPrompt || DEFAULT_REPLY_COMMENT_PROMPT).trim();
     const postNormalPrompt = String(state.postNormalPrompt || DEFAULT_POST_NORMAL_PROMPT).trim();
@@ -5411,12 +5339,9 @@
     const postXPrompt = String(state.postXPrompt || DEFAULT_POST_X_PROMPT).trim();
     const typedPlanner = String(state.plannerSystemPrompt || settings.plannerSystemPrompt || "");
     const plannerSystemPrompt = typedPlanner === DEFAULT_PLANNER_PROMPT ? "" : typedPlanner;
-    if (key && !validDeepSeekApiKey(key)) {
-      status.textContent = "请输入以 sk- 开头的 DeepSeek API Key，不要填写 X 登录密码";
-      return false;
-    }
-    if (baiKey && !/^sk-\S{8,}$/u.test(baiKey)) {
-      status.textContent = "请输入有效的 B.AI API Key";
+    const modelProblem = modelFormError(model);
+    if (modelProblem) {
+      status.textContent = modelProblem;
       return false;
     }
     const prompts = [replyTimelinePrompt, replyCommentPrompt, postNormalPrompt, postPremiumPrompt, postXPrompt];
@@ -5436,15 +5361,7 @@
     await chrome.storage.local.set({
       xrcAiSettings: {
         ...settings,
-        apiKey: key,
-        baiApiKey: baiKey,
-        mobileOfficeToken,
-        mobileOfficeVerified: formReady
-          ? mobileOfficeToken === state.mobileOfficeToken && state.mobileOfficeVerified === true
-          : settings.mobileOfficeVerified === true,
-        ...(Array.isArray(settings.replyProviders) ? { replyProviders: settings.replyProviders } : {}),
-        replyProvidersDisabled: Array.isArray(settings.replyProvidersDisabled) ? settings.replyProvidersDisabled : [],
-        replyProvidersDefaultVersion: REPLY_PROVIDERS_DEFAULT_VERSION,
+        ...model,
         replyMode: state.replyMode,
         grokInviteTimeline: state.grokInviteTimeline === true,
         grokInviteNotifications: state.grokInviteNotifications === true,
@@ -5458,14 +5375,8 @@
         postPrompt: storedPostNormal
       }
     });
-    state.aiKey = key;
-    state.baiKey = baiKey;
-    state.mobileOfficeVerified = mobileOfficeToken === state.mobileOfficeToken && state.mobileOfficeVerified === true;
-    state.mobileOfficeToken = mobileOfficeToken;
-    state.replyProviders = replyProviders;
-    state.aiKeySaved = Boolean(key);
-    state.aiKeyHint = key ? `已保存 ····${key.slice(-4)}` : "";
-    state.aiStatus = key ? `${state.aiKeyHint}，可以直接开始` : "尚未配置 DeepSeek API Key";
+    Object.assign(state, model);
+    state.aiStatus = modelStatusText();
     state.replyTimelinePrompt = storedReplyTimeline;
     state.replyCommentPrompt = storedReplyComment;
     state.postNormalPrompt = storedPostNormal;
@@ -5742,7 +5653,7 @@
           return;
         }
         if (!response?.ok) {
-          reject(new Error(response?.error || "DeepSeek 请求失败"));
+          reject(new Error(response?.error || "模型请求失败"));
           return;
         }
         resolve(String(response.reply || "").trim());
@@ -8233,7 +8144,7 @@
             if (state.stopping || !state.running) return "stopped";
             state.errors += 1;
             aiGenerationFailures += 1;
-            state.aiStatus = error?.message || "DeepSeek 生成失败";
+            state.aiStatus = error?.message || "模型生成失败";
             const delayMs = [3000, 8000, 20000, 30000][Math.min(aiGenerationFailures - 1, 3)];
             state.status = `AI 生成失败：${state.aiStatus}。${Math.round(delayMs / 1000)} 秒后重试`;
             renderPanel();
@@ -8639,8 +8550,8 @@
     if (!scheduledStart && !await resumeManuallyStoppedTask(mode)) return;
     if (await flushConfigSave() === false) return;
     await loadAiSettings();
-    if (!state.aiKey && !(state.replyProviders.includes("mobileoffice") && state.mobileOfficeVerified)) {
-      state.poster = { ...state.poster, status: "请先配置 DeepSeek 或测试 MobileOffice，才能生成定时发帖草稿", errors: state.poster.errors + 1 };
+    if (!modelReady()) {
+      state.poster = { ...state.poster, status: "自定义模型缺少接口地址或模型名，请先在模型设置补全", errors: state.poster.errors + 1 };
       openModelSettingsForKey(document.getElementById(PANEL_ID));
       return;
     }
@@ -9331,7 +9242,7 @@
     }
   }
 
-  function openModelSettingsForKey(panel, focusSelector = "[data-xrc-config-key]") {
+  function openModelSettingsForKey(panel, focusSelector = "[data-xrc-custom-base-url]") {
     if (!panel) return;
     if (state.panelView === "collapsed") {
       state.panelView = "normal";
@@ -9567,18 +9478,11 @@
     button.textContent = updateActionPending ? "正在处理…" : phase === "failed" ? "重试并恢复" : "立即更新";
   }
 
-  // 每个模型来源的启用状态：已启用的显示「已启用」和「停用」，未启用的显示「未启用」。
-  function paintProviderStates(panel) {
-    REPLY_PROVIDER_ORDER.forEach((which) => {
-      const enabled = state.replyProviders.includes(which);
-      const chip = panel.querySelector(`[data-xrc-provider-state="${which}"]`);
-      if (chip) {
-        chip.textContent = enabled ? "已启用" : "未启用";
-        chip.dataset.state = enabled ? "on" : "off";
-      }
-      const off = panel.querySelector(`[data-xrc-provider-off="${which}"]`);
-      if (off) off.hidden = !enabled;
-    });
+  function paintModelChoice(panel) {
+    const checked = panel.querySelector("[data-xrc-model-mode]:checked")?.value;
+    const mode = checked || state.modelMode;
+    const fields = panel.querySelector("[data-xrc-custom-model-fields]");
+    if (fields) fields.hidden = mode !== "custom";
   }
 
   function renderPanel() {
@@ -9605,17 +9509,14 @@
       input.value = next;
       input.dataset.xrcEchoValue = next;
     };
-    write("[data-xrc-config-key]", state.aiKey);
-    write("[data-xrc-config-bai-key]", state.baiKey);
-    write("[data-xrc-mobileoffice-token]", state.mobileOfficeToken);
-    paintProviderStates(panel);
-    const mobileOfficeStatus = panel.querySelector("[data-xrc-mobileoffice-status]");
-    if (mobileOfficeStatus && /^(?:|尚未测试|已测试通过)$/u.test(mobileOfficeStatus.textContent || "")) {
-      mobileOfficeStatus.textContent = state.mobileOfficeVerified ? "已测试通过" : "尚未测试";
-      mobileOfficeStatus.dataset.result = state.mobileOfficeVerified ? "success" : "idle";
+    write("[data-xrc-custom-base-url]", state.customBaseUrl);
+    write("[data-xrc-custom-model]", state.customModel);
+    write("[data-xrc-custom-api-key]", state.customApiKey);
+    const radios = [...panel.querySelectorAll("[data-xrc-model-mode]")];
+    if (radios.length && !radios.some((radio) => radio === document.activeElement) && !panel.dataset.xrcModelModeTouched) {
+      radios.forEach((radio) => { radio.checked = radio.value === state.modelMode; });
     }
-    const hint = panel.querySelector("[data-xrc-config-key-hint]");
-    if (hint) hint.textContent = state.aiKeySaved ? state.aiKeyHint : "尚未配置";
+    paintModelChoice(panel);
   }
 
   function paintTabRoleBanner(panel) {
@@ -9635,6 +9536,49 @@
     const tabName = ownerTitle.includes(label) ? ownerTitle.split(" · ").slice(0, 2).join(" · ") : label;
     summary.textContent = `「${tabName}」页签${tabRole.ownerActive ? "正在执行" : "已负责排班"}；当前页签只查看。`;
     jump.hidden = !otherTab;
+  }
+
+  function dailyPlanGateText(now = Date.now()) {
+    const plan = dailyPlanFrom();
+    const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Shanghai", hour: "2-digit", hourCycle: "h23" }).format(now));
+    const allDay = plan.startHour === 0 && plan.endHour === 24;
+    const open = allDay || (plan.startHour < plan.endHour
+      ? hour >= plan.startHour && hour < plan.endHour
+      : hour >= plan.startHour || hour < plan.endHour);
+    if (!open) return `不在活跃时段（${plan.startHour}:00–${plan.endHour}:00），排班等待`;
+    if (!plan.target) return "";
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+    const done = taskSchedule?.dailyDone?.date === today ? Number(taskSchedule.dailyDone.count) || 0 : 0;
+    return done >= plan.target ? `今日目标 ${plan.target} 条已完成，排班暂停` : "";
+  }
+
+  // 顶部状态灯：首屏只留对话和这一盏灯，细节点开再看。
+  function paintStatusLight(panel) {
+    const api = globalThis.XrcStatusLight;
+    const host = panel?.querySelector?.("[data-xrc-status]");
+    if (!api || !host) return;
+    const otherTab = spectatorTab && Number(tabRole.ownerTabId) > 0 && Number(tabRole.ownerTabId) !== Number(tabRole.tabId);
+    const model = api.compute({
+      now: Date.now(),
+      riskPaused: state.riskPaused,
+      riskCooldowns: [state.riskCooldownUntil, state.poster?.riskCooldownUntil, state.mutual?.riskCooldownUntil],
+      spectatorText: otherTab ? panel.querySelector("[data-xrc-tab-role-text]")?.textContent || "另一个页签正在负责排班" : "",
+      idleAlerts: idleWindowAlerts,
+      errors: state.errors,
+      dailyGate: dailyPlanGateText(),
+      scheduleEnabled: Boolean(taskSchedule.enabled)
+    });
+    host.dataset.level = model.level;
+    host.querySelector("[data-xrc-status-label]").textContent = model.label;
+    host.querySelector("[data-xrc-status-reason]").textContent = model.reason;
+    const list = host.querySelector("[data-xrc-status-reasons]");
+    list.replaceChildren(...(model.reasons.length ? model.reasons : [{ level: "ok", text: model.reason }]).map((item) => {
+      const li = document.createElement("li");
+      li.dataset.level = item.level;
+      li.textContent = item.text;
+      return li;
+    }));
+    host.querySelector("[data-xrc-status-jump]").hidden = !otherTab;
   }
 
   function installAgentHost() {
@@ -9834,6 +9778,16 @@
         <span class="xrc-mini-progress" data-xrc-mini-progress hidden>第 1 轮 · 0/35</span>
         <div class="xrc-dev-update" data-xrc-dev-update role="status" hidden><strong></strong><span></span><button type="button" data-xrc-dev-update-now title="停止当前任务、加载本地新版后恢复原任务">立即更新</button></div>
         <div class="xrc-tab-role" data-xrc-tab-role role="status" hidden><span data-xrc-tab-role-text></span><button type="button" data-xrc-tab-owner-jump hidden>跳转查看</button></div>
+        <div class="xrc-status" data-xrc-status data-level="ok">
+          <button type="button" class="xrc-status-light" data-xrc-status-light aria-expanded="false" title="查看运行状态"><i aria-hidden="true"></i><strong data-xrc-status-label>正常</strong><span data-xrc-status-reason>待命</span></button>
+          <div class="xrc-status-detail" data-xrc-status-detail hidden>
+            <ul data-xrc-status-reasons></ul>
+            <div class="xrc-menu-grid">
+              <button type="button" data-xrc-status-monitor>异常记录</button>
+              <button type="button" data-xrc-status-jump hidden>跳转执行页签</button>
+            </div>
+          </div>
+        </div>
         <div class="xrc-agent" data-xrc-agent-home aria-label="对话"></div>
         <div class="xrc-today-strip" data-xrc-today-summary aria-label="今日统计">
           <section class="xrc-plate xrc-today-plate" data-xrc-today-plate data-today-category="comment">
@@ -9863,11 +9817,11 @@
           </div>
           <div class="xrc-docs-content">
             <section class="xrc-docs-section">
-              <div class="xrc-docs-title"><b>01</b><span><strong>运营</strong><small>报告、监控与工具</small></span></div>
+              <div class="xrc-docs-title"><b>01</b><span><strong>记录</strong><small>每日报告、异常与工具，首页只留对话</small></span></div>
               <div class="xrc-menu-grid">
                 <button type="button" data-xrc-report-open>每日报告</button>
-                <button type="button" data-xrc-monitor-open aria-expanded="false">异常监控</button>
-                <button type="button" data-xrc-toolbox-open aria-expanded="false">工具箱</button>
+                <button type="button" data-xrc-monitor-open aria-expanded="false">异常记录</button>
+                <a class="xrc-menu-link" href="${ADMIN_TOOLS_URL}" target="_blank" rel="noopener" data-xrc-admin-tools>后台工具 ↗</a>
               </div>
             </section>
             <section class="xrc-docs-section">
@@ -9878,9 +9832,25 @@
                 <button type="button" data-xrc-schedule-open>排班</button>
               </div>
             </section>
-            <section class="xrc-docs-section" data-xrc-experiments>
-              <div class="xrc-docs-title"><b>03</b><span><strong>运营辅助功能</strong><small>采集、归档与盘点</small></span></div>
+            <section class="xrc-docs-section xrc-daily-plan" data-xrc-daily-plan>
+              <div class="xrc-docs-title"><b>DAY</b><span><strong>每日计划</strong><small>定一个每日目标和活跃时段，节奏由插件安排</small></span></div>
+              <div class="xrc-daily-plan-form">
+                <label><span>每日目标</span><input type="number" inputmode="numeric" min="0" max="500" step="10" data-xrc-daily-target placeholder="0 = 不设目标"></label>
+                <label><span>开始</span><select data-xrc-daily-start>${Array.from({ length: 24 }, (_, index) => index + 0).map((hour) => `<option value="${hour}">${hour}:00</option>`).join("")}</select></label>
+                <label><span>结束</span><select data-xrc-daily-end>${Array.from({ length: 24 }, (_, index) => index + 1).map((hour) => `<option value="${hour}">${hour}:00</option>`).join("")}</select></label>
+                <button type="button" data-xrc-daily-save>保存</button>
+              </div>
+              <p class="xrc-docs-note" data-xrc-daily-status role="status">未设目标：各任务按原来的节奏运行，全天可排班。</p>
             </section>
+            <details class="xrc-low-tools" data-xrc-low-tools>
+              <summary>低频工具 <small>名录采集、推文转 PDF、共享雷达配对；需要在 X 页面里运行</small></summary>
+              <div class="xrc-menu-grid">
+                <button type="button" data-xrc-toolbox-open aria-expanded="false">工具箱</button>
+              </div>
+              <section class="xrc-docs-section" data-xrc-experiments>
+                <div class="xrc-docs-title"><b>03</b><span><strong>运营辅助功能</strong><small>采集、归档与盘点</small></span></div>
+              </section>
+            </details>
           </div>
         </section>
         <section class="xrc-monitor" data-xrc-monitor hidden aria-label="异常监控中心">
@@ -9948,7 +9918,7 @@
         </section>
         <div class="xrc-config" data-xrc-config hidden>
           <div class="xrc-docs-head xrc-page-head">
-            <div><small>SETTINGS</small><strong data-xrc-config-title>模型与密钥</strong><span data-xrc-config-caption>写作模型的密钥和回退顺序</span></div>
+            <div><small>SETTINGS</small><strong data-xrc-config-title>模型</strong><span data-xrc-config-caption>默认模型或自定义模型</span></div>
             <button type="button" data-xrc-config-close aria-label="关闭设置">×</button>
           </div>
           <div class="xrc-docs-content">
@@ -9960,67 +9930,34 @@
               </label>
             </section>
             <section class="xrc-docs-section" data-xrc-config-section="model">
-              <div class="xrc-docs-title"><b>01</b><span><strong>模型来源</strong><small>填写密钥并保存即启用，顺序固定</small></span></div>
-              <div class="xrc-provider-list" role="group" aria-label="模型来源与回退顺序">
-                <div class="xrc-provider">
-                  <div class="xrc-config-row">
-                    <span><strong>1 · DeepSeek</strong><small>首选；不可用时按顺序往下回退</small></span>
-                    <div class="xrc-provider-actions"><span class="xrc-provider-state" data-xrc-provider-state="deepseek">未启用</span><button type="button" class="xrc-provider-off" data-xrc-provider-off="deepseek" hidden>停用</button></div>
-                  </div>
-                  <label class="xrc-field xrc-provider-key">
-                    <span>DeepSeek API Key <small data-xrc-config-key-hint>尚未配置</small></span>
-                    <span class="xrc-key-line">
-                      <input type="text" name="xrc-deepseek-settings-token" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-form-type="other" placeholder="粘贴 sk-..." data-xrc-secret-input data-xrc-config-key>
-                      <button type="button" data-xrc-config-key-reveal>显示</button>
-                      <button type="button" class="xrc-key-save" data-xrc-key-save="deepseek">保存并启用</button>
-                    </span>
-                  </label>
-                </div>
-                <div class="xrc-provider">
-                  <div class="xrc-config-row">
-                    <span><strong>2 · B.AI</strong><small>第二顺位，按用量计费</small></span>
-                    <div class="xrc-provider-actions"><span class="xrc-provider-state" data-xrc-provider-state="bai">未启用</span><button type="button" class="xrc-provider-off" data-xrc-provider-off="bai" hidden>停用</button></div>
-                  </div>
-                  <label class="xrc-field xrc-provider-key">
-                    <span>B.AI API Key</span>
-                    <span class="xrc-key-line">
-                      <input type="text" name="xrc-bai-settings-token" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-form-type="other" placeholder="粘贴 B.AI 的 sk-..." data-xrc-secret-input data-xrc-config-bai-key>
-                      <button type="button" data-xrc-config-bai-key-reveal>显示</button>
-                      <button type="button" class="xrc-key-save" data-xrc-key-save="bai">保存并启用</button>
-                    </span>
-                  </label>
-                </div>
-                <div class="xrc-provider">
-                  <div class="xrc-config-row">
-                    <span><strong>3 · NAS</strong><small>第三顺位，与社区回执共用密钥</small></span>
-                    <div class="xrc-provider-actions"><span class="xrc-provider-state" data-xrc-provider-state="nas">未启用</span><button type="button" class="xrc-provider-off" data-xrc-provider-off="nas" hidden>停用</button></div>
-                  </div>
-                  <label class="xrc-field xrc-provider-key">
-                    <span>社区回执密钥</span>
-                    <span class="xrc-key-line">
-                      <input type="text" autocomplete="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-form-type="other" placeholder="从社区动作页复制" data-xrc-secret-input data-xrc-nas-secret>
-                      <button type="button" data-xrc-nas-secret-reveal>显示</button>
-                      <button type="button" class="xrc-key-save" data-xrc-key-save="nas">保存并启用</button>
-                    </span>
-                  </label>
-                </div>
-                <div class="xrc-provider">
-                  <div class="xrc-config-row">
-                    <span><strong>4 · MobileOffice 本地桥接</strong><small>最后尝试；连接码测试通过后才能启用</small></span>
-                    <div class="xrc-provider-actions"><span class="xrc-provider-state" data-xrc-provider-state="mobileoffice">未启用</span><button type="button" class="xrc-provider-off" data-xrc-provider-off="mobileoffice" hidden>停用</button></div>
-                  </div>
-                  <div class="xrc-provider-key" data-xrc-mobileoffice-connection>
-                    <label class="xrc-field"><span>连接码</span><input type="password" autocomplete="off" data-xrc-mobileoffice-token placeholder="粘贴本地桥接连接码"></label>
-                    <div class="xrc-mobileoffice-test-row">
-                      <button class="xrc-mobileoffice-test" type="button" data-xrc-mobileoffice-test>测试连接</button>
-                      <span class="xrc-mobileoffice-status" data-xrc-mobileoffice-status role="status"></span>
-                      <button type="button" class="xrc-key-save" data-xrc-key-save="mobileoffice">保存并启用</button>
-                    </div>
-                    <p class="xrc-config-note" data-xrc-mobileoffice-note>先测试连接，再点保存并启用。连接码只保存在当前浏览器扩展里。</p>
-                  </div>
-                </div>
+              <div class="xrc-docs-title"><b>01</b><span><strong>模型</strong><small>默认开箱即用；也可以换成自己的 OpenAI 兼容模型</small></span></div>
+              <div class="xrc-model-choice" role="radiogroup" aria-label="模型选择">
+                <label class="xrc-config-row">
+                  <span><strong>默认模型</strong><small>由站点托管，无需填写密钥</small></span>
+                  <input type="radio" name="xrc-model-mode" value="default" data-xrc-model-mode>
+                </label>
+                <label class="xrc-config-row">
+                  <span><strong>自定义模型</strong><small>任意 OpenAI 兼容的 /chat/completions 接口</small></span>
+                  <input type="radio" name="xrc-model-mode" value="custom" data-xrc-model-mode>
+                </label>
               </div>
-              <p class="xrc-config-note">保存即启用，不需要另外勾选；想停用点该项的「停用」。回退顺序是 DeepSeek、B.AI、NAS、本地桥接。NAS 与下方社区回执用同一条密钥，只配了回执、没按过 NAS 的保存，不会把生成请求发到自家服务。B.AI 按用量计费。只发送当前回复所需上下文，不会发送 X 登录 Cookie。</p>
+              <div class="xrc-provider-key" data-xrc-custom-model-fields>
+                <label class="xrc-field"><span>接口地址</span><input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-form-type="other" placeholder="https://api.openai.com/v1" data-xrc-custom-base-url></label>
+                <label class="xrc-field"><span>模型名</span><input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-form-type="other" placeholder="gpt-4o-mini" data-xrc-custom-model></label>
+                <label class="xrc-field">
+                  <span>密钥（可选）</span>
+                  <span class="xrc-key-line">
+                    <input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-form-type="other" placeholder="sk-..." data-xrc-secret-input data-xrc-custom-api-key>
+                    <button type="button" data-xrc-custom-api-key-reveal>显示</button>
+                  </span>
+                </label>
+              </div>
+              <div class="xrc-mobileoffice-test-row">
+                <button class="xrc-mobileoffice-test" type="button" data-xrc-model-test>测试连接</button>
+                <span class="xrc-mobileoffice-status" data-xrc-model-test-status role="status"></span>
+                <button type="button" class="xrc-key-save" data-xrc-model-save>保存</button>
+              </div>
+              <p class="xrc-config-note">只发送当前回复所需上下文，不会发送 X 登录 Cookie。自定义模型的密钥只保存在当前浏览器扩展里，不要填写 X 登录密码；接口需允许浏览器扩展跨域访问。</p>
             </section>
             <section class="xrc-docs-section" data-xrc-config-section="other">
               <div class="xrc-docs-title"><b>02</b><span><strong>社区回执</strong><small>上报到站长后台，不上传正文</small></span></div>
@@ -10594,6 +10531,21 @@
         if (monitorOpen) void loadLimitMonitor(panel);
         renderPanel();
       });
+      panel.querySelector("[data-xrc-status-light]")?.addEventListener("click", (event) => {
+        const detail = panel.querySelector("[data-xrc-status-detail]");
+        if (!detail) return;
+        detail.hidden = !detail.hidden;
+        event.currentTarget.setAttribute("aria-expanded", detail.hidden ? "false" : "true");
+        if (!detail.hidden) paintStatusLight(panel);
+      });
+      panel.querySelector("[data-xrc-status-monitor]")?.addEventListener("click", () => {
+        panel.querySelector("[data-xrc-status-detail]").hidden = true;
+        panel.querySelector("[data-xrc-status-light]")?.setAttribute("aria-expanded", "false");
+        panel.querySelector("[data-xrc-monitor-open]")?.click();
+      });
+      panel.querySelector("[data-xrc-status-jump]")?.addEventListener("click", () => {
+        panel.querySelector("[data-xrc-tab-owner-jump]")?.click();
+      });
       panel.querySelector("[data-xrc-boundary-info]")?.addEventListener("click", () => {
         panel.querySelector("[data-xrc-monitor-open]")?.click();
       });
@@ -10716,64 +10668,52 @@
       panel.querySelector("[data-xrc-embed]").addEventListener("change", (event) => {
         selectPanelPlacement(event.currentTarget.checked ? "embed" : "float");
       });
-      panel.querySelector("[data-xrc-config-key]").value = state.aiKey || "";
-      panel.querySelector("[data-xrc-config-bai-key]").value = state.baiKey || "";
-      panel.querySelector("[data-xrc-mobileoffice-token]").value = state.mobileOfficeToken || "";
-      [
-        "[data-xrc-config-key]",
-        "[data-xrc-config-bai-key]",
-        "[data-xrc-mobileoffice-token]"
-      ].forEach((selector) => {
+      panel.querySelector("[data-xrc-custom-base-url]").value = state.customBaseUrl || "";
+      panel.querySelector("[data-xrc-custom-model]").value = state.customModel || "";
+      panel.querySelector("[data-xrc-custom-api-key]").value = state.customApiKey || "";
+      ["[data-xrc-custom-base-url]", "[data-xrc-custom-model]", "[data-xrc-custom-api-key]"].forEach((selector) => {
         const input = panel.querySelector(selector);
         if (input) input.dataset.xrcEchoValue = input.value;
       });
-      paintProviderStates(panel);
-      const mobileOfficeStatus = panel.querySelector("[data-xrc-mobileoffice-status]");
-      mobileOfficeStatus.textContent = state.mobileOfficeVerified ? "已测试通过" : "尚未测试";
-      mobileOfficeStatus.dataset.result = state.mobileOfficeVerified ? "success" : "idle";
-      panel.querySelector("[data-xrc-mobileoffice-test]").addEventListener("click", async (event) => {
+      panel.querySelectorAll("[data-xrc-model-mode]").forEach((radio) => {
+        radio.checked = radio.value === state.modelMode;
+        radio.addEventListener("change", () => {
+          panel.dataset.xrcModelModeTouched = "1";
+          paintModelChoice(panel);
+        });
+      });
+      paintModelChoice(panel);
+      panel.querySelector("[data-xrc-model-test]").addEventListener("click", async (event) => {
         const button = event.currentTarget;
-        const status = panel.querySelector("[data-xrc-mobileoffice-status]");
-        const token = String(panel.querySelector("[data-xrc-mobileoffice-token]").value || "").trim();
-        if (!token) { status.textContent = "请先填写连接码"; status.dataset.result = "error"; return; }
+        const status = panel.querySelector("[data-xrc-model-test-status]");
+        const model = readModelForm(panel);
+        const problem = modelFormError(model);
+        if (problem) { status.textContent = problem; status.dataset.result = "error"; return; }
         button.disabled = true;
-        status.textContent = "正在测试，可能需要约 2 分钟…";
+        status.textContent = "正在测试…";
         status.dataset.result = "pending";
         try {
-          const result = await chrome.runtime.sendMessage({ type: "xrc-ai-mobileoffice-test", token });
+          const result = await chrome.runtime.sendMessage({ type: "xrc-ai-model-test", model });
           if (!result?.ok) throw new Error(result?.error || "测试失败");
-          state.mobileOfficeToken = token;
-          state.mobileOfficeVerified = true;
-          const stored = await chrome.storage.local.get("xrcAiSettings");
-          await chrome.storage.local.set({ xrcAiSettings: { ...(stored.xrcAiSettings || {}), mobileOfficeToken: token, mobileOfficeVerified: true } });
-          status.textContent = "连接成功，点保存并启用";
+          status.textContent = `${result.label || "模型"}连接成功`;
           status.dataset.result = "success";
         } catch (error) {
-          state.mobileOfficeVerified = false;
-          const stored = await chrome.storage.local.get("xrcAiSettings");
-          await chrome.storage.local.set({ xrcAiSettings: { ...(stored.xrcAiSettings || {}), mobileOfficeToken: token, mobileOfficeVerified: false } });
           status.textContent = error?.message || "测试失败";
           status.dataset.result = "error";
         } finally { button.disabled = false; }
       });
-      panel.querySelector("[data-xrc-mobileoffice-token]").addEventListener("input", () => {
-        state.mobileOfficeVerified = false;
-        const status = panel.querySelector("[data-xrc-mobileoffice-status]");
-        status.textContent = "连接码已修改，请重新测试";
-        status.dataset.result = "idle";
+      panel.querySelector("[data-xrc-model-save]").addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          if (await saveModelChoice(panel)) {
+            delete panel.dataset.xrcModelModeTouched;
+            returnHomeAfterModelSave(`已切换到${modelLabel()}`);
+          }
+        } finally { button.disabled = false; }
       });
-      panel.querySelector("[data-xrc-config-key-reveal]").addEventListener("click", (event) => {
-        const input = panel.querySelector("[data-xrc-config-key]");
-        const revealed = input.classList.toggle("is-revealed");
-        event.currentTarget.textContent = revealed ? "隐藏" : "显示";
-      });
-      panel.querySelector("[data-xrc-config-bai-key-reveal]").addEventListener("click", (event) => {
-        const input = panel.querySelector("[data-xrc-config-bai-key]");
-        const revealed = input.classList.toggle("is-revealed");
-        event.currentTarget.textContent = revealed ? "隐藏" : "显示";
-      });
-      panel.querySelector("[data-xrc-nas-secret-reveal]")?.addEventListener("click", (event) => {
-        const input = panel.querySelector("[data-xrc-nas-secret]");
+      panel.querySelector("[data-xrc-custom-api-key-reveal]").addEventListener("click", (event) => {
+        const input = panel.querySelector("[data-xrc-custom-api-key]");
         const revealed = input.classList.toggle("is-revealed");
         event.currentTarget.textContent = revealed ? "隐藏" : "显示";
       });
@@ -10883,6 +10823,7 @@
       panel.querySelectorAll("[data-xrc-schedule-open]").forEach((button) => {
         button.addEventListener("click", () => openScheduleBoard());
       });
+      panel.querySelector("[data-xrc-daily-save]")?.addEventListener("click", () => { void saveDailyPlan(panel); });
       panel.querySelectorAll("[data-xrc-agent-open-task]").forEach((button) => {
         button.addEventListener("click", () => {
           hubOpen = false;
@@ -11191,67 +11132,10 @@
           selectCardQuota(label.dataset.xrcCardQuota);
         });
       });
-      panel.querySelectorAll("[data-xrc-mobileoffice-token]").forEach((input) => {
-        input.addEventListener("input", () => {
-          scheduleConfigSave(panel);
-        });
-        input.addEventListener("change", () => {
-          scheduleConfigSave(panel, true);
-        });
-      });
-      panel.querySelectorAll("[data-xrc-key-save]").forEach((button) => {
-        button.addEventListener("click", async () => {
-          if (button.disabled) return;
-          button.disabled = true;
-          window.clearTimeout(configSaveTimer);
-          configSaveTimer = 0;
-          const which = button.dataset.xrcKeySave || "deepseek";
-          try {
-            await configSavePromise.catch(() => false);
-            const saved = await saveSingleApiKey(panel, which);
-            if (!saved) {
-              panel.querySelector("[data-xrc-config-status]")?.scrollIntoView?.({ block: "nearest" });
-              return;
-            }
-            const label = providerLabel(which);
-            const enabled = state.replyProviders.includes(which);
-            returnHomeAfterModelSave(enabled ? `${label} 已保存并启用` : `${label} 密钥已保存，但还差启用条件（密钥格式或连接测试）`);
-          } catch (error) {
-            const status = panel.querySelector("[data-xrc-config-status]");
-            if (status) status.textContent = error?.message || "保存失败，请重试";
-          } finally {
-            if (button.isConnected) button.disabled = false;
-          }
-        });
-      });
-      panel.querySelectorAll("[data-xrc-provider-off]").forEach((button) => {
-        button.addEventListener("click", async () => {
-          if (button.disabled) return;
-          button.disabled = true;
-          window.clearTimeout(configSaveTimer);
-          configSaveTimer = 0;
-          const which = button.dataset.xrcProviderOff || "deepseek";
-          try {
-            await configSavePromise.catch(() => false);
-            const stopped = await stopReplyProvider(panel, which);
-            if (!stopped) {
-              panel.querySelector("[data-xrc-config-status]")?.scrollIntoView?.({ block: "nearest" });
-              return;
-            }
-            returnHomeAfterModelSave(`${providerLabel(which)} 已停用，不参与回退`);
-          } catch (error) {
-            const status = panel.querySelector("[data-xrc-config-status]");
-            if (status) status.textContent = error?.message || "停用失败，请重试";
-          } finally {
-            if (button.isConnected) button.disabled = false;
-          }
-        });
-      });
       panel.querySelector("[data-xrc-community-secret]")?.addEventListener("change", async () => {
         const status = panel.querySelector("[data-xrc-community-status]");
         try {
           const secret = await globalThis.XrcCommunityReceipt?.saveSecret(panel.querySelector("[data-xrc-community-secret]")?.value);
-          state.nasSecretAvailable = Boolean(secret);
           renderPanel();
           if (status) status.textContent = secret ? "回执密钥已保存" : "已清空回执密钥，之后不再上传";
         } catch (error) {
@@ -11302,7 +11186,7 @@
         }
       });
       globalThis.XrcCommunityReceipt?.readSecret?.().then((secret) => {
-        for (const selector of ["[data-xrc-community-secret]", "[data-xrc-nas-secret]"]) {
+        for (const selector of ["[data-xrc-community-secret]"]) {
           const input = panel.querySelector(selector);
           if (input && document.activeElement !== input) {
             input.value = secret || "";
@@ -11380,23 +11264,15 @@
         } else {
         const loading = state.aiSettingsStatus === "loading";
         const failed = state.aiSettingsStatus === "error";
-        const hasReplyModel = (state.replyProviders.includes("mobileoffice") && state.mobileOfficeVerified)
-          || (state.replyProviders.includes("deepseek") && state.aiKeySaved)
-          || (state.replyProviders.includes("nas") && state.nasSecretAvailable)
-          || (state.replyProviders.includes("bai") && Boolean(state.baiKey));
-        const missingKey = state.aiSettingsStatus === "ready" && !hasReplyModel;
+        const missingKey = state.aiSettingsStatus === "ready" && !modelReady();
         globalBar.hidden = !(loading || failed || missingKey);
         globalBar.querySelector("[data-xrc-key-loading]").hidden = !loading;
         const keyGuide = globalBar.querySelector("[data-xrc-key-guide]");
         keyGuide.hidden = !missingKey;
-        keyGuide.textContent = state.replyProviders.length
-          ? "已启用的回复模型尚未配置 · 点击前往模型设置 →"
-          : "尚未启用回复模型 · 点击前往模型设置 →";
+        keyGuide.textContent = "自定义模型还没填完 · 点击前往模型设置 →";
         globalBar.querySelector("[data-xrc-key-retry]").hidden = !failed;
         }
       }
-      const configKeyHint = panel.querySelector("[data-xrc-config-key-hint]");
-      if (configKeyHint) configKeyHint.textContent = state.aiKeySaved ? state.aiKeyHint : "尚未配置";
       const replyPaceLocked = viewingLiveReply && (state.stopping || Boolean(state.loopPromise && !state.running));
       const replyUnlimitedOn = isTaskUnlimited(viewTaskKey());
       const viewedPace = viewingLiveReply && (state.running || state.loopPromise)
@@ -12016,6 +11892,7 @@
       refreshEgressIp().catch(() => {});
     }
     paintTabRoleBanner(panel);
+    paintStatusLight(panel);
     applyTaskTitle();
     const brand = panel.querySelector(".xrc-title");
     if (brand) brand.textContent = "X 大互动智能体";
@@ -12155,14 +12032,8 @@
     }
     await loadAiSettings();
     const panel = document.getElementById(PANEL_ID);
-    const nasSecret = state.replyProviders.includes("nas")
-      ? await globalThis.XrcCommunityReceipt?.readSecret?.().catch(() => "") : "";
-    const hasReplyModel = (state.replyProviders.includes("mobileoffice") && state.mobileOfficeVerified)
-      || (state.replyProviders.includes("deepseek") && state.aiKeySaved)
-      || (state.replyProviders.includes("nas") && Boolean(nasSecret))
-      || (state.replyProviders.includes("bai") && Boolean(state.baiKey));
-    if (!hasReplyModel) {
-      state.status = "已启用的回复模型都缺少密钥，请到模型设置配置 DeepSeek、NAS 社区回执或 B.AI 密钥";
+    if (!modelReady()) {
+      state.status = "自定义模型缺少接口地址或模型名，请到模型设置补全，或切回默认模型";
       if (panel) {
         panel.querySelector("[data-xrc-config-status]").textContent = state.status;
       }

@@ -152,6 +152,7 @@ export default function PluginConsole({ view = 'devices' }) {
 
       {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}
       {note ? <p className={u.hint} role="status">{note} · 更新于 {clock(Date.now())}</p> : null}
+      <p className={u.hint}>远程启停、排班和动作明细在这里看。名录采集、推文转 PDF、共享雷达配对要读 X 页面，仍在插件「设置中心 › 低频工具」里运行。</p>
       {view !== 'events' ? (
       <div className={s.consoleGrid}>
         {devices.map((device) => {

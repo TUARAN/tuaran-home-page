@@ -2,50 +2,23 @@
 
 import styles from './ResearchBook.module.css'
 import BookNavigation from './BookNavigation'
+import { chapterNumber, partLabel } from '../../../lib/admin/bookOutline'
+
+export {
+  cnNum,
+  chapterNumber,
+  partLabel,
+  createNumbering,
+  folioFor,
+  chapterLabel,
+  outlineBook,
+} from '../../../lib/admin/bookOutline'
 
 export const BOOK = {
   title: '人的判断永远珍贵',
   subtitle: '如何更好地运用 AI 调研',
   edition: '站长手册 · 第一版',
   line: 'AI 把材料摊得更开、排得更快；哪些事实重要、哪些缺口值得追、结论能走多远，由人决定。',
-}
-
-const DIGITS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九']
-
-/** 1–99 的中文数字：1 → 一，12 → 十二，20 → 二十。 */
-export function cnNum(n) {
-  if (!Number.isInteger(n) || n < 1 || n > 99) return String(n)
-  if (n < 10) return DIGITS[n]
-  const tens = Math.floor(n / 10)
-  const ones = n % 10
-  return `${tens === 1 ? '' : DIGITS[tens]}十${ones ? DIGITS[ones] : ''}`
-}
-
-/** 全书层级：篇 → 章 → 节 → 段 → 点，表、图在章内连续编号。 */
-export function chapterNumber(index) {
-  return cnNum(index + 1)
-}
-
-export function partLabel(index, label) {
-  return `第${cnNum(index + 1)}篇 · ${label}`
-}
-
-/** 章内编号器：节 / 表 / 图各自从「一」起连续计数，条件渲染的节也不会跳号。 */
-export function createNumbering() {
-  const counts = { section: 0, table: 0, figure: 0 }
-  return {
-    section: () => `第${cnNum(++counts.section)}节`,
-    table: () => `表${cnNum(++counts.table)}`,
-    figure: () => `图${cnNum(++counts.figure)}`,
-  }
-}
-
-export function folioFor(index) {
-  return String(6 + index * 8).padStart(2, '0')
-}
-
-export function chapterLabel(index, title) {
-  return `第${chapterNumber(index)}章 · ${title}`
 }
 
 /** 书籍根容器：CSS 变量（纸色、墨色、金线）都挂在这个类上，必须包住封面与内页。 */

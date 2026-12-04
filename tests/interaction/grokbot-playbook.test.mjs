@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
 import {
+  GROKBOT_PLAYBOOK_VERSION,
   grokbotExperimentRecord,
   grokbotExperimentRecords,
   grokbotLayers,
@@ -32,7 +33,9 @@ test('UF-01 uses no-follow-back rule, not 90-day one-way follow', () => {
 })
 
 test('default prompt executes continuously and does not require list-only confirm', () => {
+  assert.equal(GROKBOT_PLAYBOOK_VERSION, '2026-12-03')
   const full = buildGrokbotFollowingPrompt({ selection: GROKBOT_DEFAULT_SELECTION })
+  assert.match(full, /规则包版本 2026-12-03/)
   assert.match(full, /Grokbot/)
   assert.match(full, /连续执行取关/)
   assert.match(full, /UF-01/)

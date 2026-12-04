@@ -150,6 +150,35 @@
   font: 700 20px/1.3 Georgia, 'Noto Serif SC', serif;
   letter-spacing: 0.3em;
 }
+.tocConvention {
+  margin-top: 10px;
+}
+.tocConvention summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--rb-faint);
+  font: 11px/1.5 ui-monospace, 'JetBrains Mono', monospace;
+  letter-spacing: 0.04em;
+}
+.tocConvention summary::-webkit-details-marker {
+  display: none;
+}
+.tocConventionLabel {
+  flex: none;
+  color: var(--rb-gold);
+  font: 600 12px/1.4 Georgia, 'Noto Serif SC', serif;
+  letter-spacing: 0.12em;
+}
+.tocConvention p {
+  margin: 6px 0 0;
+  color: var(--rb-ink-soft);
+  font: 12px/1.65 Georgia, 'Noto Serif SC', serif;
+  letter-spacing: 0;
+}
 .tocPart {
   margin-top: 14px;
 }
@@ -418,10 +447,34 @@
 .bookProse :global(h2) {
   font-family: Georgia, 'Noto Serif SC', serif;
 }
+.bookProse :global(table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.bookProse :global(th),
+.bookProse :global(td) {
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--rb-line);
+  border-right: 1px solid var(--rb-line);
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.65;
+}
+.bookProse :global(th:last-child),
+.bookProse :global(td:last-child) {
+  border-right: 0;
+}
+.bookProse :global(th) {
+  background: var(--rb-paper-2);
+  color: var(--rb-ink);
+  font: 600 11.5px/1.5 Georgia, 'Noto Serif SC', serif;
+}
 
 /* 章内体例：节 / 段 / 点 / 表 / 图 -------------------------------------- */
 .section {
   margin: 0 0 26px;
+  scroll-margin-top: 100px;
 }
 .section:last-child {
   margin-bottom: 0;

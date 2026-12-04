@@ -2931,7 +2931,8 @@ test('daily report panel relies on automatic sync instead of manual upload or pu
   assert.doesNotMatch(content, /同步云端/)
   assert.doesNotMatch(content, /上传当日报告/)
   // X 的监控与排班在 X 站后台；主站后台不再保留插件监控页。
-  assert.match(console_, /插件与排班/)
+  assert.match(console_, /插件状态/)
+  assert.match(console_, /排班/)
   assert.match(console_, /schedule-set/)
   assert.match(console_, /task-start/)
   assert.match(console_, /task-stop/)

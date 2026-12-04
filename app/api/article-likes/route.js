@@ -7,7 +7,7 @@ import {
 } from '../../../lib/auth/abuseControls'
 import { getUserFromRequest } from '../../../lib/auth/edgeSession'
 import { buildLikeActor, makeLikeVoterKey } from '../../../lib/auth/likeActor'
-import { notifyOwner } from '../../../lib/site/siteNotifications'
+import { notifyContentLike, retractUnreadContentLike } from '../../../lib/site/siteNotifications'
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
@@ -105,6 +105,12 @@ export async function POST(req) {
         .prepare('DELETE FROM article_likes WHERE article_key = ?1 AND voter_key = ?2')
         .bind(articleKey, voterKey)
         .run()
+      if (likeActor?.id) {
+        await retractUnreadContentLike(db, {
+          actor: likeActor,
+          articleKey,
+        }).catch(() => {})
+      }
     } else {
       const inserted = await db
         .prepare(
@@ -124,8 +130,7 @@ export async function POST(req) {
         .first()
 
       if (inserted?.id && likeActor) {
-        await notifyOwner(db, {
-          type: 'content_like',
+        await notifyContentLike(db, {
           actor: likeActor,
           articleKey,
           commentId: inserted.id,

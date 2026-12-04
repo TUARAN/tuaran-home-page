@@ -46,7 +46,14 @@ function tasksOf(device) {
   return (device.groups || []).flatMap((group) => (group.tasks || []).map((task) => ({ ...task, groupLabel: group.label })))
 }
 
-export default function PluginConsole() {
+// view：devices 只看设备状态（所有人）；schedule 远程启停与排班；events 动作明细。后两个只给站长。
+const VIEW_HEAD = {
+  devices: ['插件状态', '每台设备的版本、心跳与当前任务'],
+  schedule: ['排班', '全流程启停、单项任务与是否参与排班'],
+  events: ['动作明细', '插件确认执行的每一条动作'],
+}
+
+export default function PluginConsole({ view = 'devices' }) {
   const [date, setDate] = useState(todayInShanghai)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -132,19 +139,20 @@ export default function PluginConsole() {
   const owner = Boolean(data?.owner)
   const events = data?.events || []
   const today = todayInShanghai()
+  const controls = owner && view === 'schedule'
+  const [title, question] = VIEW_HEAD[view] || VIEW_HEAD.devices
 
   return (
     <section id="plugin-console" className={u.section}>
       <div className={u.sectionHead}>
         <span className={u.sectionMark} aria-hidden="true" />
-        <h2 className={u.sectionTitle}>插件与排班</h2>
-        <p className={u.sectionQ}>任务队列、远程启停与动作明细</p>
+        <h2 className={u.sectionTitle}>{title}</h2>
+        <p className={u.sectionQ}>{question}</p>
       </div>
 
       {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}
       {note ? <p className={u.hint} role="status">{note} · 更新于 {clock(Date.now())}</p> : null}
-      {!loading && data && !owner ? <p className={u.hint}>排班与指令只对站长开放；这里只显示执行状态。</p> : null}
-
+      {view !== 'events' ? (
       <div className={s.consoleGrid}>
         {devices.map((device) => {
           const [phaseLabel, phaseClass] = DEVICE_PHASE[device.phase] || DEVICE_PHASE.unknown
@@ -163,7 +171,7 @@ export default function PluginConsole() {
                 {device.updateAvailable ? <span className={u.update}>可更新到 v{data?.latestExtensionVersion}</span> : null}
               </p>
 
-              {owner ? (
+              {controls ? (
                 <div className={s.consoleActions}>
                   {device.schedule?.enabled ? (
                     <button type="button" className={`${u.btn} ${u.sm}`} disabled={flowBusy} onClick={() => send(device.id, 'flow-pause')}>暂停全部</button>
@@ -181,7 +189,7 @@ export default function PluginConsole() {
 
               {tasks.length ? (
                 <>
-                  <h3 className={s.consoleSub}>任务 {owner ? `· ${joined}/${tasks.length} 项在排班` : ''}</h3>
+                  <h3 className={s.consoleSub}>任务 {controls ? `· ${joined}/${tasks.length} 项在排班` : ''}</h3>
                   <ul className={s.consoleTasks}>
                     {tasks.map((task) => {
                       const active = task.phase === 'running' || task.phase === 'starting'
@@ -190,7 +198,7 @@ export default function PluginConsole() {
                         <li key={task.mode} className={s.consoleTask}>
                           <span className={s.consoleTaskName}>{task.label || task.mode}</span>
                           <span className={s.consoleTaskState}>{TASK_PHASE[task.phase] || task.phase}</span>
-                          {owner ? (
+                          {controls ? (
                             <>
                               <button
                                 type="button"
@@ -221,7 +229,7 @@ export default function PluginConsole() {
                 <p className={u.hint}>{device.telemetry ? '插件还没上报任务列表。' : '等待插件上报任务状态。'}</p>
               )}
 
-              {owner && (device.commands || []).length ? (
+              {controls && (device.commands || []).length ? (
                 <>
                   <h3 className={s.consoleSub}>最近指令</h3>
                   <ul className={s.consoleCommands}>
@@ -238,10 +246,12 @@ export default function PluginConsole() {
         })}
         {!devices.length ? <p className={u.hint}>{loading ? '正在读取插件实例。' : '还没有插件上报心跳。'}</p> : null}
       </div>
+      ) : null}
 
+      {view === 'events' && (owner || loading) ? (
       <div className={`${u.card} ${s.consoleEvents}`}>
         <div className={u.toolbar}>
-          <h3 className={s.consoleSub}>动作明细 · {date === today ? '今天' : date}</h3>
+          <h3 className={s.consoleSub}>{date === today ? '今天' : date}</h3>
           <input
             type="date"
             className={`${u.input} ${u.inputSm}`}
@@ -258,8 +268,7 @@ export default function PluginConsole() {
           />
           <button type="button" className={`${u.btn} ${u.sm}`} disabled={date === today} onClick={() => { setDate(today); load({ nextDate: today }) }}>今天</button>
         </div>
-        {owner ? (
-          events.length ? (
+        {events.length ? (
             <div className={u.tableWrap}>
               <table className={u.table}>
                 <thead>
@@ -277,9 +286,9 @@ export default function PluginConsole() {
                 </tbody>
               </table>
             </div>
-          ) : <p className={u.hint}>{loading ? '正在读取动作明细。' : '这一天没有确认动作。'}</p>
-        ) : <p className={u.hint}>动作明细只对站长开放。</p>}
+          ) : <p className={u.hint}>{loading ? '正在读取动作明细。' : '这一天没有确认动作。'}</p>}
       </div>
+      ) : null}
     </section>
   )
 }

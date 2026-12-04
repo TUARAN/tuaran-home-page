@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { useState } from 'react'
 
 import { message, post } from './api'
-import s from './workbench.module.css'
+import u from './ui.module.css'
+import s from './ops.module.css'
 
 export default function AgentTab({ accounts, active, onSelect, onAccounts }) {
   const [handle, setHandle] = useState('')
@@ -44,8 +45,8 @@ export default function AgentTab({ accounts, active, onSelect, onAccounts }) {
     <section className={s.opsStack}>
       {note && <p role="status" className={s.opsStatus}>{note}</p>}
 
-      <section className={s.panel}>
-        <div className={s.panelHead}>
+      <section className={u.card}>
+        <div className={u.cardHead}>
           <h2>账号</h2>
           <span>{accounts.length ? `已绑定 ${accounts.length} 个` : '尚未绑定'}</span>
         </div>
@@ -60,18 +61,18 @@ export default function AgentTab({ accounts, active, onSelect, onAccounts }) {
           </div>
         )}
         <form onSubmit={bind} className={s.bindForm}>
-          <input className={s.input} value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="X 账号名，不带 @" maxLength={16} aria-label="绑定 X 账号名" />
-          <button type="submit" className={`${s.btn} ${s.primary}`} disabled={!handle.trim()}>绑定</button>
+          <input className={u.input} value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="X 账号名，不带 @" maxLength={16} aria-label="绑定 X 账号名" />
+          <button type="submit" className={`${u.btn} ${u.primary}`} disabled={!handle.trim()}>绑定</button>
         </form>
-        <p className={`${s.note} ${s.panelNote}`}>绑定只记录账号名，不需要 X 的密码或授权。人格与记忆在插件本地设置。</p>
+        <p className={`${u.note} ${s.panelNote}`}>绑定只记录账号名，不需要 X 的密码或授权。人格与记忆在插件本地设置。</p>
       </section>
 
-      <section className={s.panel}>
-        <div className={s.panelHead}>
+      <section className={u.card}>
+        <div className={u.cardHead}>
           <h2>连接浏览器插件</h2>
           <span>配对码 10 分钟有效，只能用一次</span>
         </div>
-        <p className={s.note}>配对后，插件可以把你在 X 上看到的公开推文（正文和点赞、转发、评论、展示数）提交到推文榜，榜单对所有用户共享。受保护账号的推文不会提交。</p>
+        <p className={u.note}>配对后，插件可以把你在 X 上看到的公开推文（正文和点赞、转发、评论、展示数）提交到推文榜，榜单对所有用户共享。受保护账号的推文不会提交。</p>
         <ol className={s.opsSteps}>
           <li className={s.step}><b>1. 打开插件</b>在 X 页面打开插件面板，进入工具箱的「X大互动」。</li>
           <li className={s.step}><b>2. 粘贴配对码</b>点下面的按钮生成配对码，粘贴到插件里点「配对」。</li>
@@ -80,14 +81,14 @@ export default function AgentTab({ accounts, active, onSelect, onAccounts }) {
         <div className={s.pairRow}>
           {pair ? (
             <>
-              <input className={`${s.input} ${s.pairCode}`} readOnly value={pair.code} onFocus={(e) => e.target.select()} aria-label="配对码" />
-              <button type="button" className={`${s.btn} ${s.primary}`} onClick={() => navigator.clipboard?.writeText(pair.code).then(() => setNote('配对码已复制'))}>复制</button>
+              <input className={`${u.input} ${s.pairCode}`} readOnly value={pair.code} onFocus={(e) => e.target.select()} aria-label="配对码" />
+              <button type="button" className={`${u.btn} ${u.primary}`} onClick={() => navigator.clipboard?.writeText(pair.code).then(() => setNote('配对码已复制'))}>复制</button>
               <span className={s.pairNote}>{new Date(pair.expiresAt).toLocaleTimeString()} 前有效</span>
             </>
           ) : (
-            <button type="button" className={`${s.btn} ${s.primary}`} onClick={makeCode}>生成配对码</button>
+            <button type="button" className={`${u.btn} ${u.primary}`} onClick={makeCode}>生成配对码</button>
           )}
-          <button type="button" className={`${s.link} ${s.pairRevoke}`} onClick={revokeAll}>撤销全部插件连接</button>
+          <button type="button" className={`${u.link} ${s.pairRevoke}`} onClick={revokeAll}>撤销全部插件连接</button>
         </div>
         <p className={s.opsLinks}>
           <Link href="/extension">获取浏览器插件</Link>

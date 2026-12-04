@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 259,
+    "routes": 260,
     "redirects": 26,
-    "private": 61,
+    "private": 62,
     "registeredStatic": 126,
     "indexable": 145,
     "canonical": 169,
@@ -426,6 +426,22 @@
     {
       "path": "/admin/community-actions",
       "file": "app/(admin)/admin/community-actions/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/consumption",
+      "file": "app/(admin)/admin/consumption/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,

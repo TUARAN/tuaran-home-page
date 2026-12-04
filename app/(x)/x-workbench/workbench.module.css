@@ -15,34 +15,30 @@
 .xFrame :global([data-x-sheet] h2) { font-family: inherit; }
 .xFrame :global(.max-w-\[1120px\]) { max-width: 1280px; }
 
-/* 顶栏 */
-.bar { position: sticky; top: 0; z-index: 5; background: rgba(255, 255, 255, .88); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
-.barInner { max-width: 1328px; margin: 0 auto; padding: 6px 24px; min-height: 60px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; min-width: 0; max-width: min(100%, 280px); }
+/* 顶栏
+   桌面：品牌｜导航｜操作 一行 60px。
+   手机（≤960）：品牌行 52px + 导航行 44px；.bar 的 top 取负的品牌行高度，滚动时品牌行滚走、导航行吸顶。
+   操作区只有一个实心主按钮（获取插件），其余是文字链或浅色按钮。 */
+.app { --barRow: 60px; --brandRow: 52px; --navRow: 44px; --stickTop: var(--barRow); }
+.bar { position: sticky; top: 0; z-index: 5; background: rgba(255, 255, 255, .92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
+.barInner { max-width: 1328px; margin: 0 auto; padding: 0 24px; min-height: var(--barRow); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "brand nav actions"; align-items: center; column-gap: 28px; }
+.brand { grid-area: brand; display: flex; align-items: center; gap: 10px; text-decoration: none; min-width: 0; }
 .logo { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 18px; }
 .brandCopy { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .brandName { font-weight: 800; font-size: 18px; line-height: 1.1; letter-spacing: -.02em; white-space: nowrap; }
-.brandSlogan {
-  margin: 0;
-  max-width: 15.5em;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.45;
-  letter-spacing: .01em;
-  color: var(--sub);
-}
-.brandSloganEm {
-  margin-left: 2px;
-  font-weight: 700;
-  color: var(--accentInk);
-}
-.tabs { display: flex; flex-wrap: wrap; gap: 0 20px; align-items: center; min-width: 0; flex: 1 1 320px; }
-.menuGroup { display: flex; flex-wrap: wrap; align-items: center; }
-.groupLabel { font-size: 12px; font-weight: 700; color: var(--faint); padding-right: 4px; white-space: nowrap; }
-.tab { border: 0; background: none; padding: 0 12px; height: 44px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 500; color: var(--sub); white-space: nowrap; position: relative; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; border-radius: 8px; }
+.brandSlogan { margin: 0; font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--sub); white-space: nowrap; }
+.brandSloganEm { margin-left: 2px; font-weight: 700; color: var(--accentInk); }
+.tabs { grid-area: nav; display: flex; flex-wrap: nowrap; align-items: center; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.menuGroup { flex: none; display: flex; align-items: center; }
+/* 分组名只给读屏，视觉上用一条细竖线分组 */
+.groupLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.menuGroup + .menuGroup::before { content: ""; flex: none; width: 1px; height: 16px; margin: 0 8px; background: var(--line2); }
+/* 选中与未选中同字重，切换时导航不跳 */
+.tab { flex: none; border: 0; background: none; padding: 0 12px; height: var(--barRow); cursor: pointer; font: inherit; font-size: 15px; font-weight: 600; color: var(--sub); white-space: nowrap; position: relative; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
 .beta { font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 16px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line2); color: var(--sub); }
-.tab:hover { color: var(--ink); background: var(--wash); }
-.tabOn { color: var(--accentInk); font-weight: 800; }
+.tab:hover { color: var(--ink); }
+.tabOn { color: var(--ink); }
 .tabOn::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); }
 .tab:focus-visible, .btn:focus-visible, .input:focus-visible, .pill:focus-visible, .searchBtn:focus-visible, .hdrMain:focus-visible, .hdrPrimary:focus-visible, .hdrGhost:focus-visible, .avatarBtn:focus-visible, .menuItem:focus-visible, .agentHandle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .spacer { flex: 1; }
@@ -52,29 +48,33 @@
 .search input::placeholder { color: var(--sub); }
 .searchBtn { border: 0; background: var(--accent); color: #fff; border-radius: 999px; padding: 6px 16px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 700; }
 .searchBtn:hover { background: var(--accentInk); }
-/* 顶栏操作区：一个主按钮 + 一个账号入口。账号动作（账号、后台、退出）收进头像菜单，
-   不再并排堆在顶栏里；所有顶栏按钮共用同一高度与圆角。 */
-.barActions { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
-.hdrMain, .hdrPrimary, .hdrGhost { height: 36px; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 700; line-height: 1; text-decoration: none; white-space: nowrap; }
-.hdrMain { padding: 0 18px; border-color: var(--ink); background: var(--ink); color: #fff !important; font-size: 14px; font-weight: 800; letter-spacing: -.02em; box-shadow: 0 1px 0 rgba(15, 20, 25, .12), 0 6px 16px rgba(15, 20, 25, .14); }
-.hdrMain:hover { background: var(--blue2); border-color: var(--blue2); }
-.hdrMainMark { margin-left: 5px; font-size: 12px; font-weight: 700; opacity: .9; }
+.barActions { grid-area: actions; display: flex; align-items: center; gap: 10px; }
+.hdrMain, .hdrPrimary, .hdrGhost { height: 36px; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; line-height: 1; text-decoration: none; white-space: nowrap; }
+.hdrMain { padding: 0 6px; color: var(--sub) !important; font-weight: 600; }
+.hdrMain:hover { color: var(--ink) !important; }
+.hdrMainMark { margin-left: 3px; font-size: 12px; font-weight: 600; }
 .hdrPrimary { background: var(--accent); border-color: var(--accent); color: #fff !important; }
 .hdrPrimary:hover { background: var(--accentInk); border-color: var(--accentInk); }
 .hdrGhost { background: #fff; border-color: var(--line2); color: var(--ink); }
 .hdrGhost:hover { border-color: var(--ink); background: var(--wash); }
 .hdrLoading { width: 36px; height: 36px; border-radius: 50%; background: var(--blueSoft); }
 .accountWrap { position: relative; }
-.avatarBtn { width: 36px; height: 36px; padding: 0; border: 1px solid var(--ink); border-radius: 50%; background: var(--ink); color: #fff; font: inherit; font-size: 14px; font-weight: 800; line-height: 1; display: grid; place-items: center; cursor: pointer; }
-.avatarBtn:hover { background: var(--blue2); border-color: var(--blue2); }
+.avatarBtn { width: 36px; height: 36px; padding: 0; border: 1px solid var(--line2); border-radius: 50%; background: var(--wash); color: var(--ink); font: inherit; font-size: 14px; font-weight: 800; line-height: 1; display: grid; place-items: center; cursor: pointer; }
+.avatarBtn:hover { border-color: var(--ink); }
 .accountMenu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: 196px; padding: 6px; display: grid; gap: 2px; background: #fff; border: 1px solid var(--cardLine); border-radius: 14px; box-shadow: 0 12px 32px rgba(15, 20, 25, .14); }
 .menuWho { margin: 4px 10px 6px; color: var(--faint); font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menuItem { min-height: 44px; padding: 0 10px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; }
 .menuItem:hover { background: var(--wash); }
 .menuExit { color: var(--sub); font-weight: 500; }
+.menuItem .hdrMainMark { margin-left: auto; color: var(--faint); }
+
+/* 页脚：阿燃主站入口在这里常驻，手机顶栏不再塞外链 */
+.xFoot { max-width: 1328px; margin: 0 auto; padding: 18px 24px calc(22px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; color: var(--faint); font-size: 12.5px; }
+.xFoot a { color: var(--sub); font-weight: 600; text-decoration: none; }
+.xFoot a:hover { color: var(--ink); }
 
 /* 主体 */
-.main { max-width: 1328px; margin: 0 auto; padding: 28px 24px calc(80px + env(safe-area-inset-bottom, 0px)); }
+.main { max-width: 1328px; margin: 0 auto; padding: 28px 24px 48px; }
 .pageTitle { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 16px; }
 .pageTitle h1 { font-size: 30px; margin: 0; font-weight: 800; padding-bottom: 6px; border-bottom: 4px solid var(--ink); border-radius: 2px; }
 .h2 { font-size: 22px; margin: 0 0 4px; font-weight: 800; letter-spacing: -.01em; }
@@ -155,7 +155,7 @@
 .two { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
 
 /* 首页分区：统一节奏。标题用强调色竖线做左对齐锚点，板块间距固定 48px。 */
-.section { margin: 0 0 48px; scroll-margin-top: 88px; }
+.section { margin: 0 0 48px; scroll-margin-top: calc(var(--stickTop) + 16px); }
 .section:last-child { margin-bottom: 0; }
 .sectionHead { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; }
 .sectionMark { width: 4px; height: 26px; border-radius: 2px; background: var(--accent); flex: none; }
@@ -218,7 +218,7 @@
 .opsIntro .hint { margin: 0; max-width: 46em; }
 .opsHead .accountRow { margin: 0; gap: 10px; }
 .accountLabel { font-size: 13px; font-weight: 700; color: var(--sub); white-space: nowrap; }
-.opsStatus { position: sticky; top: 76px; z-index: 4; margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; background: var(--accentSoft); border: 1px solid var(--accentLine); color: var(--accentInk); font-size: 14px; font-weight: 600; }
+.opsStatus { position: sticky; top: calc(var(--stickTop) + 12px); z-index: 4; margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; background: var(--accentSoft); border: 1px solid var(--accentLine); color: var(--accentInk); font-size: 14px; font-weight: 600; }
 .panelNote { margin: 12px 0 0; line-height: 1.6; }
 .panelFoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .opsStack { display: grid; gap: 16px; margin-bottom: 16px; min-width: 0; }
@@ -322,23 +322,22 @@
 /* 平板及以下：单列内容，顶栏收成「品牌 / 操作」一行 + 「导航」一行 */
 @media (max-width: 960px) {
   .cols, .two, .agentGrid { grid-template-columns: 1fr; }
-  .barInner { gap: 0 12px; padding: 6px 12px 0; min-height: 0; }
-  .brand { order: 1; gap: 8px; }
+  .app { --stickTop: var(--navRow); }
+  .bar { top: calc(-1 * var(--brandRow)); }
+  .barInner { padding: 0 12px; min-height: 0; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand actions" "nav nav"; column-gap: 12px; }
+  .brand { height: var(--brandRow); gap: 8px; }
   .logo { width: 30px; height: 30px; font-size: 16px; }
-  .brandName { font-size: 16px; }
-  .brandSlogan { font-size: 11px; max-width: 14.5em; }
-  .barActions { order: 2; gap: 6px; }
-  .tabs { order: 3; flex: 0 0 100%; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-padding-inline: 12px; gap: 0;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%); }
-  .tabs::-webkit-scrollbar { display: none; }
-  .menuGroup { flex-wrap: nowrap; flex: none; }
-  .menuGroup + .menuGroup { margin-left: 10px; }
-  .groupLabel { display: none; }
-  .tab { padding: 0 12px; }
+  .brandName { font-size: 17px; }
+  .brandSlogan { display: none; }
+  .hdrMain { display: none; }
+  .barActions { gap: 8px; }
+  .tabs { height: var(--navRow); margin: 0 -12px; padding: 0 6px; border-top: 1px solid var(--line); }
+  .tab { height: var(--navRow); padding: 0 10px; }
+  .tabOn::after { left: 10px; right: 10px; }
   .search { flex-basis: 100%; min-width: 0; }
-  .main { padding: 20px 14px calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .main { padding: 20px 14px 40px; }
   .panel { padding: 16px; }
-  .section { scroll-margin-top: 104px; }
+
   .agentGrid { gap: 12px; }
   .slogan { font-size: 23px; }
 }
@@ -348,15 +347,15 @@
   .opsTitle { font-size: 24px; }
   .opsHead { padding-bottom: 16px; margin-bottom: 16px; }
   .opsHead .accountRow { grid-template-columns: auto 1fr; align-items: center; width: 100%; }
-  .opsStatus { top: 64px; }
   .pairRevoke { margin-left: 0; }
   .panelFoot .btn { flex: 1; }
-  .barInner { padding: 6px 12px 0; }
-  .hdrMain, .hdrPrimary, .hdrGhost { height: 40px; padding: 0 16px; }
-  .hdrMain { padding: 0 17px; }
-  .avatarBtn, .hdrLoading { width: 40px; height: 40px; }
-  .main { padding: 16px 12px calc(96px + env(safe-area-inset-bottom, 0px)); }
-  .section { margin-bottom: 28px; scroll-margin-top: 100px; }
+  .hdrPrimary, .hdrGhost { height: 38px; padding: 0 15px; }
+  .avatarBtn, .hdrLoading { width: 38px; height: 38px; }
+  /* 手机去掉白纸那一层的边框和内边距，内容只剩一层卡片 */
+  .xFrame :global([data-x-sheet]) { border: 0; border-radius: 0; padding: 0; }
+  .xFoot { padding-left: 14px; padding-right: 14px; }
+  .main { padding: 16px 12px 32px; }
+  .section { margin-bottom: 28px; }
   .sectionHead { gap: 10px; margin-bottom: 14px; }
   .sectionMark { height: 22px; }
   .sectionTitle { font-size: 21px; }
@@ -405,10 +404,9 @@
 
 /* 窄屏手机：行动区只留一个账号头像，主按钮保持可见但收窄内边距 */
 @media (max-width: 380px) {
-  .hdrPrimary { padding: 0 13px; }
-  .hdrMain { padding: 0 14px; font-size: 13px; }
-  .brand { max-width: calc(100% - 156px); }
-  .brandSlogan { font-size: 10px; line-height: 1.4; }
+  .hdrPrimary, .hdrGhost { padding: 0 13px; font-size: 13.5px; }
+  .tab { padding: 0 8px; font-size: 14.5px; }
+  .tabOn::after { left: 8px; right: 8px; }
   .slogan { font-size: 19px; }
   .metricRow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
   .metricCell dd { font-size: 15px; }
@@ -416,8 +414,7 @@
 
 /* 触屏按下反馈；动效仍尊重系统的「减少动态效果」设置 */
 @media (hover: none) {
-  .btn:active, .tab:active, .pill:active, .hdrGhost:active, .menuItem:active { background: var(--blueSoft); }
-  .hdrMain:active { background: var(--blue2); color: #fff; }
+  .btn:active, .pill:active, .hdrGhost:active, .menuItem:active { background: var(--blueSoft); }
   .primary:active, .hdrPrimary:active { background: var(--accentInk); color: #fff; }
 }
 @media (prefers-reduced-motion: no-preference) {

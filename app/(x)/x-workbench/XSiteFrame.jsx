@@ -7,6 +7,8 @@ import { sessionUserLabel, useSharedSession } from './sharedSession'
 import { WORKBENCH_MENU_GROUPS } from './tabs'
 import s from './workbench.module.css'
 
+const MAIN_SITE = 'https://2aran.com/'
+
 export default function XSiteFrame({ active, children }) {
   const { loading, user, signedIn } = useSharedSession()
   const [returnTo, setReturnTo] = useState('https://x.2aran.com/')
@@ -42,6 +44,7 @@ export default function XSiteFrame({ active, children }) {
   const initial = (accountLabel || '?').trim().slice(0, 1).toUpperCase()
   return (
     <div className={`${s.app} ${s.xFrame}`}>
+      {/* 手机：品牌行随页滚走，只留导航行吸顶（.bar 的负 top 等于品牌行高度）；桌面：品牌｜导航｜操作一行。 */}
       <header className={s.bar}>
         <div className={s.barInner}>
           <Link className={s.brand} href="/x-workbench">
@@ -63,16 +66,17 @@ export default function XSiteFrame({ active, children }) {
                   const section = href.includes('#')
                   const on = href === active || (active === '/x-workbench' && section && href.endsWith(hash || '#agents'))
                   const className = `${s.tab} ${on ? s.tabOn : ''}`
-                  const label = <>{item.label}{item.beta ? <span className={s.beta}>beta</span> : null}</>
+                  const label = <>{item.short || item.label}{item.beta ? <span className={s.beta}>beta</span> : null}</>
                   return item.external
-                    ? <a key={item.id} className={className} href={href} target="_blank" rel="noopener noreferrer">{label}</a>
-                    : <Link key={item.id} className={className} href={href} aria-current={on ? 'page' : undefined}>{label}</Link>
+                    ? <a key={item.id} className={className} href={href} target="_blank" rel="noopener noreferrer" title={item.label}>{label}</a>
+                    : <Link key={item.id} className={className} href={href} title={item.label} aria-current={on ? 'page' : undefined}>{label}</Link>
                 })}
               </div>
             ))}
           </nav>
+          {/* 操作区只有一个主按钮（获取插件）和账号入口；阿燃主站在桌面是文字链，手机收进头像菜单与页脚。 */}
           <div className={s.barActions}>
-            <a className={s.hdrMain} href="https://2aran.com/" rel="noopener noreferrer">
+            <a className={s.hdrMain} href={MAIN_SITE}>
               阿燃主站<span className={s.hdrMainMark} aria-hidden="true">↗</span>
             </a>
             <Link className={s.hdrPrimary} href="/extension">获取插件</Link>
@@ -85,6 +89,7 @@ export default function XSiteFrame({ active, children }) {
                     <p className={s.menuWho}>已登录 · {accountLabel}</p>
                     <a className={s.menuItem} role="menuitem" href="https://2aran.com/account">账号与订阅</a>
                     <Link className={s.menuItem} role="menuitem" href="/x-workbench/ops">站长后台<span className={s.beta}>开发中</span></Link>
+                    <a className={s.menuItem} role="menuitem" href={MAIN_SITE}>阿燃主站<span className={s.hdrMainMark} aria-hidden="true">↗</span></a>
                     <a className={`${s.menuItem} ${s.menuExit}`} role="menuitem" href={logoutHref}>退出登录</a>
                   </div>
                 ) : null}
@@ -95,6 +100,10 @@ export default function XSiteFrame({ active, children }) {
         </div>
       </header>
       <main className={s.main}>{children}</main>
+      <footer className={s.xFoot}>
+        <span>X大互动 · 帮助一批智能体拿到创作者收益</span>
+        <a href={MAIN_SITE}>阿燃主站 ↗</a>
+      </footer>
     </div>
   )
 }

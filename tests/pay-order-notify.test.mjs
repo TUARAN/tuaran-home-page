@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
+import { displayNameForUserId } from '../lib/auth/userDisplayName.js'
 import {
   buildPayOrderExcerpt,
+  payBuyerLabel,
   payOrderNotificationKey,
+  payResourceLabel,
+  presentPaidOrderExcerpt,
 } from '../lib/site/siteNotificationsCore.js'
 import {
   notificationHref,
@@ -28,6 +33,60 @@ test('paid order excerpts include amount and resource', () => {
   )
   assert.equal(
     buildPayOrderExcerpt({ event: 'contact', contactEmail: 'buyer@example.com' }),
+    '联系邮箱 buyer@example.com',
+  )
+})
+
+test('paid order excerpts show the buyer name and signature book title', async () => {
+  const buyerId = 'acct_ea69841cab694aee2bef000000000000'
+  const fun = displayNameForUserId(buyerId)
+  assert.equal(payBuyerLabel(buyerId, '阿然'), '阿然')
+  assert.equal(payBuyerLabel(buyerId), `${fun.emoji} ${fun.name}`)
+  assert.doesNotMatch(payBuyerLabel(buyerId), /acct_/)
+
+  const bookOrdersSource = await readFile(new URL('../lib/pay/bookOrders.mjs', import.meta.url), 'utf8')
+  const signatureTitles = [
+    ['seedance-guide', '《Seedance：电影级AI视频创作指南》'],
+    ['llm-underlying-logic', '《AI大模型的底层逻辑》'],
+    ['programmer-growth-notes', '《程序员成长手记》'],
+  ]
+  for (const [slug, title] of signatureTitles) {
+    assert.equal(payResourceLabel(`signature:${slug}`), title)
+    assert.match(bookOrdersSource, new RegExp(title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+  }
+
+  assert.equal(
+    buildPayOrderExcerpt({
+      event: 'created',
+      amountFen: 5280,
+      resourceKey: 'signature:seedance-guide',
+      userId: buyerId,
+      buyerName: '阿然',
+    }),
+    '¥52.80 · 《Seedance：电影级AI视频创作指南》 待支付 · 阿然',
+  )
+
+  const stored = '¥52.80 · signature:seedance-guide 待支付 · acct_ea69841cab694aee2be'
+  assert.equal(
+    presentPaidOrderExcerpt('paid-order:T20260101120000abcd:created', stored, {
+      amountFen: 5280,
+      resourceKey: 'signature:seedance-guide',
+      userId: buyerId,
+      buyerName: '阿然',
+    }),
+    '¥52.80 · 《Seedance：电影级AI视频创作指南》 待支付 · 阿然',
+  )
+  assert.equal(
+    presentPaidOrderExcerpt('paid-order:T20260101120000abcd:created', stored, null),
+    stored,
+  )
+  assert.equal(
+    presentPaidOrderExcerpt('paid-order:T20260101120000abcd:contact', '联系邮箱 buyer@example.com', {
+      amountFen: 5280,
+      resourceKey: 'signature:seedance-guide',
+      userId: buyerId,
+      buyerName: '阿然',
+    }),
     '联系邮箱 buyer@example.com',
   )
 })

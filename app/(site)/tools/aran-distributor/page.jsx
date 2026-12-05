@@ -176,7 +176,7 @@ export default function AranDistributorPage() {
             ['专用 Profile', 'Agent 默认使用名为 SyncBlog 的 Profile；任务里可改 profileId。'],
             ['未登录', 'handOff 给你本人，登录成功后再继续。'],
             ['正文来源', '默认打开站内原文 URL 读取页面正文，任务不带全文（防镜像）。'],
-            ['站长自用', '文章页 ego 按钮走任务台与全文；仅站长可见。'],
+            ['站长任务台', '调度电脑上的浏览器与译文和分发助手执行，不要求 ego lite；文章页 ego 按钮走任务台与全文，仅站长可见。'],
           ].map(([dt, dd]) => (
             <div key={dt} className="py-4">
               <dt className="font-medium">{dt}</dt>

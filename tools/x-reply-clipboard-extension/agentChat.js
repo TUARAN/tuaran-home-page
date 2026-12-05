@@ -1577,12 +1577,13 @@
     return box;
   }
 
-  function pageHead(kicker, title) {
+  function pageHead(title) {
     const head = el("header", "xrc-docs-head xrc-page-head xrc-agent-page-head");
     const pageTitle = el("strong", "xrc-agent-page-title", title);
     pageTitle.setAttribute("data-xrc-agent-page-title", "");
     const row = el("div");
-    row.append(el("small", "", kicker), pageTitle, statusStrip());
+    // v5.13 minimal: the title stands alone; the status light is the only state readout.
+    row.append(pageTitle, statusStrip());
     const tools = el("div", "xrc-agent-head-tools");
     const bell = actionButton("运行动态", "activity", "xrc-agent-tool xrc-agent-bell", "bell");
     bell.title = "运行动态";
@@ -1594,16 +1595,8 @@
     closeButton.title = "关闭插件";
     const palette = actionButton("命令面板（⌘K）", "palette", "xrc-agent-tool xrc-agent-palette-open", "command");
     palette.title = "命令面板（⌘K / Ctrl+K）";
-    palette.append(el("kbd", "xrc-agent-kbd", "⌘K"));
-    const theme = actionButton("外观", "theme", "xrc-agent-tool xrc-agent-theme", "theme");
-    theme.title = "切换外观";
-    const pause = el("button", "xrc-agent-tool xrc-agent-pause");
-    pause.type = "button";
-    pause.dataset.xrcAgentCommand = "暂停全部";
-    pause.title = "暂停全部（先确认）";
-    pause.setAttribute("aria-label", "暂停全部");
-    pause.append(icon("pause"), el("span", "xrc-agent-label", "暂停全部"));
-    tools.append(palette, theme, pause, bell, railZoomButton(), sizeMenu(), closeButton);
+    // Theme and 暂停全部 live in the ⌘K palette; the head keeps four icons.
+    tools.append(palette, bell, railZoomButton(), sizeMenu(), closeButton);
     head.append(row, tools);
     return head;
   }
@@ -1616,14 +1609,14 @@
     field.setAttribute("aria-label", "给大互动智能体发消息");
     field.setAttribute("enterkeyhint", "send");
     field.rows = 1;
-    field.placeholder = "问状态、今日数据或报警，也可以说暂停全部";
+    field.placeholder = "问点什么…";
     const send = el("button", "xrc-agent-send");
     send.type = "submit";
     send.title = "发送（Enter）";
     send.setAttribute("aria-label", "发送");
     send.append(icon("send"), el("span", "xrc-agent-label", "发送"));
     box.append(field, send);
-    form.append(box, el("p", "xrc-agent-hint", "Enter 发送 · Shift+Enter 换行 · 暂停或开始全部会先请你确认"));
+    form.append(box);
     return form;
   }
 
@@ -1762,7 +1755,7 @@
     }
     rail.append(top);
     const main = el("div", "xrc-agent-main");
-    const head = pageHead("AGENT", "大互动智能体");
+    const head = pageHead("大互动智能体");
     const log = el("div", "xrc-agent-log");
     log.setAttribute("data-xrc-agent-log", "");
     log.setAttribute("role", "log");

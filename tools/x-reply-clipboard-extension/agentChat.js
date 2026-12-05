@@ -1219,9 +1219,12 @@
     const close = actionButton("关闭动态", "activity", "xrc-agent-tool", "close");
     close.title = "关闭动态";
     head.append(title, clear, close);
+    // v5.22.0：面板的状态灯（注意 / 暂停）挂在动态最前面，正常时不显示。
+    const status = el("div", "xrc-agent-activity-status");
+    status.setAttribute("data-xrc-agent-activity-status", "");
     const list = el("ol", "xrc-agent-activity-list");
     list.setAttribute("data-xrc-agent-activity-list", "");
-    drawer.append(head, list);
+    drawer.append(head, status, list);
     return drawer;
   }
 
@@ -2365,6 +2368,10 @@
     // The model form moves into the 我的 page, so it is edited in place.
     const modelSlot = rootNode.querySelector("[data-xrc-agent-mine-model]");
     if (modelSlot && host.mountModelSettings?.(modelSlot)) modelSlot.dataset.xrcAgentMounted = "1";
+    // The panel status light moves to the top of 运行动态 instead of sitting under the chat.
+    const statusSlot = rootNode.querySelector("[data-xrc-agent-activity-status]");
+    const statusLight = panel.querySelector?.("[data-xrc-status]");
+    if (statusSlot && statusLight) statusSlot.append(statusLight);
     const storage = storageOf(host);
     ensureRailHandle(panel);
     panel.addEventListener("click", (event) => {

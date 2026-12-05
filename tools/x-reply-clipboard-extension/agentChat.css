@@ -2631,59 +2631,52 @@
   border-bottom-left-radius: 0;
 }
 
-/* Window size menu: 最大 / 大 / 小 / 最小 under the head zoom button. */
-#x-reply-clipboard-panel .xrc-docs-head.xrc-agent-page-head > .xrc-agent-head-tools { position: relative; }
-#x-reply-clipboard-panel .xrc-agent-size-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 73;
-  display: grid;
-  gap: 2px;
-  width: 148px;
-  padding: 5px;
-  border: 1px solid var(--xrc-line);
-  border-radius: 10px;
-  background: var(--xrc-elevated);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--xrc-signal) 30%, transparent), 0 18px 48px rgba(0, 0, 0, 0.28);
-}
-#x-reply-clipboard-panel .xrc-agent-size-menu[hidden] { display: none; }
-#x-reply-clipboard-panel .xrc-docs-head.xrc-agent-page-head .xrc-agent-size-menu > .xrc-agent-size-item {
-  display: flex;
+/* v5.16.0 窗口大小：页头里的四档直选开关，四根竖条从左到右依次变宽，当前档实心。 */
+#x-reply-clipboard-panel .xrc-docs-head.xrc-agent-page-head .xrc-agent-sizes {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
+  gap: 1px;
+  height: 24px;
+  margin: 0 4px;
+  padding: 2px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--xrc-text) 5%, transparent);
+}
+#x-reply-clipboard-panel .xrc-docs-head.xrc-agent-page-head .xrc-agent-sizes > .xrc-agent-size-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
   margin: 0;
-  padding: 7px 8px 7px 26px;
-  position: relative;
+  padding: 0;
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--xrc-text);
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 1.2;
-  text-align: left;
+  color: var(--xrc-faint, var(--xrc-muted));
   cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
-#x-reply-clipboard-panel .xrc-docs-head.xrc-agent-page-head .xrc-agent-size-menu > .xrc-agent-size-item:is(:hover, :focus-visible) { background: var(--xrc-workspace-soft); outline: none; }
-#x-reply-clipboard-panel .xrc-docs-head.xrc-agent-page-head .xrc-agent-size-menu > .xrc-agent-size-item[aria-checked="true"] { color: var(--xrc-signal); }
-#x-reply-clipboard-panel .xrc-docs-head.xrc-agent-page-head .xrc-agent-size-menu > .xrc-agent-size-item[aria-checked="true"]::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 10px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  transform: translateY(-50%);
+#x-reply-clipboard-panel .xrc-docs-head.xrc-agent-page-head .xrc-agent-sizes > .xrc-agent-size-step:hover { color: var(--xrc-text); }
+#x-reply-clipboard-panel .xrc-docs-head.xrc-agent-page-head .xrc-agent-sizes > .xrc-agent-size-step:focus-visible { outline: 2px solid var(--xrc-accent); outline-offset: 0; }
+#x-reply-clipboard-panel .xrc-docs-head.xrc-agent-page-head .xrc-agent-sizes > .xrc-agent-size-step[aria-checked="true"] {
+  background: var(--xrc-elevated, #fff);
+  color: var(--xrc-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
-#x-reply-clipboard-panel .xrc-agent-size-width {
-  margin-left: auto;
-  color: var(--xrc-faint);
-  font: 10px var(--xrc-mono);
+#x-reply-clipboard-panel .xrc-agent-size-bar {
+  display: block;
+  height: 10px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  box-sizing: border-box;
 }
+#x-reply-clipboard-panel .xrc-agent-size-step[data-xrc-agent-step="1"] .xrc-agent-size-bar { width: 5px; }
+#x-reply-clipboard-panel .xrc-agent-size-step[data-xrc-agent-step="2"] .xrc-agent-size-bar { width: 8px; }
+#x-reply-clipboard-panel .xrc-agent-size-step[data-xrc-agent-step="3"] .xrc-agent-size-bar { width: 11px; }
+#x-reply-clipboard-panel .xrc-agent-size-step[data-xrc-agent-step="4"] .xrc-agent-size-bar { width: 14px; }
+#x-reply-clipboard-panel .xrc-agent-size-step[aria-checked="true"] .xrc-agent-size-bar { background: currentColor; }
 
 /* 顶部状态灯：正常 / 注意 / 暂停。页签角色与零运行预警并入灯内，首屏只留对话和灯。 */
 #x-reply-clipboard-panel .xrc-status {

@@ -69,6 +69,9 @@ test('首屏只留对话和状态灯；低频工具折叠在设置中心并留�
   const content = await readFile(new URL('content.js', extensionDir), 'utf8');
   const css = await readFile(new URL('agentChat.css', extensionDir), 'utf8');
   assert.ok(content.indexOf('data-xrc-status data-level') < content.indexOf('data-xrc-agent-home aria-label'));
+  // v5.15.1：状态灯排到对话之后作底部状态栏，详情向上展开。
+  assert.match(css, /> \.xrc-status\[data-xrc-status\] \{\n  order: 90;/);
+  assert.match(css, /\.xrc-status-detail \{\n  top: auto;\n  bottom: calc\(100% \+ 4px\);/);
   assert.match(content, /data-xrc-admin-tools>后台工具/);
   assert.match(content, /x\.2aran\.com\/x-workbench\/ops#plugin-console/);
   assert.match(content, /<details class="xrc-low-tools" data-xrc-low-tools>[\s\S]*data-xrc-toolbox-open[\s\S]*data-xrc-experiments[\s\S]*<\/details>/);

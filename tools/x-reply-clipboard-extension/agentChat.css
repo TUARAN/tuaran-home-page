@@ -2862,3 +2862,14 @@
 }
 #x-reply-clipboard-panel .xrc-agent-quickbar > .xrc-agent-quick svg { width: 13px; height: 13px; flex: none; }
 :is(#x-reply-clipboard-panel[data-xrc-agent-busy="1"], #x-reply-clipboard-panel [data-xrc-agent-busy="1"]) .xrc-agent-quickbar > .xrc-agent-quick { opacity: 0.5; pointer-events: none; }
+
+/* v5.15.1：状态灯不占顶部，改作底部状态栏，贴在底部页签之上；详情向上展开。 */
+#x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"]) > .xrc-status[data-xrc-status] {
+  order: 90;
+  margin: 4px 10px 6px 52px;
+}
+#x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"]) > .xrc-status[data-xrc-status] .xrc-status-detail {
+  top: auto;
+  bottom: calc(100% + 4px);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.12);
+}

@@ -2,8 +2,8 @@ import AdminPageGate from '../../components/AdminPageGate'
 import SeoManagementConsole from './SeoManagementConsole'
 
 export const metadata = {
-  title: 'SEO 管理',
-  description: '站点 SEO 策略、页面覆盖、Sitemap 与演进治理控制台。',
+  title: 'SEO / GEO 管理',
+  description: '站点 SEO 与 GEO 策略、页面覆盖、AI 检索入口、引用监测与演进治理控制台。',
   robots: {
     index: false,
     follow: false,
@@ -14,9 +14,9 @@ export const metadata = {
 export default function AdminSeoPage() {
   return (
     <AdminPageGate
-      label="SEO 管理"
+      label="SEO / GEO 管理"
       returnTo="/admin/seo"
-      description="站点 SEO 策略、页面覆盖与演进治理控制台，仅站长本人可见。"
+      description="站点 SEO 与 GEO 策略、页面覆盖与引用治理控制台，仅站长本人可见。"
     >
       <SeoManagementConsole />
     </AdminPageGate>

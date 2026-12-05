@@ -9279,10 +9279,11 @@
   }
 
   function syncMonitorMenu(panel) {
+    // v5.14.0：异常监控并入数据页（每日报告）末尾，随数据页一起显示。
     const monitor = panel.querySelector("[data-xrc-monitor]");
-    if (monitor) monitor.hidden = !monitorOpen;
-    panel.querySelector("[data-xrc-monitor-open]")?.setAttribute("aria-expanded", monitorOpen ? "true" : "false");
-    if (!monitorOpen) return;
+    const open = reportOpen || monitorOpen;
+    panel.querySelector("[data-xrc-monitor-open]")?.setAttribute("aria-expanded", open ? "true" : "false");
+    if (!open || !monitor) return;
     const active = state.assistantMode;
     const status = isPosterMode(active) ? state.poster?.status
       : active === "mutual" ? state.mutual?.status
@@ -9320,7 +9321,7 @@
       if (panel.isConnected) summary.textContent = error?.message || "读取限制记录失败";
       return;
     }
-    if (!panel.isConnected || !monitorOpen) return;
+    if (!panel.isConnected || !(reportOpen || monitorOpen)) return;
     if (!result?.ok) {
       summary.textContent = result?.error || "读取限制记录失败";
       return;
@@ -9853,34 +9854,10 @@
             </details>
           </div>
         </section>
-        <section class="xrc-monitor" data-xrc-monitor hidden aria-label="异常监控中心">
-          <div class="xrc-docs-head xrc-page-head">
-            <div><small>EXCEPTION MONITOR</small><strong>异常监控中心</strong><span>当前窗口状态与各任务异常处理</span></div>
-            <button type="button" data-xrc-monitor-close aria-label="关闭异常监控中心">×</button>
-          </div>
-          <div class="xrc-docs-content">
-            <section class="xrc-docs-section xrc-monitor-current">
-              <div class="xrc-docs-title"><b>NOW</b><span><strong data-xrc-monitor-current>当前任务 · 0 次异常/重试</strong><small>仅统计当前 X 窗口；排班任务共用一个执行页签</small></span></div>
-              <p data-xrc-monitor-detail>待命</p>
-            </section>
-            <section class="xrc-docs-section xrc-limit-monitor">
-              <div class="xrc-docs-title"><b>01</b><span><strong>限制观察</strong><small>本机最多 6000 条、近 30 天 · 按当前账号统计</small></span></div>
-              <p data-xrc-limit-summary>正在读取本地记录…</p>
-              <div class="xrc-limit-entries" data-xrc-limit-entries>暂无受限事件</div>
-              <p class="xrc-docs-note">回复测试模型只观察已确认成功和明确受限的时间。窗口数量不是平台阈值：插件外操作、帖子差异和账号状态无法从本地记录确认。遇到限制时不会为测试提高频率。</p>
-              <button type="button" data-xrc-limit-refresh>刷新记录</button>
-            </section>
-            <section class="xrc-docs-section">
-              <div class="xrc-docs-title"><b>02</b><span><strong>如何处理异常</strong><small>统一说明在站点文档中心</small></span></div>
-              <p class="xrc-docs-note">当前窗口状态和限制记录在上方。任务状态、风控倒计时及各项恢复规则，以站点文档中心为准。</p>
-              <button type="button" class="xrc-flow-docs-link" data-xrc-docs-target="xrc-docs-risk">打开风控与异常恢复 ↗</button>
-            </section>
-          </div>
-        </section>
         <section class="xrc-report-page" data-xrc-report-page hidden aria-label="每日报告">
           <div class="xrc-docs-head xrc-page-head">
-            <div><small>DAILY REPORT</small><strong>每日报告</strong><span>只统计当前账号，自动同步到站长后台</span></div>
-            <button type="button" data-xrc-report-close aria-label="关闭每日报告">×</button>
+            <div><small>DATA</small><strong>数据</strong><span>每日报告、当前异常与限制记录 · 只统计当前账号</span></div>
+            <button type="button" data-xrc-report-close aria-label="关闭数据页">×</button>
           </div>
           <div class="xrc-docs-content">
             <section class="xrc-docs-section">
@@ -9913,6 +9890,22 @@
                 <span>关注 <b data-xrc-report-total-follows>0</b></span><span>取关 <b data-xrc-report-total-unfollows>0</b></span>
                 <span>发帖 <b data-xrc-report-total-posts>0</b></span><span>社群 <b data-xrc-report-total-community-shares>0</b></span><span>删帖 <b data-xrc-report-total-prunes>0</b></span><span>删评论 <b data-xrc-report-total-reply-prunes>0</b></span>
               </div>
+            </section>
+            <section class="xrc-docs-section xrc-monitor-current" data-xrc-monitor aria-label="异常监控">
+              <div class="xrc-docs-title"><b>NOW</b><span><strong data-xrc-monitor-current>当前任务 · 0 次异常/重试</strong><small>仅统计当前 X 窗口；排班任务共用一个执行页签</small></span></div>
+              <p data-xrc-monitor-detail>待命</p>
+            </section>
+            <section class="xrc-docs-section xrc-limit-monitor">
+              <div class="xrc-docs-title"><b>01</b><span><strong>限制观察</strong><small>本机最多 6000 条、近 30 天 · 按当前账号统计</small></span></div>
+              <p data-xrc-limit-summary>正在读取本地记录…</p>
+              <div class="xrc-limit-entries" data-xrc-limit-entries>暂无受限事件</div>
+              <p class="xrc-docs-note">回复测试模型只观察已确认成功和明确受限的时间。窗口数量不是平台阈值：插件外操作、帖子差异和账号状态无法从本地记录确认。遇到限制时不会为测试提高频率。</p>
+              <button type="button" data-xrc-limit-refresh>刷新记录</button>
+            </section>
+            <section class="xrc-docs-section">
+              <div class="xrc-docs-title"><b>02</b><span><strong>如何处理异常</strong><small>统一说明在站点文档中心</small></span></div>
+              <p class="xrc-docs-note">当前窗口状态和限制记录在上方。任务状态、风控倒计时及各项恢复规则，以站点文档中心为准。</p>
+              <button type="button" class="xrc-flow-docs-link" data-xrc-docs-target="xrc-docs-risk">打开风控与异常恢复 ↗</button>
             </section>
           </div>
         </section>
@@ -10514,22 +10507,25 @@
           state.panelView = "normal";
           writeSaved({ running: state.running, total: state.total });
         }
-        monitorOpen = !monitorOpen;
-        if (monitorOpen) {
-          configOpen = false;
-          toolboxOpen = false;
-          reportOpen = false;
-          hubOpen = false;
-          scheduleDeskOpen = false;
-          alertsDeskOpen = false;
-          syncConfigMenu(panel);
-          syncToolboxMenu(panel);
-          syncReportPage(panel);
-          syncHubPage(panel);
-        }
+        // 异常记录不再是独立页：打开数据页并滚到异常监控段。
+        monitorOpen = false;
+        reportOpen = true;
+        configOpen = false;
+        toolboxOpen = false;
+        hubOpen = false;
+        scheduleDeskOpen = false;
+        alertsDeskOpen = false;
+        syncConfigMenu(panel);
+        syncToolboxMenu(panel);
+        syncHubPage(panel);
+        syncReportPage(panel);
         syncMonitorMenu(panel);
-        if (monitorOpen) void loadLimitMonitor(panel);
+        void loadLimitMonitor(panel);
+        refreshDailyReport(panel).catch((error) => {
+          panel.querySelector("[data-xrc-daily-status]").textContent = error?.message || "读取报告失败";
+        });
         renderPanel();
+        panel.querySelector("[data-xrc-monitor]")?.scrollIntoView?.({ block: "start" });
       });
       panel.querySelector("[data-xrc-status-light]")?.addEventListener("click", (event) => {
         const detail = panel.querySelector("[data-xrc-status-detail]");
@@ -10550,11 +10546,6 @@
         panel.querySelector("[data-xrc-monitor-open]")?.click();
       });
       panel.querySelector("[data-xrc-limit-refresh]")?.addEventListener("click", () => { void loadLimitMonitor(panel); });
-      panel.querySelector("[data-xrc-monitor-close]").addEventListener("click", () => {
-        monitorOpen = false;
-        syncMonitorMenu(panel);
-        renderPanel();
-      });
       panel.querySelectorAll("[data-xrc-report-open]").forEach((reportButton) => reportButton.addEventListener("click", () => {
         if (state.panelView === "collapsed") {
           state.panelView = "normal";
@@ -10572,6 +10563,7 @@
         syncToolboxMenu(panel);
         syncHubPage(panel);
         syncReportPage(panel);
+        void loadLimitMonitor(panel);
         refreshDailyReport(panel).catch((error) => {
           panel.querySelector("[data-xrc-daily-status]").textContent = error?.message || "读取报告失败";
         });

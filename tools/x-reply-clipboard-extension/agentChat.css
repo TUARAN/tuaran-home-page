@@ -2796,9 +2796,6 @@
   gap: 18px;
   flex: 1 1 auto;
   min-height: 0;
-  width: 100%;
-  max-width: 680px;
-  margin: 0 auto;
   padding: 14px 16px 22px;
   overflow: auto;
 }
@@ -2871,8 +2868,42 @@
 }
 #x-reply-clipboard-panel .xrc-agent-mine-choice:is(:hover, :focus-visible) { color: var(--xrc-text); outline: none; }
 #x-reply-clipboard-panel .xrc-agent-mine-choice.is-active { background: var(--xrc-workspace-soft); color: var(--xrc-text); font-weight: 600; }
-#x-reply-clipboard-panel .xrc-agent-mine-body > .xrc-agent-menu-meta { justify-content: center; padding: 0 4px; color: var(--xrc-faint); }
+/* v5.21.0：账号、版本、IP 收进「账号」卡的「当前账号」一节，和标题文字对齐。 */
+#x-reply-clipboard-panel .xrc-agent-mine-section > .xrc-agent-menu-meta { gap: 2px; padding-left: 36px; }
+#x-reply-clipboard-panel .xrc-agent-mine-section > .xrc-agent-menu-meta > :is(.xrc-agent-pool-account, .xrc-agent-version, .xrc-agent-ip) {
+  min-height: 24px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--xrc-muted);
+  font-size: var(--xrc-fs-sm, 12px);
+  text-align: left;
+}
+#x-reply-clipboard-panel .xrc-agent-mine-section > .xrc-agent-menu-meta .xrc-agent-icon { flex-basis: 14px; width: 14px; height: 14px; color: var(--xrc-faint); }
+#x-reply-clipboard-panel .xrc-agent-mine-section > .xrc-agent-menu-meta .xrc-agent-ip:is(:hover, :focus-visible) { color: var(--xrc-text); outline: none; }
 @media (max-width: 420px) {
   #x-reply-clipboard-panel .xrc-agent-mine-section.is-row { grid-template-columns: 1fr; }
   #x-reply-clipboard-panel .xrc-agent-mine-choices { justify-self: start; }
+}
+
+/* v5.21.0：底部状态灯不再铺满一整条：收成左下角一枚小点加两个字，原因悬停或点开再看。 */
+#x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"]) > .xrc-status[data-xrc-status] {
+  align-self: flex-start;
+  margin: 2px 10px 4px 52px;
+}
+#x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"]) > .xrc-status[data-xrc-status] .xrc-status-light {
+  width: auto;
+  gap: 5px;
+  padding: 2px 6px;
+  background: transparent;
+  color: var(--xrc-faint, var(--xrc-muted));
+  font-size: var(--xrc-fs-xs, 11px);
+}
+#x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"]) > .xrc-status[data-xrc-status] .xrc-status-light:is(:hover, :focus-visible) { color: var(--xrc-text); }
+#x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"]) > .xrc-status[data-xrc-status] .xrc-status-light i { flex-basis: 6px; width: 6px; height: 6px; }
+#x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"]) > .xrc-status[data-xrc-status] .xrc-status-light strong { font-weight: 500; }
+#x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"]) > .xrc-status[data-xrc-status] .xrc-status-light span { display: none; }
+#x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"]) > .xrc-status[data-xrc-status] .xrc-status-detail {
+  right: auto;
+  width: min(300px, calc(100vw - 80px));
 }

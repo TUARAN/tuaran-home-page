@@ -9573,6 +9573,7 @@
     host.dataset.level = model.level;
     host.querySelector("[data-xrc-status-label]").textContent = model.label;
     host.querySelector("[data-xrc-status-reason]").textContent = model.reason;
+    host.querySelector("[data-xrc-status-light]")?.setAttribute("title", `${model.label}：${model.reason}（点开看详情）`);
     const list = host.querySelector("[data-xrc-status-reasons]");
     list.replaceChildren(...(model.reasons.length ? model.reasons : [{ level: "ok", text: model.reason }]).map((item) => {
       const li = document.createElement("li");

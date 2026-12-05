@@ -340,13 +340,13 @@ test('v5 home is wired without publishing or changing the writing provider order
   const catalog = await readFile(new URL('../../lib/content/resourceCatalog.js', import.meta.url), 'utf8')
   const siteVersion = await readFile(new URL('../../lib/community/xExtensionVersion.js', import.meta.url), 'utf8')
   const scripts = manifest.content_scripts[3].js
-  assert.equal(manifest.version, '5.20.0')
+  assert.equal(manifest.version, '5.21.0')
   assert.equal(manifest.name, 'X 大互动智能体')
   assert.ok(scripts.indexOf('agentPlanner.js') < scripts.indexOf('agentChat.js'))
   assert.ok(scripts.indexOf('agentChat.js') < scripts.indexOf('content.js'))
   assert.ok(scripts.indexOf('experiments.js') > scripts.indexOf('content.js'))
   assert.ok(manifest.content_scripts[3].css.includes('agentChat.css'))
-  assert.match(readme, /当前本地源码为 v5\.20\.0/)
+  assert.match(readme, /当前本地源码为 v5\.21\.0/)
   assert.match(chat, /const COCKPIT_TABS = \[\["对话", "chat", "thread"\], \["排班", "schedule", "advanced"\], \["数据", "report", "report"\], \["我的", "mine", "persona"\]\];/)
   assert.doesNotMatch(chat, /xrc-agent-palette|data-xrc-agent-more/)
   assert.doesNotMatch(css, /xrc-agent-palette/)
@@ -761,7 +761,7 @@ test('我的 is a bottom tab: it shows pages, settings and version, and the head
   assert.equal(page.hidden, false)
   assert.match(tab.className, /is-active/)
   // Every section is expanded on the page itself: no click-through rows.
-  for (const section of ['profile', 'memory', 'model', 'theme']) {
+  for (const section of ['account', 'profile', 'memory', 'model', 'theme']) {
     assert.ok(page.querySelector(`[data-xrc-agent-mine-section="${section}"]`), section)
   }
   // Only self settings: docs and reset stay in the panel header.
@@ -774,8 +774,10 @@ test('我的 is a bottom tab: it shows pages, settings and version, and the head
   assert.equal(page.querySelectorAll('[data-xrc-agent-action="theme-set"]').length, 3)
   assert.equal(page.querySelector('[data-xrc-agent-action="reset"]'), null)
   assert.equal(page.querySelector('[data-xrc-agent-action="docs"]'), null)
-  assert.ok(page.querySelector('[data-xrc-agent-version]'))
-  assert.ok(page.querySelector('[data-xrc-agent-ip]'))
+  const who = page.querySelector('[data-xrc-agent-mine-section="account"]')
+  assert.ok(who.querySelector('[data-xrc-agent-version]'))
+  assert.ok(who.querySelector('[data-xrc-agent-ip]'))
+  assert.ok(who.querySelector('[data-xrc-agent-pool-account]'))
   await home.listeners.click[0]({ target: home.querySelector('[data-xrc-agent-action="chat"]') })
   assert.equal(page.hidden, true)
   assert.doesNotMatch(tab.className, /is-active/)

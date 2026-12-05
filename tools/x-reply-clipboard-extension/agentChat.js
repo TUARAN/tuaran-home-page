@@ -1614,7 +1614,7 @@
     return form;
   }
 
-  // v5.15.0：四条常用命令常驻在输入框上方，和 ⌘K 命令面板共用同一份 PALETTE_COMMANDS。
+  // v5.15.0：四条常用命令常驻在输入框上方（v5.17.2 起 ⌘K 面板不再重复列出）。
   function quickCommands() {
     const bar = el("div", "xrc-agent-quickbar");
     bar.setAttribute("data-xrc-agent-quickbar", "");
@@ -1708,15 +1708,7 @@
       item.append(el("small", "xrc-agent-palette-hint", hint));
       list.append(item);
     }
-    list.append(el("small", "xrc-agent-palette-group", "命令"));
-    for (const [text, iconName, hint] of PALETTE_COMMANDS) {
-      const item = el("button", "xrc-agent-menu-item xrc-agent-palette-item");
-      item.type = "button";
-      item.dataset.xrcAgentCommand = text;
-      item.dataset.xrcAgentKeywords = `${text} ${hint}`;
-      item.append(icon(iconName), el("span", "xrc-agent-label", text), el("small", "xrc-agent-palette-hint", hint));
-      list.append(item);
-    }
+    // v5.17.2：四条命令只常驻在输入框上方，⌘K 面板里不再重复列一组「命令」。
     box.append(search, list, chromeReadout("xrc-agent-menu-meta"));
     palette.append(box);
     return palette;

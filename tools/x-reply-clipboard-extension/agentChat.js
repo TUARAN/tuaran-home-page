@@ -10,11 +10,10 @@
   const THREAD_DOCK_WIDTH = 720;
   const PANEL_LARGE = 920;
   // Four window sizes behind the head zoom button. 最大 is the enlarged width the user last kept.
+  // v5.17.0：窗口只留两档——大（完整左栏，宽度可拖动记忆）和小（图标左栏）。
   const PANEL_SIZES = Object.freeze([
-    Object.freeze({ key: "max", label: "最大", width: PANEL_LARGE, rail: "full" }),
-    Object.freeze({ key: "large", label: "大", width: THREAD_DOCK_WIDTH, rail: "full" }),
-    Object.freeze({ key: "small", label: "小", width: FRAME_DEFAULT.width, rail: "icons" }),
-    Object.freeze({ key: "min", label: "最小", width: FRAME_MIN.width, rail: "icons" })
+    Object.freeze({ key: "large", label: "大", width: PANEL_LARGE, rail: "full" }),
+    Object.freeze({ key: "small", label: "小", width: FRAME_DEFAULT.width, rail: "icons" })
   ]);
   const MAX_TURNS = 40;
   const MAX_THREADS = 30;
@@ -814,7 +813,7 @@
   }
 
   function sizeWidth(size, largeWidth) {
-    if (size.key !== "max") return size.width;
+    if (size.key !== "large") return size.width;
     return Math.max(THREAD_DOCK_WIDTH + 1, Number(largeWidth) || PANEL_LARGE);
   }
 
@@ -1522,7 +1521,7 @@
     return button;
   }
 
-  // v5.16.0：窗口大小改成页头里的四档直选开关（最小 → 最大，从左到右变宽），
+  // v5.16.0：窗口大小改成页头里的直选开关（小 → 大，从左到右变宽），
   // 一眼看到当前档位，点一下就切，不再藏在放大镜下拉菜单里。
   function sizeSwitch() {
     const group = el("div", "xrc-agent-sizes");
@@ -2109,7 +2108,7 @@
     const panel = panelOf(rootNode);
     const largeWidth = panel.dataset?.xrcAgentLarge;
     const current = panel.dataset?.xrcAgentSize || panelSizeFor(panel.dataset?.xrcAgentWidth, largeWidth);
-    const size = PANEL_SIZES.find((item) => item.key === current) || PANEL_SIZES[2];
+    const size = PANEL_SIZES.find((item) => item.key === current) || PANEL_SIZES[PANEL_SIZES.length - 1];
     for (const item of nodesOf(panel, "[data-xrc-agent-size]")) {
       const key = item.dataset?.xrcAgentSize;
       const preset = PANEL_SIZES.find((entry) => entry.key === key);

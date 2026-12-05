@@ -2864,3 +2864,11 @@
   bottom: calc(100% + 4px);
   box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.12);
 }
+
+/* v5.17.1：非对话页（数据 / 排班 / 设置）运行带钉在顶部，铺实底色并加分隔线，
+   下面滚动的内容不再从运行带里透出来。 */
+#x-reply-clipboard-panel[data-xrc-home="agent"]:is(:not([data-xrc-page="main"]), [data-desk="task"], [data-xrc-config="open"], [data-xrc-toolbox="open"]) .xrc-agent-band {
+  background: var(--xrc-home-bg, var(--xrc-elevated, #fbfaf7));
+  border-bottom: 1px solid var(--xrc-line);
+  overflow: hidden;
+}

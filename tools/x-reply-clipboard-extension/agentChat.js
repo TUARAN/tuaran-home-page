@@ -1642,7 +1642,7 @@
   }
 
   // v5.10 cockpit: five tabs at the bottom; low-frequency actions live in the ⌘K palette.
-  const COCKPIT_TABS = [["对话", "chat", "thread"], ["排班", "schedule", "advanced"], ["报告", "report", "report"], ["监控", "monitor", "monitor"], ["工具", "toolbox", "toolbox"]];
+  const COCKPIT_TABS = [["对话", "chat", "thread"], ["排班", "schedule", "advanced"], ["数据", "report", "report"]];
   const PALETTE_ACTIONS = [["记忆", "profile", "persona", "账号人格与记忆"], ["模型", "model", "model", "模型与线路设置"], ["外观", "theme", "theme", "浅色 / 深色 / 跟随系统"], ["说明", "docs", "docs", "文档中心"], ["重置", "reset", "reset", "重置面板"]];
   const PALETTE_COMMANDS = [["暂停全部", "pause", "先确认再暂停"], ["开始全部", "arrow", "先确认再开始"], ["现在在干什么", "spark", "读取运行状态"], ["最近有报警吗", "shield", "看报警"]];
 
@@ -1745,7 +1745,7 @@
     const top = el("div", "xrc-agent-rail-top");
     for (const [label, action, iconName] of COCKPIT_TABS) {
       const button = railButton(label, action, iconName);
-      if (action === "monitor") {
+      if (action === "report") {
         const badge = el("span", "xrc-agent-tab-badge", "");
         badge.setAttribute("data-xrc-agent-alerts", "");
         setHidden(badge, true);
@@ -2085,8 +2085,7 @@
     if (!panel?.dataset) return "chat";
     if (panel.dataset.xrcPage === "schedule") return "schedule";
     if (panel.dataset.xrcPage === "report") return "report";
-    if (panel.dataset.xrcPage === "monitor") return "monitor";
-    if (panel.dataset.xrcToolbox === "open") return "toolbox";
+    if (panel.dataset.xrcPage === "monitor") return "report";
     if (panel.dataset.xrcConfig === "open") return panel.dataset.xrcConfigPage || "model";
     return "chat";
   }

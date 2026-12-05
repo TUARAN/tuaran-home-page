@@ -2791,3 +2791,42 @@
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-agent-band .xrc-agent-countdown { color: var(--xrc-muted); font-weight: 400; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-agent-composer { box-shadow: none; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-status-light { border-color: transparent; background: var(--xrc-soft, transparent); }
+
+/* v5.14.0：顶部状态灯与 content.css 通用 .xrc-status 提示框同名，这里清掉外框、底色和内边距；
+   下拉详情抬到页头之上，不再被标题和运行带盖住。 */
+#x-reply-clipboard-panel > .xrc-status[data-xrc-status] {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 400;
+  z-index: 60;
+}
+#x-reply-clipboard-panel > .xrc-status[data-xrc-status] .xrc-status-light { padding: 5px 10px; }
+#x-reply-clipboard-panel > .xrc-status[data-xrc-status] .xrc-status-light strong { font-weight: 600; }
+#x-reply-clipboard-panel > .xrc-status[data-xrc-status] .xrc-status-detail {
+  z-index: 60;
+  padding: 10px 12px;
+  background: var(--xrc-elevated, #fff);
+  font-weight: 400;
+}
+#x-reply-clipboard-panel > .xrc-status[data-xrc-status] .xrc-status-detail ul {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 8px;
+  padding-left: 16px;
+  list-style: disc outside;
+}
+#x-reply-clipboard-panel > .xrc-status[data-xrc-status] .xrc-status-detail li { line-height: 1.5; }
+#x-reply-clipboard-panel > .xrc-status[data-xrc-status] .xrc-status-detail button {
+  padding: 4px 10px;
+  border: 1px solid var(--xrc-line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--xrc-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}

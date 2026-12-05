@@ -1,31 +1,29 @@
 ---
 name: 2aran-distributor
 description: >
-  东尼分发 Skill（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
+  东尼分发 Skill（2aran-distributor）。把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台；站长任务台用调度电脑浏览器，自备账号模式用 ego lite。
   Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/观点帖同步到自己的内容平台账号。
 metadata:
-  version: "1.14.0"
+  version: "1.15.0"
 ---
 
 # 2aran-distributor
 
-由 2aran.com 的 `lib/distribution/` 生成，不要直接修改本文件。公开下载见站内「东尼分发 Skill」；站长在仓库运行 `npm run distributor:skill:install` 同步到本机。
+由 2aran.com 的 `lib/distribution/` 生成，不要直接修改本文件。公开下载见站内「东尼分发 Skill」；在调度电脑维护 skill 时可运行 `npm run distributor:skill:install` 同步到本机，或按 install.md 下载 SKILL.md。
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.14.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（站长运行 `npm run distributor:skill:install`；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
-- 站长通过 Grok Bot 调度分发时：任务在站长 Mac 上由已连接的本地 Cursor worker 执行，模型为 Composer 2.5 Fast，浏览器为 ego lite「Aran / Profile 1」（见「站长任务台 · 浏览器与账号」）。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.15.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（任务台在调度电脑按 install.md 或 `npm run distributor:skill:install` 更新；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
+- 站长通过 Grok Bot 调度分发时：任务在调度电脑上由译文和分发助手领取并执行，使用调度电脑上已有的浏览器（见「站长任务台 · 浏览器与账号」）。
 - 本 skill 当前优先服务上述路径；站长未另行要求复制前，不要拆成给其他智能体客户端或其他模型的并行手册。
-- Composer 2.5 Fast 是当前路径的既定执行模型，开工前不要建议换成非快速档或其它标准档模型。
 - 任务列出的平台在下方没有手册时，先问任务创建者：跳过，还是边探索边发布。探索发布时同样遵守全部安全规则，并在回报里给出这个平台的手册草稿（入口、登录判断、步骤、核对、成功标志）。
 - 按任务里的平台顺序逐个处理：一个平台发布并核对完，再开始下一个。
 
 ## 站长任务台 · 浏览器与账号
 
-- 先运行 `ego-browser skill`，按输出的使用指南操作。
-- 只用 ego lite 的「Aran」账号：创建任务空间时传 `{ profileId: "Profile 1" }`。不要用其他 profile，也不要改用别的浏览器。
-- 每个平台先确认已登录；未登录就把任务空间交给站长登录（handOff），站长回复后再继续。
-- 全部平台处理完后关闭任务空间（`finish({ keep: [] })`）。
+- 在调度电脑上使用已有浏览器完成领取与发布，由译文和分发助手操作；不依赖站长 Mac 上的 Cursor private worker，也不要求安装 ego lite。
+- 每个平台先确认已登录；调度电脑上可能已有各平台登录态，先核对再决定是否需要 handOff。未登录时把浏览器交给译文和分发助手登录（handOff），对方回复后再继续。
+- 全部平台处理完后关闭本次任务使用的浏览器会话或标签页，不要留下未关闭的编辑页。
 - 富文本正文（Tiptap / ProseMirror / Draft.js）与知乎、T3 任务成功路径一致：聚焦后 `page.keyboard.paste({ text, html })`，`text` 与 `html` 须同时提供。不要用 `innerHTML` / `innerText` / `execCommand` 当捷径。
 - `page.evaluate(fn, data)` 的 `data` 只能是单个 JSON 可序列化对象；多个字段包进一个对象，勿把 `title`、`summary` 当作第二、第三个参数。
 

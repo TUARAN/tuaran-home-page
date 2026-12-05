@@ -1640,20 +1640,32 @@
     if (rootNode.dataset) rootNode.dataset.xrcAgentMinePage = open ? "open" : "closed";
   }
 
-  function mineSection(key, title, note) {
-    const section = el("section", "xrc-docs-section xrc-agent-mine-section");
+  function mineSection(key, title, note, iconName, row) {
+    const section = el("section", `xrc-agent-mine-section${row ? " is-row" : ""}`);
     section.setAttribute("data-xrc-agent-mine-section", key);
-    const head = el("div", "xrc-docs-title");
-    const copy = el("span");
+    const head = el("div", "xrc-agent-mine-head");
+    const tile = el("span", "xrc-agent-mine-icon");
+    tile.append(icon(iconName));
+    const copy = el("span", "xrc-agent-mine-copy");
     const small = el("small", "", note || "");
     copy.append(el("strong", "", title), small);
-    head.append(copy);
+    head.append(tile, copy);
     section.append(head);
-    return { section, small };
+    return { section, head, small };
   }
 
-  // v5.19.0：「我的」整页直接展开：人格、记忆、模型、外观、重置都在这一页里改，
-  // 不再点进子页面；只有说明书仍单独打开。页面同时是人格与记忆的容器。
+  function mineGroup(title, note, ...sections) {
+    const group = el("div", "xrc-agent-mine-group");
+    const label = el("div", "xrc-agent-mine-group-label");
+    label.append(el("strong", "", title), el("span", "", note));
+    const card = el("div", "xrc-agent-mine-card");
+    card.append(...sections);
+    group.append(label, card);
+    return group;
+  }
+
+  // v5.20.0：「我的」只放自我设置，分两组：账号（人格、记忆）和偏好（模型、外观）。
+  // 说明书和重置留在面板顶栏，不进这一页。
   function minePage() {
     const page = el("section", "xrc-agent-drawer xrc-agent-mine");
     page.setAttribute("data-xrc-agent-mine", "");
@@ -1666,9 +1678,10 @@
     account.setAttribute("data-xrc-agent-profile-account", "");
     titles.append(el("small", "", "MINE"), el("strong", "", "我的"), account);
     head.append(titles);
-    const body = el("div", "xrc-docs-content xrc-agent-mine-body");
+    const body = el("div", "xrc-agent-mine-body");
 
-    const persona = mineSection("profile", "人格", "只作用于当前账号；评论、发帖和对话都按它写，排在原则之后").section;
+    const persona = mineSection("profile", "人格", "只作用于当前账号，排在原则之后", "persona").section;
+    const fields = el("div", "xrc-agent-mine-fields");
     for (const [field, label, hint] of [
       ["role", "账号定位", "例如：中文 AI 工具圈，主做开发者互动"],
       ["goal", "当前目标", "例如：这周先把评论回复做稳"],
@@ -1681,26 +1694,31 @@
       input.placeholder = hint;
       input.maxLength = PERSONA_LIMITS[field];
       row.append(el("span", "", label), input);
-      persona.append(row);
+      fields.append(row);
     }
     const note = el("p", "xrc-agent-profile-note", "");
     note.setAttribute("data-xrc-agent-profile-note", "");
-    persona.append(actionButton("保存人格", "save-persona", "xrc-agent-command is-confirm", "check"), note);
+    const actions = el("div", "xrc-agent-mine-actions");
+    actions.append(note, actionButton("保存人格", "save-persona", "xrc-agent-command is-confirm", "check"));
+    persona.append(fields, actions);
 
-    const memory = mineSection("memory", "记忆", "");
-    memory.small.setAttribute("data-xrc-agent-memory-count", "");
+    const memory = mineSection("memory", "记忆", "", "prompts");
+    memory.small.textContent = "对话里让它记住的事";
+    const count = el("span", "xrc-agent-mine-pill", "");
+    count.setAttribute("data-xrc-agent-memory-count", "");
+    memory.head.append(count);
     const list = el("ol", "xrc-agent-memory-list");
     list.setAttribute("data-xrc-agent-memory-list", "");
     memory.section.append(list);
 
-    const model = mineSection("model", "模型", "默认开箱即用；也可以换成自己的 OpenAI 兼容模型").section;
+    const model = mineSection("model", "模型", "默认开箱即用；也可以换成自己的 OpenAI 兼容模型", "model").section;
     const slot = el("div", "xrc-agent-mine-model");
     slot.setAttribute("data-xrc-agent-mine-model", "");
     // Replaced by the real model form once the host mounts it.
     slot.append(actionButton("打开模型设置", "model-page", "xrc-agent-command", "model"));
     model.append(slot);
 
-    const theme = mineSection("theme", "外观", "浅色、深色，或跟随系统").section;
+    const theme = mineSection("theme", "外观", "浅色、深色，或跟随系统", "theme", true).section;
     const choices = el("div", "xrc-agent-mine-choices");
     choices.setAttribute("role", "radiogroup");
     choices.setAttribute("aria-label", "外观");
@@ -1713,13 +1731,11 @@
     }
     theme.append(choices);
 
-    const docs = mineSection("docs", "说明", "功能、排班和风控规则的完整说明书").section;
-    docs.append(actionButton("打开说明书", "docs", "xrc-agent-command", "docs"));
-
-    const reset = mineSection("reset", "重置", "清空本机排班、任务进度和重连状态；模型密钥、提示词和回执密钥会留下").section;
-    reset.append(actionButton("重置本机任务记录", "reset", "xrc-agent-command", "reset"));
-
-    body.append(persona, memory.section, model, theme, docs, reset, chromeReadout("xrc-agent-menu-meta"));
+    body.append(
+      mineGroup("账号", "智能体以谁的身份说话、记住了什么", persona, memory.section),
+      mineGroup("偏好", "用哪个模型、长什么样", model, theme),
+      chromeReadout("xrc-agent-menu-meta")
+    );
     page.append(head, body);
     return page;
   }
@@ -1776,14 +1792,7 @@
     rail.setAttribute("aria-label", "智能体页面");
     const top = el("div", "xrc-agent-rail-top");
     for (const [label, action, iconName] of COCKPIT_TABS) {
-      const button = railButton(label, action, iconName);
-      if (action === "report") {
-        const badge = el("span", "xrc-agent-tab-badge", "");
-        badge.setAttribute("data-xrc-agent-alerts", "");
-        setHidden(badge, true);
-        button.append(badge);
-      }
-      top.append(button);
+      top.append(railButton(label, action, iconName));
     }
     rail.append(top);
     const main = el("div", "xrc-agent-main");
@@ -2264,12 +2273,6 @@
     rootNode.dataset.xrcAgentSliceStart = String(Number(cockpit?.sliceStartedAt) || 0);
     rootNode.dataset.xrcAgentSliceSeconds = String(Number(cockpit?.sliceSeconds) || 0);
     rootNode.dataset.xrcAgentRunning = state === "running" && view?.taskName ? "1" : "";
-    const badge = rootNode.querySelector("[data-xrc-agent-alerts]");
-    const alerts = Math.max(0, Number(cockpit?.alerts) || 0);
-    if (badge) {
-      badge.textContent = alerts > 99 ? "99+" : String(alerts);
-      setHidden(badge, alerts === 0);
-    }
     paintClock(rootNode);
   }
 

@@ -1664,7 +1664,7 @@
     return group;
   }
 
-  // v5.20.0：「我的」只放自我设置，分两组：账号（人格、记忆）和偏好（模型、外观）。
+  // v5.20.0：「我的」只放自我设置，分两组：账号（当前账号、人格、记忆）和偏好（模型、外观）。
   // 说明书和重置留在面板顶栏，不进这一页。
   function minePage() {
     const page = el("section", "xrc-agent-drawer xrc-agent-mine");
@@ -1680,7 +1680,10 @@
     head.append(titles);
     const body = el("div", "xrc-agent-mine-body");
 
-    const persona = mineSection("profile", "人格", "只作用于当前账号，排在原则之后", "persona").section;
+    const who = mineSection("account", "当前账号", "社区、版本和出口 IP", "persona").section;
+    who.append(chromeReadout("xrc-agent-menu-meta"));
+
+    const persona = mineSection("profile", "人格", "只作用于当前账号，排在原则之后", "spark").section;
     const fields = el("div", "xrc-agent-mine-fields");
     for (const [field, label, hint] of [
       ["role", "账号定位", "例如：中文 AI 工具圈，主做开发者互动"],
@@ -1732,9 +1735,8 @@
     theme.append(choices);
 
     body.append(
-      mineGroup("账号", "智能体以谁的身份说话、记住了什么", persona, memory.section),
-      mineGroup("偏好", "用哪个模型、长什么样", model, theme),
-      chromeReadout("xrc-agent-menu-meta")
+      mineGroup("账号", "智能体以谁的身份说话、记住了什么", who, persona, memory.section),
+      mineGroup("偏好", "用哪个模型、长什么样", model, theme)
     );
     page.append(head, body);
     return page;

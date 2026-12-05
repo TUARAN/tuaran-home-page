@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>SpaceXAI System Status</title>
+    <link>https://status.x.ai</link>
+    <item>
+      <title>[Grok API: Chat (Global, api.x.ai)] API model outage</title>
+      <link>https://status.x.ai/api-global/ps_demo123</link>
+      <guid>ps_demo123</guid>
+      <pubDate>Fri, 04 Dec 2026 21:52:22 GMT</pubDate>
+      <category>outage</category>
+      <description><![CDATA[Status: RESOLVED Severity: outage Resolved: Fri, 04 Dec 2026 23:13:48 GMT Updates: Fri, 04 Dec 2026 23:13:48 GMT Resolved All clear. Fri, 04 Dec 2026 21:52:22 GMT Investigating We are investigating a service degradation affecting our first party models.]]></description>
+    </item>
+    <item>
+      <title>[Grok: grok.com] API model outage</title>
+      <link>https://status.x.ai/grok-com/ps_demo123</link>
+      <guid>ps_demo123</guid>
+      <pubDate>Fri, 04 Dec 2026 21:52:22 GMT</pubDate>
+      <category>outage</category>
+      <description><![CDATA[Status: RESOLVED Severity: outage Resolved: Fri, 04 Dec 2026 23:13:48 GMT Updates: Fri, 04 Dec 2026 23:13:48 GMT Resolved All clear. Fri, 04 Dec 2026 21:52:22 GMT Investigating We are investigating a service degradation affecting our first party models.]]></description>
+    </item>
+    <item>
+      <title>[Grok Build: Cloud Agents] Elevated errors affecting chat and agent requests</title>
+      <link>https://status.x.ai/cloud-agents/ps_skip</link>
+      <guid>ps_skip</guid>
+      <pubDate>Fri, 27 Nov 2026 15:57:55 GMT</pubDate>
+      <category>outage</category>
+      <description><![CDATA[Status: RESOLVED Severity: outage Resolved: Fri, 27 Nov 2026 16:30:54 GMT Updates: Fri, 27 Nov 2026 16:30:54 GMT Resolved Done.]]></description>
+    </item>
+    <item>
+      <title>[Grok Bot: Imagine] Degraded image generation in Grok Bot</title>
+      <link>https://status.x.ai/grok-bot-imagine/ps_bot456</link>
+      <guid>ps_bot456</guid>
+      <pubDate>Fri, 04 Dec 2026 06:21:51 GMT</pubDate>
+      <category>disruption</category>
+      <description><![CDATA[Status: RESOLVED Severity: disruption Resolved: Fri, 04 Dec 2026 06:35:47 GMT Updates: Fri, 04 Dec 2026 06:35:47 GMT Resolved Image generation in Grok Bot has returned to normal operation. Fri, 04 Dec 2026 06:21:51 GMT Investigating Image generation in Grok Bot is currently degraded.]]></description>
+    </item>
+  </channel>
+</rss>

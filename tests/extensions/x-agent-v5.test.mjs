@@ -292,18 +292,18 @@ test('the frame stays within the viewport and no multi-thread entry is offered',
   assert.deepEqual(opened, [])
 })
 
-test('the window size menu offers four levels with max as the former enlarged state', () => {
+test('the window size offers two levels: large keeps the remembered wide width, small is the icon rail', () => {
   installDocument()
   const chat = require('../../tools/x-reply-clipboard-extension/agentChat.js')
-  assert.deepEqual(chat.PANEL_SIZES.map((size) => size.key), ['max', 'large', 'small', 'min'])
-  assert.deepEqual(chat.PANEL_SIZES.map((size) => size.label), ['最大', '大', '小', '最小'])
-  assert.equal(chat.panelSizeFor(920, 920), 'max')
+  assert.deepEqual(chat.PANEL_SIZES.map((size) => size.key), ['large', 'small'])
+  assert.deepEqual(chat.PANEL_SIZES.map((size) => size.label), ['大', '小'])
+  assert.equal(chat.panelSizeFor(920, 920), 'large')
   assert.equal(chat.panelSizeFor(720, 920), 'large')
   assert.equal(chat.panelSizeFor(400, 920), 'small')
-  assert.equal(chat.panelSizeFor(320, 920), 'min')
+  assert.equal(chat.panelSizeFor(320, 920), 'small')
 })
 
-test('the head offers the four window sizes as an inline switch, narrow to wide', async () => {
+test('the head offers the two window sizes as an inline switch, small then large', async () => {
   installDocument()
   const chat = require('../../tools/x-reply-clipboard-extension/agentChat.js')
   const storage = memoryStorage({ xrcAiSettings: { apiKey: 'sk-keep' } })
@@ -319,13 +319,16 @@ test('the head offers the four window sizes as an inline switch, narrow to wide'
   assert.ok(group)
   assert.equal(group.getAttribute('role'), 'radiogroup')
   const steps = home.querySelectorAll('[data-xrc-agent-size]')
-  assert.deepEqual(steps.map((step) => step.dataset.xrcAgentSize), ['min', 'small', 'large', 'max'])
+  assert.deepEqual(steps.map((step) => step.dataset.xrcAgentSize), ['small', 'large'])
   assert.equal(steps.every((step) => step.getAttribute('role') === 'radio'), true)
   assert.equal(home.querySelector('[data-xrc-agent-size-menu]'), null)
-  await home.listeners.click[0]({ target: steps[3] })
-  assert.equal(panel.dataset.xrcAgentSize, 'max')
-  assert.equal(steps[3].getAttribute('aria-checked'), 'true')
+  await home.listeners.click[0]({ target: steps[1] })
+  assert.equal(panel.dataset.xrcAgentSize, 'large')
+  assert.equal(steps[1].getAttribute('aria-checked'), 'true')
   assert.equal(steps[0].getAttribute('aria-checked'), 'false')
+  await home.listeners.click[0]({ target: steps[0] })
+  assert.equal(panel.dataset.xrcAgentSize, 'small')
+  assert.equal(panel.dataset.xrcAgentRail, 'icons')
 })
 
 test('v5 home is wired without publishing or changing the writing provider order', async () => {
@@ -337,13 +340,13 @@ test('v5 home is wired without publishing or changing the writing provider order
   const catalog = await readFile(new URL('../../lib/content/resourceCatalog.js', import.meta.url), 'utf8')
   const siteVersion = await readFile(new URL('../../lib/community/xExtensionVersion.js', import.meta.url), 'utf8')
   const scripts = manifest.content_scripts[3].js
-  assert.equal(manifest.version, '5.16.0')
+  assert.equal(manifest.version, '5.17.0')
   assert.equal(manifest.name, 'X 大互动智能体')
   assert.ok(scripts.indexOf('agentPlanner.js') < scripts.indexOf('agentChat.js'))
   assert.ok(scripts.indexOf('agentChat.js') < scripts.indexOf('content.js'))
   assert.ok(scripts.indexOf('experiments.js') > scripts.indexOf('content.js'))
   assert.ok(manifest.content_scripts[3].css.includes('agentChat.css'))
-  assert.match(readme, /当前本地源码为 v5\.16\.0/)
+  assert.match(readme, /当前本地源码为 v5\.17\.0/)
   assert.match(chat, /const COCKPIT_TABS = \[\["对话", "chat", "thread"\], \["排班", "schedule", "advanced"\], \["数据", "report", "report"\]\];/)
   assert.match(chat, /if \(action === "report"\) \{\s*const badge = el\("span", "xrc-agent-tab-badge"/)
   assert.doesNotMatch(content, /data-xrc-monitor-close/)

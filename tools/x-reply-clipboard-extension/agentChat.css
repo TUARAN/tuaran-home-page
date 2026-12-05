@@ -2631,7 +2631,7 @@
   border-bottom-left-radius: 0;
 }
 
-/* v5.16.0 窗口大小：页头里的四档直选开关，四根竖条从左到右依次变宽，当前档实心。 */
+/* 窗口大小：页头里的两档直选开关（小 / 大），竖条从左到右变宽，当前档实心。 */
 #x-reply-clipboard-panel .xrc-docs-head.xrc-agent-page-head .xrc-agent-sizes {
   display: inline-flex;
   align-items: center;
@@ -2672,10 +2672,8 @@
   border-radius: 2px;
   box-sizing: border-box;
 }
-#x-reply-clipboard-panel .xrc-agent-size-step[data-xrc-agent-step="1"] .xrc-agent-size-bar { width: 5px; }
-#x-reply-clipboard-panel .xrc-agent-size-step[data-xrc-agent-step="2"] .xrc-agent-size-bar { width: 8px; }
-#x-reply-clipboard-panel .xrc-agent-size-step[data-xrc-agent-step="3"] .xrc-agent-size-bar { width: 11px; }
-#x-reply-clipboard-panel .xrc-agent-size-step[data-xrc-agent-step="4"] .xrc-agent-size-bar { width: 14px; }
+#x-reply-clipboard-panel .xrc-agent-size-step[data-xrc-agent-step="1"] .xrc-agent-size-bar { width: 6px; }
+#x-reply-clipboard-panel .xrc-agent-size-step[data-xrc-agent-step="2"] .xrc-agent-size-bar { width: 13px; }
 #x-reply-clipboard-panel .xrc-agent-size-step[aria-checked="true"] .xrc-agent-size-bar { background: currentColor; }
 
 /* 顶部状态灯：正常 / 注意 / 暂停。页签角色与零运行预警并入灯内，首屏只留对话和灯。 */

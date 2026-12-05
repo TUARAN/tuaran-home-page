@@ -100,6 +100,7 @@ test('H5 account page keeps sign-out only; shortcuts and display settings live i
   // H5 信息流用重置日历卡片，桌面侧栏同款；不另挂分发 Skill 快捷卡
   assert.match(pageSource, /className="home-masonry-item lg:hidden"[\s\S]{0,200}<HomeCodexResetCard/)
   assert.match(pageSource, /<HomeCodexResetCard/)
+  assert.match(pageSource, /<HomeGrokStatusCard/)
   assert.doesNotMatch(pageSource, /home_distributor_mobile/)
 })
 

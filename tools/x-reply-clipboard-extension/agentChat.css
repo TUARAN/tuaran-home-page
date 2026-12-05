@@ -2830,3 +2830,35 @@
   font-size: 12px;
   cursor: pointer;
 }
+
+/* v5.15.0：常用命令常驻在输入框上方，一行排开，窄面板横向滚动。 */
+#x-reply-clipboard-panel .xrc-agent-quickbar {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#x-reply-clipboard-panel .xrc-agent-quickbar::-webkit-scrollbar { display: none; }
+#x-reply-clipboard-panel .xrc-agent-quickbar > .xrc-agent-quick {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--xrc-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--xrc-text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#x-reply-clipboard-panel .xrc-agent-quickbar > .xrc-agent-quick:hover {
+  background: color-mix(in srgb, var(--xrc-text) 6%, transparent);
+}
+#x-reply-clipboard-panel .xrc-agent-quickbar > .xrc-agent-quick svg { width: 13px; height: 13px; flex: none; }
+:is(#x-reply-clipboard-panel[data-xrc-agent-busy="1"], #x-reply-clipboard-panel [data-xrc-agent-busy="1"]) .xrc-agent-quickbar > .xrc-agent-quick { opacity: 0.5; pointer-events: none; }

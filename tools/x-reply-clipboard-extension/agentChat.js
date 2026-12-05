@@ -1616,8 +1616,25 @@
     send.setAttribute("aria-label", "发送");
     send.append(icon("send"), el("span", "xrc-agent-label", "发送"));
     box.append(field, send);
-    form.append(box);
+    form.append(quickCommands(), box);
     return form;
+  }
+
+  // v5.15.0：四条常用命令常驻在输入框上方，和 ⌘K 命令面板共用同一份 PALETTE_COMMANDS。
+  function quickCommands() {
+    const bar = el("div", "xrc-agent-quickbar");
+    bar.setAttribute("data-xrc-agent-quickbar", "");
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", "常用命令");
+    for (const [text, iconName, hint] of PALETTE_COMMANDS) {
+      const item = el("button", "xrc-agent-quick");
+      item.type = "button";
+      item.dataset.xrcAgentCommand = text;
+      item.title = hint;
+      item.append(icon(iconName), el("span", "xrc-agent-label", text));
+      bar.append(item);
+    }
+    return bar;
   }
 
   function fitComposer(field) {

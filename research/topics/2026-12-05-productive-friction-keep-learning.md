@@ -131,7 +131,7 @@ Don Norman 描述过两道鸿沟。执行的鸿沟，是从你想要的结果，
 
 ## 来源
 
-- 来源：转译自 Michael Hilton、Jonathan B、Austin Henley 的 [Productive Friction: Keep Learning When Agents Write the Code](https://thelastsoftwareengineer.substack.com/p/productive-friction-keep-learning)，发表于 The Last Software Engineer，2026-12-03。非站内原创。
+- Michael Hilton、Jonathan B、Austin Henley 的 [Productive Friction: Keep Learning When Agents Write the Code](https://thelastsoftwareengineer.substack.com/p/productive-friction-keep-learning)，发表于 The Last Software Engineer，2026-12-03。
 - 文中术语、课程场景、引语与数字保持原文。文内照片沿用原页，摄影师为 [Manki Kim](https://unsplash.com/@kimdonkey)，发布于 [Unsplash](https://unsplash.com/photos/person-grinding-cleaver-BtHjHxh-D7I)；原图见 [封面照片](https://substack-post-media.s3.amazonaws.com/public/images/f6e0c4f0-ec58-44d1-8d9a-eadafcfa992a_6000x4000.jpeg)。作者主页：[Michael Hilton](https://substack.com/@profmichaelhilton)、[Jonathan B](https://substack.com/@jonbell0)、[Austin Henley](https://substack.com/@austinhenley)。
 - 资料截至 2026-12-05。英文正文若有更新，以原页为准。
 - 版权归原作者所有。中文稿供阅读与讨论，不替代原文授权。

@@ -82,7 +82,7 @@ Claude Enterprise 用户可以自己实现定制的拒绝字符串，途径是�
 
 ## 来源
 
-- 来源：转译自 Anthropic Frontier Red Team 的 [Containing AI agents with honeytokens](https://www.anthropic.com/research/honeytokens)，2026-12-03。非站内原创。
+- Anthropic Frontier Red Team 的 [Containing AI agents with honeytokens](https://www.anthropic.com/research/honeytokens)，2026-12-03。
 - 文中产品名、机制名、评测名、路径与数字保持原文。开源实现：[anthropics/honeytokens](https://github.com/anthropics/honeytokens)。文内三张图沿用原页：[用推理钩子实现的蜜标 API 流程](https://assets.claude.com/f0554b5b3889ac17c105b7f50903efc7398216ec.png)、[将蜜标用于 Kubernetes Secret 的示意图](https://assets.claude.com/5364d586e67266115daa854edcbc4b358229e13f.png)、[衡量蜜标有效性](https://assets.claude.com/3c0db754f96fe5d78c54c4731d982fe606935325.png)；文首插画见 [Containing AI agents with honeytokens](https://assets.claude.com/eb6ccf7d73529113ca5826789e2f34fb16921e0e.jpg)。
 - 资料截至 2026-12-05。英文正文、实现或评测数字若有更新，以原页与 GitHub 仓库为准。
 - 版权归 Anthropic 所有。中文稿供阅读与讨论，不替代原文授权。

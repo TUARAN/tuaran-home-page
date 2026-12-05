@@ -1522,33 +1522,28 @@
     return button;
   }
 
-  // Window size control at the top right of the chat header: opens the four size levels.
-  function railZoomButton() {
-    const button = actionButton("窗口大小", "rail", "xrc-agent-tool xrc-agent-zoom", "expand");
-    button.title = "窗口大小";
-    button.setAttribute("data-xrc-agent-handle", "");
-    button.setAttribute("aria-haspopup", "menu");
-    button.setAttribute("aria-expanded", "false");
-    return button;
-  }
-
-  function sizeMenu() {
-    const menu = el("div", "xrc-agent-size-menu");
-    menu.setAttribute("role", "menu");
-    menu.setAttribute("aria-label", "窗口大小");
-    menu.setAttribute("data-xrc-agent-size-menu", "");
-    for (const size of PANEL_SIZES) {
-      const item = el("button", "xrc-agent-size-item");
+  // v5.16.0：窗口大小改成页头里的四档直选开关（最小 → 最大，从左到右变宽），
+  // 一眼看到当前档位，点一下就切，不再藏在放大镜下拉菜单里。
+  function sizeSwitch() {
+    const group = el("div", "xrc-agent-sizes");
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-label", "窗口大小");
+    group.setAttribute("data-xrc-agent-sizes", "");
+    const steps = PANEL_SIZES.slice().reverse();
+    steps.forEach((size, index) => {
+      const item = el("button", "xrc-agent-size-step");
       item.type = "button";
       item.dataset.xrcAgentAction = "size";
       item.dataset.xrcAgentSize = size.key;
-      item.setAttribute("role", "menuitemradio");
+      item.dataset.xrcAgentStep = String(index + 1);
+      item.setAttribute("role", "radio");
       item.setAttribute("aria-checked", "false");
-      item.append(el("span", "xrc-agent-size-name", size.label), el("small", "xrc-agent-size-width", ""));
-      menu.append(item);
-    }
-    setHidden(menu, true);
-    return menu;
+      item.setAttribute("aria-label", `窗口${size.label}`);
+      item.title = `窗口${size.label}`;
+      item.append(el("i", "xrc-agent-size-bar", ""));
+      group.append(item);
+    });
+    return group;
   }
 
   function railGroup(name, buttons) {
@@ -1595,8 +1590,8 @@
     closeButton.title = "关闭插件";
     const palette = actionButton("命令面板（⌘K）", "palette", "xrc-agent-tool xrc-agent-palette-open", "command");
     palette.title = "命令面板（⌘K / Ctrl+K）";
-    // Theme and 暂停全部 live in the ⌘K palette; the head keeps four icons.
-    tools.append(palette, bell, railZoomButton(), sizeMenu(), closeButton);
+    // Theme and 暂停全部 live in the ⌘K palette; the head keeps palette, bell, the size switch and close.
+    tools.append(palette, bell, sizeSwitch(), closeButton);
     head.append(row, tools);
     return head;
   }
@@ -2115,22 +2110,12 @@
     const largeWidth = panel.dataset?.xrcAgentLarge;
     const current = panel.dataset?.xrcAgentSize || panelSizeFor(panel.dataset?.xrcAgentWidth, largeWidth);
     const size = PANEL_SIZES.find((item) => item.key === current) || PANEL_SIZES[2];
-    const label = `窗口大小：${size.label}`;
-    for (const button of nodesOf(panel, "[data-xrc-agent-handle]")) {
-      button.title = label;
-      button.setAttribute?.("aria-label", label);
-      const text = button.querySelector?.(".xrc-agent-label");
-      if (text) text.textContent = label;
-      const next = icon(size.key === "max" ? "narrow" : "expand");
-      const old = button.querySelector?.(".xrc-agent-icon");
-      if (old && old.replaceWith) old.replaceWith(next);
-    }
     for (const item of nodesOf(panel, "[data-xrc-agent-size]")) {
       const key = item.dataset?.xrcAgentSize;
       const preset = PANEL_SIZES.find((entry) => entry.key === key);
+      if (!preset) continue;
       item.setAttribute?.("aria-checked", key === size.key ? "true" : "false");
-      const width = item.querySelector?.(".xrc-agent-size-width");
-      if (width && preset) width.textContent = `${Math.round(sizeWidth(preset, largeWidth))}px`;
+      item.title = `窗口${preset.label} · ${Math.round(sizeWidth(preset, largeWidth))}px`;
     }
   }
 
@@ -2357,7 +2342,8 @@
       paintClock(rootNode);
     }, 1000);
     ticker?.unref?.();
-    loadFrame(storage).then((frame) => applyFrame(panel, frame)).catch(() => applyFrame(panel, FRAME_DEFAULT));
+    loadFrame(storage).then((frame) => applyFrame(panel, frame)).catch(() => applyFrame(panel, FRAME_DEFAULT))
+      .then(() => paintRailToggle(rootNode));
     const loading = loadSession(storage).then((stored) => {
       const current = sessions.get(rootNode);
       if (hasTurns(current)) return current;

@@ -49,6 +49,13 @@ class MiniNode {
   }
 
   querySelector(selector) { return find(this, selector) }
+  querySelectorAll(selector) {
+    const out = []
+    const walk = (node) => { if (matches(node, selector)) out.push(node); for (const child of node.children || []) walk(child) }
+    walk(this)
+    return out
+  }
+  getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attrs, name) ? this.attrs[name] : null }
   closest(selector) {
     let node = this
     while (node) {
@@ -296,6 +303,31 @@ test('the window size menu offers four levels with max as the former enlarged st
   assert.equal(chat.panelSizeFor(320, 920), 'min')
 })
 
+test('the head offers the four window sizes as an inline switch, narrow to wide', async () => {
+  installDocument()
+  const chat = require('../../tools/x-reply-clipboard-extension/agentChat.js')
+  const storage = memoryStorage({ xrcAiSettings: { apiKey: 'sk-keep' } })
+  const host = runtimeHost({ storage })
+  const panel = new MiniNode('section')
+  panel.id = 'x-reply-clipboard-panel'
+  const home = new MiniNode('div')
+  home.attrs['data-xrc-agent-home'] = ''
+  panel.append(home)
+  chat.mount(panel, host)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  const group = home.querySelector('[data-xrc-agent-sizes]')
+  assert.ok(group)
+  assert.equal(group.getAttribute('role'), 'radiogroup')
+  const steps = home.querySelectorAll('[data-xrc-agent-size]')
+  assert.deepEqual(steps.map((step) => step.dataset.xrcAgentSize), ['min', 'small', 'large', 'max'])
+  assert.equal(steps.every((step) => step.getAttribute('role') === 'radio'), true)
+  assert.equal(home.querySelector('[data-xrc-agent-size-menu]'), null)
+  await home.listeners.click[0]({ target: steps[3] })
+  assert.equal(panel.dataset.xrcAgentSize, 'max')
+  assert.equal(steps[3].getAttribute('aria-checked'), 'true')
+  assert.equal(steps[0].getAttribute('aria-checked'), 'false')
+})
+
 test('v5 home is wired without publishing or changing the writing provider order', async () => {
   const manifest = JSON.parse(await readFile(new URL('manifest.json', extensionDir), 'utf8'))
   const readme = await readFile(new URL('README.md', extensionDir), 'utf8')
@@ -305,13 +337,13 @@ test('v5 home is wired without publishing or changing the writing provider order
   const catalog = await readFile(new URL('../../lib/content/resourceCatalog.js', import.meta.url), 'utf8')
   const siteVersion = await readFile(new URL('../../lib/community/xExtensionVersion.js', import.meta.url), 'utf8')
   const scripts = manifest.content_scripts[3].js
-  assert.equal(manifest.version, '5.15.1')
+  assert.equal(manifest.version, '5.16.0')
   assert.equal(manifest.name, 'X 大互动智能体')
   assert.ok(scripts.indexOf('agentPlanner.js') < scripts.indexOf('agentChat.js'))
   assert.ok(scripts.indexOf('agentChat.js') < scripts.indexOf('content.js'))
   assert.ok(scripts.indexOf('experiments.js') > scripts.indexOf('content.js'))
   assert.ok(manifest.content_scripts[3].css.includes('agentChat.css'))
-  assert.match(readme, /当前本地源码为 v5\.15\.1/)
+  assert.match(readme, /当前本地源码为 v5\.16\.0/)
   assert.match(chat, /const COCKPIT_TABS = \[\["对话", "chat", "thread"\], \["排班", "schedule", "advanced"\], \["数据", "report", "report"\]\];/)
   assert.match(chat, /if \(action === "report"\) \{\s*const badge = el\("span", "xrc-agent-tab-badge"/)
   assert.doesNotMatch(content, /data-xrc-monitor-close/)

@@ -678,7 +678,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
             </div>
             <ol className="mb-0 mt-3 list-decimal space-y-1.5 pl-5 text-[13px] leading-6 text-[#53554d] dark:text-gray-300">
               <li>在调度电脑的 Agent 里按 <a href="/tools/aran-distributor/install.md" className="underline">install.md</a> 装好 skill，或有仓库时在根目录执行 <code className="break-all">{INSTALL_COMMAND}</code>。手册或规则更新、版本号变化后再更新一次。</li>
-              <li>在调度电脑已有浏览器里登录要发的平台（由译文和分发助手维护登录态）。智能体沿用这份浏览器登录态，本站不保存平台 Cookie。</li>
+              <li>在调度电脑已有浏览器里保持各平台登录态；未登录须 handOff 给站长本人（验证码、扫码须站长在场）。智能体沿用这份浏览器登录态，本站不保存平台 Cookie。</li>
               <li>在「建任务」页创建任务，把领取指令粘贴给调度电脑上的智能体。智能体领取正文或 variants、逐平台发布，并把成稿地址和手册偏差回报到任务台。</li>
             </ol>
             <div className="mt-4">

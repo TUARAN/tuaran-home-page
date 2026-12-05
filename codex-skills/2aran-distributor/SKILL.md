@@ -22,7 +22,7 @@ metadata:
 ## 站长任务台 · 浏览器与账号
 
 - 在调度电脑上使用已有浏览器完成领取与发布，由译文和分发助手操作；不依赖站长 Mac 上的 Cursor private worker，也不要求安装 ego lite。
-- 每个平台先确认已登录；调度电脑上可能已有各平台登录态，先核对再决定是否需要 handOff。未登录时把浏览器交给译文和分发助手登录（handOff），对方回复后再继续。
+- 每个平台先确认已登录；调度电脑上可能已有各平台登录态，先核对再决定是否需要 handOff。未登录时 handOff 给站长本人登录；验证码、扫码须站长在场，站长回复后再继续。
 - 全部平台处理完后关闭本次任务使用的浏览器会话或标签页，不要留下未关闭的编辑页。
 - 富文本正文（Tiptap / ProseMirror / Draft.js）与知乎、T3 任务成功路径一致：聚焦后 `page.keyboard.paste({ text, html })`，`text` 与 `html` 须同时提供。不要用 `innerHTML` / `innerText` / `execCommand` 当捷径。
 - `page.evaluate(fn, data)` 的 `data` 只能是单个 JSON 可序列化对象；多个字段包进一个对象，勿把 `title`、`summary` 当作第二、第三个参数。

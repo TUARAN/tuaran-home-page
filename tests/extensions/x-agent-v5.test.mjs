@@ -259,7 +259,7 @@ test('the dialog stores one local session and does not rewrite model or queue ke
   const schedule = home.querySelector('[data-xrc-agent-action="schedule"]')
   assert.equal(schedule?.querySelector('.xrc-agent-label')?.textContent, '排班')
   assert.ok(schedule?.querySelector('.xrc-agent-icon'))
-  assert.equal(home.querySelector('[data-xrc-agent-action="model"]')?.querySelector('.xrc-agent-label')?.textContent, '模型')
+  assert.ok(home.querySelector('[data-xrc-agent-mine-section="model"]'))
   assert.ok(home.querySelector('[data-xrc-agent-resize], [data-xrc-agent-rail]') || panel.querySelector('[data-xrc-agent-resize]'))
   assert.equal(home.querySelector('.xrc-agent-chips'), null)
 })
@@ -340,13 +340,13 @@ test('v5 home is wired without publishing or changing the writing provider order
   const catalog = await readFile(new URL('../../lib/content/resourceCatalog.js', import.meta.url), 'utf8')
   const siteVersion = await readFile(new URL('../../lib/community/xExtensionVersion.js', import.meta.url), 'utf8')
   const scripts = manifest.content_scripts[3].js
-  assert.equal(manifest.version, '5.18.0')
+  assert.equal(manifest.version, '5.19.0')
   assert.equal(manifest.name, 'X 大互动智能体')
   assert.ok(scripts.indexOf('agentPlanner.js') < scripts.indexOf('agentChat.js'))
   assert.ok(scripts.indexOf('agentChat.js') < scripts.indexOf('content.js'))
   assert.ok(scripts.indexOf('experiments.js') > scripts.indexOf('content.js'))
   assert.ok(manifest.content_scripts[3].css.includes('agentChat.css'))
-  assert.match(readme, /当前本地源码为 v5\.18\.0/)
+  assert.match(readme, /当前本地源码为 v5\.19\.0/)
   assert.match(chat, /const COCKPIT_TABS = \[\["对话", "chat", "thread"\], \["排班", "schedule", "advanced"\], \["数据", "report", "report"\], \["我的", "mine", "persona"\]\];/)
   assert.doesNotMatch(chat, /xrc-agent-palette|data-xrc-agent-more/)
   assert.doesNotMatch(css, /xrc-agent-palette/)
@@ -720,13 +720,14 @@ test('long threads compact into a rolling summary that reaches the harness', asy
   assert.match(after.turns[1].text, /已把前面 \d+ 条压缩成摘要/)
 })
 
-test('the profile drawer edits persona per account, refuses conflicts and shares the slot with activity', async () => {
+test('the 我的 page edits persona per account, refuses conflicts and closes activity', async () => {
   const host = runtimeHost()
   const { chat, home } = await mountedHome(host)
   const drawer = home.querySelector('[data-xrc-agent-profile]')
+  assert.equal(drawer, home.querySelector('[data-xrc-agent-mine]'))
   assert.equal(drawer.hidden, true)
   await home.listeners.click[0]({ target: home.querySelector('[data-xrc-agent-action="activity"]') })
-  await home.listeners.click[0]({ target: home.querySelector('[data-xrc-agent-action="profile"]') })
+  await home.listeners.click[0]({ target: home.querySelector('[data-xrc-agent-action="mine"]') })
   assert.equal(drawer.hidden, false)
   assert.equal(home.querySelector('[data-xrc-agent-activity]').hidden, true)
   assert.equal(home.querySelector('[data-xrc-agent-profile-account]').textContent, '@tuaran')
@@ -759,9 +760,17 @@ test('我的 is a bottom tab: it shows pages, settings and version, and the head
   await home.listeners.click[0]({ target: tab })
   assert.equal(page.hidden, false)
   assert.match(tab.className, /is-active/)
-  for (const action of ['profile', 'model', 'theme', 'docs', 'reset']) {
-    assert.ok(page.querySelector(`[data-xrc-agent-action="${action}"]`), action)
+  // Every section is expanded on the page itself: no click-through rows.
+  for (const section of ['profile', 'memory', 'model', 'theme', 'docs', 'reset']) {
+    assert.ok(page.querySelector(`[data-xrc-agent-mine-section="${section}"]`), section)
   }
+  assert.equal(page.querySelector('.xrc-agent-mine-item'), null)
+  for (const field of ['role', 'goal', 'tone']) assert.ok(page.querySelector(`[data-xrc-agent-persona="${field}"]`), field)
+  assert.ok(page.querySelector('[data-xrc-agent-memory-list]'))
+  assert.ok(page.querySelector('[data-xrc-agent-mine-model]'))
+  assert.equal(page.querySelectorAll('[data-xrc-agent-action="theme-set"]').length, 3)
+  assert.ok(page.querySelector('[data-xrc-agent-action="reset"]'))
+  assert.ok(page.querySelector('[data-xrc-agent-action="docs"]'))
   assert.ok(page.querySelector('[data-xrc-agent-version]'))
   assert.ok(page.querySelector('[data-xrc-agent-ip]'))
   await home.listeners.click[0]({ target: home.querySelector('[data-xrc-agent-action="chat"]') })
@@ -769,12 +778,43 @@ test('我的 is a bottom tab: it shows pages, settings and version, and the head
   assert.doesNotMatch(tab.className, /is-active/)
 })
 
-test('the side rail offers the profile drawer and the memory card is gone', async () => {
+test('我的 edits model and theme in place: the host mounts the model form and theme is a 3-way choice', async () => {
+  let mountedInto = null
+  const themes = []
+  const host = runtimeHost({
+    mountModelSettings(slot) {
+      const form = new MiniNode('section')
+      form.attrs['data-xrc-model-form'] = ''
+      slot.replaceChildren?.()
+      while (slot.firstChild) slot.removeChild(slot.firstChild)
+      slot.append(form)
+      mountedInto = slot
+      return true
+    },
+    async setTheme(preference) { themes.push(preference) },
+  })
+  const { chat, panel, home } = await mountedHome(host)
+  const slot = home.querySelector('[data-xrc-agent-mine-model]')
+  assert.equal(mountedInto, slot)
+  assert.equal(slot.dataset.xrcAgentMounted, '1')
+  assert.equal(home.querySelector('[data-xrc-agent-action="model-page"]'), null)
+  const page = home.querySelector('[data-xrc-agent-mine]')
+  assert.equal(chat.openMine(panel, host, 'model'), true)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(page.hidden, false)
+  assert.equal(host.calls.includes('settings:model'), false)
+  const dark = home.querySelectorAll('[data-xrc-agent-action="theme-set"]').find((node) => node.dataset.xrcAgentTheme === 'dark')
+  await home.listeners.click[0]({ target: dark })
+  assert.deepEqual(themes, ['dark'])
+  assert.equal(page.hidden, false)
+})
+
+test('the 我的 tab holds memory and the memory card is gone', async () => {
   const host = runtimeHost()
   const { chat, home } = await mountedHome(host)
   assert.equal(home.querySelector('[data-xrc-agent-memory-card]'), null)
-  const button = home.querySelector('[data-xrc-agent-action="profile"]')
-  assert.ok(button, 'rail memory button is missing')
+  const button = home.querySelector('[data-xrc-agent-action="mine"]')
+  assert.ok(button, '我的 tab is missing')
   await new Promise((resolve) => setTimeout(resolve, 0))
   await say(home, '记住（约定）：报警超过 5 次先问我')
   assert.equal(host.storage.data[chat.PROFILE_KEY].accounts.tuaran.memory.length, 1)

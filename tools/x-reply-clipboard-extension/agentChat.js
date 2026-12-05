@@ -31,6 +31,7 @@
   const MEMORY_TYPE_NAMES = Object.freeze({ account: "账号事实", preference: "站长偏好", rule: "协作约定" });
   const LOCAL_INTENTS = new Set(["remember", "forget", "memory-list", "compact", "open-profile"]);
   const sessions = new WeakMap();
+  const hosts = new WeakMap();
 
   function plannerApi() {
     return root.XrcAgentPlanner || {
@@ -1229,63 +1230,6 @@
     return Boolean(drawer && drawer.hidden !== true);
   }
 
-  function profileDrawer() {
-    const drawer = el("section", "xrc-agent-drawer xrc-agent-profile");
-    drawer.setAttribute("data-xrc-agent-profile", "");
-    drawer.setAttribute("aria-label", "账号人格与记忆");
-    setHidden(drawer, true);
-    // Same header and section parts as the other sub pages (设置、每日报告).
-    const head = el("header", "xrc-docs-head xrc-page-head");
-    const titles = el("div");
-    const account = el("span", "", "");
-    account.setAttribute("data-xrc-agent-profile-account", "");
-    titles.append(el("small", "", "PERSONA"), el("strong", "", "账号人格与记忆"), account);
-    const close = el("button", "", "×");
-    close.type = "button";
-    close.dataset.xrcAgentAction = "profile";
-    close.title = "关闭";
-    close.setAttribute("aria-label", "关闭账号人格与记忆");
-    head.append(titles, close);
-    const body = el("div", "xrc-docs-content xrc-agent-profile-body");
-    const persona = el("section", "xrc-docs-section");
-    const personaTitle = el("div", "xrc-docs-title");
-    const personaCopy = el("span");
-    personaCopy.append(el("strong", "", "人格"), el("small", "", "只作用于当前账号；评论、发帖和对话都按它写，排在原则之后"));
-    personaTitle.append(personaCopy);
-    persona.append(personaTitle);
-    for (const [field, label, hint] of [
-      ["role", "账号定位", "例如：中文 AI 工具圈，主做开发者互动"],
-      ["goal", "当前目标", "例如：这周先把评论回复做稳"],
-      ["tone", "说话方式", "例如：先给结论，一两句话，少用感叹号"]
-    ]) {
-      const row = el("label", "xrc-agent-profile-field");
-      const input = el("textarea", "xrc-agent-profile-input");
-      input.setAttribute("data-xrc-agent-persona", field);
-      input.rows = 2;
-      input.placeholder = hint;
-      input.maxLength = PERSONA_LIMITS[field];
-      row.append(el("span", "", label), input);
-      persona.append(row);
-    }
-    const save = actionButton("保存人格", "save-persona", "xrc-agent-command is-confirm", "check");
-    const note = el("p", "xrc-agent-profile-note", "");
-    note.setAttribute("data-xrc-agent-profile-note", "");
-    persona.append(save, note);
-    const memory = el("section", "xrc-docs-section");
-    const memoryTitle = el("div", "xrc-docs-title");
-    const memoryCopy = el("span");
-    const count = el("small", "", "");
-    count.setAttribute("data-xrc-agent-memory-count", "");
-    memoryCopy.append(el("strong", "", "记忆"), count);
-    memoryTitle.append(memoryCopy);
-    const list = el("ol", "xrc-agent-memory-list");
-    list.setAttribute("data-xrc-agent-memory-list", "");
-    memory.append(memoryTitle, list);
-    body.append(persona, memory);
-    drawer.append(head, body);
-    return drawer;
-  }
-
   function paintProfile(rootNode, profiles, account, { fields = true, note = "" } = {}) {
     const key = accountKey(account);
     const profile = profileOf(profiles, key);
@@ -1652,7 +1596,9 @@
 
   // Bottom tabs; low-frequency pages and settings live on the 我的 page (⌘K opens it too).
   const COCKPIT_TABS = [["对话", "chat", "thread"], ["排班", "schedule", "advanced"], ["数据", "report", "report"], ["我的", "mine", "persona"]];
-  const PALETTE_ACTIONS = [["记忆", "profile", "persona", "账号人格与记忆"], ["模型", "model", "model", "模型与线路设置"], ["外观", "theme", "theme", "浅色 / 深色 / 跟随系统"], ["说明", "docs", "docs", "文档中心"], ["重置", "reset", "reset", "重置面板"]];
+  const THEME_CHOICES = [["system", "跟随系统"], ["light", "浅色"], ["dark", "深色"]];
+  // Actions that work inside the 我的 page and keep it open.
+  const MINE_STAYS = new Set(["theme", "theme-set", "ip", "reset", "save-persona", "forget-memory", "profile", "model", "model-page"]);
   const PALETTE_COMMANDS = [["暂停全部", "pause", "先确认再暂停"], ["开始全部", "arrow", "先确认再开始"], ["现在在干什么", "spark", "读取运行状态"], ["最近有报警吗", "shield", "看报警"]];
 
   function cockpitBand() {
@@ -1694,28 +1640,132 @@
     if (rootNode.dataset) rootNode.dataset.xrcAgentMinePage = open ? "open" : "closed";
   }
 
-  // v5.18.0：原 ⌘K 面板改成底部「我的」整页：页面与设置一组，下面是账号、版本和出口 IP。
+  function mineSection(key, title, note) {
+    const section = el("section", "xrc-docs-section xrc-agent-mine-section");
+    section.setAttribute("data-xrc-agent-mine-section", key);
+    const head = el("div", "xrc-docs-title");
+    const copy = el("span");
+    const small = el("small", "", note || "");
+    copy.append(el("strong", "", title), small);
+    head.append(copy);
+    section.append(head);
+    return { section, small };
+  }
+
+  // v5.19.0：「我的」整页直接展开：人格、记忆、模型、外观、重置都在这一页里改，
+  // 不再点进子页面；只有说明书仍单独打开。页面同时是人格与记忆的容器。
   function minePage() {
     const page = el("section", "xrc-agent-drawer xrc-agent-mine");
     page.setAttribute("data-xrc-agent-mine", "");
+    page.setAttribute("data-xrc-agent-profile", "");
     page.setAttribute("aria-label", "我的");
     setHidden(page, true);
     const head = el("header", "xrc-docs-head xrc-page-head");
     const titles = el("div");
-    titles.append(el("small", "", "MINE"), el("strong", "", "我的"));
+    const account = el("span", "", "");
+    account.setAttribute("data-xrc-agent-profile-account", "");
+    titles.append(el("small", "", "MINE"), el("strong", "", "我的"), account);
     head.append(titles);
     const body = el("div", "xrc-docs-content xrc-agent-mine-body");
-    const list = el("div", "xrc-agent-mine-list");
-    list.append(el("small", "xrc-agent-mine-group", "页面与设置"));
-    for (const [label, action, iconName, hint] of PALETTE_ACTIONS) {
-      const item = menuButton(label, action, iconName);
-      item.className += " xrc-agent-mine-item";
-      item.append(el("small", "xrc-agent-mine-hint", hint));
-      list.append(item);
+
+    const persona = mineSection("profile", "人格", "只作用于当前账号；评论、发帖和对话都按它写，排在原则之后").section;
+    for (const [field, label, hint] of [
+      ["role", "账号定位", "例如：中文 AI 工具圈，主做开发者互动"],
+      ["goal", "当前目标", "例如：这周先把评论回复做稳"],
+      ["tone", "说话方式", "例如：先给结论，一两句话，少用感叹号"]
+    ]) {
+      const row = el("label", "xrc-agent-profile-field");
+      const input = el("textarea", "xrc-agent-profile-input");
+      input.setAttribute("data-xrc-agent-persona", field);
+      input.rows = 2;
+      input.placeholder = hint;
+      input.maxLength = PERSONA_LIMITS[field];
+      row.append(el("span", "", label), input);
+      persona.append(row);
     }
-    body.append(list, chromeReadout("xrc-agent-menu-meta"));
+    const note = el("p", "xrc-agent-profile-note", "");
+    note.setAttribute("data-xrc-agent-profile-note", "");
+    persona.append(actionButton("保存人格", "save-persona", "xrc-agent-command is-confirm", "check"), note);
+
+    const memory = mineSection("memory", "记忆", "");
+    memory.small.setAttribute("data-xrc-agent-memory-count", "");
+    const list = el("ol", "xrc-agent-memory-list");
+    list.setAttribute("data-xrc-agent-memory-list", "");
+    memory.section.append(list);
+
+    const model = mineSection("model", "模型", "默认开箱即用；也可以换成自己的 OpenAI 兼容模型").section;
+    const slot = el("div", "xrc-agent-mine-model");
+    slot.setAttribute("data-xrc-agent-mine-model", "");
+    // Replaced by the real model form once the host mounts it.
+    slot.append(actionButton("打开模型设置", "model-page", "xrc-agent-command", "model"));
+    model.append(slot);
+
+    const theme = mineSection("theme", "外观", "浅色、深色，或跟随系统").section;
+    const choices = el("div", "xrc-agent-mine-choices");
+    choices.setAttribute("role", "radiogroup");
+    choices.setAttribute("aria-label", "外观");
+    for (const [value, label] of THEME_CHOICES) {
+      const choice = actionButton(label, "theme-set", "xrc-agent-mine-choice", "");
+      choice.setAttribute("role", "radio");
+      choice.setAttribute("aria-checked", "false");
+      choice.dataset.xrcAgentTheme = value;
+      choices.append(choice);
+    }
+    theme.append(choices);
+
+    const docs = mineSection("docs", "说明", "功能、排班和风控规则的完整说明书").section;
+    docs.append(actionButton("打开说明书", "docs", "xrc-agent-command", "docs"));
+
+    const reset = mineSection("reset", "重置", "清空本机排班、任务进度和重连状态；模型密钥、提示词和回执密钥会留下").section;
+    reset.append(actionButton("重置本机任务记录", "reset", "xrc-agent-command", "reset"));
+
+    body.append(persona, memory.section, model, theme, docs, reset, chromeReadout("xrc-agent-menu-meta"));
     page.append(head, body);
     return page;
+  }
+
+  // Marks the current theme preference on the 外观 choices.
+  function paintTheme(rootNode) {
+    const current = panelOf(rootNode)?.dataset?.xrcThemePreference || "system";
+    for (const choice of nodesOf(rootNode, ".xrc-agent-mine-choice")) {
+      const on = choice.dataset.xrcAgentTheme === current;
+      choice.setAttribute("aria-checked", on ? "true" : "false");
+      choice.className = String(choice.className || "").replace(/\s*is-active/gu, "") + (on ? " is-active" : "");
+    }
+  }
+
+  async function setTheme(rootNode, host, preference) {
+    const panel = panelOf(rootNode);
+    if (typeof host?.setTheme === "function") await host.setTheme(preference);
+    else {
+      for (let step = 0; step < THEME_CHOICES.length; step += 1) {
+        if ((panel?.dataset?.xrcThemePreference || "system") === preference) break;
+        clickExisting(rootNode, "[data-xrc-theme-toggle]");
+      }
+    }
+    paintTheme(rootNode);
+    return "theme";
+  }
+
+  function modelMounted(rootNode) {
+    return rootNode.querySelector?.("[data-xrc-agent-mine-model]")?.dataset?.xrcAgentMounted === "1";
+  }
+
+  async function openMinePage(rootNode, host, section = "", focus = "") {
+    // The 我的 page sits on the chat page; leave any open sub page first.
+    await host?.showChat?.();
+    setHidden(rootNode.querySelector("[data-xrc-agent-activity]"), true);
+    setMine(rootNode, true);
+    paintTheme(rootNode);
+    const profiles = await profilesOf(rootNode, host);
+    paintProfile(rootNode, profiles, currentAccount(host));
+    paintProfileButton(rootNode);
+    paintRail(rootNode);
+    const store = sessions.get(rootNode);
+    if (store?.threads) paintActivity(rootNode, store);
+    if (section) rootNode.querySelector?.(`[data-xrc-agent-mine-section="${section}"]`)?.scrollIntoView?.({ block: "start" });
+    if (focus) rootNode.querySelector?.(focus)?.focus?.();
+    return "mine";
   }
 
   function build(rootNode) {
@@ -1742,7 +1792,7 @@
     log.setAttribute("data-xrc-agent-log", "");
     log.setAttribute("role", "log");
     log.setAttribute("aria-live", "polite");
-    main.append(activityDrawer(), profileDrawer(), minePage(), log, composer());
+    main.append(activityDrawer(), minePage(), log, composer());
     const stage = el("div", "xrc-agent-stage");
     stage.append(main);
     rootNode.append(head, cockpitBand(), stage, rail);
@@ -1837,12 +1887,15 @@
     return entry;
   }
 
-  // The two drawers share one overlay slot; opening one closes the other.
+  // Persona and memory live on the 我的 page; opening them opens it at 人格.
   function openProfile(rootNode, profiles, account) {
     setHidden(rootNode.querySelector("[data-xrc-agent-activity]"), true);
-    setHidden(rootNode.querySelector("[data-xrc-agent-profile]"), false);
+    setMine(rootNode, true);
+    paintTheme(rootNode);
     paintProfile(rootNode, profiles, account);
     paintProfileButton(rootNode);
+    paintRail(rootNode);
+    rootNode.querySelector?.('[data-xrc-agent-mine-section="profile"]')?.scrollIntoView?.({ block: "start" });
     const store = sessions.get(rootNode);
     if (store?.threads) paintActivity(rootNode, store);
   }
@@ -1850,22 +1903,14 @@
   function paintProfileButton(rootNode) {
     const button = rootNode.querySelector?.("[data-xrc-agent-action='profile']");
     button?.setAttribute?.("aria-expanded", profileOpen(rootNode) ? "true" : "false");
-    // The profile page replaces the chat view, so the status header steps aside.
-    rootNode.dataset.xrcAgentProfilePage = profileOpen(rootNode) ? "open" : "closed";
+    rootNode.dataset.xrcAgentMinePage = profileOpen(rootNode) ? "open" : "closed";
   }
 
   async function profileAction(rootNode, host, button, action) {
     const account = currentAccount(host);
     const profiles = await profilesOf(rootNode, host);
     if (action === "profile") {
-      if (profileOpen(rootNode)) {
-        setHidden(rootNode.querySelector("[data-xrc-agent-profile]"), true);
-        paintProfileButton(rootNode);
-        return "profile-closed";
-      }
-      // The drawer lives on the chat page; leave any open sub page first.
-      await host.showChat?.();
-      openProfile(rootNode, profiles, account);
+      await openMinePage(rootNode, host, "profile");
       return "profile-open";
     }
     if (action === "save-persona") {
@@ -1982,19 +2027,11 @@
       return setPanelSize(rootNode, host, button.dataset.xrcAgentSize);
     }
     if (action === "mine" || action === "menu" || action === "more" || action === "palette") {
-      // The 我的 page sits on the chat page; leave any open sub page first.
-      await host.showChat?.();
-      setHidden(rootNode.querySelector("[data-xrc-agent-activity]"), true);
-      if (profileOpen(rootNode)) {
-        setHidden(rootNode.querySelector("[data-xrc-agent-profile]"), true);
-        paintProfileButton(rootNode);
-      }
-      setMine(rootNode, true);
-      paintRail(rootNode);
-      return "mine";
+      return openMinePage(rootNode, host);
     }
-    // Theme and IP refresh act in place; every other action leaves the 我的 page.
-    if (action !== "theme" && action !== "ip") {
+    if (action === "theme-set") return setTheme(rootNode, host, button.dataset.xrcAgentTheme || "system");
+    // Settings on the 我的 page act in place; navigation leaves it.
+    if (!MINE_STAYS.has(action)) {
       setMine(rootNode, false);
       paintRail(rootNode);
     }
@@ -2032,16 +2069,23 @@
       paintRail(rootNode);
       return "chat";
     }
-    if (action === "schedule" || action === "model" || action === "report" || action === "monitor" || action === "toolbox") {
+    if (action === "model" && modelMounted(rootNode)) {
+      await openMinePage(rootNode, host, "model");
+      return action;
+    }
+    if (action === "model-page" || action === "model") {
+      setMine(rootNode, false);
+      paintRail(rootNode);
+      await enlargePanel(rootNode, host);
+      await host.openSettings?.("model");
+      return "model";
+    }
+    if (action === "schedule" || action === "report" || action === "monitor" || action === "toolbox") {
       await enlargePanel(rootNode, host);
     }
     if (action === "schedule") {
       await host.openAdvanced?.();
       return "schedule";
-    }
-    if (action === "model") {
-      await host.openSettings?.(action);
-      return action;
     }
     if (action === "report") {
       clickExisting(rootNode, "[data-xrc-report-open]");
@@ -2065,7 +2109,10 @@
     }
     if (action === "docs") clickExisting(rootNode, "[data-xrc-docs-open]");
     if (action === "reset") clickExisting(rootNode, "[data-xrc-header-reset]");
-    if (action === "theme") clickExisting(rootNode, "[data-xrc-theme-toggle]");
+    if (action === "theme") {
+      clickExisting(rootNode, "[data-xrc-theme-toggle]");
+      paintTheme(rootNode);
+    }
     if (action === "collapse") clickExisting(rootNode, "[data-xrc-collapse]");
     if (action === "close") clickExisting(rootNode, ".xrc-close");
     if (action === "ip") {
@@ -2309,6 +2356,10 @@
     }
     build(rootNode);
     rootNode.dataset.xrcAgentReady = "1";
+    hosts.set(rootNode, host);
+    // The model form moves into the 我的 page, so it is edited in place.
+    const modelSlot = rootNode.querySelector("[data-xrc-agent-mine-model]");
+    if (modelSlot && host.mountModelSettings?.(modelSlot)) modelSlot.dataset.xrcAgentMounted = "1";
     const storage = storageOf(host);
     ensureRailHandle(panel);
     panel.addEventListener("click", (event) => {
@@ -2396,7 +2447,20 @@
     });
   }
 
+  // Opens the 我的 page from outside (content.js) at a section. Returns false when the
+  // page cannot show it, so the caller falls back to its own settings page.
+  function openMine(panel, host, section = "", focus = "") {
+    const rootNode = panel?.querySelector?.("[data-xrc-agent-home]");
+    if (!rootNode || rootNode.dataset?.xrcAgentReady !== "1") return false;
+    if (section === "model" && !modelMounted(rootNode)) return false;
+    const owner = host || hosts.get(rootNode);
+    if (!owner) return false;
+    openMinePage(rootNode, owner, section, focus).catch(() => {});
+    return true;
+  }
+
   const api = {
+    openMine,
     PROTOCOL,
     SESSION_KEY,
     PROFILE_KEY,

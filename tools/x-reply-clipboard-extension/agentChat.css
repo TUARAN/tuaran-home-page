@@ -1732,7 +1732,6 @@
 }
 
 /* 人格与记忆整页打开时，隐藏顶部状态条与今日汇总 */
-#x-reply-clipboard-panel .xrc-agent[data-xrc-agent-profile-page="open"] > .xrc-agent-page-head { display: none; }
 
 /* 人格与记忆页沿用子页的标题栏和分区，不再单独定制 */
 #x-reply-clipboard-panel .xrc-agent-drawer.xrc-agent-profile > .xrc-docs-head { flex: none; }
@@ -2817,37 +2816,34 @@
   padding: 10px 14px 18px;
   overflow: auto;
 }
-#x-reply-clipboard-panel .xrc-agent-mine-list {
+/* v5.19.0：「我的」各节直接展开，不再是一列入口。 */
+#x-reply-clipboard-panel .xrc-agent-mine-section {
   display: grid;
+  gap: 10px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--xrc-line);
+}
+#x-reply-clipboard-panel .xrc-agent-mine-section > .xrc-docs-title small:empty { display: none; }
+#x-reply-clipboard-panel .xrc-agent-mine-section > .xrc-agent-command { justify-self: start; }
+#x-reply-clipboard-panel .xrc-agent-mine-model-form { display: grid; gap: 10px; }
+#x-reply-clipboard-panel .xrc-agent-mine-model input[data-xrc-secret-input] { -webkit-text-security: disc; }
+#x-reply-clipboard-panel .xrc-agent-mine-model input[data-xrc-secret-input].is-revealed { -webkit-text-security: none; }
+#x-reply-clipboard-panel .xrc-agent-mine-choices {
+  display: inline-flex;
+  justify-self: start;
   gap: 2px;
-  padding: 4px;
+  padding: 2px;
   border: 1px solid var(--xrc-line);
-  border-radius: 10px;
+  border-radius: 8px;
 }
-#x-reply-clipboard-panel .xrc-agent-mine-group {
-  display: block;
-  padding: 6px 8px 4px;
-  color: var(--xrc-faint);
-  font: 600 10px var(--xrc-mono);
-  letter-spacing: 0.06em;
-}
-#x-reply-clipboard-panel .xrc-agent-mine-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 9px 8px;
+#x-reply-clipboard-panel .xrc-agent-mine-choice {
+  padding: 6px 12px;
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--xrc-text);
-  font-size: 13px;
-  text-align: left;
+  color: var(--xrc-muted);
+  font-size: 12px;
 }
-#x-reply-clipboard-panel .xrc-agent-mine-item:is(:hover, :focus-visible) { background: var(--xrc-workspace-soft); outline: none; }
-#x-reply-clipboard-panel .xrc-agent-mine-item > small {
-  margin-left: auto;
-  color: var(--xrc-faint);
-  font: 10px var(--xrc-mono);
-}
+#x-reply-clipboard-panel .xrc-agent-mine-choice:is(:hover, :focus-visible) { color: var(--xrc-text); outline: none; }
+#x-reply-clipboard-panel .xrc-agent-mine-choice.is-active { background: var(--xrc-workspace-soft); color: var(--xrc-text); font-weight: 600; }
 #x-reply-clipboard-panel .xrc-agent-mine-body > .xrc-agent-menu-meta { padding: 0 8px; }

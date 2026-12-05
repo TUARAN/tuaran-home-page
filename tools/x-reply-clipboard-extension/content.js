@@ -9244,6 +9244,7 @@
 
   function openModelSettingsForKey(panel, focusSelector = "[data-xrc-custom-base-url]") {
     if (!panel) return;
+    if (globalThis.XrcAgentChat?.openMine?.(panel, globalThis.XrcAgentHost, "model", focusSelector)) return;
     if (state.panelView === "collapsed") {
       state.panelView = "normal";
       writeSaved({ running: state.running, total: state.total });
@@ -9669,6 +9670,21 @@
         return sendExtensionMessage({ type: "xrc-run-facts" }).then((response) => response?.facts || null);
       },
       openSettings(page) { openAgentSettings(page); },
+      // v5.19.0：模型表单搬进「我的」页直接展开；搬走后设置页不再显示它。
+      mountModelSettings(slot) {
+        const panel = document.getElementById(PANEL_ID);
+        const section = panel?.querySelector('[data-xrc-config-section="model"]');
+        if (!slot || !section) return false;
+        section.removeAttribute("data-xrc-config-section");
+        section.hidden = false;
+        section.querySelector(".xrc-docs-title")?.remove();
+        section.className = "xrc-agent-mine-model-form";
+        slot.replaceChildren(section);
+        return true;
+      },
+      async setTheme(preference) {
+        await panelThemeController?.setPreference(preference);
+      },
       openAdvanced() { openScheduleBoard(); },
       openRuntime() {
         const mode = validTaskKey(taskSchedule.current);
@@ -9706,6 +9722,7 @@
 
   function openAgentSettings(page) {
     const panel = document.getElementById(PANEL_ID);
+    if (page === "model" && globalThis.XrcAgentChat?.openMine?.(panel, globalThis.XrcAgentHost, "model")) return;
     if (state.panelView === "collapsed") {
       state.panelView = "normal";
       writeSaved({ running: state.running, total: state.total });

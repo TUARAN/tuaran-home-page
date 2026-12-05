@@ -2486,78 +2486,12 @@
   to { transform: none; }
 }
 
-/* ⌘K command palette. */
-#x-reply-clipboard-panel .xrc-agent-more.xrc-agent-palette {
-  position: absolute;
-  top: 48px;
-  right: 12px;
-  bottom: auto;
-  left: 12px;
-  z-index: 72;
-  width: auto;
-  min-width: 0;
-  max-width: none;
-  max-height: calc(100% - 120px);
-  padding: 6px;
-  overflow: auto;
-  border-color: var(--xrc-line);
-  border-radius: 10px;
-  background: var(--xrc-elevated);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--xrc-signal) 30%, transparent), 0 18px 48px rgba(0, 0, 0, 0.28);
-}
-
-#x-reply-clipboard-panel .xrc-agent-palette[hidden] { display: none; }
-
-#x-reply-clipboard-panel .xrc-agent-palette input[data-xrc-agent-palette-input] {
-  box-sizing: border-box;
-  width: 100%;
-  height: 34px;
-  margin: 0 0 4px;
-  padding: 0 10px;
-  border: 1px solid var(--xrc-line);
-  border-radius: 7px;
-  background: var(--xrc-soft);
-  color: var(--xrc-text);
-  font: 13px var(--xrc-mono);
-  outline: none;
-}
-
-#x-reply-clipboard-panel .xrc-agent-palette input[data-xrc-agent-palette-input]:focus { border-color: var(--xrc-signal); }
-
-#x-reply-clipboard-panel .xrc-agent-palette-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--xrc-text);
-  font-size: 13px;
-  text-align: left;
-}
-
-#x-reply-clipboard-panel .xrc-agent-palette-item[hidden] { display: none; }
-#x-reply-clipboard-panel .xrc-agent-palette-item:is(:hover, :focus-visible) { background: var(--xrc-workspace-soft); outline: none; }
-#x-reply-clipboard-panel .xrc-agent-palette-item small {
-  margin-left: auto;
-  color: var(--xrc-faint);
-  font: 10px var(--xrc-mono);
-}
-
 #x-reply-clipboard-panel .xrc-agent-kbd {
   padding: 0 4px;
   border: 1px solid var(--xrc-line);
   border-radius: 4px;
   color: var(--xrc-muted);
   font: 10px/16px var(--xrc-mono);
-}
-
-#x-reply-clipboard-panel .xrc-agent-palette-open {
-  gap: 4px;
-  width: auto !important;
-  padding: 0 6px !important;
 }
 
 #x-reply-clipboard-panel .xrc-agent-pause:hover { color: var(--xrc-signal); }
@@ -2600,22 +2534,9 @@
   }
 }
 
-#x-reply-clipboard-panel .xrc-agent-palette-group {
-  display: block;
-  padding: 6px 8px 2px;
-  color: var(--xrc-faint);
-  font: 600 10px var(--xrc-mono);
-  letter-spacing: 0.06em;
-}
-
 #x-reply-clipboard-panel .xrc-agent-band .xrc-agent-today-title { color: var(--xrc-faint); }
 #x-reply-clipboard-panel .xrc-agent-band .xrc-agent-today-chip { display: inline-flex; gap: 4px; }
 #x-reply-clipboard-panel .xrc-agent-band .xrc-agent-today-chip > b { color: var(--xrc-text); font-weight: 600; }
-#x-reply-clipboard-panel .xrc-agent-palette .xrc-agent-menu-meta {
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px solid var(--xrc-line);
-}
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-agent-starters {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   box-sizing: border-box;
@@ -2872,3 +2793,61 @@
   border-bottom: 1px solid var(--xrc-line);
   overflow: hidden;
 }
+
+/* v5.18.0 底部「我的」页：和记忆页一样铺满对话区；页面与设置一组，下面是账号、版本和出口 IP。 */
+#x-reply-clipboard-panel .xrc-agent-drawer.xrc-agent-mine {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--xrc-elevated);
+  animation: none;
+}
+#x-reply-clipboard-panel .xrc-agent-drawer.xrc-agent-mine > .xrc-docs-head { flex: none; }
+#x-reply-clipboard-panel .xrc-agent-mine-body {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 10px 14px 18px;
+  overflow: auto;
+}
+#x-reply-clipboard-panel .xrc-agent-mine-list {
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--xrc-line);
+  border-radius: 10px;
+}
+#x-reply-clipboard-panel .xrc-agent-mine-group {
+  display: block;
+  padding: 6px 8px 4px;
+  color: var(--xrc-faint);
+  font: 600 10px var(--xrc-mono);
+  letter-spacing: 0.06em;
+}
+#x-reply-clipboard-panel .xrc-agent-mine-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--xrc-text);
+  font-size: 13px;
+  text-align: left;
+}
+#x-reply-clipboard-panel .xrc-agent-mine-item:is(:hover, :focus-visible) { background: var(--xrc-workspace-soft); outline: none; }
+#x-reply-clipboard-panel .xrc-agent-mine-item > small {
+  margin-left: auto;
+  color: var(--xrc-faint);
+  font: 10px var(--xrc-mono);
+}
+#x-reply-clipboard-panel .xrc-agent-mine-body > .xrc-agent-menu-meta { padding: 0 8px; }

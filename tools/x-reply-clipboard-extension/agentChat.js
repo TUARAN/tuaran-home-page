@@ -1587,10 +1587,8 @@
     bell.append(badge);
     const closeButton = actionButton("关闭插件", "close", "xrc-agent-tool xrc-agent-close", "close");
     closeButton.title = "关闭插件";
-    const palette = actionButton("命令面板（⌘K）", "palette", "xrc-agent-tool xrc-agent-palette-open", "command");
-    palette.title = "命令面板（⌘K / Ctrl+K）";
-    // Theme and 暂停全部 live in the ⌘K palette; the head keeps palette, bell, the size switch and close.
-    tools.append(palette, bell, sizeSwitch(), closeButton);
+    // v5.18.0：记忆、模型、外观、说明、重置与版本 / IP 收进底部「我的」页；页头只留铃铛、窗口大小和关闭。
+    tools.append(bell, sizeSwitch(), closeButton);
     head.append(row, tools);
     return head;
   }
@@ -1652,8 +1650,8 @@
     return accept(rootNode, host, text);
   }
 
-  // v5.10 cockpit: five tabs at the bottom; low-frequency actions live in the ⌘K palette.
-  const COCKPIT_TABS = [["对话", "chat", "thread"], ["排班", "schedule", "advanced"], ["数据", "report", "report"]];
+  // Bottom tabs; low-frequency pages and settings live on the 我的 page (⌘K opens it too).
+  const COCKPIT_TABS = [["对话", "chat", "thread"], ["排班", "schedule", "advanced"], ["数据", "report", "report"], ["我的", "mine", "persona"]];
   const PALETTE_ACTIONS = [["记忆", "profile", "persona", "账号人格与记忆"], ["模型", "model", "model", "模型与线路设置"], ["外观", "theme", "theme", "浅色 / 深色 / 跟随系统"], ["说明", "docs", "docs", "文档中心"], ["重置", "reset", "reset", "重置面板"]];
   const PALETTE_COMMANDS = [["暂停全部", "pause", "先确认再暂停"], ["开始全部", "arrow", "先确认再开始"], ["现在在干什么", "spark", "读取运行状态"], ["最近有报警吗", "shield", "看报警"]];
 
@@ -1686,57 +1684,38 @@
     return band;
   }
 
-  function commandPalette() {
-    const palette = el("div", "xrc-agent-more xrc-agent-palette");
-    palette.setAttribute("data-xrc-agent-more", "");
-    palette.setAttribute("role", "dialog");
-    palette.setAttribute("aria-label", "命令面板");
-    setHidden(palette, true);
-    const box = el("div", "xrc-agent-palette-box");
-    const search = el("input", "xrc-agent-palette-input");
-    search.type = "search";
-    search.placeholder = "输入命令或页面，Enter 执行";
-    search.setAttribute("aria-label", "搜索命令");
-    search.setAttribute("data-xrc-agent-palette-input", "");
-    const list = el("div", "xrc-agent-palette-list");
-    list.setAttribute("role", "listbox");
-    list.append(el("small", "xrc-agent-palette-group", "页面与设置"));
+  function mineOpen(rootNode) {
+    const page = rootNode?.querySelector?.("[data-xrc-agent-mine]");
+    return Boolean(page && page.hidden !== true);
+  }
+
+  function setMine(rootNode, open) {
+    setHidden(rootNode.querySelector?.("[data-xrc-agent-mine]"), !open);
+    if (rootNode.dataset) rootNode.dataset.xrcAgentMinePage = open ? "open" : "closed";
+  }
+
+  // v5.18.0：原 ⌘K 面板改成底部「我的」整页：页面与设置一组，下面是账号、版本和出口 IP。
+  function minePage() {
+    const page = el("section", "xrc-agent-drawer xrc-agent-mine");
+    page.setAttribute("data-xrc-agent-mine", "");
+    page.setAttribute("aria-label", "我的");
+    setHidden(page, true);
+    const head = el("header", "xrc-docs-head xrc-page-head");
+    const titles = el("div");
+    titles.append(el("small", "", "MINE"), el("strong", "", "我的"));
+    head.append(titles);
+    const body = el("div", "xrc-docs-content xrc-agent-mine-body");
+    const list = el("div", "xrc-agent-mine-list");
+    list.append(el("small", "xrc-agent-mine-group", "页面与设置"));
     for (const [label, action, iconName, hint] of PALETTE_ACTIONS) {
       const item = menuButton(label, action, iconName);
-      item.className += " xrc-agent-palette-item";
-      item.dataset.xrcAgentKeywords = `${label} ${hint}`;
-      item.append(el("small", "xrc-agent-palette-hint", hint));
+      item.className += " xrc-agent-mine-item";
+      item.append(el("small", "xrc-agent-mine-hint", hint));
       list.append(item);
     }
-    // v5.17.2：四条命令只常驻在输入框上方，⌘K 面板里不再重复列一组「命令」。
-    box.append(search, list, chromeReadout("xrc-agent-menu-meta"));
-    palette.append(box);
-    return palette;
-  }
-
-  function filterPalette(rootNode, query) {
-    const words = String(query || "").trim().toLowerCase();
-    let first = null;
-    for (const item of nodesOf(rootNode, ".xrc-agent-palette-item")) {
-      const match = !words || String(item.dataset?.xrcAgentKeywords || "").toLowerCase().includes(words);
-      setHidden(item, !match);
-      if (match && !first) first = item;
-    }
-    return first;
-  }
-
-  function openPalette(rootNode, open) {
-    const palette = rootNode.querySelector("[data-xrc-agent-more]");
-    if (!palette) return false;
-    const opening = open ?? palette.hidden === true;
-    setHidden(palette, !opening);
-    const search = palette.querySelector?.("[data-xrc-agent-palette-input]");
-    if (opening && search) {
-      search.value = "";
-      filterPalette(rootNode, "");
-      root.setTimeout?.(() => search.focus?.(), 0);
-    }
-    return opening;
+    body.append(list, chromeReadout("xrc-agent-menu-meta"));
+    page.append(head, body);
+    return page;
   }
 
   function build(rootNode) {
@@ -1763,10 +1742,10 @@
     log.setAttribute("data-xrc-agent-log", "");
     log.setAttribute("role", "log");
     log.setAttribute("aria-live", "polite");
-    main.append(activityDrawer(), profileDrawer(), log, composer());
+    main.append(activityDrawer(), profileDrawer(), minePage(), log, composer());
     const stage = el("div", "xrc-agent-stage");
     stage.append(main);
-    rootNode.append(head, cockpitBand(), stage, rail, commandPalette());
+    rootNode.append(head, cockpitBand(), stage, rail);
   }
 
   async function remember(rootNode, host, store) {
@@ -2002,11 +1981,23 @@
       openSizeMenu(rootNode, false);
       return setPanelSize(rootNode, host, button.dataset.xrcAgentSize);
     }
-    if (action === "menu" || action === "more" || action === "palette") {
-      openPalette(rootNode);
-      return action;
+    if (action === "mine" || action === "menu" || action === "more" || action === "palette") {
+      // The 我的 page sits on the chat page; leave any open sub page first.
+      await host.showChat?.();
+      setHidden(rootNode.querySelector("[data-xrc-agent-activity]"), true);
+      if (profileOpen(rootNode)) {
+        setHidden(rootNode.querySelector("[data-xrc-agent-profile]"), true);
+        paintProfileButton(rootNode);
+      }
+      setMine(rootNode, true);
+      paintRail(rootNode);
+      return "mine";
     }
-    setHidden(rootNode.querySelector("[data-xrc-agent-more]"), true);
+    // Theme and IP refresh act in place; every other action leaves the 我的 page.
+    if (action !== "theme" && action !== "ip") {
+      setMine(rootNode, false);
+      paintRail(rootNode);
+    }
     if (action === "profile" || action === "save-persona" || action === "forget-memory") {
       return profileAction(rootNode, host, button, action);
     }
@@ -2111,7 +2102,7 @@
   }
 
   function paintRail(rootNode) {
-    const page = currentPage(panelOf(rootNode));
+    const page = mineOpen(rootNode) ? "mine" : currentPage(panelOf(rootNode));
     for (const button of nodesOf(rootNode, ".xrc-agent-rail-button")) {
       const active = button.dataset.xrcAgentAction === page;
       button.className = String(button.className || "").replace(/\s*is-active/gu, "") + (active ? " is-active" : "");
@@ -2360,22 +2351,16 @@
       if ((event.metaKey || event.ctrlKey) && !event.altKey && String(event.key || "").toLowerCase() === "k") {
         event.preventDefault?.();
         event.stopPropagation?.();
-        openPalette(rootNode);
+        const tab = rootNode.querySelector?.("[data-xrc-agent-action='mine']");
+        if (tab) runAction(rootNode, host, tab);
       }
-    });
-    rootNode.addEventListener("input", (event) => {
-      const search = event.target?.closest?.("[data-xrc-agent-palette-input]");
-      if (search) filterPalette(rootNode, search.value);
     });
     rootNode.addEventListener("keydown", (event) => {
-      const search = event.target?.closest?.("[data-xrc-agent-palette-input]");
-      if (search && event.key === "Enter" && !event.isComposing) {
-        event.preventDefault?.();
-        filterPalette(rootNode, search.value)?.click?.();
-        return null;
-      }
       if (event.key === "Escape") {
-        setHidden(rootNode.querySelector("[data-xrc-agent-more]"), true);
+        if (mineOpen(rootNode)) {
+          setMine(rootNode, false);
+          paintRail(rootNode);
+        }
         openSizeMenu(rootNode, false);
         if (activityOpen(rootNode)) {
           setHidden(rootNode.querySelector("[data-xrc-agent-activity]"), true);
@@ -2407,7 +2392,6 @@
       const button = event.target?.closest?.("[data-xrc-agent-command]");
       if (!button) return null;
       if (typeof rootNode.contains === "function" && !rootNode.contains(button)) return null;
-      setHidden(rootNode.querySelector("[data-xrc-agent-more]"), true);
       return accept(rootNode, host, button.dataset.xrcAgentCommand || button.textContent || "");
     });
   }

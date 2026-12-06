@@ -151,9 +151,9 @@ export default function AranDistributorPage() {
           <li className="flex gap-4">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-950 text-sm font-semibold text-emerald-300 dark:bg-emerald-300 dark:text-slate-950">3</span>
             <div className="min-w-0 flex-1">
-              <h3 className="font-semibold">在文章页点「分发到我的号」，把任务粘贴给 Agent</h3>
+              <h3 className="font-semibold">任何公开文章都可以按这个 Skill 分发</h3>
               <p className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">
-                每个平台第一次分发时，Agent 会把浏览器交给你登录；之后登录态留在 ego lite 里。原创、转载等权利声明由你本人确认。
+                把文章链接交给 Agent。本站文章、别处已经公开的文章都可以。Agent 按平台手册填进各家编辑器，发到你自己的账号。在本站文章页也可以点「分发到我的号」，把这篇的任务指令复制出来再粘贴给 Agent。
               </p>
             </div>
           </li>

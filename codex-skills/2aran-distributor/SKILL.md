@@ -1,10 +1,10 @@
 ---
 name: 2aran-distributor
 description: >
-  东尼分发 Skill（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
-  Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/观点帖同步到自己的内容平台账号。
+  东尼分发 Skill（2aran-distributor）。用 ego lite 把观点、文章发到各内容平台；电子书和开源项目已列入平台清单，没有手册的平台不要执行。
+  Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把观点、文章、电子书、开源项目同步到自己的内容平台账号。
 metadata:
-  version: "1.14.0"
+  version: "1.15.0"
 ---
 
 # 2aran-distributor
@@ -13,12 +13,42 @@ metadata:
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.14.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（站长运行 `npm run distributor:skill:install`；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.15.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（站长运行 `npm run distributor:skill:install`；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
 - 站长通过 Grok Bot 调度分发时：任务在站长 Mac 上由已连接的本地 Cursor worker 执行，模型为 Composer 2.5 Fast，浏览器为 ego lite「Aran / Profile 1」（见「站长任务台 · 浏览器与账号」）。
 - 本 skill 当前优先服务上述路径；站长未另行要求复制前，不要拆成给其他智能体客户端或其他模型的并行手册。
 - Composer 2.5 Fast 是当前路径的既定执行模型，开工前不要建议换成非快速档或其它标准档模型。
-- 任务列出的平台在下方没有手册时，先问任务创建者：跳过，还是边探索边发布。探索发布时同样遵守全部安全规则，并在回报里给出这个平台的手册草稿（入口、登录判断、步骤、核对、成功标志）。
+- 只执行任务里列出、且本 skill 有对应形态手册的平台。平台清单里标为待支持、或下文没有手册的平台，直接跳过，回报写「手册未写」；不要边探索边发布，也不要为此询问。
 - 按任务里的平台顺序逐个处理：一个平台发布并核对完，再开始下一个。
+
+## 平台清单
+
+分发分成四种形态：观点（`short`）、文章（`article`）、电子书（`ebook`）、开源项目（`opensource`）。每一项写明「已支持」才有下文手册，可以执行。标成待支持的平台只在清单里占位：任务里如果出现，跳过并回报「手册未写」，不要探索发布，不要询问。电子书和开源项目目前整类都没有手册，任务台也不会为它们建任务。
+
+### 分发观点（`short`）已支持 5/28
+
+- 即时观点：微博（`weibo`，已支持）、即刻（待支持）、X（`twitter`，已支持）、知乎-写想法（`zhihu`，已支持）、掘金沸点（`juejin`，已支持）、脉脉（待支持）、雪球（待支持）、Bsky（待支持）、Threads（待支持）
+- 图文短内容：小红书（待支持）、抖音(图文)（待支持）、视频号(图文)（待支持）、快手(图文)（待支持）、B站（待支持）、Instagram（待支持）、Pinterest（待支持）、Facebook（待支持）
+- 社区与专栏：知识星球（待支持）、微信公众号(图文)（待支持）、百家号（待支持）、豆瓣（待支持）、小黑盒（待支持）、得到（待支持）、微头条（`toutiao`，已支持）、LinkedIn（待支持）、Substack（待支持）、Reddit（待支持）
+- 私域社群：飞书/企微/钉钉社群（待支持）
+
+### 分发文章（`article`）已支持 10/31
+
+- 媒体：微信公众号（`wechat`，已支持）、知乎（`zhihu`，已支持）、网易号（待支持）、微博头条（`weibo`，已支持）、少数派（待支持）、抖音文章（待支持）、豆瓣（待支持）、今日头条（`toutiao`，已支持）、百家号（待支持）、搜狐号（待支持）、B站专栏（待支持）、Twitter Articles（`twitter`，已支持）、小红书（`xiaohongshu`，已支持）
+- 博客：CSDN（`csdn`，已支持）、掘金（`juejin`，已支持）、51CTO（`51cto`，已支持）、开源中国（待支持）、简书（待支持）、博客园（待支持）、Medium（待支持）、思否（`segmentfault`，已支持）、InfoQ（待支持）
+- 云与开发者：腾讯云开发者社区（待支持）、华为云开发者博客（待支持）、百度云千帆（待支持）、ModelScope 魔搭（待支持）、阿里云开发者社区（待支持）、华为开发者文章（待支持）、支付宝开放平台（待支持）、火山引擎开发者社区（待支持）、电子发烧友（待支持）
+
+### 分发电子书（`ebook`）已支持 0/14
+
+- 知识付费 / 小册：小报童（待支持）、知识星球（待支持）、掘金小册（待支持）、知乎盐选（待支持）、得到（待支持）、极客时间（待支持）
+- 网文小说：起点中文网（待支持）、番茄小说（待支持）、七猫小说（待支持）、晋江文学城（待支持）、纵横中文网（待支持）、刺猬猫（待支持）
+- 电子书长尾：微信读书（待支持）、传统出版社（待支持）
+
+### 分发开源项目（`opensource`）已支持 0/26
+
+- 开源发布：GitHub（待支持）、Gitee（待支持）、GitCode（待支持）、GitLab（待支持）、Product Hunt（待支持）、Show HN（待支持）
+- 开发者社区：掘金（待支持）、CSDN（待支持）、V2EX（待支持）、开源中国（待支持）、思否（待支持）、InfoQ（待支持）、DEV（待支持）、Medium（待支持）
+- 社交扩散：微博（待支持）、X（待支持）、即刻（待支持）、Reddit（待支持）、LinkedIn（待支持）、Bsky（待支持）
+- 云与技术生态：腾讯云开发者社区（待支持）、阿里云开发者社区（待支持）、华为云开发者博客（待支持）、华为开发者文章（待支持）、ModelScope 魔搭（待支持）、火山引擎开发者社区（待支持）
 
 ## 站长任务台 · 浏览器与账号
 
@@ -444,7 +474,7 @@ if (el) {
 ## 任务台模式
 
 - 任务给出「任务地址」和「token」时用任务台模式；任务直接带 Markdown 原文时是离线任务，跳过本节，处理完在对话里回报。
-- 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。长文 JSON：title、url、summary、tags、platformIds、`contentShape: article`、markdown、`authorIntroHtml`、`richArticleBodyPaste`（含 X/知乎/头条/微博/公众号时）、`xArticlePaste`（含 twitter 时）、`xhsTiptapPaste`（含 xiaohongshu 时）、harnessVersion、results。观点帖 JSON：`contentShape: short`、body、variants、media、platformModes、appendSourceLink，无 markdown/authorIntroHtml。长文：Markdown 平台用 markdown；富文本先 authorIntroHtml 再 `richArticleBodyPaste.html`；X 只用 `xArticlePaste`；小红书长文只用 `xhsTiptapPaste`。观点帖：按各平台 short 手册用 `variants` 填对应产品编辑器（沸点/推文/想法等）。
+- 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。长文 JSON：title、url、summary、tags、platformIds、`contentShape: article`、markdown、`authorIntroHtml`、`richArticleBodyPaste`（含 X/知乎/头条/微博/公众号时）、`xArticlePaste`（含 twitter 时）、`xhsTiptapPaste`（含 xiaohongshu 时）、harnessVersion、results。观点帖 JSON：`contentShape: short`、body、variants、media、platformModes、appendSourceLink，无 markdown/authorIntroHtml。长文：Markdown 平台用 markdown；富文本先 authorIntroHtml 再 `richArticleBodyPaste.html`；X 只用 `xArticlePaste`；小红书长文只用 `xhsTiptapPaste`。观点帖：按各平台 short 手册用 `variants` 填对应产品编辑器（沸点/推文/想法等）。电子书是 `contentShape: ebook`，开源项目是 `contentShape: opensource`；这两种以及平台清单里待支持的平台目前没有手册，任务里如果出现，按「平台清单」跳过。
 - 领取 JSON 的 harnessVersion 与本 skill 版本不一致时，先按 skill「开工前」主动更新 skill，确认已加载后再继续；无法自行更新时再停下说明。
 - 每条回报必填 `agent`（智能体客户端名，如 `Codex`、`Claude Code`、`Claude Desktop`、`Cursor`）和 `model`（当前会话实际使用的模型 ID，如 `gpt-5.5`、`claude-opus-5-5`；系统提示里写明的模型 ID 优先）。照实填写，无法确认时填 `unknown`，不得编造；同一任务中途换了模型，就按各平台实际执行时的模型填。缺这两个字段接口返回 400 `AGENT_REQUIRED` / `MODEL_REQUIRED`。
 - results 里已有 `published` / `reviewing` 的平台直接跳过，不重复发布、不改已公开页；只有 `draft` / `failed` 的平台从已有草稿接着发，发成后重新回报。任务里若已有大量草稿或失败记录，优先用已有草稿补完发布，对失败平台在本单内按手册重试，不要为此停下来问站长。

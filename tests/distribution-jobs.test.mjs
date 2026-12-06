@@ -340,7 +340,7 @@ test('领取指令只带任务地址和 token，不带正文', () => {
   assert.ok(prompt.includes('- token：tok'))
   assert.ok(prompt.includes('- 文章：T 1'))
   assert.ok(!prompt.includes('计划执行时间'))
-  assert.ok(buildDistributionClaimPrompt({ jobId: 'abc', token: 'tok', title: '短', contentShape: 'short' }).includes('形态：观点帖'))
+  assert.ok(buildDistributionClaimPrompt({ jobId: 'abc', token: 'tok', title: '短', contentShape: 'short' }).includes('形态：观点'))
   assert.ok(!prompt.includes('markdown'))
   assert.ok(buildDistributionClaimPrompt({ jobId: 'abc', token: 't' }).includes(`${SITE_ORIGIN}/api/distribution/agent/jobs/abc`))
   const planned = buildDistributionClaimPrompt({

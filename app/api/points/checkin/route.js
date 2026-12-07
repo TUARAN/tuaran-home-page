@@ -1,7 +1,8 @@
 import { getD1 } from '../../../../lib/db/d1'
 import { getUserFromRequest } from '../../../../lib/auth/edgeSession'
 import { getClientIp, rateLimitResponse } from '../../../../lib/auth/abuseControls'
-import { verifyTurnstileToken } from '../../../../lib/auth/turnstile'
+import { isTurnstileConfigured, verifyTurnstileToken } from '../../../../lib/auth/turnstile'
+import { assessCheckinChallenge } from '../../../../lib/ledger/checkinChallenge'
 import { runVisitCheckin } from '../../../../lib/ledger/checkinVisit'
 
 export const runtime = 'edge'
@@ -22,16 +23,28 @@ export async function POST(req) {
       }
     } catch {}
 
-    const turnstile = await verifyTurnstileToken({
-      token: turnstileToken,
-      remoteIp: getClientIp(req),
-      expectedAction: 'checkin',
-    })
-    if (!turnstile.ok) {
-      return Response.json({ error: turnstile.error || 'TURNSTILE_FAILED' }, { status: 403 })
+    if (turnstileToken) {
+      const turnstile = await verifyTurnstileToken({
+        token: turnstileToken,
+        remoteIp: getClientIp(req),
+        expectedAction: 'checkin',
+      })
+      if (!turnstile.ok) {
+        return Response.json({ error: turnstile.error || 'TURNSTILE_FAILED' }, { status: 403 })
+      }
     }
 
     const db = getD1()
+    if (!turnstileToken && isTurnstileConfigured()) {
+      const decision = await assessCheckinChallenge(db, {
+        userId: user.id,
+        ip: getClientIp(req),
+      })
+      if (decision.challenge) {
+        return Response.json({ error: 'TURNSTILE_REQUIRED', reason: decision.reason }, { status: 403 })
+      }
+    }
+
     const result = await runVisitCheckin({ db, user, req })
 
     if (result.phase === 'rate_limited') {

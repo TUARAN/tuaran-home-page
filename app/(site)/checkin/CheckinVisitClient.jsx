@@ -13,8 +13,8 @@ function statusCopy(result) {
   switch (result?.phase) {
     case 'verifying':
       return {
-        title: '完成验证后即可签到',
-        body: '请在下方的 Cloudflare 人机验证中勾选或完成挑战；验证通过会自动领取今日燃币。',
+        title: '正在领取今日燃币',
+        body: '验证已提交，正在写入今日签到。',
       }
     case 'awarded':
       return {
@@ -39,8 +39,8 @@ function statusCopy(result) {
     case 'turnstile_required':
     case 'turnstile_failed':
       return {
-        title: '人机验证未通过',
-        body: '签到前须先通过 Cloudflare 验证。若脚本被拦截，请关闭广告插件、放行 challenges.cloudflare.com，再点「重新验证并签到」。',
+        title: '先完成验证再领取',
+        body: '这次签到需要先通过人机验证。验证框在燃币余额下方、签到日历上方。若没有出现，请关闭广告拦截并允许 challenges.cloudflare.com，再点「重新验证并签到」。',
       }
     case 'error':
       return {
@@ -66,7 +66,7 @@ async function safeJson(res) {
 }
 
 export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin', initialStatus }) {
-  const [result, setResult] = useState({ phase: siteKey ? 'verifying' : 'loading' })
+  const [result, setResult] = useState({ phase: 'loading' })
   const [week, setWeek] = useState(initialStatus?.week || [])
   const [month, setMonth] = useState(initialStatus?.month || null)
   const [streak, setStreak] = useState(initialStatus?.streak ?? 0)
@@ -78,13 +78,13 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
   const retryTurnstileCheckin = useCallback(() => {
     startedRef.current = false
     setTurnstileMountKey((key) => key + 1)
-    setResult({ phase: 'verifying' })
+    setResult({ phase: 'turnstile_required' })
   }, [])
 
   const submitCheckin = useCallback(async (turnstileToken) => {
     if (startedRef.current) return
     startedRef.current = true
-    setResult({ phase: 'verifying' })
+    setResult({ phase: turnstileToken ? 'verifying' : 'loading' })
     try {
       const res = await fetch('/api/points/checkin', {
         method: 'POST',
@@ -135,13 +135,15 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
   }, [])
 
   useEffect(() => {
-    if (!siteKey && !startedRef.current) {
+    if (!startedRef.current) {
       void submitCheckin('')
     }
-  }, [siteKey, submitCheckin])
+  }, [submitCheckin])
 
   const copy = statusCopy(result)
   const calendarMonth = month?.days?.length ? month : initialStatus?.month
+  const showChallenge =
+    Boolean(siteKey) && ['turnstile_required', 'turnstile_failed', 'verifying'].includes(result.phase)
 
   return (
     <>
@@ -156,6 +158,30 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
         <div className="mt-5">
           <RanbiBalance />
         </div>
+        {showChallenge ? (
+          <div className="mt-5 space-y-3">
+            <TurnstileChallenge
+              key={turnstileMountKey}
+              siteKey={siteKey}
+              action={turnstileAction}
+              onToken={(token) => submitCheckin(token)}
+              onError={() => {
+                startedRef.current = false
+                setResult({ phase: 'turnstile_failed' })
+              }}
+              onRetry={retryTurnstileCheckin}
+            />
+            {result.phase !== 'verifying' ? (
+              <button
+                type="button"
+                onClick={retryTurnstileCheckin}
+                className="rounded-full border border-[#7a5b1e] bg-[#fbf3df] px-4 py-2 text-[13px] font-semibold text-[#7a5b1e] transition hover:bg-[#f3e6c8] dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/60"
+              >
+                重新验证并签到
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         {calendarMonth?.days?.length ? <CheckinMonthCalendar month={calendarMonth} /> : null}
         {['awarded', 'already'].includes(result.phase) ? (
           <CheckinRewardOutlook
@@ -173,30 +199,6 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
             dailyBase={initialStatus.dailyReward ?? dailyBase}
             nextMilestone={initialStatus.nextMilestone}
           />
-        ) : null}
-        {siteKey && ['verifying', 'loading', 'turnstile_failed', 'turnstile_required', 'error'].includes(result.phase) ? (
-          <div className="mt-6 space-y-3">
-            <TurnstileChallenge
-              key={turnstileMountKey}
-              siteKey={siteKey}
-              action={turnstileAction}
-              onToken={(token) => submitCheckin(token)}
-              onError={() => {
-                startedRef.current = false
-                setResult({ phase: 'turnstile_failed' })
-              }}
-              onRetry={retryTurnstileCheckin}
-            />
-            {['turnstile_failed', 'turnstile_required', 'error'].includes(result.phase) ? (
-              <button
-                type="button"
-                onClick={retryTurnstileCheckin}
-                className="rounded-full border border-[#7a5b1e] bg-[#fbf3df] px-4 py-2 text-[13px] font-semibold text-[#7a5b1e] transition hover:bg-[#f3e6c8] dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/60"
-              >
-                重新验证并签到
-              </button>
-            ) : null}
-          </div>
         ) : null}
       </header>
 

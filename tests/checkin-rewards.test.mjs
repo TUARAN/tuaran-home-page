@@ -129,11 +129,12 @@ test('make-up card is seeded as a live digital reward with its own ledger', asyn
 })
 
 test('visit check-in uses shared flow and publishing habit stays archived', async () => {
-  const [checkinPage, checkinClient, checkinApi, visitFlow, nextConfig, publishingApi, pointsSource] = await Promise.all([
+  const [checkinPage, checkinClient, checkinApi, visitFlow, challengePolicy, nextConfig, publishingApi, pointsSource] = await Promise.all([
     readFile(new URL('../app/(site)/checkin/page.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../app/(site)/checkin/CheckinVisitClient.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../app/api/points/checkin/route.js', import.meta.url), 'utf8'),
     readFile(new URL('../lib/ledger/checkinVisit.js', import.meta.url), 'utf8'),
+    readFile(new URL('../lib/ledger/checkinChallengePolicy.js', import.meta.url), 'utf8'),
     readFile(new URL('../next.config.js', import.meta.url), 'utf8'),
     readFile(new URL('../app/api/publishing-checkins/route.js', import.meta.url), 'utf8'),
     readFile(new URL('../lib/ledger/points.js', import.meta.url), 'utf8'),
@@ -145,7 +146,8 @@ test('visit check-in uses shared flow and publishing habit stays archived', asyn
   assert.match(checkinApi, /runVisitCheckin/)
   assert.match(checkinApi, /verifyTurnstileToken/)
   assert.match(visitFlow, /hasCheckedInToday/)
-  assert.match(visitFlow, /points:checkin:user:day/)
+  assert.match(visitFlow, /CHECKIN_RATE_LIMITS\.userDay/)
+  assert.match(challengePolicy, /points:checkin:user:day/)
   assert.doesNotMatch(nextConfig, /source: '\/checkin', destination: '\/ranbi'/)
   assert.match(nextConfig, /source: '\/checkin\/publishing', destination: '\/checkin'/)
   assert.match(publishingApi, /status: 410/)

@@ -35,7 +35,7 @@ test('turnstile widget waits out a premature script error before giving up', asy
   assert.doesNotMatch(source, /setLoadFailed\(true\)[\s\S]{0,80}TURNSTILE_SCRIPT_ERROR/)
 })
 
-test('check-in wires turnstile before awarding points', async () => {
+test('check-in asks for turnstile only after repeated attempts and places it above the calendar', async () => {
   const [checkinPage, checkinClient, checkinApi] = await Promise.all([
     readFile(new URL('../app/(site)/checkin/page.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../app/(site)/checkin/CheckinVisitClient.jsx', import.meta.url), 'utf8'),
@@ -43,6 +43,13 @@ test('check-in wires turnstile before awarding points', async () => {
   ])
   assert.match(checkinPage, /hasCheckedInToday/)
   assert.doesNotMatch(checkinPage, /runVisitCheckin/)
-  assert.match(checkinClient, /TurnstileChallenge/)
-  assert.match(checkinApi, /verifyTurnstileToken/)
+  assert.doesNotMatch(checkinPage, /经 Turnstile/)
+  assert.match(checkinClient, /submitCheckin\(''\)/)
+  assert.doesNotMatch(checkinClient, /phase: siteKey \? 'verifying'/)
+  assert.doesNotMatch(checkinClient, /完成验证后即可签到/)
+  const widgetAt = checkinClient.indexOf('<TurnstileChallenge')
+  const calendarAt = checkinClient.indexOf('<CheckinMonthCalendar')
+  assert.ok(widgetAt > 0 && calendarAt > widgetAt)
+  assert.match(checkinApi, /if \(turnstileToken\) \{[\s\S]*verifyTurnstileToken/)
+  assert.match(checkinApi, /assessCheckinChallenge/)
 })

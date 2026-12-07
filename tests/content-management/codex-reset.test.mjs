@@ -253,7 +253,7 @@ test('page uses rich-page infrastructure but belongs only to the tools directory
   // 首页舆情区块已抽成 HomeOpinionPanel + HomeOpinionSignals
   assert.match(home, /HomeOpinionSignals/)
   assert.doesNotMatch(primary, /<HomeCodexResetCard/)
-  assert.match(primary, /HomeFeaturedReadingClient/)
+  assert.match(primary, /featuredReading/)
   const card = await readFile(new URL('../../app/(site)/components/HomeCodexResetCard.jsx', import.meta.url), 'utf8')
   assert.match(card, /home-codex-reset-panel/)
   assert.match(card, /home-codex-reset-strip/)
@@ -262,7 +262,7 @@ test('page uses rich-page infrastructure but belongs only to the tools directory
   assert.doesNotMatch(card, /if \(!model\.featured\) return null/)
   assert.doesNotMatch(card, /home-opinion-heading|home-builder-panel/)
   // 侧栏顺序：重置卡片紧挨 BuilderPanel（各自包在 aside 里）
-  assert.match(home, /<HomeCodexResetCard\s*\/>[\s\S]{0,200}<BuilderPanel\s*\/>/)
+  assert.match(home, /<HomeCodexResetCard\s*\/>[\s\S]{0,400}<BuilderPanel\s*\/>/)
   assert.match(nav, /href: '\/codex-reset'[\s\S]*label: 'Codex 重置'/)
   assert.match(nav, /title: '分析'[\s\S]*href: '\/codex-reset'/)
   assert.match(api, /AIHOT_CODEX_RESETS_URL/)

@@ -9,9 +9,9 @@
 - 注册确认、找回密码、换绑邮箱等 **Auth 邮件正文与主题** 以仓库 `lib/supabase/authEmailTemplates.js` 为准（中文、礼貌口吻）；推到 hosted 项目：`SUPABASE_ACCESS_TOKEN=sbp_… npm run supabase:auth-email-templates:sync`（脚本见 `scripts/sync-supabase-auth-email-templates.mjs`）。未跑 sync 前 Supabase 控制台仍可能显示英文默认模板。
 - Supabase 项目 Site URL 为 `https://2aran.com`。Redirect URLs 至少包含 `https://2aran.com/login?emailConfirmed=1`、`https://2aran.com/reset-password`；本地开发另加 `http://localhost:3000/login?emailConfirmed=1`、`http://localhost:3000/reset-password`。可用 `SUPABASE_ACCESS_TOKEN=sbp_… npm run supabase:auth-redirects:sync` 合并写入（脚本见 `scripts/sync-supabase-auth-redirect-urls.mjs`），不覆盖白名单中已有条目。
 - 网站 `SUPABASE_URL` 与 publishable key 位于 `wrangler.toml`；`SUPABASE_EMAIL_AUTH_ENABLED=true`。服务不可用时邮箱接口返回 503，不回退到旧 D1 密码验证。
-- 邮箱注册/登录的人机策略（2026-11-30）：Edge 限流兜底；Turnstile **可选**——有 token 且校验通过则写入 `gotrue_meta_security.captcha_token`；无 token 或仅网络不可用（`TURNSTILE_UPSTREAM` 等）则**降级**调用 Supabase（不带 captcha）。显式伪造 token 仍拒绝。签到 `/checkin` 仍要求 Turnstile 通过，不走此降级。
+- 邮箱注册/登录的人机策略（2026-11-30）：Edge 限流兜底；Turnstile **可选**——有 token 且校验通过则写入 `gotrue_meta_security.captcha_token`；无 token 或仅网络不可用（`TURNSTILE_UPSTREAM` 等）则**降级**调用 Supabase（不带 captcha）。显式伪造 token 仍拒绝。签到 `/checkin` 默认直接领取；同一 IP 或账号的尝试达到阈值后才要求 Turnstile，通过前不发币。无密钥时跳过。详见 `docs/runbooks/turnstile-checkin.md`。
 - **公开页文案**：注册/登录不展示「人机验证可选」「脚本未加载」等说明；`TurnstileChallenge` 使用 `silent`，能加载则静默出 widget，失败则空白且按钮仍可提交。排障见下条与 `docs/runbooks/turnstile-checkin.md`。
-- **生产建议**：Supabase 项目 `xyslkdmevmddwzacrzvn` → Authentication → **Attack Protection** → **Enable Captcha protection 关闭**。否则降级路径会 `captcha_failed` / `CAPTCHA_UNAVAILABLE`。Turnstile 继续用于能加载的客户端与签到等高价值接口。免费项目长期无流量会 **pause**，Resume 后 Auth 才在线。
+- **生产建议**：Supabase 项目 `xyslkdmevmddwzacrzvn` → Authentication → **Attack Protection** → **Enable Captcha protection 关闭**。否则降级路径会 `captcha_failed` / `CAPTCHA_UNAVAILABLE`。Turnstile 继续用于能加载的客户端；签到只在访问过于集中时使用。免费项目长期无流量会 **pause**，Resume 后 Auth 才在线。
 - 旧 D1 邮箱账号表在切换前检查为 0 条。旧验证码发送和激活 API 返回 410；历史数据表及代码暂保留供追溯，不接受新注册。
 
 ## 身份关联

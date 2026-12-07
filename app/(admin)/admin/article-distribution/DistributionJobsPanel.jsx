@@ -237,6 +237,65 @@ function JobInvokedBySection({ job, busy, onSave }) {
   )
 }
 
+function passCanReissueClaim(pass) {
+  return pass?.status === 'pending'
+}
+
+function JobPassesSection({ passes, busy, onCopyPass }) {
+  if (!passes || passes.length <= 1) return null
+  return (
+    <section className="space-y-2 rounded-lg border border-[#e1e2d9] p-3 dark:border-[#263142]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="m-0 text-[13px] font-semibold">各批执行</h3>
+        <span className="text-[11px] text-[#82847a] dark:text-gray-500">按 job id 复制对应批次的领取指令；仅待领取批次会重签 token。</span>
+      </div>
+      <ul className="m-0 list-none space-y-2 p-0">
+        {passes.map((pass) => {
+          const status = JOB_STATUS[pass.status] || JOB_STATUS.pending
+          const canCopy = passCanReissueClaim(pass)
+          const platforms = pass.platformIds.map((id) => distributionPlatformShortLabel(id)).join('、')
+          return (
+            <li key={pass.id} className="rounded-lg border border-[#e8e9e0] bg-[#fafbf6] px-3 py-2 dark:border-[#243041] dark:bg-[#0e141d]">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="m-0 flex flex-wrap items-center gap-2 text-[12px] font-medium text-[#15140f] dark:text-gray-100">
+                    <span>第 {pass.passIndex} 批</span>
+                    <StatusPill tone={status.tone} size="sm" icon={false}>{status.label}</StatusPill>
+                  </p>
+                  <p className="m-0 break-all font-mono text-[11px] text-[#67695d] dark:text-gray-400">{pass.id}</p>
+                  <p className="m-0 text-[11px] text-[#82847a] dark:text-gray-500">
+                    计划 {formatTime(pass.plannedAt)}
+                    {pass.claimedAt ? ` · 领取 ${formatTime(pass.claimedAt)}` : ''}
+                    {pass.finishedAt ? ` · 结束 ${formatTime(pass.finishedAt)}` : ''}
+                  </p>
+                  {platforms ? <p className="m-0 text-[11px] text-[#67695d] dark:text-gray-400">平台：{platforms}</p> : null}
+                  {passCanReissueClaim(pass) && pass.tokenExpiresAt ? (
+                    <p className="m-0 text-[11px] text-[#82847a] dark:text-gray-500">领取指令有效期至 {formatTime(pass.tokenExpiresAt)}</p>
+                  ) : null}
+                  {!canCopy && pass.status === 'claimed' ? (
+                    <p className="m-0 text-[11px] text-amber-800 dark:text-amber-200">该批已领取，请勿重新签发，以免作废旧 token；请用执行时保存的领取指令回报。</p>
+                  ) : null}
+                </div>
+                {canCopy ? (
+                  <AdminButton
+                    type="button"
+                    size="sm"
+                    className="shrink-0 max-sm:w-full"
+                    disabled={busy}
+                    onClick={() => onCopyPass(pass)}
+                  >
+                    <IconClipboard size={15} /> 复制领取指令
+                  </AdminButton>
+                ) : null}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
 function JobPlannedAtSection({ job, busy, onSave }) {
   const saved = toDatetimeLocal(plannedAtOf(job))
   const [draft, setDraft] = useState(saved)
@@ -271,7 +330,7 @@ function JobPlannedAtSection({ job, busy, onSave }) {
   )
 }
 
-function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedAt, onSaveInvokedBy }) {
+function JobDetailDialog({ job, busy, onClose, onAct, onCopyPass, onSaveNote, onSavePlannedAt, onSaveInvokedBy }) {
   useEffect(() => {
     function onKey(event) {
       if (event.key === 'Escape') onClose()
@@ -357,6 +416,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedA
           <JobInvokedBySection job={job} busy={busy} onSave={onSaveInvokedBy} />
           <JobPlannedAtSection job={job} busy={busy} onSave={onSavePlannedAt} />
           <JobAdminNoteSection job={job} busy={busy} onSave={onSaveNote} />
+          <JobPassesSection passes={job.passes} busy={busy} onCopyPass={onCopyPass} />
 
           <div className="space-y-3">
             {job.platformIds.map((platformId) => {
@@ -408,9 +468,15 @@ function JobDetailDialog({ job, busy, onClose, onAct, onSaveNote, onSavePlannedA
                 <AdminButton type="button" size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => onAct(job, 'cancel')} disabled={busy}>
                   <IconX size={15} /> 取消任务
                 </AdminButton>
-                <AdminButton type="button" size="sm" className="w-full sm:w-auto max-sm:whitespace-normal" onClick={() => onAct(job, 'reissue')} disabled={busy}>
-                  <IconClipboard size={15} /> 复制领取指令
-                </AdminButton>
+                {job.passCount > 1 ? (
+                  <p className="m-0 w-full text-center text-[11px] text-[#82847a] sm:mr-auto sm:w-auto sm:text-left dark:text-gray-500">
+                    多批任务请在上方「各批执行」中按批次复制领取指令。
+                  </p>
+                ) : (
+                  <AdminButton type="button" size="sm" className="w-full sm:w-auto max-sm:whitespace-normal" onClick={() => onAct(job, 'reissue')} disabled={busy}>
+                    <IconClipboard size={15} /> 复制领取指令
+                  </AdminButton>
+                )}
               </>
             ) : (
               <AdminButton type="button" size="sm" variant="danger" className="w-full sm:w-auto" onClick={() => onAct(job, 'delete')} disabled={busy}>
@@ -644,6 +710,27 @@ export default function DistributionJobsPanel({ className = '' }) {
     }
   }
 
+  async function reissueAndCopyClaim(job, { targetId = job.id, passIndex, plannedAt } = {}) {
+    const response = await fetch('/api/admin/distribution-jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'reissue', id: targetId }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+    const copied = await copyPlainText(buildDistributionClaimPrompt({
+      jobId: targetId,
+      token: data.token,
+      title: job.title,
+      contentShape: job.contentShape || 'article',
+      plannedAt: plannedAt ?? plannedAtOf(job),
+    }))
+    const batchHint = passIndex ? `第 ${passIndex} 批` : '该批'
+    return copied
+      ? `已复制${batchHint}领取指令；仅该批此前签发的 token 作废。`
+      : '新 token 已签发，但复制失败，请重试。'
+  }
+
   async function act(job, action) {
     if (action === 'cancel' && !window.confirm(`取消任务「${job.title}」？已发出的领取指令随之失效。`)) return
     if (action === 'delete' && !window.confirm(`删除任务「${job.title}」？回报、复盘与拒绝事件将一并清除，且不可恢复。`)) return
@@ -658,14 +745,7 @@ export default function DistributionJobsPanel({ className = '' }) {
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
       let notice = action === 'delete' ? '任务已删除。' : '任务已取消。'
       if (action === 'reissue') {
-        const copied = await copyPlainText(buildDistributionClaimPrompt({
-          jobId: job.id,
-          token: data.token,
-          title: job.title,
-          contentShape: job.contentShape || 'article',
-          plannedAt: plannedAtOf(job),
-        }))
-        notice = copied ? '已复制新的领取指令，旧指令作废。' : '新 token 已签发，但复制失败，请重试。'
+        notice = await reissueAndCopyClaim(job, { targetId: job.id })
       }
       if (action === 'delete') setDetailId('')
       await load()
@@ -675,6 +755,24 @@ export default function DistributionJobsPanel({ className = '' }) {
         ? '进行中的任务请先取消，再删除。'
         : error.message
       setState((current) => ({ ...current, error: message }))
+    } finally {
+      setBusyId('')
+    }
+  }
+
+  async function copyPassClaim(job, pass) {
+    if (!passCanReissueClaim(pass)) return
+    setBusyId(job.id)
+    try {
+      const notice = await reissueAndCopyClaim(job, {
+        targetId: pass.id,
+        passIndex: pass.passIndex,
+        plannedAt: pass.plannedAt,
+      })
+      await load()
+      setState((current) => ({ ...current, notice, error: '' }))
+    } catch (error) {
+      setState((current) => ({ ...current, error: error.message }))
     } finally {
       setBusyId('')
     }
@@ -929,6 +1027,7 @@ export default function DistributionJobsPanel({ className = '' }) {
           busy={busyId === detailJob.id}
           onClose={closeDetail}
           onAct={act}
+          onCopyPass={(pass) => copyPassClaim(detailJob, pass)}
           onSaveNote={(adminNote) => saveAdminNote(detailJob, adminNote)}
           onSavePlannedAt={(plannedAt) => savePlannedAt(detailJob, plannedAt)}
           onSaveInvokedBy={(invokedBy) => saveInvokedBy(detailJob, invokedBy)}

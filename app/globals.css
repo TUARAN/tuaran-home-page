@@ -4711,6 +4711,136 @@
     background: color-mix(in srgb, #3f7b54 14%, var(--site-panel-strong));
   }
 
+  .home-grok-status-panel {
+    @apply border-0;
+  }
+
+  .home-grok-status-panel-head {
+    @apply mb-2.5 flex items-end justify-between gap-3;
+  }
+
+  .home-grok-status-panel .home-kicker {
+    @apply mb-1 text-[10px] tracking-[0.2em];
+  }
+
+  .home-grok-status-panel .home-section-title {
+    @apply text-[1.15rem] leading-tight;
+  }
+
+  .home-grok-status-strip {
+    @apply flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 transition;
+    border-color: color-mix(in srgb, #1f4fd6 24%, var(--site-line));
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, #1f4fd6 10%, var(--site-panel-strong)) 0%,
+      color-mix(in srgb, #1f4fd6 4%, transparent) 100%
+    );
+    color: var(--site-ink);
+  }
+
+  .home-grok-status-strip:hover {
+    @apply no-underline;
+    border-color: color-mix(in srgb, #1f4fd6 38%, var(--site-line));
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, #1f4fd6 14%, var(--site-panel-strong)) 0%,
+      color-mix(in srgb, #1f4fd6 6%, transparent) 100%
+    );
+  }
+
+  .home-grok-status-strip-main {
+    @apply min-w-0 flex flex-col gap-0.5;
+  }
+
+  .home-grok-status-strip-date {
+    @apply font-mono text-[12px] font-semibold leading-none tracking-[0.04em];
+    color: #1f4fd6;
+  }
+
+  .dark .home-grok-status-strip-date {
+    color: #6b9dff;
+  }
+
+  .home-grok-status-strip-window {
+    @apply text-[10px] leading-4;
+    color: var(--site-muted);
+  }
+
+  .home-grok-status-strip-badge {
+    @apply shrink-0 rounded-full px-2 py-1 font-mono text-[9px] uppercase tracking-[0.08em];
+    background: color-mix(in srgb, var(--site-panel-strong) 72%, transparent);
+    color: var(--site-muted);
+  }
+
+  .home-grok-status-strip-badge.is-outage {
+    color: #b4233a;
+    background: color-mix(in srgb, #b4233a 14%, var(--site-panel-strong));
+  }
+
+  .home-grok-status-strip-badge.is-degraded {
+    color: #8a6110;
+    background: color-mix(in srgb, #b8860b 16%, var(--site-panel-strong));
+  }
+
+  .home-grok-status-strip-badge.is-maintenance {
+    color: #1d4f91;
+    background: color-mix(in srgb, #1d4f91 14%, var(--site-panel-strong));
+  }
+
+  .home-grok-status-strip-badge.is-recovery {
+    color: #3f7b54;
+    background: color-mix(in srgb, #3f7b54 14%, var(--site-panel-strong));
+  }
+
+  .home-side-stack .home-grok-status-panel {
+    @apply mb-0;
+  }
+
+  .home-section-icon-action--grokStatus {
+    border-color: color-mix(in srgb, #1f4fd6 30%, var(--site-line));
+    background: color-mix(in srgb, #1f4fd6 10%, var(--site-panel-strong));
+    color: color-mix(in srgb, #1f4fd6 80%, var(--site-ink));
+  }
+
+  .home-section-icon-action--grokStatus:hover:not(:disabled) {
+    border-color: color-mix(in srgb, #1f4fd6 45%, var(--site-line));
+    background: color-mix(in srgb, #1f4fd6 16%, var(--site-panel-strong));
+  }
+
+  .dark .home-section-icon-action--grokStatus {
+    border-color: color-mix(in srgb, #6b9dff 34%, var(--site-line));
+    background: color-mix(in srgb, #1f4fd6 12%, var(--site-panel-strong));
+    color: #9fc0ff;
+  }
+
+  .dark .home-section-icon-action--grokStatus:hover:not(:disabled) {
+    border-color: color-mix(in srgb, #6b9dff 50%, var(--site-line));
+    background: color-mix(in srgb, #1f4fd6 18%, var(--site-panel-strong));
+  }
+
+  .grok-status-page {
+    background: var(--page-bg);
+    min-height: calc(100dvh - var(--site-header-height));
+  }
+
+  main.grok-status-page > .grok-status-page-content {
+    padding-bottom: calc(var(--site-tabbar-height) + env(safe-area-inset-bottom, 0px) + 1.5rem);
+  }
+
+  @media (min-width: 1024px) {
+    main.grok-status-page > .grok-status-page-content {
+      padding-bottom: 2.5rem;
+    }
+  }
+
+  .grok-status-day-panel {
+    background: #f4f6fb;
+  }
+
+  .dark .grok-status-day-panel {
+    background: #10151d;
+  }
+
   .codex-reset-page {
     background: var(--page-bg);
     min-height: calc(100dvh - var(--site-header-height));

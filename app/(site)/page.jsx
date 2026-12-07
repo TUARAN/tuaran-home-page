@@ -50,6 +50,7 @@ import HomeFeaturedReadingSlot from './components/HomeFeaturedReadingSlot'
 import { getLatestFeedItems } from './feed/data'
 import { SECONDARY_SITES } from '../../lib/site/secondarySites'
 import HomeCodexResetCard from './components/HomeCodexResetCard'
+import HomeGrokStatusCard from './components/HomeGrokStatusCard'
 import HomeOpinionSignals from './components/HomeOpinionSignals'
 import HomeRuanYifengFeed from './components/HomeRuanYifengFeed'
 import FestivalBanner from './components/FestivalBanner'
@@ -472,6 +473,9 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview }) {
         <div className="home-masonry-item lg:hidden">
           <HomeCodexResetCard />
         </div>
+        <div className="home-masonry-item lg:hidden">
+          <HomeGrokStatusCard />
+        </div>
         <div className="home-masonry-item"><HomeBookCards /></div>
         <div className="home-masonry-item">
           <HomeOpinionPanel />
@@ -503,6 +507,10 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview }) {
 
         <aside className="home-masonry-item home-side-stack hidden lg:block">
           <HomeCodexResetCard />
+        </aside>
+
+        <aside className="home-masonry-item home-side-stack hidden lg:block">
+          <HomeGrokStatusCard />
         </aside>
 
         <aside className="home-masonry-item home-side-stack hidden lg:block">

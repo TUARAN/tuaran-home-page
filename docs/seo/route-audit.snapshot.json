@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 260,
+    "routes": 261,
     "redirects": 26,
     "private": 62,
     "registeredStatic": 126,
-    "indexable": 145,
-    "canonical": 169,
-    "openGraph": 100,
-    "jsonLd": 74,
+    "indexable": 146,
+    "canonical": 170,
+    "openGraph": 101,
+    "jsonLd": 75,
     "errors": 9,
     "warnings": 135
   },
@@ -2175,6 +2175,22 @@
     {
       "path": "/global-market-map",
       "file": "app/(site)/global-market-map/page.jsx",
+      "kind": "rich-page",
+      "registered": false,
+      "indexable": true,
+      "sitemap": false,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": true,
+        "jsonLd": true,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/grok-status",
+      "file": "app/(site)/grok-status/page.jsx",
       "kind": "rich-page",
       "registered": false,
       "indexable": true,

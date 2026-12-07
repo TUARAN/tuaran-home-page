@@ -1,5 +1,6 @@
 import Link from 'next/link'
 
+import DistributionCatalogBoard from '../../components/DistributionCatalogBoard'
 import PageContainer from '../../components/PageContainer'
 import SharePageButton from '../../components/SharePageButton'
 import CopyIntroButton from '../../components/CopyIntroButton'
@@ -11,8 +12,6 @@ import {
   INSTALL_PROMPT,
   SUPPORTED_AGENTS,
 } from '../../../../lib/distribution/installGuide.js'
-import { DISTRIBUTION_AGENT_PLATFORM_IDS } from '../../../../lib/distribution/playbooks.js'
-import { distributionPlatformShortLabel } from '../../../../lib/distribution/platforms.js'
 import JsonLd from '../../components/JsonLd'
 
 export const dynamic = 'force-static'
@@ -21,7 +20,7 @@ const PAGE_PATH = '/tools/aran-distributor'
 const PAGE_URL = `https://2aran.com${PAGE_PATH}`
 const TITLE = '东尼分发 Skill｜让你的 Agent 把文章发到各平台'
 const AGENT_LINE = SUPPORTED_AGENTS.map((agent) => agent.name).join('、')
-const DESCRIPTION = `装进 ${AGENT_LINE} 的分发 Skill：Agent 操作 ego lite 浏览器，把公开文章或自备 Markdown 发到你的掘金、CSDN、X、小红书、知乎、头条账号。三步上手。`
+const DESCRIPTION = `装进 ${AGENT_LINE} 的分发 Skill。观点和文章按已有手册发到已接通的平台；电子书和开源项目先列出平台清单，手册补上后再开通。`
 
 export const metadata = {
   title: TITLE,
@@ -47,7 +46,6 @@ const jsonLd = {
 }
 
 const card = 'rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900'
-const platformLine = DISTRIBUTION_AGENT_PLATFORM_IDS.map((id) => distributionPlatformShortLabel(id)).join('、')
 
 export default function AranDistributorPage() {
   return (
@@ -64,7 +62,7 @@ export default function AranDistributorPage() {
         <p className="text-xs font-medium tracking-widest text-emerald-300">Skill + ego lite · harness {HARNESS_VERSION}</p>
         <h1 className="mt-4 text-4xl font-semibold sm:text-5xl">东尼分发 Skill</h1>
         <p className="mt-5 max-w-2xl text-base leading-8 text-slate-300">
-          装进你常用的 Agent，由 Agent 操作 ego lite 浏览器，按平台手册把文章填进各家编辑器，发到你自己的账号。支持 2aran 公开文章（自动链回原文），也支持自备 Markdown。
+          装进你常用的 Agent，由 Agent 操作 ego lite 浏览器，按平台手册发到你自己的账号。观点和文章已经能发到写了手册的平台。电子书和开源项目的平台清单已经列上，手册补上之后再开通。
         </p>
         <div className="mt-7 flex flex-wrap gap-3">
           <a href="#quick-start" className="rounded-xl bg-emerald-300 px-5 py-3 text-sm font-semibold text-slate-950">
@@ -80,6 +78,13 @@ export default function AranDistributorPage() {
           />
         </div>
       </header>
+
+      <section className="mt-8" aria-label="四种内容">
+        <DistributionCatalogBoard
+          interactive
+          intro="勾选的是已经写了手册、现在能发的平台。灰色平台先留在清单里，手册写好之后才能发。这里的勾选只用来看覆盖范围，真正发布仍把任务交给 Agent。"
+        />
+      </section>
 
       <section className={`mt-8 ${card}`} aria-label="运行依赖">
         <h2 className="text-2xl font-semibold">需要两样东西</h2>
@@ -146,9 +151,9 @@ export default function AranDistributorPage() {
           <li className="flex gap-4">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-950 text-sm font-semibold text-emerald-300 dark:bg-emerald-300 dark:text-slate-950">3</span>
             <div className="min-w-0 flex-1">
-              <h3 className="font-semibold">在文章页点「分发到我的号」，把任务粘贴给 Agent</h3>
+              <h3 className="font-semibold">任何公开文章都可以按这个 Skill 分发</h3>
               <p className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">
-                每个平台第一次分发时，Agent 会把浏览器交给你登录；之后登录态留在 ego lite 里。原创、转载等权利声明由你本人确认。
+                把文章链接交给 Agent。本站文章、别处已经公开的文章都可以。Agent 按平台手册填进各家编辑器，发到你自己的账号。在本站文章页也可以点「分发到我的号」，把这篇的任务指令复制出来再粘贴给 Agent。
               </p>
             </div>
           </li>
@@ -184,14 +189,6 @@ export default function AranDistributorPage() {
             </div>
           ))}
         </dl>
-      </section>
-
-      <section className={`mt-10 ${card}`}>
-        <h2 className="text-2xl font-semibold">已实测平台</h2>
-        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{platformLine}</p>
-        <p className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">
-          各平台编辑器差异大，智能体负责填表与图床处理，最终发布按钮由你点击。更多平台请先跳过或在回报中附手册草稿。
-        </p>
       </section>
 
       <section id="legacy-plugin" className={`mt-10 ${card}`}>

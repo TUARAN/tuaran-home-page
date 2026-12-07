@@ -66,7 +66,7 @@ export default function HomeCodexResetCard() {
         <div>
           <p className="home-kicker">Codex Reset</p>
           <h2 className="home-section-title">
-            <T zh="重置日历" en="Reset calendar" />
+            <T zh="CodeX 重置日历" en="CodeX reset calendar" />
           </h2>
         </div>
         <HomeSectionCouplet section="resetCalendar" />

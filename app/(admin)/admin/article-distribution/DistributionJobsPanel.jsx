@@ -736,18 +736,20 @@ export default function DistributionJobsPanel({ className = '' }) {
     if (action === 'delete' && !window.confirm(`删除任务「${job.title}」？回报、复盘与拒绝事件将一并清除，且不可恢复。`)) return
     setBusyId(job.id)
     try {
-      const response = await fetch('/api/admin/distribution-jobs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, id: job.id }),
-      })
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
-      let notice = action === 'delete' ? '任务已删除。' : '任务已取消。'
+      let notice
       if (action === 'reissue') {
         notice = await reissueAndCopyClaim(job, { targetId: job.id })
+      } else {
+        const response = await fetch('/api/admin/distribution-jobs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, id: job.id }),
+        })
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+        notice = action === 'delete' ? '任务已删除。' : '任务已取消。'
+        if (action === 'delete') setDetailId('')
       }
-      if (action === 'delete') setDetailId('')
       await load()
       setState((current) => ({ ...current, notice }))
     } catch (error) {

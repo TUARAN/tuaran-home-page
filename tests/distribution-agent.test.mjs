@@ -63,7 +63,8 @@ test('skill 带版本、全部规则和手册', () => {
   const skill = buildDistributorSkill()
   assert.match(skill, new RegExp(`^---\\nname: ${DISTRIBUTOR_SKILL_NAME}\\n`))
   assert.ok(skill.includes(`version: "${HARNESS_VERSION}"`))
-  assert.ok(skill.includes('profileId: "Profile 1"'))
+  assert.ok(skill.includes('调度电脑'))
+  assert.ok(!skill.includes('profileId: "Profile 1"'))
   for (const section of HARNESS_RULES) {
     assert.ok(skill.includes(`## ${section.title}`))
     for (const rule of section.rules) assert.ok(skill.includes(rule), rule)

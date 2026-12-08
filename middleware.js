@@ -8,6 +8,7 @@ import { getLegacyPathRedirect, shouldNoindexPath } from './lib/site/indexingPol
 import { xRouteDecision } from './lib/site/xSiteRoutes'
 import { isAdminLocalPreviewEnabled } from './lib/admin/adminLocalPreview'
 import { isOwnerUser } from './lib/auth/ownerAuth'
+import { isTuaranOfficialPreviewHost } from './lib/site/tuaranPreviewHosts'
 
 /**
  * 默认语言固定为中文，不跟随访客 IP 国家或浏览器语言。
@@ -31,6 +32,17 @@ const LEGACY_HOSTS = new Set(['tuaran.me', 'www.tuaran.me', 'tuaran.pages.dev'])
 const ADS_TXT = 'google.com, pub-7037125126940820, DIRECT, f08c47fec0942fa0\n'
 
 function adminLoginUrl(request) {
+  const host = (request.headers.get('host') || '').split(':')[0].toLowerCase()
+  if (isTuaranOfficialPreviewHost(host)) {
+    const returnTo = new URL(
+      `${request.nextUrl.pathname}${request.nextUrl.search}`,
+      request.url
+    ).toString()
+    const url = new URL('/login', request.url)
+    url.searchParams.set('returnTo', returnTo)
+    return url
+  }
+
   const returnTo = `https://${ADMIN_HOST}${request.nextUrl.pathname}${request.nextUrl.search}`
   const url = new URL('/login', `https://${CANONICAL_HOST}`)
   url.searchParams.set('returnTo', returnTo)

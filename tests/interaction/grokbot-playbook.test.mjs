@@ -47,7 +47,8 @@ test('follow-friend prompt lists accounts for manual follow-back only', () => {
   assert.match(prompt, /只出清单/)
   assert.match(prompt, /人工回关/)
   assert.doesNotMatch(prompt, /连续执行取关/)
-  assert.doesNotMatch(prompt, /代我关注/)
+  assert.match(prompt, /不要代我关注或取关/)
+  assert.match(prompt, /不要执行关注动作/)
   assert.doesNotMatch(prompt, /@grokbot/)
 })
 

@@ -4,9 +4,10 @@ import test from 'node:test'
 
 import { fetchPublicSiteTrafficSummary } from '../../lib/site/umamiShareStats.mjs'
 
-const [route, footer, trafficPage] = await Promise.all([
+const [route, footer, siteFooter, trafficPage] = await Promise.all([
   readFile(new URL('../../app/api/site-traffic-stats/route.js', import.meta.url), 'utf8'),
   readFile(new URL('../../app/(site)/components/SiteFooterTrafficStats.jsx', import.meta.url), 'utf8'),
+  readFile(new URL('../../app/(site)/components/SiteFooter.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../../app/(site)/traffic/page.jsx', import.meta.url), 'utf8'),
 ])
 
@@ -59,4 +60,7 @@ test('footer and traffic page document the fallback link and qualified-read anch
   assert.doesNotMatch(footer, /title=\{labels\.qualifiedReads\}/)
   assert.match(trafficPage, /id="qualified-reads"/)
   assert.match(trafficPage, /TrafficSourceNotice/)
+  assert.match(footer, /lg:justify-between/)
+  assert.doesNotMatch(footer, /max-w-sm/)
+  assert.match(siteFooter, /lg:col-span-2/)
 })

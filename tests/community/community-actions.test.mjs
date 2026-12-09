@@ -87,6 +87,36 @@ test('X daily report validates post counts and accepts older reports without pos
   assert.equal(writes.length, beforeReject)
 })
 
+test('a scheduled day with no actions still stores an explicit zero report', async () => {
+  const saved = {}
+  const previousChrome = globalThis.chrome
+  globalThis.chrome = { storage: { local: {
+    async get(key) { return { [key]: saved[key] } },
+    async set(value) { Object.assign(saved, value) },
+  } } }
+  try {
+    const created = await xReceipt.ensureObservedDailyReport('@Tuaran', NOW)
+    assert.equal(created.created, true)
+    assert.equal(created.accountHandle, 'tuaran')
+    assert.equal(saved.xrcDailyReports[0].zeroAction, true)
+    assert.equal(saved.xrcDailyReports[0].uploadedAt, 0)
+    assert.ok(saved.xrcDailyReports[0].updatedAt > 0)
+    assert.deepEqual(saved.xrcDailyReports[0].counts, {
+      comments: 0, timelineComments: 0, notificationComments: 0, kolComments: 0,
+      likes: 0, follows: 0, unfollows: 0, followBacks: 0, posts: 0, prunes: 0, replyPrunes: 0,
+      articleDrafts: 0, siteForwards: 0, communityShares: 0,
+    })
+    const again = await xReceipt.ensureObservedDailyReport('tuaran', NOW)
+    assert.equal(again.created, false)
+    assert.equal(saved.xrcDailyReports.length, 1)
+    await xReceipt.recordDailySuccess({ id: 'event-like-zero-001', task: 'post-like', result: 'success', occurredAt: NOW }, 'Tuaran')
+    assert.equal(saved.xrcDailyReports[0].counts.likes, 1)
+    assert.equal(saved.xrcDailyReports[0].zeroAction, undefined)
+  } finally {
+    globalThis.chrome = previousChrome
+  }
+})
+
 test('local daily report counts successful actions once and refuses a false upload acknowledgement', async () => {
   const saved = { xrcCommunityReport: { secret: 'secret-value', deviceId: 'device-x-daily', queue: [] } }
   const previousChrome = globalThis.chrome

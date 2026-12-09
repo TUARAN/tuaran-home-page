@@ -9945,6 +9945,73 @@ test('a legacy task that cannot confirm suspension keeps its window and stops mi
   } finally { delete globalThis.chrome }
 })
 
+test('an empty follow-back pass rotates to the next task and stores a zero-action day', async () => {
+  const local = {}
+  const previousChrome = globalThis.chrome
+  globalThis.chrome = { storage: { local: {
+    async get(key) { return { [key]: local[key] } },
+    async set(value) { Object.assign(local, value) },
+  } } }
+  try {
+    const plan = {
+      enabled: true,
+      current: 'mutual-followBack',
+      startedAt: 1000,
+      accountHandle: 'tuaran',
+      queue: ['mutual-followBack', 'notifications', 'timeline'],
+      rules: {},
+      items: { 'mutual-followBack': { reloadAttempts: 1, lastStartError: '旧的启动错误' } },
+    }
+    const now = Date.parse('2026-12-09T00:30:00.000Z')
+    const finished = await background.finishTerminalTask(plan, 'mutual-followBack', '粉丝列表没有可回关对象，本次结束', now)
+    assert.equal(finished.current, '')
+    assert.equal(finished.queue[0], 'notifications')
+    assert.equal(finished.queue.at(-1), 'mutual-followBack')
+    assert.equal(finished.items['mutual-followBack'].resumeAt, now + 5 * 60 * 1000)
+    assert.equal(finished.items['mutual-followBack'].reloadAttempts, 0)
+    assert.equal(background.dueTaskModes(finished, now)[0], 'notifications')
+    assert.equal(local.xrcDailyReports[0].accountHandle, 'tuaran')
+    assert.equal(local.xrcDailyReports[0].date, '2026-12-09')
+    assert.equal(local.xrcDailyReports[0].zeroAction, true)
+    assert.equal(local.xrcDailyReports[0].counts.followBacks, 0)
+    assert.equal(local.xrcDailyReports[0].counts.comments, 0)
+  } finally {
+    globalThis.chrome = previousChrome
+  }
+})
+
+test('a failed start keeps a schedule that was already on', async () => {
+  const now = Date.now()
+  const session = { xrcTaskTabs: { timeline: 11, notifications: 22 } }
+  const local = {
+    xrcTaskSchedule: { enabled: true, accountHandle: 'tuaran', items: {}, rules: {} },
+    xrcPluginRuntime: { tasks: {
+      timeline: { tabId: 11, phase: 'running', updatedAt: now },
+      notifications: { tabId: 22, phase: 'running', updatedAt: now },
+    }, flow: { phase: 'running' } },
+  }
+  const removed = []
+  globalThis.chrome = {
+    storage: {
+      local: { async get(key) { return { [key]: local[key] } }, async set(value) { Object.assign(local, value) } },
+      session: { async get(key) { return { [key]: session[key] } }, async set(value) { Object.assign(session, value) } },
+    },
+    tabs: {
+      async get(id) { return { id, windowId: id, url: 'https://x.com/home' } },
+      async sendMessage(id, message) {
+        if (message.type === 'xrc-task-state-probe') return { ok: true, mode: id === 11 ? 'timeline' : 'notifications', phase: 'running' }
+        return { ok: false, error: 'busy' }
+      },
+      async remove(id) { removed.push(id) },
+    },
+  }
+  try {
+    await assert.rejects(background.openAllTasks(null, 'tuaran'), /尚未安全停止/)
+    assert.deepEqual(removed, [])
+    assert.equal(local.xrcTaskSchedule.enabled, true)
+  } finally { delete globalThis.chrome }
+})
+
 test('a waiting comment saves its deadline before the shared tab switches tasks', async () => {
   const firstId = 101
   const session = { xrcTaskTabs: { timeline: firstId } }
@@ -12570,6 +12637,42 @@ test('follow-back stops immediately when X shows an empty followers list', async
   const result = await context.runTest('followBack', () => {})
   assert.match(result.error, /粉丝列表为空，没有可回关的粉丝/)
   assert.equal(scrolls, 0)
+  assert.equal(state.running, false)
+})
+
+test('follow-back ends a followers page that never moves instead of scrolling forever', async () => {
+  const source = await readFile(new URL('mutual.js', extensionDir), 'utf8')
+  const runWithStorage = source.match(/  async function runWithStorage\(mode, onUpdate, options = \{\}\) \{[\s\S]*?\n  \}/)?.[0]
+  assert.ok(runWithStorage)
+  const state = { running: false, stopping: false, mode: '', followedBack: 0, sharedDailyFollowed: 0,
+    seenHandles: new Set(), skippedHandles: new Set(), errors: 0, cooldownUntil: 0 }
+  let scrolls = 0
+  const context = vm.createContext({
+    state,
+    isFollowingPage: () => false, isFollowersPage: () => true, listReady: () => true,
+    targetFollowHandleFromPath: () => '', loadSharedFollowRate: async () => {},
+    reset: (mode) => { state.running = true; state.mode = mode; state.followedBack = 0 },
+    emit: () => {}, waitForSharedCooldown: async () => true,
+    rateLimitVisible: () => false, automationWarningVisible: () => false,
+    followersPageEmpty: () => false,
+    followBackEmptyStopReason: () => '粉丝列表为空，没有可回关的粉丝，本次结束',
+    followingRetryButton: () => null,
+    visibleRows: () => [{ handle: 'seen', candidate: false }],
+    scrollForward: async () => {
+      scrolls += 1
+      if (scrolls > 8) throw new Error('follow-back kept scrolling a page that does not move')
+      return { progressed: false, moved: false, scrollable: false, atBottom: false, items: [{ handle: 'seen', candidate: false }] }
+    },
+    sleepActive: async () => {},
+    window: { scrollTo() {} },
+    MANUAL_LIST_EMPTY_LIMIT: 12, MANUAL_LIST_RETRY_LIMIT: 3,
+    FOLLOW_DAILY_LIMIT: 400, MAX_STALLED_SCROLLS: 4, RESCAN_INTERVAL_MS: 30 * 60 * 1000,
+    SCROLL_DELAY_MS: 450,
+  })
+  vm.runInContext(`${runWithStorage}\nglobalThis.runTest = runWithStorage`, context)
+  const result = await context.runTest('followBack', () => {})
+  assert.equal(scrolls, 4)
+  assert.match(result.error, /粉丝列表没有可回关对象，本次结束/)
   assert.equal(state.running, false)
 })
 

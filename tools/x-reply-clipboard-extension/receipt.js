@@ -243,6 +243,7 @@
       row.targetKeys = [...row.targetKeys, targetKey].slice(-500);
     }
     row.counts[metric] = Math.max(0, Number(row.counts[metric]) || 0) + 1;
+    if (row.zeroAction) delete row.zeroAction;
     const taskMode = event.task === "tweet-post" ? ({ premium: "poster-premium", x: "poster-x", en: "poster-en" }[event.postKind] || "poster") : TASK_MODES[event.task];
     if (taskMode) {
       row.taskCounts = row.taskCounts && typeof row.taskCounts === "object" ? row.taskCounts : {};
@@ -262,6 +263,32 @@
     row.updatedAt = Date.now();
     const oldest = shanghaiDate(Date.now() - 365 * 24 * 60 * 60 * 1000);
     await root.chrome.storage.local.set({ [DAILY_KEY]: rows.filter((item) => item.date >= oldest).sort((a, b) => b.date.localeCompare(a.date)) });
+  }
+
+  // A day the schedule actually ran still needs a row when nothing was confirmed.
+  // Missing rows show up as 未采集; an all-zero row is a zero-action day.
+  async function ensureObservedDailyReport(accountHandle, now = Date.now()) {
+    const handle = cleanHandle(accountHandle).toLowerCase();
+    const date = shanghaiDate(now);
+    if (!handle || !/^\d{4}-\d{2}-\d{2}$/u.test(date)) return { ok: false, created: false };
+    const rows = await dailyReports();
+    const existing = rows.find((item) => item.date === date && String(item.accountHandle || "").toLowerCase() === handle);
+    if (existing) return { ok: true, created: false, date, accountHandle: handle };
+    rows.push({
+      date,
+      accountHandle: handle,
+      counts: emptyCounts(),
+      eventIds: [],
+      targetKeys: [],
+      updatedAt: Date.now(),
+      uploadedAt: 0,
+      zeroAction: true
+    });
+    const oldest = shanghaiDate(Date.now() - 365 * 24 * 60 * 60 * 1000);
+    await root.chrome.storage.local.set({
+      [DAILY_KEY]: rows.filter((item) => item.date >= oldest).sort((a, b) => b.date.localeCompare(a.date))
+    });
+    return { ok: true, created: true, date, accountHandle: handle };
   }
 
   async function limitObservations() {
@@ -911,6 +938,7 @@
     pullRemoteData,
     mergeAccountData,
     recordDailySuccess,
+    ensureObservedDailyReport,
     shanghaiDate,
     COMMENT_DAILY_CAP_KEY,
     COMMENT_DAILY_CAP_MIN,

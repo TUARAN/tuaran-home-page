@@ -15,7 +15,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 M = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
-ROW_CAP = 50
+ROW_CAP = 120
 COL_CAP = 8
 SHEET_CAP = 4
 IMAGE_CAP = 8
@@ -84,6 +84,29 @@ def sheet_names(archive):
     return [clean(node.attrib.get('name') or '') for node in root.iter(M + 'sheet')]
 
 
+HEADER_HINT = re.compile(r'序号|姓名|编号|名称')
+
+
+def pick_header(occupied, rows):
+    """Use a later row as the header only when the first row is a title and the next row looks like fields."""
+    first = occupied[0]
+    if len(rows.get(first, {})) > 1:
+        return first
+    for row_index in occupied[1:4]:
+        cells = rows.get(row_index, {})
+        if len(cells) > 1 and HEADER_HINT.search(''.join(cells.values())):
+            return row_index
+    return None
+
+
+def column_count(rows):
+    width = 1
+    for cells in rows.values():
+        if cells:
+            width = max(width, max(cells) + 1)
+    return min(width, COL_CAP)
+
+
 def read_sheets(path):
     sheets = []
     cell_count = 0
@@ -94,13 +117,11 @@ def read_sheets(path):
         for index, name in enumerate(names[:SHEET_CAP]):
             root = ET.fromstring(archive.read(name))
             rows = {}
-            max_row = 0
             for cell in root.iter(M + 'c'):
                 cell_count += 1
                 col, row = col_row(cell.attrib.get('r'))
                 if col is None or col >= COL_CAP:
                     continue
-                max_row = max(max_row, row)
                 kind = cell.attrib.get('t')
                 value = ''
                 node = cell.find(M + 'v')
@@ -116,20 +137,36 @@ def read_sheets(path):
             occupied = sorted(rows)
             if not occupied:
                 continue
-            headers = [rows[occupied[0]].get(col, '') for col in range(COL_CAP)]
-            while headers and not headers[-1]:
-                headers.pop()
-            if not any(headers):
-                continue
+            header_at = pick_header(occupied, rows)
+            preface = []
+            if header_at is None:
+                preface.append(' '.join(rows[occupied[0]][col] for col in sorted(rows[occupied[0]])))
+                headers = ['分类', '小节', '条目', '材料', '补充1', '补充2', '补充3', '补充4'][:column_count(rows)]
+                body_indexes = [row_index for row_index in occupied if row_index > occupied[0]]
+            else:
+                for row_index in occupied:
+                    if row_index >= header_at:
+                        break
+                    preface.append(' '.join(rows[row_index][col] for col in sorted(rows[row_index])))
+                headers = [rows[header_at].get(col, '') for col in range(COL_CAP)]
+                while headers and not headers[-1]:
+                    headers.pop()
+                if not any(headers):
+                    continue
+                body_indexes = [row_index for row_index in occupied if row_index > header_at]
             body = []
-            for row_index in occupied[1:ROW_CAP + 1]:
+            for row_index in body_indexes[:ROW_CAP]:
                 body.append([rows[row_index].get(col, '') for col in range(len(headers))])
-            sheets.append({
+            sheet = {
                 'name': labels[index] if index < len(labels) and labels[index] else f'表{index + 1}',
                 'headers': headers,
                 'rows': [row for row in body if any(row)],
-                'totalRows': max(0, max_row),
-            })
+                'totalRows': len(body_indexes),
+            }
+            title = clean(' '.join(preface))
+            if title:
+                sheet['title'] = title[:160]
+            sheets.append(sheet)
     return sheets, cell_count
 
 

@@ -113,7 +113,7 @@ export default function SiteFooter({ className = '', showOnline = false }) {
           ))}
         </div>
 
-        <div className="site-footer-identity flex flex-wrap items-center justify-between gap-x-10 gap-y-4">
+        <div className="site-footer-identity flex flex-wrap items-center justify-start gap-x-8 gap-y-4">
           <Link href="/" className="inline-flex shrink-0 items-center gap-2.5 no-underline hover:no-underline" aria-label={pick(locale, '返回首页', 'Back to home')}>
             <span className="site-brand-mark" aria-hidden="true">T</span>
             <span className="font-serif text-lg font-semibold tracking-wide text-[var(--site-ink)]">TUARAN</span>
@@ -125,12 +125,12 @@ export default function SiteFooter({ className = '', showOnline = false }) {
             {pick(
               locale,
               <>
-                <span>和 AI 一起重新定义</span>
-                <span>内容的生产、分发、运营和消费。</span>
+                <span className="site-footer-slogan-kicker">和 AI 一起重新定义</span>
+                <span className="site-footer-slogan-line">内容的生产、分发、运营和消费。</span>
               </>,
               <>
-                <span>With AI, redefine how content is</span>
-                <span>produced, distributed, operated, and consumed.</span>
+                <span className="site-footer-slogan-kicker">With AI, redefine how content is</span>
+                <span className="site-footer-slogan-line">produced, distributed, operated, and consumed.</span>
               </>,
             )}
           </p>

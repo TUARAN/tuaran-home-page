@@ -5518,34 +5518,57 @@
   }
 
   .site-footer-slogan {
+    position: relative;
     margin-top: 0;
-    max-width: 16rem;
+    max-width: 24rem;
+    padding-left: 0.85rem;
     color: var(--site-ink);
     font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
-    font-size: 0.9375rem;
-    font-weight: 600;
-    line-height: 1.65;
-    letter-spacing: 0.045em;
+    line-height: 1.35;
   }
 
   .site-footer-slogan::before {
     content: "";
-    display: block;
-    width: 1.35rem;
-    height: 1px;
-    margin-bottom: 0.55rem;
-    background: color-mix(in srgb, var(--site-ink) 70%, transparent);
+    position: absolute;
+    top: 0.2rem;
+    bottom: 0.15rem;
+    left: 0;
+    width: 1px;
+    background: color-mix(in srgb, var(--site-ink) 55%, transparent);
   }
 
   .site-footer-slogan span {
     display: block;
   }
 
-  .site-footer-slogan.is-en {
-    max-width: 20rem;
-    font-size: 0.8125rem;
+  .site-footer-slogan-kicker {
+    color: color-mix(in srgb, var(--site-ink) 62%, transparent);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+  }
+
+  .site-footer-slogan-line {
+    margin-top: 0.28rem;
+    font-size: 1.125rem;
     font-weight: 600;
-    line-height: 1.5;
+    letter-spacing: 0.12em;
+  }
+
+  .site-footer-slogan.is-en {
+    max-width: 22rem;
+  }
+
+  .site-footer-slogan.is-en .site-footer-slogan-kicker {
+    font-size: 0.6875rem;
+    letter-spacing: 0.08em;
+  }
+
+  .site-footer-slogan.is-en .site-footer-slogan-line {
+    font-family: Georgia, "Palatino Linotype", Palatino, serif;
+    font-size: 0.95rem;
+    font-style: italic;
+    font-weight: 500;
     letter-spacing: 0.01em;
   }
 

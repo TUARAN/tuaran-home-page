@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { Children, Fragment, useEffect, useState } from 'react'
+import { IconChartBar } from '@tabler/icons-react'
 
 import { pick } from '../../../lib/site/i18n'
 import { useLocale } from './LocaleProvider'
@@ -168,9 +169,10 @@ export default function SiteFooterTrafficStats({ className = '' }) {
       <div className={sectionRuleClass}>
         <Link
           href={detailPath}
-          className="text-[13px] font-semibold text-[var(--site-ink)] underline decoration-[color-mix(in_srgb,var(--site-line)_75%,transparent)] underline-offset-[3px] transition-colors hover:decoration-[var(--site-muted)]"
-          title={pick(locale, '查看完整访问统计', 'Open traffic dashboard')}
+          className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--site-ink)] underline decoration-[color-mix(in_srgb,var(--site-line)_75%,transparent)] underline-offset-[3px] transition-colors hover:decoration-[var(--site-muted)]"
+          title={pick(locale, '打开 Umami 访问统计', 'Open the Umami traffic dashboard')}
         >
+          <IconChartBar size={14} stroke={1.8} aria-hidden="true" />
           {pick(locale, '访问统计', 'Traffic')}
         </Link>
       </div>

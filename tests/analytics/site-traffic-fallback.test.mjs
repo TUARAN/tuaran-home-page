@@ -55,6 +55,8 @@ test('footer and traffic page document the fallback link and qualified-read anch
   assert.match(route, /fetchPublicSiteTrafficSummary\(getIntegrationEnv\(\), now, db\)/)
   assert.match(route, /fetchProbeLatencySummary/)
   assert.match(route, /statsVersion: 2/)
+  assert.match(footer, /IconChartBar/)
+  assert.match(footer, /打开 Umami 访问统计/)
   assert.match(footer, /stats\?\.fallback/)
   assert.match(footer, /\/traffic#qualified-reads/)
   assert.doesNotMatch(footer, /title=\{labels\.qualifiedReads\}/)

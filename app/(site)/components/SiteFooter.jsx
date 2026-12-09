@@ -124,7 +124,7 @@ export default function SiteFooter({ className = '', showOnline = false }) {
           <p className={`site-footer-slogan${locale === 'en' ? ' is-en' : ''}`}>
             {pick(
               locale,
-              '和 AI 一起重新定义内容的生产、分发、运营和消费。',
+              '和 AI 一起，重新定义：内容的生产、分发、运营和消费！',
               'With AI, redefine how content is produced, distributed, operated, and consumed.',
             )}
           </p>

@@ -52,7 +52,8 @@ frontend-weekly/
 - `GET /api/frontend-weekly` 返回周刊索引、每日索引与实时流。
 - `GET /api/frontend-weekly/daily/:date` 返回指定每日快照。
 - `2aran.com` 页面构建时读取 `content/frontend-weekly/fallback.json`，浏览器加载后再获取 R2 数据。
-- `frontendnext.com`、`frontendweekly.cn`、`qdzk.site` 与 `fwdc.pages.dev` 可通过受限 CORS 读取同一接口。
+- 公开阅读入口是 `https://weekly.2aran.com/`。`frontendweekly.cn` 正在下架，站内不再把读者引到这个域名。
+- `weekly.2aran.com`、`frontendnext.com`、`qdzk.site`、`fwdc.pages.dev`，以及下架完成前的 `frontendweekly.cn`，可通过受限 CORS 读取同一接口。
 - R2 或 API 暂时不可用时，两个前端继续展示仓库内最后一份 fallback，不阻断页面构建。
 
 ## 运维

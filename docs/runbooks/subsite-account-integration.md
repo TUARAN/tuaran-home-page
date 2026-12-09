@@ -9,6 +9,7 @@
 - 真实 Chrome 会话验证：周刊自动识别主站登录用户；在周刊签到获得 5 燃币；主站账户页和分发大师显示相同的新余额，分发大师同时显示已签到。
 - 线上匿名会话、余额、CORS、预检和未授权签到检查通过。最新 main 整合版本通过 69 项相关测试和完整公开站 Pages 构建。
 - 未启用任何新增燃币扣费；没有自动合并旧账号，没有为用户创建新工作区。
+- 2026-12-09：`frontendweekly.cn` 准备下架。站内公开入口改为 `https://weekly.2aran.com/`，不再把读者引到旧域名。
 
 ### 仍需由用户按实际需要完成
 
@@ -32,7 +33,7 @@ AI 分发大师首次使用时，已有旧账号的用户自行输入旧账号�
 | 主站 | `TUARAN/tuaran-home-page`，Pages `tuaran` | `2aran.com` | 账号、登录、燃币账本唯一正本 |
 
 子域名称已获站长确认。`syncblog.2aran.com` 已绑定并返回 HTTPS 200；`weekly.2aran.com` 尚未绑定。
-`frontendnext.com`、`frontendweekly.cn`、`qdzk.site` 与 `syncblog.cn` 先保留，不在初次切换时删除。
+`frontendnext.com`、`frontendweekly.cn`、`qdzk.site` 与 `syncblog.cn` 先保留，不在初次切换时删除。2026-12-09 起 `frontendweekly.cn` 改为下架，公开入口见上方当前状态。
 主站已有 `/frontend-weekly` 页面和 R2 数据读取入口，不复制采集流水线。
 
 ## 已核实的关键事实

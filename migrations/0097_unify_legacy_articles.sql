@@ -1542,7 +1542,7 @@ WITH payload(markdown) AS (VALUES ('曾以为，只要持续分享技术干货�
 
 ## 1、前端周刊
 
-另外欢迎大家加入：[前端周刊项目](https://frontendweekly.cn/)，获取一手全球最新前端资讯！！
+另外欢迎大家加入：[前端周刊项目](https://weekly.2aran.com/)，获取一手全球最新前端资讯！！
 
 ![image.png](/images/articles/7529964429057622067/image-02.webp)
 

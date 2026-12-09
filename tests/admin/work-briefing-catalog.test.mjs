@@ -49,17 +49,13 @@ test('工作述职按续签、季度年度、周报分类，考核材料不入�
 
 test('工作述职材料可以按正文检索并在页内阅读', async () => {
   const salary = WORK_BRIEFING_DOCUMENTS.find((item) => item.title === '2024-调薪')
-  const memo = WORK_BRIEFING_DOCUMENTS.find((item) => item.title === '24Q1-A')
   const midYear = WORK_BRIEFING_DOCUMENTS.find((item) => item.title === '2024 年年中总结')
   assert.equal(salary.body.type, 'images')
   assert.ok(salary.body.pages[0].startsWith('data:image/'))
-  assert.equal(memo.sortKey, '2024-03-31')
-  assert.equal(memo.body.type, 'sheets')
-  assert.ok(memo.body.sheets[0].headers.includes('姓名'))
   assert.equal(midYear.body.type, 'slides')
   assert.match(midYear.body.slides.flat().join('\n'), /年中工作总结/)
-  assert.ok(WORK_BRIEFING_DOCUMENTS.length >= 80)
-  assert.equal(WORK_BRIEFING_DOCUMENTS.some((item) => item.title === '更早备忘'), false)
+  assert.equal(WORK_BRIEFING_DOCUMENTS.some((item) => item.source === '进度备忘'), false)
+  assert.equal(WORK_BRIEFING_DOCUMENTS.some((item) => item.title === '24Q1-A'), false)
 
   const readable = workBriefingReadableRecords()
   assert.ok(readable.every((item) => item.kind === 'html' || item.kind === 'table' || item.kind === 'rehearsal'))
@@ -78,6 +74,8 @@ test('工作述职材料可以按正文检索并在页内阅读', async () => {
   const page = await readFile(new URL('../../app/(admin)/admin/contract-renewal/page.jsx', import.meta.url), 'utf8')
   assert.match(hub, /搜索标题或正文/)
   assert.match(hub, /WORK_BRIEFING_DOCUMENTS/)
+  assert.match(hub, /\/api\/admin\/work-briefing\/memos/)
+  assert.match(hub, /全部分类/)
   assert.match(hub, /从左侧选择一份材料/)
   assert.doesNotMatch(hub, /原件在本机|原件在 NAS|\/Users\/|\/home\/Tar|workBriefingLocalArchive/)
   assert.doesNotMatch(page, /本机|NAS/)

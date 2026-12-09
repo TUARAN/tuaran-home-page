@@ -106,8 +106,8 @@ export default function SiteFooter({ className = '', showOnline = false }) {
         className,
       ].join(' ')}
     >
-      <div className="mx-auto grid w-full max-w-[1120px] gap-x-8 gap-y-10 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,3fr)] lg:py-14">
-        <div className="order-1 min-w-0">
+      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-10 px-4 py-12 sm:px-6 lg:py-14">
+        <div className="min-w-0">
           <Link href="/" className="inline-flex items-center gap-2.5 no-underline hover:no-underline" aria-label={pick(locale, '返回首页', 'Back to home')}>
             <span className="site-brand-mark" aria-hidden="true">T</span>
             <span className="font-serif text-lg font-semibold tracking-wide text-[var(--site-ink)]">TUARAN</span>
@@ -130,13 +130,13 @@ export default function SiteFooter({ className = '', showOnline = false }) {
           </p>
         </div>
 
-        <div className="order-3 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-5 lg:order-2">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-5">
           {columns.map((column) => (
             <FooterColumn key={column.key} title={column.title} links={column.links} locale={locale} />
           ))}
         </div>
 
-        <div className="order-2 min-w-0 lg:order-3 lg:col-span-2">
+        <div className="min-w-0">
           <SiteFooterTrafficStats />
           <p className="mt-6 text-xs text-[var(--site-faint)]">
             © 2025—2026 {pick(locale, '涂阿燃 · 网络日志', 'TUARAN · Weblog')}

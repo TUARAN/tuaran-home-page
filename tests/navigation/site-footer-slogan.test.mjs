@@ -32,6 +32,8 @@ test('site slogan sits under the footer topic line and stays out of the name loc
   assert.match(footer, /produced, distributed, operated, and consumed\./)
   assert.match(css, /\.site-footer-slogan \{[\s\S]*font-family: "Songti SC"/)
   assert.match(css, /\.site-footer-slogan::before/)
+  assert.match(css, /\.site-footer-identity::before \{[\s\S]*radial-gradient/)
+  assert.match(css, /prefers-reduced-motion: reduce/)
   assert.match(header, /涂阿燃 · 网络日志/)
   assert.doesNotMatch(header, /重新定义内容的生产/)
   assert.match(layout, /const SITE_DESCRIPTION = '前端与 AI 工程、技术情报、知识库与社会调研。'/)

@@ -5517,6 +5517,48 @@
     letter-spacing: 0.02em;
   }
 
+  .site-footer-identity {
+    position: relative;
+    isolation: isolate;
+    margin-inline: -0.35rem;
+    padding: 0.7rem 0.95rem;
+  }
+
+  .site-footer-identity::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: 1.75rem;
+    background:
+      radial-gradient(68% 160% at 12% 50%, color-mix(in srgb, var(--site-accent) 13%, transparent), transparent 70%),
+      radial-gradient(54% 180% at 78% 50%, color-mix(in srgb, var(--site-ink) 6%, transparent), transparent 74%);
+    background-size: 140% 100%;
+    background-position: 0% 50%;
+    pointer-events: none;
+    animation: site-footer-identity-flow 16s ease-in-out infinite;
+  }
+
+  @keyframes site-footer-identity-flow {
+    0%,
+    100% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .site-footer-identity::before {
+      animation: none;
+    }
+  }
+
+  .site-footer-identity > p {
+    margin: 0;
+  }
+
   .site-footer-slogan {
     position: relative;
     margin-top: 0;
@@ -5525,17 +5567,18 @@
     font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
     font-size: 1.0625rem;
     font-weight: 600;
-    line-height: 1.45;
+    line-height: 1.2;
     letter-spacing: 0.12em;
   }
 
   .site-footer-slogan::before {
     content: "";
     position: absolute;
-    top: 0.2rem;
-    bottom: 0.15rem;
+    top: 50%;
     left: 0;
     width: 1px;
+    height: 1em;
+    transform: translateY(-50%);
     background: color-mix(in srgb, var(--site-ink) 55%, transparent);
   }
 

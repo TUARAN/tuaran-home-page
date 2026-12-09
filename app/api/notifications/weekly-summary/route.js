@@ -1,6 +1,7 @@
 import { getOptionalRequestContext } from '@cloudflare/next-on-pages'
 
 import { safeEqual } from '../../../../lib/auth/ownerAuth'
+import { READER_USER_PREFIX } from '../../../../lib/automation/engagementBot'
 import { createWeeklySummaryNotification } from '../../../../lib/site/siteNotifications'
 
 export const runtime = 'edge'
@@ -9,6 +10,11 @@ export const dynamic = 'force-dynamic'
 const HEADER_SECRET = 'x-weekly-summary-secret'
 const DAY_MS = 24 * 60 * 60 * 1000
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000
+
+// 与内容周报同一口径：站内互动机器人以 reader:<slug> 写评论、以 user:reader:<slug> 写点赞，
+// 属于定时任务的站内自评，不计入周总结。阅读、访客和新订阅者仍按原范围统计。
+const BOT_COMMENT_USER_PATTERN = `${READER_USER_PREFIX}%`
+const BOT_VOTER_KEY_PATTERN = `user:${READER_USER_PREFIX}%`
 
 function shanghaiMondayStart(now) {
   const local = new Date(now + SHANGHAI_OFFSET_MS)
@@ -42,13 +48,15 @@ async function buildWeeklySummary(db, now) {
     db.prepare(
       `SELECT COUNT(*) AS total
        FROM article_likes
-       WHERE created_at >= ?1 AND created_at < ?2`
-    ).bind(periodStart, periodEnd).first().catch(() => null),
+       WHERE created_at >= ?1 AND created_at < ?2
+         AND voter_key NOT LIKE ?3`
+    ).bind(periodStart, periodEnd, BOT_VOTER_KEY_PATTERN).first().catch(() => null),
     db.prepare(
       `SELECT COUNT(*) AS total
        FROM article_comments
-       WHERE created_at >= ?1 AND created_at < ?2`
-    ).bind(periodStart, periodEnd).first().catch(() => null),
+       WHERE created_at >= ?1 AND created_at < ?2
+         AND user_id NOT LIKE ?3`
+    ).bind(periodStart, periodEnd, BOT_COMMENT_USER_PATTERN).first().catch(() => null),
     db.prepare(
       `SELECT COUNT(*) AS total
        FROM newsletter_subscribers

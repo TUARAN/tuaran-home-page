@@ -17,6 +17,8 @@ pv: 0
 auto_images: false
 ---
 
+![封面图：Gemini API 在对话中途更新指令。](https://storage.googleapis.com/gweb-uniblog-publish-prod/images/hero_light_1a_horizon_2784x1566.width-1300.png)
+
 开发者现在可以在对话进行到一半时更新系统指令或工具，同时让提示缓存保持有效。
 
 对话中途修改系统指令和工具，现已通过 Interactions API 在 Gemini API 中以预览形式提供。智能体可以在会话中途适应新的规则和工具，不必重新阅读整段对话，也不必因此抬高费用。
@@ -31,6 +33,8 @@ auto_images: false
 Interactions API 现在允许你在任意一轮发送 `system_input` 步骤，用来更新系统指令或工具。它与顶层系统指令具有同等效力，并优先于用户消息，更早的轮次则继续走缓存。
 
 ## 它是怎么工作的
+
+![示意图：在不重置缓存的情况下追加指令与工具。](https://storage.googleapis.com/gweb-uniblog-publish-prod/images/inline_option_2_infra_2352x1458.width-1200.format-webp.webp)
 
 要在对话中途发送指令，请在 `previous_interaction_id` 中传入上一轮的 ID，并把一个 `system_input` 步骤直接放在输入数组里 `user_input` 的前面。各轮不要改动顶层的 `system_instruction`，这样提示前缀才能继续在缓存里有效：
 

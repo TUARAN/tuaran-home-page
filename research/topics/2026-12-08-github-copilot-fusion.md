@@ -17,6 +17,8 @@ pv: 0
 auto_images: false
 ---
 
+![Copilot CLI 的模型选择器里出现 Copilot Fusion 及其三档推理力度。](https://blog.github.com/media/blog/copilot-fusion-1-among-coding-agents-at-one-third-the-cost/header.png)
+
 一小时长的编码任务可能触发数百次模型调用。其中大多数是例行操作：读文件、跑测试、改 import。少数几次决定任务能否成功。每一轮都交给最强模型，例行调用会花冤枉钱；每一轮都只交给高效模型，难的那几步可能失败。工程上的难题，是在每一轮把两者区分开，且别让「做选择」本身比省下的钱还贵。
 
 GitHub Copilot Fusion 就是为解决这个问题而建的。在独立的 Artificial Analysis Coding Agent Index 上，Copilot Fusion Max 排名第一，单任务成本约为 Claude Code 配 Claude Opus 5.5（max）的三分之一。在 Terminal-Bench 4.1 上，Copilot Fusion Max 决议率 71.2%，领先前沿模型 Opus 5.5 与 Fable 5.2 共 5.4 个百分点，成本则比 Fable 5.2 低 88%，比 Opus 5.5 低 57%。
@@ -34,6 +36,8 @@ Copilot Fusion 源自研究预览 Project HydraFusion，现已向全部 Copilot 
 - Critique：一模型起草，至多三个来自不同模型族的批评者审阅草稿，原模型据此修订。
 
 按角色计模型与推理力度，可能的方案数以万计。力度档位让这个空间可控。每一档是一套成本权重加一组允许的方案：Fusion Standard 只允许少数高效方案，Fusion High 取中间，Fusion Max 开放 150 套以上，包括最强模型在最高推理力度下的组合。在同一档内，Copilot Fusion 根据本轮需求打分，再按有序决策表选出方案。
+
+![图 1. Copilot Fusion 的工作方式：路由为本轮需求打分，力度档位的决策表选定工作流、模型与各角色推理力度。](https://blog.github.com/media/blog/copilot-fusion-1-among-coding-agents-at-one-third-the-cost/diagram.png)
 
 图 1. Copilot Fusion 的工作方式：路由为本轮需求打分，力度档位的决策表选定工作流、模型与各角色推理力度。
 
@@ -84,11 +88,15 @@ Copilot Fusion Max 在 17 个智能体中排名第一，指数 60，单任务成
 
 表 1. Artificial Analysis Coding Agent Index v2.1 前五名。来源：Artificial Analysis，2026-12-04。
 
+![图 2. Coding Agent Index 对单任务成本。Copilot Fusion Max 得分最高且位于帕累托前沿。来源：Artificial Analysis，2026-12-04。](https://blog.github.com/media/blog/copilot-fusion-1-among-coding-agents-at-one-third-the-cost/AA.png)
+
 图 2. Coding Agent Index 对单任务成本。Copilot Fusion Max 得分最高且位于帕累托前沿。来源：Artificial Analysis，2026-12-04。
 
 相较 Claude Code 配 Claude Opus 5.5（max），Copilot Fusion Max 单任务成本低 67%，token 约减半，耗时不到一半。优势主要来自终端类工作——长、多步、可验证，正是设计瞄准的任务类型。
 
 在 Terminal-Bench 4.1 官方榜上，它以 71.2% 居首，领先 Claude Code 配 Claude Opus 5.5（max）或 Claude Fable 5.2（max）5.4 个百分点；总评测成本 2.0k 美元，对照 4.7k 与 16.5k。
+
+![Terminal-Bench 4.1 官方榜前十，按决议率排列，并给出总 token 与评测成本。来源 tbench.ai，2026-12-04。](https://blog.github.com/media/blog/copilot-fusion-1-among-coding-agents-at-one-third-the-cost/TerminalBench.png)
 
 效率也延续到生产环境：
 

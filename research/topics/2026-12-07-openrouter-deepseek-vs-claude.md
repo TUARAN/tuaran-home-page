@@ -19,6 +19,8 @@ auto_images: false
 
 若你在为编码智能体权衡 DeepSeek 和 Claude，我们的建议是：常规、规格写得清楚的智能体工作，用 DeepSeek V4.1 Flash 1017；规格含糊、推理难度高的任务，用 Claude Sonnet 5.5 或 Opus 5.5。在 OpenRouter 上 10 到 49 轮的真实 Claude Code 会话中，中位成本分别是：DeepSeek V4.1 Flash 1017 为 0.027 美元，Claude Haiku 5.5 为 0.043 美元，Claude Sonnet 5.5 为 0.53 美元，Claude Opus 5.5 为 1.33 美元。对高难度任务的建议，依据是 Claude 在推理基准上的分数更高。
 
+![DeepSeek 与 Claude：价格、质量和真实用量对比。](https://openrouter.ai/blog/images/deepseek-vs-claude.png)
+
 简报
 
 > - 在 OpenRouter 上 10 到 49 轮的真实 Claude Code 会话中，中位成本分别是：DeepSeek V4.1 Flash 1017 为 0.027 美元，Claude Haiku 5.5 为 0.043 美元，Sonnet 5.5 为 0.53 美元，Opus 5.5 为 1.33 美元。
@@ -83,6 +85,8 @@ OpenRouter 每日排名数据集，截至 2026 年 11 月 4 日。参见实时�
 ## 一次 Claude Code 会话在各模型上要花多少钱？
 
 在 OpenRouter 上 10 到 49 轮的 Claude Code 会话中，中位成本分别是：DeepSeek V4.1 Flash 1017 为 0.027 美元，Claude Sonnet 5.5 为 0.53 美元，Claude Opus 5.5 为 1.33 美元。中位数是处在中间的那次会话，因此有一半会话比这个数字更便宜。
+
+![各模型在 OpenRouter 上 Claude Code 会话的中位成本对比。](https://openrouter.ai/blog/images/deepseek-vs-claude-code-session-cost.png)
 
 | 模型 | 1 轮 | 2 到 9 轮 | 10 到 49 轮 | 50 轮及以上 |
 | --- | --- | --- | --- | --- |

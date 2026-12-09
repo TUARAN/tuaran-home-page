@@ -102,7 +102,7 @@ export default function ArticleDetailHeader({
       <aside className="research-summary-box mt-4 border-l-2 px-4 py-3 text-sm leading-7">
         <AuthorByline />
         {summary ? (
-          <div className="research-summary-divider mt-2 border-t pt-3">
+          <div className="research-summary-divider mt-2 border-t pt-3 max-md:line-clamp-2">
             {summaryLabel ? (
               <span className="research-summary-label mr-2 font-mono text-[10px] uppercase tracking-[0.18em]">
                 {summaryLabel}

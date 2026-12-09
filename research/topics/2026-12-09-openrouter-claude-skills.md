@@ -17,6 +17,8 @@ pv: 0
 auto_images: false
 ---
 
+![Claude Skills 是什么，以及它们如何运作](https://openrouter.ai/blog/images/what-are-claude-skills.png)
+
 大多数团队都有希望模型每次都遵守的说明，比如发布说明的格式，或计费系统要求的字段。把它们全部贴进系统提示，每次请求都会把这些 token 全发出去，即使用户问的是别的事。Claude skills 避开了这一点。一个 skill 是一个文件夹，里面放着说明、参考文件和脚本，只有任务与它匹配时 Claude 才会加载。在那之前，模型只看到这个 skill 的名称和一段简短描述。
 
 我们也测试了「只在需要时加载」是否站得住，包括在 Claude 之外。我们建了一个含 20 个 skill 的库，通过 OpenRouter 在 Claude Sonnet 5.5、GPT-6 Luna 和 DeepSeek V4.1 Flash 上运行，条件分别是不带 skills、把每个 skill 都放进提示，以及按需加载 skills。
@@ -58,6 +60,8 @@ description: Builds an invoice as JSON for the billing system, with the right SK
 SKU 代码和税率表放在两个参考文件里，不在 `SKILL.md` 里。这样说明保持简短，而且除非有人要发票，这两张表都不会进入提示。后文会一直用这个 skill 来说明。
 
 ## Claude skills 如何运作？
+
+![示意图：Claude skills 如何按需加载，简短描述始终在前，完整 SKILL.md 只在触发时读取。](https://openrouter.ai/blog/images/what-are-claude-skills-how-they-load.png)
 
 Claude skills 通过渐进披露来工作。Anthropic 的 Agent Skills 概述把 Claude 的做法描述为 “loading information in stages as needed, rather than consuming context upfront”。一共有三个阶段。
 
@@ -103,6 +107,8 @@ Claude skills 通过渐进披露来工作。Anthropic 的 Agent Skills 概述把
 | DeepSeek V4.1 Flash | 不带 skills | 0 / 15 | 127 | 64 |
 | DeepSeek V4.1 Flash | 按需加载 skills | 12 / 15 | 2,656 | 1,112 |
 | DeepSeek V4.1 Flash | 20 个 skill 全部放进提示 | 15 / 15 | 30,327 | 30,264 |
+
+![柱状图：三个模型在带或不带 skills 时的输入 token 对比。](https://openrouter.ai/blog/images/what-are-claude-skills-input-tokens.png)
 
 不带 skills 时，每个模型都是 0 / 15。这些规则属于我们虚构的团队，模型没有可猜的依据。GPT-6 Luna 的发布说明以 `# Tidewell 4.2.0` 开头，并以 “Thanks to Dana for reporting it.” 结尾。按需加载 `release-notes` 之后，它遵守了每一条规则：
 

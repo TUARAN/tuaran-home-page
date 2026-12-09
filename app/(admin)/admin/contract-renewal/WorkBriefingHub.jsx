@@ -9,6 +9,7 @@ import {
   WORK_BRIEFING_TITLE,
   workBriefingRecordsByCategory,
 } from '../../../../lib/admin/workBriefingCatalog'
+import { WORK_BRIEFING_A_LIST } from '../work-briefing/aList'
 import { WORK_BRIEFING_REPORT_HTML } from '../work-briefing/reportHtml'
 import { StatusPill } from '../../components/ui'
 import ContractRenewalClient from './ContractRenewalClient'
@@ -23,10 +24,19 @@ export default function WorkBriefingHub() {
   const [section, setSection] = useState('archive')
   const [category, setCategory] = useState('all')
   const [openId, setOpenId] = useState('')
+  const [query, setQuery] = useState('')
 
   const records = useMemo(() => workBriefingRecordsByCategory(category), [category])
   const openRecord = WORK_BRIEFING_RECORDS.find((item) => item.id === openId) || null
   const openHtml = openRecord?.kind === 'html' ? WORK_BRIEFING_REPORT_HTML[openRecord.id] : ''
+  const listRows = useMemo(() => {
+    if (openRecord?.kind !== 'table') return []
+    const needle = query.trim().toLowerCase()
+    if (!needle) return WORK_BRIEFING_A_LIST.rows
+    return WORK_BRIEFING_A_LIST.rows.filter((row) =>
+      [row.name, row.employeeId, row.grade, row.department].some((value) => String(value).toLowerCase().includes(needle))
+    )
+  }, [openRecord, query])
 
   if (section === 'rehearsal') {
     return (
@@ -91,8 +101,8 @@ export default function WorkBriefingHub() {
                 <p className="mb-0 mt-1 break-all font-mono text-[11px] text-[#8b8d82]">{record.location}</p>
               ) : null}
             </div>
-            {record.kind === 'html' ? (
-              <button type="button" onClick={() => setOpenId(record.id)} className={`shrink-0 rounded-full border px-3 py-1.5 text-[13px] ${chipClass(openId === record.id)}`}>
+            {record.kind === 'html' || record.kind === 'table' ? (
+              <button type="button" onClick={() => { setOpenId(record.id); setQuery('') }} className={`shrink-0 rounded-full border px-3 py-1.5 text-[13px] ${chipClass(openId === record.id)}`}>
                 打开
               </button>
             ) : record.kind === 'rehearsal' ? (
@@ -105,6 +115,44 @@ export default function WorkBriefingHub() {
           </li>
         ))}
       </ul>
+
+      {openRecord?.kind === 'table' ? (
+        <section className="overflow-hidden rounded-xl border border-[#e6e7df] bg-white dark:border-[#1b2430] dark:bg-[#0f141c]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e6e7df] px-4 py-2 dark:border-[#1b2430]">
+            <p className="mb-0 text-[13px] font-medium text-[#15140f] dark:text-gray-100">{WORK_BRIEFING_A_LIST.title}</p>
+            <div className="flex items-center gap-2">
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="搜姓名、工号或部门"
+                className="h-8 rounded-lg border border-[#d4d6cc] bg-transparent px-2 text-[12px] text-[#15140f] outline-none dark:border-[#2d3744] dark:text-gray-100"
+              />
+              <span className="text-[12px] text-[#6a6c63]">{listRows.length} 人</span>
+              <button type="button" onClick={() => setOpenId('')} className="text-[12px] text-[#6a6c63]">收起</button>
+            </div>
+          </div>
+          <div className="max-h-[75vh] overflow-auto">
+            <table className="w-full min-w-[640px] border-collapse text-left text-[13px]">
+              <thead className="sticky top-0 bg-[#f6f6f1] dark:bg-[#151c26]">
+                <tr>
+                  {WORK_BRIEFING_A_LIST.columns.map((column) => (
+                    <th key={column.key} className="border-b border-[#e6e7df] px-3 py-2 font-medium text-[#5c5e55] dark:border-[#1b2430] dark:text-gray-300">{column.label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {listRows.map((row) => (
+                  <tr key={`${row.employeeId}-${row.index}`} className="odd:bg-white even:bg-[#fafaf7] dark:odd:bg-[#0f141c] dark:even:bg-[#121820]">
+                    {WORK_BRIEFING_A_LIST.columns.map((column) => (
+                      <td key={column.key} className="border-b border-[#eef0e8] px-3 py-2 text-[#15140f] dark:border-[#1b2430] dark:text-gray-100">{row[column.key]}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
 
       {openHtml ? (
         <section className="overflow-hidden rounded-xl border border-[#e6e7df] bg-white dark:border-[#1b2430] dark:bg-[#0f141c]">

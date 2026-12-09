@@ -3,7 +3,7 @@ import WorkBriefingHub from './WorkBriefingHub'
 
 export const metadata = {
   title: '工作述职',
-  description: '工作述职目录：续签对稿、季度与年度、周报和考核材料。',
+  description: '工作述职目录：续签对稿、季度与年度、周报。',
   robots: {
     index: false,
     follow: false,

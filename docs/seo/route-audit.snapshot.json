@@ -1022,7 +1022,7 @@
       "path": "/admin/share",
       "file": "app/(admin)/admin/share/page.jsx",
       "kind": "redirect",
-      "redirect": "/admin/private-data/documents?view=shares",
+      "redirect": "/admin/contract-renewal?panel=shares",
       "registered": false,
       "indexable": false,
       "sitemap": false,

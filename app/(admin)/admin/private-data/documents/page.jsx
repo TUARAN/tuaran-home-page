@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation'
 
+export const runtime = 'edge'
+
 export const metadata = {
   title: '工作汇报',
   robots: { index: false, follow: false },

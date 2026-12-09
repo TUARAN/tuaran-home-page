@@ -3,11 +3,13 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
 import { WORK_BRIEFING_A_LIST } from '../../app/(admin)/admin/work-briefing/aList.js'
+import { LOCAL_BRIEFING_RECORDS } from '../../lib/admin/workBriefingLocalArchive.js'
 import {
   NAS_BRIEFING_ROOT,
   WORK_BRIEFING_CATEGORIES,
   WORK_BRIEFING_RECORDS,
   WORK_BRIEFING_TITLE,
+  workBriefingTimeline,
 } from '../../lib/admin/workBriefingCatalog.js'
 import { WORK_BRIEFING_REPORT_HTML } from '../../app/(admin)/admin/work-briefing/reportHtml.js'
 
@@ -42,6 +44,39 @@ test('工作述职按续签、季度年度、周报分类，考核材料不入�
     assert.doesNotMatch(record.location, /^https?:/)
   }
   assert.ok(WORK_BRIEFING_RECORDS.some((item) => item.kind === 'rehearsal'))
+})
+
+test('工作述职把本机个人述职和进度备忘按时间线排在一起', async () => {
+  const timeline = workBriefingTimeline()
+  const sortKeys = timeline.map((item) => item.sortKey)
+  assert.deepEqual(sortKeys, [...sortKeys].sort())
+  assert.equal(timeline.length, WORK_BRIEFING_RECORDS.length + LOCAL_BRIEFING_RECORDS.length)
+  assert.ok(timeline.every((item) => /^\d{4}-\d{2}-\d{2}$/.test(item.sortKey)))
+
+  const salary2021 = timeline.findIndex((item) => item.title === '2021-调薪' && item.source === '个人述职')
+  const weekly = timeline.findIndex((item) => item.id === 'weekly-2026-12-03')
+  const memo = timeline.find((item) => item.title === '24Q1-A' && item.source === '进度备忘')
+  assert.ok(salary2021 >= 0 && weekly > salary2021)
+  assert.equal(memo.sortKey, '2024-03-31')
+  assert.equal(LOCAL_BRIEFING_RECORDS.filter((item) => item.source === '个人述职').length, 10)
+  assert.equal(LOCAL_BRIEFING_RECORDS.filter((item) => item.source === '进度备忘').length, 72)
+
+  const withheld = timeline.find((item) => item.id === 'local-withheld')
+  assert.equal(withheld.period, '未写入仓库')
+  assert.match(withheld.note, /9 份/)
+  for (const item of LOCAL_BRIEFING_RECORDS) {
+    if (item.id === 'local-withheld') continue
+    assert.ok(item.location.startsWith('/Users/tuaran/Downloads/'))
+    assert.equal(item.note.includes('不进仓库'), true)
+  }
+
+  const localSource = await readFile(new URL('../../lib/admin/workBriefingLocalArchive.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(localSource, /防疫住址|花名册|佳佳发气|健康保险|入职员工名单|特别调薪员工名单/)
+
+  const hub = await readFile(new URL('../../app/(admin)/admin/contract-renewal/WorkBriefingHub.jsx', import.meta.url), 'utf8')
+  assert.match(hub, /时间线/)
+  assert.match(hub, /workBriefingTimeline/)
+  assert.match(hub, /原件在本机/)
 })
 
 test('工作述职 HTML 不进 public 静态目录', async () => {

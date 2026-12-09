@@ -8,6 +8,7 @@ import {
   WORK_BRIEFING_RECORDS,
   WORK_BRIEFING_TITLE,
   workBriefingRecordsByCategory,
+  workBriefingTimeline,
 } from '../../../../lib/admin/workBriefingCatalog'
 import { WORK_BRIEFING_A_LIST } from '../work-briefing/aList'
 import { WORK_BRIEFING_REPORT_HTML } from '../work-briefing/reportHtml'
@@ -20,13 +21,70 @@ function chipClass(active) {
     : 'border-[#d4d6cc] text-[#5c5e55] hover:border-[#8b8d82] dark:border-[#2d3744] dark:text-gray-300'
 }
 
+function placeLabel(record) {
+  if (record.kind === 'html' || record.kind === 'table' || record.kind === 'rehearsal') return ''
+  if (String(record.location).startsWith('/Users/')) return '原件在本机'
+  if (String(record.location).startsWith('/home/')) return '原件在 NAS'
+  return ''
+}
+
+function yearLabel(sortKey) {
+  if (sortKey.startsWith('2000')) return '更早'
+  if (sortKey.startsWith('9999')) return '未标日期'
+  return sortKey.slice(0, 4)
+}
+
+function RecordRow({ record, openId, onOpen, onRehearsal }) {
+  const place = placeLabel(record)
+  const meta = [record.period, record.format, record.lane && record.lane !== record.source ? record.lane : '', record.source]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <p className="mb-0 text-[14px] font-medium text-[#15140f] dark:text-gray-100">{record.title}</p>
+        <p className="mb-0 mt-1 text-[12px] text-[#6a6c63] dark:text-gray-400">
+          {meta}
+          {record.note ? ` · ${record.note}` : ''}
+        </p>
+        {record.kind === 'archive' ? (
+          <p className="mb-0 mt-1 break-all font-mono text-[11px] text-[#8b8d82]">{record.location}</p>
+        ) : null}
+      </div>
+      {record.kind === 'html' || record.kind === 'table' ? (
+        <button type="button" onClick={() => onOpen(record.id)} className={`shrink-0 rounded-full border px-3 py-1.5 text-[13px] ${chipClass(openId === record.id)}`}>
+          打开
+        </button>
+      ) : record.kind === 'rehearsal' ? (
+        <button type="button" onClick={onRehearsal} className={`shrink-0 rounded-full border px-3 py-1.5 text-[13px] ${chipClass(false)}`}>
+          进入对稿
+        </button>
+      ) : (
+        <span className="shrink-0 text-[12px] text-[#8b8d82]">{place}</span>
+      )}
+    </li>
+  )
+}
+
 export default function WorkBriefingHub() {
   const [section, setSection] = useState('archive')
+  const [view, setView] = useState('timeline')
   const [category, setCategory] = useState('all')
   const [openId, setOpenId] = useState('')
   const [query, setQuery] = useState('')
 
   const records = useMemo(() => workBriefingRecordsByCategory(category), [category])
+  const timeline = useMemo(() => workBriefingTimeline(), [])
+  const timelineGroups = useMemo(() => {
+    const groups = []
+    for (const item of timeline) {
+      const label = yearLabel(item.sortKey)
+      const last = groups.at(-1)
+      if (!last || last.label !== label) groups.push({ label, items: [item] })
+      else last.items.push(item)
+    }
+    return groups
+  }, [timeline])
   const openRecord = WORK_BRIEFING_RECORDS.find((item) => item.id === openId) || null
   const openHtml = openRecord?.kind === 'html' ? WORK_BRIEFING_REPORT_HTML[openRecord.id] : ''
   const listRows = useMemo(() => {
@@ -60,7 +118,7 @@ export default function WorkBriefingHub() {
         </div>
         <h1 className="mt-1 font-serif text-[1.7rem] font-semibold tracking-[-0.02em] text-[#15140f] dark:text-gray-100">{WORK_BRIEFING_TITLE}</h1>
         <p className="mb-0 mt-1 max-w-3xl text-[13px] leading-6 text-[#5f6158] dark:text-gray-400">
-          续签对稿留在这一页。季度和年度原件记在 NAS，周报和季度总结的 HTML 可以直接打开。
+          按时间线排续签、季度年度、周报，以及下载目录里的个人述职和进度备忘。页内能打开的是 HTML 和评 A 名单。本机和 NAS 上的原件只登记路径。
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={() => setSection('rehearsal')} className={`rounded-full border px-3 py-1.5 text-[13px] ${chipClass(false)}`}>
@@ -70,51 +128,62 @@ export default function WorkBriefingHub() {
       </header>
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => { setCategory('all'); setOpenId('') }} className={`rounded-full border px-3 py-1.5 text-[13px] ${chipClass(category === 'all')}`}>
-          全部 {WORK_BRIEFING_RECORDS.length}
+        <button type="button" onClick={() => { setView('timeline'); setOpenId('') }} className={`rounded-full border px-3 py-1.5 text-[13px] ${chipClass(view === 'timeline')}`}>
+          时间线 {timeline.length}
         </button>
-        {WORK_BRIEFING_CATEGORIES.map((item) => {
-          const count = WORK_BRIEFING_RECORDS.filter((record) => record.category === item.id).length
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => { setCategory(item.id); setOpenId('') }}
-              className={`rounded-full border px-3 py-1.5 text-[13px] ${chipClass(category === item.id)}`}
-            >
-              {item.label} {count}
+        <button type="button" onClick={() => { setView('category'); setOpenId('') }} className={`rounded-full border px-3 py-1.5 text-[13px] ${chipClass(view === 'category')}`}>
+          分类
+        </button>
+        {view === 'category' ? (
+          <>
+            <button type="button" onClick={() => { setCategory('all'); setOpenId('') }} className={`rounded-full border px-3 py-1.5 text-[13px] ${chipClass(category === 'all')}`}>
+              全部 {WORK_BRIEFING_RECORDS.length}
             </button>
-          )
-        })}
+            {WORK_BRIEFING_CATEGORIES.map((item) => {
+              const count = WORK_BRIEFING_RECORDS.filter((record) => record.category === item.id).length
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => { setCategory(item.id); setOpenId('') }}
+                  className={`rounded-full border px-3 py-1.5 text-[13px] ${chipClass(category === item.id)}`}
+                >
+                  {item.label} {count}
+                </button>
+              )
+            })}
+          </>
+        ) : null}
       </div>
 
-      <ul className="divide-y divide-[#e6e7df] overflow-hidden rounded-xl border border-[#e6e7df] bg-white dark:divide-[#1b2430] dark:border-[#1b2430] dark:bg-[#0f141c]">
-        {records.map((record) => (
-          <li key={record.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="mb-0 text-[14px] font-medium text-[#15140f] dark:text-gray-100">{record.title}</p>
-              <p className="mb-0 mt-1 text-[12px] text-[#6a6c63] dark:text-gray-400">
-                {record.period} · {record.format}
-                {record.note ? ` · ${record.note}` : ''}
-              </p>
-              {record.kind === 'archive' ? (
-                <p className="mb-0 mt-1 break-all font-mono text-[11px] text-[#8b8d82]">{record.location}</p>
-              ) : null}
-            </div>
-            {record.kind === 'html' || record.kind === 'table' ? (
-              <button type="button" onClick={() => { setOpenId(record.id); setQuery('') }} className={`shrink-0 rounded-full border px-3 py-1.5 text-[13px] ${chipClass(openId === record.id)}`}>
-                打开
-              </button>
-            ) : record.kind === 'rehearsal' ? (
-              <button type="button" onClick={() => setSection('rehearsal')} className={`shrink-0 rounded-full border px-3 py-1.5 text-[13px] ${chipClass(false)}`}>
-                进入对稿
-              </button>
-            ) : (
-              <span className="shrink-0 text-[12px] text-[#8b8d82]">原件在 NAS</span>
-            )}
-          </li>
-        ))}
-      </ul>
+      {view === 'timeline' ? timelineGroups.map((group) => (
+        <section key={group.label}>
+          <h2 className="mb-2 font-mono text-[12px] tracking-wide text-[#8b8d82]">{group.label}</h2>
+          <ul className="divide-y divide-[#e6e7df] overflow-hidden rounded-xl border border-[#e6e7df] bg-white dark:divide-[#1b2430] dark:border-[#1b2430] dark:bg-[#0f141c]">
+            {group.items.map((record) => (
+              <RecordRow
+                key={record.id}
+                record={record}
+                openId={openId}
+                onOpen={(id) => { setOpenId(id); setQuery('') }}
+                onRehearsal={() => setSection('rehearsal')}
+              />
+            ))}
+          </ul>
+        </section>
+      )) : (
+        <ul className="divide-y divide-[#e6e7df] overflow-hidden rounded-xl border border-[#e6e7df] bg-white dark:divide-[#1b2430] dark:border-[#1b2430] dark:bg-[#0f141c]">
+          {records.map((record) => (
+            <RecordRow
+              key={record.id}
+              record={record}
+              openId={openId}
+              onOpen={(id) => { setOpenId(id); setQuery('') }}
+              onRehearsal={() => setSection('rehearsal')}
+            />
+          ))}
+        </ul>
+      )}
 
       {openRecord?.kind === 'table' ? (
         <section className="overflow-hidden rounded-xl border border-[#e6e7df] bg-white dark:border-[#1b2430] dark:bg-[#0f141c]">

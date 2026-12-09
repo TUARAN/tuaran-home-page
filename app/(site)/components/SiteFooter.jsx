@@ -115,6 +115,9 @@ export default function SiteFooter({ className = '', showOnline = false }) {
           <p className="mt-4 max-w-xs text-sm leading-6 text-[var(--site-muted)]">
             {pick(locale, '前端与 AI 工程、技术情报、知识库与社会调研。', 'Frontend & AI engineering, tech intel, knowledge base and research.')}
           </p>
+          <p className="mt-2 max-w-xs text-sm leading-6 text-[var(--site-muted)]">
+            {pick(locale, '和 AI 一起重新定义内容的生产、分发、运营和消费。', 'Redefine content production, distribution, operations, and consumption with AI.')}
+          </p>
           <SiteFooterTrafficStats />
           <p className="mt-4 text-xs text-[var(--site-faint)]">
             © 2025—2026 {pick(locale, '涂阿燃 · 网络日志', 'TUARAN · Weblog')}

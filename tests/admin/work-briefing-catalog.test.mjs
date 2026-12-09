@@ -79,6 +79,23 @@ test('工作述职把本机个人述职和进度备忘按时间线排在一起',
   assert.match(hub, /原件在本机/)
 })
 
+test('2026 年四季度总结按本人成稿收录', () => {
+  const record = WORK_BRIEFING_RECORDS.find((item) => item.id === 'quarter-2026-q4-text')
+  assert.equal(record.kind, 'html')
+  assert.equal(record.title, '2026 年四季度总结')
+  const html = WORK_BRIEFING_REPORT_HTML['quarter-2026-q4-text']
+  assert.match(html, /<html/i)
+  assert.match(html, /覆盖6人12个账号/)
+  assert.match(html, /acc-cpz\.pages\.dev/)
+  assert.match(html, /七、产品规划支撑/)
+  assert.match(html, /异常场景回归等完成情况/)
+  assert.doesNotMatch(html, /部务会/)
+  const timeline = workBriefingTimeline()
+  const textAt = timeline.findIndex((item) => item.id === 'quarter-2026-q4-text')
+  const formattedAt = timeline.findIndex((item) => item.id === 'quarter-2026-q4')
+  assert.ok(textAt > formattedAt)
+})
+
 test('工作述职 HTML 不进 public 静态目录', async () => {
   const hub = await readFile(new URL('../../app/(admin)/admin/contract-renewal/WorkBriefingHub.jsx', import.meta.url), 'utf8')
   assert.match(hub, /sandbox=""/)

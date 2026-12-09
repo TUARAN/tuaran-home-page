@@ -1,9 +1,10 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { IconLock } from '@tabler/icons-react'
 
 import { WORK_BRIEFING_TITLE, workBriefingReadableRecords } from '../../../../lib/admin/workBriefingCatalog'
+import { MEMO_CATEGORIES } from '../../../../lib/admin/workBriefingMemos'
 import { WORK_BRIEFING_A_LIST } from '../work-briefing/aList'
 import { WORK_BRIEFING_DOCUMENTS } from '../work-briefing/documents'
 import { WORK_BRIEFING_REPORT_HTML } from '../work-briefing/reportHtml'
@@ -24,7 +25,7 @@ function yearLabel(sortKey) {
 
 function bodyText(item) {
   const body = item.body
-  if (!body) return [item.title, item.period, item.excerpt].filter(Boolean).join('\n')
+  if (!body) return [item.title, item.period, item.lane, item.excerpt, item.search].filter(Boolean).join('\n')
   if (body.type === 'prose') return [item.title, ...body.paragraphs].join('\n')
   if (body.type === 'slides') return [item.title, ...body.slides.flat()].join('\n')
   if (body.type === 'sheets') {
@@ -33,7 +34,7 @@ function bodyText(item) {
   return [item.title, item.excerpt].filter(Boolean).join('\n')
 }
 
-function buildLibrary() {
+function buildLibrary(memos) {
   const reports = workBriefingReadableRecords().map((record) => ({
     id: record.id,
     title: record.title,
@@ -44,18 +45,31 @@ function buildLibrary() {
     excerpt: record.note || '',
     kind: record.kind,
   }))
-  const documents = WORK_BRIEFING_DOCUMENTS.map((document) => ({
-    ...document,
-    kind: document.body.type,
+  const documents = WORK_BRIEFING_DOCUMENTS
+    .filter((document) => document.source !== '进度备忘')
+    .map((document) => ({
+      ...document,
+      kind: document.body.type,
+    }))
+  const memoItems = memos.map((memo) => ({
+    id: memo.id,
+    title: memo.title,
+    period: memo.period,
+    sortKey: memo.sortKey,
+    format: 'xlsx',
+    lane: memo.category,
+    excerpt: memo.excerpt,
+    search: memo.search || '',
+    kind: 'memo',
   }))
-  return [...reports, ...documents].sort((left, right) => {
+  return [...reports, ...documents, ...memoItems].sort((left, right) => {
     const byTime = left.sortKey.localeCompare(right.sortKey)
     if (byTime !== 0) return byTime
     return left.title.localeCompare(right.title, 'zh')
   })
 }
 
-function Reader({ item, onBack, onRehearse }) {
+function Reader({ item, body, onBack, onRehearse }) {
   const [sheetIndex, setSheetIndex] = useState(0)
   const [tableQuery, setTableQuery] = useState('')
   const openHtml = item.kind === 'html' ? WORK_BRIEFING_REPORT_HTML[item.id] : ''
@@ -80,6 +94,11 @@ function Reader({ item, onBack, onRehearse }) {
           </p>
           <h2 className="mb-0 font-serif text-[1.45rem] font-semibold tracking-[-0.02em] text-[#15140f] dark:text-gray-100">{item.title}</h2>
         </div>
+        {item.kind === 'memo' ? (
+          <a href={`/api/admin/work-briefing/memos/${item.id}/file`} className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] ${chipClass(false)}`}>
+            下载原件
+          </a>
+        ) : null}
       </header>
       <div className="min-h-0 flex-1 overflow-auto px-4 py-5 sm:px-6">
         {item.kind === 'rehearsal' ? (
@@ -125,6 +144,15 @@ function Reader({ item, onBack, onRehearse }) {
               </table>
             </div>
           </div>
+        ) : null}
+        {item.kind === 'memo' && !body ? (
+          <p className="text-[14px] text-[#6a6c63]">正在读取表格。</p>
+        ) : null}
+        {item.kind === 'memo' && body?.note ? (
+          <p className="mb-3 text-[13px] text-[#6a6c63]">{body.note}</p>
+        ) : null}
+        {item.kind === 'memo' && body?.sheets ? (
+          <MemoSheets item={item} body={body} />
         ) : null}
         {item.kind === 'prose' ? (
           <div className="max-w-3xl space-y-3">
@@ -174,6 +202,32 @@ function Reader({ item, onBack, onRehearse }) {
   )
 }
 
+function MemoSheets({ item, body }) {
+  const [sheetIndex, setSheetIndex] = useState(0)
+  const sheet = body.sheets[sheetIndex]
+  return (
+    <div>
+      {body.sheets.length > 1 ? (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {body.sheets.map((entry, index) => (
+            <button key={`${entry.name}-${index}`} type="button" onClick={() => setSheetIndex(index)} className={`rounded-full border px-3 py-1 text-[12px] ${chipClass(index === sheetIndex)}`}>
+              {entry.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {sheet ? <SheetTable sheet={sheet} /> : null}
+      {body.images?.length ? (
+        <div className="mx-auto mt-4 max-w-3xl space-y-4">
+          {body.images.map((page, index) => (
+            <img key={`${item.id}-memo-${index}`} src={page} alt="" className="w-full rounded-lg border border-[#e6e7df] dark:border-[#1b2430]" />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 function SheetTable({ sheet }) {
   return (
     <div className="overflow-auto">
@@ -203,30 +257,73 @@ function SheetTable({ sheet }) {
 }
 
 export default function WorkBriefingHub() {
-  const library = useMemo(() => buildLibrary(), [])
+  const [memos, setMemos] = useState([])
+  const [memoNote, setMemoNote] = useState('')
+  const [memoBody, setMemoBody] = useState(undefined)
+  const library = useMemo(() => buildLibrary(memos), [memos])
   const searchIndex = useMemo(() => new Map(library.map((item) => [item.id, bodyText(item).toLowerCase()])), [library])
   const [section, setSection] = useState('library')
   const [openId, setOpenId] = useState('')
   const [query, setQuery] = useState('')
   const [year, setYear] = useState('all')
+  const [lane, setLane] = useState('all')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/api/admin/work-briefing/memos', { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : Promise.reject()))
+      .then((data) => setMemos(Array.isArray(data.items) ? data.items : []))
+      .catch((error) => {
+        if (error.name !== 'AbortError') setMemoNote('私有表格暂时没有同步')
+      })
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    const item = library.find((entry) => entry.id === openId)
+    if (!item || item.kind !== 'memo') {
+      setMemoBody(undefined)
+      return undefined
+    }
+    const controller = new AbortController()
+    setMemoBody(null)
+    fetch(`/api/admin/work-briefing/memos/${item.id}`, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : Promise.reject()))
+      .then((data) => setMemoBody(data))
+      .catch((error) => {
+        if (error.name !== 'AbortError') setMemoBody({ type: 'sheets', sheets: [], note: '这份表格没有读出来。' })
+      })
+    return () => controller.abort()
+  }, [library, openId])
+
+  const lanes = useMemo(() => {
+    const present = new Set(library.map((item) => item.lane).filter(Boolean))
+    const ordered = MEMO_CATEGORIES.map((item) => item.label).filter((label) => present.has(label))
+    for (const label of present) {
+      if (!ordered.includes(label)) ordered.push(label)
+    }
+    return ordered
+  }, [library])
 
   const years = useMemo(() => {
     const labels = []
     for (const item of library) {
+      if (lane !== 'all' && item.lane !== lane) continue
       const label = yearLabel(item.sortKey)
       if (!labels.includes(label)) labels.push(label)
     }
     return labels
-  }, [library])
+  }, [lane, library])
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
     return library.filter((item) => {
+      if (lane !== 'all' && item.lane !== lane) return false
       if (year !== 'all' && yearLabel(item.sortKey) !== year) return false
       if (!needle) return true
       return searchIndex.get(item.id).includes(needle)
     })
-  }, [library, query, searchIndex, year])
+  }, [lane, library, query, searchIndex, year])
 
   const groups = useMemo(() => {
     const next = []
@@ -263,7 +360,7 @@ export default function WorkBriefingHub() {
         </div>
         <h1 className="mt-1 font-serif text-[1.7rem] font-semibold tracking-[-0.02em] text-[#15140f] dark:text-gray-100">{WORK_BRIEFING_TITLE}</h1>
         <p className="mb-0 mt-1 max-w-3xl text-[13px] leading-6 text-[#5f6158] dark:text-gray-400">
-          按年份或正文检索，点开后在页内阅读。续签对稿、季度年度、周报和进度备忘都在这一份目录里。
+          按分类、年份或正文检索，点开后在页内阅读。进度备忘的原件只在站长登录后从私有存储读取。
         </p>
       </header>
 
@@ -276,6 +373,17 @@ export default function WorkBriefingHub() {
               placeholder="搜索标题或正文"
               className="h-9 w-full rounded-lg border border-[#d4d6cc] bg-transparent px-3 text-[13px] text-[#15140f] outline-none dark:border-[#2d3744] dark:text-gray-100"
             />
+            {memoNote ? <p className="mb-0 text-[12px] text-[#8b8d82]">{memoNote}</p> : null}
+            <div className="flex flex-wrap gap-1.5">
+              <button type="button" onClick={() => setLane('all')} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(lane === 'all')}`}>
+                全部分类
+              </button>
+              {lanes.map((label) => (
+                <button key={label} type="button" onClick={() => setLane(label)} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(lane === label)}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
             <div className="flex flex-wrap gap-1.5">
               <button type="button" onClick={() => setYear('all')} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(year === 'all')}`}>
                 全部 {library.length}
@@ -327,6 +435,7 @@ export default function WorkBriefingHub() {
             <Reader
               key={openItem.id}
               item={openItem}
+              body={openItem.kind === 'memo' ? memoBody : undefined}
               onBack={() => setOpenId('')}
               onRehearse={() => setSection('rehearsal')}
             />

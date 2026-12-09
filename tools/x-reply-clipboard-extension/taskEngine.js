@@ -30,6 +30,7 @@
     const startingGraceMs = num(config.startingGraceMs) || 90 * 1000;
     const unknownGraceMs = num(config.unknownGraceMs) || 90 * 1000;
     const stallReloadMs = num(config.stallReloadMs) || 3 * 60 * 1000;
+    const stoppingHoldMs = num(config.stoppingHoldMs) || 15 * 1000;
     const sliceYieldMs = num(config.sliceYieldMs) || 60 * 1000;
     const followTurnGapMs = num(config.followTurnGapMs) || 5 * 60 * 1000;
     const replyModes = new Set(config.replyModes || ["timeline", "notifications", "kol"]);
@@ -104,6 +105,9 @@
         && !(waitUntil > now)
         && now - progressAt >= stallReloadMs
         && !held && !manualDue;
+      // A stop that never confirms must give the tab back. Holding it for the
+      // whole follow slice left the schedule on one followers page.
+      const stoppingStuck = task?.phase === "stopping" && now - (num(task.updatedAt) || now) >= stoppingHoldMs;
       return {
         waitUntil,
         waiting: task?.phase === "paused" && waitUntil > now + 10000,
@@ -120,6 +124,7 @@
         unknownAge,
         unresponsive,
         stalled,
+        stoppingStuck,
         settling: !held && (startingTask || missingTask || (unknownTask && unknownAge < unknownGraceMs))
       };
     }
@@ -139,7 +144,7 @@
         return "recovered";
       }
       const mustYield = flags.waiting || flags.timedOut || flags.runFinished || flags.actionDone
-        || flags.manualDue || flags.disabledCurrent || flags.haltedCurrent;
+        || flags.manualDue || flags.disabledCurrent || flags.haltedCurrent || flags.stoppingStuck;
       return mustYield ? "yield" : "hold";
     }
 
@@ -188,6 +193,7 @@
           : String(task?.detail || "今日额度已到，明天继续")).slice(0, 160);
       }
       if (f.waiting) return String(task?.detail || "等待冷却").slice(0, 160);
+      if (f.stoppingStuck) return "停止没有在限时内完成，已交回队列";
       if (f.haltedCurrent) return String(item.reason || "任务已停止");
       if (f.disabledCurrent) return "已从排班中停用";
       if (f.manualDue) return "另一项任务已请求优先启动，安全轮换";

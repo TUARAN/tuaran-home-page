@@ -70,6 +70,17 @@ test('starting on the task path or reporting idle can take the start before grac
   assert.equal(verdictFor({ task: { phase: 'starting', pageIdle: true } }), 'recover')
 })
 
+test('a stop that never confirms gives the shared tab back', () => {
+  assert.equal(verdictFor({ task: { phase: 'stopping', updatedAt: now - 5 * SEC } }), 'hold')
+  const stuck = { phase: 'stopping', updatedAt: now - 20 * SEC, detail: '正在停止，当前动作确认后结束' }
+  assert.equal(verdictFor({ task: stuck, mode: 'mutual-followBack' }), 'yield')
+  const flags = flagsFor({ mode: 'mutual-followBack', task: stuck })
+  const yielded = engine.yieldItem(flags, { mode: 'mutual-followBack', item: {}, task: stuck, now, minGapMs: 5 * MIN })
+  assert.equal(yielded.item.reason, '停止没有在限时内完成，已交回队列')
+  assert.equal(yielded.item.resumeAt, now + 5 * MIN)
+  assert.equal(yielded.shareFollowWait, false)
+})
+
 test('three minutes without progress is a stall; a live X wait is not', () => {
   assert.equal(verdictFor({ task: { phase: 'running', progressAt: now - 4 * MIN } }), 'recover')
   assert.equal(verdictFor({ task: { phase: 'running', progressAt: now - 4 * MIN, waitUntil: now + MIN } }), 'hold')

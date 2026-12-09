@@ -2240,7 +2240,11 @@ function restartAlreadyCounted(item) {
 }
 
 function terminalRunReason(text) {
-  return /超过限制，本次结束|操作受限，本次先停下|疑似自动化，本次先停下|本次已关注|本次已回关|本批已看完|粉丝列表已检查|粉丝列表显示 Retry，本批没有下一个可换的人/u.test(String(text || ""));
+  const value = String(text || "");
+  // A follow-back pass that found nothing, or never got a list, is finished.
+  // It must release the shared tab. It is not a rate limit and not a start failure.
+  return /超过限制，本次结束|操作受限，本次先停下|疑似自动化，本次先停下|本次已关注|本次已回关|本批已看完|粉丝列表已检查|粉丝列表显示 Retry，本批没有下一个可换的人/u.test(value)
+    || /粉丝列表没有可回关对象，本次结束|粉丝列表为空，没有可回关的粉丝，本次结束|粉丝列表暂未加载，本次结束|粉丝列表仍显示 Retry，重试/u.test(value);
 }
 
 function limitRunReason(text) {
@@ -2271,6 +2275,7 @@ async function finishTerminalTask(plan, mode, detail, now = Date.now()) {
   const reason = String(detail || "").slice(0, 160);
   if (!plan || !terminalRunReason(reason)) return null;
   recordScheduleSegment(plan, mode, reason, now);
+  if (typeof rotateScheduleQueue === "function") rotateScheduleQueue(plan, mode);
   plan.current = "";
   plan.startedAt = 0;
   const item = plan.items?.[mode] || {};
@@ -2285,6 +2290,7 @@ async function finishTerminalTask(plan, mode, detail, now = Date.now()) {
     plan.items[mode] = { ...item, resumeAt: now + gap, reloadAttempts: 0, lastStartError: "", reason };
   }
   await saveTaskSchedule(plan);
+  if (typeof ensureTodayObservedReport === "function") await ensureTodayObservedReport(plan, now);
   return plan;
 }
 
@@ -3784,7 +3790,7 @@ async function suspendScheduledTask(mode, reason, { keepTab = false, releaseOnFa
       await releaseBlockedReplyTab(tabId);
       return true;
     }
-    if (POST_TASKS.includes(mode)) {
+    if (POST_TASKS.includes(mode) || SHARED_FOLLOW_MODES.includes(mode)) {
       delete tabs[mode];
       await writeTaskTabs(tabs);
       await removeRuntimeTab(tabId);
@@ -3801,7 +3807,7 @@ async function suspendScheduledTask(mode, reason, { keepTab = false, releaseOnFa
       await releaseBlockedReplyTab(tabId);
       return true;
     }
-    if (releaseOnFailure && POST_TASKS.includes(mode)) {
+    if (releaseOnFailure && (POST_TASKS.includes(mode) || SHARED_FOLLOW_MODES.includes(mode))) {
       delete tabs[mode];
       await writeTaskTabs(tabs);
       await removeRuntimeTab(tabId);
@@ -3953,6 +3959,20 @@ async function runTaskSchedule() {
   return readTaskSchedule();
 }
 
+async function ensureTodayObservedReport(plan, now = Date.now()) {
+  const receipt = globalThis.XrcCommunityReceipt;
+  if (typeof receipt?.ensureObservedDailyReport !== "function" || !plan?.enabled) return;
+  let handle = "";
+  try {
+    handle = accountHandleFrom(plan.accountHandle) || await savedAccountHandle();
+  } catch (error) {
+    handle = "";
+  }
+  if (!handle) return;
+  try { await receipt.ensureObservedDailyReport(handle, now); }
+  catch (error) { /* A missing report row must not stop the schedule. */ }
+}
+
 async function schedulePass() {
   let plan = await readTaskSchedule();
   if (!plan.enabled) return plan;
@@ -3975,6 +3995,7 @@ async function schedulePass() {
     return ENGINE_AGAIN;
   }
   const now = Date.now();
+  await ensureTodayObservedReport(plan, now);
   if (await autoReviveDue(plan, now)) return ENGINE_AGAIN;
   if (autoRevivePending(plan, now)) await saveTaskSchedule(plan);
   for (const enforce of [enforceCommentDailyCap, enforcePostDailyCap, enforceCommunityDailyCap]) {
@@ -4741,6 +4762,7 @@ async function openAllTasks(sender, accountHandle = "", sourceMode = "", { tick 
   const handle = accountHandleFrom(accountHandle) || await savedAccountHandle();
   syncWorkbenchProfile(handle).catch(() => {});
   const plan = await readTaskSchedule();
+  const resumeSchedule = plan.enabled === true;
   if (plan.accountHandle && handle && plan.accountHandle !== handle) {
     if (plan.enabled) throw new Error("当前 X 账号与排班账号不一致，请先暂停全流程并确认账号");
     releaseAccountRuntime(plan);
@@ -4790,8 +4812,11 @@ async function openAllTasks(sender, accountHandle = "", sourceMode = "", { tick 
       resumeAt: Math.max(Number(item.resumeAt) || 0, Number(runtime.tasks?.[mode]?.waitUntil) || Date.now()),
       reason: "已转入单页签排班" };
     await saveTaskSchedule(plan);
-    if (!await suspendScheduledTask(mode, plan.items[mode].reason, { keepTab: tabId === workTabId })) {
-      plan.enabled = false;
+    if (!await suspendScheduledTask(mode, plan.items[mode].reason, {
+      keepTab: tabId === workTabId,
+      releaseOnFailure: SHARED_FOLLOW_MODES.includes(mode)
+    })) {
+      plan.enabled = resumeSchedule;
       await saveTaskSchedule(plan);
       const failedRuntime = await readPluginRuntime({ prune: true });
       failedRuntime.flow = { phase: Object.keys(failedRuntime.tasks || {}).length ? "running" : "stopped", updatedAt: Date.now() };
@@ -6703,6 +6728,8 @@ if (typeof module === "object" && module.exports) {
     communityCopySlotId,
     COMMUNITY_COPY_SLOT_MINUTES,
     recordScheduleSegment,
+    finishTerminalTask,
+    terminalRunReason,
     scheduleTimeline,
     markManualTaskStart,
     markManualTaskStop,

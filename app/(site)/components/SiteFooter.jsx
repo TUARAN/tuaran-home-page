@@ -107,12 +107,18 @@ export default function SiteFooter({ className = '', showOnline = false }) {
       ].join(' ')}
     >
       <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-10 px-4 py-12 sm:px-6 lg:py-14">
-        <div className="min-w-0">
-          <Link href="/" className="inline-flex items-center gap-2.5 no-underline hover:no-underline" aria-label={pick(locale, '返回首页', 'Back to home')}>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-5">
+          {columns.map((column) => (
+            <FooterColumn key={column.key} title={column.title} links={column.links} locale={locale} />
+          ))}
+        </div>
+
+        <div className="site-footer-identity flex flex-wrap items-center justify-between gap-x-10 gap-y-4">
+          <Link href="/" className="inline-flex shrink-0 items-center gap-2.5 no-underline hover:no-underline" aria-label={pick(locale, '返回首页', 'Back to home')}>
             <span className="site-brand-mark" aria-hidden="true">T</span>
             <span className="font-serif text-lg font-semibold tracking-wide text-[var(--site-ink)]">TUARAN</span>
           </Link>
-          <p className="mt-4 max-w-xs text-sm leading-6 text-[var(--site-muted)]">
+          <p className="max-w-xs text-sm leading-6 text-[var(--site-muted)]">
             {pick(locale, '前端与 AI 工程、技术情报、知识库与社会调研。', 'Frontend & AI engineering, tech intel, knowledge base and research.')}
           </p>
           <p className={`site-footer-slogan${locale === 'en' ? ' is-en' : ''}`}>
@@ -128,12 +134,6 @@ export default function SiteFooter({ className = '', showOnline = false }) {
               </>,
             )}
           </p>
-        </div>
-
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 md:grid-cols-5">
-          {columns.map((column) => (
-            <FooterColumn key={column.key} title={column.title} links={column.links} locale={locale} />
-          ))}
         </div>
 
         <div className="min-w-0">

@@ -5518,8 +5518,8 @@
   }
 
   .site-footer-slogan {
-    margin-top: 0.95rem;
-    max-width: 100%;
+    margin-top: 0;
+    max-width: 16rem;
     color: var(--site-ink);
     font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
     font-size: 0.9375rem;

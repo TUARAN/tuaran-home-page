@@ -63,5 +63,6 @@ test('footer and traffic page document the fallback link and qualified-read anch
   assert.match(footer, /lg:justify-between/)
   assert.doesNotMatch(footer, /max-w-sm/)
   assert.match(siteFooter, /flex w-full max-w-\[1120px\] flex-col gap-10/)
+  assert.match(siteFooter, /site-footer-identity/)
   assert.doesNotMatch(siteFooter, /lg:grid-cols-\[minmax\(0,1\.4fr\)/)
 })

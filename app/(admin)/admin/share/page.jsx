@@ -1,10 +1,10 @@
 import { redirect } from 'next/navigation'
 
 export const metadata = {
-  title: '私密文档与分享',
+  title: '工作汇报',
   robots: { index: false, follow: false },
 }
 
 export default function AdminSharePage() {
-  redirect('/admin/private-data/documents?view=shares')
+  redirect('/admin/contract-renewal?panel=shares')
 }

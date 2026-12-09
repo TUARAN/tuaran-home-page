@@ -15,7 +15,7 @@ import {
 import { WORK_BRIEFING_REPORT_HTML } from '../../app/(admin)/admin/work-briefing/reportHtml.js'
 
 test('工作述职按续签、季度年度、周报分类，考核材料不入目录', () => {
-  assert.equal(WORK_BRIEFING_TITLE, '工作述职')
+  assert.equal(WORK_BRIEFING_TITLE, '工作汇报')
   assert.deepEqual(WORK_BRIEFING_CATEGORIES.map((item) => item.id), ['renewal', 'period', 'weekly'])
   assert.equal(WORK_BRIEFING_RECORDS.some((item) => item.category === 'assessment' || item.title.includes('考核材料')), false)
   const aList = WORK_BRIEFING_RECORDS.find((item) => item.id === 'period-a-list')

@@ -110,6 +110,15 @@ function TodayAudienceStrip({ breakdown, loading }) {
   )
 }
 
+function ReaderGroupLabel({ title, count }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 border-b border-[#eceee6] bg-[#f7f7f2] px-4 py-2 dark:border-[#1b2430] dark:bg-[#121a24] md:px-5">
+      <h4 className="text-[11px] font-semibold text-[#3f4039] dark:text-gray-200">{title}</h4>
+      <span className="text-[10.5px] tabular-nums text-[#929487] dark:text-gray-500">{count} 人</span>
+    </div>
+  )
+}
+
 function TodayRankEmpty({ title, loading }) {
   return (
     <p className="px-4 py-6 text-center text-[11.5px] text-[#929487] dark:text-gray-500 md:px-5">
@@ -339,6 +348,8 @@ export default function AdminDashboardClient() {
   const activeStyle = overview?.recent?.style || null
   const todayTopContent = overview?.today?.topContent || []
   const todayTopReaders = overview?.today?.topReaders || []
+  const todayLoggedInReaders = overview?.today?.topLoggedInReaders || []
+  const todayGuestReaders = todayTopReaders.filter((visitor) => visitor.type !== 'user')
   const todayAudienceBreakdown = overview?.today?.audience?.breakdown || []
   const todayLoggedInUv = todayAudienceBreakdown.find((row) => row.type === 'user')?.uv ?? null
   const todayReaderUv = todayAudienceBreakdown.reduce((sum, row) => sum + (Number(row.uv) || 0), 0) || null
@@ -424,7 +435,7 @@ export default function AdminDashboardClient() {
               今日阅读与读者
             </h2>
             <p className="mt-0.5 text-[10.5px] text-[#929487] dark:text-gray-500">
-              北京时间自然日 · 有效阅读口径 · 右侧含登录用户与游客排行 · 各显示前 8 名
+              北京时间自然日 · 有效阅读口径 · 登录用户排在活跃游客前面 · 各组显示前 8 名
             </p>
           </div>
           <Link
@@ -453,12 +464,22 @@ export default function AdminDashboardClient() {
               </span>
             </div>
             <TodayAudienceStrip breakdown={todayAudienceBreakdown} loading={loadingOverview && !overview} />
+            <ReaderGroupLabel title="今日登录" count={todayLoggedInReaders.length} />
             <ActiveReadersList
-              visitors={todayTopReaders}
+              visitors={todayLoggedInReaders}
               days={1}
               variant="dashboard"
               loading={loadingOverview && !overview}
-              emptyTitle="今天还没有读者"
+              emptyTitle="今天还没有登录用户"
+              returnTo="/admin"
+            />
+            <ReaderGroupLabel title="活跃游客" count={todayGuestReaders.length} />
+            <ActiveReadersList
+              visitors={todayGuestReaders}
+              days={1}
+              variant="dashboard"
+              loading={loadingOverview && !overview}
+              emptyTitle="今天还没有活跃游客"
               returnTo="/admin"
             />
           </div>

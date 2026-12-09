@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { IconLock } from '@tabler/icons-react'
 
 import { WORK_BRIEFING_TITLE, workBriefingReadableRecords } from '../../../../lib/admin/workBriefingCatalog'
-import { MEMO_CATEGORIES } from '../../../../lib/admin/workBriefingMemos'
+import { BRIEFING_NAV, placeBriefing } from '../../../../lib/admin/workBriefingNav'
 import { WORK_BRIEFING_A_LIST } from '../work-briefing/aList'
 import { WORK_BRIEFING_DOCUMENTS } from '../work-briefing/documents'
 import { WORK_BRIEFING_REPORT_HTML } from '../work-briefing/reportHtml'
@@ -15,6 +15,22 @@ function chipClass(active) {
   return active
     ? 'border-[#15140f] bg-[#15140f] text-white dark:border-gray-100 dark:bg-gray-100 dark:text-[#111827]'
     : 'border-[#d4d6cc] text-[#5c5e55] hover:border-[#8b8d82] dark:border-[#2d3744] dark:text-gray-300'
+}
+
+function groupTabClass(active) {
+  return active
+    ? 'border-[#15140f] text-[#15140f] dark:border-gray-100 dark:text-gray-100'
+    : 'border-transparent text-[#6a6c63] hover:text-[#15140f] dark:text-gray-400 dark:hover:text-gray-100'
+}
+
+function withPlace(item) {
+  return { ...item, ...placeBriefing({ title: item.title, lane: item.lane }) }
+}
+
+function placeText(item) {
+  if (!item.group) return item.lane || ''
+  if (item.group === item.section) return item.section
+  return `${item.group} · ${item.section}`
 }
 
 function yearLabel(sortKey) {
@@ -35,7 +51,7 @@ function bodyText(item) {
 }
 
 function buildLibrary(memos) {
-  const reports = workBriefingReadableRecords().map((record) => ({
+  const reports = workBriefingReadableRecords().map((record) => withPlace({
     id: record.id,
     title: record.title,
     period: record.period,
@@ -47,11 +63,11 @@ function buildLibrary(memos) {
   }))
   const documents = WORK_BRIEFING_DOCUMENTS
     .filter((document) => document.source !== '进度备忘')
-    .map((document) => ({
+    .map((document) => withPlace({
       ...document,
       kind: document.body.type,
     }))
-  const memoItems = memos.map((memo) => ({
+  const memoItems = memos.map((memo) => withPlace({
     id: memo.id,
     title: memo.title,
     period: memo.period,
@@ -86,11 +102,11 @@ function Reader({ item, body, onBack, onRehearse }) {
     <article className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-start justify-between gap-3 border-b border-[#e6e7df] px-4 py-3 dark:border-[#1b2430] sm:px-6">
         <div className="min-w-0">
-          <button type="button" onClick={onBack} className="mb-2 rounded-full border px-3 py-1 text-[12px] lg:hidden">
+          <button type="button" onClick={onBack} className="mb-2 rounded-full border px-3 py-1 text-[12px]">
             返回列表
           </button>
           <p className="mb-1 font-mono text-[11px] tracking-wide text-[#8b8d82]">
-            {[item.period, item.format, item.lane].filter(Boolean).join(' · ')}
+            {[item.period, item.format, placeText(item)].filter(Boolean).join(' · ')}
           </p>
           <h2 className="mb-0 font-serif text-[1.45rem] font-semibold tracking-[-0.02em] text-[#15140f] dark:text-gray-100">{item.title}</h2>
         </div>
@@ -228,9 +244,31 @@ function MemoSheets({ item, body }) {
   )
 }
 
+function displayRows(sheet) {
+  if (sheet.headers?.[0] !== '分类') return sheet.rows
+  const filled = []
+  let previous = ['', '']
+  for (const row of sheet.rows) {
+    const next = row.map((cell, index) => {
+      if (cell) return cell
+      if (index === 0) return previous[0]
+      if (index === 1 && !row[0]) return previous[1]
+      return cell
+    })
+    previous = [next[0] || '', next[1] || '']
+    filled.push(next)
+  }
+  return filled
+}
+
 function SheetTable({ sheet }) {
+  const rows = displayRows(sheet)
   return (
     <div className="overflow-auto">
+      {sheet.title ? <p className="mb-2 line-clamp-3 text-[13px] leading-6 text-[#5c5e55] dark:text-gray-300">{sheet.title}</p> : null}
+      {sheet.headers?.length === 1 && sheet.totalRows > sheet.rows.length + 5 ? (
+        <p className="mb-2 text-[12px] leading-5 text-[#8b8d82]">这版预览只留下了第一列。重新解析后会显示后面的列，分类以上面的导航为准。</p>
+      ) : null}
       {sheet.totalRows > sheet.rows.length ? (
         <p className="mb-2 text-[12px] text-[#6a6c63]">显示前 {sheet.rows.length} 行，共 {sheet.totalRows} 行。</p>
       ) : null}
@@ -243,7 +281,7 @@ function SheetTable({ sheet }) {
           </tr>
         </thead>
         <tbody>
-          {sheet.rows.map((row, rowIndex) => (
+          {rows.map((row, rowIndex) => (
             <tr key={`row-${rowIndex}`}>
               {row.map((cell, cellIndex) => (
                 <td key={`cell-${rowIndex}-${cellIndex}`} className="border-b border-[#eef0e8] px-3 py-2 text-[#15140f] dark:border-[#1b2430] dark:text-gray-100">{cell}</td>
@@ -266,7 +304,8 @@ export default function WorkBriefingHub() {
   const [openId, setOpenId] = useState('')
   const [query, setQuery] = useState('')
   const [year, setYear] = useState('all')
-  const [lane, setLane] = useState('all')
+  const [groupId, setGroupId] = useState('all')
+  const [sectionId, setSectionId] = useState('all')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -296,36 +335,31 @@ export default function WorkBriefingHub() {
     return () => controller.abort()
   }, [library, openId])
 
-  const lanes = useMemo(() => {
-    const present = new Set(library.map((item) => item.lane).filter(Boolean))
-    const ordered = MEMO_CATEGORIES.map((item) => item.label).filter((label) => present.has(label))
-    for (const label of present) {
-      if (!ordered.includes(label)) ordered.push(label)
-    }
-    return ordered
-  }, [library])
+  const activeGroup = BRIEFING_NAV.find((group) => group.id === groupId) || null
 
   const years = useMemo(() => {
     const labels = []
     for (const item of library) {
-      if (lane !== 'all' && item.lane !== lane) continue
+      if (groupId !== 'all' && item.groupId !== groupId) continue
+      if (sectionId !== 'all' && item.sectionId !== sectionId) continue
       const label = yearLabel(item.sortKey)
       if (!labels.includes(label)) labels.push(label)
     }
     return labels
-  }, [lane, library])
+  }, [groupId, library, sectionId])
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
     return library.filter((item) => {
-      if (lane !== 'all' && item.lane !== lane) return false
+      if (groupId !== 'all' && item.groupId !== groupId) return false
+      if (sectionId !== 'all' && item.sectionId !== sectionId) return false
       if (year !== 'all' && yearLabel(item.sortKey) !== year) return false
       if (!needle) return true
       return searchIndex.get(item.id).includes(needle)
     })
-  }, [lane, library, query, searchIndex, year])
+  }, [groupId, library, query, searchIndex, sectionId, year])
 
-  const groups = useMemo(() => {
+  const yearGroups = useMemo(() => {
     const next = []
     for (const item of visible) {
       const label = yearLabel(item.sortKey)
@@ -335,6 +369,12 @@ export default function WorkBriefingHub() {
     }
     return next
   }, [visible])
+
+  function chooseGroup(nextGroupId) {
+    setGroupId(nextGroupId)
+    setSectionId('all')
+    setYear('all')
+  }
 
   const openItem = library.find((item) => item.id === openId) || null
 
@@ -360,77 +400,98 @@ export default function WorkBriefingHub() {
         </div>
         <h1 className="mt-1 font-serif text-[1.7rem] font-semibold tracking-[-0.02em] text-[#15140f] dark:text-gray-100">{WORK_BRIEFING_TITLE}</h1>
         <p className="mb-0 mt-1 max-w-3xl text-[13px] leading-6 text-[#5f6158] dark:text-gray-400">
-          按分类、年份或正文检索，点开后在页内阅读。进度备忘的原件只在站长登录后从私有存储读取。
+          先按科创、流程、党团、人力、总结及其他选一类，再按小节和年份缩小。点开后在下面阅读。进度备忘的原件只在站长登录后从私有存储读取。
         </p>
-      </header>
-
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
-        <aside className={`${openItem ? 'hidden' : 'flex'} min-h-0 flex-col border-[#e6e7df] dark:border-[#1b2430] lg:flex lg:border-r`}>
-          <div className="shrink-0 space-y-3 border-b border-[#e6e7df] px-4 py-3 dark:border-[#1b2430]">
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="搜索标题或正文"
-              className="h-9 w-full rounded-lg border border-[#d4d6cc] bg-transparent px-3 text-[13px] text-[#15140f] outline-none dark:border-[#2d3744] dark:text-gray-100"
-            />
-            {memoNote ? <p className="mb-0 text-[12px] text-[#8b8d82]">{memoNote}</p> : null}
-            <div className="flex flex-wrap gap-1.5">
-              <button type="button" onClick={() => setLane('all')} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(lane === 'all')}`}>
-                全部分类
-              </button>
-              {lanes.map((label) => (
-                <button key={label} type="button" onClick={() => setLane(label)} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(lane === label)}`}>
-                  {label}
+        <div className="mt-4 space-y-3">
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="搜索标题或正文"
+            className="h-9 w-full rounded-lg border border-[#d4d6cc] bg-transparent px-3 text-[13px] text-[#15140f] outline-none dark:border-[#2d3744] dark:text-gray-100"
+          />
+          {memoNote ? <p className="mb-0 text-[12px] text-[#8b8d82]">{memoNote}</p> : null}
+          <div className="flex flex-wrap gap-x-1 border-b border-[#e6e7df] dark:border-[#1b2430]" role="tablist" aria-label="材料分类">
+            <button type="button" onClick={() => chooseGroup('all')} className={`border-b-2 px-3 py-2 text-[14px] font-medium ${groupTabClass(groupId === 'all')}`}>
+              全部
+              <span className="ml-1 font-mono text-[11px]">{library.length}</span>
+            </button>
+            {BRIEFING_NAV.map((group) => {
+              const count = library.filter((item) => item.groupId === group.id).length
+              if (!count) return null
+              return (
+                <button key={group.id} type="button" onClick={() => chooseGroup(group.id)} className={`border-b-2 px-3 py-2 text-[14px] font-medium ${groupTabClass(groupId === group.id)}`}>
+                  {group.label}
+                  <span className="ml-1 font-mono text-[11px]">{count}</span>
                 </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              <button type="button" onClick={() => setYear('all')} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(year === 'all')}`}>
-                全部 {library.length}
-              </button>
-              {years.map((label) => (
-                <button key={label} type="button" onClick={() => setYear(label)} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(year === label)}`}>
-                  {label}
-                </button>
-              ))}
-            </div>
+              )
+            })}
           </div>
-          <div className="min-h-0 flex-1 overflow-auto">
-            {groups.length === 0 ? (
-              <p className="px-4 py-6 text-[13px] text-[#6a6c63]">没有匹配的材料</p>
-            ) : groups.map((group) => (
-              <section key={group.label}>
-                <h2 className="sticky top-0 bg-[#f6f6f1] px-4 py-1.5 font-mono text-[11px] tracking-wide text-[#8b8d82] dark:bg-[#151c26]">{group.label}</h2>
-                <ul>
-                  {group.items.map((item) => {
-                    const active = item.id === openId
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() => setOpenId(item.id)}
-                          className={`block w-full px-4 py-3 text-left ${active ? 'bg-[#15140f] text-white dark:bg-gray-100 dark:text-[#111827]' : 'hover:bg-[#f3f4ee] dark:hover:bg-[#151c26]'}`}
-                        >
-                          <span className="block text-[14px] font-medium">{item.title}</span>
-                          <span className={`mt-1 block text-[12px] ${active ? 'text-white/70 dark:text-[#111827]/70' : 'text-[#6a6c63] dark:text-gray-400'}`}>
-                            {[item.period, item.format, item.lane].filter(Boolean).join(' · ')}
-                          </span>
-                          {item.excerpt ? (
-                            <span className={`mt-1 line-clamp-2 block text-[12px] leading-5 ${active ? 'text-white/80 dark:text-[#111827]/80' : 'text-[#8b8d82]'}`}>
-                              {item.excerpt}
-                            </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
+          {activeGroup ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-[12px] text-[#8b8d82]">{activeGroup.label}</span>
+              <button type="button" onClick={() => setSectionId('all')} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(sectionId === 'all')}`}>
+                全部小节
+              </button>
+              {activeGroup.sections.map((entry) => {
+                const count = library.filter((item) => item.sectionId === entry.id).length
+                if (!count) return null
+                return (
+                  <button key={entry.id} type="button" onClick={() => setSectionId(entry.id)} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(sectionId === entry.id)}`}>
+                    {entry.label} {count}
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" onClick={() => setYear('all')} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(year === 'all')}`}>
+              全部年份
+            </button>
+            {years.map((label) => (
+              <button key={label} type="button" onClick={() => setYear(label)} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(year === label)}`}>
+                {label}
+              </button>
             ))}
           </div>
-        </aside>
+        </div>
+      </header>
 
-        <section className={`${openItem ? 'flex' : 'hidden'} min-h-0 flex-col bg-white dark:bg-[#0f141c] lg:flex`}>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className={`${openItem ? 'max-h-52 shrink-0' : 'min-h-0 flex-1'} overflow-auto border-b border-[#e6e7df] dark:border-[#1b2430]`}>
+          {yearGroups.length === 0 ? (
+            <p className="px-4 py-6 text-[13px] text-[#6a6c63]">没有匹配的材料</p>
+          ) : yearGroups.map((group) => (
+            <section key={group.label}>
+              <h2 className="sticky top-0 bg-[#f6f6f1] px-4 py-1.5 font-mono text-[11px] tracking-wide text-[#8b8d82] dark:bg-[#151c26]">{group.label}</h2>
+              <ul className="grid gap-px sm:grid-cols-2 xl:grid-cols-3">
+                {group.items.map((item) => {
+                  const active = item.id === openId
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => setOpenId(item.id)}
+                        className={`block h-full w-full px-4 py-3 text-left ${active ? 'bg-[#15140f] text-white dark:bg-gray-100 dark:text-[#111827]' : 'hover:bg-[#f3f4ee] dark:hover:bg-[#151c26]'}`}
+                      >
+                        <span className="block text-[14px] font-medium">{item.title}</span>
+                        <span className={`mt-1 block text-[12px] ${active ? 'text-white/70 dark:text-[#111827]/70' : 'text-[#6a6c63] dark:text-gray-400'}`}>
+                          {[item.period, item.format, placeText(item)].filter(Boolean).join(' · ')}
+                        </span>
+                        {item.excerpt ? (
+                          <span className={`mt-1 line-clamp-2 block text-[12px] leading-5 ${active ? 'text-white/80 dark:text-[#111827]/80' : 'text-[#8b8d82]'}`}>
+                            {item.excerpt}
+                          </span>
+                        ) : null}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+
+        <section className={`${openItem ? 'min-h-0 flex-1' : 'shrink-0'} flex flex-col bg-white dark:bg-[#0f141c]`}>
           {openItem ? (
             <Reader
               key={openItem.id}
@@ -440,7 +501,7 @@ export default function WorkBriefingHub() {
               onRehearse={() => setSection('rehearsal')}
             />
           ) : (
-            <div className="flex flex-1 items-center justify-center px-6 text-[14px] text-[#6a6c63]">从左侧选择一份材料</div>
+            <div className="flex flex-1 items-center justify-center px-6 text-[14px] text-[#6a6c63]">从上面选择一份材料</div>
           )}
         </section>
       </div>

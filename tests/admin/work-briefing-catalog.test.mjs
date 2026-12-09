@@ -3,12 +3,13 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
 import { WORK_BRIEFING_A_LIST } from '../../app/(admin)/admin/work-briefing/aList.js'
-import { LOCAL_BRIEFING_RECORDS } from '../../lib/admin/workBriefingLocalArchive.js'
+import { WORK_BRIEFING_DOCUMENTS } from '../../app/(admin)/admin/work-briefing/documents.js'
 import {
   NAS_BRIEFING_ROOT,
   WORK_BRIEFING_CATEGORIES,
   WORK_BRIEFING_RECORDS,
   WORK_BRIEFING_TITLE,
+  workBriefingReadableRecords,
   workBriefingTimeline,
 } from '../../lib/admin/workBriefingCatalog.js'
 import { WORK_BRIEFING_REPORT_HTML } from '../../app/(admin)/admin/work-briefing/reportHtml.js'
@@ -46,37 +47,40 @@ test('工作述职按续签、季度年度、周报分类，考核材料不入�
   assert.ok(WORK_BRIEFING_RECORDS.some((item) => item.kind === 'rehearsal'))
 })
 
-test('工作述职把本机个人述职和进度备忘按时间线排在一起', async () => {
-  const timeline = workBriefingTimeline()
-  const sortKeys = timeline.map((item) => item.sortKey)
-  assert.deepEqual(sortKeys, [...sortKeys].sort())
-  assert.equal(timeline.length, WORK_BRIEFING_RECORDS.length + LOCAL_BRIEFING_RECORDS.length)
-  assert.ok(timeline.every((item) => /^\d{4}-\d{2}-\d{2}$/.test(item.sortKey)))
-
-  const salary2021 = timeline.findIndex((item) => item.title === '2021-调薪' && item.source === '个人述职')
-  const weekly = timeline.findIndex((item) => item.id === 'weekly-2026-12-03')
-  const memo = timeline.find((item) => item.title === '24Q1-A' && item.source === '进度备忘')
-  assert.ok(salary2021 >= 0 && weekly > salary2021)
+test('工作述职材料可以按正文检索并在页内阅读', async () => {
+  const salary = WORK_BRIEFING_DOCUMENTS.find((item) => item.title === '2024-调薪')
+  const memo = WORK_BRIEFING_DOCUMENTS.find((item) => item.title === '24Q1-A')
+  const midYear = WORK_BRIEFING_DOCUMENTS.find((item) => item.title === '2024 年年中总结')
+  assert.equal(salary.body.type, 'images')
+  assert.ok(salary.body.pages[0].startsWith('data:image/'))
   assert.equal(memo.sortKey, '2024-03-31')
-  assert.equal(LOCAL_BRIEFING_RECORDS.filter((item) => item.source === '个人述职').length, 10)
-  assert.equal(LOCAL_BRIEFING_RECORDS.filter((item) => item.source === '进度备忘').length, 72)
+  assert.equal(memo.body.type, 'sheets')
+  assert.ok(memo.body.sheets[0].headers.includes('姓名'))
+  assert.equal(midYear.body.type, 'slides')
+  assert.match(midYear.body.slides.flat().join('\n'), /年中工作总结/)
+  assert.ok(WORK_BRIEFING_DOCUMENTS.length >= 80)
+  assert.equal(WORK_BRIEFING_DOCUMENTS.some((item) => item.title === '更早备忘'), false)
 
-  const withheld = timeline.find((item) => item.id === 'local-withheld')
-  assert.equal(withheld.period, '未写入仓库')
-  assert.match(withheld.note, /9 份/)
-  for (const item of LOCAL_BRIEFING_RECORDS) {
-    if (item.id === 'local-withheld') continue
-    assert.ok(item.location.startsWith('/Users/tuaran/Downloads/'))
-    assert.equal(item.note.includes('不进仓库'), true)
-  }
+  const readable = workBriefingReadableRecords()
+  assert.ok(readable.every((item) => item.kind === 'html' || item.kind === 'table' || item.kind === 'rehearsal'))
+  assert.equal(readable.some((item) => Object.hasOwn(item, 'location')), false)
+  assert.equal(readable.some((item) => item.id === 'quarter-2026-q4-text'), true)
 
-  const localSource = await readFile(new URL('../../lib/admin/workBriefingLocalArchive.js', import.meta.url), 'utf8')
-  assert.doesNotMatch(localSource, /防疫住址|花名册|佳佳发气|健康保险|入职员工名单|特别调薪员工名单/)
+  const bannedTitle = /防疫住址|佳佳发气实录|健康保险|融合花名册|入职员工名单|特别调薪员工名单/
+  assert.equal(WORK_BRIEFING_DOCUMENTS.some((item) => bannedTitle.test(item.title)), false)
+  const pathHit = WORK_BRIEFING_DOCUMENTS.find((item) => {
+    const raw = JSON.stringify(item.body)
+    return raw.includes('/Users/') || raw.includes('/home/Tar')
+  })
+  assert.equal(pathHit, undefined)
 
   const hub = await readFile(new URL('../../app/(admin)/admin/contract-renewal/WorkBriefingHub.jsx', import.meta.url), 'utf8')
-  assert.match(hub, /时间线/)
-  assert.match(hub, /workBriefingTimeline/)
-  assert.match(hub, /原件在本机/)
+  const page = await readFile(new URL('../../app/(admin)/admin/contract-renewal/page.jsx', import.meta.url), 'utf8')
+  assert.match(hub, /搜索标题或正文/)
+  assert.match(hub, /WORK_BRIEFING_DOCUMENTS/)
+  assert.match(hub, /从左侧选择一份材料/)
+  assert.doesNotMatch(hub, /原件在本机|原件在 NAS|\/Users\/|\/home\/Tar|workBriefingLocalArchive/)
+  assert.doesNotMatch(page, /本机|NAS/)
 })
 
 test('2026 年四季度总结按本人成稿收录', () => {

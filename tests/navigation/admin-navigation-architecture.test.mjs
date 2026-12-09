@@ -59,7 +59,7 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/wallpapers').map((item) => item.label), ['站点维护', '壁纸资源'])
   assert.deepEqual(resolveAdminTrail('/admin/archives').map((item) => item.label), ['内容运营', '存档管理'])
   assert.deepEqual(resolveAdminTrail('/admin/personal-profile').map((item) => item.label), ['站点维护', '个人画像'])
-  assert.deepEqual(resolveAdminTrail('/admin/contract-renewal').map((item) => item.label), ['站点维护', '续签述职'])
+  assert.deepEqual(resolveAdminTrail('/admin/contract-renewal').map((item) => item.label), ['站点维护', '工作述职'])
   assert.deepEqual(resolveAdminTrail('/admin/private-data/documents').map((item) => item.label), ['站点维护', '文档分享'])
   assert.deepEqual(resolveAdminTrail('/admin/self-regulation').map((item) => item.label), ['站点维护'])
   assert.deepEqual(resolveAdminTrail('/admin/person-strawberry').map((item) => item.label), ['站点维护'])
@@ -72,7 +72,7 @@ test('private data navigation titles use four Chinese characters', () => {
   const privateSections = maintenance.sections.filter((section) => ['vaults', 'analysis', 'private-assets'].includes(section.id))
   const titles = privateSections.flatMap((section) => section.items.map((item) => item.label))
 
-  assert.deepEqual(titles, ['个人画像', '续签述职', '信息金库', '软贴空间', '交易分析', '私密媒体', '文档分享', '书签导航', '壁纸资源'])
+  assert.deepEqual(titles, ['个人画像', '工作述职', '信息金库', '软贴空间', '交易分析', '私密媒体', '文档分享', '书签导航', '壁纸资源'])
   assert.ok(titles.every((title) => Array.from(title).length === 4))
   assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/life'], '/admin/projects')
   assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/private-data'], '/admin/projects')
@@ -82,7 +82,7 @@ test('engineering workspace groups each tool by responsibility without repeated 
   const projects = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/projects')
   const titles = projects.sections.flatMap((section) => section.items.map((item) => item.label))
 
-  assert.deepEqual(titles, ['项目管理', '开发发布', '二级站点', '配置中心', '异常监控', '可用性探测', '故障公告', '用量监控', '站点体检', '巡检看板', '安全自查', '逆向测试', '任务中心', '个人画像', '续签述职', '信息金库', '软贴空间', '交易分析', '私密媒体', '文档分享', '书签导航', '壁纸资源'])
+  assert.deepEqual(titles, ['项目管理', '开发发布', '二级站点', '配置中心', '异常监控', '可用性探测', '故障公告', '用量监控', '站点体检', '巡检看板', '安全自查', '逆向测试', '任务中心', '个人画像', '工作述职', '信息金库', '软贴空间', '交易分析', '私密媒体', '文档分享', '书签导航', '壁纸资源'])
   assert.deepEqual(projects.sections.map((section) => section.label), ['规划与交付', '站点与配置', '现场运行', '检查与验证', '调度与观测', '个人密文', '私密分析', '私有资产'])
   assert.deepEqual(
     projects.sections.filter((section) => section.items.length < 2).map((section) => section.label),

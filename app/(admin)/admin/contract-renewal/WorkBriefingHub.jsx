@@ -9,6 +9,7 @@ import { WORK_BRIEFING_A_LIST } from '../work-briefing/aList'
 import { WORK_BRIEFING_DOCUMENTS } from '../work-briefing/documents'
 import { WORK_BRIEFING_REPORT_HTML } from '../work-briefing/reportHtml'
 import { StatusPill } from '../../components/ui'
+import PrivateDocumentsConsole from '../private-data/documents/PrivateDocumentsConsole'
 import ContractRenewalClient from './ContractRenewalClient'
 
 function chipClass(active) {
@@ -301,11 +302,18 @@ export default function WorkBriefingHub() {
   const library = useMemo(() => buildLibrary(memos), [memos])
   const searchIndex = useMemo(() => new Map(library.map((item) => [item.id, bodyText(item).toLowerCase()])), [library])
   const [section, setSection] = useState('library')
+  const [panel, setPanel] = useState('materials')
   const [openId, setOpenId] = useState('')
   const [query, setQuery] = useState('')
   const [year, setYear] = useState('all')
   const [groupId, setGroupId] = useState('all')
   const [sectionId, setSectionId] = useState('all')
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('panel') === 'shares' || params.get('view') === 'shares') setPanel('shares')
+    else if (params.get('panel') === 'documents') setPanel('documents')
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -404,14 +412,22 @@ export default function WorkBriefingHub() {
     <div className="flex h-[calc(100dvh-4.5rem)] min-h-[32rem] flex-col">
       <header className="shrink-0 border-b border-[var(--admin-line-soft)] px-4 py-4 sm:px-5 md:px-6">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="mb-0 font-mono text-[11px] tracking-wide text-[#8b8d82]">述职材料库</p>
+          <p className="mb-0 font-mono text-[11px] tracking-wide text-[#8b8d82]">工作材料</p>
           <StatusPill tone="neutral"><IconLock size={13} />仅站长可见</StatusPill>
         </div>
         <h1 className="mt-1 font-serif text-[1.7rem] font-semibold tracking-[-0.02em] text-[#15140f] dark:text-gray-100">{WORK_BRIEFING_TITLE}</h1>
         <p className="mb-0 mt-1 max-w-3xl text-[13px] leading-6 text-[#5f6158] dark:text-gray-400">
-          先按科创、流程、党团、人力、总结及其他选一类，再按小节和年份缩小。点开后在弹窗里阅读。进度备忘的原件只在站长登录后从私有存储读取。
+          汇报材料、进度备忘和私密 PDF、密码分享放在一起。材料点开后在弹窗里阅读。进度备忘的原件只在站长登录后从私有存储读取。
         </p>
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 flex flex-wrap gap-x-1 border-b border-[#e6e7df] dark:border-[#1b2430]" role="tablist" aria-label="工作汇报">
+          <button type="button" onClick={() => setPanel('materials')} className={`border-b-2 px-3 py-2 text-[14px] font-medium ${groupTabClass(panel === 'materials')}`}>
+            汇报材料
+          </button>
+          <button type="button" onClick={() => setPanel(panel === 'shares' ? 'shares' : 'documents')} className={`border-b-2 px-3 py-2 text-[14px] font-medium ${groupTabClass(panel !== 'materials')}`}>
+            文档分享
+          </button>
+        </div>
+        {panel === 'materials' ? <div className="mt-4 space-y-3">
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -462,10 +478,10 @@ export default function WorkBriefingHub() {
               </button>
             ))}
           </div>
-        </div>
+        </div> : null}
       </header>
 
-      <div className="min-h-0 flex-1 overflow-auto">
+      {panel === 'materials' ? <div className="min-h-0 flex-1 overflow-auto">
           {yearGroups.length === 0 ? (
             <p className="px-4 py-6 text-[13px] text-[#6a6c63]">没有匹配的材料</p>
           ) : yearGroups.map((group) => (
@@ -497,8 +513,12 @@ export default function WorkBriefingHub() {
               </ul>
             </section>
           ))}
-      </div>
-      {openItem ? (
+      </div> : (
+        <div className="min-h-0 flex-1 overflow-auto px-4 py-5 sm:px-6">
+          <PrivateDocumentsConsole embedded initialView={panel === 'shares' ? 'shares' : 'files'} />
+        </div>
+      )}
+      {panel === 'materials' && openItem ? (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center sm:p-6"
           role="presentation"

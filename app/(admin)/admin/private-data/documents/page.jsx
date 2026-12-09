@@ -1,16 +1,12 @@
-import AdminPageGate from '../../../components/AdminPageGate'
-import PrivateDocumentsConsole from './PrivateDocumentsConsole'
+import { redirect } from 'next/navigation'
 
 export const metadata = {
-  title: '私密文档与分享',
-  description: '统一管理私密 PDF、文字记录与密码分享。',
+  title: '工作汇报',
   robots: { index: false, follow: false },
 }
 
-export default function PrivateDocumentsPage() {
-  return (
-    <AdminPageGate label="私密文档与分享" returnTo="/admin/private-data/documents">
-      <PrivateDocumentsConsole />
-    </AdminPageGate>
-  )
+export default async function PrivateDocumentsPage({ searchParams }) {
+  const params = await searchParams
+  const panel = params?.view === 'shares' ? 'shares' : 'documents'
+  redirect(`/admin/contract-renewal?panel=${panel}`)
 }

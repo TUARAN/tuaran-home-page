@@ -8,8 +8,8 @@ function formatSize(bytes) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`
 }
 
-export default function PrivateDocumentsConsole() {
-  const [view, setView] = useState('files')
+export default function PrivateDocumentsConsole({ embedded = false, initialView = '' }) {
+  const [view, setView] = useState(initialView === 'shares' ? 'shares' : 'files')
   const [items, setItems] = useState([])
   const [selectedId, setSelectedId] = useState('')
   const [status, setStatus] = useState('loading')
@@ -20,7 +20,7 @@ export default function PrivateDocumentsConsole() {
   const fileRef = useRef(null)
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('view') === 'shares') setView('shares')
+    if (!initialView && new URLSearchParams(window.location.search).get('view') === 'shares') setView('shares')
     const initialRecordId = new URLSearchParams(window.location.search).get('recordId') || ''
     setRecordId(initialRecordId)
     const url = initialRecordId ? `/api/admin/private-documents?recordId=${encodeURIComponent(initialRecordId)}` : '/api/admin/private-documents'
@@ -32,7 +32,7 @@ export default function PrivateDocumentsConsole() {
       })
       .then((loaded) => { setItems(loaded); setSelectedId(loaded[0]?.id || ''); setStatus('ok') })
       .catch((error) => { setMessage(error.message); setStatus('error') })
-  }, [])
+  }, [initialView])
 
   async function upload(event) {
     event.preventDefault()
@@ -61,8 +61,8 @@ export default function PrivateDocumentsConsole() {
   }
 
   const selected = items.find((item) => item.id === selectedId)
-  return (
-    <AdminPage title="私密文档与分享" description="保存和预览 PDF，并管理密码保护的分享链接。PDF 默认仅站长可见，分享需单独创建。">
+  const body = (
+    <>
       <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="私密文档类型">
         {[
           { id: 'files', label: 'PDF 文件' },
@@ -96,6 +96,12 @@ export default function PrivateDocumentsConsole() {
         </div>
       )}
       </>}
+    </>
+  )
+  if (embedded) return body
+  return (
+    <AdminPage title="文档与分享" description="保存和预览 PDF，并管理密码保护的分享链接。PDF 默认仅站长可见，分享需单独创建。">
+      {body}
     </AdminPage>
   )
 }

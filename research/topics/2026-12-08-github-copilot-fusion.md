@@ -35,6 +35,8 @@ Copilot Fusion 源自研究预览 Project HydraFusion，现已向全部 Copilot 
 
 按角色计模型与推理力度，可能的方案数以万计。力度档位让这个空间可控。每一档是一套成本权重加一组允许的方案：Fusion Standard 只允许少数高效方案，Fusion High 取中间，Fusion Max 开放 150 套以上，包括最强模型在最高推理力度下的组合。在同一档内，Copilot Fusion 根据本轮需求打分，再按有序决策表选出方案。
 
+![图 1. Copilot Fusion 的工作方式：路由为本轮需求打分，力度档位的决策表选定工作流、模型与各角色推理力度。](https://blog.github.com/media/blog/copilot-fusion-1-among-coding-agents-at-one-third-the-cost/diagram.png)
+
 图 1. Copilot Fusion 的工作方式：路由为本轮需求打分，力度档位的决策表选定工作流、模型与各角色推理力度。
 
 ## 换模型有代价
@@ -83,6 +85,8 @@ Copilot Fusion Max 在 17 个智能体中排名第一，指数 60，单任务成
 | Claude Code, Claude Opus 5.5 (max) | 58 | $12.61 | 15.9M | 66 min |
 
 表 1. Artificial Analysis Coding Agent Index v2.1 前五名。来源：Artificial Analysis，2026-12-04。
+
+![图 2. Coding Agent Index 对单任务成本。Copilot Fusion Max 得分最高且位于帕累托前沿。来源：Artificial Analysis，2026-12-04。](https://blog.github.com/media/blog/copilot-fusion-1-among-coding-agents-at-one-third-the-cost/AA.png)
 
 图 2. Coding Agent Index 对单任务成本。Copilot Fusion Max 得分最高且位于帕累托前沿。来源：Artificial Analysis，2026-12-04。
 

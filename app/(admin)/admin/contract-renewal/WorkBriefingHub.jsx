@@ -103,12 +103,12 @@ function Reader({ item, body, onBack, onRehearse }) {
       <header className="flex items-start justify-between gap-3 border-b border-[#e6e7df] px-4 py-3 dark:border-[#1b2430] sm:px-6">
         <div className="min-w-0">
           <button type="button" onClick={onBack} className="mb-2 rounded-full border px-3 py-1 text-[12px]">
-            返回列表
+            关闭
           </button>
           <p className="mb-1 font-mono text-[11px] tracking-wide text-[#8b8d82]">
             {[item.period, item.format, placeText(item)].filter(Boolean).join(' · ')}
           </p>
-          <h2 className="mb-0 font-serif text-[1.45rem] font-semibold tracking-[-0.02em] text-[#15140f] dark:text-gray-100">{item.title}</h2>
+          <h2 id="briefing-reader-title" className="mb-0 font-serif text-[1.45rem] font-semibold tracking-[-0.02em] text-[#15140f] dark:text-gray-100">{item.title}</h2>
         </div>
         {item.kind === 'memo' ? (
           <a href={`/api/admin/work-briefing/memos/${item.id}/file`} className={`shrink-0 rounded-full border px-3 py-1.5 text-[12px] ${chipClass(false)}`}>
@@ -126,7 +126,7 @@ function Reader({ item, body, onBack, onRehearse }) {
           </div>
         ) : null}
         {openHtml ? (
-          <iframe title={item.title} sandbox="" srcDoc={openHtml} className="h-[72vh] w-full rounded-lg bg-white" />
+          <iframe title={item.title} sandbox="" srcDoc={openHtml} className="h-[min(72vh,100%)] min-h-[24rem] w-full rounded-lg bg-white" />
         ) : null}
         {item.kind === 'table' ? (
           <div>
@@ -335,6 +335,15 @@ export default function WorkBriefingHub() {
     return () => controller.abort()
   }, [library, openId])
 
+  useEffect(() => {
+    if (!openId) return undefined
+    function onKey(event) {
+      if (event.key === 'Escape') setOpenId('')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [openId])
+
   const activeGroup = BRIEFING_NAV.find((group) => group.id === groupId) || null
 
   const years = useMemo(() => {
@@ -400,7 +409,7 @@ export default function WorkBriefingHub() {
         </div>
         <h1 className="mt-1 font-serif text-[1.7rem] font-semibold tracking-[-0.02em] text-[#15140f] dark:text-gray-100">{WORK_BRIEFING_TITLE}</h1>
         <p className="mb-0 mt-1 max-w-3xl text-[13px] leading-6 text-[#5f6158] dark:text-gray-400">
-          先按科创、流程、党团、人力、总结及其他选一类，再按小节和年份缩小。点开后在下面阅读。进度备忘的原件只在站长登录后从私有存储读取。
+          先按科创、流程、党团、人力、总结及其他选一类，再按小节和年份缩小。点开后在弹窗里阅读。进度备忘的原件只在站长登录后从私有存储读取。
         </p>
         <div className="mt-4 space-y-3">
           <input
@@ -456,8 +465,7 @@ export default function WorkBriefingHub() {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className={`${openItem ? 'max-h-52 shrink-0' : 'min-h-0 flex-1'} overflow-auto border-b border-[#e6e7df] dark:border-[#1b2430]`}>
+      <div className="min-h-0 flex-1 overflow-auto">
           {yearGroups.length === 0 ? (
             <p className="px-4 py-6 text-[13px] text-[#6a6c63]">没有匹配的材料</p>
           ) : yearGroups.map((group) => (
@@ -489,10 +497,20 @@ export default function WorkBriefingHub() {
               </ul>
             </section>
           ))}
-        </div>
-
-        <section className={`${openItem ? 'min-h-0 flex-1' : 'shrink-0'} flex flex-col bg-white dark:bg-[#0f141c]`}>
-          {openItem ? (
+      </div>
+      {openItem ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center sm:p-6"
+          role="presentation"
+          onClick={() => setOpenId('')}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="briefing-reader-title"
+            className="flex h-[min(92dvh,960px)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-[#0f141c]"
+            onClick={(event) => event.stopPropagation()}
+          >
             <Reader
               key={openItem.id}
               item={openItem}
@@ -500,11 +518,9 @@ export default function WorkBriefingHub() {
               onBack={() => setOpenId('')}
               onRehearse={() => setSection('rehearsal')}
             />
-          ) : (
-            <div className="flex flex-1 items-center justify-center px-6 text-[14px] text-[#6a6c63]">从上面选择一份材料</div>
-          )}
-        </section>
-      </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

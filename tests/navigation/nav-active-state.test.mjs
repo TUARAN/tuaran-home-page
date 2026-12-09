@@ -76,6 +76,12 @@ test('Web3 is a secondary entry owned by the content channel', () => {
   assert.equal(getActiveNavHref(sections, '/web3', new URLSearchParams()), '/web3')
 })
 
+test('Ranbi nav shows a check-in mark on the trigger', async () => {
+  const header = await readFile(new URL('../../app/(site)/components/SiteHeader.jsx', import.meta.url), 'utf8')
+  assert.match(header, /channel\.key === 'ranbi'[\s\S]*site-nav-checkin-badge/)
+  assert.match(header, /IconCalendarCheck/)
+})
+
 test('Ranbi replaces the archived check-in channel after Circle', () => {
   const keys = Array.from(SITE_CHANNELS, (channel) => channel.key)
   const ranbi = SITE_CHANNELS[keys.indexOf('community') + 1]

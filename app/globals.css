@@ -6425,6 +6425,22 @@
     pointer-events: none;
   }
 
+  .site-nav-checkin-badge {
+    position: absolute;
+    right: -0.62rem;
+    top: -0.58rem;
+    display: inline-flex;
+    width: 0.95rem;
+    height: 0.95rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: color-mix(in srgb, #e7a23b 86%, white);
+    color: #3f2a08;
+    pointer-events: none;
+    box-shadow: 0 1px 4px rgba(92, 52, 0, 0.16);
+  }
+
   .site-nav-trigger:visited {
     color: var(--site-muted);
   }

@@ -15,8 +15,8 @@ test('site slogan sits under the footer topic line and stays out of the name loc
   ])
 
   const topicAt = footer.indexOf(TOPIC)
-  const leadAt = footer.indexOf('和 AI 一起重新定义')
-  const lineAt = footer.indexOf('内容的生产、分发、运营和消费。')
+  const leadAt = footer.indexOf('和 AI 一起，重新定义：')
+  const lineAt = footer.indexOf('内容的生产、分发、运营和消费！')
   assert.ok(topicAt >= 0, 'footer keeps the topic line')
   assert.ok(leadAt > topicAt, 'slogan follows the topic line')
   assert.ok(lineAt > leadAt, 'slogan keeps the four actions in the same sentence')

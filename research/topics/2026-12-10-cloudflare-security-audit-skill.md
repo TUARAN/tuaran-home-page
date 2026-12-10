@@ -7,7 +7,7 @@ topic_type: tech
 subjects: [ai_dev]
 content_type: archive
 tags: [Cloudflare, security-audit-skill, 代码安全, 漏洞挖掘, 智能体, 红队, 开源]
-summary: Cloudflare 发布新版开源 security-audit 技能：用脚本搭.harness、按代码单元分派只读审查，在真实历史漏洞上盲测找回多数已知问题，单次全量审计典型服务约 15–100 美元模型费用。
+summary: Cloudflare 发布新版开源 security-audit 技能：用脚本搭建 harness、按代码单元分派只读审查，在真实历史漏洞上盲测找回多数已知问题，单次全量审计典型服务约 15–100 美元模型费用。
 tldr: 新版技能把编排写进仓库脚本，模型只负责审查与核验；按攻击面拆分单元、跨单元串联，并对每条发现回源校验。在 10 个已修复真实漏洞的盲测中找回 7 个完整问题与 1 个的关键部分，遗漏均在未读的第三方库；两次同码运行对已知漏洞的一致率约 90%。
 assistance: 译文和分发助手
 show_assistance: false
@@ -109,7 +109,7 @@ skill 对「bug 长什么样」的感知来自三处。
 
 ## 来源
 
-- 来源：转译自 Cloudflare 的 [Open-sourcing the new security-audit skill: Built from the bugs we found and the ones we missed](https://blog.cloudflare.com/new-security-audit-skill/)，2026-12-09。非站内原创。
+- 来源：转译自 Cloudflare 的 Dan Jones 所著 [Open-sourcing the new security-audit skill: Built from the bugs we found and the ones we missed](https://blog.cloudflare.com/new-security-audit-skill/)，2026-12-09。非站内原创。
 - 文首配图已存于本站 `/research-media/2026-12-10-cloudflare-security-audit-skill/header.png`，源自 Cloudflare 博客头图。
 - 资料截至 2026-12-10。定价、benchmark 数字与仓库结构以原文及 GitHub 仓库为准。
 - 版权归 Cloudflare 所有。中文稿供阅读与讨论，不替代原文授权。

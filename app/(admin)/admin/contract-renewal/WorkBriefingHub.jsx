@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 import { IconLock } from '@tabler/icons-react'
 
 import { WORK_BRIEFING_TITLE, workBriefingReadableRecords } from '../../../../lib/admin/workBriefingCatalog'
@@ -676,6 +677,9 @@ export default function WorkBriefingHub() {
         <p className="mb-0 mt-1 max-w-3xl text-[13px] leading-6 text-[#5f6158] dark:text-gray-400">
           材料点开后在弹窗里阅读。每份材料都可以分享，分享时可以留密码，也可以不设。进度备忘的原件只在站长登录后从私有存储读取。
         </p>
+        <Link href="/admin/contract-renewal/payroll" className="mt-3 inline-flex text-[13px] text-[#376552] underline-offset-4 hover:underline dark:text-[#9dceb8]">
+          薪资走势
+        </Link>
         <div className="mt-4 space-y-3">
           <input
             value={query}

@@ -79,6 +79,8 @@ import {
   IconFileOff,
   IconSend,
   IconNews,
+  IconScan,
+  IconChartArea,
   IconBucket,
   IconBrandSupabase,
 } from '@tabler/icons-react'
@@ -155,6 +157,8 @@ const ICONS = {
   documents: IconFileDescription,
   securityCheck: IconShieldCheck,
   branch: IconGitBranch,
+  tonyScrape: IconScan,
+  payrollTrend: IconChartArea,
   objectStorage: IconBucket,
   supabaseAdmin: IconBrandSupabase,
 }

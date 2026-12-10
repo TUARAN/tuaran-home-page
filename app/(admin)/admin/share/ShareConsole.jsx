@@ -135,12 +135,12 @@ export default function ShareAdminClient({ embedded = false }) {
 
   async function handleCreate(e) {
     e.preventDefault()
-    if (!content.trim() || !password) {
-      setCreateError('内容和密码都不能为空')
+    if (!content.trim()) {
+      setCreateError('内容不能为空')
       return
     }
-    if (password.length < 6) {
-      setCreateError('密码至少 6 位')
+    if (password && password.length < 6) {
+      setCreateError('密码至少 6 位，留空则不设密码')
       return
     }
     if (content.length > SHARED_NOTE_MAX_CONTENT_LENGTH) {
@@ -152,7 +152,7 @@ export default function ShareAdminClient({ embedded = false }) {
     setCreatedSlug('')
     try {
       // 生成公开分享用密文信封；后台同时保存明文，便于 owner 直接查看。
-      const envelope = await encryptPayload({ content }, password)
+      const envelope = password ? await encryptPayload({ content }, password) : ''
       const days = expiresInDays === '' ? null : Math.max(1, Math.min(3650, parseInt(expiresInDays, 10) || 0))
       const res = await fetch('/api/admin/share', {
         method: 'POST',
@@ -251,11 +251,11 @@ export default function ShareAdminClient({ embedded = false }) {
 
   return (
     <AdminPage
-      title="加密分享"
+      title="分享"
       embedded={embedded}
-      description="后台保存正文，读者使用密码打开分享链接。可设置有效期或撤销分享；私密 PDF 不会自动生成分享链接。"
+      description="后台保存正文。分享时可以留密码，也可以不设。可设置有效期或撤销分享。"
     >
-      <p className="mb-5 rounded-xl border border-[#d5d7cd] bg-white p-4 text-sm leading-6 dark:border-[#252e39] dark:bg-[#10161f]">分享链接需使用密码解锁，可设置有效期或随时撤销。创建分享前请确认正文内容；私密 PDF 仍仅站长可见。</p>
+      <p className="mb-5 rounded-xl border border-[#d5d7cd] bg-white p-4 text-sm leading-6 dark:border-[#252e39] dark:bg-[#10161f]">分享时可以留密码，也可以不设。留空时打开链接就能阅读。可设置有效期或随时撤销。</p>
       {/* 列表 */}
       <section className="mb-8">
         <div className="mb-3 flex items-baseline justify-between">
@@ -391,12 +391,12 @@ export default function ShareAdminClient({ embedded = false }) {
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-[#35362f] dark:text-gray-200">密码（≥6 位）</span>
+              <span className="mb-1 block text-xs font-medium text-[#35362f] dark:text-gray-200">密码（留空则不设，填写则至少 6 位）</span>
               <input
                 type="text"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="自定义一个口令，分享给读者"
+                placeholder="留空则打开链接就能阅读"
                 className="w-full rounded-lg border border-[#caccc0] bg-white px-3 py-2 text-sm outline-none focus:border-[#a37b3c] dark:border-[#344052] dark:bg-[#0d131b] dark:text-gray-100"
               />
             </label>
@@ -421,27 +421,29 @@ export default function ShareAdminClient({ embedded = false }) {
             disabled={submitting}
             className="rounded-lg bg-[#8b5a1f] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#734817] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#d7a85c] dark:text-[#1d160d] dark:hover:bg-[#9aa170]"
           >
-            {submitting ? '加密上传中…' : '生成加密链接'}
+            {submitting ? '保存中…' : '生成分享链接'}
           </button>
         </form>
 
         {createdSlug ? (
           <div className="mt-4 rounded-lg border border-[#c7e0d2] bg-[#f1fbf4] p-4 text-sm dark:border-[#1f4533] dark:bg-[#10261c]">
             <p className="mb-2 font-medium text-[#2c5e3f] dark:text-[#9bd4a8]">
-              已创建。下面两种链接二选一发给读者：
+              {createdPassword ? '已创建。链接和密码可以分开发，也可以发带密码的链接。' : '已创建。打开链接就能阅读。'}
             </p>
             <div className="space-y-2">
               <Field
-                label="基础链接（密码单独发）"
+                label={createdPassword ? '基础链接（密码单独发）' : '链接'}
                 value={buildShareUrl(createdSlug, '')}
                 onCopy={copyText}
               />
-              <Field
-                label="带密码链接（一键打开）"
-                value={buildShareUrl(createdSlug, createdPassword)}
-                onCopy={copyText}
-              />
-              <Field label="密码" value={createdPassword} onCopy={copyText} mono />
+              {createdPassword ? (
+                <Field
+                  label="带密码链接（一键打开）"
+                  value={buildShareUrl(createdSlug, createdPassword)}
+                  onCopy={copyText}
+                />
+              ) : null}
+              {createdPassword ? <Field label="密码" value={createdPassword} onCopy={copyText} mono /> : null}
             </div>
           </div>
         ) : null}

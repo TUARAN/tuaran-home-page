@@ -148,8 +148,8 @@ test('merged admin tools redirect in middleware without dedicated edge pages', a
       '/admin/design': '/admin/books/design',
       '/admin/cloudflare-personal-site-map': '/admin/books/architecture',
       '/admin/context-memory': '/admin/books/memory',
-      '/admin/private-data/documents': '/admin/contract-renewal?panel=documents',
-      '/admin/share': '/admin/contract-renewal?panel=shares',
+      '/admin/private-data/documents': '/admin/contract-renewal',
+      '/admin/share': '/admin/contract-renewal',
     }
   )
   const middlewareSource = await readFile(new URL('../../middleware.js', import.meta.url), 'utf8')

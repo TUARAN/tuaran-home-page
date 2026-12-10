@@ -35,6 +35,8 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/content-taxonomy').map((item) => item.label), ['内容运营', '分类管理'])
   assert.deepEqual(resolveAdminTrail('/admin/content-weekly').map((item) => item.label), ['内容运营', '数据统计'])
   assert.deepEqual(resolveAdminTrail('/admin/db').map((item) => item.label), ['内容运营', '数据库管理'])
+  assert.deepEqual(resolveAdminTrail('/admin/r2').map((item) => item.label), ['内容运营', '对象存储'])
+  assert.deepEqual(resolveAdminTrail('/admin/supabase').map((item) => item.label), ['内容运营', 'Supabase'])
   assert.deepEqual(resolveAdminTrail('/admin/ops').map((item) => item.label), ['站点维护', '任务中心'])
   assert.deepEqual(resolveAdminTrail('/admin/article-distribution').map((item) => item.label), ['内容分发', '分发任务台'])
   assert.deepEqual(resolveAdminTrail('/admin/engagement-bots').map((item) => item.label), ['内容运营', '站内互动'])
@@ -264,7 +266,7 @@ test('operations workspace groups users, data, governance and on-site interactio
   assert.match(source, /getWorkspaceHubProps\('\/admin\/operations'\)/)
   assert.deepEqual(
     listWorkspaceChildren(operations).map((item) => item.label),
-    ['账号与身份', '授权管理', '燃币与权益', '签到礼物', '支付订单', '菜单可见性', '数据统计', '数据库管理', '分类管理', '推荐管理', '节日横幅', '存档管理', '内容下架', '站内互动']
+    ['账号与身份', '授权管理', '燃币与权益', '签到礼物', '支付订单', '菜单可见性', '数据统计', '数据库管理', '对象存储', 'Supabase', '分类管理', '推荐管理', '节日横幅', '存档管理', '内容下架', '站内互动']
   )
   assert.deepEqual(
     hub.sections.map((section) => [section.title, section.items.map((item) => item.title)]),

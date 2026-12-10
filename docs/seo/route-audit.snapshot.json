@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 260,
+    "routes": 262,
     "redirects": 26,
-    "private": 61,
+    "private": 63,
     "registeredStatic": 126,
     "indexable": 146,
     "canonical": 170,
     "openGraph": 101,
-    "jsonLd": 75,
+    "jsonLd": 70,
     "errors": 9,
-    "warnings": 135
+    "warnings": 140
   },
   "routes": [
     {
@@ -891,6 +891,22 @@
       }
     },
     {
+      "path": "/admin/r2",
+      "file": "app/(admin)/admin/r2/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
       "path": "/admin/recommendations",
       "file": "app/(admin)/admin/recommendations/page.jsx",
       "kind": "private",
@@ -1006,7 +1022,7 @@
       "path": "/admin/share",
       "file": "app/(admin)/admin/share/page.jsx",
       "kind": "redirect",
-      "redirect": "/admin/contract-renewal?panel=shares",
+      "redirect": "/admin/contract-renewal",
       "registered": false,
       "indexable": false,
       "sitemap": false,
@@ -1135,6 +1151,22 @@
     {
       "path": "/admin/subsites",
       "file": "app/(admin)/admin/subsites/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/supabase",
+      "file": "app/(admin)/admin/supabase/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,
@@ -4080,7 +4112,7 @@
         ],
         "noindex": "index",
         "openGraph": true,
-        "jsonLd": true,
+        "jsonLd": false,
         "ogUrls": [
           "/topics/ai-agents"
         ]
@@ -4100,7 +4132,7 @@
         ],
         "noindex": "index",
         "openGraph": true,
-        "jsonLd": true,
+        "jsonLd": false,
         "ogUrls": [
           "/topics/books"
         ]
@@ -4120,7 +4152,7 @@
         ],
         "noindex": "index",
         "openGraph": true,
-        "jsonLd": true,
+        "jsonLd": false,
         "ogUrls": [
           "/topics/editorial"
         ]
@@ -4140,7 +4172,7 @@
         ],
         "noindex": "index",
         "openGraph": true,
-        "jsonLd": true,
+        "jsonLd": false,
         "ogUrls": [
           "/topics/frontend-cloud"
         ]
@@ -4160,7 +4192,7 @@
         ],
         "noindex": "index",
         "openGraph": true,
-        "jsonLd": true,
+        "jsonLd": false,
         "ogUrls": [
           "/topics/openclaw"
         ]
@@ -5068,6 +5100,41 @@
       "id": "jsonld.missing:/tools/syncblog-publisher/docs",
       "rule": "jsonld.missing",
       "route": "/tools/syncblog-publisher/docs",
+      "severity": "warning",
+      "message": "可索引页面缺少页面级 JSON-LD。"
+    },
+    {
+      "id": "jsonld.missing:/topics/ai-agents",
+      "rule": "jsonld.missing",
+      "route": "/topics/ai-agents",
+      "severity": "warning",
+      "message": "可索引页面缺少页面级 JSON-LD。"
+    },
+    {
+      "id": "jsonld.missing:/topics/books",
+      "rule": "jsonld.missing",
+      "route": "/topics/books",
+      "severity": "warning",
+      "message": "可索引页面缺少页面级 JSON-LD。"
+    },
+    {
+      "id": "jsonld.missing:/topics/editorial",
+      "rule": "jsonld.missing",
+      "route": "/topics/editorial",
+      "severity": "warning",
+      "message": "可索引页面缺少页面级 JSON-LD。"
+    },
+    {
+      "id": "jsonld.missing:/topics/frontend-cloud",
+      "rule": "jsonld.missing",
+      "route": "/topics/frontend-cloud",
+      "severity": "warning",
+      "message": "可索引页面缺少页面级 JSON-LD。"
+    },
+    {
+      "id": "jsonld.missing:/topics/openclaw",
+      "rule": "jsonld.missing",
+      "route": "/topics/openclaw",
       "severity": "warning",
       "message": "可索引页面缺少页面级 JSON-LD。"
     },

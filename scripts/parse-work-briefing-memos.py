@@ -19,6 +19,8 @@ ROW_CAP = 120
 COL_CAP = 8
 SHEET_CAP = 4
 IMAGE_CAP = 8
+WIDTH_CAP = 1400
+HEIGHT_CAP = 8000
 
 
 def clean(text):
@@ -170,6 +172,23 @@ def read_sheets(path):
     return sheets, cell_count
 
 
+def image_size(path):
+    result = subprocess.check_output(['sips', '-g', 'pixelWidth', '-g', 'pixelHeight', str(path)], text=True)
+    width = int(re.search(r'pixelWidth: (\d+)', result).group(1))
+    height = int(re.search(r'pixelHeight: (\d+)', result).group(1))
+    return width, height
+
+
+def jpeg_args(source):
+    """Keep a tall page readable. -Z would shrink the long edge and turn a portrait page into a thin strip."""
+    width, height = image_size(source)
+    if width > WIDTH_CAP:
+        return ['--resampleWidth', str(WIDTH_CAP)]
+    if height > HEIGHT_CAP:
+        return ['--resampleHeight', str(HEIGHT_CAP)]
+    return []
+
+
 def preview_images(path, output_dir, memo_id):
     images = []
     with zipfile.ZipFile(path) as archive:
@@ -184,8 +203,12 @@ def preview_images(path, output_dir, memo_id):
             target = folder / f'page{index}.jpg'
             source.write_bytes(archive.read(name))
             try:
+                resample = jpeg_args(source)
+            except (subprocess.CalledProcessError, AttributeError, ValueError):
+                resample = ['-Z', '1400']
+            try:
                 subprocess.check_call(
-                    ['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', '60', '-Z', '1400', str(source), '--out', str(target)],
+                    ['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', '75', *resample, str(source), '--out', str(target)],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                 )

@@ -50,6 +50,15 @@ test('进度备忘读取只接受合法编号', async () => {
   ])
 })
 
+test('竖长原页按宽度保留，不用长边把整页收成窄条', async () => {
+  const source = await readFile(new URL('../../scripts/parse-work-briefing-memos.py', import.meta.url), 'utf8')
+  assert.match(source, /WIDTH_CAP = 1400/)
+  assert.match(source, /HEIGHT_CAP = 8000/)
+  assert.match(source, /--resampleWidth/)
+  assert.match(source, /def jpeg_args/)
+  assert.doesNotMatch(source, /formatOptions', '60', '-Z', '1400'/)
+})
+
 test('进度备忘接口先校验站长，再读私有桶', async () => {
   for (const relativePath of [
     'app/api/admin/work-briefing/memos/route.js',

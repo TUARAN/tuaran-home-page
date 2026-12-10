@@ -78,6 +78,8 @@ test('工作述职材料可以按正文检索并在页内阅读', async () => {
   assert.match(hub, /材料分类/)
   assert.match(hub, /role="dialog"/)
   assert.match(hub, /点开后在弹窗里阅读/)
+  assert.match(hub, /可以留密码，也可以不设/)
+  assert.doesNotMatch(hub, /文档分享|密码分享|PDF 文件/)
   assert.doesNotMatch(hub, /lg:grid-cols-\[minmax\(260px,340px\)_minmax\(0,1fr\)\]/)
   assert.doesNotMatch(hub, /从左侧选择一份材料/)
   assert.doesNotMatch(hub, /从上面选择一份材料/)

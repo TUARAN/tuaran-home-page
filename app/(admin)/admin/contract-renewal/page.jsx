@@ -3,7 +3,7 @@ import WorkBriefingHub from './WorkBriefingHub'
 
 export const metadata = {
   title: '工作汇报',
-  description: '工作汇报：汇报材料、进度备忘、私密 PDF 和密码分享。材料点开后在弹窗里阅读。',
+  description: '工作汇报：材料目录。点开后在弹窗里阅读，也可以分享。分享时可以留密码，也可以不设。',
   robots: {
     index: false,
     follow: false,

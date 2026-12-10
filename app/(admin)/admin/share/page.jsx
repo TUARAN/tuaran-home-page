@@ -6,5 +6,5 @@ export const metadata = {
 }
 
 export default function AdminSharePage() {
-  redirect('/admin/contract-renewal?panel=shares')
+  redirect('/admin/contract-renewal')
 }

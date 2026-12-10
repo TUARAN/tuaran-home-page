@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 262,
+    "routes": 264,
     "redirects": 26,
-    "private": 63,
+    "private": 65,
     "registeredStatic": 126,
     "indexable": 146,
     "canonical": 170,
@@ -522,6 +522,22 @@
     {
       "path": "/admin/contract-renewal",
       "file": "app/(admin)/admin/contract-renewal/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/contract-renewal/payroll",
+      "file": "app/(admin)/admin/contract-renewal/payroll/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,
@@ -1200,6 +1216,22 @@
     {
       "path": "/admin/system",
       "file": "app/(admin)/admin/system/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/tony-scrape",
+      "file": "app/(admin)/admin/tony-scrape/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,

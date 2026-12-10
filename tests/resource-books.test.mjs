@@ -24,7 +24,7 @@ test('书架目录的每本书都有唯一且可打开的站内页面', () => {
 
 test('馆藏把站长作品和外部作者作品明确分开', () => {
   assert.equal(LIBRARY_COUNTS.self + LIBRARY_COUNTS.external, LIBRARY_BOOKS.length)
-  assert.deepEqual(LIBRARY_COUNTS, { self: 7, external: 5 })
+  assert.deepEqual(LIBRARY_COUNTS, { self: 6, external: 5 })
   const selfCategories = new Set(LIBRARY_BOOKS.filter((book) => book.ownership === 'self').map((book) => book.category))
   assert.deepEqual(selfCategories, new Set(['出版社图书', '电子小册', '指南手册', '其他原创资源']))
 
@@ -53,7 +53,8 @@ test('馆藏同时收录出版作品和在线书，封面路径可用', () => {
     assert.ok(existsSync(join(process.cwd(), 'public', cover.slice(1))), `${book.href} 封面不存在`)
   }
   const yellowBooks = LIBRARY_BOOKS.filter((book) => book.coverTone === 'yellow').map((book) => book.title)
-  assert.deepEqual(yellowBooks, ['大互动智能体手册', 'AI 分发大师黄皮书'])
+  assert.deepEqual(yellowBooks, ['大互动智能体手册'])
+  assert.equal(LIBRARY_BOOKS.some((book) => book.href === '/tools/syncblog-publisher/docs'), false, '已存档的插件黄皮书不进馆藏')
   assert.equal(LIBRARY_BOOKS.find((book) => book.href === '/resources/big-interaction-whitepaper')?.title, '大互动理论')
   assert.equal(LIBRARY_BOOKS.find((book) => book.href === '/resources/big-interaction-whitepaper')?.cover, undefined, '宣传海报不能冒充封面')
 })

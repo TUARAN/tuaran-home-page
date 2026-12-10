@@ -351,7 +351,6 @@ export default function AdminDashboardClient() {
   const todayLoggedInReaders = overview?.today?.topLoggedInReaders || []
   const todayGuestReaders = todayTopReaders.filter((visitor) => visitor.type !== 'user')
   const todayAudienceBreakdown = overview?.today?.audience?.breakdown || []
-  const todayLoggedInUv = todayAudienceBreakdown.find((row) => row.type === 'user')?.uv ?? null
   const todayReaderUv = todayAudienceBreakdown.reduce((sum, row) => sum + (Number(row.uv) || 0), 0) || null
   const systemHealthy = db?.status === 'connected' && ['reachable', 'access'].includes(ops?.status)
   const systemLabel = busy ? '正在同步' : systemHealthy ? '运行正常' : '需要留意'
@@ -399,14 +398,10 @@ export default function AdminDashboardClient() {
           <DashboardMetric
             index={2}
             label="今日登录"
-            value={todayLoggedInUv != null && todayLoggedInUv !== '' ? todayLoggedInUv : '—'}
-            sub={
-              uv?.today != null
-                ? `读者合计 ${uv.today}${uv?.total != null ? ` · 累计 ${uv.total.toLocaleString('zh-CN')}` : ''}`
-                : '已登录账号读者'
-            }
+            value={users?.loginsToday != null ? users.loginsToday : '—'}
+            sub={users?.registrationsToday != null ? `今日注册 ${users.registrationsToday}` : '今天登录过的账号'}
             icon="users"
-            href="/admin/content-weekly?days=1#reading"
+            href="/admin/users"
           />
           <DashboardMetric
             index={3}
@@ -464,13 +459,13 @@ export default function AdminDashboardClient() {
               </span>
             </div>
             <TodayAudienceStrip breakdown={todayAudienceBreakdown} loading={loadingOverview && !overview} />
-            <ReaderGroupLabel title="今日登录" count={todayLoggedInReaders.length} />
+            <ReaderGroupLabel title="登录读者" count={todayLoggedInReaders.length} />
             <ActiveReadersList
               visitors={todayLoggedInReaders}
               days={1}
               variant="dashboard"
               loading={loadingOverview && !overview}
-              emptyTitle="今天还没有登录用户"
+              emptyTitle="今天还没有登录读者"
               returnTo="/admin"
             />
             <ReaderGroupLabel title="活跃游客" count={todayGuestReaders.length} />

@@ -44,7 +44,7 @@ export async function GET(req) {
       status: 'unavailable',
       generatedAt: Date.now(),
       badges: {},
-      users: { count: null },
+      users: { count: null, loginsToday: null, registrationsToday: null },
       pv: { total: null, today: null },
       uv: { total: null, today: null },
       db: { status: 'unavailable', tables: null, name: null },
@@ -106,6 +106,15 @@ export async function GET(req) {
           summarizePaidOrders(db, todayStart).catch(() => null),
         ])
 
+        // 今日登录 / 今日注册来自账号目录，不看来阅读记录。新注册同时计入今日登录。
+        const loginsToday = users.reduce(
+          (sum, user) => sum + (Number(user.lastSeenAt) >= todayStart ? 1 : 0),
+          0,
+        )
+        const registrationsToday = users.reduce(
+          (sum, user) => sum + (Number(user.firstSeenAt) >= todayStart ? 1 : 0),
+          0,
+        )
         const recentUsers = users.slice(0, 5).map((u) => ({
           id: u.id,
           name: u.name || u.login || u.id,
@@ -121,7 +130,7 @@ export async function GET(req) {
           status: 'ok',
           generatedAt: Date.now(),
           badges: { users: users.length },
-          users: { count: users.length },
+          users: { count: users.length, loginsToday, registrationsToday },
           pv: {
             total: Math.max(0, Number(pvTotalRow?.total) || 0),
             today: Math.max(0, Number(pvTodayRow?.today) || 0),

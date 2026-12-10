@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { IconLock } from '@tabler/icons-react'
 
 import { WORK_BRIEFING_TITLE, workBriefingReadableRecords } from '../../../../lib/admin/workBriefingCatalog'
@@ -377,9 +377,9 @@ function Reader({ item, body, onBack, onRehearse, onShare }) {
           </div>
         ) : null}
         {item.kind === 'images' ? (
-          <div className="mx-auto max-w-3xl space-y-4">
+          <div className="space-y-4">
             {item.body.pages.map((page, index) => (
-              <img key={`${item.id}-page-${index}`} src={page} alt={`${item.title} 第 ${index + 1} 页`} className="w-full rounded-lg border border-[#e6e7df] dark:border-[#1b2430]" />
+              <PageImage key={`${item.id}-page-${index}`} src={page} alt={`${item.title} 第 ${index + 1} 页`} />
             ))}
           </div>
         ) : null}
@@ -404,13 +404,80 @@ function MemoSheets({ item, body }) {
       ) : null}
       {sheet ? <SheetTable sheet={sheet} /> : null}
       {body.images?.length ? (
-        <div className="mx-auto mt-4 max-w-3xl space-y-4">
+        <div className="mt-4 space-y-4">
           {body.images.map((page, index) => (
-            <img key={`${item.id}-memo-${index}`} src={page} alt="" className="w-full rounded-lg border border-[#e6e7df] dark:border-[#1b2430]" />
+            <PageImage key={`${item.id}-memo-${index}`} src={page} alt={`${item.title} 第 ${index + 1} 页`} />
           ))}
         </div>
       ) : null}
     </div>
+  )
+}
+
+const PAGE_IMAGE_SCALES = Object.freeze([1, 1.5, 2, 3])
+
+function PageImage({ src, alt }) {
+  const frameRef = useRef(null)
+  const [scale, setScale] = useState(1)
+  const [fullscreen, setFullscreen] = useState(false)
+  const scaleIndex = Math.max(0, PAGE_IMAGE_SCALES.indexOf(scale))
+
+  useEffect(() => {
+    function sync() {
+      setFullscreen(document.fullscreenElement === frameRef.current)
+    }
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+
+  async function toggleFullscreen() {
+    const node = frameRef.current
+    if (!node?.requestFullscreen) return
+    try {
+      if (document.fullscreenElement === node) await document.exitFullscreen()
+      else await node.requestFullscreen()
+    } catch {
+      setFullscreen(false)
+    }
+  }
+
+  return (
+    <figure
+      ref={frameRef}
+      className={fullscreen ? 'flex h-screen w-screen flex-col overflow-hidden bg-[#f6f6f1] p-3 dark:bg-[#0f141c]' : 'bg-[#f6f6f1] dark:bg-transparent'}
+    >
+      <figcaption className="mb-2 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={scaleIndex === 0}
+          onClick={() => setScale(PAGE_IMAGE_SCALES[scaleIndex - 1])}
+          className={`rounded-full border px-3 py-1 text-[12px] disabled:opacity-40 ${chipClass(false)}`}
+        >
+          缩小
+        </button>
+        <button
+          type="button"
+          disabled={scaleIndex === PAGE_IMAGE_SCALES.length - 1}
+          onClick={() => setScale(PAGE_IMAGE_SCALES[scaleIndex + 1])}
+          className={`rounded-full border px-3 py-1 text-[12px] disabled:opacity-40 ${chipClass(false)}`}
+        >
+          放大
+        </button>
+        <span className="font-mono text-[11px] text-[#8b8d82]">{Math.round(PAGE_IMAGE_SCALES[scaleIndex] * 100)}%</span>
+        <button type="button" onClick={toggleFullscreen} className={`rounded-full border px-3 py-1 text-[12px] ${chipClass(fullscreen)}`}>
+          {fullscreen ? '退出全屏' : '全屏'}
+        </button>
+      </figcaption>
+      <div className={fullscreen ? 'min-h-0 flex-1 overflow-auto' : ''}>
+        <img
+          src={src}
+          alt={alt}
+          draggable={false}
+          style={{ width: `${PAGE_IMAGE_SCALES[scaleIndex] * 100}%`, maxWidth: 'none', height: 'auto' }}
+          className="rounded-lg border border-[#e6e7df] bg-white dark:border-[#1b2430]"
+        />
+      </div>
+    </figure>
   )
 }
 
@@ -536,7 +603,7 @@ export default function WorkBriefingHub() {
   useEffect(() => {
     if (!openId) return undefined
     function onKey(event) {
-      if (event.key === 'Escape') setOpenId('')
+      if (event.key === 'Escape' && !document.fullscreenElement) setOpenId('')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -674,7 +741,7 @@ export default function WorkBriefingHub() {
             <p className="px-4 py-6 text-[13px] text-[#6a6c63]">没有匹配的材料</p>
           ) : yearGroups.map((group) => (
             <section key={group.label}>
-              <h2 className="sticky top-0 bg-[#f6f6f1] px-4 py-1.5 font-mono text-[11px] tracking-wide text-[#8b8d82] dark:bg-[#151c26]">{group.label}</h2>
+              <div className="sticky top-0 z-10 border-b border-[#e6e7df] bg-[#f6f6f1] px-4 py-1.5 font-mono text-[11px] font-normal leading-5 tracking-wide text-[#8b8d82] dark:border-[#1b2430] dark:bg-[#151c26]">{group.label}</div>
               <ul className="grid gap-px sm:grid-cols-2 xl:grid-cols-3">
                 {group.items.map((item) => {
                   const active = item.id === openId

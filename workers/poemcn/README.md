@@ -1,4 +1,4 @@
-# 懂你诗词 Worker
+# 阿燃学诗 Worker
 
 `poemcn.2aran.com` 是独立部署的 Cloudflare Worker。生产运行时只读：D1 提供标题、作者、分类和全文搜索索引，R2 提供不可变的正文 JSON 分片与静态 sitemap。Worker 没有定时写入处理器，也不再边服务边抓取上游数据。
 

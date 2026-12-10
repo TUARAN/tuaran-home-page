@@ -130,7 +130,7 @@ const HOME_EXPLORE_GROUPS = [
     labelEn: 'More sites',
     tone: 'external',
     items: [
-      { id: 'poetry', href: 'https://poemcn.2aran.com/', title: '懂你诗词', titleEn: 'Dongni Poetry', desc: '古典诗词作品', descEn: 'Classical Chinese poetry', icon: IconFeather, external: true },
+      { id: 'poetry', href: 'https://poemcn.2aran.com/', title: '阿燃学诗', titleEn: 'Aran Learns Poetry', desc: '古典诗词作品', descEn: 'Classical Chinese poetry', icon: IconFeather, external: true },
       { id: 'codex-credit', href: 'https://gptplus.2aran.com', title: '低价 Codex 直充', titleEn: 'Codex credits', desc: '独立服务入口', descEn: 'Independent service', icon: IconCoin, external: true },
     ],
   },

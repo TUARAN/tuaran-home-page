@@ -741,7 +741,7 @@ export default function WorkBriefingHub() {
             <p className="px-4 py-6 text-[13px] text-[#6a6c63]">没有匹配的材料</p>
           ) : yearGroups.map((group) => (
             <section key={group.label}>
-              <h2 className="sticky top-0 bg-[#f6f6f1] px-4 py-1.5 font-mono text-[11px] tracking-wide text-[#8b8d82] dark:bg-[#151c26]">{group.label}</h2>
+              <div className="sticky top-0 z-10 border-b border-[#e6e7df] bg-[#f6f6f1] px-4 py-1.5 font-mono text-[11px] font-normal leading-5 tracking-wide text-[#8b8d82] dark:border-[#1b2430] dark:bg-[#151c26]">{group.label}</div>
               <ul className="grid gap-px sm:grid-cols-2 xl:grid-cols-3">
                 {group.items.map((item) => {
                   const active = item.id === openId

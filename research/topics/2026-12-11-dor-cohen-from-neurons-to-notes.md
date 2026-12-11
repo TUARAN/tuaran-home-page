@@ -21,7 +21,7 @@ auto_images: false
 
 2020 年，OpenAI 把 GPT-3 论文题为 “Language Models are Few-Shot Learners”。同一篇论文把 few-shot learning 定义为 “no weight updates are allowed”。[1] 可学习意味着改变权重，而这里权重从未改变。五年后，Andrej Karpathy 这样说：“They don’t have continual learning. You can’t just tell them something and they’ll remember it.”[2]
 
-你大概自己见过。向聊天助手或编码智能体指出一个错误，它会道歉。除非有什么把这件事写下来，下一次会话还会犯同样的错。这些工具仍然很有用。这篇文章解释它们为什么不会从你告诉它们的事情里学习。
+你大概自己见过。向聊天助手或编码智能体指出一个错误，它会道歉。除非有什么把这件事写下来，下一次会话还会犯同样的错。这些工具仍然很有用。下面解释它们为什么不会从你告诉它们的事情里学习。
 
 一张图里的论证：先训练，权重改变；再发布，权重冻结；然后使用，它读取，却不学习。若根据用户教它的内容再训练，它可能遗忘，而且一个模型要服务所有人。所以我们把这些写成文字：记忆、技能、检索、“大脑”。下面逐步展开，并附上来源。
 

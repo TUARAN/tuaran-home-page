@@ -41,7 +41,7 @@ export const metadata = {
   title: { absolute: `${bookTitle}｜X大互动` },
   description,
   keywords: ['大互动理论', '真实互动', '反馈', '互动质量', '自我成长', '社交关系'],
-  alternates: { canonical: path },
+  alternates: { canonical: url },
   openGraph: { type: 'article', title: bookTitle, description, url, locale: 'zh_CN', images: ['/resources/big-interaction-whitepaper/03.jpg'] },
   twitter: { card: 'summary_large_image', title: bookTitle, description },
 }

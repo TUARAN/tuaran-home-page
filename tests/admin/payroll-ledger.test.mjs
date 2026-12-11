@@ -28,6 +28,7 @@ test('payroll summary splits monthly pay from extra pay and keeps cents exact', 
   assert.equal(summary.totals.net, 89)
   assert.equal(summary.totals.gap, 6)
   assert.equal(summary.screenDelta.gross, 10)
+  assert.equal(summary.unsplit, null)
   assert.equal(summary.years[0].extra.gross, 20)
   assert.equal(summary.monthly.at(-1).period, '2026-09')
   assert.deepEqual(summary.filled, [{ period: '2026-09', type: '常规工资' }])
@@ -39,6 +40,16 @@ test('payroll summary splits monthly pay from extra pay and keeps cents exact', 
 test('payroll summary rejects a ledger that is not the private schema', () => {
   assert.throws(() => summarizePayroll({ schema: 'other', slips: fixture.slips }), /LEDGER_SCHEMA/)
   assert.throws(() => summarizePayroll({ schema: fixture.schema, slips: [{ period: '2020-13', type: '薪资发放', series: 'monthly', gross: 1, deduction: 0, third: 0, net: 1 }] }), /LEDGER_PERIOD/)
+})
+
+test('unsplit block names the months that only exist inside the screen total', () => {
+  const summary = summarizePayroll({
+    ...fixture,
+    unsplit: { periods: ['2020-10', '2020-11'], type: '薪资发放', note: '两笔没有拆开' },
+  })
+  assert.deepEqual(summary.unsplit.periods, ['2020-10', '2020-11'])
+  assert.equal(summary.unsplit.note, '两笔没有拆开')
+  assert.equal(summary.counts.slips, 4)
 })
 
 test('scrape task catalog records the payroll capture without amounts or addresses', () => {

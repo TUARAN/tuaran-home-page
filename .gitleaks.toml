@@ -13,6 +13,13 @@ regexes = [
 ]
 
 [[allowlists]]
+description = "IndexNow key is public by protocol: it is served at https://2aran.com/<key>.txt"
+regexTarget = "secret"
+regexes = [
+  '''^1e78b346e3534b21da559652c3b4c95c$''',
+]
+
+[[allowlists]]
 description = "Published download password salt and verifier are public values, not credentials"
 regexTarget = "secret"
 regexes = [

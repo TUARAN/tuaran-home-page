@@ -13,15 +13,15 @@ import {
 } from '../../lib/admin/workBriefingMemos.js'
 
 test('进度备忘按文件名归类，对象键不带原文件名', () => {
-  assert.equal(memoCategory('24Q1-A'), '花名册与考核')
-  assert.equal(memoCategory('部门统计软著-备份20240814'), '知识产权')
+  assert.equal(memoCategory('24Q1-A'), '花名册')
+  assert.equal(memoCategory('部门统计软著-备份20240814'), '知识产权档案')
   assert.equal(memoCategory('采购评审（更新）'), '管理办法')
-  assert.equal(memoCategory('风险登记册'), '实施与台账')
+  assert.equal(memoCategory('风险登记册'), '实施')
   assert.equal(memoCategory('公司政策'), '奖项申报')
-  assert.equal(memoCategory('进度v1'), '实施与台账')
-  assert.equal(memoCategory('导航'), '导航')
+  assert.equal(memoCategory('进度v1'), '实施')
+  assert.equal(memoCategory('导航'), '')
   assert.equal(memoCategory('图解大模型'), '学习')
-  assert.equal(memoCategory('人员花名册'), '花名册与考核')
+  assert.equal(memoCategory('人员花名册'), '花名册')
   assert.equal(memoCategory('健康保险登记'), '保险与备忘')
   assert.equal(memoCategory('会议纪要'), 'OKR')
   assert.equal(memoCategory('24年述职'), '述职')

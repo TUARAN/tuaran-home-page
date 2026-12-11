@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { IconLock } from '@tabler/icons-react'
 
 import { WORK_BRIEFING_TITLE, workBriefingReadableRecords } from '../../../../lib/admin/workBriefingCatalog'
-import { BRIEFING_NAV, placeBriefing } from '../../../../lib/admin/workBriefingNav'
+import { BRIEFING_NAV, isBriefingCatalogTitle, placeBriefing } from '../../../../lib/admin/workBriefingNav'
 import { isPublicShareEnvelope, parseStoredShare } from '../../../../lib/content/shareDocument'
 import { WORK_BRIEFING_A_LIST } from '../work-briefing/aList'
 import { WORK_BRIEFING_DOCUMENTS } from '../work-briefing/documents'
@@ -28,7 +28,9 @@ function groupTabClass(active) {
 }
 
 function withPlace(item) {
-  return { ...item, ...placeBriefing({ title: item.title, lane: item.lane }) }
+  const place = isBriefingCatalogTitle(item.title) ? null : placeBriefing({ title: item.title, lane: item.lane })
+  if (!place) return { ...item, groupId: '', group: '', sectionId: '', section: '' }
+  return { ...item, ...place }
 }
 
 function placeText(item) {
@@ -232,7 +234,7 @@ function buildLibrary(memos, pdfs, notes, shares) {
     sourceId: parsed.sourceId,
     share: record,
   }))
-  return [...reports, ...documents, ...memoItems, ...pdfItems, ...noteItems, ...shareItems].sort((left, right) => {
+  return [...reports, ...documents, ...memoItems, ...pdfItems, ...noteItems, ...shareItems].filter((item) => item.groupId).sort((left, right) => {
     const byTime = left.sortKey.localeCompare(right.sortKey)
     if (byTime !== 0) return byTime
     return left.title.localeCompare(right.title, 'zh')

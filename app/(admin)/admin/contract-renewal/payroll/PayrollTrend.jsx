@@ -156,7 +156,9 @@ export default function PayrollTrend() {
             <Metric
               label="台账应发"
               value={money(summary.totals.gross)}
-              hint={summary.screenDelta ? `画面汇总还多 ${money(summary.screenDelta.gross)}` : '画面上没有汇总行'}
+              hint={summary.unsplit?.periods?.length
+                ? `${summary.unsplit.periods.join('、')} 合计 ${money(summary.screenDelta?.gross)}`
+                : summary.screenDelta ? `画面汇总还多 ${money(summary.screenDelta.gross)}` : '画面上没有汇总行'}
             />
           </div>
 
@@ -220,7 +222,9 @@ export default function PayrollTrend() {
               <p className="mb-0">
                 画面汇总比这份台账多出应发 {money(summary.screenDelta.gross)}、扣款 {money(summary.screenDelta.deduction)}、第3列 {money(summary.screenDelta.third)}、实发 {money(summary.screenDelta.net)}。
                 {Math.round((summary.screenDelta.gross - summary.screenDelta.deduction - summary.screenDelta.net) * 100) === 0 ? '这段本身差额为 0。' : ''}
-                月份在台账起点之前，没有逐笔补上。
+                {summary.unsplit?.periods?.length
+                  ? `这是 ${summary.unsplit.periods.join(' 和 ')} 的${summary.unsplit.type || '月薪'}合计，画面没有把两个月拆开。${summary.unsplit.note ? ` ${summary.unsplit.note}` : ''}`
+                  : '月份在台账起点之前，没有逐笔补上。'}
               </p>
             ) : null}
           </section>

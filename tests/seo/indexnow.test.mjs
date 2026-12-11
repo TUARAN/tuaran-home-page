@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
@@ -115,19 +116,27 @@ test('recordIndexNowRun writes the run and upserts submitted URLs in batches', a
   assert.deepEqual(batches[0][1].values, ['https://2aran.com/p0', '', 5, 'r3'])
 })
 
+// 公开站构建会删掉 app/(admin)，后台站构建会删掉公开 API；各自只检查当前构建里还在的文件。
+async function readIfPresent(path) {
+  const url = new URL(path, root)
+  return existsSync(url) ? readFile(url, 'utf8') : null
+}
+
 test('workflow, route and migration stay wired together', async () => {
-  const [workflow, route, migration, consolePage] = await Promise.all([
+  const [workflow, migration, route, consolePage] = await Promise.all([
     readFile(new URL('.github/workflows/indexnow.yml', root), 'utf8'),
-    readFile(new URL('app/api/automation/indexnow/route.js', root), 'utf8'),
     readFile(new URL('migrations/0153_indexnow.sql', root), 'utf8'),
-    readFile(new URL('app/(admin)/admin/seo/SeoManagementConsole.jsx', root), 'utf8'),
+    readIfPresent('app/api/automation/indexnow/route.js'),
+    readIfPresent('app/(admin)/admin/seo/SeoManagementConsole.jsx'),
   ])
   assert.match(workflow, /Cloudflare Pages: tuaran/)
   assert.match(workflow, /head_branch == 'main'/)
   assert.match(workflow, /scripts\/indexnow-submit\.mjs/)
-  assert.match(route, /export const runtime = 'edge'/)
-  assert.match(route, /x-automation-alert-secret/)
   assert.match(migration, /CREATE TABLE IF NOT EXISTS indexnow_url_state/)
   assert.match(migration, /CREATE TABLE IF NOT EXISTS indexnow_runs/)
-  assert.match(consolePage, /<IndexNowRunsSection \/>/)
+  if (route !== null) {
+    assert.match(route, /export const runtime = 'edge'/)
+    assert.match(route, /x-automation-alert-secret/)
+  }
+  if (consolePage !== null) assert.match(consolePage, /<IndexNowRunsSection \/>/)
 })

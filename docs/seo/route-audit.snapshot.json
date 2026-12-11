@@ -4,12 +4,12 @@
     "routes": 265,
     "redirects": 26,
     "private": 66,
-    "registeredStatic": 126,
+    "registeredStatic": 127,
     "indexable": 146,
     "canonical": 170,
     "openGraph": 101,
     "jsonLd": 70,
-    "errors": 9,
+    "errors": 8,
     "warnings": 140
   },
   "routes": [
@@ -3036,7 +3036,7 @@
       "kind": "static",
       "registered": true,
       "indexable": true,
-      "sitemap": true,
+      "sitemap": false,
       "signals": {
         "canonical": true,
         "canonicalValues": [],
@@ -3052,7 +3052,7 @@
       "kind": "static",
       "registered": true,
       "indexable": true,
-      "sitemap": true,
+      "sitemap": false,
       "signals": {
         "canonical": true,
         "canonicalValues": [],
@@ -3068,7 +3068,7 @@
       "kind": "static",
       "registered": true,
       "indexable": true,
-      "sitemap": true,
+      "sitemap": false,
       "signals": {
         "canonical": true,
         "canonicalValues": [],
@@ -3084,7 +3084,7 @@
       "kind": "static",
       "registered": true,
       "indexable": true,
-      "sitemap": true,
+      "sitemap": false,
       "signals": {
         "canonical": true,
         "canonicalValues": [],
@@ -3494,7 +3494,7 @@
       "kind": "static",
       "registered": true,
       "indexable": true,
-      "sitemap": true,
+      "sitemap": false,
       "signals": {
         "canonical": true,
         "canonicalValues": [],
@@ -3508,7 +3508,7 @@
       "path": "/resources/x-reply-clipboard-extension/docs",
       "file": "app/(site)/resources/x-reply-clipboard-extension/docs/page.jsx",
       "kind": "static",
-      "registered": false,
+      "registered": true,
       "indexable": true,
       "sitemap": false,
       "signals": {
@@ -4060,9 +4060,9 @@
       "file": "app/(site)/tools/syncblog-publisher/page.jsx",
       "kind": "redirect",
       "redirect": "/tools/aran-distributor",
-      "registered": true,
+      "registered": false,
       "indexable": false,
-      "sitemap": true,
+      "sitemap": false,
       "signals": {
         "canonical": false,
         "canonicalValues": [],
@@ -5596,13 +5596,6 @@
       "id": "registry.missing:/products/new-message-phone",
       "rule": "registry.missing",
       "route": "/products/new-message-phone",
-      "severity": "error",
-      "message": "普通静态页面未登记到统一注册表。"
-    },
-    {
-      "id": "registry.missing:/resources/x-reply-clipboard-extension/docs",
-      "rule": "registry.missing",
-      "route": "/resources/x-reply-clipboard-extension/docs",
       "severity": "error",
       "message": "普通静态页面未登记到统一注册表。"
     },

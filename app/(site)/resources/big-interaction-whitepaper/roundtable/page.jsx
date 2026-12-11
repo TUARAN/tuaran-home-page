@@ -10,7 +10,7 @@ const title = '大互动圆桌'
 const intro = '切换运营账号，从该账号的 X 认证粉丝名录入座。互动越多的伙伴越靠前桌次；默认矿工阿三（tarsixseveneig1）。'
 const description = '按账号浏览认证粉丝圆桌，席位按大互动日历累计互动量排序；认识可以一起交流的伙伴。'
 const jsonLd = { '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, url: canonicalUrl, description, inLanguage: 'zh-CN', isPartOf: { '@type': 'WebSite', name: 'X大互动', url: 'https://x.2aran.com/' } }
-export const metadata = { alternates: { canonical: path }, openGraph: { type: 'website', title, description, url: canonicalUrl, locale: 'zh_CN' }, title: { absolute: `${title}｜X大互动` }, description }
+export const metadata = { alternates: { canonical: canonicalUrl }, openGraph: { type: 'website', title, description, url: canonicalUrl, locale: 'zh_CN' }, title: { absolute: `${title}｜X大互动` }, description }
 
 export default function RoundtablePage() {
   return (

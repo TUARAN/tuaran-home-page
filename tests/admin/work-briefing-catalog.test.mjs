@@ -76,6 +76,8 @@ test('工作述职材料可以按正文检索并在页内阅读', async () => {
   assert.match(hub, /WORK_BRIEFING_DOCUMENTS/)
   assert.match(hub, /\/api\/admin\/work-briefing\/memos/)
   assert.match(hub, /材料分类/)
+  assert.match(hub, /isBriefingCatalogTitle/)
+  assert.match(hub, /filter\(\(item\) => item\.groupId\)/)
   assert.match(hub, /role="dialog"/)
   assert.match(hub, /点开后在弹窗里阅读/)
   assert.match(hub, /可以留密码，也可以不设/)

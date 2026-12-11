@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-import { publicMonitorPayload, summarizeReports } from '../../lib/x/workbench/monitorPublic.js'
+import { publicMonitorPayload, splitStaleOfflineDevices, summarizeReports } from '../../lib/x/workbench/monitorPublic.js'
 
 const source = (rel) => readFile(new URL(`../../${rel}`, import.meta.url), 'utf8')
 
@@ -137,6 +137,30 @@ test('首页在智能体卡片之后渲染插件现场，日历默认展开并�
   assert.match(section, /account=\$\{encodeURIComponent\(queryAccount\)\}/)
   assert.match(section, /changeAccount/)
   assert.match(section, /aria-expanded=\{calendarOpen\}/)
+  assert.match(section, /useState\(false\)/) // 过时离线实例默认折叠
+  assert.match(section, /splitStaleOfflineDevices/)
   assert.doesNotMatch(section, /data\?\.owner/) // 站长指令只在 /x-workbench/ops
   assert.doesNotMatch(section, /s\[`/)
+})
+
+test('离线且版本低于现场最高版本的实例归入折叠', () => {
+  const devices = [
+    { id: 'live', phase: 'running', extensionVersion: '5.22.1', accountHandle: 'tuaranx' },
+    { id: 'same', phase: 'offline', extensionVersion: '5.22.1', accountHandle: 'tuaran003' },
+    { id: 'old-a', phase: 'offline', extensionVersion: '5.10.1', accountHandle: 'drbenjamin81269' },
+    { id: 'current-paused', phase: 'paused', extensionVersion: '5.22.1', accountHandle: 'drbenjamin81269' },
+    { id: 'old-b', phase: 'offline', extensionVersion: '5.10.1', accountHandle: 'mhnchebokldif' },
+    { id: 'blank', phase: 'offline', extensionVersion: '', accountHandle: 'unknown' },
+  ]
+  const { current, stale } = splitStaleOfflineDevices(devices)
+  assert.deepEqual(stale.map((device) => device.id), ['old-a', 'old-b'])
+  assert.deepEqual(current.map((device) => device.id), ['live', 'same', 'current-paused', 'blank'])
+})
+
+test('没有更高版本可比时，离线实例留在主列表', () => {
+  const devices = [{ id: 'only', phase: 'offline', extensionVersion: '5.10.1' }]
+  const { current, stale } = splitStaleOfflineDevices(devices)
+  assert.equal(stale.length, 0)
+  assert.equal(current.length, 1)
+  assert.deepEqual(splitStaleOfflineDevices(null), { current: [], stale: [] })
 })

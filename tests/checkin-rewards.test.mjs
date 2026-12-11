@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 
 import {
   buildCheckinMonthCalendar,
+  claimTodayOnCalendar,
   buildCheckinWeek,
   canMakeupCheckin,
   calculateCheckinStreak,
@@ -79,6 +80,19 @@ test('month calendar marks claimed days solid and upcoming days projected', () =
   assert.ok(day30.totalReward >= 5)
 })
 
+test('awarded check-in seals today when the calendar is still a projection', () => {
+  const month = buildCheckinMonthCalendar(['2026-12-09', '2026-12-10'], '2026-12-11', 5)
+  const before = month.days.find((item) => item.day === '2026-12-11')
+  assert.equal(before.state, 'projected')
+
+  const sealed = claimTodayOnCalendar(month, 10)
+  const today = sealed.days.find((item) => item.day === '2026-12-11')
+  assert.equal(today.state, 'claimed')
+  assert.equal(today.checked, true)
+  assert.equal(today.totalReward, 10)
+  assert.equal(claimTodayOnCalendar(sealed, 10), sealed)
+})
+
 test('reward outlook highlights tomorrow payout and next milestone', () => {
   const week = buildCheckinWeek(['2026-09-28', '2026-09-29'], '2026-09-29')
   assert.equal(streakAfterSigningToday(week), 2)
@@ -129,7 +143,7 @@ test('make-up card is seeded as a live digital reward with its own ledger', asyn
 })
 
 test('visit check-in uses shared flow and publishing habit stays archived', async () => {
-  const [checkinPage, checkinClient, checkinApi, visitFlow, challengePolicy, nextConfig, publishingApi, pointsSource] = await Promise.all([
+  const [checkinPage, checkinClient, checkinApi, visitFlow, challengePolicy, nextConfig, publishingApi, pointsSource, calendar] = await Promise.all([
     readFile(new URL('../app/(site)/checkin/page.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../app/(site)/checkin/CheckinVisitClient.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../app/api/points/checkin/route.js', import.meta.url), 'utf8'),
@@ -138,6 +152,7 @@ test('visit check-in uses shared flow and publishing habit stays archived', asyn
     readFile(new URL('../next.config.js', import.meta.url), 'utf8'),
     readFile(new URL('../app/api/publishing-checkins/route.js', import.meta.url), 'utf8'),
     readFile(new URL('../lib/ledger/points.js', import.meta.url), 'utf8'),
+    readFile(new URL('../app/(site)/checkin/CheckinMonthCalendar.jsx', import.meta.url), 'utf8'),
   ])
   assert.doesNotMatch(checkinClient, /CheckinWeekStrip/)
   assert.match(checkinClient, /CheckinMonthCalendar/)
@@ -146,7 +161,12 @@ test('visit check-in uses shared flow and publishing habit stays archived', asyn
   assert.match(checkinApi, /runVisitCheckin/)
   assert.match(checkinApi, /verifyTurnstileToken/)
   assert.match(visitFlow, /hasCheckedInToday/)
+  assert.match(visitFlow, /month: result\.month/)
+  assert.match(visitFlow, /totalDays: result\.totalDays/)
   assert.match(visitFlow, /CHECKIN_RATE_LIMITS\.userDay/)
+  assert.match(checkinClient, /celebrateToday/)
+  assert.match(calendar, /checkin-ring-close/)
+  assert.match(calendar, /RING_GAP = Number\(\(RING_PERIOD - RING_DASH\)/)
   assert.match(challengePolicy, /points:checkin:user:day/)
   assert.doesNotMatch(nextConfig, /source: '\/checkin', destination: '\/ranbi'/)
   assert.match(nextConfig, /source: '\/checkin\/publishing', destination: '\/checkin'/)

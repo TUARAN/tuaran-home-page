@@ -51,6 +51,6 @@ AI 可以把体验抬高一档：动态界面、个人化店面、针对特定�
 
 ## 来源
 
-- 来源：转译自 StoreRouter 首席执行官兼联合创始人 Mahmoud Arram 所著 [On Agentic Commerce](https://storerouter.ai/blog/on-agentic-commerce)，2026-12-10。非站内原创。
+- 转译自 StoreRouter 首席执行官兼联合创始人 Mahmoud Arram 所著 [On Agentic Commerce](https://storerouter.ai/blog/on-agentic-commerce)，2026-12-10。非站内原创。
 - 原文正文无配图；站点 Open Graph 图未入库。
 - 资料截至 2026-12-11。产品与融资信息以原文为准；不构成投资建议。

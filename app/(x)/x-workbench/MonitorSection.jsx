@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ACTION_LABELS, OBSERVED_AGENTS } from '../../../lib/x/workbench/observeCore'
-import { summarizeReports } from '../../../lib/x/workbench/monitorPublic'
+import { splitStaleOfflineDevices, summarizeReports } from '../../../lib/x/workbench/monitorPublic'
 import { ago, call } from './api'
 import u from './ui.module.css'
 import s from './board.module.css'
@@ -40,6 +40,29 @@ function EventLine({ label, event }) {
   )
 }
 
+function deviceKey(device, index) {
+  return device.id || `${device.accountHandle || 'unknown'}:${device.extensionVersion || ''}:${device.lastSeenAt || index}`
+}
+
+function DeviceCard({ device, latestVersion }) {
+  const [phaseLabel, tone] = PHASES[device.phase] || PHASES.unknown
+  return (
+    <li className={u.card}>
+      <div className={s.deviceHead}>
+        <span className={s.deviceWho}>@{device.accountHandle || '账号待识别'}</span>
+        <span className={`${u.chip} ${PHASE_CLASS[tone] || ''}`}>{phaseLabel}</span>
+      </div>
+      <div className={s.deviceMeta}>
+        <span>心跳 {device.lastSeenAt ? ago(device.lastSeenAt) : '—'}</span>
+        <span>v{device.extensionVersion || '—'}</span>
+        {device.updateAvailable ? <span className={u.update}>可更新到 v{latestVersion}</span> : null}
+      </div>
+      <EventLine label="最近动作" event={device.lastAction} />
+      <EventLine label="最近失败" event={device.lastFailure} />
+    </li>
+  )
+}
+
 export default function MonitorSection() {
   const [date, setDate] = useState(todayInShanghai)
   const [account, setAccount] = useState(DEFAULT_MONITOR_ACCOUNT)
@@ -47,6 +70,7 @@ export default function MonitorSection() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [calendarOpen, setCalendarOpen] = useState(true)
+  const [staleOpen, setStaleOpen] = useState(false)
   const requestRef = useRef(0)
   const dateRef = useRef(date)
   const accountRef = useRef(account)
@@ -97,6 +121,8 @@ export default function MonitorSection() {
   const calendarAccountLabel = activeAgent ? `${activeAgent.name} · @${activeAgent.handle}` : `@${account}`
 
   const devices = data?.devices || []
+  const { current: currentDevices, stale: staleDevices } = splitStaleOfflineDevices(devices)
+  const staleVersions = [...new Set(staleDevices.map((device) => device.extensionVersion).filter(Boolean))]
   const tasks = data?.tasks || []
   const reports = data?.reports || []
   const trend = data?.trend || []
@@ -137,30 +163,37 @@ export default function MonitorSection() {
           ))}
         </dl>
 
-        {devices.length ? (
+        {currentDevices.length ? (
           <ul className={s.deviceList}>
-            {devices.map((device) => {
-              const [phaseLabel, tone] = PHASES[device.phase] || PHASES.unknown
-              return (
-                <li key={device.id || device.accountHandle} className={u.card}>
-                  <div className={s.deviceHead}>
-                    <span className={s.deviceWho}>@{device.accountHandle || '账号待识别'}</span>
-                    <span className={`${u.chip} ${PHASE_CLASS[tone] || ''}`}>{phaseLabel}</span>
-                  </div>
-                  <div className={s.deviceMeta}>
-                    <span>心跳 {device.lastSeenAt ? ago(device.lastSeenAt) : '—'}</span>
-                    <span>v{device.extensionVersion || '—'}</span>
-                    {device.updateAvailable ? <span className={u.update}>可更新到 v{data?.latestExtensionVersion}</span> : null}
-                  </div>
-                  <EventLine label="最近动作" event={device.lastAction} />
-                  <EventLine label="最近失败" event={device.lastFailure} />
-                </li>
-              )
-            })}
+            {currentDevices.map((device, index) => (
+              <DeviceCard key={deviceKey(device, index)} device={device} latestVersion={data?.latestExtensionVersion} />
+            ))}
           </ul>
-        ) : (
+        ) : staleDevices.length ? null : (
           <p className={u.hint}>{loading ? '正在读取插件实例。' : '还没有插件上报心跳。'}</p>
         )}
+
+        {staleDevices.length ? (
+          <div className={`${u.card} ${u.flush}`}>
+            <button
+              type="button"
+              className={s.staleToggle}
+              aria-expanded={staleOpen}
+              aria-controls="x-monitor-stale-devices"
+              onClick={() => setStaleOpen((open) => !open)}
+            >
+              <span>过时版本 · {staleDevices.length} 台离线{staleVersions.length ? ` · v${staleVersions.join('、v')}` : ''}</span>
+              <span className={s.staleHint}>{staleOpen ? '收起' : '展开'}</span>
+            </button>
+            {staleOpen ? (
+              <ul id="x-monitor-stale-devices" className={`${s.deviceList} ${s.staleList}`}>
+                {staleDevices.map((device, index) => (
+                  <DeviceCard key={deviceKey(device, index)} device={device} latestVersion={data?.latestExtensionVersion} />
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       <div className={`${u.card} ${u.flush} ${s.calendarPanel}`}>

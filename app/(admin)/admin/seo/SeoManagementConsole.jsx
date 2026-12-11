@@ -8,6 +8,7 @@ import { listPublishedArticlePosts } from '../../../../lib/article/articlePosts'
 import { AdminButton, AdminPage, Section, StatCard, StatusPill } from '../../components/ui'
 import SeoRegistryTable from './SeoRegistryTable'
 import SeoGrowthRoadmap from './SeoGrowthRoadmap'
+import IndexNowRunsSection from './IndexNowRunsSection'
 
 const STATUS_META = {
   stable: { label: '稳定运行', tone: 'success' },
@@ -121,6 +122,8 @@ export default async function SeoManagementConsole() {
       >
         <SeoRegistryTable pages={pages} />
       </Section>
+
+      <IndexNowRunsSection />
 
       <Section className="mt-5" title="变更治理清单" description="把页面生命周期里的 SEO 动作固定下来，减少遗漏和互相冲突。">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">

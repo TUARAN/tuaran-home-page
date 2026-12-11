@@ -6,6 +6,7 @@ import { IconLock } from '@tabler/icons-react'
 
 import { WORK_BRIEFING_TITLE, workBriefingReadableRecords } from '../../../../lib/admin/workBriefingCatalog'
 import { BRIEFING_NAV, isBriefingCatalogTitle, placeBriefing } from '../../../../lib/admin/workBriefingNav'
+import { attachLegacyShareContent } from '../../../../lib/content/legacyShareContent'
 import { isPublicShareEnvelope, parseStoredShare } from '../../../../lib/content/shareDocument'
 import { WORK_BRIEFING_A_LIST } from '../work-briefing/aList'
 import { WORK_BRIEFING_DOCUMENTS } from '../work-briefing/documents'
@@ -220,20 +221,24 @@ function buildLibrary(memos, pdfs, notes, shares) {
     sourceId: note.id,
     share: bySource.get(`note:${note.id}`)?.record || null,
   }))
-  const shareItems = standalone.map(({ share, parsed, record }) => withPlace({
-    id: `share:${share.slug}`,
-    title: share.title || '未命名',
-    period: '文字',
-    sortKey: dateSortKey(share.created_at),
-    format: '文字',
-    lane: '备忘',
-    excerpt: String(parsed.text || '').slice(0, 120),
-    kind: 'shared',
-    text: parsed.text || '',
-    sourceType: parsed.sourceType,
-    sourceId: parsed.sourceId,
-    share: record,
-  }))
+  const shareItems = standalone.map(({ share, parsed, record }) => {
+    const text = parsed.text || share.legacyContent || ''
+    return withPlace({
+      id: `share:${share.slug}`,
+      title: share.title || '未命名',
+      period: '文字',
+      sortKey: dateSortKey(share.created_at),
+      format: '文字',
+      lane: '备忘',
+      excerpt: text.slice(0, 120),
+      kind: 'shared',
+      text,
+      legacyContentStatus: share.legacyContentStatus || '',
+      sourceType: parsed.sourceType,
+      sourceId: parsed.sourceId,
+      share: record,
+    })
+  })
   return [...reports, ...documents, ...memoItems, ...pdfItems, ...noteItems, ...shareItems].filter((item) => item.groupId).sort((left, right) => {
     const byTime = left.sortKey.localeCompare(right.sortKey)
     if (byTime !== 0) return byTime
@@ -376,7 +381,7 @@ function Reader({ item, body, onBack, onRehearse, onShare }) {
         ) : null}
         {item.kind === 'note' || item.kind === 'shared' ? (
           <div className="max-w-3xl whitespace-pre-wrap text-[15px] leading-8 text-[#2a2c26] dark:text-gray-200">
-            {(item.kind === 'note' ? item.bodyText : item.text) || '这份材料没有正文。'}
+            {(item.kind === 'note' ? item.bodyText : item.text) || (item.legacyContentStatus === 'decrypt-failed' ? '正文还在旧分享的密码信封里，这次没有解开。' : '这份材料没有正文。')}
           </div>
         ) : null}
         {item.kind === 'images' ? (
@@ -571,7 +576,16 @@ export default function WorkBriefingHub() {
     }
     load('/api/admin/private-documents', setPdfs)
     load('/api/admin/private-documents/notes', setNotes)
-    load('/api/admin/share', setShares)
+    fetch('/api/admin/share', { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : Promise.reject()))
+      .then(async (data) => {
+        const items = Array.isArray(data.items) ? data.items : []
+        const resolved = await Promise.all(items.map((item) => attachLegacyShareContent(item)))
+        if (!controller.signal.aborted) setShares(resolved)
+      })
+      .catch((error) => {
+        if (error.name !== 'AbortError') setShares([])
+      })
     return () => controller.abort()
   }, [refreshKey])
 

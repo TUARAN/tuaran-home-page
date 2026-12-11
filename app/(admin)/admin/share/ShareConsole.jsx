@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { decryptPayload, encryptPayload } from '../../../../lib/longCompass/crypto'
+import { encryptPayload } from '../../../../lib/longCompass/crypto'
+import { LEGACY_SHARE_PASSWORD, attachLegacyShareContent } from '../../../../lib/content/legacyShareContent'
 import { SHARED_NOTE_MAX_CONTENT_LENGTH } from '../../../../lib/content/shareContent'
 import { AdminPage } from '../../components/ui'
 import { LoadingState } from '../../../components/loading/LoadingPrimitives'
 
-const LEGACY_SHARE_PASSWORD = '123123'
 const MAX_EMBEDDED_IMAGE_BYTES = 600 * 1024
 const EMBEDDABLE_IMAGE_TYPES = new Set([
   'image/avif',
@@ -65,35 +65,6 @@ function readFileAsDataUrl(file) {
   })
 }
 
-function normalizeEnvelope(envelope) {
-  if (!envelope) return null
-  if (typeof envelope === 'object') return envelope
-  if (typeof envelope !== 'string') return null
-  try {
-    return JSON.parse(envelope)
-  } catch {
-    return null
-  }
-}
-
-async function resolveLegacyContent(item) {
-  if (item?.content) return item
-  const envelope = normalizeEnvelope(item?.envelope)
-  if (!envelope) return { ...item, legacyContentStatus: 'missing-envelope' }
-  try {
-    const decoded = await decryptPayload(envelope, LEGACY_SHARE_PASSWORD)
-    const legacyContent =
-      typeof decoded?.content === 'string' ? decoded.content : JSON.stringify(decoded, null, 2)
-    return {
-      ...item,
-      legacyContent,
-      legacyContentStatus: legacyContent ? 'decrypted' : 'empty',
-    }
-  } catch {
-    return { ...item, legacyContentStatus: 'decrypt-failed' }
-  }
-}
-
 export default function ShareAdminClient({ embedded = false }) {
   const [items, setItems] = useState([])
   const [loadingList, setLoadingList] = useState(true)
@@ -121,7 +92,7 @@ export default function ShareAdminClient({ embedded = false }) {
       const data = await safeJson(res)
       if (!res.ok) throw new Error(data?.error || `HTTP_${res.status}`)
       const rows = Array.isArray(data?.items) ? data.items : []
-      setItems(await Promise.all(rows.map(resolveLegacyContent)))
+      setItems(await Promise.all(rows.map(attachLegacyShareContent)))
     } catch (e) {
       setListError(e?.message || 'FETCH_FAILED')
     } finally {

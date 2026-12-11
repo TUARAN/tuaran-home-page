@@ -1,3 +1,6 @@
 # Historical deterministic test fixtures retained after the 2026-08-27 history rewrite.
 61a0c5846fe0999ec30a6037be38e66390591ca6:tests/deepseek-keys.test.mjs:generic-api-key:20
 6c7852cb3c56fd6c55b02854c831c90da5e9bbf8:tests/distribution/x-distribution.test.mjs:generic-api-key:36
+
+# IndexNow key is public by protocol (served at https://2aran.com/<key>.txt).
+02fa7e18fc30b633da0e4b7c427666a0d97c9de0:lib/seo/indexNow.mjs:generic-api-key:8

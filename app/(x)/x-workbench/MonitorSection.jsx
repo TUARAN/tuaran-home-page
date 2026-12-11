@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ACTION_LABELS, OBSERVED_AGENTS } from '../../../lib/x/workbench/observeCore'
-import { splitStaleOfflineDevices, summarizeReports } from '../../../lib/x/workbench/monitorPublic'
+import { splitStaleOfflineDevices, summarizeReports, summarizeTaskSuccesses } from '../../../lib/x/workbench/monitorPublic'
 import { ago, call } from './api'
 import u from './ui.module.css'
 import s from './board.module.css'
@@ -130,8 +130,10 @@ export default function MonitorSection() {
   const running = devices.filter((device) => device.phase === 'running').length
   const updateable = devices.filter((device) => device.updateAvailable).length
   const successes = tasks.reduce((sum, task) => sum + task.success, 0)
-  const dayActions = summarizeReports(reports)
   const activeTasks = tasks.filter((task) => task.success + task.failed + task.skipped + task.limited > 0)
+  const hasReport = reports.length > 0
+  const dayActions = hasReport ? summarizeReports(reports) : summarizeTaskSuccesses(tasks)
+  const showDayActions = hasReport || activeTasks.length > 0
   const maxBar = Math.max(1, ...trend.map((day) => day.success + day.failed + day.skipped + day.limited))
   const minDate = data?.minDate || adjacentDate(todayInShanghai(), -365)
   const maxDate = data?.maxDate || todayInShanghai()
@@ -273,12 +275,12 @@ export default function MonitorSection() {
               <dl className={s.actionGrid}>
                 {ACTION_LABELS.map(([key, label]) => (
                   <div key={key}>
-                    <dd>{reports.length ? dayActions[key] : '—'}</dd>
+                    <dd>{showDayActions ? dayActions[key] : '—'}</dd>
                     <dt>{label}</dt>
                   </div>
                 ))}
               </dl>
-              <p className={u.hint}>{reports.length ? `@${account} 当日自动同步日报。` : `@${account} 这一天还没有同步日报，任务结果见下。`}</p>
+              <p className={u.hint}>{hasReport ? `@${account} 当日自动同步日报。` : showDayActions ? `@${account} 当日成功回执。` : `@${account} 这一天没有确认动作。`}</p>
 
               {activeTasks.length ? (
                 <div className={u.tableWrap}>

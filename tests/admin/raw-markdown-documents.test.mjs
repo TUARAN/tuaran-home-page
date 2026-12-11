@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
@@ -51,19 +52,24 @@ test('asset/source rule still handles markdown ?raw imports', () => {
   assert.equal(rawRule.test.test('notes.md'), false)
 })
 
-test('all admin ?raw markdown documents are in the asset/source whitelist', () => {
+function collectRawMarkdownImports(dir, found = new Set()) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) collectRawMarkdownImports(full, found)
+    else if (/\.(?:js|jsx|mjs)$/.test(entry.name)) {
+      for (const match of readFileSync(full, 'utf8').matchAll(/from\s+['"]([^'"]+\.md)\?raw['"]/g)) {
+        found.add(path.basename(match[1]))
+      }
+    }
+  }
+  return found
+}
+
+test('every ?raw markdown import under app/ is in the asset/source whitelist', () => {
   const { rules } = buildWebpackConfig().module
   const rawRule = rules.find((rule) => rule?.type === 'asset/source')
-  const importedDocuments = [
-    'ui-ux-audit-roadmap.md',
-    'site-design-language.md',
-    'loading-motion-system.md',
-    'resource-book-reader.md',
-    'branch-management.md',
-    'seo-geo-growth-roadmap.md',
-    'site-health-audit.md',
-    'cloudflare-usage-incidents.md',
-  ]
+  const importedDocuments = [...collectRawMarkdownImports(path.resolve('app'))]
+  assert.ok(importedDocuments.includes('annual-review-2026.md'))
   for (const document of importedDocuments) {
     assert.equal(rawRule.test.test(path.join('docs', document)), true, document)
   }

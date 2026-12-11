@@ -16,7 +16,7 @@ const jsonLd = { '@context': 'https://schema.org', '@type': 'WebPage', name: tit
 export const metadata = {
   title: { absolute: `${title}｜X大互动` },
   description,
-  alternates: { canonical: path },
+  alternates: { canonical: canonicalUrl },
   openGraph: { type: 'website', title, description, url: canonicalUrl, locale: 'zh_CN' },
 }
 

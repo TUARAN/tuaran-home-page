@@ -8,6 +8,7 @@ import { WORK_BRIEFING_TITLE, workBriefingReadableRecords } from '../../../../li
 import { BRIEFING_NAV, isBriefingCatalogTitle, placeBriefing } from '../../../../lib/admin/workBriefingNav'
 import { attachLegacyShareContent } from '../../../../lib/content/legacyShareContent'
 import { isPublicShareEnvelope, parseStoredShare } from '../../../../lib/content/shareDocument'
+import { renderMarkdown } from '../../../../lib/research/markdown'
 import { WORK_BRIEFING_A_LIST } from '../work-briefing/aList'
 import { WORK_BRIEFING_DOCUMENTS } from '../work-briefing/documents'
 import { WORK_BRIEFING_REPORT_HTML } from '../work-briefing/reportHtml'
@@ -29,7 +30,7 @@ function groupTabClass(active) {
 }
 
 function withPlace(item) {
-  const place = isBriefingCatalogTitle(item.title) ? null : placeBriefing({ title: item.title, lane: item.lane })
+  const place = isBriefingCatalogTitle(item.title) ? null : placeBriefing({ title: item.title, lane: item.lane, kind: item.kind })
   if (!place) return { ...item, groupId: '', group: '', sectionId: '', section: '' }
   return { ...item, ...place }
 }
@@ -246,6 +247,19 @@ function buildLibrary(memos, pdfs, notes, shares) {
   })
 }
 
+function WritingBody({ text, empty }) {
+  const source = String(text || '')
+  if (!source.trim()) {
+    return <p className="max-w-3xl text-[15px] leading-8 text-[#6a6c63]">{empty}</p>
+  }
+  return (
+    <div
+      className="prose prose-sm max-w-3xl dark:prose-invert prose-headings:font-serif prose-headings:text-[#15140f] dark:prose-headings:text-gray-100 prose-p:leading-8 prose-li:leading-8 prose-table:text-[13px] [&_.table-scroll]:overflow-x-auto"
+      dangerouslySetInnerHTML={{ __html: renderMarkdown(source, { breaks: true }) }}
+    />
+  )
+}
+
 function Reader({ item, body, onBack, onRehearse, onShare }) {
   const [sheetIndex, setSheetIndex] = useState(0)
   const [tableQuery, setTableQuery] = useState('')
@@ -380,9 +394,10 @@ function Reader({ item, body, onBack, onRehearse, onShare }) {
           </div>
         ) : null}
         {item.kind === 'note' || item.kind === 'shared' ? (
-          <div className="max-w-3xl whitespace-pre-wrap text-[15px] leading-8 text-[#2a2c26] dark:text-gray-200">
-            {(item.kind === 'note' ? item.bodyText : item.text) || (item.legacyContentStatus === 'decrypt-failed' ? '正文还在旧分享的密码信封里，这次没有解开。' : '这份材料没有正文。')}
-          </div>
+          <WritingBody
+            text={item.kind === 'note' ? item.bodyText : item.text}
+            empty={item.legacyContentStatus === 'decrypt-failed' ? '正文还在旧分享的密码信封里，这次没有解开。' : '这份材料没有正文。'}
+          />
         ) : null}
         {item.kind === 'images' ? (
           <div className="space-y-4">

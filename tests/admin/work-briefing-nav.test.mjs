@@ -92,7 +92,7 @@ test('进度备忘按《导航》的分组归类，不再按关键词抢先匹�
   assert.equal(isBriefingCatalogTitle('导航'), true)
   assert.equal(placeBriefing({ title: '导航' }), null)
   assert.equal(BRIEFING_NAV.some((group) => group.label === '索引'), false)
-  assert.deepEqual(BRIEFING_NAV.map((group) => group.label), ['科创', '流程', '党团', '人力', '总结及其他', '述职材料'])
+  assert.deepEqual(BRIEFING_NAV.map((group) => group.label), ['科创', '流程', '党团', '人力', '总结及其他', '私记', '述职材料'])
   for (const [title, group, section] of MEMO_PLACEMENT) {
     assert.deepEqual(
       [placeBriefing({ title }).group, placeBriefing({ title }).section],
@@ -113,4 +113,16 @@ test('页内述职稿按材料种类归类，不跟进度备忘的关键词走',
   assert.equal(placeBriefing({ title: '第二次续签对稿', lane: '续签答辩' }).section, '续签答辩')
   assert.equal(placeBriefing({ title: '1、骏马奖（优秀个人奖）涂阿燃-申请', lane: '述职' }).section, '述职')
   assert.equal(placeBriefing({ title: '周报评分报告', lane: '周报' }).section, '周报')
+})
+
+test('私记不进保险与备忘，同名工作备忘仍留在原处', () => {
+  for (const title of ['李佳佳发脾气实录', '我眼中的 CMIC · 私密笔记', '2606 榴莲事件', '央国企的网评任务观察']) {
+    assert.deepEqual(
+      [placeBriefing({ title, kind: 'shared' }).group, placeBriefing({ title, kind: 'note' }).section],
+      ['私记', '私记'],
+      title,
+    )
+  }
+  assert.equal(placeBriefing({ title: '佳佳发气实录' }).section, '保险与备忘')
+  assert.equal(placeBriefing({ title: '健康保险' }).section, '保险与备忘')
 })

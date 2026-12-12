@@ -83,6 +83,8 @@ test('工作述职材料可以按正文检索并在页内阅读', async () => {
   assert.match(hub, /可以留密码，也可以不设/)
   assert.match(hub, /attachLegacyShareContent/)
   assert.match(hub, /legacyContent/)
+  assert.match(hub, /renderMarkdown/)
+  assert.match(hub, /WritingBody/)
   assert.doesNotMatch(hub, /文档分享|密码分享|PDF 文件/)
   assert.doesNotMatch(hub, /lg:grid-cols-\[minmax\(260px,340px\)_minmax\(0,1fr\)\]/)
   assert.doesNotMatch(hub, /从左侧选择一份材料/)

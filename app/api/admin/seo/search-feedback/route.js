@@ -3,10 +3,10 @@ import { getOptionalRequestContext } from '@cloudflare/next-on-pages'
 import { getOwnerOrReject } from '../../../../../lib/admin/adminAuth'
 import { getD1 } from '../../../../../lib/db/d1'
 import { RICH_PAGE_SEO } from '../../../../../lib/site/richPageSeo'
-import { normalizeImport, useRichPaths } from '../../../../../lib/seo/searchFeedback.mjs'
+import { normalizeImport, setRichPagePaths } from '../../../../../lib/seo/searchFeedback.mjs'
 import { pullSearchFeedback, readGscCredentials } from '../../../../../lib/seo/searchFeedbackSync.mjs'
 
-useRichPaths(Object.values(RICH_PAGE_SEO).map((page) => page.canonical || page.url || ''))
+setRichPagePaths(Object.values(RICH_PAGE_SEO).map((page) => page.canonical || page.url || ''))
 import { applyFeedbackResult, readSearchFeedback, setTaskStatus } from '../../../../../lib/seo/searchFeedbackStore.js'
 
 export const runtime = 'edge'

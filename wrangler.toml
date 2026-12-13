@@ -39,6 +39,10 @@ XUNHUPAY_QUERY_URL = "https://api.xunhupay.com/payment/query.html"
 # 使用 DAILY_TOP_INGEST_SECRET（请求头 x-daily-top-secret，或 Authorization: Bearer）。
 # 只作为 Cloudflare Pages Secret 配置在 Production 与 Preview，不要写入本文件，
 # 也不要复用其他 Secret。对象写入 CONTENT_FEED 的 interaction/daily-top/YYYY-MM-DD.json。
+# 搜索效果反馈使用 GOOGLE_SEARCH_CONSOLE_CREDENTIALS（服务账号 JSON）
+# 与 BING_WEBMASTER_API_KEY。两者都只作为 Cloudflare Secret 配置，不要写入本文件。
+# 服务账号邮箱还要加为 Search Console 资源用户。站点默认 sc-domain:2aran.com
+# 与 https://2aran.com/，可用 GOOGLE_SEARCH_CONSOLE_SITE、BING_WEBMASTER_SITE 覆盖。
 # 周总结端点优先使用 WEEKLY_SUMMARY_SECRET；未配置时兼容复用
 # PUBLIC_OPINION_COLLECT_SECRET，避免现有定时任务环境需要重复配置。
 # Mac → NAS Qwen 本地调用同步使用 LOCAL_LLM_SYNC_SECRET；

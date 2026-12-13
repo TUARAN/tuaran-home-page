@@ -47,6 +47,12 @@ test('工作述职按续签、季度年度、周报分类，考核材料不入�
   assert.ok(WORK_BRIEFING_RECORDS.some((item) => item.kind === 'rehearsal'))
 })
 
+test('标题里的八位日期写入排序，不再标成未标日期', () => {
+  const plan = WORK_BRIEFING_DOCUMENTS.find((item) => item.title.endsWith('_20211027'))
+  assert.equal(plan.period, '2021-10-27')
+  assert.equal(plan.sortKey, '2021-10-27')
+})
+
 test('工作述职材料可以按正文检索并在页内阅读', async () => {
   const salary = WORK_BRIEFING_DOCUMENTS.find((item) => item.title === '2024-调薪')
   const midYear = WORK_BRIEFING_DOCUMENTS.find((item) => item.title === '2024 年年中总结')

@@ -13,7 +13,7 @@ import {
   parseBingPages,
   planTaskWrites,
   searchWindow,
-  useRichPaths,
+  setRichPagePaths,
 } from '../../lib/seo/searchFeedback.mjs'
 import { pullSearchFeedback, signServiceAccountJwt } from '../../lib/seo/searchFeedbackSync.mjs'
 import { saveSourceSnapshot, setTaskStatus } from '../../lib/seo/searchFeedbackStore.js'
@@ -43,7 +43,7 @@ test('search window ends two Pacific days ago and covers 28 days', () => {
 })
 
 test('page type follows the public site path', () => {
-  useRichPaths(['/claude-relay-market'])
+  setRichPagePaths(['/claude-relay-market'])
   assert.equal(classifySearchUrl('https://2aran.com/claude-relay-market'), 'rich-page')
   assert.equal(classifySearchUrl('https://2aran.com/articles/research/topics/a'), 'research')
   assert.equal(classifySearchUrl('https://2aran.com/articles/a'), 'article')

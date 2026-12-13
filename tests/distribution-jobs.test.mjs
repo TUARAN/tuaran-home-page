@@ -22,6 +22,7 @@ import {
   reportDistributionResult,
   reportDistributionRetro,
   summarizeJobStatus,
+  sweepStaleDistributionJobs,
   updateDistributionJobAdminNote,
   updateDistributionJobInvokedBy,
   updateDistributionJobPlannedAt,
@@ -327,7 +328,10 @@ test('收尾状态按目标平台的成功结果计算', () => {
   const targets = ['juejin', 'csdn']
   assert.equal(summarizeJobStatus(targets, [{ platformId: 'juejin', status: 'published' }, { platformId: 'csdn', status: 'reviewing' }]), 'done')
   assert.equal(summarizeJobStatus(targets, [{ platformId: 'juejin', status: 'published' }, { platformId: 'csdn', status: 'draft' }]), 'partial', 'draft 不算成功')
-  assert.equal(summarizeJobStatus(targets, [{ platformId: 'juejin', status: 'published' }, { platformId: 'csdn', status: 'skipped' }]), 'partial')
+  assert.equal(summarizeJobStatus(targets, [{ platformId: 'juejin', status: 'published' }, { platformId: 'csdn', status: 'skipped' }]), 'done', '跳过的平台不计入（#897）')
+  assert.equal(summarizeJobStatus(targets, [{ platformId: 'juejin', status: 'failed' }, { platformId: 'csdn', status: 'skipped' }]), 'failed')
+  assert.equal(summarizeJobStatus(targets, [{ platformId: 'juejin', status: 'skipped' }, { platformId: 'csdn', status: 'skipped' }]), 'cancelled', '全部跳过记为取消')
+  assert.equal(summarizeJobStatus(['juejin', 'csdn', 'weibo'], [{ platformId: 'juejin', status: 'published' }, { platformId: 'csdn', status: 'skipped' }]), 'partial', '未报平台不算成功')
   assert.equal(summarizeJobStatus(targets, [{ platformId: 'juejin', status: 'failed' }]), 'failed')
   assert.equal(summarizeJobStatus(targets, []), 'failed')
 })
@@ -687,4 +691,81 @@ test('迁移 0144 未跑时台账照常列出，复盘为空', async () => {
   const { jobs: [listed] } = await listDistributionJobs(db)
   assert.equal(listed.retro, null)
   assert.deepEqual(listed.events, [])
+})
+
+test('跳过：必须写原因，不要求重试，收尾不计入（#897）', async () => {
+  const db = await createD1()
+  const { id, token } = await createDistributionJob(db, { ...ARTICLE, platformIds: ['juejin', 'csdn', 'weibo'] }, { now: 1_000 })
+  await claimDistributionJob(db, id, token, 2_000)
+  const agent = { agent: 'Grok Bot', model: 'computer-use' }
+  await assert.rejects(reportDistributionResult(db, id, token, { platformId: 'csdn', status: 'skipped', notes: '  ', ...agent }, 3_000), /SKIP_REASON_REQUIRED/)
+  await reportDistributionResult(db, id, token, { platformId: 'juejin', status: 'reviewing', articleUrl: 'https://juejin.cn/post/1', ...agent }, 3_000)
+  await reportDistributionResult(db, id, token, { platformId: 'csdn', status: 'skipped', notes: '本窗口只跑第 1 批', ...agent }, 3_000)
+  await reportDistributionResult(db, id, token, { platformId: 'weibo', status: 'skipped', notes: '本窗口只跑第 1 批', ...agent }, 3_000)
+  // 跳过不算「未成功」信号，顺利时复盘可以不列问题。
+  const retro = await reportDistributionRetro(db, id, token, { ...agent, summary: '掘金审核中，其余本轮不执行', issues: [] }, 4_000)
+  assert.deepEqual(retro.signals, [])
+  const finished = await finishDistributionJob(db, id, token, 5_000)
+  assert.equal(finished.status, 'done')
+})
+
+test('全部跳过的任务收尾为已取消', async () => {
+  const db = await createD1()
+  const { id, token } = await createDistributionJob(db, { ...ARTICLE, platformIds: ['weibo', 'csdn'] }, { now: 1_000 })
+  const agent = { agent: 'Grok Bot', model: 'computer-use' }
+  await reportDistributionResult(db, id, token, { platformId: 'weibo', status: 'skipped', notes: '第 2 批不执行', ...agent }, 2_000)
+  await reportDistributionResult(db, id, token, { platformId: 'csdn', status: 'skipped', notes: '第 2 批不执行', ...agent }, 2_000)
+  await reportDistributionRetro(db, id, token, { ...agent, summary: '本轮不执行', issues: [] }, 3_000)
+  assert.equal((await finishDistributionJob(db, id, token, 4_000)).status, 'cancelled')
+})
+
+test('领取时 token 从领取起重新计时（#897）', async () => {
+  const db = await createD1()
+  const { id, token } = await createDistributionJob(db, ARTICLE, { now: 1_000 })
+  const claimAt = 1_000 + DISTRIBUTION_JOB_TOKEN_TTL_MS - 10
+  assert.ok(await claimDistributionJob(db, id, token, claimAt))
+  const row = db.sqlite.prepare('SELECT token_expires_at FROM distribution_jobs WHERE id = ?').get(id)
+  assert.equal(row.token_expires_at, claimAt + DISTRIBUTION_JOB_TOKEN_TTL_MS)
+  assert.ok(await claimDistributionJob(db, id, token, claimAt + 60_000), '原有效期过后仍可继续')
+})
+
+test('清理僵死领取与过期观点帖（#897）', async () => {
+  const db = await createD1()
+  const agent = { agent: 'Grok Bot', model: 'computer-use' }
+  const status = (id) => db.sqlite.prepare('SELECT status, claimed_at, finished_at FROM distribution_jobs WHERE id = ?').get(id)
+
+  // 领取后没有任何回报、token 过期：退回待领取，可重新签发再领。
+  const empty = await createDistributionJob(db, { ...ARTICLE, contentKey: 'empty' }, { now: 1_000 })
+  await claimDistributionJob(db, empty.id, empty.token, 2_000)
+  // 有部分回报、token 过期：按已报结果收尾。
+  const half = await createDistributionJob(db, { ...ARTICLE, contentKey: 'half', platformIds: ['juejin', 'csdn'] }, { now: 1_000 })
+  await claimDistributionJob(db, half.id, half.token, 2_000)
+  await reportDistributionResult(db, half.id, half.token, { platformId: 'juejin', status: 'published', articleUrl: 'https://juejin.cn/post/2', ...agent }, 3_000)
+  // 仍在有效期内的领取不动。
+  const live = await createDistributionJob(db, { ...ARTICLE, contentKey: 'live' }, { now: 1_000 })
+  // 长文待领取不动；观点帖过了计划时间 24 小时取消，未到的不动。
+  const pendingArticle = await createDistributionJob(db, { ...ARTICLE, contentKey: 'pending-article' }, { now: 1_000 })
+  const day = 24 * 60 * 60 * 1000
+  const now = Date.parse('2026-12-13T12:00:00+08:00')
+  const short = (key, plannedAt) => createDistributionJob(db, {
+    contentShape: 'short', title: key, url: `${SITE_ORIGIN}/feed/${key}`, summary: '', bodyText: '观点', contentKey: key, platformIds: ['weibo'], plannedAt,
+  }, { now: now - 3 * day })
+  const oldShort = await short('elon-watch:old', now - day - 1)
+  const freshShort = await short('elon-watch:fresh', now - day + 60_000)
+  await claimDistributionJob(db, live.id, (await reissueDistributionJobToken(db, live.id, now - 1_000)).token, now - 1_000)
+
+  const swept = await sweepStaleDistributionJobs(db, now)
+  assert.deepEqual(swept, { released: 1, settled: 1, expired: 1 })
+  assert.equal(status(empty.id).status, 'pending')
+  assert.equal(status(empty.id).claimed_at, null)
+  assert.equal(status(half.id).status, 'partial', '未报的 csdn 不算成功')
+  assert.equal(status(half.id).finished_at, now)
+  assert.equal(status(live.id).status, 'claimed')
+  assert.equal(status(pendingArticle.id).status, 'pending')
+  assert.equal(status(oldShort.id).status, 'cancelled')
+  assert.equal(status(freshShort.id).status, 'pending')
+
+  const reissued = await reissueDistributionJobToken(db, empty.id, now)
+  assert.ok(await claimDistributionJob(db, empty.id, reissued.token, now), '退回后可重新领取')
+  assert.deepEqual(await sweepStaleDistributionJobs(db, now), { released: 0, settled: 0, expired: 0 }, '重复清理无副作用')
 })

@@ -13,6 +13,7 @@ import {
   NO_STORE,
   reissueDistributionJobToken,
   summarizeDistributionExecutors,
+  sweepStaleDistributionJobs,
   updateDistributionJobAdminNote,
   updateDistributionJobInvokedBy,
   updateDistributionJobPlannedAt,
@@ -31,6 +32,8 @@ export async function GET(req) {
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1)
     const pageSize = Math.max(1, Math.min(100, Number(url.searchParams.get('pageSize')) || 10))
     const db = getD1()
+    // #897：列表前先清理领取超时和过期的观点帖，台账不再堆积僵死的执行中 / 待领取。
+    const swept = await sweepStaleDistributionJobs(db)
     const listed = await listDistributionJobs(db, {
       limit: pageSize,
       offset: (page - 1) * pageSize,
@@ -43,7 +46,7 @@ export async function GET(req) {
     })
     const executors = await listDistributionJobExecutorLabels(db)
     const executorStats = await summarizeDistributionExecutors(db)
-    return Response.json({ ...listed, page, pageSize, executors, executorStats }, { headers: NO_STORE })
+    return Response.json({ ...listed, page, pageSize, executors, executorStats, swept }, { headers: NO_STORE })
   } catch (error) {
     return distributionJobErrorResponse(error, 'List distribution jobs')
   }

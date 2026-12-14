@@ -1,5 +1,6 @@
-import { getD1 } from '../../../../lib/db/d1'
-import { listIndexNowRuns } from '../../../../lib/seo/indexNowStore'
+'use client'
+
+import { useEffect, useState } from 'react'
 import { Section, StatusPill } from '../../components/ui'
 
 const RUN_META = {
@@ -16,17 +17,38 @@ function formatTime(ms) {
   return new Date(ms).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
 }
 
-async function loadRuns() {
-  try {
-    return { data: await listIndexNowRuns(getD1(), 15) }
-  } catch (error) {
-    return { error: String(error?.message || error) }
-  }
+function readError(body, status) {
+  return String(body?.detail || body?.error || `HTTP ${status}`).slice(0, 160)
 }
 
-export default async function IndexNowRunsSection() {
-  const { data, error } = await loadRuns()
+export default function IndexNowRunsSection() {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
   const workflowUrl = 'https://github.com/TUARAN/tuaran-home-page/actions/workflows/indexnow.yml'
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      try {
+        const response = await fetch('/api/admin/indexnow', {
+          cache: 'no-store',
+          headers: { Accept: 'application/json' },
+        })
+        const body = await response.json().catch(() => null)
+        if (!response.ok || !body?.ok) throw new Error(readError(body, response.status))
+        if (!cancelled) {
+          setData(body)
+          setError('')
+        }
+      } catch (cause) {
+        if (!cancelled) setError(String(cause?.message || cause).slice(0, 160))
+      }
+    }
+    load()
+    return () => { cancelled = true }
+  }, [])
+
+  const missingTable = /no such table|INDEXNOW_TABLE_MISSING/i.test(error)
 
   return (
     <Section
@@ -37,8 +59,11 @@ export default async function IndexNowRunsSection() {
     >
       {error ? (
         <p className="mb-0 text-[12.5px] leading-6 text-amber-700 dark:text-amber-300">
-          读不到 IndexNow 记录：{error.slice(0, 160)}。如果提示表不存在，需要先在线上 D1 执行 migrations/0153_indexnow.sql。
+          读不到 IndexNow 记录：{error}
+          {missingTable ? '。需要先在线上 D1 执行 migrations/0153_indexnow.sql。' : ''}
         </p>
+      ) : !data ? (
+        <p className="mb-0 text-[12.5px] leading-6 text-[#62645b] dark:text-gray-400">正在读取 IndexNow 记录。</p>
       ) : (
         <>
           <p className="mt-0 text-[12.5px] leading-6 text-[#55574f] dark:text-gray-400">

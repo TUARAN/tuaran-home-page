@@ -44,7 +44,6 @@
 .tracks {
   right: calc(var(--planet-size) / 2);
   width: calc(100% - var(--planet-size) / 2);
-  min-width: 34rem;
 }
 
 .tracks path { vector-effect: non-scaling-stroke; }
@@ -53,15 +52,9 @@
 .planet { width: var(--planet-size); }
 .ring { transform-origin: center; transform: rotate(-32deg); }
 
-.flow, .satellite, .sweep, .arrival {
+.flow, .sweep, .arrival {
   stroke: var(--orbit-accent);
   opacity: 0;
-}
-
-.satellite {
-  stroke-width: 5;
-  stroke-linecap: round;
-  stroke-dasharray: 0 1;
 }
 
 /* 三条路径都从左向右绘制，按归一化长度同步抵达右端。 */
@@ -70,28 +63,8 @@
 .arrival { transform-origin: center; vector-effect: non-scaling-stroke; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .flow, .satellite { opacity: 1; }
-  .signal {
-    --spacing: 320px;
-    stroke-dasharray: 0 var(--spacing);
-    animation: flow 9s linear -2s infinite;
-  }
-  .signal:nth-child(2) { animation-duration: 7s; animation-delay: -4s; }
-  .signal:nth-child(3) { animation-duration: 11s; animation-delay: -10s; }
-  .satellite { animation: orbit 8s linear infinite; }
+  .flow { opacity: 1; }
   .ring { transition: transform .8s ease-in-out; }
-}
-
-@supports (width: 1cqi) {
-  .signal { --spacing: clamp(72px, 55cqi, 640px); }
-}
-
-@keyframes flow {
-  to { stroke-dashoffset: calc(-1 * var(--spacing)); }
-}
-
-@keyframes orbit {
-  to { stroke-dashoffset: -1; }
 }
 
 @keyframes sweep {
@@ -121,9 +94,9 @@
   .branch:hover .nodes { stroke: var(--orbit-accent); }
 }
 
-@container (max-width: 34rem) {
-  .tracks { min-width: 23rem; }
-  .signal:first-child { display: none; }
+@container (max-width: 18rem) {
+  .tracks { top: 20%; height: 60%; }
+  .tracks > path { display: none; }
 }
 
 .film {

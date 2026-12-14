@@ -8,7 +8,7 @@ const tracks = [
 ]
 
 // 圆头短线用屏幕像素描边，横向拉伸图形时节点仍是圆的。
-const nodes = 'M40 32h.01M104 14h.01M128 32h.01M195 50h.01M244 32h.01M275 59h.01M357 32h.01M427 17h.01M477 32h.01M517 6h.01M560 52h.01M611 17h.01M655 32h.01M694 32h.01M780 13h.01M826 32h.01M875 13h.01M898 47h.01M923 32h.01M971 32h.01'
+const nodes = 'M40 32h.01M195 50h.01M357 32h.01M592 17h.01M826 32h.01'
 
 export default function HomeBranchTrace() {
   return (
@@ -21,23 +21,19 @@ export default function HomeBranchTrace() {
         <path d={nodes} stroke="currentColor" strokeWidth="6" />
         <path d={nodes} className={styles.nodes} strokeWidth="3.6" />
         <path d={nodes} className={styles.litNodes} strokeWidth="3.6" />
+        {/* 单个光点轮流走上、下支线。两个 M 命令之间直接回到起点，不会逆行。 */}
         <g className={styles.flow}>
-          {tracks.map((d) => (
-            <g key={d} className={styles.signal}>
-              <path d={d} strokeWidth="11" opacity=".17" />
-              <path d={d} strokeWidth="4.5" />
-            </g>
-          ))}
+          <path d="M0 0h.01" strokeWidth="11" opacity=".17" />
+          <path d="M0 0h.01" strokeWidth="5" />
+          <animateMotion path={tracks[1] + tracks[2]} dur="18s" repeatCount="indefinite" />
         </g>
         <g className={styles.sweep}>
           {tracks.map((d) => <path key={d} d={d} pathLength="1" />)}
         </g>
       </svg>
       <svg className={styles.planet} viewBox="0 0 64 64" fill="none" stroke="currentColor">
-        <circle cx="32" cy="32" r="19" strokeDasharray="1 4" />
         <g className={styles.ring}>
           <ellipse cx="32" cy="32" rx="29" ry="8" />
-          <ellipse className={styles.satellite} cx="32" cy="32" rx="29" ry="8" pathLength="1" />
         </g>
         <circle cx="32" cy="32" r="7" fill="var(--orbit-accent)" stroke="none" />
         <circle className={styles.arrival} cx="32" cy="32" r="7" />

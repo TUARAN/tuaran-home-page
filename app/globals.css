@@ -2169,6 +2169,18 @@
     background: color-mix(in srgb, #f5e3db 92%, var(--site-panel-strong));
   }
 
+  .home-section-icon-action--frontendWeekly {
+    color: #4f633f;
+    border-color: color-mix(in srgb, #4f633f 32%, var(--site-line));
+    background: color-mix(in srgb, #eef3e8 86%, var(--site-panel-strong));
+  }
+
+  .home-section-icon-action--frontendWeekly:hover:not(:disabled) {
+    color: #3a4b2e;
+    border-color: color-mix(in srgb, #4f633f 48%, var(--site-line));
+    background: color-mix(in srgb, #e3ebd9 92%, var(--site-panel-strong));
+  }
+
   .home-section-icon-action--resetCalendar {
     color: #9a7838;
     border-color: color-mix(in srgb, #9a7838 32%, var(--site-line));
@@ -2335,6 +2347,18 @@
     color: #ffc7b0;
     border-color: #8f5846;
     background: color-mix(in srgb, #382622 86%, transparent);
+  }
+
+  .dark .home-section-icon-action--frontendWeekly {
+    color: #c0d6ac;
+    border-color: #3d4c34;
+    background: color-mix(in srgb, #1c2418 78%, transparent);
+  }
+
+  .dark .home-section-icon-action--frontendWeekly:hover:not(:disabled) {
+    color: #d5e8c4;
+    border-color: #526345;
+    background: color-mix(in srgb, #24301e 86%, transparent);
   }
 
   .dark .home-section-icon-action--resetCalendar {
@@ -3271,17 +3295,20 @@
     color: var(--site-faint);
   }
 
-  .home-github-trending-list {
+  .home-github-trending-list,
+  .home-frontend-weekly-list {
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  .home-github-trending-list > li + li {
+  .home-github-trending-list > li + li,
+  .home-frontend-weekly-list > li + li {
     border-top: 1px solid var(--site-line);
   }
 
-  .home-github-trending-item {
+  .home-github-trending-item,
+  .home-frontend-weekly-item {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 0.75rem;
@@ -3291,16 +3318,19 @@
     color: inherit;
   }
 
-  .home-github-trending-item:hover .home-github-trending-name {
+  .home-github-trending-item:hover .home-github-trending-name,
+  .home-frontend-weekly-item:hover .home-frontend-weekly-name {
     color: var(--site-accent-strong);
   }
 
-  .home-github-trending-item:focus-visible {
+  .home-github-trending-item:focus-visible,
+  .home-frontend-weekly-item:focus-visible {
     outline: 2px solid var(--site-accent);
     outline-offset: 3px;
   }
 
-  .home-github-trending-name {
+  .home-github-trending-name,
+  .home-frontend-weekly-name {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3310,13 +3340,15 @@
     line-height: 1.4;
   }
 
-  .home-github-trending-stars {
+  .home-github-trending-stars,
+  .home-frontend-weekly-section {
     font-size: 11px;
     font-variant-numeric: tabular-nums;
     color: var(--site-muted);
   }
 
-  .home-github-trending-blurb {
+  .home-github-trending-blurb,
+  .home-frontend-weekly-blurb {
     grid-column: 1 / -1;
     overflow: hidden;
     text-overflow: ellipsis;

@@ -1,7 +1,7 @@
 # SEO / GEO 现状审计与内容增长改造路线图
 
-更新日期：2026-11-30
-状态：A1、A2 已上线并经线上抽检；路由 SEO 审计（C2 的源码静态部分）已接入 CI；A3 结构化数据直出、A4 首页 H1 与 canonical 已实现并通过完整构建验证，待部署；A6 已实现待跑 migration 0153；A5、B1–B4、C1、C3、C4 未开始，C2 的线上检查部分未做
+更新日期：2026-12-14
+状态：A1、A2 已上线并经线上抽检；路由 SEO 审计（C2 的源码静态部分）已接入 CI；A3 结构化数据直出已上线（2026-12-14 调研详情抽检）；A4 首页 H1 与 canonical 已实现并通过完整构建验证，线上待抽检；A5 已完成 7 天真实请求核验，Cloudflare 放行设置待站长调整后复测；A6 已实现待跑 migration 0153；B1–B4、C1、C3、C4 未开始，C2 的线上检查部分未做
 分析与后台路线图接入：GPT6-Astra（按站长要求署名）
 适用站点：https://2aran.com
 用途：内部审计、后续任务拆分与验收；不作为公开调研发布。
@@ -65,6 +65,8 @@
 
 这不等于“禁止所有 AI 搜索”。OpenAI 的搜索爬虫与训练爬虫分开控制；robots 放行也不能证明 WAF 放行。后续应按目标平台的官方 agent 和 IP 验证规则检查真实请求，不以伪造 User-Agent 的成功请求作为充分证据，不为追求收录直接关闭全站防护。
 
+2026-12-14 用真实请求复核（见第 9 节 A5 记录）：托管段里的 Baiduspider、KimiBot、PetalBot 是搜索类爬虫，被禁止后真实爬虫不再抓取；PerplexityBot 没有被 robots 禁止，却在边缘被托管规则拦截。robots 与边缘两层要分开判断。
+
 ## 4. 改造原则
 
 1. 优先保证公开正文、链接、日期和结构化数据可直接读取。
@@ -119,7 +121,7 @@
 - [x] **A2｜高：发现入口内容覆盖。** 已上线（2026-09-10 实现；2026-11-30 线上抽检：`/articles/published` HTTP 200，不执行 JS 即可读到 411 条文章链接，抽样的数据库文章 `blogger-future-community` 同时出现在 `/sitemap.xml` 与 `/rss.xml`）。复用 `listPublishedArticlePosts({ metadataOnly: true })`，仅查询 published 元数据；按详情页优先级排除静态同名 slug、调研重定向和日记旧入口，重复 slug 去重。`/sitemap.xml`、`/rss.xml`、`/articles/published` 通过 rewrites 共用一个 Edge 函数；目录提供普通 HTML 链接，公开数据库文章无需客户端 JS 即可发现。
 - [x] **A3｜高：直接输出结构化数据。** 已实现，待部署（2026-11-29，Claude Code，#720）。新增 `lib/site/jsonLd.js` 的 `serializeJsonLd`（转义 `<` `>` `&` U+2028 U+2029，`JSON.parse` 结果不变）与 `app/(site)/components/JsonLd.jsx`；全站布局、调研详情、文章详情、年终总结、日记、富页面及 7 个工具 / 资源页从 `next/script` 或未转义 `JSON.stringify` 改为普通 `<script type="application/ld+json">`。已自带转义的其余页面未改动。`tests/seo/structured-data.test.mjs` 禁止回退。待上线后用官方富媒体结果测试抽检。
 - [x] **A4｜中：首页基础元信息。** 已实现，待部署（2026-11-29，Claude Code，#720）。首页 `metadata.alternates.canonical = '/'`（根 layout 仍不设 canonical，避免子页继承）；首页加中英双语 `sr-only` H1，视觉不变。可见 H1 涉及首页设计，留待站长决定。
-- [ ] **A5｜高：真实爬虫访问核验。** 核对目标平台、robots、Cloudflare 拦截与真实日志。验收：记录验证身份、时间、URL、状态及挑战情况；不足以确认的项目继续标为待验证。
+- [ ] **A5｜高：真实爬虫访问核验。** 核对目标平台、robots、Cloudflare 拦截与真实日志。验收：记录验证身份、时间、URL、状态及挑战情况；不足以确认的项目继续标为待验证。（2026-12-14 已完成一次 7 天核验，结果见第 9 节；待站长在 Cloudflare 放行百度、Kimi、PetalBot 与 PerplexityBot 后复测，复测确认真实爬虫返回 200 再勾选。）
 - [x] **A6｜中：IndexNow 增量通知。**（2026-12-11 代码已实现，Issue #891：`scripts/indexnow-submit.mjs` + `.github/workflows/indexnow.yml` + `/api/automation/indexnow`，记录见后台 SEO 管理；需执行 migration 0153 后生效） 先核对外部是否已接入；仅在内容发布成功且 URL 可访问后通知实质变更。验收：密钥文件验证成功，去重、重试、响应记录齐全；提交成功与收录成功分开显示。
 
 ### A2 验收记录（2026-09-10）
@@ -184,6 +186,7 @@
 | 2026-09-14 | C2 路由 SEO 审计（源码静态部分） | 已接入 CI | `6fc94fc49`：路由审计脚本、静态页登记与快照；HTTP / 线上检查部分未做，C2 不勾选 |
 | 2026-11-30 | 状态复核 | 已完成记录 | 对照 git 历史与线上 HTML 抽检：A1、A2 已上线；A3 文章 / 调研详情与站点级 JSON-LD 仍不在初始 HTML；A4 首页仍无 canonical 与 H1；未发现 A5、A6、B 组、C1、C3 的改动；`llms.txt` 2026-06 前已存在，C4 的按需整理未做。同日修复 `/checkin` 缺 OG / JSON-LD 导致的 CI 红灯（`7c82f61a2`） |
 | 2026-11-29 | A3 结构化数据直出、A4 首页 H1 / canonical | 已实现，完整构建验证通过，待部署 | Claude Code，Issue #720；`npm run seo:audit` 30/30 通过；`npm run pages:build:public` 通过。扫描 217 个预渲染 HTML：JSON-LD 全部可解析，`self.__next_s` 中无 ld+json，无重复 Person；首页初始 HTML 含 H1 与 `https://2aran.com` canonical。调研详情、`articles/[slug]` 等 Edge 页面不在预渲染产物中，靠代码路径与源码扫描测试覆盖，部署后需线上抽检及官方工具验证 |
+| 2026-12-14 | A5 真实爬虫访问核验 | 已核验，待站长调整 Cloudflare 后复测 | Claude Code。数据：Cloudflare GraphQL `httpRequestsAdaptiveGroups`，窗口 2026-12-07 至 2026-12-14，按 User-Agent 统计状态码、`securityAction`、`securitySource` 与来源 IP；OpenAI、Perplexity 按官方 IP 段 JSON 核对身份。结果：OAI-SearchBot 39,208 次，97% 返回 200，抽查 IP 均在 OpenAI 官方段内；ChatGPT-User 1,288 次、Claude-SearchBot 478 次、Claude-User 87 次均正常；Sogou 9,675 次、YisouSpider 7,890 次正常；Googlebot 3,612 次、bingbot 3,630 次正常，Googlebot 的 47 次拦截全部来自 185.177.72.x，为冒名请求。问题：PerplexityBot 75 次中 53 次 403，来源 18.97.9.96–103 在 Perplexity 官方段内，读取 robots.txt 放行，抓文章被 `firewallManaged` 拦截；Baiduspider 84 次全部来自非百度 IP（台湾 HiNet 等），真实百度爬虫遵守托管 robots 禁止规则，7 天内未抓取；KimiBot 0 次；Bytespider 只读 robots.txt。待办：站长在 Cloudflare AI Crawl Control 将 Baiduspider、KimiBot、PetalBot 改为 Allow（若屏蔽百度并非有意），定位并只放行 PerplexityBot 的拦截规则，可选在 Content-Signal 加 `ai-input=yes`；一至两周后用同一查询复测。限制：wrangler OAuth 令牌无权读取 Bot Management、WAF 规则集与 AI Crawl Control 配置，托管 robots 段由 AI Crawl Control 生成属推断；免费套餐不提供 ASN 字段，Claude、搜狗、神马 IP 未按官方段逐一验证；豆包、Kimi 回答实际依赖的爬虫未核实 |
 
 后续每完成一项，记录任务 ID、改动范围、测试 / 线上验证、部署状态、相关提交（如有）与剩余风险。代码完成但未上线时明确写“待部署”，不可仅凭本地测试将线上问题标为解决。
 

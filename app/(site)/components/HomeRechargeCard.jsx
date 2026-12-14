@@ -1,0 +1,45 @@
+import { IconArrowUpRight } from '@tabler/icons-react'
+
+import { findShopItem } from '../../../lib/shop/shopCatalog'
+import { T } from './LocaleProvider'
+import styles from './HomeRechargeCard.module.css'
+
+export default function HomeRechargeCard({ site }) {
+  const offer = findShopItem(site.id)
+  if (offer?.status !== 'available' || !offer.href) return null
+
+  return (
+    <aside className={styles.promo} aria-labelledby="home-recharge-title">
+      <a
+        className={`${styles.card} no-external-arrow`}
+        href={offer.href}
+        target="_blank"
+        rel="sponsored noopener noreferrer"
+        data-analytics-event="shop_item_click"
+        data-analytics-surface="home_recharge"
+        data-analytics-destination-id={site.id}
+      >
+        <div className={styles.copy}>
+          <h2 id="home-recharge-title" className="font-serif">
+            <T zh={site.label} en={site.labelEn} />
+          </h2>
+          <span className={styles.tag}><T zh="推广" en="Ad" /></span>
+          <p><T zh="ChatGPT 账号直充" en="ChatGPT subscription top-ups" /></p>
+        </div>
+        <svg className={styles.orbit} aria-hidden="true" viewBox="0 0 144 108" fill="none" stroke="currentColor">
+          <circle cx="72" cy="54" r="49" strokeDasharray="1 5.41" strokeWidth="3" />
+          <circle cx="72" cy="54" r="40" />
+          <ellipse cx="72" cy="54" rx="74" ry="17" transform="rotate(-26 72 54)" />
+          <circle cx="72" cy="54" r="31" fill="var(--sem-warn-bg)" />
+          <path d="M77 32 56 57h14l-4 19 22-26H74z" fill="currentColor" strokeLinejoin="round" />
+          <path d="M116 12q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9Z" fill="currentColor" />
+          <circle cx="17" cy="92" r="3" fill="currentColor" />
+        </svg>
+        <span className={styles.action}>
+          <T zh="去逍遥世界查看套餐与价格" en="View plans and prices at Xiaoyao" />
+          <IconArrowUpRight aria-hidden="true" size={17} stroke={1.8} />
+        </span>
+      </a>
+    </aside>
+  )
+}

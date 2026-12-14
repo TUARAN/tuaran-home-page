@@ -9,6 +9,7 @@ import {
   IconBrandX,
   IconBrandZhihu,
   IconArchive,
+  IconBolt,
   IconBuildingSkyscraper,
   IconBulb,
   IconCalendarEvent,
@@ -46,6 +47,7 @@ import HomePrimaryColumnsClient, { HomeInspirations } from './components/HomePri
 import HomeMasonry from './components/HomeMasonry'
 import HomeBranchTrace from './components/HomeBranchTrace'
 import HomeFilm from './components/HomeFilm'
+import HomeRechargeCard from './components/HomeRechargeCard'
 import styles from './components/HomeFilm.module.css'
 import { AVATAR_PATH } from '../../lib/auth/avatar'
 import HomeFeaturedReadingFallback from './components/HomeFeaturedReadingFallback'
@@ -71,6 +73,7 @@ import archivedDiary from '../../public/data/article-archive/diary-self-reflecti
 import { previewFromDiary } from '../../lib/diary/diarySeries.mjs'
 
 const syncblogSite = SECONDARY_SITES.find((site) => site.id === 'syncblog')
+const rechargeSite = SECONDARY_SITES.find((site) => site.id === 'gptplus')
 
 export const revalidate = 60
 
@@ -137,7 +140,7 @@ const HOME_EXPLORE_GROUPS = [
     tone: 'external',
     items: [
       { id: 'poetry', href: 'https://poemcn.2aran.com/', title: '阿燃学诗', titleEn: 'Aran Learns Poetry', desc: '古典诗词作品', descEn: 'Classical Chinese poetry', icon: IconFeather, external: true },
-      { id: 'codex-credit', href: 'https://gptplus.2aran.com', title: '低价 Codex 直充', titleEn: 'Codex credits', desc: '独立服务入口', descEn: 'Independent service', icon: IconCoin, external: true },
+      { id: rechargeSite.id, href: rechargeSite.href, title: rechargeSite.label, titleEn: rechargeSite.labelEn, icon: IconBolt, external: true },
     ],
   },
 ]
@@ -493,6 +496,9 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
         <div className="home-masonry-item"><HomeBookCards /></div>
         <div className="home-masonry-item">
           <HomeOpinionPanel />
+        </div>
+        <div className="home-masonry-item">
+          <HomeRechargeCard site={rechargeSite} />
         </div>
         <div className="home-masonry-item">
           <HomeRuanYifengFeed />

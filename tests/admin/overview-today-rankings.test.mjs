@@ -21,6 +21,8 @@ test('总览 API 返回今日阅读与用户排行', async () => {
   assert.match(dashboard, /loginsToday/)
   assert.match(dashboard, /registrationsToday/)
   assert.match(route, /loginsToday/)
+  assert.match(route, /countLoginsToday/)
+  assert.match(route, /visitor_type = 'user'/)
   assert.match(route, /registrationsToday/)
   assert.match(route, /lastSeenAt/)
   assert.match(route, /firstSeenAt/)

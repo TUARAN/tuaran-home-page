@@ -23,14 +23,10 @@ test('site honors registry keeps required fields for the wall', async () => {
     }
   }
   const sorted = listSiteHonorsSorted()
-  assert.deepEqual(
-    sorted.map((honor) => honor.id),
-    [
-      'alibaba-cloud-acp-llm-2026-12-13',
-      'google-search-clicks-1k-2026-11-26',
-      'pmp-2025-03-15',
-      'alibaba-cloud-clouder-ecs-2023-03-02',
-    ],
+  assert.equal(sorted[0].id, 'google-search-clicks-1k-2026-11-26')
+  assert.equal(
+    SITE_HONORS.some((honor) => /alibaba|pmp/i.test(honor.id)),
+    false,
   )
 })
 

@@ -6,6 +6,12 @@ const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
 
 const TOPIC = '前端与 AI 工程、技术情报、知识库与社会调研。'
 
+test('首页刊头沿用站点主题文案', async () => {
+  const page = await read('../../app/(site)/page.jsx')
+  const heading = page.match(/<h1\b[\s\S]*?<\/h1>/)?.[0]
+  assert.ok(heading?.includes(`zh="${TOPIC}"`))
+})
+
 test('site slogan sits under the footer topic line and stays out of the name lockup', async () => {
   const [footer, header, layout, css] = await Promise.all([
     read('../../app/(site)/components/SiteFooter.jsx'),

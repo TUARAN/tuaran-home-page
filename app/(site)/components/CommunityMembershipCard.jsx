@@ -11,10 +11,19 @@ import {
   IconShieldCheck,
 } from '@tabler/icons-react'
 
-import { COMMUNITY_MEMBERSHIP, getCommunityCountdown, getCommunityPlanPrice } from '../../../lib/auth/communityMembership'
+import {
+  COMMUNITY_MEMBERSHIP,
+  getCommunityCountdown,
+  getCommunityPlanPrice,
+  getVisibleCommunityPlans,
+  isCircleJoinPromoActive,
+} from '../../../lib/auth/communityMembership'
 import CommunityPayPanel from './CommunityPayPanel'
 
-function ActivityCountdown({ countdown }) {
+function ActivityCountdown({ countdown, promoActive }) {
+  const lead = promoActive
+    ? COMMUNITY_MEMBERSHIP.circleJoinPromo?.countdownLead || '限时免费加入，本轮开放剩余'
+    : `主题圈年卡 ¥${COMMUNITY_MEMBERSHIP.plans[0].price}，本轮活动剩余`
   const parts = [
     ['天', countdown.days],
     ['时', countdown.hours],
@@ -26,7 +35,7 @@ function ActivityCountdown({ countdown }) {
     <div className="community-membership-countdown" role="timer" aria-label={`本轮活动剩余 ${countdown.days} 天 ${countdown.hours} 小时 ${countdown.minutes} 分钟`}>
       <div className="community-membership-countdown-copy">
         <IconClock size={17} aria-hidden="true" />
-        <span><strong>主题圈年卡 ¥{COMMUNITY_MEMBERSHIP.plans[0].price}</strong>，本轮活动剩余</span>
+        <span><strong>{lead}</strong></span>
       </div>
       <div className="community-membership-countdown-units" aria-hidden="true">
         {parts.map(([label, value]) => (
@@ -37,8 +46,69 @@ function ActivityCountdown({ countdown }) {
   )
 }
 
+function CircleJoinPromoPanel({ compact, id, topicName = '', countdown }) {
+  const headline = COMMUNITY_MEMBERSHIP.circleJoinPromo?.headline || '限时免费加入'
+  const label = topicName || '主题圈'
+
+  return (
+    <section id={id} className={`community-membership ${compact ? 'is-compact' : ''}`} aria-labelledby={id ? `${id}-title` : undefined}>
+      <div className="community-membership-intro">
+        <p className="community-kicker">LIMITED FREE</p>
+        <div className="community-membership-title-row">
+          <div>
+            <h2 id={id ? `${id}-title` : undefined}>{headline}</h2>
+            <p>三个已开放主题圈（X互动圈、小红书技术圈、掘金技术圈）本轮限时免费加入，确认方向后即可安排进群。</p>
+          </div>
+          <div className="community-membership-price" aria-label="限时免费加入">
+            <strong>¥0</strong>
+            <span>/本轮</span>
+          </div>
+        </div>
+
+        {countdown ? <ActivityCountdown countdown={countdown} promoActive /> : null}
+
+        <div className="community-membership-lists">
+          <div>
+            <h3>你会得到</h3>
+            <ul>
+              {COMMUNITY_MEMBERSHIP.benefits.map((item) => (
+                <li key={item}><IconCheck size={15} aria-hidden="true" /><span>{item}</span></li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h3>先说清楚</h3>
+            <ul>
+              {COMMUNITY_MEMBERSHIP.boundaries.map((item) => (
+                <li key={item}><span className="community-membership-dot" aria-hidden="true" /><span>{item}</span></li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div className="community-membership-payment">
+        <div className="community-membership-pay-head"><span>微信联系</span><strong>¥0</strong></div>
+        <div className="community-membership-payment-qr">
+          <Image
+            src={COMMUNITY_MEMBERSHIP.ownerQr}
+            alt="作者个人微信二维码"
+            width={1074}
+            height={1455}
+            sizes={compact ? '180px' : '240px'}
+            unoptimized
+            className="h-full w-full object-contain"
+          />
+        </div>
+        <p>微信号：{COMMUNITY_MEMBERSHIP.wechatId}。添加时注明想加入「{label}」或「圈子限时免费」。</p>
+      </div>
+    </section>
+  )
+}
+
 export default function CommunityMembershipCard({ compact = false, id, waitlist = false, topicName = '' }) {
-  const [selectedPlanId, setSelectedPlanId] = useState(COMMUNITY_MEMBERSHIP.plans[0].id)
+  const visiblePlans = getVisibleCommunityPlans()
+  const [selectedPlanId, setSelectedPlanId] = useState(visiblePlans[0]?.id || COMMUNITY_MEMBERSHIP.plans[0].id)
+  const promoActive = isCircleJoinPromoActive()
   // 倒计时只在客户端刷新，避免 SSR 与 hydration 时刻不一致触发 React #418。
   const [countdown, setCountdown] = useState(null)
 
@@ -50,10 +120,14 @@ export default function CommunityMembershipCard({ compact = false, id, waitlist 
   }, [])
 
   const selectedPlan = useMemo(
-    () => COMMUNITY_MEMBERSHIP.plans.find((plan) => plan.id === selectedPlanId) || COMMUNITY_MEMBERSHIP.plans[0],
-    [selectedPlanId],
+    () => visiblePlans.find((plan) => plan.id === selectedPlanId) || visiblePlans[0] || COMMUNITY_MEMBERSHIP.plans[0],
+    [selectedPlanId, visiblePlans],
   )
   const selectedPrice = getCommunityPlanPrice(selectedPlan)
+
+  if (!waitlist && promoActive) {
+    return <CircleJoinPromoPanel compact={compact} id={id} topicName={topicName} countdown={countdown} />
+  }
 
   if (waitlist) {
     return (
@@ -136,10 +210,10 @@ export default function CommunityMembershipCard({ compact = false, id, waitlist 
           </div>
         </div>
 
-        {countdown ? <ActivityCountdown countdown={countdown} /> : null}
+        {countdown ? <ActivityCountdown countdown={countdown} promoActive={promoActive} /> : null}
 
         <div className="community-membership-plans" role="radiogroup" aria-label="选择圈子或个人服务方案">
-          {COMMUNITY_MEMBERSHIP.plans.map((plan) => {
+          {visiblePlans.map((plan) => {
             const isSelected = plan.id === selectedPlan.id
             const price = getCommunityPlanPrice(plan)
             return (

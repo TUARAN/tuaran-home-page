@@ -470,7 +470,7 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
       <header className={styles.masthead}>
         <h1 className="font-serif">
           <span className="sr-only"><T zh="涂阿燃的网络日志 · " en="TUARAN’s Weblog · " /></span>
-          <T zh="探索 AI、前端工程与独立开发" en="AI, frontend engineering and independent projects" />
+          <T zh="前端与 AI 工程、技术情报、知识库与社会调研。" en="Frontend & AI engineering, tech intel, knowledge base and research." />
         </h1>
         <HomeBranchTrace />
       </header>

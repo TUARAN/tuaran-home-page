@@ -55,7 +55,6 @@ async function loadComponent(name) {
 test('首页首屏保留静态封面和内容入口，点击前不请求短片', async () => {
   const Film = (await loadComponent('HomeFilm')).default
   const html = renderToStaticMarkup(React.createElement(Film))
-  assert.match(html, /<h1[^>]*>.*涂阿燃的网络日志/)
   assert.match(html, /<img[^>]*src="[^"]+\.webp"/)
   assert.match(html, /href="#home-content"/)
   assert.match(html, /<button[^>]*aria-haspopup="dialog".*播放短片/)

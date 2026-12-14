@@ -75,6 +75,14 @@ test('短片封面使用内联线稿，点击前没有播放器、外部海报�
   assert.doesNotMatch(html, /<(?:dialog|video|source|img|image|canvas|link|a)\b|\.mp4|poster=/)
 })
 
+test('视频卡片在播放按钮外标明生成模型和原始提示语', async () => {
+  const Film = (await loadComponent('HomeFilm')).default
+  const html = renderToStaticMarkup(React.createElement(Film))
+  const credit = html.match(/<\/button>\s*<figcaption\b[^>]*>(.*?)<\/figcaption>/)?.[1]
+  assert.match(credit, /由 GPT-6\.3 Astra Ultra 生成/)
+  assert.match(credit, /提示语.*“基于站点，出15秒宣传片”/)
+})
+
 const Reading = (await loadComponent('HomeFeaturedReadingClient')).default
 dependencies['./HomeFeaturedReadingClient'] = Reading
 const { default: Columns, HomeInspirations } = await loadComponent('HomePrimaryColumnsClient')

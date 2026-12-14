@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { formatCheckinStatusNote } from '../../../lib/automation/checkinRewards'
+import { claimTodayOnCalendar, formatCheckinStatusNote } from '../../../lib/automation/checkinRewards'
 import RanbiBalance from '../components/RanbiBalance'
 import TurnstileChallenge from '../components/TurnstileChallenge'
 import CheckinRewardOutlook from './CheckinRewardOutlook'
@@ -141,7 +141,9 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
   }, [submitCheckin])
 
   const copy = statusCopy(result)
-  const calendarMonth = month?.days?.length ? month : initialStatus?.month
+  const rawMonth = month?.days?.length ? month : initialStatus?.month
+  const justAwarded = result.phase === 'awarded'
+  const calendarMonth = justAwarded ? claimTodayOnCalendar(rawMonth, result.gained) : rawMonth
   const showChallenge =
     Boolean(siteKey) && ['turnstile_required', 'turnstile_failed', 'verifying'].includes(result.phase)
 
@@ -182,7 +184,9 @@ export default function CheckinVisitClient({ siteKey, turnstileAction = 'checkin
             ) : null}
           </div>
         ) : null}
-        {calendarMonth?.days?.length ? <CheckinMonthCalendar month={calendarMonth} /> : null}
+        {calendarMonth?.days?.length ? (
+          <CheckinMonthCalendar month={calendarMonth} celebrateToday={justAwarded} />
+        ) : null}
         {['awarded', 'already'].includes(result.phase) ? (
           <CheckinRewardOutlook
             streak={streak}

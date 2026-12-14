@@ -1,7 +1,7 @@
 # SEO / GEO 现状审计与内容增长改造路线图
 
 更新日期：2026-11-30
-状态：A1、A2 已上线并经线上抽检；路由 SEO 审计（C2 的源码静态部分）已接入 CI；A3 结构化数据直出、A4 首页 H1 与 canonical 已实现并通过完整构建验证，待部署；A5、A6、B1–B4、C1、C3、C4 未开始，C2 的线上检查部分未做
+状态：A1、A2 已上线并经线上抽检；路由 SEO 审计（C2 的源码静态部分）已接入 CI；A3 结构化数据直出、A4 首页 H1 与 canonical 已实现并通过完整构建验证，待部署；A6 已实现待跑 migration 0153；A5、B1–B4、C1、C3、C4 未开始，C2 的线上检查部分未做
 分析与后台路线图接入：GPT6-Astra（按站长要求署名）
 适用站点：https://2aran.com
 用途：内部审计、后续任务拆分与验收；不作为公开调研发布。
@@ -120,7 +120,7 @@
 - [x] **A3｜高：直接输出结构化数据。** 已实现，待部署（2026-11-29，Claude Code，#720）。新增 `lib/site/jsonLd.js` 的 `serializeJsonLd`（转义 `<` `>` `&` U+2028 U+2029，`JSON.parse` 结果不变）与 `app/(site)/components/JsonLd.jsx`；全站布局、调研详情、文章详情、年终总结、日记、富页面及 7 个工具 / 资源页从 `next/script` 或未转义 `JSON.stringify` 改为普通 `<script type="application/ld+json">`。已自带转义的其余页面未改动。`tests/seo/structured-data.test.mjs` 禁止回退。待上线后用官方富媒体结果测试抽检。
 - [x] **A4｜中：首页基础元信息。** 已实现，待部署（2026-11-29，Claude Code，#720）。首页 `metadata.alternates.canonical = '/'`（根 layout 仍不设 canonical，避免子页继承）；首页加中英双语 `sr-only` H1，视觉不变。可见 H1 涉及首页设计，留待站长决定。
 - [ ] **A5｜高：真实爬虫访问核验。** 核对目标平台、robots、Cloudflare 拦截与真实日志。验收：记录验证身份、时间、URL、状态及挑战情况；不足以确认的项目继续标为待验证。
-- [ ] **A6｜中：IndexNow 增量通知。** 先核对外部是否已接入；仅在内容发布成功且 URL 可访问后通知实质变更。验收：密钥文件验证成功，去重、重试、响应记录齐全；提交成功与收录成功分开显示。
+- [x] **A6｜中：IndexNow 增量通知。**（2026-12-11 代码已实现，Issue #891：`scripts/indexnow-submit.mjs` + `.github/workflows/indexnow.yml` + `/api/automation/indexnow`，记录见后台 SEO 管理；需执行 migration 0153 后生效） 先核对外部是否已接入；仅在内容发布成功且 URL 可访问后通知实质变更。验收：密钥文件验证成功，去重、重试、响应记录齐全；提交成功与收录成功分开显示。
 
 ### A2 验收记录（2026-09-10）
 

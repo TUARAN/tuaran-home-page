@@ -29,6 +29,7 @@ test('handbook pages live under admin/books and old directories are gone', async
     'books/design/page.jsx',
     'books/architecture/page.jsx',
     'books/memory/page.jsx',
+    'books/annual-review/page.jsx',
   ]) {
     await access(path.join(adminRoot, rel))
   }

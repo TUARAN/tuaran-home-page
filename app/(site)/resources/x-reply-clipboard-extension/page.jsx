@@ -377,7 +377,7 @@ export const metadata = {
     '本地运行',
   ],
   alternates: {
-    canonical: PUBLIC_PATH,
+    canonical: RESOURCE_URL,
   },
   openGraph: {
     title,

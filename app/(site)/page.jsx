@@ -9,6 +9,7 @@ import {
   IconBrandX,
   IconBrandZhihu,
   IconArchive,
+  IconBolt,
   IconBuildingSkyscraper,
   IconBulb,
   IconCalendarEvent,
@@ -44,6 +45,10 @@ import { SitePresenceProvider } from './components/SitePresenceProvider'
 import HomeDiscoveryPanel from './components/HomeDiscoveryPanel'
 import HomePrimaryColumnsClient, { HomeInspirations } from './components/HomePrimaryColumnsClient'
 import HomeMasonry from './components/HomeMasonry'
+import HomeBranchTrace from './components/HomeBranchTrace'
+import HomeFilm from './components/HomeFilm'
+import HomeRechargeCard from './components/HomeRechargeCard'
+import styles from './components/HomeFilm.module.css'
 import { AVATAR_PATH } from '../../lib/auth/avatar'
 import HomeFeaturedReadingFallback from './components/HomeFeaturedReadingFallback'
 import HomeFeaturedReadingSlot from './components/HomeFeaturedReadingSlot'
@@ -69,6 +74,7 @@ import archivedDiary from '../../public/data/article-archive/diary-self-reflecti
 import { previewFromDiary } from '../../lib/diary/diarySeries.mjs'
 
 const syncblogSite = SECONDARY_SITES.find((site) => site.id === 'syncblog')
+const rechargeSite = SECONDARY_SITES.find((site) => site.id === 'gptplus')
 
 export const revalidate = 60
 
@@ -135,7 +141,7 @@ const HOME_EXPLORE_GROUPS = [
     tone: 'external',
     items: [
       { id: 'poetry', href: 'https://poemcn.2aran.com/', title: '阿燃学诗', titleEn: 'Aran Learns Poetry', desc: '古典诗词作品', descEn: 'Classical Chinese poetry', icon: IconFeather, external: true },
-      { id: 'codex-credit', href: 'https://gptplus.2aran.com', title: '低价 Codex 直充', titleEn: 'Codex credits', desc: '独立服务入口', descEn: 'Independent service', icon: IconCoin, external: true },
+      { id: rechargeSite.id, href: rechargeSite.href, title: rechargeSite.label, titleEn: rechargeSite.labelEn, icon: IconBolt, external: true },
     ],
   },
 ]
@@ -464,15 +470,23 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
           __html: `(function(){try{var t='';var e=performance.getEntriesByType&&performance.getEntriesByType('navigation');if(e&&e[0])t=e[0].type;else if(performance.navigation&&performance.navigation.type===1)t='reload';if(t==='reload')document.documentElement.setAttribute('data-home-batch-reload','1');}catch(err){}})();`,
         }}
       />
-      <h1 className="sr-only">
-        <T zh="涂阿燃的网络日志：前端与 AI 工程、技术情报、知识库与社会调研" en="TUARAN's web log: frontend and AI engineering, tech intelligence, knowledge base and research" />
-      </h1>
       <div className="home-backdrop" aria-hidden="true" />
+      <header className={styles.masthead}>
+        <h1 className="font-serif">
+          <span className="sr-only"><T zh="涂阿燃的网络日志 · " en="TUARAN’s Weblog · " /></span>
+          <T zh="前端与 AI 工程、技术情报、知识库与社会调研。" en="Frontend & AI engineering, tech intel, knowledge base and research." />
+        </h1>
+        <HomeBranchTrace />
+      </header>
       <HomeAllianceBanner />
       <FestivalBanner />
       <HomeMasonry>
         <div className="home-masonry-item">
-          <HomePrimaryColumnsClient featuredReading={featuredReading} />
+          {/* 让短片跟着精选列表排版，避免多栏瀑布流将它提前填入首屏。 */}
+          <div className="flex min-w-0 flex-col gap-4">
+            <HomePrimaryColumnsClient featuredReading={featuredReading} />
+            <HomeFilm />
+          </div>
         </div>
         <div className="home-masonry-item lg:hidden">
           <HomeCodexResetCard />
@@ -483,6 +497,9 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
         <div className="home-masonry-item"><HomeBookCards /></div>
         <div className="home-masonry-item">
           <HomeOpinionPanel />
+        </div>
+        <div className="home-masonry-item">
+          <HomeRechargeCard site={rechargeSite} />
         </div>
         <div className="home-masonry-item">
           <HomeRuanYifengFeed />

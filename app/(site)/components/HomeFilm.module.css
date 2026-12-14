@@ -1,0 +1,241 @@
+.masthead,
+.cover {
+  --orbit-accent: color-mix(in srgb, var(--sem-warn-line) 85%, var(--site-ink));
+  color: var(--site-ink);
+}
+
+.masthead {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 3vw, 3rem);
+  min-height: 4.5rem;
+  margin-bottom: 1rem;
+}
+
+.masthead h1 {
+  margin: 0;
+  font-size: clamp(1.25rem, 1.75vw, 1.625rem);
+  line-height: 1.45;
+  letter-spacing: .035em;
+  text-wrap: balance;
+}
+
+.branch {
+  --planet-size: 4rem;
+  --sweep-time: 1.35s;
+  position: relative;
+  container-type: inline-size;
+  flex: 1 0 4rem;
+  height: var(--planet-size);
+  overflow: hidden;
+  color: color-mix(in srgb, var(--site-muted) 68%, transparent);
+}
+
+.tracks,
+.planet {
+  position: absolute;
+  right: 0;
+  height: 100%;
+  max-width: none;
+}
+
+.tracks {
+  right: calc(var(--planet-size) / 2);
+  width: calc(100% - var(--planet-size) / 2);
+}
+
+.tracks path { vector-effect: non-scaling-stroke; }
+.rails { stroke: var(--site-muted); opacity: .62; }
+.nodes { stroke: var(--site-panel-strong); }
+.planet { width: var(--planet-size); }
+.ring { transform-origin: center; transform: rotate(-32deg); }
+
+.flow, .sweep, .arrival {
+  stroke: var(--orbit-accent);
+  opacity: 0;
+}
+
+/* 三条路径都从左向右绘制，按归一化长度同步抵达右端。 */
+.sweep path { vector-effect: none; stroke-width: 2; stroke-dasharray: .09 1; }
+.litNodes { stroke: var(--orbit-accent); clip-path: inset(0 100% 0 0); }
+.arrival { transform-origin: center; vector-effect: non-scaling-stroke; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .flow { opacity: 1; }
+  .ring { transition: transform .8s ease-in-out; }
+}
+
+@keyframes sweep {
+  from { stroke-dashoffset: .09; opacity: 0; }
+  9%, 92% { opacity: .9; }
+  to { stroke-dashoffset: -1; opacity: 0; }
+}
+
+@keyframes illuminate {
+  0%, 4% { clip-path: inset(0 100% 0 0); }
+  96%, 100% { clip-path: inset(0); }
+}
+
+@keyframes arrive {
+  from { transform: scale(1); opacity: .9; }
+  to { transform: scale(3.3); opacity: 0; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .branch:hover .sweep { animation: sweep var(--sweep-time) linear; }
+  .branch:hover .litNodes { animation: illuminate var(--sweep-time) linear forwards; }
+  .branch:hover .arrival { animation: arrive .75s ease-out calc(var(--sweep-time) * .92); }
+  .branch:hover .ring { transform: rotate(98deg); transition-delay: calc(var(--sweep-time) * .8); }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  .branch:hover .nodes { stroke: var(--orbit-accent); }
+}
+
+@container (max-width: 18rem) {
+  .tracks { top: 20%; height: 60%; }
+  .tracks > path { display: none; }
+}
+
+.film {
+  margin: 0;
+  border: 1px solid var(--site-line);
+  border-radius: 1.375rem;
+  background: color-mix(in srgb, var(--site-panel-strong) 68%, var(--sem-warn-bg));
+}
+
+.credit {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .125rem 1rem;
+  margin-inline: 5%;
+  padding-block: .625rem;
+  border-top: 1px solid var(--site-line);
+  color: color-mix(in srgb, var(--site-muted) 75%, var(--site-ink));
+  font-size: .75rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.cover {
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  padding: 1rem 6%;
+  border-radius: 1.375rem 1.375rem 0 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cover::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(var(--site-line-strong) .8px, transparent 1px) 0 0 / 14px 14px;
+  mask-image: linear-gradient(90deg, transparent 22%, #000 85%);
+}
+
+.orbit {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: -3%;
+  translate: 0 -50%;
+  width: 62%;
+  height: auto;
+  color: color-mix(in srgb, var(--site-ink) 73%, var(--orbit-accent));
+}
+
+.wordmark {
+  font: italic 500 clamp(2.5rem, 15cqi, 5rem)/1 Georgia, 'Times New Roman', serif;
+  letter-spacing: -.055em;
+}
+
+.caption {
+  margin-top: .5em;
+  font-size: clamp(.75rem, 3.6cqi, 1rem);
+  letter-spacing: .07em;
+}
+
+.play {
+  display: inline-flex;
+  align-items: center;
+  gap: .5em;
+  min-height: 2.5rem;
+  margin-top: 6cqi;
+  padding: .5em .9em;
+  border: 1px solid var(--site-line-strong);
+  border-radius: 999px;
+  background: var(--site-panel-strong);
+  color: var(--site-ink);
+  font-size: clamp(.8125rem, 3.5cqi, .9375rem);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.duration {
+  color: color-mix(in srgb, var(--site-muted) 75%, var(--site-ink));
+  font-size: .9em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+@container (max-width: 17.5rem) {
+  .play { padding-inline: .65em; gap: .35em; }
+  .orbit { right: -7%; }
+}
+
+.cover:is(:hover, :focus-visible, :active) .play { border-color: var(--orbit-accent); }
+.cover:focus-visible, .dialog :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  width: min(94vw, 90rem, calc((100dvh - 8rem) * 16 / 9));
+  max-width: none;
+  overflow: visible;
+  color: white;
+  background: black;
+}
+
+.dialog::backdrop { background: rgb(12 11 9 / 92%); }
+.dialog video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
+.close {
+  position: absolute;
+  top: -3.5rem;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgb(255 255 255 / 50%);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 40%);
+  color: white;
+}
+
+.close:hover { border-color: currentColor; }
+.fallback { position: absolute; top: 46%; left: 50%; translate: -50% -50%; color: white; text-decoration: underline; }
+:global(body):has(.dialog[open]) { overflow: hidden; }
+
+@media (max-width: 767px) {
+  .masthead { margin: 0 .9rem .5rem; gap: .5rem; min-height: 2.75rem; }
+  .masthead h1 { font-size: clamp(.9375rem, 4.2vw, 1.125rem); letter-spacing: 0; }
+  .branch { --planet-size: 2.75rem; }
+  .film { margin-inline: .9rem; }
+}

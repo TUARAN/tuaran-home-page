@@ -5,6 +5,8 @@ import test from 'node:test'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as engine from '../../lib/home/homeRecommendationEngine.js'
+import * as shopCatalog from '../../lib/shop/shopCatalog.js'
+import { SECONDARY_SITES } from '../../lib/site/secondarySites.js'
 
 const require = createRequire(import.meta.url)
 const { transform } = require('next/dist/build/swc')
@@ -13,6 +15,11 @@ const dependencies = {
   react: React,
   'react/jsx-runtime': require('react/jsx-runtime'),
   'next/link': Link,
+  'react-dom': require('react-dom'),
+  './HomeFilm.module.css': { nodes: 'nodes', sweep: 'sweep' },
+  './HomeRechargeCard.module.css': { card: 'card' },
+  '../../../lib/shop/shopCatalog': shopCatalog,
+  '../../../lib/site/i18n': { pick: (_, zh) => zh },
   'next/navigation': { useRouter: () => ({ push() {} }) },
   '@tabler/icons-react': new Proxy({}, { get: () => () => null }),
   '../../../lib/home/homeRecommendationEngine': engine,
@@ -29,7 +36,7 @@ const dependencies = {
       children || title,
     ),
   },
-  './LocaleProvider': { T: ({ zh }) => zh },
+  './LocaleProvider': { T: ({ zh }) => zh, useLocale: () => ({ locale: 'zh' }) },
   './HomeReadingListSkeleton': ({ previewCount = 6 } = {}) => (
     React.createElement('div', { className: 'home-reading-skeleton', 'data-skeleton-count': previewCount })
   ),
@@ -48,6 +55,81 @@ async function loadComponent(name) {
   }, loadedModule, loadedModule.exports)
   return loadedModule.exports
 }
+
+test('首页智充社在内容流单独展示，点击前不请求外站资源', async () => {
+  const page = await readFile(new URL('../../app/(site)/page.jsx', import.meta.url), 'utf8')
+  assert.match(page, /<HomeMasonry>[\s\S]*?<div className="home-masonry-item">\s*<HomeRechargeCard site=\{rechargeSite\} \/>\s*<\/div>[\s\S]*?<\/HomeMasonry>/)
+  assert.doesNotMatch(page, /低价 Codex 直充/)
+  const Card = (await loadComponent('HomeRechargeCard')).default
+  const site = SECONDARY_SITES.find((item) => item.id === 'gptplus')
+  const html = renderToStaticMarkup(React.createElement(Card, { site }))
+  assert.match(html, /阿燃智充社/)
+  assert.match(html, /推广/)
+  assert.match(html, /逍遥世界/)
+  assert.match(html, /rel="sponsored noopener noreferrer"/)
+  assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]), [shopCatalog.findShopItem(site.id).href])
+  assert.doesNotMatch(html, /<(?:link|iframe|script|img|video|form)\b|[¥￥]/)
+  assert.equal(renderToStaticMarkup(React.createElement(Card, { site: { id: 'unavailable' } })), '')
+})
+
+test('首页短片随第一组文章排版，刊头不占用媒体资源', async () => {
+  const [page, styles] = await Promise.all([
+    readFile(new URL('../../app/(site)/page.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../app/(site)/components/HomeFilm.module.css', import.meta.url), 'utf8'),
+  ])
+  const masthead = page.match(/<header\b[\s\S]*?<\/header>/)?.[0]
+  assert.match(masthead, /<h1\b/)
+  assert.doesNotMatch(masthead, /<(?:HomeFilm|Image|img|canvas|video|button|a)\b/)
+  assert.match(page, /<HomePrimaryColumnsClient [^>]*\/>\s*<HomeFilm \/>/)
+  assert.match(styles, /aspect-ratio: 16 \/ 9/)
+  assert.match(styles, /prefers-reduced-motion: no-preference/)
+  assert.match(masthead, /<HomeBranchTrace \/>/)
+  assert.doesNotMatch(styles, /url\(/)
+  assert.doesNotMatch(styles.slice(styles.indexOf('.film {')), /infinite/)
+})
+
+test('刊头分支默认持续流动，悬停高亮和常驻亮点都从左向右', async () => {
+  const Branch = (await loadComponent('HomeBranchTrace')).default
+  const html = renderToStaticMarkup(React.createElement(Branch))
+  assert.match(html, /^<div[^>]*aria-hidden="true">/)
+  assert.doesNotMatch(html, /<(?:img|image|canvas|video|script)\b/)
+  const nodes = html.match(/<path d="([^"]+)" class="nodes"/)?.[1]
+  assert.equal(nodes.match(/M/g).length, 5)
+  assert.equal(html.match(/<animateMotion\b/g).length, 1)
+  const motion = html.match(/<animateMotion path="([^"]+)"[^>]*repeatCount="indefinite"/)?.[1]
+  const sweep = [...html.slice(html.indexOf('<g class="sweep"')).matchAll(/<path d="([^"]+)"/g)].map(([, d]) => d)
+  assert.equal(sweep.length, 3)
+  assert.equal(motion, sweep[1] + sweep[2])
+  for (const d of sweep) assert.match(d, /^M0 32.*H1000$/)
+
+  const css = await readFile(new URL('../../app/(site)/components/HomeFilm.module.css', import.meta.url), 'utf8')
+  const idle = css.match(/@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/)?.[1]
+  assert.match(idle, /\.flow \{ opacity: 1/)
+  assert.doesNotMatch(idle, /:hover/)
+  const highlight = css.match(/@keyframes sweep \{([\s\S]*?)\n\}/)?.[1]
+  const offsets = [...highlight.matchAll(/stroke-dashoffset: ([-.\d]+)/g)].map(([, n]) => Number(n))
+  assert.ok(offsets[0] > offsets.at(-1), '沿 SVG 路径向右移动要求偏移量递减')
+  assert.match(css, /\.branch:hover \.sweep \{ animation: sweep /)
+  assert.match(css, /\.branch:hover \.arrival \{ animation: arrive /)
+  assert.doesNotMatch(css, /data-reading[^{}]*\.flow/)
+})
+
+test('短片封面使用内联线稿，点击前没有播放器、外部海报或视频地址', async () => {
+  const Film = (await loadComponent('HomeFilm')).default
+  const html = renderToStaticMarkup(React.createElement(Film))
+  assert.match(html, /<button[^>]*aria-haspopup="dialog".*播放短片/)
+  assert.match(html, /<svg\b/)
+  assert.match(html, /0:15/)
+  assert.doesNotMatch(html, /<(?:dialog|video|source|img|image|canvas|link|a)\b|\.mp4|poster=/)
+})
+
+test('视频卡片在播放按钮外标明生成模型和原始提示语', async () => {
+  const Film = (await loadComponent('HomeFilm')).default
+  const html = renderToStaticMarkup(React.createElement(Film))
+  const credit = html.match(/<\/button>\s*<figcaption\b[^>]*>(.*?)<\/figcaption>/)?.[1]
+  assert.match(credit, /由 GPT-6\.3 Astra Ultra 生成/)
+  assert.match(credit, /提示语.*“基于站点，出15秒宣传片”/)
+})
 
 const Reading = (await loadComponent('HomeFeaturedReadingClient')).default
 dependencies['./HomeFeaturedReadingClient'] = Reading

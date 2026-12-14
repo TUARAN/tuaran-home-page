@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
 import { SHOP_ITEMS, SHOP_PATH, findShopItem, listShopItems } from '../../lib/shop/shopCatalog.js'
+import { getDomainRecord } from '../../lib/site/domainRegistry.js'
+import { SECONDARY_SITES } from '../../lib/site/secondarySites.js'
 import { STATIC_PAGE_REGISTRY, getStaticPage } from '../../lib/site/staticPageRegistry.mjs'
 
 const repoRoot = new URL('../..', import.meta.url)
@@ -15,11 +17,14 @@ test('shop catalog: ChatGPT recharge first, Claude recharge via Wokey second', (
   assert.equal(listShopItems().length, SHOP_ITEMS.length)
 
   const gptplus = findShopItem('gptplus')
-  assert.ok(gptplus, '缺少 ChatGPT 代充商品')
+  assert.equal(SHOP_ITEMS[0], gptplus)
   assert.equal(gptplus.status, 'available')
-  assert.match(gptplus.href, /^https:\/\/gptplus\.2aran\.com\/$/)
-  assert.match(gptplus.title, /ChatGPT/)
-  assert.ok(gptplus.desc.length > 0)
+  assert.equal(gptplus.href, 'https://xiaoyaoshijie.com/r/E14D31')
+  assert.equal(gptplus.title, '阿燃智充社 · ChatGPT 直充')
+  assert.equal(gptplus.sponsored, true)
+  assert.equal(gptplus.actionLabel, '查看套餐和价格')
+  assert.match(gptplus.desc, /第三方平台逍遥世界/)
+  assert.doesNotMatch(gptplus.desc, /[¥￥]|企业采购|售后支持/)
 
   const claude = findShopItem('claude-recharge')
   assert.ok(claude, '缺少 Claude 代充商品')
@@ -32,6 +37,36 @@ test('shop catalog: ChatGPT recharge first, Claude recharge via Wokey second', (
   assert.ok(highlights.some((label) => label.includes('1:6.9')))
   assert.ok(highlights.some((label) => label.includes('微信')))
   assert.equal(findShopItem('claude-relay'), undefined, 'Claude 中转占位应已被代充商品替换')
+})
+
+test('shop identifies sponsored links and keeps a separate recharge landing page', () => {
+  assert.match(shopPageSource, /item\.sponsored \? '推广'/)
+  assert.match(shopPageSource, /sponsored noopener noreferrer/)
+  assert.match(shopPageSource, /item\.actionLabel/)
+  assert.doesNotMatch(shopPageSource, /能对交付负责|ChatGPT Plus \/ Pro 代充/)
+
+  const site = SECONDARY_SITES.find(({ id }) => id === 'gptplus')
+  assert.equal(site.label, '阿燃智充社')
+  assert.equal(site.labelEn, 'Aran Recharge')
+  assert.equal(site.href, 'https://gptplus.2aran.com/')
+  assert.match(site.detail, /逍遥世界/)
+  const domain = getDomainRecord(new URL(site.href).hostname)
+  assert.equal(domain.project, 'tuaran-gptplus')
+  assert.match(domain.role, /阿燃智充社/)
+})
+
+test('the standalone recharge page sends visitors to the same offer without collecting data or quoting prices', async () => {
+  const html = await readFile(new URL('sites/gptplus/index.html', repoRoot), 'utf8')
+  const site = SECONDARY_SITES.find((item) => item.id === 'gptplus')
+  const links = [...html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>/g)]
+  const referral = links.filter((link) => link[1] !== 'https://2aran.com/')
+  assert.deepEqual(referral.map((link) => link[1]), [findShopItem(site.id).href])
+  assert.match(referral[0][0], /rel="sponsored noopener noreferrer"/)
+  assert.ok(html.includes(`<h1>${site.label}</h1>`))
+  assert.ok(html.includes(`rel="canonical" href="${site.href}"`))
+  assert.match(html, /推广/)
+  assert.match(html, /逍遥世界/)
+  assert.doesNotMatch(html, /<(?:script|input|form|iframe|dialog)\b|http-equiv="refresh"|[¥￥]|\d+\s*元|立减|质保|去支付|data-price|qrcodewechat/i)
 })
 
 test('every available shop item has a valid href; coming items stay placeholder', () => {

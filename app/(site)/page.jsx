@@ -465,7 +465,12 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
         }}
       />
       <div className="home-backdrop" aria-hidden="true" />
-      <HomeFilm />
+      <HomeFilm>
+        <h1 id="home-film-heading">
+          <span><T zh="涂阿燃的网络日志" en="TUARAN’s Weblog" /></span>
+          <strong>2aran</strong>
+        </h1>
+      </HomeFilm>
       <HomeAllianceBanner />
       <FestivalBanner />
       <HomeMasonry>

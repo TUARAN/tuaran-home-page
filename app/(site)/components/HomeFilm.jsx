@@ -76,7 +76,7 @@ function StarField({ paused }) {
   return <canvas className={styles.stars} ref={ref} aria-hidden="true" />
 }
 
-export default function HomeFilm() {
+export default function HomeFilm({ children }) {
   const { locale } = useLocale()
   const dialog = useRef(null)
   const video = useRef(null)
@@ -110,10 +110,7 @@ export default function HomeFilm() {
       <StarField paused={paused || watching} />
       <div className={styles.trails} aria-hidden="true"><i /><i /><i /></div>
       <div className={styles.intro}>
-        <h1 id="home-film-heading" className={styles.heading}>
-          <span><T zh="涂阿燃的网络日志" en="TUARAN’s Weblog" /></span>
-          <strong>2aran</strong>
-        </h1>
+        {children}
         <p><T zh="探索 AI、前端工程与独立开发" en="AI, frontend engineering and independent projects" /></p>
         <div className={styles.actions}>
           <button type="button" onClick={playFilm} aria-haspopup="dialog">

@@ -14,6 +14,7 @@ import {
 import {
   COMMUNITY_MEMBERSHIP,
   getCommunityCountdown,
+  getCommunityPersonalServicePlan,
   getCommunityPlanPrice,
   getVisibleCommunityPlans,
   isCircleJoinPromoActive,
@@ -79,7 +80,7 @@ function CircleJoinPromoPanel({ compact, id, topicName = '', countdown }) {
           <div>
             <h3>先说清楚</h3>
             <ul>
-              {COMMUNITY_MEMBERSHIP.boundaries.map((item) => (
+              {COMMUNITY_MEMBERSHIP.circleBoundaries.map((item) => (
                 <li key={item}><span className="community-membership-dot" aria-hidden="true" /><span>{item}</span></li>
               ))}
             </ul>
@@ -100,6 +101,108 @@ function CircleJoinPromoPanel({ compact, id, topicName = '', countdown }) {
           />
         </div>
         <p>微信号：{COMMUNITY_MEMBERSHIP.wechatId}。添加时注明想加入「{label}」或「圈子限时免费」。</p>
+      </div>
+    </section>
+  )
+}
+
+function PersonalServiceCheckout({ plan, compact = false }) {
+  const price = getCommunityPlanPrice(plan)
+  const refundNote = COMMUNITY_MEMBERSHIP.personalService?.refundNote
+
+  const steps = [
+    {
+      icon: IconReceipt,
+      title: '在线支付',
+      desc: `微信扫码付 ¥${price}，支付成功本页自动识别。`,
+    },
+    {
+      icon: IconMail,
+      title: '留下联系邮箱',
+      desc: '支付成功页填写邮箱即可，无需登录；需要发票时一并说明抬头和税号。',
+    },
+    {
+      icon: IconShieldCheck,
+      title: '预约并交付',
+      desc: refundNote
+        ? `核对订单后邮件预约交流时间。${refundNote}`
+        : '核对订单后邮件预约交流时间。',
+    },
+  ]
+
+  return (
+    <section
+      className={`community-membership ${compact ? 'is-compact' : ''}`}
+      aria-labelledby="community-personal-service-title"
+    >
+      <div className="community-membership-intro">
+        <p className="community-kicker">PERSONAL SERVICE</p>
+        <div className="community-membership-title-row">
+          <div>
+            <h2 id="community-personal-service-title">{plan.name}</h2>
+            <p>{plan.description}</p>
+          </div>
+          <div className="community-membership-price" aria-label={`${plan.name} ${price} 元每${plan.period}`}>
+            <strong>¥{price}</strong>
+            <span>/{plan.period}</span>
+          </div>
+        </div>
+
+        <ul className="mt-5 space-y-3">
+          {plan.features.map((feature) => (
+            <li key={feature} className="flex gap-2 text-sm leading-6 text-[var(--site-muted)]">
+              <IconCheck size={15} className="mt-0.5 shrink-0 text-[var(--site-accent-strong)]" aria-hidden="true" />
+              <span>{feature}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="community-membership-payment">
+        <div className="community-membership-pay-head">
+          <span>微信支付 · {plan.name}</span>
+          <strong>¥{price}.00</strong>
+        </div>
+        <CommunityPayPanel key={plan.resourceKey} plan={plan} />
+        <div className="community-membership-invoice">
+          <IconFileInvoice size={16} aria-hidden="true" />
+          <span><strong>支持开具电子发票</strong>{COMMUNITY_MEMBERSHIP.invoice}</span>
+        </div>
+      </div>
+
+      <ol className="community-membership-steps">
+        {steps.map((step, index) => {
+          const StepIcon = step.icon
+          return (
+            <li key={step.title}>
+              <span className="community-membership-step-number">{index + 1}</span>
+              <StepIcon size={18} aria-hidden="true" />
+              <div>
+                <strong>{step.title}</strong>
+                <p>{step.desc}</p>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+
+      <div className="community-membership-contact is-email">
+        <div className="community-membership-contact-copy">
+          <strong>付款后留下邮箱</strong>
+          <p>不用登录，也不用加微信。支付成功页会请你填写邮箱，站长按后台订单核对后通过邮件联系你。</p>
+          <p>邮件里确认交流时间；需要退款时在 {COMMUNITY_MEMBERSHIP.personalService?.refundWithinDays || 3} 个自然日内回复订单号即可。</p>
+        </div>
+        <aside className="community-membership-contact-guide" aria-label="付款后邮件联系说明">
+          <p className="community-membership-contact-guide-kicker">邮件里会确认</p>
+          <blockquote>
+            已收到「{plan.name}」的付款，请回复你想讨论的技术背景与问题清单，方便预约时间。
+          </blockquote>
+          <ul>
+            <li>所选方案与订单号</li>
+            <li>一对一交流时间</li>
+            <li>发票抬头与税号（如需）</li>
+          </ul>
+        </aside>
       </div>
     </section>
   )
@@ -126,7 +229,14 @@ export default function CommunityMembershipCard({ compact = false, id, waitlist 
   const selectedPrice = getCommunityPlanPrice(selectedPlan)
 
   if (!waitlist && promoActive) {
-    return <CircleJoinPromoPanel compact={compact} id={id} topicName={topicName} countdown={countdown} />
+    const personalPlan = getCommunityPersonalServicePlan()
+
+    return (
+      <div className="grid gap-6">
+        <CircleJoinPromoPanel compact={compact} id={id} topicName={topicName} countdown={countdown} />
+        {personalPlan ? <PersonalServiceCheckout plan={personalPlan} compact={compact} /> : null}
+      </div>
+    )
   }
 
   if (waitlist) {
@@ -191,7 +301,9 @@ export default function CommunityMembershipCard({ compact = false, id, waitlist 
     {
       icon: IconShieldCheck,
       title: '核对后交付',
-      desc: selectedPlan.id === 'personal-service' ? '核对订单后安排加入，并预约一对一交流时间。' : '核对订单后，按圈子所在平台邀请加入。',
+      desc: selectedPlan.id === 'personal-service'
+        ? `核对订单后邮件预约交流时间。${COMMUNITY_MEMBERSHIP.personalService?.refundNote || ''}`
+        : '核对订单后，按圈子所在平台邀请加入。',
     },
   ]
 
@@ -202,7 +314,7 @@ export default function CommunityMembershipCard({ compact = false, id, waitlist 
         <div className="community-membership-title-row">
           <div>
             <h2 id={id ? `${id}-title` : undefined}>选择适合你的服务</h2>
-            <p>从单个主题圈、全圈交流到一对一梳理，按实际需要选择。</p>
+            <p>从单个主题圈、全圈交流到一对一技术交流，按实际需要选择。</p>
           </div>
           <div className="community-membership-price" aria-label={`${selectedPlan.name} ${selectedPrice} 元每${selectedPlan.period}`}>
             <strong>¥{selectedPrice}</strong>

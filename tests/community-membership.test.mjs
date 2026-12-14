@@ -7,6 +7,7 @@ import {
   getCommunityCountdown,
   getCommunityPlanPrice,
   getCommunityPlanResourceKey,
+  getPayableCommunityPlans,
   getVisibleCommunityPlans,
   isCircleJoinPromoActive,
 } from '../lib/auth/communityMembership.js'
@@ -27,7 +28,7 @@ test('community membership exposes distinct circle and personal service tiers', 
   assert.match(COMMUNITY_MEMBERSHIP.invoice, /发票/)
 })
 
-test('circle join promo hides paid tiers and prices topic circle at zero', () => {
+test('circle join promo keeps circles free and leaves one-on-one as the only paid plan', () => {
   assert.equal(isCircleJoinPromoActive(), true)
   const plan = COMMUNITY_MEMBERSHIP.plans[0]
 
@@ -36,6 +37,11 @@ test('circle join promo hides paid tiers and prices topic circle at zero', () =>
     getVisibleCommunityPlans().map(({ id }) => id),
     ['topic-circle'],
   )
+  assert.deepEqual(
+    getPayableCommunityPlans().map(({ id, price }) => [id, price]),
+    [['personal-service', 699]],
+  )
+  assert.match(COMMUNITY_MEMBERSHIP.personalService?.refundNote || '', /3.*自然日.*全额退款/)
 })
 
 test('each plan maps to its own xunhupay resource key', () => {
@@ -56,6 +62,8 @@ test('each plan maps to its own xunhupay resource key', () => {
 test('membership card uses limited-free promo panel while circle join promo is active', () => {
   assert.match(membershipCard, /限时免费加入/)
   assert.match(membershipCard, /CircleJoinPromoPanel/)
+  assert.match(membershipCard, /PersonalServiceCheckout/)
+  assert.match(membershipCard, /personalService\?\.refundNote/)
   assert.match(membershipCard, /promoActive/)
 })
 

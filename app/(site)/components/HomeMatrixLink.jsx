@@ -52,20 +52,17 @@ export default function HomeMatrixLink() {
           <p className="home-matrixlink-kicker">
             <T zh="矩联科技" en="MatrixLink" />
           </p>
-          <h2 className="home-matrixlink-title">
+          <h2 className="home-matrixlink-slogan">
             <T zh={<SloganMark />} en="Matrix united, innovation linked" />
           </h2>
-          <span className="home-matrixlink-go">
-            <T zh="官网" en="Website" />
-            <span aria-hidden="true"> →</span>
-          </span>
         </div>
         <Image
-          src="/images/home/matrixlink-ecosystem.webp"
+          src="/images/home/matrixlink-ecosystem.jpg"
           alt={imageAlt}
           width={1024}
           height={480}
           unoptimized
+          className="home-matrixlink-image"
         />
       </a>
     </section>

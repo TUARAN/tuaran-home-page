@@ -32,13 +32,18 @@ test('homepage polished layout surfaces Tony Distributor', () => {
 
 test('homepage MatrixLink board links the ecosystem map to the company site', async () => {
   const board = await readFile(new URL('../../app/(site)/components/HomeMatrixLink.jsx', import.meta.url), 'utf8')
-  assert.match(page, /<HomeMatrixLink \/>/)
+  assert.match(page, /<\/HomeMasonry>\s*<HomeMatrixLink \/>/)
+  assert.doesNotMatch(page, /<HomeAllianceBanner \/>\s*<HomeMatrixLink \/>/)
   assert.match(board, /https:\/\/matrixlink\.tech\//)
   assert.match(board, /矩阵联合|矩'.*阵'.*联'.*合/)
   assert.match(board, /科创技联|科'.*创'.*技'.*联/)
-  assert.match(board, /matrixlink-ecosystem\.webp/)
-  assert.match(styles, /\.home-matrixlink-link/)
-  await access(new URL('../../public/images/home/matrixlink-ecosystem.webp', import.meta.url))
+  assert.match(board, /matrixlink-ecosystem\.jpg/)
+  assert.match(board, /width=\{1024\}/)
+  assert.match(board, /height=\{480\}/)
+  assert.match(styles, /\.home-matrixlink\s*\{[^}]*width:\s*min\(100%,\s*420px\)/)
+  assert.match(styles, /aspect-ratio:\s*1024\s*\/\s*480/)
+  assert.match(styles, /object-fit:\s*contain/)
+  await access(new URL('../../public/images/home/matrixlink-ecosystem.jpg', import.meta.url))
 })
 
 test('Blogger Alliance promotion entry appears in homepage discovery', () => {

@@ -2289,7 +2289,7 @@ async function finishTerminalTask(plan, mode, detail, now = Date.now()) {
     const gap = Number(normalizedTaskRules(plan.rules)[mode]?.minGapMs) || 60 * 1000;
     plan.items[mode] = { ...item, resumeAt: now + gap, reloadAttempts: 0, lastStartError: "", reason };
   }
-  await saveTaskSchedule(plan);
+  await saveTaskSchedule(plan, now);
   if (typeof ensureTodayObservedReport === "function") await ensureTodayObservedReport(plan, now);
   return plan;
 }
@@ -3703,9 +3703,11 @@ async function armSliceAlarm(plan, now = Date.now()) {
   await chrome.alarms?.create?.(TASK_SLICE_ALARM, { when: now + remainMs });
 }
 
-async function saveTaskSchedule(value) {
+async function saveTaskSchedule(value, now = Date.now()) {
   value.sliceSeconds = migrateSliceSeconds(value);
   delete value.sliceMinutes;
+  // Capture the observed day before a stop clears the schedule alarm.
+  if (value.enabled || Object.keys(value.items || {}).length) await ensureTodayObservedReport(value, now);
   await chrome.storage.local.set({ [TASK_SCHEDULE_KEY]: value });
   if (value.enabled) {
     await chrome.alarms?.create?.(TASK_SCHEDULE_ALARM, { periodInMinutes: 1 });
@@ -3961,7 +3963,7 @@ async function runTaskSchedule() {
 
 async function ensureTodayObservedReport(plan, now = Date.now()) {
   const receipt = globalThis.XrcCommunityReceipt;
-  if (typeof receipt?.ensureObservedDailyReport !== "function" || !plan?.enabled) return;
+  if (typeof receipt?.ensureObservedDailyReport !== "function" || !plan) return;
   let handle = "";
   try {
     handle = accountHandleFrom(plan.accountHandle) || await savedAccountHandle();

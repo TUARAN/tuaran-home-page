@@ -220,6 +220,22 @@
     return Array.isArray(stored?.[DAILY_KEY]) ? stored[DAILY_KEY] : [];
   }
 
+  // Queue only the changed day; receipt uploads never trigger X actions.
+  const pendingDailyWrites = new Set();
+  function syncWrittenDailyReport(date, handle) {
+    const key = `${date}:${handle}`;
+    if (pendingDailyWrites.has(key)) return;
+    pendingDailyWrites.add(key);
+    enqueue(async () => {
+      pendingDailyWrites.delete(key);
+      const rows = await dailyReports();
+      const row = rows.find((item) => item.date === date && item.accountHandle === handle);
+      if (row && (!Number(row.uploadedAt) || Number(row.updatedAt) > Number(row.uploadedAt))) {
+        await uploadDailyNow(date, handle);
+      }
+    }).catch(() => { pendingDailyWrites.delete(key); });
+  }
+
   async function recordDailySuccess(event, accountHandle) {
     const metric = DAILY_TASKS[event.task];
     if (event.result !== "success" || !metric) return;
@@ -260,9 +276,10 @@
     }
     syncCommentTotal(row.counts);
     row.eventIds = [...row.eventIds, event.id].slice(-300);
-    row.updatedAt = Date.now();
+    row.updatedAt = Math.max(Date.now(), (Number(row.uploadedAt) || 0) + 1);
     const oldest = shanghaiDate(Date.now() - 365 * 24 * 60 * 60 * 1000);
     await root.chrome.storage.local.set({ [DAILY_KEY]: rows.filter((item) => item.date >= oldest).sort((a, b) => b.date.localeCompare(a.date)) });
+    syncWrittenDailyReport(date, handle);
   }
 
   // A day the schedule actually ran still needs a row when nothing was confirmed.
@@ -273,7 +290,10 @@
     if (!handle || !/^\d{4}-\d{2}-\d{2}$/u.test(date)) return { ok: false, created: false };
     const rows = await dailyReports();
     const existing = rows.find((item) => item.date === date && String(item.accountHandle || "").toLowerCase() === handle);
-    if (existing) return { ok: true, created: false, date, accountHandle: handle };
+    if (existing) {
+      syncWrittenDailyReport(date, handle);
+      return { ok: true, created: false, date, accountHandle: handle };
+    }
     rows.push({
       date,
       accountHandle: handle,
@@ -288,6 +308,7 @@
     await root.chrome.storage.local.set({
       [DAILY_KEY]: rows.filter((item) => item.date >= oldest).sort((a, b) => b.date.localeCompare(a.date))
     });
+    syncWrittenDailyReport(date, handle);
     return { ok: true, created: true, date, accountHandle: handle };
   }
 
@@ -740,6 +761,15 @@
       const config = await ensureConfig();
       if (handle) config.accountHandle = handle;
       await storageSet(config);
+      // Monitoring continues while the flow is paused. Record observation independently
+      // of task progress so an enabled schedule has an explicit zero-action day.
+      const stored = await root.chrome.storage.local.get("xrcTaskSchedule");
+      const schedule = stored?.xrcTaskSchedule;
+      const observedHandle = cleanHandle(config.accountHandle);
+      if (schedule?.enabled && observedHandle
+        && (!schedule.accountHandle || cleanHandle(schedule.accountHandle).toLowerCase() === observedHandle.toLowerCase())) {
+        await ensureObservedDailyReport(observedHandle, now);
+      }
       return postMonitorOnly();
     }).then(async (result) => {
       if (handle) await mergeAccountData("default", handle).catch(() => null);
@@ -888,7 +918,11 @@
     if (!chrome?.alarms?.create || !chrome.alarms.onAlarm) return;
     try {
       chrome.alarms.create(ALARM_NAME, { periodInMinutes: HEARTBEAT_ALARM_MINUTES });
-      chrome.alarms.create(STATS_ALARM_NAME, { periodInMinutes: STATS_ALARM_MINUTES });
+      // Worker restarts must not postpone the next hourly upload.
+      Promise.resolve(chrome.alarms.get(STATS_ALARM_NAME)).then((alarm) => {
+        if (!alarm) return chrome.alarms.create(STATS_ALARM_NAME, { periodInMinutes: STATS_ALARM_MINUTES });
+      }).catch(() => {});
+      syncStatsFromBackground().catch(() => {});
       chrome.alarms.onAlarm.addListener((alarm) => {
         if (alarm?.name === ALARM_NAME) heartbeatFromBackground().catch(() => {});
         if (alarm?.name === STATS_ALARM_NAME) {

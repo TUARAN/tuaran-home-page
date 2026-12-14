@@ -45,7 +45,6 @@ import { SitePresenceProvider } from './components/SitePresenceProvider'
 import HomeDiscoveryPanel from './components/HomeDiscoveryPanel'
 import HomePrimaryColumnsClient, { HomeInspirations } from './components/HomePrimaryColumnsClient'
 import HomeMasonry from './components/HomeMasonry'
-import HomeBranchTrace from './components/HomeBranchTrace'
 import HomeFilm from './components/HomeFilm'
 import HomeRechargeCard from './components/HomeRechargeCard'
 import styles from './components/HomeFilm.module.css'
@@ -476,7 +475,6 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
           <span className="sr-only"><T zh="涂阿燃的网络日志 · " en="TUARAN’s Weblog · " /></span>
           <T zh="前端与 AI 工程、技术情报、知识库与社会调研。" en="Frontend & AI engineering, tech intel, knowledge base and research." />
         </h1>
-        <HomeBranchTrace />
       </header>
       <HomeAllianceBanner />
       <FestivalBanner />

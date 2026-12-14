@@ -58,6 +58,9 @@ import HomeAllianceBanner from './components/HomeAllianceBanner'
 import HomeDiarySeries from './components/HomeDiarySeries'
 import HomeYearSummaryCard from './components/HomeYearSummaryCard'
 import HomeGithubTrending from './components/HomeGithubTrending'
+import HomeFrontendWeekly from './components/HomeFrontendWeekly'
+import { getFrontendWeeklyData } from '../../lib/page-data/frontendWeekly'
+import { selectHomeFrontendWeeklyPreview } from '../../lib/home/homeFrontendWeekly.mjs'
 import HomeBranchEvolution from './components/HomeBranchEvolution'
 import HomeSectionCouplet from './components/HomeSectionCouplet'
 import { HomeSectionIconGlyph, HomeSectionIconLink } from './components/HomeSectionIconAction'
@@ -452,7 +455,7 @@ function ProfileCard() {
   )
 }
 
-function PolishedHomePage({ featuredReading, inspirations, diaryPreview }) {
+function PolishedHomePage({ featuredReading, inspirations, diaryPreview, frontendWeeklyPreview }) {
   return (
     <main className="home-polished-root home-page">
       <script
@@ -499,6 +502,7 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview }) {
         <div className="home-masonry-item">
           <HomeBranchEvolution />
         </div>
+        <HomeFrontendWeekly initial={frontendWeeklyPreview} />
         <HomeGithubTrending />
 
         <aside className="home-masonry-item home-side-stack hidden lg:block">
@@ -552,6 +556,7 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview }) {
 export default function HomePage() {
   const inspirations = getLatestFeedItems(8)
   const diaryPreview = previewFromDiary(archivedDiary)
+  const frontendWeeklyPreview = selectHomeFrontendWeeklyPreview(getFrontendWeeklyData().weekly)
 
   return (
     <SitePresenceProvider>
@@ -563,6 +568,7 @@ export default function HomePage() {
         )}
         inspirations={inspirations}
         diaryPreview={diaryPreview}
+        frontendWeeklyPreview={frontendWeeklyPreview}
       />
     </SitePresenceProvider>
   )

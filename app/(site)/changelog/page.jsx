@@ -67,7 +67,7 @@ export default function ChangelogPage() {
               Site Honors · 站点荣誉墙
             </p>
             <p className="mt-1 text-[14px] leading-6 text-[#51514a] dark:text-gray-300">
-              更新记录按月周归纳代码与内容交付；荣誉墙收录平台里程碑、职业认证与外部认可，附可核对图片。
+              更新记录按月周归纳代码与内容交付；荣誉墙收录平台推送给站长的里程碑卡片与外部认可，附原始截图。
               {latestHonor ? (
                 <span className="block text-[13px] text-[#666] dark:text-gray-400">
                   最近：{latestHonor.title}（{latestHonor.dateLabel}）

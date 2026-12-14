@@ -13,6 +13,7 @@ import WeChatContact from '../components/WeChatContact'
 import { ContactDialogButton } from '../components/ContactCards'
 import CopyIntroButton from '../components/CopyIntroButton'
 import OpenClawAchievementsCarousel from './OpenClawAchievementsCarousel'
+import OwnerCertifications from './OwnerCertifications'
 import {
   getContactChannel,
   listContactSameAs,
@@ -508,6 +509,8 @@ export default function AboutPage() {
           </figure>
         </div>
       </section>
+
+      <OwnerCertifications />
 
       {/* 开源贡献 */}
       <section id="openclaw-contributions" className="border-t border-[#1c2a3c]" aria-label="开源贡献">

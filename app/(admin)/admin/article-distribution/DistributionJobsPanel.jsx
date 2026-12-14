@@ -521,6 +521,7 @@ function ExecutorStats({ stats }) {
 }
 
 export default function DistributionJobsPanel({ className = '' }) {
+  const [history, setHistory] = useState(null)
   const [jobs, setJobs] = useState([])
   const [listTotal, setListTotal] = useState(0)
   const [executorOptions, setExecutorOptions] = useState([])
@@ -560,6 +561,7 @@ export default function DistributionJobsPanel({ className = '' }) {
       setJobs(data.jobs || [])
       setListTotal(total)
       setExecutorOptions(Array.isArray(data.executors) ? data.executors : [])
+      setHistory(data.history || null)
       setExecutorStats(Array.isArray(data.executorStats) ? data.executorStats : [])
       setState({ loading: false, error: '', notice: '' })
     } catch (error) {
@@ -935,6 +937,16 @@ export default function DistributionJobsPanel({ className = '' }) {
       )}
     >
       <div className="min-w-0 space-y-3 text-sm">
+        {history ? <section aria-label="全历史分发统计" className="space-y-3 rounded-lg border p-3">
+          <h3 className="font-semibold">全历史分发统计 · {history.articleCount} 篇内容</h3>
+          <p className="text-xs">按内容键与形态归并（无内容键按 URL）；平台项为每篇每平台去重。已发优先保留，审核中不算已发。文章状态优先级：失败、待处理、审核中、已发、跳过、取消。草稿计待处理；统计不受分页或筛选影响。</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {Object.entries({ published: '已发布', reviewing: '审核中', pending: '待处理', failed: '失败', skipped: '跳过', cancelled: '取消' }).map(([key, label]) => <div key={key} className="rounded border p-2">{label}<div>{history.articles[key]} 篇 · {history.platforms[key]} 平台项</div></div>)}
+          </div>
+          <h3 className="font-semibold">近期译稿补发计划</h3>
+          <p className="text-xs">每日正常两篇，另补一篇；同日完成也不再领第二篇，未完成次日续跑。已发布、审核中不重发；跳过须说明原因。领取以管理 API 的每日记录为准。</p>
+          {history.backlog.length ? <ol className="space-y-2">{history.backlog.map((job) => <li key={job.id}><a href={job.url}>{job.order}. {job.title}</a> · {job.complete ? '本轮已处理' : `待核验／处理 ${job.remaining.length} 个平台`}<div className="text-xs">{job.adminNote}</div></li>)}</ol> : <p>尚未导入补发计划。</p>}
+        </section> : null}
         <Toolbar
           className="min-w-0 w-full"
           left={(

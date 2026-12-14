@@ -1,0 +1,39 @@
+# 近期译稿补发计划
+
+权威数据为 D1 `distribution_jobs` 及其结果；后台 `/admin/article-distribution` 页面开头展示全历史统计和补发计划。仓库 JSON 仅用于首次幂等导入，不是执行进度。不要再更新聊天附件。
+
+## 部署与首次导入
+
+先部署 migration `0157_distribution_catchup.sql`，再部署代码。未执行迁移时管理 API 返回 `MIGRATION_REQUIRED`。本次开发没有执行线上迁移或导入。
+
+在仓库运行：
+
+```sh
+node scripts/import-distribution-catchup.mjs /tmp/distribution-catchup-import
+```
+
+生成十个 `import_catchup` 请求体，正文来自对应 research Markdown。用已有站长会话逐一 POST 到后台域名的 `/api/admin/distribution-jobs`，例如已有受保护 cookie jar 的运维客户端：
+
+```sh
+for request in /tmp/distribution-catchup-import/*.json; do
+  curl --fail-with-body --silent --show-error --cookie "$ADMIN_COOKIE_JAR" \
+    -H 'Content-Type: application/json' --data-binary "@$request" \
+    "$ADMIN_ORIGIN/api/admin/distribution-jobs" || break
+done
+```
+
+此处变量由操作者通过现有登录工具设置；不要在聊天粘贴凭据。导入 API 按顺序唯一键幂等，相同顺序不同 URL 拒绝，重复导入不重置结果、不重新签发 token。导入只建待核验任务，不触发平台发布。完成后 GET 管理 API，核对 `history.backlog` 十条及顺序、URL。页面空列表代表未导入，不代表已经完成。
+
+## 每日执行协议
+
+既有 11:00 Asia/Shanghai 调度保持不变，由调度线程衔接以下协议。
+
+1. 当天正常两篇继续原流程；补发另计一篇。正常两篇上限由原调度负责，新 API 不改变其选稿逻辑。
+2. POST `{"action":"claim_catchup"}`。服务器按上海日期，选择顺序最前、计划时间已到且未完成的补稿。每日主键保证重复、并发调用都只能取得同一篇；当天完成也不能再领下一篇。未完成次日继续这篇。返回 `job: null` 时没有到期补稿。
+3. 使用返回 `job.remaining` 作为允许处理的平台。先到平台核验是否已有成稿；没有台账记录不能当作从未发布。已发布及审核中的已有证据会从 remaining 排除。跳过/取消为本轮终态，需要人工恢复时先调整计划，不自动重发。
+4. 对领取的文章通过现有 `create` 管理 API 建本轮任务，沿用原 `contentKey`、URL，仅传 remaining 平台及正文。服务器再次检查当天名额、剔除历史成功平台。按返回 token 走现有 agent API 领取、回报、复盘、收尾；不要直接 SQL 写结果。计划行和本轮任务按文章归并。失败和草稿次日继续；已发、审核中不重发。
+5. 阻塞、核验情况用 `set_admin_note`，计划时间用 `set_planned_at`；结果必须包含真实链接、执行者和模型。计划任务无须伪造成功回报来关闭，完成进度由全历史平台结果计算。
+
+历史统计在服务端读取所有任务与结果，独立于列表分页、筛选。文章口径是内容键+形态，无内容键按 URL；平台项是每篇每平台去重。已发布证据优先于审核中，审核中优先于非成功结果，其余按最新回报。文章状态按失败、待处理、审核中、已发、跳过、取消优先排序，故混合状态不是“全部平台发布率”；草稿计待处理。暂不计算百分比。聚合当前全量读取，与现有任务列表相同，规模明显增长时应改 SQL 聚合。
+
+同日领取记录永久保留，不通过删除台账释放名额。自动化不得删除补发计划；管理删除受外键保护。此协议不能替代平台端发布前核验，也不提供外部平台事务锁。

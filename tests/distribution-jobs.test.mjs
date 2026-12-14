@@ -41,6 +41,7 @@ async function createD1() {
   sqlite.exec(await readFile(new URL('../migrations/0145_distribution_job_admin_note.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0150_distribution_job_planned_at.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0151_distribution_job_invoked_by.sql', import.meta.url), 'utf8'))
+  sqlite.exec(await readFile(new URL('../migrations/0157_distribution_catchup.sql', import.meta.url), 'utf8'))
   return {
     sqlite,
     prepare(sql) {
@@ -775,4 +776,42 @@ test('清理僵死领取与过期观点帖（#897）', async () => {
   const reissued = await reissueDistributionJobToken(db, empty.id, now)
   assert.ok(await claimDistributionJob(db, empty.id, reissued.token, now), '退回后可重新领取')
   assert.deepEqual(await sweepStaleDistributionJobs(db, now), { released: 0, settled: 0, expired: 0 }, '重复清理无副作用')
+})
+
+// 全历史聚合与每日名额使用实际 SQLite 约束验证。
+const { distributionHistory, claimCatchupDay } = await import('../lib/distribution/catchup.js')
+test('catchup import order uniqueness, historical successes and daily continuation', async () => {
+  const db = await createD1()
+  const raw = { title: 'One', url: 'https://2aran.com/articles/one', contentKey: 'article:one', markdown: '# One\nBody', platformIds: ['juejin', 'csdn'] }
+  const first = await createDistributionJob(db, raw, { catchupOrder: 1 })
+  const second = await createDistributionJob(db, { ...raw, contentKey: 'article:two', url: 'https://2aran.com/articles/two' }, { catchupOrder: 2 })
+  await assert.rejects(createDistributionJob(db, { ...raw, contentKey: 'article:three' }, { catchupOrder: 1 }))
+  const now = Date.now() + 1000
+  assert.equal((await claimCatchupDay(db, now)).job.id, first.id)
+  await claimDistributionJob(db, first.id, first.token)
+  for (const platformId of raw.platformIds) await reportDistributionResult(db, first.id, first.token, { platformId, status: 'published', articleUrl: 'https://example.com/post', agent: 'test', model: 'test' })
+  const history = await distributionHistory(db)
+  assert.equal(history.platforms.published, 2)
+  assert.equal(history.backlog[0].complete, true)
+  assert.equal((await claimCatchupDay(db, now)).job.id, first.id)
+  assert.equal((await claimCatchupDay(db, now + 86400000)).job.id, second.id)
+  assert.equal((await claimCatchupDay(db, now + 172800000)).job.id, second.id)
+})
+
+test('catchup requires daily allocation and filters reviewing/published from retries', async () => {
+  const db = await createD1()
+  const raw = { title: 'Plan', url: 'https://2aran.com/articles/plan', contentKey: 'article:plan', markdown: '# Plan\nBody', platformIds: ['juejin', 'csdn'] }
+  const plan = await createDistributionJob(db, raw, { catchupOrder: 1 })
+  await assert.rejects(claimDistributionJob(db, plan.id, plan.token), /CATCHUP_DAY_NOT_CLAIMED/)
+  await assert.rejects(createDistributionJob(db, raw), /CATCHUP_DAY_NOT_CLAIMED/)
+  await claimCatchupDay(db, Date.now() + 100)
+  await claimDistributionJob(db, plan.id, plan.token)
+  await reportDistributionResult(db, plan.id, plan.token, { platformId: 'juejin', status: 'reviewing', articleUrl: 'https://example.com/review', agent: 'test', model: 'test' })
+  const retry = await createDistributionJob(db, raw)
+  assert.deepEqual(retry.platformIds, ['csdn'])
+  const history = await distributionHistory(db)
+  assert.equal(history.articleCount, 1)
+  assert.equal(history.platforms.reviewing, 1)
+  assert.equal(history.platforms.published, 0)
+  assert.deepEqual(history.backlog[0].remaining, ['csdn'])
 })

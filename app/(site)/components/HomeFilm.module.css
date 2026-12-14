@@ -22,81 +22,25 @@
   text-wrap: balance;
 }
 
+/* 保持 SVG 比例，提交节点不会随可用宽度变成椭圆。 */
 .branch {
-  --planet-size: 4rem;
-  --sweep-time: 1.35s;
-  position: relative;
-  container-type: inline-size;
-  flex: 1 0 4rem;
-  height: var(--planet-size);
+  flex: 1 0 16rem;
+  min-width: 0;
+  height: 6rem;
   overflow: hidden;
-  color: color-mix(in srgb, var(--site-muted) 68%, transparent);
 }
 
-.tracks,
-.planet {
-  position: absolute;
-  right: 0;
-  height: 100%;
-  max-width: none;
-}
-
-.tracks {
-  right: calc(var(--planet-size) / 2);
-  width: calc(100% - var(--planet-size) / 2);
-}
-
-.tracks path { vector-effect: non-scaling-stroke; }
-.rails { stroke: var(--site-muted); opacity: .62; }
-.nodes { stroke: var(--site-panel-strong); }
-.planet { width: var(--planet-size); }
-.ring { transform-origin: center; transform: rotate(-32deg); }
-
-.flow, .sweep, .arrival {
-  stroke: var(--orbit-accent);
-  opacity: 0;
-}
-
-/* 三条路径都从左向右绘制，按归一化长度同步抵达右端。 */
-.sweep path { vector-effect: none; stroke-width: 2; stroke-dasharray: .09 1; }
-.litNodes { stroke: var(--orbit-accent); clip-path: inset(0 100% 0 0); }
-.arrival { transform-origin: center; vector-effect: non-scaling-stroke; }
+.commitGraph { display: block; width: 100%; height: 100%; }
+.commitHistory { clip-path: inset(0); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .flow { opacity: 1; }
-  .ring { transition: transform .8s ease-in-out; }
+  .commitHistory { animation: commitEvolution 12s linear infinite; }
 }
 
-@keyframes sweep {
-  from { stroke-dashoffset: .09; opacity: 0; }
-  9%, 92% { opacity: .9; }
-  to { stroke-dashoffset: -1; opacity: 0; }
-}
-
-@keyframes illuminate {
-  0%, 4% { clip-path: inset(0 100% 0 0); }
-  96%, 100% { clip-path: inset(0); }
-}
-
-@keyframes arrive {
-  from { transform: scale(1); opacity: .9; }
-  to { transform: scale(3.3); opacity: 0; }
-}
-
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .branch:hover .sweep { animation: sweep var(--sweep-time) linear; }
-  .branch:hover .litNodes { animation: illuminate var(--sweep-time) linear forwards; }
-  .branch:hover .arrival { animation: arrive .75s ease-out calc(var(--sweep-time) * .92); }
-  .branch:hover .ring { transform: rotate(98deg); transition-delay: calc(var(--sweep-time) * .8); }
-}
-
-@media (hover: hover) and (prefers-reduced-motion: reduce) {
-  .branch:hover .nodes { stroke: var(--orbit-accent); }
-}
-
-@container (max-width: 18rem) {
-  .tracks { top: 20%; height: 60%; }
-  .tracks > path { display: none; }
+@keyframes commitEvolution {
+  0% { clip-path: inset(0 100% 0 0); }
+  80%, 98% { clip-path: inset(0); }
+  100% { clip-path: inset(0 100% 0 0); }
 }
 
 .film {
@@ -250,9 +194,10 @@
     text-wrap: pretty;
   }
   .branch {
-    --planet-size: 2.75rem;
     flex: none;
     width: 100%;
+    height: auto;
+    aspect-ratio: 360 / 96;
   }
   .film { margin-inline: .9rem; }
 }

@@ -1,42 +1,29 @@
 import styles from './HomeFilm.module.css'
 
-// 每条路线从左到右连续贯通，底线、光点和悬停高亮共用同一条路径。
-const tracks = [
-  'M0 32H1000',
-  'M0 32H40c24 0 24-18 48-18h108c24 0 24 18 48 18h139c22 0 22-15 44-15h29c20 0 20-11 40-11h56c20 0 20 11 40 11h19c22 0 22 15 44 15h77c24 0 24-19 48-19h95c24 0 24 19 48 19H1000',
-  'M0 32h128c22 0 22 18 44 18h23c19 0 19 9 38 9h42c19 0 19-9 38-9c22 0 22-18 44-18h120c25 0 25 20 50 20h117c25 0 25-20 50-20h132c20 0 20 15 40 15h65c20 0 20-15 40-15H1000',
+// 刊头示意图：横向时间轴，分叉和合并均连接到 main 的提交节点。
+const branches = [
+  { color: '#3b82f6', path: 'M16 48H344', nodes: [[16,48],[56,48],[136,48],[216,48],[296,48],[344,48]] },
+  { color: '#a855f7', path: 'M56 48C68 48 68 16 80 16H112C124 16 124 48 136 48', nodes: [[80,16],[112,16]] },
+  { color: '#16a34a', path: 'M136 48C148 48 148 80 160 80H192C204 80 204 48 216 48', nodes: [[160,80],[192,80]] },
+  { color: '#d97706', path: 'M216 48C228 48 228 16 240 16H272C284 16 284 48 296 48', nodes: [[240,16],[272,16]] },
 ]
-
-// 圆头短线用屏幕像素描边，横向拉伸图形时节点仍是圆的。
-const nodes = 'M40 32h.01M195 50h.01M357 32h.01M592 17h.01M826 32h.01'
 
 export default function HomeBranchTrace() {
   return (
     <div className={styles.branch} aria-hidden="true">
-      <svg className={styles.tracks} viewBox="0 0 1000 64" preserveAspectRatio="none" fill="none" strokeLinecap="round">
-        <g className={styles.rails}>
-          {tracks.map((d) => <path key={d} d={d} />)}
-          <path d="M195 50H313M456 17H592" />
+      <svg className={styles.commitGraph} viewBox="0 0 360 96" fill="none">
+        <g className={styles.commitHistory}>
+          {branches.map(({ color, path }) => (
+            <path key={color} d={path} stroke={color} strokeWidth="2.5" strokeLinecap="round" />
+          ))}
+          {branches.map(({ color, nodes }) => nodes.map(([x, y]) => (
+            <circle key={`${color}-${x}`} cx={x} cy={y} r="4"
+              fill="var(--site-panel-strong)" stroke={color} strokeWidth="2.5" />
+          )))}
+          {[136, 216, 296].map((x) => (
+            <circle key={x} cx={x} cy="48" r="1.5" fill="#3b82f6" />
+          ))}
         </g>
-        <path d={nodes} stroke="currentColor" strokeWidth="6" />
-        <path d={nodes} className={styles.nodes} strokeWidth="3.6" />
-        <path d={nodes} className={styles.litNodes} strokeWidth="3.6" />
-        {/* 单个光点轮流走上、下支线。两个 M 命令之间直接回到起点，不会逆行。 */}
-        <g className={styles.flow}>
-          <path d="M0 0h.01" strokeWidth="11" opacity=".17" />
-          <path d="M0 0h.01" strokeWidth="5" />
-          <animateMotion path={tracks[1] + tracks[2]} dur="18s" repeatCount="indefinite" />
-        </g>
-        <g className={styles.sweep}>
-          {tracks.map((d) => <path key={d} d={d} pathLength="1" />)}
-        </g>
-      </svg>
-      <svg className={styles.planet} viewBox="0 0 64 64" fill="none" stroke="currentColor">
-        <g className={styles.ring}>
-          <ellipse cx="32" cy="32" rx="29" ry="8" />
-        </g>
-        <circle cx="32" cy="32" r="7" fill="var(--orbit-accent)" stroke="none" />
-        <circle className={styles.arrival} cx="32" cy="32" r="7" />
       </svg>
     </div>
   )

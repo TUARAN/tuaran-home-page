@@ -1253,7 +1253,8 @@
   .home-matrixlink {
     position: relative;
     z-index: 1;
-    margin-bottom: 1rem;
+    width: min(100%, 420px);
+    margin: 0 0 1.25rem;
   }
 
   .home-matrixlink-link,
@@ -1261,7 +1262,7 @@
     display: block;
     overflow: hidden;
     border: 1px solid #1a2c48;
-    border-radius: 18px;
+    border-radius: 16px;
     background: #061326;
     color: #f7f8fb;
     text-decoration: none;
@@ -1273,60 +1274,44 @@
 
   .home-matrixlink-head {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 0.75rem 1.25rem;
-    padding: 0.9rem 1.15rem 0.35rem;
+    gap: 0.5rem 0.75rem;
+    padding: 0.7rem 0.8rem 0.45rem;
   }
 
   .home-matrixlink-kicker {
     flex: none;
     margin: 0;
     color: #9eb6ff;
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     font-weight: 700;
-    letter-spacing: 0.14em;
-  }
-
-  .home-matrixlink-title {
-    min-width: 0;
-    margin: 0;
-    color: #f7f8fb;
-    font-size: clamp(1.15rem, 2.5vw, 1.8rem);
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    line-height: 1.25;
+    letter-spacing: 0.12em;
   }
 
   .home-matrixlink-slogan {
     display: inline-flex;
     flex-wrap: wrap;
-    gap: 0.42em;
+    gap: 0.35em;
+    min-width: 0;
+    margin: 0;
+    color: #f7f8fb;
+    font-size: 0.92rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
   }
 
   .home-matrixlink-slogan .is-accent { color: #ff637e; }
   .home-matrixlink-slogan .is-paper { color: #f7f8fb; }
 
-  .home-matrixlink-go {
-    flex: none;
-    color: #d5e0f5;
-    font-size: 0.82rem;
-    font-weight: 700;
-  }
-
-  .home-matrixlink-link img {
+  .home-matrixlink-image {
     display: block;
     width: 100%;
     height: auto;
-  }
-
-  @media (max-width: 720px) {
-    .home-matrixlink-head { flex-wrap: wrap; }
-    .home-matrixlink-title {
-      flex-basis: 100%;
-      order: 3;
-      letter-spacing: 0.04em;
-    }
+    aspect-ratio: 1024 / 480;
+    object-fit: contain;
+    background: #061326;
   }
 
   .home-alliance-banner {

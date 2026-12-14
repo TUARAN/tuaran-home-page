@@ -469,7 +469,6 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
       </h1>
       <div className="home-backdrop" aria-hidden="true" />
       <HomeAllianceBanner />
-      <HomeMatrixLink />
       <FestivalBanner />
       <HomeMasonry>
         <div className="home-masonry-item">
@@ -546,6 +545,8 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
           </section>
         </aside>
       </HomeMasonry>
+
+      <HomeMatrixLink />
 
       <div className="home-footer flex justify-center pb-20 text-xs md:hidden">
         <OnlinePresenceStatus />

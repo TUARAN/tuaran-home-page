@@ -46,7 +46,7 @@ test('X monitor task labels match the extension task names', () => {
 
 test('X daily report validates post counts and accepts older reports without posts', async () => {
   const dailyReport = { date: '2026-10-12', accountHandle: '@Tuaran', counts: { comments: 3, likes: 5, follows: 2, unfollows: 1, followBacks: 4 } }
-  assert.equal(normalizeXDailyReport(dailyReport, NOW).accountHandle, 'Tuaran')
+  assert.equal(normalizeXDailyReport(dailyReport, NOW).accountHandle, 'tuaran') // #915 站点统一小写
   assert.equal(normalizeXDailyReport(dailyReport, NOW).counts.posts, 0)
   assert.equal(normalizeXDailyReport(dailyReport, NOW).counts.prunes, 0)
   assert.equal(normalizeXDailyReport(dailyReport, NOW).counts.replyPrunes, 0)
@@ -78,7 +78,7 @@ test('X daily report validates post counts and accepts older reports without pos
   assert.match(dailyWrite.sql, /ON CONFLICT\(device_id, report_date, account_handle\) DO UPDATE/)
   assert.match(dailyWrite.sql, /timeline_comments/)
   assert.match(dailyWrite.sql, /reply_prunes/)
-  assert.deepEqual(dailyWrite.values.slice(0, 13), ['device-x-daily', '2026-10-12', 'Tuaran', 3, 5, 2, 1, 4, 0, 0, 0, 0, 0])
+  assert.deepEqual(dailyWrite.values.slice(0, 13), ['device-x-daily', '2026-10-12', 'tuaran', 3, 5, 2, 1, 4, 0, 0, 0, 0, 0])
   const beforeReject = writes.length
   const rejected = await recordCommunityActionReport(db, { deviceId: 'device-x-daily', platform: 'x', dailyReport: { ...dailyReport, counts: { ...dailyReport.counts, posts: -1 } } }, NOW)
   assert.deepEqual(rejected, { ok: false, error: 'INVALID_DAILY_REPORT' })
@@ -166,7 +166,7 @@ test('report validation keeps confirmed task results and drops unknown items', (
   }, NOW)
 
   assert.equal(report.ok, true)
-  assert.equal(report.accountHandle, 'Tuaran')
+  assert.equal(report.accountHandle, 'tuaran') // #915 站点统一小写
   assert.deepEqual(report.events.map((event) => event.id), ['event-success-1', 'event-limited-1'])
   assert.equal(report.events[1].errorCode, '')
   assert.equal(normalizeCommunityActionReport({ deviceId: 'short', platform: 'x' }, NOW).ok, false)

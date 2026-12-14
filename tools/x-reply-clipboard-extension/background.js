@@ -35,6 +35,10 @@ let manualUpdatePromise = null;
 const contextTabs = new Set();
 const activeReplyRequests = new Map();
 
+function shanghaiDayKey(time) {
+  return new Date(Number(time) + 8 * 3600000).toISOString().slice(0, 10);
+}
+
 function recordExecutionAlert(input = {}) {
   const work = executionAlertWork.then(async () => {
     const task = validTaskMode(input.task);
@@ -45,13 +49,17 @@ function recordExecutionAlert(input = {}) {
       ? input.kind : "retry-exhausted";
     const stored = (await chrome.storage.local.get(EXECUTION_ALERTS_KEY))?.[EXECUTION_ALERTS_KEY];
     const alerts = Array.isArray(stored) ? stored.filter((entry) => now - Number(entry.occurredAt) < 30 * 86400000) : [];
-    const previous = alerts[0];
     const entry = { id: `${now}-${Math.random().toString(36).slice(2, 8)}`, occurredAt: now, task, kind, message,
-      attempts: Math.max(0, Number(input.attempts) || 0), accountHandle: String(input.accountHandle || "").replace(/^@/u, "").slice(0, 15) };
-    if (previous && previous.task === task && previous.kind === kind && previous.message === message && now - previous.occurredAt < 5 * 60000) {
+      attempts: Math.max(0, Number(input.attempts) || 0),
+      accountHandle: String(input.accountHandle || "").replace(/^@/u, "").slice(0, 15).toLowerCase() };
+    // 同一天（上海时间）同任务、同类型、同文案的告警合并成一条累加次数，避免刷屏挤掉别的记录（#915）。
+    const day = shanghaiDayKey(now);
+    const index = alerts.findIndex((item) => item.task === task && item.kind === kind && item.message === message
+      && String(item.accountHandle || "").toLowerCase() === entry.accountHandle && shanghaiDayKey(Number(item.occurredAt)) === day);
+    if (index >= 0) {
+      const [previous] = alerts.splice(index, 1);
       entry.id = previous.id;
       entry.count = (Number(previous.count) || 1) + 1;
-      alerts.shift();
     } else entry.count = 1;
     await chrome.storage.local.set({ [EXECUTION_ALERTS_KEY]: [entry, ...alerts].slice(0, 80) });
     return entry;

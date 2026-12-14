@@ -1,17 +1,18 @@
 import { getOwnerOrReject } from '../../../../lib/admin/adminAuth'
 import { getD1 } from '../../../../lib/db/d1'
+import { STATIC_MAINTENANCE_PATH_LIST } from '../../../../lib/content/maintenanceContent'
 import {
-  STATIC_MAINTENANCE_PATH_LIST,
-  isValidMaintenancePath,
-  normalizeMaintenancePath,
-} from '../../../../lib/content/maintenanceContent'
+  MAINTENANCE_BATCH_LIMIT,
+  collectMaintenancePathInputs,
+  parseMaintenanceNote,
+  parseMaintenanceRestoreAt,
+  resolveMaintenancePaths,
+} from '../../../../lib/content/maintenanceBatch'
 import { isMaintenanceRowActive, listMaintenanceRows } from '../../../../lib/content/maintenanceRuntime'
 import { loadMaintenanceTitlesByHref, titleForMaintenancePath } from '../../../../lib/content/maintenanceDisplay'
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
-
-const NOTE_MAX = 200
 
 function getDb() {
   try {
@@ -29,31 +30,35 @@ function isMissingTable(err) {
   return /no such table/i.test(String(err?.message || err))
 }
 
-// 站内路径或完整站内 URL 都接受，统一成路径。
-function parsePath(input) {
-  let raw = typeof input === 'string' ? input.trim() : ''
-  if (/^https?:\/\//i.test(raw)) {
-    try {
-      raw = new URL(raw).pathname
-    } catch {
-      return ''
-    }
-  }
-  const path = normalizeMaintenancePath(raw)
-  return isValidMaintenancePath(path) ? path : ''
+function pathPlaceholders(paths) {
+  return paths.map(() => '?').join(', ')
 }
 
-// null / '' 表示一直下架；否则必须是将来的毫秒时间戳或可解析的时间字符串。
-function parseRestoreAt(input, now) {
-  if (input === null || input === undefined || input === '') return { value: null }
-  const value = typeof input === 'number' ? input : Date.parse(String(input))
-  if (!Number.isFinite(value)) return { error: '恢复时间格式不对。' }
-  if (value <= now) return { error: '恢复时间要晚于当前时间；想立即恢复请用「立即恢复」。' }
-  return { value: Math.trunc(value) }
+async function deleteMaintenancePaths(db, paths) {
+  await db.prepare(
+    `DELETE FROM content_maintenance WHERE path IN (${pathPlaceholders(paths)})`
+  ).bind(...paths).run()
 }
 
-function parseNote(input) {
-  return typeof input === 'string' ? input.trim().slice(0, NOTE_MAX) : ''
+async function findMaintenancePaths(db, paths) {
+  const result = await db.prepare(
+    `SELECT path FROM content_maintenance WHERE path IN (${pathPlaceholders(paths)})`
+  ).bind(...paths).all()
+  return new Set((result?.results || []).map((row) => row.path))
+}
+
+async function upsertMaintenancePaths(db, paths, note, restoreAt, now) {
+  await db.batch(paths.map((path) => db.prepare(
+    `INSERT INTO content_maintenance (path, note, restore_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(path) DO UPDATE SET note = excluded.note, restore_at = excluded.restore_at, updated_at = excluded.updated_at`
+  ).bind(path, note, restoreAt, now, now)))
+}
+
+async function scheduleMaintenancePaths(db, paths, restoreAt, now) {
+  await db.batch(paths.map((path) => db.prepare(
+    'UPDATE content_maintenance SET restore_at = ?, updated_at = ? WHERE path = ?'
+  ).bind(restoreAt, now, path)))
 }
 
 export async function GET(req) {
@@ -87,7 +92,8 @@ export async function GET(req) {
   }
 }
 
-// action: add（新增或更新下架）/ schedule（改恢复时间）/ restore（立即恢复，删除记录）
+// action: add（新增或更新下架）/ schedule（改恢复时间）/ restore（立即恢复，删除记录）。
+// path 仍是单条；paths 为多条。一次最多 MAINTENANCE_BATCH_LIMIT 条。
 export async function POST(req) {
   const guard = await getOwnerOrReject(req)
   if (!guard.ok) return guard.response
@@ -103,34 +109,37 @@ export async function POST(req) {
   if (!db) return fail('DB_UNAVAILABLE', '需要 Cloudflare D1 绑定。', 503)
 
   const action = String(body?.action || '')
-  const path = parsePath(body?.path)
-  if (!path) return fail('INVALID_PATH', '路径要是站内路径，如 /articles/research/topics/xxx。')
+  const resolved = resolveMaintenancePaths(collectMaintenancePathInputs(body))
+  if (resolved.error === 'TOO_MANY') {
+    return fail('TOO_MANY', `一次最多处理 ${MAINTENANCE_BATCH_LIMIT} 条。`)
+  }
+  const { paths, rejected } = resolved
+  if (!paths.length) return fail('INVALID_PATH', '路径要是站内路径，如 /articles/research/topics/xxx。')
 
   const now = Date.now()
   try {
     if (action === 'restore') {
-      await db.prepare('DELETE FROM content_maintenance WHERE path = ?').bind(path).run()
-      return Response.json({ ok: true, path })
+      await deleteMaintenancePaths(db, paths)
+      return Response.json({ ok: true, path: paths[0], paths, rejected })
     }
 
-    const restore = parseRestoreAt(body?.restoreAt, now)
+    const restore = parseMaintenanceRestoreAt(body?.restoreAt, now)
     if (restore.error) return fail('INVALID_RESTORE_AT', restore.error)
 
     if (action === 'add') {
-      await db.prepare(
-        `INSERT INTO content_maintenance (path, note, restore_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(path) DO UPDATE SET note = excluded.note, restore_at = excluded.restore_at, updated_at = excluded.updated_at`
-      ).bind(path, parseNote(body?.note), restore.value, now, now).run()
-      return Response.json({ ok: true, path })
+      await upsertMaintenancePaths(db, paths, parseMaintenanceNote(body?.note), restore.value, now)
+      return Response.json({ ok: true, path: paths[0], paths, rejected })
     }
 
     if (action === 'schedule') {
-      const result = await db.prepare(
-        'UPDATE content_maintenance SET restore_at = ?, updated_at = ? WHERE path = ?'
-      ).bind(restore.value, now, path).run()
-      if (!result?.meta?.changes) return fail('NOT_FOUND', '没有这条下架记录。', 404)
-      return Response.json({ ok: true, path })
+      const existing = await findMaintenancePaths(db, paths)
+      const present = paths.filter((path) => existing.has(path))
+      const missing = paths.filter((path) => !existing.has(path))
+      if (!present.length) {
+        return fail('NOT_FOUND', paths.length === 1 ? '没有这条下架记录。' : '没有这些下架记录。', 404)
+      }
+      await scheduleMaintenancePaths(db, present, restore.value, now)
+      return Response.json({ ok: true, path: present[0], paths: present, missing, rejected })
     }
 
     return fail('INVALID_ACTION', 'action 只能是 add、schedule、restore。')

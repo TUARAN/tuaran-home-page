@@ -11,6 +11,17 @@ import {
   normalizeMaintenancePath,
 } from '../lib/content/maintenanceContent.js'
 import { titleForMaintenancePath } from '../lib/content/maintenanceDisplay.js'
+import {
+  MAINTENANCE_BATCH_LIMIT,
+  applyVisibleSelection,
+  collectMaintenancePathInputs,
+  parseMaintenanceNote,
+  parseMaintenanceRestoreAt,
+  pruneSelectedPaths,
+  resolveMaintenancePaths,
+  toggleSelectedPath,
+  visibleSelectionState,
+} from '../lib/content/maintenanceBatch.js'
 
 test('normalizeMaintenancePath strips query, hash and trailing slash', () => {
   assert.equal(normalizeMaintenancePath('/a/b/?x=1#top'), '/a/b')
@@ -59,6 +70,57 @@ test('titleForMaintenancePath resolves research catalog and product pages', () =
     titleForMaintenancePath('/articles/research/topics/cpaas-industry-evolution', titles),
     '来自 D1 的标题'
   )
+})
+
+test('batch paths accept urls, dedupe, and reject the batch past the limit', () => {
+  const resolved = resolveMaintenancePaths(collectMaintenancePathInputs({
+    path: 'https://2aran.com/articles/research/topics/foo?x=1#y\n/articles/research/topics/foo/',
+    paths: ['/articles/research/companies/montnets', '//evil.com', 1, null, '   '],
+  }))
+  assert.deepEqual(resolved.paths, [
+    '/articles/research/topics/foo',
+    '/articles/research/companies/montnets',
+  ])
+  assert.equal(resolved.rejected.length, 1)
+  assert.equal(resolved.rejected[0].input, '//evil.com')
+
+  const withinLimit = resolveMaintenancePaths(Array.from({ length: MAINTENANCE_BATCH_LIMIT }, (_, i) => `/p${i}`))
+  assert.equal(withinLimit.paths.length, MAINTENANCE_BATCH_LIMIT)
+  const overLimit = resolveMaintenancePaths(Array.from({ length: MAINTENANCE_BATCH_LIMIT + 1 }, (_, i) => `/p${i}`))
+  assert.equal(overLimit.error, 'TOO_MANY')
+  assert.deepEqual(overLimit.paths, [])
+
+  const duplicated = resolveMaintenancePaths(Array.from({ length: MAINTENANCE_BATCH_LIMIT + 5 }, () => '/p0'))
+  assert.deepEqual(duplicated.paths, ['/p0'])
+})
+
+test('restore time and note stay compatible with a single takedown', () => {
+  const now = 1_000_000
+  assert.deepEqual(parseMaintenanceRestoreAt('', now), { value: null })
+  assert.deepEqual(parseMaintenanceRestoreAt(null, now), { value: null })
+  assert.equal(parseMaintenanceRestoreAt(now + 5_000.9, now).value, now + 5_000)
+  assert.match(parseMaintenanceRestoreAt(now, now).error, /晚于当前时间/)
+  assert.match(parseMaintenanceRestoreAt('not-a-date', now).error, /格式不对/)
+  assert.equal(parseMaintenanceNote('  备注  '), '备注')
+  assert.equal(parseMaintenanceNote('a'.repeat(220)).length, 200)
+  assert.equal(parseMaintenanceNote(null), '')
+})
+
+test('list selection toggles, selects visible rows, and drops removed paths', () => {
+  const visible = ['/a', '/b']
+  let selected = toggleSelectedPath(new Set(), '/a')
+  selected = applyVisibleSelection(selected, visible, true)
+  assert.deepEqual(visibleSelectionState(selected, visible), {
+    all: true,
+    some: false,
+    selectedCount: 2,
+    visibleCount: 2,
+  })
+  selected = toggleSelectedPath(selected, '/b')
+  assert.equal(visibleSelectionState(selected, visible).some, true)
+  const pruned = pruneSelectedPaths(selected, ['/a'])
+  assert.deepEqual([...pruned], ['/a'])
+  assert.equal(pruneSelectedPaths(pruned, ['/a']), pruned)
 })
 
 test('static list matches migration 0148 seed', () => {

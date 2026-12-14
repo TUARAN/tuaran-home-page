@@ -22,46 +22,94 @@
   text-wrap: balance;
 }
 
-/* Below the full diagram width, keep the orbital endpoint and crop the line. */
 .branch {
+  --planet-size: 4rem;
   position: relative;
+  container-type: inline-size;
   flex: 1 0 4rem;
-  --diagram-width: 25rem;
-  height: 4rem;
+  height: var(--planet-size);
   overflow: hidden;
-  color: color-mix(in srgb, var(--site-muted) 62%, transparent);
+  color: color-mix(in srgb, var(--site-muted) 68%, transparent);
 }
 
-.branch::before {
-  content: '';
-  position: absolute;
-  inset: 50% var(--diagram-width) auto 0;
-  border-top: 1px solid;
-}
-
-.branch svg {
+.tracks,
+.planet {
   position: absolute;
   right: 0;
   height: 100%;
-  width: var(--diagram-width);
   max-width: none;
 }
 
-.trace {
+.tracks {
+  right: calc(var(--planet-size) / 2);
+  width: calc(100% - var(--planet-size) / 2);
+  min-width: 34rem;
+}
+
+.tracks path { vector-effect: non-scaling-stroke; }
+.rails { stroke: var(--site-muted); opacity: .62; }
+.nodes { stroke: var(--site-panel-strong); }
+.planet { width: var(--planet-size); }
+.ring { transform-origin: center; transform: rotate(-32deg); }
+
+.flow, .satellite, .echo {
   stroke: var(--orbit-accent);
-  stroke-dasharray: .16 1;
-  stroke-dashoffset: .16;
+  opacity: 0;
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .masthead:hover .trace { animation: trace .85s ease-out; }
+.satellite {
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 0 1;
 }
 
-@keyframes trace {
+/* 回波只走一次完整路径，按归一化长度计时。 */
+.echo path { vector-effect: none; stroke-width: 2; stroke-dasharray: .09 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .flow, .satellite { opacity: 1; }
+  .signal {
+    --spacing: 320px;
+    stroke-dasharray: 0 var(--spacing);
+    animation: flow 9s linear -2s infinite;
+  }
+  .signal:nth-child(2) { animation-duration: 7s; animation-delay: -4s; }
+  .signal:nth-child(3) { animation-duration: 11s; animation-delay: -10s; }
+  .satellite { animation: orbit 8s linear infinite; }
+  .ring { transition: transform .8s ease-in-out; }
+}
+
+@supports (width: 1cqi) {
+  .signal { --spacing: clamp(72px, 55cqi, 640px); }
+}
+
+@keyframes flow {
+  to { stroke-dashoffset: calc(-1 * var(--spacing)); }
+}
+
+@keyframes orbit {
   to { stroke-dashoffset: -1; }
 }
 
-:global([data-reading='eink']) .trace { display: none; }
+@keyframes echo {
+  from { stroke-dashoffset: -1; opacity: 0; }
+  15%, 80% { opacity: .85; }
+  to { stroke-dashoffset: .09; opacity: 0; }
+}
+
+@media (hover: hover) {
+  .branch:hover .nodes { stroke: var(--orbit-accent); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .branch:hover .echo { animation: echo 1.35s ease-out; }
+    .branch:hover .ring { transform: rotate(98deg); }
+  }
+}
+
+@container (max-width: 34rem) {
+  .tracks { min-width: 23rem; }
+  .signal:first-child { display: none; }
+}
 
 .film {
   margin: 0;
@@ -200,6 +248,6 @@
 @media (max-width: 767px) {
   .masthead { margin: 0 .9rem .5rem; gap: .5rem; min-height: 2.75rem; }
   .masthead h1 { font-size: clamp(.9375rem, 4.2vw, 1.125rem); letter-spacing: 0; }
-  .branch { --diagram-width: 17.1875rem; height: 2.75rem; }
+  .branch { --planet-size: 2.75rem; }
   .film { margin-inline: .9rem; }
 }

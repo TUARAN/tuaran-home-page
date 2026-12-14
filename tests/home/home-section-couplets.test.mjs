@@ -48,6 +48,7 @@ const EXPECTED = {
   contact: '远近无碍，一讯可通，却不道有缘来访，便是开始。',
   downloads: '善事利器，取用随心，却不道工具在手，事已近半。',
   githubTrending: '一日所列，星标起伏，却不道热度易过，眼力长存。',
+  frontendWeekly: '每周一刊，精选成册，却不道篇目虽多，取用在精。',
 }
 
 const PLACEMENTS = [
@@ -65,11 +66,12 @@ const PLACEMENTS = [
   ['app/(site)/page.jsx', 'contact', 1],
   ['app/(site)/components/HomeWorkCards.jsx', 'downloads', 1],
   ['app/(site)/components/HomeGithubTrending.jsx', 'githubTrending', 1],
+  ['app/(site)/components/HomeFrontendWeekly.jsx', 'frontendWeekly', 1],
 ]
 
 test('homepage section lines use the confirmed wording once', () => {
   assert.deepEqual(HOME_SECTION_COUPLETS, EXPECTED)
-  assert.equal(Object.keys(HOME_SECTION_COUPLETS).length, 14)
+  assert.equal(Object.keys(HOME_SECTION_COUPLETS).length, 15)
   for (const text of Object.values(EXPECTED)) {
     assert.equal(countText(text), 1, text)
     assert.match(text, /^[^，]{4}，[^，]{4}，却不道[^，]{4}，[^。]{4}。$/)
@@ -116,6 +118,7 @@ test('each homepage section renders its line under the existing title', () => {
     'contact',
     'downloads',
     'explore',
+    'frontendWeekly',
     'githubTrending',
     'grokStatus',
     'inspirations',

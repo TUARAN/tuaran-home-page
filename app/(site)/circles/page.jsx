@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { IconArrowRight } from '@tabler/icons-react'
 
 import { DISCUSSION_COMMUNITY_TOPICS } from '../../../lib/content/communityTopics'
-import { COMMUNITY_MEMBERSHIP } from '../../../lib/auth/communityMembership'
+import { COMMUNITY_MEMBERSHIP, isCircleJoinPromoActive } from '../../../lib/auth/communityMembership'
 import CommunityMembershipCard from '../components/CommunityMembershipCard'
 import { ContactDialogButton } from '../components/ContactCards'
 import PageContainer from '../components/PageContainer'
@@ -11,14 +11,14 @@ export const dynamic = 'force-static'
 
 export const metadata = {
   title: '圈子',
-  description: '涂阿燃主题圈子介绍与加群入口：了解各圈子的主题、参与方式、费用和加群流程。',
+  description: '涂阿燃主题圈子介绍与加群入口：了解各圈子的主题、参与方式与加群流程。',
   keywords: ['涂阿燃', 'tuaran', '圈子', '社群', '微信群', '加群方式', '专题圈子'],
   alternates: {
     canonical: '/circles',
   },
   openGraph: {
     title: '圈子',
-    description: '涂阿燃主题圈子介绍与加群入口：了解各圈子的主题、参与方式、费用和加群流程。',
+    description: '涂阿燃主题圈子介绍与加群入口：了解各圈子的主题、参与方式与加群流程。',
     url: '/circles',
     type: 'website',
   },
@@ -67,12 +67,15 @@ const circlesJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
   name: '圈子',
-  description: '涂阿燃主题圈子介绍与加群入口：了解各圈子的主题、参与方式、费用和加群流程。',
+  description: '涂阿燃主题圈子介绍与加群入口：了解各圈子的主题、参与方式与加群流程。',
   url: 'https://2aran.com/circles',
   inLanguage: 'zh-CN',
 }
 
 export default function CirclesPage() {
+  const joinPromo = isCircleJoinPromoActive()
+  const promoCopy = COMMUNITY_MEMBERSHIP.circleJoinPromo
+
   return (
     <PageContainer className="py-4 md:py-10">
       <script
@@ -100,7 +103,10 @@ export default function CirclesPage() {
           <div className="community-hero-side">
             <div className="community-stats">
               <div className="community-stat"><strong>{DISCUSSION_COMMUNITY_TOPICS.length}</strong><span>主题圈子</span></div>
-              <div className="community-stat"><strong>¥{COMMUNITY_MEMBERSHIP.plans[0].price} 起</strong><span>主题圈年卡</span></div>
+              <div className="community-stat">
+                <strong>{joinPromo ? promoCopy?.heroStat || '限时免费' : `¥${COMMUNITY_MEMBERSHIP.plans[0].price} 起`}</strong>
+                <span>{joinPromo ? promoCopy?.heroStatHint || '加入主题圈' : '主题圈年卡'}</span>
+              </div>
               <div className="community-stat"><strong>三个平台</strong><span>微信、小红书、X</span></div>
             </div>
           </div>

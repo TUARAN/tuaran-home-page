@@ -55,6 +55,7 @@ import HomeOpinionSignals from './components/HomeOpinionSignals'
 import HomeRuanYifengFeed from './components/HomeRuanYifengFeed'
 import FestivalBanner from './components/FestivalBanner'
 import HomeAllianceBanner from './components/HomeAllianceBanner'
+import HomeMatrixLink from './components/HomeMatrixLink'
 import HomeDiarySeries from './components/HomeDiarySeries'
 import HomeYearSummaryCard from './components/HomeYearSummaryCard'
 import HomeGithubTrending from './components/HomeGithubTrending'
@@ -468,6 +469,7 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
       </h1>
       <div className="home-backdrop" aria-hidden="true" />
       <HomeAllianceBanner />
+      <HomeMatrixLink />
       <FestivalBanner />
       <HomeMasonry>
         <div className="home-masonry-item">

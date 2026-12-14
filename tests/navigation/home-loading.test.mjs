@@ -13,6 +13,9 @@ const dependencies = {
   react: React,
   'react/jsx-runtime': require('react/jsx-runtime'),
   'next/link': Link,
+  'next/image': ({ src, alt }) => React.createElement('img', { src, alt }),
+  './HomeFilm.module.css': {},
+  '../../../lib/site/i18n': { pick: (_, zh) => zh },
   'next/navigation': { useRouter: () => ({ push() {} }) },
   '@tabler/icons-react': new Proxy({}, { get: () => () => null }),
   '../../../lib/home/homeRecommendationEngine': engine,
@@ -29,7 +32,7 @@ const dependencies = {
       children || title,
     ),
   },
-  './LocaleProvider': { T: ({ zh }) => zh },
+  './LocaleProvider': { T: ({ zh }) => zh, useLocale: () => ({ locale: 'zh' }) },
   './HomeReadingListSkeleton': ({ previewCount = 6 } = {}) => (
     React.createElement('div', { className: 'home-reading-skeleton', 'data-skeleton-count': previewCount })
   ),
@@ -48,6 +51,17 @@ async function loadComponent(name) {
   }, loadedModule, loadedModule.exports)
   return loadedModule.exports
 }
+
+test('首页首屏保留静态封面和内容入口，点击前不请求短片', async () => {
+  const Film = (await loadComponent('HomeFilm')).default
+  const html = renderToStaticMarkup(React.createElement(Film))
+  assert.match(html, /<h1[^>]*>.*涂阿燃的网络日志/)
+  assert.match(html, /<img[^>]*src="[^"]+\.webp"/)
+  assert.match(html, /href="#home-content"/)
+  assert.match(html, /<button[^>]*aria-haspopup="dialog".*播放短片/)
+  assert.match(html, /<video[^>]*preload="none"/)
+  assert.doesNotMatch(html, /<video[^>]*\ssrc=|<source\b|\.mp4/)
+})
 
 const Reading = (await loadComponent('HomeFeaturedReadingClient')).default
 dependencies['./HomeFeaturedReadingClient'] = Reading

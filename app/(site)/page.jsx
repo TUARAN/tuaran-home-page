@@ -44,6 +44,7 @@ import { SitePresenceProvider } from './components/SitePresenceProvider'
 import HomeDiscoveryPanel from './components/HomeDiscoveryPanel'
 import HomePrimaryColumnsClient, { HomeInspirations } from './components/HomePrimaryColumnsClient'
 import HomeMasonry from './components/HomeMasonry'
+import HomeFilm from './components/HomeFilm'
 import { AVATAR_PATH } from '../../lib/auth/avatar'
 import HomeFeaturedReadingFallback from './components/HomeFeaturedReadingFallback'
 import HomeFeaturedReadingSlot from './components/HomeFeaturedReadingSlot'
@@ -463,10 +464,8 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
           __html: `(function(){try{var t='';var e=performance.getEntriesByType&&performance.getEntriesByType('navigation');if(e&&e[0])t=e[0].type;else if(performance.navigation&&performance.navigation.type===1)t='reload';if(t==='reload')document.documentElement.setAttribute('data-home-batch-reload','1');}catch(err){}})();`,
         }}
       />
-      <h1 className="sr-only">
-        <T zh="涂阿燃的网络日志：前端与 AI 工程、技术情报、知识库与社会调研" en="TUARAN's web log: frontend and AI engineering, tech intelligence, knowledge base and research" />
-      </h1>
       <div className="home-backdrop" aria-hidden="true" />
+      <HomeFilm />
       <HomeAllianceBanner />
       <FestivalBanner />
       <HomeMasonry>

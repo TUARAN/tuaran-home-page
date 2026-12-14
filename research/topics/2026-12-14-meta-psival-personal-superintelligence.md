@@ -8,7 +8,7 @@ subjects: [ai_dev]
 content_type: archive
 tags: [Meta, PSIVal, Muse, 个人智能体, 评测基准, 长程智能, 个人超智能, MSL]
 summary: Meta Superintelligence Labs 发布 PSIVal，让个人智能体在动态模拟环境里按周或按月追求用户目标，用统一效用分同时衡量任务结果与行为、隐私和权威边界。37 个场景上最强模型单次 rollout 通过率约 27.6%，且多数场景无法五次全过；长程还会暴露算力 pacing 等自发策略。
-tldr: PSIVal v0 用事件驱动时钟、多主体部分可观测与数百次 tool call 施压记忆；判分智能体观察全宇宙消息。六款 Muse 模型各 5 次 rollout，Wonder Full（max）平均通过率 27.6%、单次约 23 美元，Pass^5 仅 5.4%。失败多来自判断（时机、权限、跟进）而非单纯事实或算术。基准对训练团队严格 hold-out。
+tldr: PSIVal v0 用事件驱动时钟、多主体部分可观测与数百次 tool call 施压记忆；判分智能体观察全宇宙消息。五款 Muse 模型各 5 次 rollout（Spark 1.3 另测 xhigh 与 max），Wonder Full（max）平均通过率 27.6%、单次约 23 美元，Pass^5 仅 5.4%。失败多来自判断（时机、权限、跟进）而非单纯事实或算术。基准对训练团队严格 hold-out。
 assistance: 译文和分发助手
 show_assistance: false
 review_ready: false

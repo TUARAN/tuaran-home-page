@@ -30,6 +30,11 @@
   const STATS_MIN_INTERVAL_MS = 60 * 60 * 1000;
   const STATS_ALARM_MINUTES = 60;
   const REPORT_URL = "https://2aran.com/api/community-actions/report";
+  // 执行告警（background.js recordExecutionAlert 写入）随心跳上云；ACK 记每条已上报的次数。
+  const ALERTS_KEY = "xrcExecutionAlertsV1";
+  const ALERTS_ACK_KEY = "xrcExecutionAlertsAckV1";
+  const ALERTS_PER_REPORT = 10;
+  const REPORT_BODY_BUDGET = 18000;
   const TASKS = new Set([
     "timeline-reply",
     "notification-reply",
@@ -484,12 +489,65 @@
     return run;
   }
 
+  async function pendingExecutionAlerts() {
+    const chrome = root.chrome;
+    if (!chrome?.storage?.local) return [];
+    try {
+      const stored = await chrome.storage.local.get([ALERTS_KEY, ALERTS_ACK_KEY]);
+      const alerts = Array.isArray(stored?.[ALERTS_KEY]) ? stored[ALERTS_KEY] : [];
+      const ack = stored?.[ALERTS_ACK_KEY] && typeof stored[ALERTS_ACK_KEY] === "object" ? stored[ALERTS_ACK_KEY] : {};
+      return alerts
+        .filter((alert) => ID_RE.test(String(alert?.id || "")) && (Number(ack[alert.id]) || 0) < (Number(alert.count) || 1))
+        // 最旧的先补传，刷屏的同一条不会一直挤掉别的。
+        .sort((a, b) => (Number(a.occurredAt) || 0) - (Number(b.occurredAt) || 0))
+        .slice(0, ALERTS_PER_REPORT)
+        .map((alert) => ({
+          id: alert.id, occurredAt: Number(alert.occurredAt) || 0, task: String(alert.task || ""),
+          kind: String(alert.kind || ""), message: String(alert.message || "").slice(0, 240),
+          attempts: Number(alert.attempts) || 0, count: Number(alert.count) || 1,
+          accountHandle: cleanHandle(alert.accountHandle)
+        }));
+    } catch (error) {
+      return [];
+    }
+  }
+
+  async function ackExecutionAlerts(sent) {
+    const chrome = root.chrome;
+    if (!sent?.length || !chrome?.storage?.local) return;
+    try {
+      const stored = await chrome.storage.local.get([ALERTS_KEY, ALERTS_ACK_KEY]);
+      const alive = new Set((Array.isArray(stored?.[ALERTS_KEY]) ? stored[ALERTS_KEY] : []).map((alert) => alert?.id));
+      const previous = stored?.[ALERTS_ACK_KEY] && typeof stored[ALERTS_ACK_KEY] === "object" ? stored[ALERTS_ACK_KEY] : {};
+      const next = {};
+      for (const [id, count] of Object.entries(previous)) if (alive.has(id)) next[id] = count;
+      for (const alert of sent) next[alert.id] = Math.max(Number(next[alert.id]) || 0, alert.count);
+      await chrome.storage.local.set({ [ALERTS_ACK_KEY]: next });
+    } catch (error) {}
+  }
+
   async function postPayload(extra = {}) {
     const config = await ensureConfig();
     if (!config.secret) return { ok: true, skipped: true, config };
     const version = root.chrome?.runtime?.getManifest?.().version || "";
     let runtime = null;
     try { runtime = await runtimeProvider?.(); } catch (error) {}
+    const base = {
+      deviceId: config.deviceId,
+      platform: PLATFORM,
+      extensionVersion: version,
+      accountHandle: config.accountHandle,
+      events: Array.isArray(extra.events) ? extra.events : config.queue,
+      ...(runtime ? { runtime } : {}),
+      ...(Array.isArray(extra.commandResults) ? { commandResults: extra.commandResults } : {})
+    };
+    let alerts = await pendingExecutionAlerts();
+    let body = JSON.stringify(alerts.length ? { ...base, alerts } : base);
+    // 站点单次回执上限 20000 字符；超了就这次不带告警，心跳和回执优先。
+    if (alerts.length && body.length > REPORT_BODY_BUDGET) {
+      alerts = [];
+      body = JSON.stringify(base);
+    }
     let response;
     try {
       response = await fetch(REPORT_URL, {
@@ -498,21 +556,15 @@
           "content-type": "application/json",
           "x-community-action-secret": config.secret
         },
-        body: JSON.stringify({
-          deviceId: config.deviceId,
-          platform: PLATFORM,
-          extensionVersion: version,
-          accountHandle: config.accountHandle,
-          events: Array.isArray(extra.events) ? extra.events : config.queue,
-          ...(runtime ? { runtime } : {}),
-          ...(Array.isArray(extra.commandResults) ? { commandResults: extra.commandResults } : {})
-        })
+        body
       });
     } catch (error) {
       return { ok: false, error: "network", config };
     }
     if (!response.ok) return { ok: false, error: `HTTP_${response.status}`, config };
     const payload = typeof response.json === "function" ? await response.json().catch(() => ({})) : {};
+    // 旧站点不认 alerts 字段，不回 alertsSaved；此时不记 ACK，站点更新后自动补传。
+    if (alerts.length && payload?.alertsSaved === true) await ackExecutionAlerts(alerts);
     return { ok: true, config, payload, commands: Array.isArray(payload?.commands) ? payload.commands : [] };
   }
 
@@ -951,6 +1003,8 @@
     heartbeat,
     accept,
     heartbeatFromBackground,
+    postMonitorOnly,
+    pendingExecutionAlerts,
     syncStatsFromBackground,
     setRuntimeProvider(provider) { runtimeProvider = typeof provider === "function" ? provider : null; },
     setCommandHandler(handler) { commandHandler = typeof handler === "function" ? handler : null; },

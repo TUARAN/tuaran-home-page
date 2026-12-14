@@ -6,9 +6,9 @@ time: 10:30
 topic_type: tech
 subjects: [ai_dev]
 content_type: archive
-tags: [大语言模型, 权重, 持续学习, 灾难性遗忘, 智能体, 记忆, Dor Cohen, 微调]
-summary: Dor Cohen 从「学习即改权重」出发说明：发布后权重冻结，用户纠正只能进上下文；智能体所谓「记住」其实是写文件与检索，持续无遗忘地在线学习仍是开放问题。
-tldr: GPT-3 论文里的 few-shot 禁止更新权重，因此不是神经意义上的学习。再训练会遗忘且模型服务所有人；产品靠记忆、技能、检索与「大脑」类外挂把文本塞进提示。各层级有人尝试企业微调、全体用户的在线 RL、每用户小适配器，但尚无成熟产品能对每个用户实时学而不忘。
+tags: [Dor Cohen, 神经网络, 大语言模型, 智能体, 持续学习, 记忆, 权重]
+summary: Dor Cohen 说明神经网络学到的东西存在权重里，而模型发布后权重冻结；聊天助手和智能体之后得到的新知识只能作为输入里的文字出现，所以它们会道歉、会记笔记，却不会因为你告诉它而改掉权重。
+tldr: GPT-3 论文把 few-shot learning 定义成不允许更新权重的设定，学习却意味着权重改变。再训练会遗忘，而且一个模型要同时服务所有人。于是记忆、技能、检索和所谓的“大脑”，都是在决定每次把哪段文字放进提示。目前还没有产品能在不遗忘的情况下，从每个用户那里实时学习。
 assistance: 译文和分发助手
 show_assistance: false
 review_ready: false
@@ -17,146 +17,185 @@ pv: 0
 auto_images: false
 ---
 
-![文章头图：从神经元到笔记。](/research-media/2026-12-11-dor-cohen-from-neurons-to-notes/header.png)
+![Dor Cohen 文章头图：From Neurons to Notes: Why AI Agents Can't Learn](/research-media/2026-12-11-dor-cohen-from-neurons-to-notes/header.png)
 
-2020 年，OpenAI 给 GPT-3 的论文起了个标题叫《语言模型是小样本学习者》。同一篇论文里，小样本学习的设定是「不允许更新权重」。学习意味着改变权重，而那里权重从不改变。五年后，Andrej Karpathy 概括得很直接：「它们没有持续学习。你不能随口告诉它一件事，它就永远记住。」
+2020 年，OpenAI 把 GPT-3 论文题为 “Language Models are Few-Shot Learners”。同一篇论文把 few-shot learning 定义为 “no weight updates are allowed”。[1] 可学习意味着改变权重，而这里权重从未改变。五年后，Andrej Karpathy 这样说：“They don’t have continual learning. You can’t just tell them something and they’ll remember it.”[2]
 
-你可能自己也见过：指出聊天助手或编码智能体的错误，它会道歉。除非有人把话写下来，下一轮会话往往重蹈覆辙。这些工具依然很好用。下文解释它们为什么不能从你随口教它的东西里「学会」。
+你大概自己见过。向聊天助手或编码智能体指出一个错误，它会道歉。除非有什么把这件事写下来，下一次会话还会犯同样的错。这些工具仍然很有用。下面解释它们为什么不会从你告诉它们的事情里学习。
 
 ![图 1：核心论点一览——训练时权重改变，发布后冻结，使用阶段只读取、不学习；难以靠用户纠正再训而不遗忘，因此把知识写成文本（记忆、技能、检索、「大脑」）。](/research-media/2026-12-11-dor-cohen-from-neurons-to-notes/fig-01-argument-overview.png)
 
-图 1：核心论点一览。下文将按步骤展开论证，并给出文献出处。
+一张图里的论证：先训练，权重改变；再发布，权重冻结；然后使用，它读取，却不学习。若根据用户教它的内容再训练，它可能遗忘，而且一个模型要服务所有人。所以我们把这些写成文字：记忆、技能、检索、“大脑”。下面逐步展开，并附上来源。
 
-**后文常用术语（简表）**
+下面用到的八个词：
 
-| 术语 | 含义 |
-| --- | --- |
-| 神经网络 | 由多层组成的函数，参数来自数据学习。 |
-| 大语言模型（LLM） | 预测下一个 token 的神经网络；ChatGPT、Claude 都跑在这上面。 |
-| Token | 词或词片段，模型读写的基本单位。 |
-| 权重（w） | 网络里学到的数字，知识都存这里。 |
-| 预训练 | 第一阶段：在海量文本上预测下一 token。 |
-| 后训练（微调） | 预训练之后用更小、更定向的数据训练，含监督微调（SFT）与强化学习（RL）。 |
-| 上下文窗口 | 一次能读进去的文本，属于输入而非权重，对话结束就消失。 |
-| 遗忘 | 学新东西时损害旧能力。 |
+- **神经网络**：由多层组成的函数，由从数据中学到的数字决定。
+- **LLM**：大语言模型，一种预测下一个 token 的神经网络。ChatGPT 和 Claude 都运行在它上面。
+- **Token**：一个词或词的一部分，是 LLM 读写的单位。
+- **权重（w）**：网络内部学到的数字，它知道的一切都存在这里。
+- **预训练**：最初也是最大的阶段：在大量文本上预测下一个 token。
+- **后训练（微调）**：预训练之后、在更小且更有针对性的数据上继续训练，包括监督微调（SFT）和强化学习（RL）。
+- **上下文窗口**：模型一次读入的文本：它是输入，不是权重，聊天结束后就消失。
+- **遗忘**：在新东西上训练，损害了网络原本已经会做的事。
 
-## 一个定义：从感知机到大模型
+## 一个定义，从感知机到 LLM
 
-我在硕士论文里用的是教科书定义：神经网络是函数 f_w，w 是全部权重。它由层复合而成，一层输出是下一层输入。每一层做矩阵乘法、加偏置，再套非线性（例如 ReLU：g(x) = max(0, x)）：
+我的硕士论文使用标准定义。[3] 神经网络是一个函数 fw，其中 w 是它的权重集合。它是若干层的复合：一层的输出是下一层的输入。每一层乘以一个矩阵，加上偏置，再施加非线性，例如 ReLU，g(x) = max(0, x)：
 
-f_w(x) = f_k( … f_2( f_1(x) ) )
+fw(x) = fk( … f2( f1(x) ) )
 
-f_i(x) = g_i( W_i x + b_i )
+fi(x) = gi( Wi x + bi )
 
-分类器再取最高得分。硕士论文里有一个玩具网络和示例数字：
+分类器随后选出最高分。下面是我论文里的玩具网络，附示例数字：
 
 ![图 2：带示例数字的微型分类器。](/research-media/2026-12-11-dor-cohen-from-neurons-to-notes/fig-02-tiny-classifier.png)
 
-图 2：带示例数字的微型分类器。把 in1 拖到 0.7 以下，标签会翻转；提高 w21，类别 1 会覆盖更多输入。改变一个权重就会改变网络行为。权重为示意值。
+一个很小的分类器，附示例数字。输入 x = (0.80, 0.40)，w21 = 1.00。第 1 层得到 h = 0.60，第 2 层得到 y = (0.60, 0.56)，最高分对应类别 1。把 in1 拖到 0.7 以下，标签会翻转。提高 w21，类别 1 会覆盖更多输入。改变一个权重，就会改变网络的行为。这些权重只是示意。
 
-网络所知的一切都在权重里。1958 年 Rosenblatt 讲感知机时就说：「信息在连接或关联里。」
+网络知道的一切都在这些权重里。Rosenblatt 在 1958 年谈到感知机时就这样说，那是最早的网络之一：“the information is contained in connections or associations”。[4]
 
-卷积神经网络（CNN）复用同一套权重：为图像设计，用一个小滤波器滑过整幅图。LeCun 1989 年的邮编识别器有 64,660 条连接，但只有 9,760 个独立权重。2012 年 AlexNet 把同类思路扩到约六千万权重，在 ImageNet 上以 15.3% 的错误率夺冠，亚军为 26.2%。
+CNN（卷积神经网络）会复用权重。它们为图像而建，让一个小滤波器在画面上滑动，到处使用同一组权重。LeCun 1989 年的邮政编码识别器有 64,660 条连接，却只有 9,760 个不同的权重。[5] 我在上一篇文章里把这种内建假设叫作先验。2012 年，AlexNet 把这个想法放大到 6000 万个权重，赢得 ImageNet 图像识别竞赛，错误率 15.3%，亚军是 26.2%。[6]
 
-大模型换了输入输出形态。CNN 的输入本来就是像素数值；文本不是，所以要先切成 token，第一层用训练得到的查表把每个 token 映射成向量（嵌入），这张表也是 w 的一部分。后面仍是同一类层复合，但最后一层要对词表中每个 token 打分——Llama 3 的词表约有 128,000 个 token。并且模型在环里运行：选一个 token，接到输入末尾，再整网前向一遍：
+LLM 改变的是输入和输出。CNN 的输入已经是数字：像素值。文本不是。所以 LLM 先把它切成 token，第一层再用训练中学到的查找表，把每个 token 变成一个数字向量（embedding）。这张表也是 w 的一部分。其余部分形式相同，但最后一层给词表里的每个 token 打分：Llama 3 的词表有 128,000 个。[7] 而且它循环运行。它选出一个 token，接到自己的输入后面，再把整个网络跑一遍：
 
 ![图 3：循环——打分、选取、拼接、重复。](/research-media/2026-12-11-dor-cohen-from-neurons-to-notes/fig-03-token-loop.png)
 
-图 3：打分、选取、拼接、再重复。每按一次就完整跑一遍网络并增加一个 token。得分、token ID 与向量为示意，图中的百分比是所列五项之间的占比；真实模型每一步都会对整份词表打分。
+这个循环是：打分、选出、接上、重复。每个 token 以向量进入：cat → token #9,246 → [0.12, −0.80, 0.33, …]，Llama 3 405B 里是 16,384 个数。示意里，下一步的候选及份额是 mat 46%、floor 25%、sofa 19%、roof 8%、moon 2%。每按一次，整个网络运行一次并加上一个 token。分数、token ID 和向量是示意，百分比是这五个候选之间的份额；真实模型每一步都会给整个词表打分。
 
-层更复杂了，本质仍是 f_w，知识仍在 w 里。
+所以层变得更复杂了，但它仍然是函数 fw，它知道的东西存在 w 里。
 
 ## 改变 w 的三种方式
 
-现代大模型分阶段训练，动的都是同一套权重：
+现代 LLM 分阶段训练，每个阶段改变的是同一组权重：
+
+三个阶段，一组权重。
 
 ![图 4：三个阶段，同一套权重。](/research-media/2026-12-11-dor-cohen-from-neurons-to-notes/fig-04-three-stages.png)
 
-图 4：预训练、监督微调与强化学习共用一套权重。原文图中可点开各阶段查看示意样例；下文明示展开相同内容。训练样例为示意。
+1. **预训练：预测下一个 token → 知识。** Llama 3.1 405B：15.6 万亿个 token。[7] 一行代码会变成许多例子，每次都把下一个 token 藏起来。模型按它给真实 token 的概率被打分，然后权重被轻轻推动。在数万亿个 token 上重复。
+2. **监督微调：模仿理想答案 → 格式。** 一项研究（LIMA）：1,000 个精选例子，没有 RL。[8] 每个例子是一个提示和我们想要的答案。打分方式和预训练一样，逐 token 进行，只是现在对着人们写下的答案。
+3. **强化学习：追逐一个分数 → 更好的答案。** DeepSeek-R1-Zero 在一场数学竞赛上：解出率从 15.6% 到 77.9%。[9] 没有理想答案。模型去试，检查器给每次尝试打分。得分高的答案变得更可能出现。自动检查，例如最终答案是否正确，是常见的奖励。[10][9]
 
-**1. 预训练：预测下一 token → 知识**
+这些训练例子是示意。
 
-Llama 3.1 405B 在约 15.6 万亿 token 上预训练。一行代码可以拆成许多训练样例，每次都遮住「下一个 token」：
+让我意外的是，后面这些阶段，也就是后训练，有多便宜。例如 InstructGPT 是 GPT-3 被训练来遵循指令的版本。它的 RL 阶段用了 60 petaflop/s-days（一种总计算量单位），GPT-3 的预训练用了 3,640。大约是 1.6%。[11]
 
-`def add(a, b): return` → 真值 `a`
+DeepSeek-R1 的训练成本大约是 DeepSeek-V3 的 5%，后者是它出发的模型。[12][13] 这两个比例是我根据论文里的数字自己算的。
 
-`def add(a, b): return a` → 真值 `+`
+如果后训练这么便宜，为什么你用的模型不会随着每一次纠正而更新？有两个原因。
 
-`def add(a, b): return a +` → 真值 `b`
+## 再训练可能把事情弄坏
 
-模型按给真实 token 的概率打分，再微调权重。对数万亿 token 重复。
-
-**2. 监督微调：模仿理想答案 → 格式**
-
-LIMA 研究用 1,000 条精选样例、不做 RL。每条是提示加人写的理想回答，打分方式与预训练相同，只是数据变成「我们想要的答案」。
-
-**3. 强化学习：追逐分数 → 更好的回答**
-
-DeepSeek-R1-Zero 在数学竞赛任务上，解题率从 15.6% 升到 77.9%。没有标准答案：模型多轮尝试，自动检查器给分。例如任务「写 is_even(n)」，通过测试的解答奖励高，失败的奖励低。常见奖励是「最终答案正确」这类可自动核验的信号。
-
-以上训练样例在原文里是示意性的。
-
-后训练（post-training）之便宜，常让人意外。InstructGPT 在 GPT-3 之上做指令跟随，其 RL 阶段约 60 petaflop/s-days，而 GPT-3 预训练约 3,640——大约 1.6%。DeepSeek-R1 的训练成本约为起点模型 DeepSeek-V3 的约 5%。这两个比例是笔者按论文数字自己算的。
-
-既然后训练这么便宜，为什么你用的模型不能每次纠正就更新？有两个原因。
-
-## 再训练可能破坏旧知识
-
-第一，**只有一个模型、全体用户共享**，它得同时吸收所有人的纠正。
-
-第二，更重要的：**每一轮训练都可能损伤已有能力**。McCloskey 与 Cohen 在 1989 年就描述过这类现象；大模型仍会遭遇。
+第一，只有一个模型，所有人共用，它得同时吸收每个用户的纠正。第二，也更重要，每一轮训练都可能损害模型已经知道的东西。后来的一篇综述说，McCloskey 和 Cohen 早在 1989 年就描述过这一点。[14] LLM 仍然受此困扰。你可以在一个小到能在浏览器里训练的网络上看见它发生：
 
 ![图 5：在浏览器里先后教微型网络两个任务。](/research-media/2026-12-11-dor-cohen-from-neurons-to-notes/fig-05-forgetting-demo.png)
 
-图 5：双输入、八隐层网络，在浏览器里实时训练。每个任务要区分两种颜色。先训任务 A，再训任务 B，任务 A 的准确率曲线会下跌；点 Reset、把旧任务 A 的样本掺入 30% 再训，A 会先跌再部分回升。一个 epoch 指对训练点完整扫一遍。
+试一试：让一个很小的网络先后学习两个任务。网络是 2 个输入 → 8 个隐藏单元（tanh） → 2 个输出（softmax）。损失是交叉熵。优化器是普通的随机梯度下降，一次一个例子，学习率 0.01。每个任务 80 个点。一个 epoch 是按打乱顺序把这些点过一遍。每个按钮会训练到该任务 97% 的训练点正确为止，最多 40 个 epoch。混入 A：把任务 A 的那一部分点加进任务 B 的训练集。每次使用相同随机种子，所以运行可以完全重复。
 
-对大模型而言，意味着每次训练都要保留一部分旧数据混进去。真实 LLM 也会忘：有研究在注入新事实后，用普通微调做旧知识测验，分数掉 89%；Meta 提议只更新特殊记忆层的少量槽位，把跌幅压到 11%，仍非零。训练方式也影响遗忘程度：一项在小 Llama 上的研究显示，监督微调使其他任务分数降 28%–39%，强化学习最多约 3%，但并非不会忘。
+这是一个 2 输入、8 个隐藏单元的网络，在你的浏览器里现场训练。每个任务是分辨它的两种颜色。先在 A 上训练，再在 B 上训练，看 A 的曲线往下掉。然后按 Reset，选 30%，再训练 A 接着训练 B：A 会下降，然后部分回来。（一个 epoch 是把训练点过一遍。）
 
-因此：**每个版本可以训一次，但让模型为每个用户不停训、又不伤旧能力，仍是开放问题。**
+把旧数据混回去有帮助，演示里能看到。但 A 必须重新学会，这比遗忘花的时间更长，而且旧数据很少时，它回不到原来的水平。对 LLM 来说，这意味着保留一部分旧训练数据，每次训练时混进去。
 
-## 除此之外，全是文本
+真实的 LLM 也会这样遗忘。学会新事实之后，一个模型在先前知识测试上的分数，用普通微调下降了 89%。Meta 提出的办法是只更新一个特殊记忆层里的少数槽位，把下降减到 11%，但不是零。[15]
 
-权重在发布时冻结。此后你「教」模型的任何东西，只能作为输入进入。**这就是 GPT-3 标题里「学习」的含义：发生在前向传播、模型阅读的时候。**
+怎么训练也有关系。一项对小型 Llama 模型的研究里，监督微调让其他任务的分数下降 28% 到 39%，强化学习最多大约下降 3%，尽管它仍然可能遗忘。[16]
 
-智能体呢？编码智能体是让大模型在环里跑：读提示、调终端或浏览器等工具，把需要留到下次的内容写进文件再读回来。因此智能体「学到」的都存在那些文件里，模型权重不变。
+换句话说，我们可以在每次发布时训练一次模型，但要让它为每个用户持续训练、又不损害它已经知道的东西，仍然是未解决的问题。
 
-聊天助手同理。ChatGPT 或 Claude 说会记住某件事时，是存一条笔记（或搜历史对话），下次读进提示。每个记忆类产品本质都在决定：**每次往提示里塞哪段文本。**
+## 其余的都是文字
+
+所以权重在发布时冻结，从那以后，你教给模型的东西只能作为输入到达。这就是 GPT-3 标题里的那个 “learning”：它发生在 “within the forward-pass”，也就是模型阅读的时候。[1]
+
+智能体呢？AI 智能体，例如编码智能体，是在循环里运行的 LLM。它读提示，使用终端或浏览器这类工具，并把需要的东西存进文件，下次再读。所以智能体“学会”的东西存在那些文件里，模型本身保持不变。
+
+聊天助手也一样。ChatGPT 或 Claude 说它会记住某件事时，它保存一条笔记（或搜索过去的聊天），下次再读。[17][18] 基本上，每个记忆产品都在决定每次把哪段文字放进提示。
+
+把新知识交给一个冻结模型的四种方式：
 
 ![图 6：给冻结模型塞新知识的四种方式。](/research-media/2026-12-11-dor-cohen-from-neurons-to-notes/fig-06-four-ways.png)
 
-图 6：记忆、技能、检索与「大脑」——都把文本放进提示，权重不变。示例笔记为示意；描述方式参照各类产品自述。
+- **记忆**：从过去的聊天里保存的、关于你的笔记。例如：用户偏好简短回答，并用 Python 写代码。权重不变。
+- **技能**：某项任务的说明，任务出现时再加载。例如：发布说明按领域归类变更，并链接每个 pull request。权重不变。
+- **检索**：通过搜索你的文档找到的段落。例如：policy.md 写着 30 天内可退款。权重不变。
+- **“大脑”**：从你公司数据里取出的事实。例如：账单团队负责退款；例外情况去 #payments。权重不变。
 
-管不管用？在一定范围内管用。2024 年，商用助手与长上下文模型在 LongMemEval 长对话记忆测试上出现约 30% 的准确率跌幅；模型也常把长提示中间部分用得比首尾差。尽管如此，笔记仍有帮助：Anthropic 在数据库任务上的测试里，记忆把模型平均分从 0.655 提到 0.838。
+示例笔记是示意。这些描述跟随各类产品对自己的说法。[17][19][20][21][22]
 
-## 谁在试着修这个问题
+这有用吗？有用，但有限度。2024 年，商业助手和长上下文模型在 LongMemEval 这个长对话记忆测试上出现了 “a 30% accuracy drop”。[23] 模型使用长提示中间部分的能力，也常常不如开头和结尾。[24] 笔记仍然有帮助。Anthropic 自己在一个数据库任务上的测试里，记忆把模型的平均分从 0.655 提高到 0.838。[25]
 
-自己微调模型，前景褒贬不一。Google 仍提供 Gemini 微调；OpenAI 在收紧自助微调，Anthropic API 不提供微调。有款较老的 Claude 曾可通过 Amazon 微调，今年已退役——笔者把这看作「微调比看起来难」的信号。
+## 谁在设法解决它
 
-仍有人在三个层级探索：
+自己调模型的情况好坏参半。Google 仍为 Gemini 提供调优。[26] 但 OpenAI 正在逐步停止自助微调，[27] Anthropic 的 API 不提供这项能力。[28] 有一个较早的 Claude 模型曾可通过 Amazon 调优，直到今年退役。[29] 我觉得这说明调优比看上去更难。
 
-- **一家公司**：Google 用自家代码微调模型；初创 Engram 在客户数据上训练。
-- **全体用户**：2025 年 Cursor（现 Grok Build）描述会按用户接受/拒绝自动补全建议，一天内多次更新补全模型。
-- **每个用户**：近期预印本给每个用户一块小权重附加层或一张可随反馈更新的向量。
+人们仍在三个层面上做这件事：
 
-据笔者所知，**尚无产品能对每个用户 live 学习而不遗忘**。今天的模型与智能体照样好用；更强的模型或架构也许将来补上缺口。在那之前，大模型仍会像 GPT-3 那样「学习」——读我们放进提示里的文字。
+- **一家公司：** Google 在自己的代码上微调了一个模型，[30] 一家叫 Engram 的初创公司在客户自己的数据上训练模型。[31]
+- **所有用户一起：** 2025 年，Cursor（现为 Grok Build）描述过根据人们接受哪些建议， “frequently throughout the day” 更新它的自动补全模型。[32][33]
+- **每个用户：** 最近的预印本给每个用户一小份自己的权重附加，或一个学到的数字向量，并随着反馈到来而更新。[34][35]
 
-## 常见反驳
+就我所知，还没有产品能在不遗忘的情况下，从每个用户那里实时学习。今天的模型和智能体照样很好用，更好的模型或架构将来也许能补上这个缺口。在那之前，LLM 会继续像 GPT-3 那样“学习”：阅读我们放进提示里的东西。
 
-**「我的聊天本来就会用来训下一代模型。」** 部分会：OpenAI 可能用消费者聊天（除非退出），Anthropic 让你选择是否允许。那是在混合所有人数据后训**下一个**版本；Anthropic 提到「今天发布的模型在 18 到 24 个月前就开始开发」。
+合理的反对意见：
 
-**「不从用户学是特性。」** 部分成立。微软 Tay 曾打算通过互动改进，24 小时内遭协同攻击利用漏洞。GPT-3.5 Turbo 的安全训练用过 10 条有害样例。
+- **“我的聊天反正会训练下一个模型。”** 有些会：除非你选择退出，OpenAI 可能使用消费者聊天；Anthropic 让你选择是否允许。[36][37] 那是在训练下一个模型，并且和所有人的数据混在一起。Anthropic 还指出，“models released today began development 18 to 24 months ago”。[36]
+- **“不向用户学习是一项特性。”** 部分如此。Microsoft 的 Tay 本想通过互动变好，24 小时内 “a coordinated attack by a subset of people exploited a vulnerability”。[38] 用 10 个有害例子，就能把 GPT-3.5 Turbo 的安全训练去掉。[39]
+- **“上下文就是学习。”** 这是 Letta 的立场：“The weights are temporary; the learned context is what persists.”[40] 我认为这是合理的设计。我的意思只是，这种学习存在笔记里，权重保持不变。
 
-**「上下文就是学习。」** Letta 的立场是：「权重是暂时的；学来的上下文才持久。」作为设计选择合理。笔者要强调的是：**这种学习活在笔记里，权重照旧不变。**
+细节说明：
 
-## 说明与参考文献
+- 分类器和下一个 token 的数字是示意。论文用符号写出了那个网络。
+- token 查找等同于用一个 one-hot 向量（全是 0，只在该 token 的 ID 处为 1）乘以 embedding 矩阵。真实代码只是读取那一行。
+- V3 的成本不含更早的研究和实验，R1 的成本不含其预备实验；5% 比较的是 R1 的 147K GPU 小时（一块芯片运行一小时）和 V3 的 2.788M。
+- 若干来源是预印本，不是经过同行评审的论文。参考文献列表作了标注。
 
-文中的分类器与下一 token 数字多为示意；硕士论文里的网络是符号化写法。Token 查表等价于用 one-hot 向量乘嵌入矩阵；实现上直接读对应行。DeepSeek-V3 成本不含早期研究与消融，R1 不含预备实验；5% 比较的是 R1 的 147K GPU 小时与 V3 的 2.788M GPU 小时。部分出处为预印本，未经同行评审；原文参考文献表中有标注。
+## 参考文献
 
-完整参考文献列表（英文原标题与链接）见原文：[From Neurons to Notes: Why AI Agents Can't Learn](https://dorcohen.dev/posts/from-neurons-to-notes/) 文末 References 一节，涵盖 Brown et al. (GPT-3)、Karpathy 播客、Rosenblatt、LeCun、AlexNet、Llama 3、LIMA、DeepSeek-R1/V3、InstructGPT、持续学习与记忆相关论文，以及 OpenAI、Anthropic、Google、Cursor、Letta 等产品文档与页面（产品页读取日期为 2026 年 12 月 3–10 日）。
+1. Brown et al. Language Models are Few-Shot Learners. NeurIPS 2020. §1, §2, Fig. 1.1.
+2. Karpathy & Patel. Andrej Karpathy: AGI is still a decade away. Dwarkesh Podcast, October 17, 2025. Transcript.
+3. Cohen & Strichman. Automated Repair of Neural Networks. arXiv 2207.08157, 2022 (based on my M.Sc. thesis, Technion). §2.3, App. A. Preprint.
+4. Rosenblatt. The Perceptron: A Probabilistic Model for Information Storage and Organization in the Brain. Psychological Review 65(6), 1958. p. 387.
+5. LeCun et al. Backpropagation Applied to Handwritten Zip Code Recognition. Neural Computation 1, 1989. p. 546.
+6. Krizhevsky, Sutskever & Hinton. ImageNet Classification with Deep Convolutional Neural Networks. NeurIPS 2012.
+7. Llama Team, AI @ Meta. The Llama 3 Herd of Models. arXiv 2407.21783, 2024. §1, §3.2 (Table 3), §3.3. Preprint.
+8. Zhou et al. LIMA: Less Is More for Alignment. NeurIPS 2023. §2.
+9. Guo et al. (DeepSeek-AI). DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning. Nature 645, 2025. The first arXiv version reported 71.0% instead of 77.9%.
+10. Lambert et al. (Ai2). Tülu 3: Pushing Frontiers in Open Language Model Post-Training. arXiv 2411.15124 (v5). §4.3, §5, §6. Preprint.
+11. Ouyang et al. Training language models to follow instructions with human feedback. NeurIPS 2022. §3.4, §5.1.
+12. DeepSeek-AI. DeepSeek-V3 Technical Report. arXiv 2412.19437, 2024. Table 1. Excludes research and ablations. Preprint.
+13. Guo et al. (DeepSeek-AI). DeepSeek-R1, Supplementary Information. Nature, 2025. §2.4.4, Table 4. Excludes the base model.
+14. Mermillod, Bugaiska & Bonin. The stability-plasticity dilemma: investigating the continuum from catastrophic forgetting to age-limited learning effects. Frontiers in Psychology, 2013. On McCloskey & Cohen (1989).
+15. Lin et al. (Meta FAIR). Continual Learning via Sparse Memory Finetuning. arXiv 2510.15103, 2025. Preprint.
+16. Chen et al. Retaining by Doing: The Role of On-Policy Data in Mitigating Forgetting. ICML 2026. Table 1 (Llama 3.1 8B), App. A.1.
+17. OpenAI. Memory and new controls for ChatGPT. February 13, 2024, updated April 10, 2025.
+18. Anthropic. Bringing memory to Claude. September 11, 2025.
+19. Anthropic. Managing context on the Claude Developer Platform. September 29, 2025.
+20. Zhang, Lazuka & Murag (Anthropic). Equipping agents for the real world with Agent Skills. October 16, 2025.
+21. Lewis et al. Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. NeurIPS 2020. §1, §4.5.
+22. Cognee, Supermemory & Zep. Product homepages (Zep shown). Marketing copy read December 3, 2026; also cognee.ai and supermemory.ai.
+23. Wu et al. LongMemEval: Benchmarking Chat Assistants on Long-Term Interactive Memory. ICLR 2025.
+24. Liu et al. Lost in the Middle: How Language Models Use Long Contexts. TACL 2024.
+25. Martin (Anthropic). The components of agent memory. November 6, 2026. CL-Bench database task, Claude Opus 5.5.
+26. Google Cloud. Tune Gemini models (Vertex AI docs). Read December 10, 2026.
+27. OpenAI. Supervised fine-tuning (API docs). Wind-down notice; read December 10, 2026.
+28. Anthropic. Glossary: Fine-tuning (Claude API docs). Read December 10, 2026.
+29. Amazon Web Services. Amazon Bedrock: legacy and end-of-life models. Claude 3 Haiku. Read December 10, 2026.
+30. Kini, Chandra et al. Customizing an LLM for Enterprise Software Engineering. arXiv 2605.16517, 2026. Abstract. Preprint.
+31. Engram. Product homepage. Read December 10, 2026.
+32. Jackson, Kravtsov & Jain (Cursor). Improving Cursor Tab with online RL. September 12, 2025.
+33. Hall (9to5Mac). SpaceX gives Cursor a new name and faster interface. November 30, 2026.
+34. Xie et al. WASP: Continual Weight Adaptation for Streaming LLM Personalization. arXiv 2611.30134, 2026. Preprint.
+35. Cao et al. COPE: Continual Personalization of LLMs under Sparse User Feedback via User Embeddings and Self-Evaluation. arXiv 2609.26853, 2026. Preprint.
+36. Anthropic. Updates to Consumer Terms and Privacy Policy. August 28, 2025.
+37. OpenAI. How your data is used to improve model performance. Help Center, read December 4, 2026.
+38. Lee (Microsoft). Learning from Tay's introduction. Official Microsoft Blog, March 25, 2016.
+39. Qi et al. Fine-tuning Aligned Language Models Compromises Safety, Even When Users Do Not Intend To!. ICLR 2024. Abstract.
+40. Letta. Continual Learning in Token Space. December 11, 2025.
+
+这里的每个数字都来自上面链接的论文和页面，或者如文中所说由它们算出，并已对照来源核对。产品页面的阅读日期是 2026 年 12 月 3 日、4 日、6 日和 10 日。如果发现错误，我很乐意知道。
 
 ## 来源
 
-- 转译自 Dor Cohen 所著 [From Neurons to Notes: Why AI Agents Can't Learn](https://dorcohen.dev/posts/from-neurons-to-notes/)，2026-12-10。非站内原创。
-- 文首 Open Graph 图：`/research-media/2026-12-11-dor-cohen-from-neurons-to-notes/header.png`。正文 6 张示意图（初始可见状态截图）存于同目录 `fig-01-argument-overview.png` … `fig-06-four-ways.png`。
-- 资料截至 2026-12-11。论文数字、产品能力以原文及所引链接为准。
+- 来源：转译自 Dor Cohen 所著 [From Neurons to Notes: Why AI Agents Can't Learn](https://dorcohen.dev/posts/from-neurons-to-notes/)，2026-12-10。非站内原创。
+- 文首头图来自原文页面，已存于本站 `/research-media/2026-12-11-dor-cohen-from-neurons-to-notes/header.png`。正文 6 张示意图（初始可见状态截图）存于同目录 `fig-01-argument-overview.png` … `fig-06-four-ways.png`。
+- 资料截至 2026-12-11。引文、数字与参考文献以原文为准。
 - 版权归原作者所有。中文稿供阅读与讨论，不替代原文授权。

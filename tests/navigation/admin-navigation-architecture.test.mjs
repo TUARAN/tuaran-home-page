@@ -204,6 +204,7 @@ test('handbook workspace groups writing, branch, design and site books', () => {
       '/admin/books/design',
       '/admin/books/architecture',
       '/admin/books/memory',
+      '/admin/books/annual-review',
     ],
   )
   assert.deepEqual(books.sections.map((section) => section.label), ['现行规则', '站点认知'])

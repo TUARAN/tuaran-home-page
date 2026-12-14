@@ -11,6 +11,7 @@
 | 文档 | 内容 | 状态 |
 |---|---|---|
 | [architecture.md](architecture.md) | 技术架构总结 | 2026-05 快照，部分内容可能滞后于代码 |
+| [annual-review-2026.md](annual-review-2026.md) | 2026 年度述职：工程、内容、用户、变现数据与 2027 三件事 | 2026-12-11 快照，数据取自 git 与线上 D1 |
 | [site-review-2026-05-17.md](site-review-2026-05-17.md) | 外部 AI 视角站点审查（10 个问题 + 路线图） | 讨论网站迭代、变现、个人标识时引用 |
 | [content-layer-refactor-plan.md](content-layer-refactor-plan.md) | 内容层抽象重构工作底稿（2026-05-30） | 多周渐进计划，推进状态以文内勾选为准 |
 | [content-information-architecture.md](content-information-architecture.md) | 内容分类契约、治理规则与新访客起点指标 | 修改导航、目录、分类或行为埋点前引用 |

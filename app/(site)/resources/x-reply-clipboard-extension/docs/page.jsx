@@ -33,7 +33,7 @@ const description =
 export const metadata = {
   title: { absolute: `${title}｜X大互动` },
   description,
-  alternates: { canonical: DOCS_PATH },
+  alternates: { canonical: DOCS_URL },
   openGraph: {
     title,
     description,

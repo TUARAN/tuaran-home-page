@@ -37,6 +37,11 @@
 .deviceMeta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; color: var(--faint); font-size: 12px; }
 .deviceEvent { margin: 8px 0 0; color: var(--sub); font-size: 12.5px; line-height: 1.6; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .deviceAgo { color: var(--faint); font-size: 11px; }
+.staleToggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--sub); cursor: pointer; text-align: left; }
+.staleToggle:hover { background: var(--wash); }
+.staleToggle:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.staleHint { color: var(--faint); font-size: 12px; font-weight: 500; flex: none; }
+.staleList { padding: 12px; border-top: 1px solid var(--line); }
 
 /* 日历：折叠条 + 账号切换 + 近 14 天柱 + 单日明细 */
 .calendarPanel { margin-top: 16px; }

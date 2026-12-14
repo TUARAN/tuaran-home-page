@@ -663,7 +663,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
           />
 
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
-            同一篇内容若已有「待领取 / 执行中」任务，再点建任务会弹出确认：多数情况选「仅复制领取指令」即可；只有要并行跑另一条智能体时才新建。任务台详情里的「复制领取指令」也只重签 token。原创、翻译授权、转载声明这类权利声明，智能体会先停下来问你。领取指令 24 小时内有效，过期后在任务台重新复制。
+            同一篇内容若已有「待领取 / 执行中」任务，再点建任务会弹出确认：多数情况选「仅复制领取指令」即可；只有要并行跑另一条智能体时才新建。任务台详情里的「复制领取指令」也只重签 token。原创、翻译授权、转载声明这类权利声明，智能体会先停下来问你。领取指令 72 小时内有效，过期后在任务台重新复制。
           </div>
         </div>
       ) : null}

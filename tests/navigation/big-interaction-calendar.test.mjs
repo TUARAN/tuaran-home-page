@@ -165,7 +165,7 @@ test('calendar page renders the five ranking columns and an empty state', async 
   ])
   assert.match(page, /const canonicalUrl = 'https:\/\/x\.2aran\.com\/calendar'/)
   assert.doesNotMatch(page, /<a href=\{path\}>\{canonicalUrl\}<\/a>/)
-  assert.match(page, /canonical: path/)
+  assert.match(page, /canonical: canonicalUrl/)
   assert.match(page, /application\/ld\+json/)
   assert.match(view, /排名/)
   assert.match(view, /账号/)

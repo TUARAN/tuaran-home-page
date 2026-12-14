@@ -19,7 +19,7 @@ export default function ProjectManagerPage() {
             </p>
             <h1 className="home-section-title mb-2">项目经理 · PMP 认证</h1>
             <p className="mb-0 text-[14px] leading-7 text-[#5d5d55] dark:text-gray-300">
-              已通过 PMI（Project Management Institute）PMP 认证，证书有效期至 2028 年 3 月。
+              已通过 PMI（Project Management Institute）PMP 认证，证书有效期至 2028 年 3 月 15 日。对外展示时，证书编号中间几位和验证二维码已隐藏。
             </p>
           </div>
           <Link

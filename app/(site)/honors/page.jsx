@@ -8,13 +8,13 @@ export const dynamic = 'force-static'
 export const metadata = {
   title: '站点荣誉墙',
   description:
-    '2aran.com 的站点荣誉墙：记录 Google 搜索影响力等平台里程碑、徽章与外部认可，附原始截图与时间。',
-  keywords: ['涂阿燃', 'tuaran', '2aran.com', '站点荣誉', 'Google 搜索影响力', '里程碑'],
+    '2aran.com 的站点荣誉墙：记录 Google 搜索影响力、PMP 与阿里云认证等里程碑和职业认证。证书编号与验证码已部分隐藏。',
+  keywords: ['涂阿燃', 'tuaran', '2aran.com', '站点荣誉', 'Google 搜索影响力', 'PMP', '阿里云 ACP', '里程碑'],
   alternates: { canonical: '/honors' },
   openGraph: {
     title: '站点荣誉墙',
     description:
-      '2aran.com 的站点荣誉墙：记录 Google 搜索影响力等平台里程碑、徽章与外部认可，附原始截图与时间。',
+      '2aran.com 的站点荣誉墙：记录 Google 搜索影响力、PMP 与阿里云认证等里程碑和职业认证。证书编号与验证码已部分隐藏。',
     url: '/honors',
     type: 'website',
   },
@@ -58,7 +58,7 @@ export default function HonorsPage() {
           站点荣誉墙
         </h1>
         <p className="mt-3 max-w-3xl text-[14px] leading-7 text-[#51514a] dark:text-gray-300">
-          收录各平台推送给站长的里程碑卡片、徽章与可核对的外部认可。每条记录保留时间、口径说明与原始截图，方便日后对照流量与搜索变化。
+          收录平台里程碑、职业认证和可以核对的外部认可。每条记录保留时间和说明。证书上的编号、验证二维码做了部分隐藏，姓名和有效期仍可阅读。
         </p>
         <dl className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3">
           {[

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { access, readFile } from 'node:fs/promises'
 import test from 'node:test'
 
 const [page, discovery, styles] = await Promise.all([
@@ -28,6 +28,17 @@ test('homepage polished layout surfaces Tony Distributor', () => {
   assert.match(page, /title: '智能应用中心'/)
   assert.doesNotMatch(page, /ClassicHomePage/)
   assert.doesNotMatch(page, /home-classic-root/)
+})
+
+test('homepage MatrixLink board links the ecosystem map to the company site', async () => {
+  const board = await readFile(new URL('../../app/(site)/components/HomeMatrixLink.jsx', import.meta.url), 'utf8')
+  assert.match(page, /<HomeMatrixLink \/>/)
+  assert.match(board, /https:\/\/matrixlink\.tech\//)
+  assert.match(board, /矩阵联合|矩'.*阵'.*联'.*合/)
+  assert.match(board, /科创技联|科'.*创'.*技'.*联/)
+  assert.match(board, /matrixlink-ecosystem\.webp/)
+  assert.match(styles, /\.home-matrixlink-link/)
+  await access(new URL('../../public/images/home/matrixlink-ecosystem.webp', import.meta.url))
 })
 
 test('Blogger Alliance promotion entry appears in homepage discovery', () => {

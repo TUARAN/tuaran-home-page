@@ -234,8 +234,25 @@
 :global(body):has(.dialog[open]) { overflow: hidden; }
 
 @media (max-width: 767px) {
-  .masthead { margin: 0 .9rem .5rem; gap: .5rem; min-height: 2.75rem; }
-  .masthead h1 { font-size: clamp(.9375rem, 4.2vw, 1.125rem); letter-spacing: 0; }
-  .branch { --planet-size: 2.75rem; }
+  /* 标题和路线各占一行，避免长路线压缩成波形并挤断中文词组。 */
+  .masthead {
+    flex-direction: column;
+    align-items: stretch;
+    margin: .5rem .9rem .75rem;
+    gap: .25rem;
+    min-height: 0;
+  }
+  .masthead h1 {
+    min-width: 0;
+    font-size: clamp(.9375rem, 4.2vw, 1.125rem);
+    line-height: 1.6;
+    letter-spacing: 0;
+    text-wrap: pretty;
+  }
+  .branch {
+    --planet-size: 2.75rem;
+    flex: none;
+    width: 100%;
+  }
   .film { margin-inline: .9rem; }
 }

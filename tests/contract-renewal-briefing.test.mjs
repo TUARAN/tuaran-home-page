@@ -154,7 +154,7 @@ test('续签述职只在站长后台，文案可改可存可打印', async () =>
   assert.match(route, /setContractRenewalBriefing/)
   assert.match(routes, /href: '\/admin\/contract-renewal', label: '工作汇报'/)
   assert.match(page, /WorkBriefingHub/)
-  assert.match(workspace, /getWorkspaceHubProps\('\/admin\/projects'\)/)
+  assert.match(workspace, /getWorkspaceHubProps\('\/admin\/personal'\)/)
   assert.doesNotMatch(workspace, /8 分钟/)
   assert.match(middleware, /'\/admin\/:path\*'/)
 })

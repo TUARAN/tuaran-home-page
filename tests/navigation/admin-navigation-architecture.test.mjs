@@ -14,10 +14,10 @@ import {
   resolveAdminTrail,
 } from '../../lib/admin/adminRoutes.js'
 
-test('admin navigation exposes six focused workspaces without duplicate dashboard entries', () => {
+test('admin navigation exposes seven focused workspaces without duplicate dashboard entries', () => {
   assert.deepEqual(
     ADMIN_CONSOLE_ITEMS.map((item) => item.label),
-    ['站点手册', '内容生产', '内容分发', '内容运营', '内容消费', '站点维护']
+    ['站点手册', '内容生产', '内容分发', '内容运营', '内容消费', '站点维护', '个人空间']
   )
   assert.equal(new Set(ADMIN_CONSOLE_ITEMS.map((item) => item.href)).size, ADMIN_CONSOLE_ITEMS.length)
 })
@@ -58,39 +58,40 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/settings').map((item) => item.label), ['站点维护', '配置中心'])
   assert.deepEqual(resolveAdminTrail('/admin/seo').map((item) => item.label), ['内容分发', 'SEO 管理'])
   assert.deepEqual(resolveAdminTrail('/admin/short-links').map((item) => item.label), ['内容分发', '短链管理'])
-  assert.deepEqual(resolveAdminTrail('/admin/wallpapers').map((item) => item.label), ['站点维护', '壁纸资源'])
+  assert.deepEqual(resolveAdminTrail('/admin/wallpapers').map((item) => item.label), ['个人空间', '壁纸资源'])
   assert.deepEqual(resolveAdminTrail('/admin/archives').map((item) => item.label), ['内容运营', '存档管理'])
-  assert.deepEqual(resolveAdminTrail('/admin/personal-profile').map((item) => item.label), ['站点维护', '个人画像'])
-  assert.deepEqual(resolveAdminTrail('/admin/contract-renewal').map((item) => item.label), ['站点维护', '工作汇报'])
-  assert.deepEqual(resolveAdminTrail('/admin/contract-renewal/payroll').map((item) => item.label), ['站点维护', '薪资走势'])
+  assert.deepEqual(resolveAdminTrail('/admin/personal-profile').map((item) => item.label), ['个人空间', '个人画像'])
+  assert.deepEqual(resolveAdminTrail('/admin/contract-renewal').map((item) => item.label), ['个人空间', '工作汇报'])
+  assert.deepEqual(resolveAdminTrail('/admin/contract-renewal/payroll').map((item) => item.label), ['个人空间', '薪资走势'])
   assert.deepEqual(resolveAdminTrail('/admin/tony-scrape').map((item) => item.label), ['内容生产', '东尼抓取任务台'])
-  assert.deepEqual(resolveAdminTrail('/admin/private-data/documents').map((item) => item.label), ['站点维护'])
-  assert.deepEqual(resolveAdminTrail('/admin/self-regulation').map((item) => item.label), ['站点维护'])
-  assert.deepEqual(resolveAdminTrail('/admin/person-strawberry').map((item) => item.label), ['站点维护'])
-  assert.deepEqual(resolveAdminTrail('/admin/nsfw').map((item) => item.label), ['站点维护', '私密媒体'])
-  assert.deepEqual(resolveAdminTrail('/admin/bookmark-nav').map((item) => item.label), ['站点维护', '书签导航'])
+  assert.deepEqual(resolveAdminTrail('/admin/private-data/documents').map((item) => item.label), ['个人空间'])
+  assert.deepEqual(resolveAdminTrail('/admin/self-regulation').map((item) => item.label), ['个人空间'])
+  assert.deepEqual(resolveAdminTrail('/admin/person-strawberry').map((item) => item.label), ['个人空间'])
+  assert.deepEqual(resolveAdminTrail('/admin/nsfw').map((item) => item.label), ['个人空间', '私密媒体'])
+  assert.deepEqual(resolveAdminTrail('/admin/bookmark-nav').map((item) => item.label), ['个人空间', '书签导航'])
+  assert.deepEqual(resolveAdminTrail('/admin/personal').map((item) => item.label), ['个人空间'])
 })
 
 test('private data navigation titles use four Chinese characters', () => {
-  const maintenance = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/projects')
-  const privateSections = maintenance.sections.filter((section) => ['vaults', 'analysis', 'private-assets'].includes(section.id))
+  const personal = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/personal')
+  const privateSections = personal.sections.filter((section) => ['vaults', 'analysis', 'private-assets'].includes(section.id))
   const titles = privateSections.flatMap((section) => section.items.map((item) => item.label))
 
   assert.deepEqual(titles, ['个人画像', '工作汇报', '薪资走势', '信息金库', '软贴空间', '交易分析', '私密媒体', '书签导航', '壁纸资源'])
   assert.ok(titles.every((title) => Array.from(title).length === 4))
-  assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/life'], '/admin/projects')
-  assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/private-data'], '/admin/projects')
+  assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/life'], '/admin/personal')
+  assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/private-data'], '/admin/personal')
 })
 
 test('engineering workspace groups each tool by responsibility without repeated section titles', () => {
   const projects = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/projects')
   const titles = projects.sections.flatMap((section) => section.items.map((item) => item.label))
 
-  assert.deepEqual(titles, ['项目管理', '开发发布', '二级站点', '配置中心', '异常监控', '可用性探测', '故障公告', '用量监控', '站点体检', '巡检看板', '安全自查', '逆向测试', '任务中心', '个人画像', '工作汇报', '薪资走势', '信息金库', '软贴空间', '交易分析', '私密媒体', '书签导航', '壁纸资源'])
-  assert.deepEqual(projects.sections.map((section) => section.label), ['规划与交付', '站点与配置', '现场运行', '检查与验证', '调度与观测', '个人密文', '私密分析', '私有资产'])
+  assert.deepEqual(titles, ['项目管理', '开发发布', '二级站点', '配置中心', '异常监控', '可用性探测', '故障公告', '用量监控', '站点体检', '巡检看板', '安全自查', '逆向测试', '任务中心'])
+  assert.deepEqual(projects.sections.map((section) => section.label), ['规划与交付', '站点与配置', '现场运行', '检查与验证', '调度与观测'])
   assert.deepEqual(
     projects.sections.filter((section) => section.items.length < 2).map((section) => section.label),
-    ['调度与观测', '私密分析'],
+    ['调度与观测'],
   )
   assert.equal(new Set(projects.sections.flatMap((section) => section.items.map((item) => item.href))).size, titles.length)
   assert.ok(projects.sections.every((section) => !section.items.some((item) => item.label === section.label)))
@@ -129,8 +130,8 @@ test('merged admin tools redirect in middleware without dedicated edge pages', a
       '/admin/automation': '/admin/projects',
       '/admin/data': '/admin/operations',
       '/admin/access': '/admin/operations',
-      '/admin/private-data': '/admin/projects',
-      '/admin/life': '/admin/projects',
+      '/admin/private-data': '/admin/personal',
+      '/admin/life': '/admin/personal',
       '/admin/content-index': '/admin/articles',
       '/admin/model-dispatch': '/admin/planning?tab=dispatch',
       '/admin/person-strawberry': '/admin/soft-sticker?tab=strawberry',
@@ -276,15 +277,15 @@ test('operations workspace groups users, data, governance and on-site interactio
   assert.match(oldSiteHealth, /params\?\.tab === 'data'\) redirect\('\/admin\/db'\)/)
 })
 
-test('maintenance hub keeps private data sections beside site operations', async () => {
+test('maintenance hub stays on site operations', async () => {
   const maintenance = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/projects')
   const hub = getWorkspaceHubProps('/admin/projects')
   const source = await readFile(
-    new URL('../../app/(admin)/admin/private-data/PrivateDataWorkspace.jsx', import.meta.url),
+    new URL('../../app/(admin)/admin/projects/page.jsx', import.meta.url),
     'utf8'
   )
 
-  assert.match(source, /getWorkspaceHubProps\('\/admin\/projects'\)/)
+  assert.match(source, /ProjectWorkspace/)
   assert.deepEqual(
     hub.sections.map((section) => [section.title, section.items.map((item) => item.title)]),
     maintenance.sections.map((section) => [section.label, section.items.map((item) => item.label)])
@@ -292,5 +293,31 @@ test('maintenance hub keeps private data sections beside site operations', async
   assert.deepEqual(
     maintenance.sections.find((section) => section.id === 'schedule').items.map((item) => item.href),
     ['/admin/ops']
+  )
+  assert.equal(maintenance.sections.some((section) => section.id === 'vaults'), false)
+})
+
+test('personal workspace holds private data away from site operations', async () => {
+  const personal = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/personal')
+  const hub = getWorkspaceHubProps('/admin/personal')
+  const source = await readFile(
+    new URL('../../app/(admin)/admin/personal/page.jsx', import.meta.url),
+    'utf8'
+  )
+  const workspace = await readFile(
+    new URL('../../app/(admin)/admin/private-data/PrivateDataWorkspace.jsx', import.meta.url),
+    'utf8'
+  )
+
+  assert.match(source, /PrivateDataWorkspace/)
+  assert.match(workspace, /getWorkspaceHubProps\('\/admin\/personal'\)/)
+  assert.deepEqual(personal.sections.map((section) => section.label), ['个人密文', '私密分析', '私有资产'])
+  assert.deepEqual(
+    hub.sections.map((section) => [section.title, section.items.map((item) => item.title)]),
+    personal.sections.map((section) => [section.label, section.items.map((item) => item.label)])
+  )
+  assert.deepEqual(
+    listWorkspaceChildren(personal).map((item) => item.label),
+    ['个人画像', '工作汇报', '薪资走势', '信息金库', '软贴空间', '交易分析', '私密媒体', '书签导航', '壁纸资源']
   )
 })

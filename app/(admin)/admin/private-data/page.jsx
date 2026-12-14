@@ -1,10 +1,10 @@
 import { redirect } from 'next/navigation'
 
 export const metadata = {
-  title: '站点维护',
+  title: '个人空间',
   robots: { index: false, follow: false },
 }
 
 export default function AdminPrivateDataPage() {
-  redirect('/admin/projects')
+  redirect('/admin/personal')
 }

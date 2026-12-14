@@ -9,7 +9,7 @@ export const metadata = {
 
 export default function AdminSystemOperationsPage() {
   return (
-    <AdminPageGate label="站点维护" returnTo="/admin/projects" description="工程交付、站点运行、任务观测和站长私密数据，仅站长本人可见。">
+    <AdminPageGate label="站点维护" returnTo="/admin/projects" description="工程交付、站点运行和任务观测，仅站长本人可见。">
       <SystemOperations />
     </AdminPageGate>
   )

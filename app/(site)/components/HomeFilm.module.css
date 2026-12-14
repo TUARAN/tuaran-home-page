@@ -7,10 +7,6 @@
 .masthead {
   position: relative;
   z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: clamp(1rem, 3vw, 3rem);
-  min-height: 4.5rem;
   margin-bottom: 1rem;
 }
 
@@ -20,27 +16,6 @@
   line-height: 1.45;
   letter-spacing: .035em;
   text-wrap: balance;
-}
-
-/* 保持 SVG 比例，提交节点不会随可用宽度变成椭圆。 */
-.branch {
-  flex: 1 0 16rem;
-  min-width: 0;
-  height: 6rem;
-  overflow: hidden;
-}
-
-.commitGraph { display: block; width: 100%; height: 100%; }
-.commitHistory { clip-path: inset(0); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .commitHistory { animation: commitEvolution 12s linear infinite; }
-}
-
-@keyframes commitEvolution {
-  0% { clip-path: inset(0 100% 0 0); }
-  80%, 98% { clip-path: inset(0); }
-  100% { clip-path: inset(0 100% 0 0); }
 }
 
 .film {
@@ -178,13 +153,8 @@
 :global(body):has(.dialog[open]) { overflow: hidden; }
 
 @media (max-width: 767px) {
-  /* 标题和路线各占一行，避免长路线压缩成波形并挤断中文词组。 */
   .masthead {
-    flex-direction: column;
-    align-items: stretch;
     margin: .5rem .9rem .75rem;
-    gap: .25rem;
-    min-height: 0;
   }
   .masthead h1 {
     min-width: 0;
@@ -192,12 +162,6 @@
     line-height: 1.6;
     letter-spacing: 0;
     text-wrap: pretty;
-  }
-  .branch {
-    flex: none;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 360 / 96;
   }
   .film { margin-inline: .9rem; }
 }

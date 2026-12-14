@@ -14,7 +14,7 @@ const dependencies = {
   'react/jsx-runtime': require('react/jsx-runtime'),
   'next/link': Link,
   'react-dom': require('react-dom'),
-  './HomeFilm.module.css': {},
+  './HomeFilm.module.css': { flow: 'flow', echo: 'echo' },
   '../../../lib/site/i18n': { pick: (_, zh) => zh },
   'next/navigation': { useRouter: () => ({ push() {} }) },
   '@tabler/icons-react': new Proxy({}, { get: () => () => null }),
@@ -63,7 +63,29 @@ test('首页短片随第一组文章排版，刊头不占用媒体资源', async
   assert.match(page, /<HomePrimaryColumnsClient [^>]*\/>\s*<HomeFilm \/>/)
   assert.match(styles, /aspect-ratio: 16 \/ 9/)
   assert.match(styles, /prefers-reduced-motion: no-preference/)
-  assert.doesNotMatch(styles, /url\(|infinite/)
+  assert.match(masthead, /<HomeBranchTrace \/>/)
+  assert.doesNotMatch(styles, /url\(/)
+  assert.doesNotMatch(styles.slice(styles.indexOf('.film {')), /infinite/)
+})
+
+test('刊头分支默认持续流动，悬停回波独立于常驻亮点', async () => {
+  const Branch = (await loadComponent('HomeBranchTrace')).default
+  const html = renderToStaticMarkup(React.createElement(Branch))
+  assert.match(html, /^<div[^>]*aria-hidden="true">/)
+  assert.doesNotMatch(html, /<(?:img|image|canvas|video|script)\b/)
+  const paths = (markup) => new Set([...markup.matchAll(/<path d="([^"]+)"/g)].map(([, d]) => d))
+  const flow = paths(html.slice(html.indexOf('<g class="flow"'), html.indexOf('<g class="echo"')))
+  const echo = paths(html.slice(html.indexOf('<g class="echo"')))
+  assert.ok(flow.size >= 3)
+  assert.deepEqual(echo, flow)
+
+  const css = await readFile(new URL('../../app/(site)/components/HomeFilm.module.css', import.meta.url), 'utf8')
+  const idle = css.match(/@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/)?.[1]
+  assert.match(idle, /animation: flow [^;]*infinite/)
+  assert.match(idle, /animation: orbit [^;]*infinite/)
+  assert.doesNotMatch(idle, /:hover/)
+  assert.match(css, /\.branch:hover \.echo \{ animation: echo [^;]+;/)
+  assert.doesNotMatch(css, /data-reading[^{}]*\.(?:flow|signal|satellite)/)
 })
 
 test('短片封面使用内联线稿，点击前没有播放器、外部海报或视频地址', async () => {

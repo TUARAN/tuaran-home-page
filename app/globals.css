@@ -6003,6 +6003,11 @@
       padding: 0 0.9rem;
     }
 
+    .home-matrixlink {
+      width: min(calc(100% - 1.8rem), 420px);
+      margin-inline: 0.9rem;
+    }
+
     .home-main-grid .home-inspirations {
       width: calc(100% - 1.8rem);
       margin-inline: 0.9rem;

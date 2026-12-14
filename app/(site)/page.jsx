@@ -47,7 +47,6 @@ import HomePrimaryColumnsClient, { HomeInspirations } from './components/HomePri
 import HomeMasonry from './components/HomeMasonry'
 import HomeFilm from './components/HomeFilm'
 import HomeRechargeCard from './components/HomeRechargeCard'
-import styles from './components/HomeFilm.module.css'
 import { AVATAR_PATH } from '../../lib/auth/avatar'
 import HomeFeaturedReadingFallback from './components/HomeFeaturedReadingFallback'
 import HomeFeaturedReadingSlot from './components/HomeFeaturedReadingSlot'
@@ -470,12 +469,7 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
         }}
       />
       <div className="home-backdrop" aria-hidden="true" />
-      <header className={styles.masthead}>
-        <h1 className="font-serif">
-          <span className="sr-only"><T zh="涂阿燃的网络日志 · " en="TUARAN’s Weblog · " /></span>
-          <T zh="前端与 AI 工程、技术情报、知识库与社会调研。" en="Frontend & AI engineering, tech intel, knowledge base and research." />
-        </h1>
-      </header>
+      <h1 className="sr-only"><T zh="涂阿燃的网络日志" en="TUARAN’s Weblog" /></h1>
       <HomeAllianceBanner />
       <FestivalBanner />
       <HomeMasonry>

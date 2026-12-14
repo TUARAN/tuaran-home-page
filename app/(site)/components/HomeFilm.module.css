@@ -1,21 +1,6 @@
-.masthead,
 .cover {
   --orbit-accent: color-mix(in srgb, var(--sem-warn-line) 85%, var(--site-ink));
   color: var(--site-ink);
-}
-
-.masthead {
-  position: relative;
-  z-index: 1;
-  margin-bottom: 1rem;
-}
-
-.masthead h1 {
-  margin: 0;
-  font-size: clamp(1.25rem, 1.75vw, 1.625rem);
-  line-height: 1.45;
-  letter-spacing: .035em;
-  text-wrap: balance;
 }
 
 .film {
@@ -153,15 +138,5 @@
 :global(body):has(.dialog[open]) { overflow: hidden; }
 
 @media (max-width: 767px) {
-  .masthead {
-    margin: .5rem .9rem .75rem;
-  }
-  .masthead h1 {
-    min-width: 0;
-    font-size: clamp(.9375rem, 4.2vw, 1.125rem);
-    line-height: 1.6;
-    letter-spacing: 0;
-    text-wrap: pretty;
-  }
   .film { margin-inline: .9rem; }
 }

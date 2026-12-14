@@ -13,6 +13,7 @@ import {
   claimDistributionJob,
   createDistributionJob,
   DISTRIBUTION_JOB_TOKEN_TTL_MS,
+  SHORT_JOB_STALE_AFTER_MS,
   finishDistributionJob,
   hashDistributionToken,
   listDistributionJobs,
@@ -336,12 +337,18 @@ test('收尾状态按目标平台的成功结果计算', () => {
   assert.equal(summarizeJobStatus(targets, []), 'failed')
 })
 
+test('领取凭证 TTL 为 72 小时，观点帖未领取自动取消仍为 24 小时（#906）', () => {
+  assert.equal(DISTRIBUTION_JOB_TOKEN_TTL_MS, 72 * 60 * 60 * 1000)
+  assert.equal(SHORT_JOB_STALE_AFTER_MS, 24 * 60 * 60 * 1000)
+})
+
 test('领取指令只带任务地址和 token，不带正文', () => {
   const prompt = buildDistributionClaimPrompt({ jobId: 'abc', token: 'tok', title: 'T\n1', origin: 'http://localhost:3000/' })
   assert.ok(prompt.includes(`harness ${HARNESS_VERSION}`))
   assert.ok(prompt.includes('「任务台模式」'))
   assert.ok(prompt.includes('- 任务地址：http://localhost:3000/api/distribution/agent/jobs/abc'))
   assert.ok(prompt.includes('- token：tok'))
+  assert.ok(prompt.includes('token 72 小时内有效'))
   assert.ok(prompt.includes('- 文章：T 1'))
   assert.ok(!prompt.includes('计划执行时间'))
   assert.ok(buildDistributionClaimPrompt({ jobId: 'abc', token: 'tok', title: '短', contentShape: 'short' }).includes('形态：观点'))

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { access, readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-import { OWNER_CERTIFICATIONS, listOwnerCertificationsSorted } from '../../lib/site/ownerCertifications.js'
+import { OWNER_CERTIFICATIONS, listOwnerCertificationsSorted, ownerCertificationFrame } from '../../lib/site/ownerCertifications.js'
 import { SITE_HONORS } from '../../lib/site/siteHonors.js'
 import { resumeCertifications } from '../../lib/site/resume.js'
 
@@ -22,4 +22,10 @@ test('owner certifications stay on the about page and off the site honor wall', 
   )
   const about = await readFile(new URL('../../app/(site)/about/page.jsx', import.meta.url), 'utf8')
   assert.match(about, /<OwnerCertifications \/>/)
+  const frame = ownerCertificationFrame()
+  assert.deepEqual(frame, { width: 1024, height: 791 })
+  const view = await readFile(new URL('../../app/(site)/about/OwnerCertifications.jsx', import.meta.url), 'utf8')
+  assert.match(view, /ownerCertificationFrame/)
+  assert.match(view, /aspectRatio/)
+  assert.match(view, /object-contain/)
 })

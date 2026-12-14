@@ -1,9 +1,10 @@
 import Image from 'next/image'
 
-import { listOwnerCertificationsSorted } from '../../../lib/site/ownerCertifications'
+import { listOwnerCertificationsSorted, ownerCertificationFrame } from '../../../lib/site/ownerCertifications'
 
 export default function OwnerCertifications() {
   const certifications = listOwnerCertificationsSorted()
+  const frame = ownerCertificationFrame(certifications)
 
   return (
     <section id="certifications" className="scroll-mt-20 border-t border-[#1c2a3c]" aria-label="职业认证">
@@ -21,13 +22,19 @@ export default function OwnerCertifications() {
           {certifications.map((item) => (
             <li key={item.id} id={item.id} className="scroll-mt-24">
               <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#1d2c3e] bg-[#0a1018]/65">
-                <a href={item.image} target="_blank" rel="noreferrer" className="block bg-[#f4efe4]">
+                <a
+                  href={item.image}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="relative block overflow-hidden bg-[#faf9f7]"
+                  style={{ aspectRatio: `${frame.width} / ${frame.height}` }}
+                >
                   <Image
                     src={item.image}
                     alt={item.imageAlt}
-                    width={item.imageWidth}
-                    height={item.imageHeight}
-                    className="h-auto w-full object-contain"
+                    fill
+                    sizes="(min-width: 768px) 360px, 100vw"
+                    className="object-contain"
                   />
                 </a>
                 <div className="flex flex-1 flex-col gap-2 px-4 py-4">

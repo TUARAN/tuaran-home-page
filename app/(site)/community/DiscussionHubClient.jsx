@@ -114,29 +114,18 @@ export default function DiscussionHubClient() {
 
   return (
     <div className="community-page">
-      <header className="community-hero mb-2">
-        <div className="community-hero-copy">
-          <p className="community-kicker"><span /> COMMUNITY</p>
+      <header className="community-page-head">
+        <div>
           <h1>交流广场</h1>
-          <p className="community-hero-lead">看看大家正在讨论什么，也可以围绕一篇内容继续聊下去。</p>
-          <div className="community-hero-actions">
-            <a href="#message" className="community-primary-button">参与交流</a>
-          </div>
+          <p>看看大家正在讨论什么，也可以围绕一篇内容继续聊下去。</p>
         </div>
-        <div className="community-hero-side">
-          <div className="community-stats">
-            <div className="community-stat"><strong>{data.stats?.weekComments || 0}</strong><span>近 7 日评论</span></div>
-            <div className="community-stat"><strong>{data.stats?.weekParticipants || 0}</strong><span>近 7 日参与者</span></div>
-            <div className="community-stat"><strong>{data.threads.length}</strong><span>近期话题</span></div>
-          </div>
+        <div className="community-page-head-actions">
+          <a href="#message">参与交流</a>
         </div>
       </header>
-      <section id="message" className="community-section community-feed-section scroll-mt-24" aria-labelledby="community-feed-title">
-        <div className="community-section-head community-feed-heading">
-          <div>
-            <p className="community-kicker">NOW TALKING</p>
-            <h2 id="community-feed-title">最新交流</h2>
-          </div>
+      <section id="message" className="community-topics scroll-mt-24" aria-labelledby="community-feed-title">
+        <div className="community-feed-toolbar">
+          <h2 id="community-feed-title" className="sr-only">最新交流</h2>
           <div className="community-feed-filters" role="tablist" aria-label="筛选讨论动态">
             {FEED_FILTERS.map((item) => (
               <button

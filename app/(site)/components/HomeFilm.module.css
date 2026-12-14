@@ -24,6 +24,7 @@
 
 .branch {
   --planet-size: 4rem;
+  --sweep-time: 1.35s;
   position: relative;
   container-type: inline-size;
   flex: 1 0 4rem;
@@ -52,7 +53,7 @@
 .planet { width: var(--planet-size); }
 .ring { transform-origin: center; transform: rotate(-32deg); }
 
-.flow, .satellite, .echo {
+.flow, .satellite, .sweep, .arrival {
   stroke: var(--orbit-accent);
   opacity: 0;
 }
@@ -63,8 +64,10 @@
   stroke-dasharray: 0 1;
 }
 
-/* 回波只走一次完整路径，按归一化长度计时。 */
-.echo path { vector-effect: none; stroke-width: 2; stroke-dasharray: .09 1; }
+/* 三条路径都从左向右绘制，按归一化长度同步抵达右端。 */
+.sweep path { vector-effect: none; stroke-width: 2; stroke-dasharray: .09 1; }
+.litNodes { stroke: var(--orbit-accent); clip-path: inset(0 100% 0 0); }
+.arrival { transform-origin: center; vector-effect: non-scaling-stroke; }
 
 @media (prefers-reduced-motion: no-preference) {
   .flow, .satellite { opacity: 1; }
@@ -91,19 +94,31 @@
   to { stroke-dashoffset: -1; }
 }
 
-@keyframes echo {
-  from { stroke-dashoffset: -1; opacity: 0; }
-  15%, 80% { opacity: .85; }
-  to { stroke-dashoffset: .09; opacity: 0; }
+@keyframes sweep {
+  from { stroke-dashoffset: .09; opacity: 0; }
+  9%, 92% { opacity: .9; }
+  to { stroke-dashoffset: -1; opacity: 0; }
 }
 
-@media (hover: hover) {
-  .branch:hover .nodes { stroke: var(--orbit-accent); }
+@keyframes illuminate {
+  0%, 4% { clip-path: inset(0 100% 0 0); }
+  96%, 100% { clip-path: inset(0); }
+}
 
-  @media (prefers-reduced-motion: no-preference) {
-    .branch:hover .echo { animation: echo 1.35s ease-out; }
-    .branch:hover .ring { transform: rotate(98deg); }
-  }
+@keyframes arrive {
+  from { transform: scale(1); opacity: .9; }
+  to { transform: scale(3.3); opacity: 0; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .branch:hover .sweep { animation: sweep var(--sweep-time) linear; }
+  .branch:hover .litNodes { animation: illuminate var(--sweep-time) linear forwards; }
+  .branch:hover .arrival { animation: arrive .75s ease-out calc(var(--sweep-time) * .92); }
+  .branch:hover .ring { transform: rotate(98deg); transition-delay: calc(var(--sweep-time) * .8); }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  .branch:hover .nodes { stroke: var(--orbit-accent); }
 }
 
 @container (max-width: 34rem) {

@@ -14,7 +14,7 @@ const dependencies = {
   'react/jsx-runtime': require('react/jsx-runtime'),
   'next/link': Link,
   'react-dom': require('react-dom'),
-  './HomeFilm.module.css': { flow: 'flow', echo: 'echo' },
+  './HomeFilm.module.css': { flow: 'flow', sweep: 'sweep' },
   '../../../lib/site/i18n': { pick: (_, zh) => zh },
   'next/navigation': { useRouter: () => ({ push() {} }) },
   '@tabler/icons-react': new Proxy({}, { get: () => () => null }),
@@ -68,23 +68,29 @@ test('首页短片随第一组文章排版，刊头不占用媒体资源', async
   assert.doesNotMatch(styles.slice(styles.indexOf('.film {')), /infinite/)
 })
 
-test('刊头分支默认持续流动，悬停回波独立于常驻亮点', async () => {
+test('刊头分支默认持续流动，悬停高亮和常驻亮点都从左向右', async () => {
   const Branch = (await loadComponent('HomeBranchTrace')).default
   const html = renderToStaticMarkup(React.createElement(Branch))
   assert.match(html, /^<div[^>]*aria-hidden="true">/)
   assert.doesNotMatch(html, /<(?:img|image|canvas|video|script)\b/)
   const paths = (markup) => new Set([...markup.matchAll(/<path d="([^"]+)"/g)].map(([, d]) => d))
-  const flow = paths(html.slice(html.indexOf('<g class="flow"'), html.indexOf('<g class="echo"')))
-  const echo = paths(html.slice(html.indexOf('<g class="echo"')))
+  const flow = paths(html.slice(html.indexOf('<g class="flow"'), html.indexOf('<g class="sweep"')))
+  const sweep = paths(html.slice(html.indexOf('<g class="sweep"')))
   assert.ok(flow.size >= 3)
-  assert.deepEqual(echo, flow)
+  assert.deepEqual(sweep, flow)
+  for (const d of flow) assert.match(d, /^M0 32.*H1000$/)
 
   const css = await readFile(new URL('../../app/(site)/components/HomeFilm.module.css', import.meta.url), 'utf8')
   const idle = css.match(/@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/)?.[1]
   assert.match(idle, /animation: flow [^;]*infinite/)
   assert.match(idle, /animation: orbit [^;]*infinite/)
   assert.doesNotMatch(idle, /:hover/)
-  assert.match(css, /\.branch:hover \.echo \{ animation: echo [^;]+;/)
+  assert.match(css, /@keyframes flow\s*\{[^}]*stroke-dashoffset: calc\(-1 \* var\(--spacing\)\)/)
+  const highlight = css.match(/@keyframes sweep \{([\s\S]*?)\n\}/)?.[1]
+  const offsets = [...highlight.matchAll(/stroke-dashoffset: ([-.\d]+)/g)].map(([, n]) => Number(n))
+  assert.ok(offsets[0] > offsets.at(-1), '沿 SVG 路径向右移动要求偏移量递减')
+  assert.match(css, /\.branch:hover \.sweep \{ animation: sweep /)
+  assert.match(css, /\.branch:hover \.arrival \{ animation: arrive /)
   assert.doesNotMatch(css, /data-reading[^{}]*\.(?:flow|signal|satellite)/)
 })
 

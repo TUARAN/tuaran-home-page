@@ -1,6 +1,6 @@
 import styles from './HomeFilm.module.css'
 
-// 每条路线从左到右连续贯通，底线、光点和悬停回波共用同一条路径。
+// 每条路线从左到右连续贯通，底线、光点和悬停高亮共用同一条路径。
 const tracks = [
   'M0 32H1000',
   'M0 32H40c24 0 24-18 48-18h108c24 0 24 18 48 18h139c22 0 22-15 44-15h29c20 0 20-11 40-11h56c20 0 20 11 40 11h19c22 0 22 15 44 15h77c24 0 24-19 48-19h95c24 0 24 19 48 19H1000',
@@ -20,6 +20,7 @@ export default function HomeBranchTrace() {
         </g>
         <path d={nodes} stroke="currentColor" strokeWidth="6" />
         <path d={nodes} className={styles.nodes} strokeWidth="3.6" />
+        <path d={nodes} className={styles.litNodes} strokeWidth="3.6" />
         <g className={styles.flow}>
           {tracks.map((d) => (
             <g key={d} className={styles.signal}>
@@ -28,7 +29,7 @@ export default function HomeBranchTrace() {
             </g>
           ))}
         </g>
-        <g className={styles.echo}>
+        <g className={styles.sweep}>
           {tracks.map((d) => <path key={d} d={d} pathLength="1" />)}
         </g>
       </svg>
@@ -39,6 +40,7 @@ export default function HomeBranchTrace() {
           <ellipse className={styles.satellite} cx="32" cy="32" rx="29" ry="8" pathLength="1" />
         </g>
         <circle cx="32" cy="32" r="7" fill="var(--orbit-accent)" stroke="none" />
+        <circle className={styles.arrival} cx="32" cy="32" r="7" />
       </svg>
     </div>
   )

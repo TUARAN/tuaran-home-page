@@ -178,7 +178,7 @@ Git worktree **共享** `.git/objects`，但 **`node_modules` 不进 Git**，不
 - `public/data/memory/` 下的加密快照由 `pre-push` 钩子自动生成，会让每个 worktree 都显示“有未提交改动”。提交时只暂存任务相关文件，不把快照混进功能提交。
 - `lib/research/styleAudit.js` 由 `npm run research:style-audit` 生成，文件头写明不要手改。它只在调研批量治理的 PR 里提交。
 - **任务型** worktree：任务结束当天移除，不长期保留。**智能体槽位**可长期保留，但分支仍按上文换任务、按合并后清理删已合分支。
-- 本地 Codex 与聊天助手并行时，同一条 Issue 只走一条落地路径，不为同一件事再开第二个分支。
+- 本地 Codex、聊天助手与云端代理并行时，同一条 Issue 只走一条落地路径，不为同一件事再开第二个分支。同一文件路径或同一原文 URL 也只由一条路径写入，步骤见 [Issue 优先工作流](../runbooks/issue-first-workflow.md) 的「稿件认领」。
 
 ## 不做的事
 

@@ -13,7 +13,7 @@ const dependencies = {
   react: React,
   'react/jsx-runtime': require('react/jsx-runtime'),
   'next/link': Link,
-  'next/image': ({ src, alt }) => React.createElement('img', { src, alt }),
+  'react-dom': require('react-dom'),
   './HomeFilm.module.css': {},
   '../../../lib/site/i18n': { pick: (_, zh) => zh },
   'next/navigation': { useRouter: () => ({ push() {} }) },
@@ -52,14 +52,27 @@ async function loadComponent(name) {
   return loadedModule.exports
 }
 
-test('首页首屏保留静态封面和内容入口，点击前不请求短片', async () => {
+test('首页短片随第一组文章排版，刊头不占用媒体资源', async () => {
+  const [page, styles] = await Promise.all([
+    readFile(new URL('../../app/(site)/page.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../app/(site)/components/HomeFilm.module.css', import.meta.url), 'utf8'),
+  ])
+  const masthead = page.match(/<header\b[\s\S]*?<\/header>/)?.[0]
+  assert.match(masthead, /<h1\b/)
+  assert.doesNotMatch(masthead, /<(?:HomeFilm|Image|img|canvas|video|button|a)\b/)
+  assert.match(page, /<HomePrimaryColumnsClient [^>]*\/>\s*<HomeFilm \/>/)
+  assert.match(styles, /aspect-ratio: 16 \/ 9/)
+  assert.match(styles, /prefers-reduced-motion: no-preference/)
+  assert.doesNotMatch(styles, /url\(|infinite/)
+})
+
+test('短片封面使用内联线稿，点击前没有播放器、外部海报或视频地址', async () => {
   const Film = (await loadComponent('HomeFilm')).default
   const html = renderToStaticMarkup(React.createElement(Film))
-  assert.match(html, /<img[^>]*src="[^"]+\.webp"/)
-  assert.match(html, /href="#home-content"/)
   assert.match(html, /<button[^>]*aria-haspopup="dialog".*播放短片/)
-  assert.match(html, /<video[^>]*preload="none"/)
-  assert.doesNotMatch(html, /<video[^>]*\ssrc=|<source\b|\.mp4/)
+  assert.match(html, /<svg\b/)
+  assert.match(html, /0:15/)
+  assert.doesNotMatch(html, /<(?:dialog|video|source|img|image|canvas|link|a)\b|\.mp4|poster=/)
 })
 
 const Reading = (await loadComponent('HomeFeaturedReadingClient')).default

@@ -45,6 +45,7 @@ import HomeDiscoveryPanel from './components/HomeDiscoveryPanel'
 import HomePrimaryColumnsClient, { HomeInspirations } from './components/HomePrimaryColumnsClient'
 import HomeMasonry from './components/HomeMasonry'
 import HomeFilm from './components/HomeFilm'
+import styles from './components/HomeFilm.module.css'
 import { AVATAR_PATH } from '../../lib/auth/avatar'
 import HomeFeaturedReadingFallback from './components/HomeFeaturedReadingFallback'
 import HomeFeaturedReadingSlot from './components/HomeFeaturedReadingSlot'
@@ -465,17 +466,37 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
         }}
       />
       <div className="home-backdrop" aria-hidden="true" />
-      <HomeFilm>
-        <h1 id="home-film-heading">
-          <span><T zh="涂阿燃的网络日志" en="TUARAN’s Weblog" /></span>
-          <strong>2aran</strong>
+      <header className={styles.masthead}>
+        <h1 className="font-serif">
+          <span className="sr-only"><T zh="涂阿燃的网络日志 · " en="TUARAN’s Weblog · " /></span>
+          <T zh="探索 AI、前端工程与独立开发" en="AI, frontend engineering and independent projects" />
         </h1>
-      </HomeFilm>
+        <div className={styles.branch} aria-hidden="true">
+          <svg viewBox="0 0 400 64" fill="none" stroke="currentColor">
+            <path d="M0 32H370M42 32c24 0 24-18 48-18h86c24 0 24 18 48 18" />
+            <path d="M144 32c24 0 24 18 48 18h70c24 0 24-18 48-18" />
+            <g fill="var(--site-panel-strong)" strokeWidth="1.5">
+              <circle cx="42" cy="32" r="3" /><circle cx="115" cy="14" r="3" />
+              <circle cx="144" cy="32" r="3" /><circle cx="224" cy="32" r="3" />
+              <circle cx="262" cy="50" r="3" /><circle cx="310" cy="32" r="3" />
+            </g>
+            <path className={styles.trace} pathLength="1" strokeWidth="2"
+              d="M0 32h42c24 0 24-18 48-18h86c24 0 24 18 48 18h146" />
+            <circle cx="370" cy="32" r="19" strokeDasharray="1 4" />
+            <ellipse cx="370" cy="32" rx="29" ry="8" transform="rotate(-32 370 32)" />
+            <circle cx="370" cy="32" r="7" fill="var(--orbit-accent)" stroke="none" />
+          </svg>
+        </div>
+      </header>
       <HomeAllianceBanner />
       <FestivalBanner />
       <HomeMasonry>
         <div className="home-masonry-item">
-          <HomePrimaryColumnsClient featuredReading={featuredReading} />
+          {/* 让短片跟着精选列表排版，避免多栏瀑布流将它提前填入首屏。 */}
+          <div className="flex min-w-0 flex-col gap-4">
+            <HomePrimaryColumnsClient featuredReading={featuredReading} />
+            <HomeFilm />
+          </div>
         </div>
         <div className="home-masonry-item lg:hidden">
           <HomeCodexResetCard />

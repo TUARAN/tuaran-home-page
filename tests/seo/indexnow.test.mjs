@@ -123,11 +123,13 @@ async function readIfPresent(path) {
 }
 
 test('workflow, route and migration stay wired together', async () => {
-  const [workflow, migration, route, consolePage] = await Promise.all([
+  const [workflow, migration, route, consolePage, section, adminRoute] = await Promise.all([
     readFile(new URL('.github/workflows/indexnow.yml', root), 'utf8'),
     readFile(new URL('migrations/0153_indexnow.sql', root), 'utf8'),
     readIfPresent('app/api/automation/indexnow/route.js'),
     readIfPresent('app/(admin)/admin/seo/SeoManagementConsole.jsx'),
+    readIfPresent('app/(admin)/admin/seo/IndexNowRunsSection.jsx'),
+    readIfPresent('app/api/admin/indexnow/route.js'),
   ])
   assert.match(workflow, /Cloudflare Pages: tuaran/)
   assert.match(workflow, /head_branch == 'main'/)
@@ -139,4 +141,13 @@ test('workflow, route and migration stay wired together', async () => {
     assert.match(route, /x-automation-alert-secret/)
   }
   if (consolePage !== null) assert.match(consolePage, /<IndexNowRunsSection \/>/)
+  if (section !== null) {
+    assert.match(section, /\/api\/admin\/indexnow/)
+    assert.doesNotMatch(section, /getD1|getOptionalRequestContext/)
+  }
+  if (adminRoute !== null) {
+    assert.match(adminRoute, /export const runtime = 'edge'/)
+    assert.match(adminRoute, /getOwnerOrReject/)
+    assert.match(adminRoute, /listIndexNowRuns/)
+  }
 })

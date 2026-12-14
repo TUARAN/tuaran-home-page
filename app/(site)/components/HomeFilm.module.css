@@ -63,6 +63,27 @@
 
 :global([data-reading='eink']) .trace { display: none; }
 
+.film {
+  margin: 0;
+  border: 1px solid var(--site-line);
+  border-radius: 1.375rem;
+  background: color-mix(in srgb, var(--site-panel-strong) 68%, var(--sem-warn-bg));
+}
+
+.credit {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .125rem 1rem;
+  margin-inline: 5%;
+  padding-block: .625rem;
+  border-top: 1px solid var(--site-line);
+  color: color-mix(in srgb, var(--site-muted) 75%, var(--site-ink));
+  font-size: .75rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
 .cover {
   container-type: inline-size;
   position: relative;
@@ -75,9 +96,7 @@
   aspect-ratio: 16 / 9;
   overflow: hidden;
   padding: 1rem 6%;
-  border: 1px solid var(--site-line);
-  border-radius: 1.375rem;
-  background: color-mix(in srgb, var(--site-panel-strong) 68%, var(--sem-warn-bg));
+  border-radius: 1.375rem 1.375rem 0 0;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
@@ -182,5 +201,5 @@
   .masthead { margin: 0 .9rem .5rem; gap: .5rem; min-height: 2.75rem; }
   .masthead h1 { font-size: clamp(.9375rem, 4.2vw, 1.125rem); letter-spacing: 0; }
   .branch { --diagram-width: 17.1875rem; height: 2.75rem; }
-  .cover { width: calc(100% - 1.8rem); margin-inline: .9rem; }
+  .film { margin-inline: .9rem; }
 }

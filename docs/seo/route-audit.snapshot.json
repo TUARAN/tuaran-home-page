@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 265,
+    "routes": 266,
     "redirects": 26,
-    "private": 66,
+    "private": 67,
     "registeredStatic": 127,
     "indexable": 146,
     "canonical": 170,
@@ -826,6 +826,22 @@
       }
     },
     {
+      "path": "/admin/personal",
+      "file": "app/(admin)/admin/personal/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
       "path": "/admin/personal-profile",
       "file": "app/(admin)/admin/personal-profile/page.jsx",
       "kind": "private",
@@ -893,7 +909,7 @@
       "path": "/admin/private-data",
       "file": "app/(admin)/admin/private-data/page.jsx",
       "kind": "redirect",
-      "redirect": "/admin/projects",
+      "redirect": "/admin/personal",
       "registered": false,
       "indexable": false,
       "sitemap": false,

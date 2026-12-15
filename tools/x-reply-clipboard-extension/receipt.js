@@ -448,6 +448,11 @@
       id: ID_RE.test(suppliedId) ? suppliedId : createId(),
       task,
       result,
+      context: raw?.context && /^[a-f0-9]{64}$/.test(raw.context.promptHash || "") && /^[a-f0-9]{64}$/.test(raw.context.bodyHash || "") ? {
+        experimentId: String(raw.context.experimentId || "").slice(0, 64), variant: String(raw.context.variant || "").slice(0, 1),
+        market: raw.context.market === "en" ? "en" : "zh", source: String(raw.context.source || "").slice(0, 32),
+        promptHash: raw.context.promptHash, bodyHash: raw.context.bodyHash
+      } : null,
       postKind: task === "tweet-post" && ["premium", "x"].includes(raw?.postKind) ? raw.postKind : "normal",
       targetId: String(raw?.targetId || "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80),
       // #939：成功评论带回自己那条评论的 id，站点据此回查被回复率。
@@ -479,7 +484,7 @@
       secret: String(stored.secret || "").trim(),
       deviceId,
       accountHandle: cleanHandle(stored.accountHandle),
-      queue: Array.isArray(stored.queue) ? stored.queue.slice(-40) : []
+      queue: Array.isArray(stored.queue) ? stored.queue.slice(-1000) : []
     };
     if (deviceId !== stored.deviceId || !Array.isArray(stored.queue)) await storageSet(config);
     return config;
@@ -548,7 +553,7 @@
       platform: PLATFORM,
       extensionVersion: version,
       accountHandle: config.accountHandle,
-      events: Array.isArray(extra.events) ? extra.events : config.queue,
+      events: (Array.isArray(extra.events) ? extra.events : config.queue).slice(0, 40),
       ...(runtime ? { runtime } : {}),
       ...(Array.isArray(extra.commandResults) ? { commandResults: extra.commandResults } : {})
     };
@@ -558,6 +563,11 @@
     if (alerts.length && body.length > REPORT_BODY_BUDGET) {
       alerts = [];
       body = JSON.stringify(base);
+    }
+    // Context hashes make each event larger. Fit batches and acknowledge only sent IDs.
+    while (body.length > REPORT_BODY_BUDGET && base.events.length) {
+      base.events = base.events.slice(0, -1);
+      body = JSON.stringify(alerts.length ? { ...base, alerts } : base);
     }
     // 动作效果读数排在告警之后：超长时先减半，仍超就这次不带。
     let outcomes = null;
@@ -594,7 +604,7 @@
     if (alerts.length && payload?.alertsSaved === true) await ackExecutionAlerts(alerts);
     // 旧站点或 0159 未执行时没有 outcomesSaved，读数留在本地下次重传。
     if (outcomes && payload?.outcomesSaved === true) await store.ackOutcomes(outcomes).catch(() => {});
-    return { ok: true, config, payload, commands: Array.isArray(payload?.commands) ? payload.commands : [] };
+    return { ok: true, sentEventIds: base.events.map(event => event.id), config, payload, commands: Array.isArray(payload?.commands) ? payload.commands : [] };
   }
 
   async function handleRemoteCommands(commands) {
@@ -619,7 +629,8 @@
     const posted = await postPayload();
     if (!posted.ok) return posted;
     if (posted.skipped) return posted;
-    posted.config.queue = [];
+    const sent = new Set(posted.sentEventIds || []);
+    posted.config.queue = posted.config.queue.filter(event => !sent.has(event.id));
     await storageSet(posted.config);
     await handleRemoteCommands(posted.commands);
     return { ok: true, commands: posted.commands, mode: "stats" };
@@ -662,7 +673,7 @@
       if (payload.resultId) {
         await outcomeStore()?.rememberResult({ ...payload, accountHandle: payload.accountHandle || config.accountHandle }).catch(() => {});
       }
-      config.queue = [...config.queue, payload].slice(-40);
+      config.queue = [...config.queue, payload].slice(-1000);
       await storageSet(config);
       return { ok: true, queued: true, queueSize: config.queue.length };
     });
@@ -775,6 +786,22 @@
     if (Number(schedule.nextRunAt) <= Date.now()) return runScheduledDailyUpload();
     await root.chrome.alarms.create(DAILY_ALARM_NAME, { when: Number(schedule.nextRunAt) });
     return { ok: true, schedule };
+  }
+
+  async function readOutcomes(accountHandle) {
+    const config = await ensureConfig();
+    const handle = cleanHandle(accountHandle).toLowerCase();
+    if (!handle || !config.secret) return { ok: false, unavailable: true, error: "效果数据尚未连接" };
+    try {
+      const response = await fetch(REPORT_URL, {
+        method: "POST", headers: { "content-type": "application/json", "x-community-action-secret": config.secret },
+        body: JSON.stringify({ action: "outcomes", accountHandle: handle, deviceId: config.deviceId }),
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!response.ok) return { ok: false, unavailable: true, error: `效果读取失败（${response.status}）` };
+      const data = await response.json();
+      return data.account === handle ? data : { ok: false, unavailable: true, error: "效果账号不匹配" };
+    } catch { return { ok: false, unavailable: true, error: "效果数据暂时无法读取" }; }
   }
 
   function pullRemoteData(accountHandle) {
@@ -1057,6 +1084,7 @@
     runScheduledDailyUpload,
     tomorrowShanghaiNine,
     pullRemoteData,
+    readOutcomes,
     mergeAccountData,
     recordDailySuccess,
     ensureObservedDailyReport,

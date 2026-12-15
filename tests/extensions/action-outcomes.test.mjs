@@ -119,3 +119,28 @@ test('插件接线：后台载入回查暂存，清单载入观察器，评论�
   assert.match(content, /resultId: takeSentReplyId\(\)/)
   assert.match(receipt, /payload\?\.outcomesSaved === true/)
 })
+
+test('观察器 ACK 失败会重试；跨北京时间日期会补相同粉丝快照', async () => {
+  let now = NOW
+  let accepted = false
+  const observer = createOutcomeObserver({
+    doc: fakeDoc({ links: [['/TuaranX/followers', '88 Followers']] }),
+    location: { pathname: '/tuaranx' }, clock: () => now,
+    send: async message => message.type === 'xrc-outcome-known-results' ? { ok: true, ids: [] } : { ok: accepted },
+  })
+  assert.equal(await observer.scan(), null)
+  accepted = true
+  assert.equal((await observer.scan()).followers.count, 88)
+  assert.equal(await observer.scan(), null)
+  now += 86400000
+  assert.equal((await observer.scan()).followers.count, 88)
+})
+
+test('只读回看页账号不匹配时不采集', async () => {
+  const observer = createOutcomeObserver({
+    doc: fakeDoc({ links: [['/TuaranX/followers', '88 Followers']] }),
+    location: { pathname: '/tuaranx', search: '?xrcOutcomeReadOnly=other' },
+    send: async () => { throw new Error('must not send') },
+  })
+  assert.equal(await observer.scan(), null)
+})

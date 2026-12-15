@@ -19,7 +19,7 @@ const title = '大互动理论'
 const bookTitle = '大互动理论'
 const description = '一本关于主动交流、认真倾听、接收反馈与守住边界的实践读本。循着三层日常台阶、五段行动循环、互动质量整理、退出边界，建立自己的互动方法。'
 const published = '2026-10-20'
-const updated = '2026-11-20'
+const updated = '2026-12-15'
 const archiveImageCount = archive.posts.reduce((count, post) => count + (Array.isArray(post.images) ? post.images.length : 0), 0)
 const archivePostsWithoutImages = archive.posts.filter((post) => !post.images?.length).length
 
@@ -53,6 +53,7 @@ const chapters = [
   { id: 'mechanism', number: '第二章', title: '互动怎样形成反馈' },
   { id: 'quality', number: '第三章', title: '判断互动的质量' },
   { id: 'boundaries', number: '第四章', title: '边界与局限' },
+  { id: 'growth-review', number: '第五章', title: '万粉后的停滞与再出发' },
   { id: 'archive', number: '资料', title: 'X 原帖归档' },
 ]
 
@@ -279,6 +280,43 @@ export default function BigInteractionWhitepaperPage() {
               <p>互动机会受到工作、照护责任、健康和资源条件影响。评论、点赞、关注和发帖不能衡量人的价值或关系质量。行动循环那张图的下半部是图书推广，不属于理论内容。</p>
               <p>持续练习那张图里的 1000 条评论、2000 个点赞、200 个关注和 200 条发帖是画面设定，不作为每日目标。用 X 大互动智能体时，一个账号一天大约能做多少、各项上限和冷却怎么定，以<Link href="https://x.2aran.com/docs#daily-volume">大互动智能体手册「频率与设置」</Link>为准；X 页面提示限制时停下等待，不为凑数调高上限或缩短冷却。</p>
               <p>这套方法适合自我观察与小范围实践。目前没有足以证明它具有普遍因果效果的研究数据。睡好、喝够、多互动之间也不存在可照搬的医学顺序。</p>
+            </section>
+
+            <section id="growth-review" className={styles.section}>
+              <p className={styles.sectionIndex}>CHAPTER 05 / 第五章 · 2026-12-15 阶段记录</p>
+              <h2>万粉后的停滞与再出发</h2>
+              <h3>5.1 自动运行之后，增长没有继续</h3>
+              <p>按我的阶段回顾，粉丝达到约 10500 后，账号运营基本交给智能体插件与 Grokbot。随后近一个月没有增长，反而回落约 200，来到约 10300。发帖内容的缺口仍然明显，互动运行不够稳定，反馈与迭代的速度也降了下来。</p>
+              <p>这些是运营者在 2026 年 12 月 15 日提供的回顾，尚无完整的逐日粉丝曲线佐证。当天核对矿工阿三 <a href="https://x.com/tarsixseveneig1" target="_blank" rel="noopener noreferrer">@tarsixseveneig1 的公开主页</a>，页面显示 10.3K Followers，与约 10300 的量级相符；缩写读数不能证明精确人数，也不能单独验证历史峰值和净流失。</p>
+              <h3>5.2 最近发帖的可见样本</h3>
+              <p>以下为 2026 年 12 月 15 日访问主页时，除置顶外加载出的四条近期帖文。发布时间采用当时页面的相对时间，数字来自帖子可访问性标签；浏览量会继续变化。这组样本只有数小时观察期，不代表近一个月的平均表现。</p>
+              <div className={styles.archiveTableWrap}>
+                <table className={styles.archiveTable}>
+                  <caption>表 5-1 · 近期非置顶发帖的公开读数</caption>
+                  <thead><tr><th>主题与原帖</th><th>发布距采集</th><th>浏览</th><th>回复</th><th>点赞</th><th>转发</th></tr></thead>
+                  <tbody>{[
+                    ['2132752498188595564', '制造业与招工', '约 1 小时', 21, 2, 0, 0],
+                    ['2132735007794065791', '工商联人事', '约 2 小时', 20, 0, 0, 0],
+                    ['2132721309113262434', '居民增收', '约 3 小时', 46, 2, 1, 0],
+                    ['2132689872960049307', '伊春单元门结霜', '约 5 小时', 26, 0, 0, 0],
+                  ].map(([id, topic, age, views, replies, likes, reposts]) => (
+                    <tr key={id}><td><a href={`https://x.com/tarsixseveneig1/status/${id}`} target="_blank" rel="noopener noreferrer">{topic} ↗</a></td><td>{age}</td><td>{views}</td><td>{replies}</td><td>{likes}</td><td>{reposts}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>
+              <p>这四条帖文在采集时只有数十次浏览，提醒我继续检查原创内容能否让读者停留。它们不能证明账号被限流，也不能证明自动化造成了掉粉。要比较改进效果，需要为同类原创帖固定 24 小时和 7 日观察窗，分别记录浏览、回复、主页访问和新增关注；读不到的字段保持缺失。</p>
+              <h3>5.3 两个账号的 5M，是阶段成果，也是新的问题</h3>
+              <p>同期，我观察到已有两个智能体运营账号在一个月内突破 5M 浏览量。该数字目前保留为运营者提供的阶段成果：两个账号的身份、具体起止日期和 Analytics 指标口径待补齐，尚未独立核实。不能把账号总浏览直接写成原创帖浏览，也不能据此声称已经形成稳定涨粉或收益。</p>
+              <p>现阶段的判断是：自动化已经能承担大量执行工作，但原创内容的吸引力、互动稳定性和自反馈、自迭代的稳定性仍需验证。曝光、粉丝净增长与商业转化应分别观察；一种指标突破，不能代替另外两种指标。</p>
+              <h3>5.4 深蹲为了起跳，修正要落到记录上</h3>
+              <p>“深蹲还是为了起跳”是我继续投入的态度，不是对下一轮增长的保证。停滞和回落应当保留在理论里：持续互动提供接触机会，能否形成长期关注，还取决于内容质量、可靠执行和根据结果作出的修正。</p>
+              <ul>
+                <li><strong>原创内容：</strong>每周检查原创帖数量、固定观察窗内的浏览与有效回应；将原创、回复、转发分开，先改善一个内容主题或表达变量。</li>
+                <li><strong>运行稳定性：</strong>记录计划运行窗口、实际完成动作、异常中断和恢复时间。动作总数不能掩盖长时间停摆，也不能靠提高频率弥补故障。</li>
+                <li><strong>反馈稳定性：</strong>检查粉丝快照覆盖天数、评论回看覆盖率和数据延迟。此次核查时站内粉丝快照表仍无记录，不能倒推出历史增长曲线。</li>
+                <li><strong>迭代稳定性：</strong>每次只改一个变量，留存版本、假设、样本量与观察期限。两周基线和 A/B 分组只是起点；自动周复盘与确认发布新策略的完整流程仍未完成。</li>
+              </ul>
+              <p>后续每周保留一次相同口径的复盘：先说明数据是否齐，再比较内容与执行结果，最后决定继续观察、保留改动或撤回。具体查看入口见<Link href="/docs#outcome-loop">插件手册：效果与自迭代</Link>。等账号与 Analytics 记录齐备，再补充两项 5M 成果的来源和原创浏览占比。</p>
             </section>
 
             <section id="archive" className={styles.section}>

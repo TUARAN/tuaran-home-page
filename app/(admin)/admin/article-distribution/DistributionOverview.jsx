@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import DataTable from '../../components/ui/DataTable'
+import { copyPlainText } from '../../../../lib/content/contentClipboard'
 import CollapsibleSection from '../../components/ui/CollapsibleSection'
 import { distributionProgress } from '../../../../lib/distribution/progress'
 import { distributionPlatformShortLabel } from '../../../../lib/distribution/platforms'
@@ -75,54 +78,89 @@ export function Disclosure({ title, summary, children }) {
   )
 }
 
+function platformNames(ids) {
+  return ids.map((id) => distributionPlatformShortLabel(id) || id).join('、')
+}
+
+function CatchupTable({ backlog, today }) {
+  const [notice, setNotice] = useState('')
+  const completed = backlog.filter((item) => item.complete).length
+  const current = backlog.find((item) => item.id === today?.jobId)
+  const action = !today ? '请刷新确认今日领取记录'
+    : completed === backlog.length ? '全部已处理'
+    : current?.complete ? '今日已处理，明天再领下一篇'
+    : current ? (today.claimed ? '今日已领取，核验剩余平台' : '今日可领取，先核验平台记录')
+    : today.claimed ? '今日已领取，请核对计划记录'
+    : '暂无到期译稿，等待计划时间'
+
+  async function copyCheck() {
+    const copied = await copyPlainText([
+      '只读核验译稿补发。先通过已授权的管理端 GET /api/admin/distribution-jobs 核对 history.today 和 backlog。',
+      `上海日期 ${today.day}，计划 ID ${current.id}，原文 ${current.url}。`,
+      `仅检查仍在 remaining 中的平台（当前为${platformNames(current.remaining)}）。日期或计划变化、无权限时停止并说明。`,
+      '逐平台核对已发链接、审核状态、草稿和失败原因，列出证据、阻塞和下一步。无法确认的标为待人工核验。不要领取、建任务、写回、发布或重发。',
+    ].join('\n'))
+    setNotice(copied ? '已复制，粘贴给 Agent 后开始核验' : '复制失败，请检查剪贴板权限')
+  }
+
+  return (
+    <section className="min-w-0 space-y-3">
+      <h2 className="m-0 text-sm font-semibold">译稿补发 · 已处理 {completed}/{backlog.length} 篇</h2>
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <span className="text-xs text-[var(--admin-muted)]">{today?.day} 上海时间</span>
+        <strong>{action}</strong>
+        {current && <span className="break-words">#{current.order} {current.title}</span>}
+        {current && !current.complete && (
+          <button type="button" onClick={copyCheck} className="rounded border border-[var(--admin-line)] px-3 py-1.5 text-xs hover:bg-[var(--admin-canvas)]">复制 Agent 核验指令</button>
+        )}
+        <span role="status" className="text-xs">{notice}</span>
+      </div>
+      <DataTable className="!touch-auto" rows={backlog} rowKey={(row) => row.id} columns={[
+        { key: 'title', header: '译稿', tdClassName: 'min-w-32 [overflow-wrap:anywhere]', render: (row) => (
+          <div>
+            <a className="font-medium hover:underline" href={row.url} target="_blank" rel="noreferrer">{row.order}. {row.title}</a>
+            {row.adminNote && <div className="mt-1 text-xs text-[var(--admin-muted)]">{row.adminNote}</div>}
+          </div>
+        ) },
+        { key: 'progress', header: '平台进度', tdClassName: 'min-w-32', render: (row) => {
+          const results = Object.entries(row.platforms)
+          return <PlatformProgress job={{ platformIds: Object.keys(row.platforms), results: results.map(([platformId, result]) => ({ platformId, status: result.status })) }} />
+        } },
+        { key: 'next', header: '下一步', tdClassName: 'min-w-28', render: (row) => {
+          if (row.complete) return '已处理，无需重发'
+          const failed = row.remaining.filter((id) => row.platforms[id]?.status === 'failed')
+          const future = row.plannedAt > today?.now
+          const status = row === current ? (today.claimed ? '今日已领取' : '今日可领取')
+            : future ? new Date(row.plannedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) + ' 到期' : '排队中'
+          return <div><strong className={row === current ? 'text-amber-700 dark:text-amber-300' : ''}>{status}</strong>
+            {failed.length > 0 && <div className="mt-1 text-xs text-rose-700 dark:text-rose-300">先查失败原因 · {platformNames(failed)}</div>}
+            <div className="mt-1 text-xs">待核验 · {platformNames(row.remaining)}</div></div>
+        } },
+      ]} />
+      <p className="m-0 text-xs leading-5 text-[var(--admin-muted)]">每日正常分发两篇，另补一篇。未完成次日继续。已发、审核中、跳过和取消均计入已处理，跳过需注明原因。</p>
+    </section>
+  )
+}
+
 export function DistributionHistory({ history }) {
   if (!history) return null
-  const backlog = history.backlog || []
-  const completed = backlog.filter((item) => item.complete).length
   return (
     <>
-      {backlog.length > 0 && (
-        <Disclosure title="译稿补发" summary={`已处理 ${completed}/${backlog.length} 篇`}>
-          <p className="m-0 text-xs leading-5 text-[var(--admin-muted)]">
-            每天正常分发两篇，另补一篇。未完成的次日继续，已发布和审核中的平台不重发，跳过时需说明原因。
-          </p>
-          <ol className="m-0 list-none divide-y divide-[var(--admin-line-soft)] p-0">
-            {backlog.map((item) => (
-              <li key={item.id} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2">
-                <a className="min-w-0 break-words font-medium hover:underline [overflow-wrap:anywhere]" href={item.url} target="_blank" rel="noreferrer">
-                  {item.order}. {item.title}
-                </a>
-                <span className="text-xs text-[var(--admin-muted)]">
-                  {item.complete ? '本轮已处理' : '待核验 · ' + item.remaining.map((id) => distributionPlatformShortLabel(id) || id).join('、')}
-                </span>
-                {item.adminNote && <p className="m-0 w-full text-xs text-[var(--admin-muted)] [overflow-wrap:anywhere]">{item.adminNote}</p>}
-              </li>
-            ))}
-          </ol>
+      {!!history.backlog?.length && <CatchupTable backlog={history.backlog} today={history.today} />}
+      <section className="min-w-0 space-y-2">
+        <h2 className="m-0 text-sm font-semibold">全历史分发统计 · {history.articleCount} 条内容</h2>
+        <DataTable className="!touch-auto" rows={['failed', 'pending', 'reviewing', 'published', 'skipped', 'cancelled'].map((key) => ({
+          status: PROGRESS[key].label, articles: history.articles[key], platforms: history.platforms[key],
+        }))} rowKey={(row) => row.status} columns={[
+          { key: 'status', header: '状态' },
+          { key: 'articles', header: '按整篇归类', align: 'right' },
+          { key: 'platforms', header: '平台结果数', align: 'right' },
+        ]} />
+        <p className="m-0 text-xs leading-5 text-[var(--admin-muted)]">每篇按表格从上到下归入首个匹配状态。比如一篇在两个平台已发、一个失败，整篇计为失败，平台分别计为已发 2、失败 1。草稿计入待处理。</p>
+        <Disclosure title="统计口径" summary="归并与去重">
+          同一形态按内容键归并，缺少内容键时按链接归并。每篇在同一平台只计一次，优先保留已发布、审核中，再看最近回报。
         </Disclosure>
-      )}
-      <Disclosure title="历史统计" summary={`全部形态 · ${history.articleCount} 条内容`}>
-        <p className="m-0 text-xs leading-5 text-[var(--admin-muted)]">
-          不受列表筛选影响。每篇内容只归入一类，依次优先看失败、待处理、审核中、已发布、跳过和取消。草稿计入待处理。
-        </p>
-        <table className="w-full max-w-xl text-right text-xs tabular-nums">
-          <thead className="text-[var(--admin-muted)]">
-            <tr><th className="text-left">状态</th><th>内容数</th><th>平台结果数</th></tr>
-          </thead>
-          <tbody>
-            {Object.entries(PROGRESS).map(([key, item]) => (
-              <tr key={key} className="border-t border-[var(--admin-line-soft)]">
-                <th scope="row" className="py-1.5 text-left font-normal">{item.label}</th>
-                <td>{history.articles[key]}</td>
-                <td>{history.platforms[key]}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="m-0 text-xs leading-5 text-[var(--admin-muted)]">
-          同一形态按内容键归并，缺少内容键时按链接归并。每篇在同一平台只计一次，保留优先级为已发布、审核中、最近回报。
-        </p>
-      </Disclosure>
+      </section>
     </>
   )
 }

@@ -504,31 +504,18 @@ function ExecutorStats({ stats }) {
   return (
     <div className="min-w-0 space-y-2">
       <p className="m-0 text-[12px] font-medium text-[#53554d] dark:text-gray-300">按平台回报统计，已发布和审核中计入执行成功。</p>
-      <ul className="m-0 list-none space-y-2 p-0">
-        {stats.map((item) => {
-          const percent = Math.round(item.successRate * 100)
-          const tone = percent >= 90 ? 'text-emerald-700 dark:text-emerald-300' : percent >= 60 ? 'text-amber-700 dark:text-amber-300' : 'text-rose-600 dark:text-rose-300'
-          return (
-            <li key={item.label} className="rounded-lg border border-[#e1e2d9] px-3 py-2 dark:border-[#263142]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="min-w-0 truncate text-[12px] font-medium text-[#15140f] dark:text-gray-100">
-                  {item.label}
-                  {item.fast ? <span className="ml-1.5 rounded border border-amber-300 px-1 text-[10px] font-normal text-amber-700 dark:border-amber-700 dark:text-amber-300">快速档</span> : null}
-                </span>
-                <span className="text-[11px] tabular-nums text-[#82847a] dark:text-gray-500">
-                  <span className={`font-semibold ${tone}`}>{percent}%</span> · {item.succeeded}/{item.total} 平台 · {item.jobs} 个任务{item.retried ? ` · 重试 ${item.retried} 次` : ''}
-                </span>
-              </div>
-              {item.advice ? <p className="m-0 mt-1 text-[11px] leading-5 text-[#67695d] dark:text-gray-400">{item.advice}</p> : null}
-            </li>
-          )
-        })}
-      </ul>
+      <DataTable rows={stats} rowKey={(row) => row.label} className="!touch-auto" columns={[
+        { key: 'label', header: '执行者', render: (row) => row.label + (row.fast ? ' · 快速档' : '') },
+        { key: 'jobs', header: '任务数', align: 'right' },
+        { key: 'successRate', header: '平台成功率', render: (row) => `${Math.round(row.successRate * 100)}%（${row.succeeded}/${row.total}）` },
+        { key: 'retried', header: '重试次数', align: 'right' },
+        { key: 'advice', header: '建议', render: (row) => row.advice || '—' },
+      ]} />
     </div>
   )
 }
 
-export default function DistributionJobsPanel({ className = '', initialShape = 'article' }) {
+export default function DistributionJobsPanel({ className = '', initialShape = 'article', dashboard = false }) {
   const [progressCounts, setProgressCounts] = useState(null)
   const [showFilters, setShowFilters] = useState(false)
   const requestRef = useRef(null)
@@ -602,7 +589,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       refreshList.current = null
       requestRef.current?.abort()
     }
-  }, [load, filters.query])
+  }, [load, filters.query, dashboard])
 
   const detailJob = jobs.find((job) => job.id === detailId) || null
   const closeDetail = useCallback(() => setDetailId(''), [])
@@ -906,6 +893,27 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       }
     : null
 
+  if (dashboard) return (
+    <Section className={className}>
+      <div className="min-w-0 space-y-4" aria-busy={state.loading}>
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-[var(--admin-muted)]">全部形态 · 不受任务台筛选影响</span>
+          <AdminButton size="sm" disabled={state.loading} onClick={load}><IconRefresh size={15} /> 刷新</AdminButton>
+        </div>
+        {state.loading ? <p role="status">正在读取统计…</p> : state.error ? <p role="alert">{state.error}</p> : (
+          <>
+            <DistributionHistory history={history} />
+            {executorStats.length > 0 && (
+              <Disclosure title="执行者表现" summary={executorStats.length + ' 位执行者'}>
+                <ExecutorStats stats={executorStats} />
+              </Disclosure>
+            )}
+          </>
+        )}
+      </div>
+    </Section>
+  )
+
   return (
     <Section className={className}>
       <div className="min-w-0 space-y-3 text-sm" aria-busy={state.loading}>
@@ -1004,14 +1012,6 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
         {!state.loading && !state.error ? (
           <JobsPagination page={jobsPage} total={listTotal} pageSize={JOBS_PAGE_SIZE} onChange={setJobsPage} />
         ) : null}
-        <div className="border-t border-[var(--admin-line)]">
-          <DistributionHistory history={history} />
-          {executorStats.length > 0 && (
-            <Disclosure title="执行者表现" summary={executorStats.length + ' 位执行者'}>
-              <ExecutorStats stats={executorStats} />
-            </Disclosure>
-          )}
-        </div>
       </div>
       {detailJob ? (
         <JobDetailDialog

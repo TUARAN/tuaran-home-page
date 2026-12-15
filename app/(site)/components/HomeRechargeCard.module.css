@@ -5,12 +5,13 @@
   background: linear-gradient(108deg, var(--site-panel-strong), var(--sem-warn-bg));
 }
 
-.contact {
-  padding: 0 1.25rem 1rem;
-}
-
-.contact button {
-  min-height: 44px;
+.heading .contact {
+  min-height: 28px;
+  padding: 2px 7px;
+  gap: 5px;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .promo .card {
@@ -31,7 +32,7 @@
   gap: .35rem .625rem;
 }
 
-.copy h2 {
+.heading h2 {
   margin: 0;
   font-size: 1.375rem;
   line-height: 1.4;
@@ -73,11 +74,12 @@
   color: var(--sem-warn-ink);
   font-size: .875rem;
   font-weight: 600;
+  text-decoration: none;
 }
 
 .action svg { flex: none; }
 .promo:focus-within, .promo:hover { border-color: var(--sem-warn-line); }
-.card:focus-visible { outline: 2px solid var(--sem-warn-ink); outline-offset: 3px; }
+.action:focus-visible { outline: 2px solid var(--sem-warn-ink); outline-offset: 3px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .orbit, .action svg { transition: transform .35s ease; }
@@ -91,5 +93,13 @@
 
 @container (max-width: 20rem) {
   .promo .card { padding: 1rem; grid-template-columns: 1fr 25%; }
-  .copy h2 { font-size: 1.2rem; }
+  .heading h2 { font-size: 1.2rem; }
+}
+
+.heading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem .5rem;
 }

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 267,
-    "redirects": 26,
-    "private": 68,
+    "routes": 269,
+    "redirects": 27,
+    "private": 69,
     "registeredStatic": 127,
     "indexable": 146,
     "canonical": 170,
@@ -442,6 +442,39 @@
     {
       "path": "/admin/business",
       "file": "app/(admin)/admin/business/page.jsx",
+      "kind": "redirect",
+      "redirect": "/admin/business/status",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/business/status",
+      "file": "app/(admin)/admin/business/status/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/business/strategy",
+      "file": "app/(admin)/admin/business/strategy/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,

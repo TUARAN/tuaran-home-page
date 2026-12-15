@@ -191,13 +191,13 @@ export default function SiteFooterTrafficStats({ className = '' }) {
 
         <StatRow title={labels.visitors}>
           <StatPair value={totalVisitorsValue} label={labels.totalVisitors} hint={hints.totalVisitors} />
-          <span className="inline-flex items-baseline gap-1.5" title={onlineHint}>
-            <span className="text-[12px] text-[var(--site-faint)]">{labels.online}</span>
-            {onlineCount != null ? (
+          {onlineValue !== '—' ? (
+            <span className="inline-flex items-baseline gap-1.5" title={onlineHint}>
+              <span className="text-[12px] text-[var(--site-faint)]">{labels.online}</span>
               <span className="mb-[2px] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
-            ) : null}
-            <span className="tabular-nums text-[13px] font-medium text-[var(--site-ink)]">{onlineValue}</span>
-          </span>
+              <span className="tabular-nums text-[13px] font-medium text-[var(--site-ink)]">{onlineValue}</span>
+            </span>
+          ) : null}
         </StatRow>
       </div>
 

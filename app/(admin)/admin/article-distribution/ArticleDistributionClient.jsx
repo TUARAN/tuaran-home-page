@@ -19,6 +19,7 @@ import AdminPage from '../../components/ui/AdminPage'
 import Section from '../../components/ui/Section'
 import StatusPill from '../../components/ui/StatusPill'
 import { articleFromHtml } from './articleMarkdown'
+import { DistributionSummary } from './DistributionOverview'
 import DistributionJobsPanel from './DistributionJobsPanel'
 
 const INSTALL_COMMAND = 'npm run distributor:skill:install'
@@ -43,6 +44,7 @@ const SHORT_SOURCE_TABS = [
 const PAGE_TABS = Object.freeze([
   { id: 'jobs', label: '任务台' },
   { id: 'stats', label: '统计看板' },
+  { id: 'feedback', label: 'Agent执行反馈' },
   { id: 'create', label: '新建分发' },
   { id: 'setup', label: '环境与手册' },
 ])
@@ -219,6 +221,26 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   const [message, setMessage] = useState({ tone: 'neutral', text: '选内容源和平台，建任务后把领取指令交给本机智能体。' })
   const [loading, setLoading] = useState(false)
   const [jobsVersion, setJobsVersion] = useState(0)
+  const [summary, setSummary] = useState({ loading: true })
+  const showPanel = pageTab === 'jobs' || pageTab === 'stats' || pageTab === 'feedback'
+  // 任务台及两个看板复用列表响应。直接打开新建或手册时只读摘要，不触发任务清理。
+  useEffect(() => {
+    if (showPanel) return
+    const controller = new AbortController()
+    setSummary((old) => ({ ...old, loading: true }))
+    async function readSummary() {
+      try {
+        const response = await fetch('/api/admin/distribution-jobs?summary=1', { cache: 'no-store', signal: controller.signal })
+        if (!response.ok) throw new Error('读取失败')
+        const { history } = await response.json()
+        if (!controller.signal.aborted) setSummary({ history, updatedAt: Date.now(), loading: false })
+      } catch {
+        if (!controller.signal.aborted) setSummary((old) => ({ ...old, loading: false, error: true }))
+      }
+    }
+    readSummary()
+    return () => controller.abort()
+  }, [showPanel, jobsVersion])
   const [duplicatePrompt, setDuplicatePrompt] = useState(null)
 
   const selectedItem = useMemo(
@@ -468,6 +490,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
       title="分发任务台"
       actions={pageActions}
     >
+      <DistributionSummary {...summary} />
       <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="分发任务台">
         {PAGE_TABS.map((item) => {
           const active = pageTab === item.id
@@ -486,7 +509,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
         })}
       </div>
 
-      {(pageTab === 'jobs' || pageTab === 'stats') ? <DistributionJobsPanel dashboard={pageTab === 'stats'} key={jobsVersion} initialShape={contentMode === 'short' ? 'short' : 'article'} /> : null}
+      {showPanel ? <DistributionJobsPanel setSummary={setSummary} dashboard={pageTab === 'jobs' ? '' : pageTab} key={jobsVersion} initialShape={contentMode === 'short' ? 'short' : 'article'} /> : null}
 
       {pageTab === 'create' ? (
         <div className="min-w-0 max-w-full space-y-5">

@@ -33,6 +33,10 @@ export async function GET(req) {
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1)
     const pageSize = Math.max(1, Math.min(100, Number(url.searchParams.get('pageSize')) || 10))
     const db = getD1()
+    if (url.searchParams.get('summary') === '1') {
+      const { articleCount, articles, platforms } = await distributionHistory(db)
+      return Response.json({ history: { articleCount, articles, platforms } }, { headers: NO_STORE })
+    }
     // #897：列表前先清理领取超时和过期的观点帖，台账不再堆积僵死的执行中 / 待领取。
     const swept = await sweepStaleDistributionJobs(db)
     const listed = await listDistributionJobs(db, {

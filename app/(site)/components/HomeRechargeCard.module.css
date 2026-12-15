@@ -1,4 +1,6 @@
 .promo {
+  position: relative;
+  isolation: isolate;
   container-type: inline-size;
   border: 1px solid color-mix(in srgb, var(--site-line) 70%, var(--sem-warn-line));
   border-radius: 1.375rem;
@@ -6,12 +8,19 @@
 }
 
 .copy .contact {
-  vertical-align: middle;
+  position: relative;
+  z-index: 2;
+  vertical-align: baseline;
   margin-inline-start: 0.25rem;
   min-height: 28px;
-  padding: 2px 7px;
-  gap: 5px;
-  font-size: 11px;
+  padding: 2px 0;
+  gap: 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sem-warn-ink);
+  font-family: inherit;
+  font-size: 12px;
   line-height: 1.4;
   white-space: nowrap;
 }
@@ -145,4 +154,30 @@
     border-top: 1px solid var(--site-line);
     font-size: .8125rem;
   }
+}
+
+/* 扩展原生链接的点击范围，复制按钮在上层独立操作。 */
+.promo .action::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.copy .contact:hover {
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.copy .contact:focus-visible {
+  outline: 2px solid var(--sem-warn-ink);
+  outline-offset: 3px;
+}
+
+.copy .contact span:last-child {
+  font-size: 10px;
+  color: var(--site-muted);
 }

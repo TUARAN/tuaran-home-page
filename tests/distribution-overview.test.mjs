@@ -26,9 +26,12 @@ async function loadJsx(file, dependencies) {
 
 const statusPill = await loadJsx('components/ui/StatusPill.jsx', {})
 const collapsible = await loadJsx('components/ui/CollapsibleSection.jsx', { './StatusPill': statusPill })
-const { ProgressFilters, PlatformProgress, DistributionHistory } = await loadJsx(
+const { ProgressFilters, PlatformProgress, DistributionHistory, DistributionSummary } = await loadJsx(
   'admin/article-distribution/DistributionOverview.jsx',
   {
+    '../../components/ui/DashboardMetric': await loadJsx('components/ui/DashboardMetric.jsx', {
+      '../../../../lib/admin/adminIcons': await loadJsx('../../lib/admin/adminIcons.jsx', {}),
+    }),
     '../../components/ui/CollapsibleSection': collapsible,
     '../../components/ui/DataTable': await loadJsx('components/ui/DataTable.jsx', {}),
     '../../../../lib/content/contentClipboard': {},
@@ -58,16 +61,29 @@ test('一篇同时有发布、审核和失败的文章，保留每种进度，�
   assert.match(text(tabs), /全部文章1.*有失败1.*审核中1.*已有发布1/)
 })
 
-test('统计看板直接显示历史与补发表格，没有补发记录时不显示补发分区', () => {
-  const history = { articleCount: 43, articles: { published: 0 }, platforms: { published: 67 }, backlog: [] }
+test('顶部摘要按六种状态区分整篇和平台，读取中不把未知显示为零', () => {
+  const history = {
+    articleCount: 53,
+    articles: { failed: 24, pending: 14, reviewing: 3, published: 0, skipped: 0, cancelled: 12 },
+    platforms: { failed: 72, pending: 117, reviewing: 34, published: 67, skipped: 1, cancelled: 36 },
+  }
+  const html = render(DistributionSummary, { history, updatedAt: Date.now() })
+  assert.match(html, /grid-cols-2.*md:grid-cols-6/)
+  assert.equal(html.match(/<svg/g).length, 6)
+  assert.match(text(html), /53 条内容.*失败24平台结果 72.*待处理14平台结果 117.*审核中3平台结果 34.*已发布0平台结果 67.*跳过0平台结果 1.*取消12平台结果 36/)
+  assert.match(text(render(DistributionSummary, { loading: true })), /正在同步.*已发布—平台结果 —/)
+  assert.match(text(render(DistributionSummary, { history, error: true })), /同步失败.*上次数据.*已发布0平台结果 67/)
+})
+
+test('统计看板只保留补发表格和口径，空计划明确提示', () => {
+  const history = { backlog: [] }
   const empty = render(DistributionHistory, { history })
-  assert.doesNotMatch(empty, /<details[^>]* open|译稿补发|尚未导入|平台项/)
-  assert.match(empty, /43 条内容/)
-  assert.match(empty, /按整篇归类.*平台结果数/)
+  assert.match(empty, /暂无译稿补发计划/)
+  assert.doesNotMatch(empty, /全历史分发统计|执行者表现/)
   history.backlog.push({ id: 'one', title: '待补译稿', order: 1, url: '/articles/one', platforms: { zhihu: { status: 'failed' } }, remaining: ['zhihu'], complete: false })
   history.today = { day: '2026-12-15', jobId: 'one', claimed: false }
   const planned = render(DistributionHistory, { history })
-  assert.equal(planned.match(/<table /g).length, 2)
+  assert.equal(planned.match(/<table /g).length, 1)
   assert.match(planned, /今日可领取.*复制 Agent 核验指令/)
   history.today.claimed = true
   assert.match(render(DistributionHistory, { history }), /今日已领取/)
@@ -93,6 +109,10 @@ test('任务台和统计看板独立，按选中的平台进度请求服务端�
   assert.match(panel, /setProgressCounts\(data\.progressCounts/)
   const client = await readFile(new URL('admin/article-distribution/ArticleDistributionClient.jsx', admin), 'utf8')
   assert.match(client, /label: '任务台' },\s*{ id: 'stats', label: '统计看板'/)
+  assert.match(client, /<DistributionSummary[\s\S]*role="tablist"/)
+  assert.match(client, /label: '统计看板' },\s*{ id: 'feedback', label: 'Agent执行反馈'/)
+  assert.match(panel, /dashboard === 'feedback' \? <ExecutorStats.* : <DistributionHistory/)
+  assert.doesNotMatch(panel, /<Disclosure title="执行者表现"/)
   assert.match(panel, /if \(dashboard\) return [\s\S]*<DistributionHistory[\s\S]*<ProgressFilters[\s\S]*<DataTable/)
   assert.match(panel, /selection\.selectedCount && !state\.loading/)
   assert.match(panel, /<PlatformProgress job=\{job\} platform=\{filters\.platform\}/)

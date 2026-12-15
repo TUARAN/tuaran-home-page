@@ -196,9 +196,11 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const pageTab = resolvePageTab(searchParams, requestedContentKey)
+  const catchupOnly = pageTab === 'jobs' && searchParams.get('scope') === 'catchup'
 
   const openPageTab = useCallback((tab) => {
     const params = new URLSearchParams(searchParams.toString())
+    params.delete('scope')
     if (tab === 'jobs' && !params.has('contentKey') && !params.has('shape') && !requestedContentKey) {
       params.delete('tab')
     } else {
@@ -509,7 +511,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
         })}
       </div>
 
-      {showPanel ? <DistributionJobsPanel setSummary={setSummary} dashboard={pageTab === 'jobs' ? '' : pageTab} key={jobsVersion} initialShape={contentMode === 'short' ? 'short' : 'article'} /> : null}
+      {showPanel ? <DistributionJobsPanel setSummary={setSummary} dashboard={pageTab === 'jobs' ? '' : pageTab} key={`${jobsVersion}-${catchupOnly}`} catchupOnly={catchupOnly} initialShape={!catchupOnly && contentMode === 'short' ? 'short' : 'article'} /> : null}
 
       {pageTab === 'create' ? (
         <div className="min-w-0 max-w-full space-y-5">

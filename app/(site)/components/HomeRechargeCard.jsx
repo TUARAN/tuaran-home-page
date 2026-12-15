@@ -3,6 +3,7 @@ import { IconArrowUpRight } from '@tabler/icons-react'
 import { findShopItem } from '../../../lib/shop/shopCatalog'
 import { T } from './LocaleProvider'
 import styles from './HomeRechargeCard.module.css'
+import WeChatContact from './WeChatContact'
 
 export default function HomeRechargeCard({ site }) {
   const offer = findShopItem(site.id)
@@ -40,6 +41,9 @@ export default function HomeRechargeCard({ site }) {
           <IconArrowUpRight aria-hidden="true" size={17} stroke={1.8} />
         </span>
       </a>
+      <div className={styles.contact}>
+        <WeChatContact />
+      </div>
     </aside>
   )
 }

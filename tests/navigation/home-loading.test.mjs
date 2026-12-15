@@ -5,6 +5,7 @@ import test from 'node:test'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as engine from '../../lib/home/homeRecommendationEngine.js'
+import * as contactChannels from '../../lib/site/contactChannels.js'
 import * as shopCatalog from '../../lib/shop/shopCatalog.js'
 import { SECONDARY_SITES } from '../../lib/site/secondarySites.js'
 
@@ -19,6 +20,7 @@ const dependencies = {
   './HomeFilm.module.css': { nodes: 'nodes', sweep: 'sweep' },
   './HomeRechargeCard.module.css': { card: 'card' },
   '../../../lib/shop/shopCatalog': shopCatalog,
+  '../../../lib/site/contactChannels': contactChannels,
   '../../../lib/site/i18n': { pick: (_, zh) => zh },
   'next/navigation': { useRouter: () => ({ push() {} }) },
   '@tabler/icons-react': new Proxy({}, { get: () => () => null }),
@@ -60,11 +62,14 @@ test('首页智充社在内容流单独展示，点击前不请求外站资源',
   const page = await readFile(new URL('../../app/(site)/page.jsx', import.meta.url), 'utf8')
   assert.match(page, /<HomeMasonry>[\s\S]*?<div className="home-masonry-item">\s*<HomeRechargeCard site=\{rechargeSite\} \/>\s*<\/div>[\s\S]*?<\/HomeMasonry>/)
   assert.doesNotMatch(page, /低价 Codex 直充/)
+  dependencies['./WeChatContact'] = (await loadComponent('WeChatContact')).default
   const Card = (await loadComponent('HomeRechargeCard')).default
   const site = SECONDARY_SITES.find((item) => item.id === 'gptplus')
   const html = renderToStaticMarkup(React.createElement(Card, { site }))
   assert.match(html, /东尼智充社/)
   assert.match(html, /推广/)
+  assert.match(html, /复制微信号 atar24/)
+  assert.doesNotMatch(html, /<a[^>]*>[\s\S]*?<button[\s\S]*?<\/a>/)
   assert.match(html, /站长力荐、价格最优、服务最稳/)
   assert.match(html, /rel="sponsored noopener noreferrer"/)
   assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]), [shopCatalog.findShopItem(site.id).href])

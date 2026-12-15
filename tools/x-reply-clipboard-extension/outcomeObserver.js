@@ -90,6 +90,7 @@
     const sentSightings = new Set();
     const sentPosts = new Map();
     let lastFollowers = "";
+    let scope = "";
 
     async function refreshKnown(me, now) {
       if (knownFor === me && now - knownAt < KNOWN_REFRESH_MS) return;
@@ -106,7 +107,13 @@
     async function scan() {
       const me = currentAccountHandle(doc);
       if (!HANDLE_RE.test(me) || RESERVED.has(me)) return null;
+      const expected = new URLSearchParams(location?.search || "").get("xrcOutcomeReadOnly");
+      if (expected && me !== expected) return null;
       const now = clock();
+      const nextScope = `${me}:${Math.floor((now + 8 * 3600000) / 86400000)}`;
+      if (nextScope !== scope) {
+        scope = nextScope; lastFollowers = ""; sentSightings.clear(); sentPosts.clear();
+      }
       const observation = { accountHandle: me };
       const kind = pageKind(location?.pathname, me);
 
@@ -115,28 +122,29 @@
         const key = counts ? `${counts.count}:${counts.following}` : "";
         if (counts && key !== lastFollowers) {
           observation.followers = { ...counts, observedAt: now };
-          lastFollowers = key;
         }
       }
       if (kind === "followers") {
         const fresh = followerHandles(doc, me).filter((handle) => !sentSightings.has(handle));
         if (fresh.length) {
-          fresh.forEach((handle) => sentSightings.add(handle));
           observation.sightings = fresh.map((handle) => ({ handle, seenAt: now }));
         }
       }
 
       await refreshKnown(me, now);
       const posts = readOwnReplies(doc, me, known, now)
-        .filter((post) => sentPosts.get(post.id) !== `${post.replies}:${post.likes}`);
+        .filter((post) => sentPosts.get(post.id) !== `${post.replies}:${post.likes}:${Math.floor(now / 3600000)}`);
       if (posts.length) {
-        posts.forEach((post) => sentPosts.set(post.id, `${post.replies}:${post.likes}`));
         observation.posts = posts;
       }
 
       if (!observation.followers && !observation.sightings && !observation.posts) return null;
       try {
-        await send({ type: "xrc-outcome-observation", observation });
+        const ack = await send({ type: "xrc-outcome-observation", observation });
+        if (!ack?.ok) return null;
+        if (observation.followers) lastFollowers = `${observation.followers.count}:${observation.followers.following}`;
+        for (const item of observation.sightings || []) sentSightings.add(item.handle);
+        for (const post of observation.posts || []) sentPosts.set(post.id, `${post.replies}:${post.likes}:${Math.floor(now / 3600000)}`);
       } catch (error) {
         return null;
       }

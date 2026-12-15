@@ -7032,6 +7032,30 @@
       });
   }
 
+  // #939：发送成功的提示里常带新评论的 /status/ 链接。记下自己这条评论的 id，
+  // 随成功回执上报为 resultId，之后回查这条评论有没有人回复。读不到就留空，不影响计数。
+  let sentReplyId = "";
+  function noteSentReplyId(nodes) {
+    const me = loopApi.normalizeHandle(currentAccountHandle() || lastKnownAccountHandle);
+    for (const node of nodes) {
+      for (const link of Array.from(node.querySelectorAll?.('a[href*="/status/"]') || [])) {
+        const href = String(link.getAttribute("href") || "");
+        const author = loopApi.normalizeHandle(href.match(/^(?:https?:\/\/(?:x|twitter)\.com)?\/([A-Za-z0-9_]{1,15})\/status\//)?.[1] || "");
+        const id = loopApi.statusIdFromHref(href);
+        if (id && (!me || !author || author === me)) {
+          sentReplyId = id;
+          return;
+        }
+      }
+    }
+  }
+
+  function takeSentReplyId() {
+    const id = sentReplyId;
+    sentReplyId = "";
+    return id;
+  }
+
   function automationWarningNodes() {
     return Array.from(document.querySelectorAll('[data-testid="toast"], [role="alert"], [role="status"], [role="dialog"], #layers'))
       .filter((node) => AUTOMATION_WARNING_RE.test(textOf(node)));
@@ -7315,7 +7339,11 @@
     const successNoticesBefore = new Set(successNoticeNodes());
     const toastsBefore = new Set(unavailablePostToasts());
     const transientBefore = new Map(transientErrorNodes().map((node) => [node, textOf(node)]));
-    const hasNewSuccessNotice = () => successNoticeNodes().some((node) => !successNoticesBefore.has(node));
+    const hasNewSuccessNotice = () => {
+      const fresh = successNoticeNodes().filter((node) => !successNoticesBefore.has(node));
+      if (fresh.length) noteSentReplyId(fresh);
+      return fresh.length > 0;
+    };
     const unavailableAfterClick = () => unavailablePostVisible(toastsBefore);
     const transientAfterClick = () => transientErrorNodes().some((node) => textOf(node) !== transientBefore.get(node));
     const composerCleared = () => (composer.dialog
@@ -7329,6 +7357,7 @@
       if (duplicateReplyWarningVisible()) return "duplicate-reply";
       return "";
     };
+    sentReplyId = "";
     realClick(submit);
 
     const sendStarted = await waitUntil(() => {
@@ -8369,6 +8398,7 @@
           task: replyCommunityTask(),
           result: "success",
           targetId: next.id,
+          resultId: takeSentReplyId(),
           accountHandle: currentAccountHandle() || lastKnownAccountHandle
         });
         if (state.assistantMode !== "notifications") state.pageCount += 1;

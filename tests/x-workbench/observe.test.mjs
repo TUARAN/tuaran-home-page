@@ -185,6 +185,7 @@ test('首页返回账号池全部智能体的日报动作', async () => {
           if (text.includes('x_extension_daily_reports')) {
             return { results: [{ handle: 'TuaranX', comments: 3, likes: 1, follows: 2, unfollows: 0, followBacks: 1, posts: 4, timelineComments: null, notificationComments: null, kolComments: null }] }
           }
+          if (text.includes('x_follower_snapshots')) throw new Error('D1_ERROR: no such table: x_follower_snapshots')
           throw new Error(`unexpected sql ${text}`)
         },
         async first() {
@@ -218,4 +219,6 @@ test('首页返回账号池全部智能体的日报动作', async () => {
   assert.doesNotMatch(home.footnote, /8:00/)
   assert.equal(home.lastUploadedAt, Date.UTC(2026, 10, 23, 2, 15))
   assert.match(home.footnote, /上次更新：2026-11-23 10:15（北京时间）。/)
+  assert.deepEqual(reported.outcomes, { netFollowers: null, followBackRate: null, replyRate: null })
+  assert.ok(home.gaps.some((gap) => /动作效果/.test(gap)))
 })

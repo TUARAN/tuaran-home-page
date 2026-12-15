@@ -450,6 +450,8 @@
       result,
       postKind: task === "tweet-post" && ["premium", "x"].includes(raw?.postKind) ? raw.postKind : "normal",
       targetId: String(raw?.targetId || "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80),
+      // #939：成功评论带回自己那条评论的 id，站点据此回查被回复率。
+      resultId: result === "success" && /^\d{5,25}$/.test(String(raw?.resultId || "")) ? String(raw.resultId) : "",
       accountHandle: cleanHandle(raw?.accountHandle),
       errorCode: cleanCode(raw?.errorCode),
       occurredAt: Date.now()
@@ -526,6 +528,15 @@
     } catch (error) {}
   }
 
+  // #939 动作效果回查的暂存区，只在后台 service worker 里有（outcomeStore.js 由 importScripts 载入）。
+  let outcomeStoreInstance = null;
+  function outcomeStore() {
+    if (!outcomeStoreInstance && typeof root.XrcOutcomeStore?.createOutcomeStore === "function" && root.chrome?.storage?.local) {
+      outcomeStoreInstance = root.XrcOutcomeStore.createOutcomeStore(root.chrome.storage.local);
+    }
+    return outcomeStoreInstance;
+  }
+
   async function postPayload(extra = {}) {
     const config = await ensureConfig();
     if (!config.secret) return { ok: true, skipped: true, config };
@@ -548,6 +559,22 @@
       alerts = [];
       body = JSON.stringify(base);
     }
+    // 动作效果读数排在告警之后：超长时先减半，仍超就这次不带。
+    let outcomes = null;
+    const store = outcomeStore();
+    if (store && config.accountHandle) {
+      for (const scale of [1, 0.5, 0.25]) {
+        let pending = null;
+        try { pending = await store.pendingOutcomes(config.accountHandle, { scale }); } catch (error) { pending = null; }
+        if (!pending) break;
+        const withOutcomes = JSON.stringify({ ...JSON.parse(body), outcomes: store.wireOutcomes(pending) });
+        if (withOutcomes.length <= REPORT_BODY_BUDGET) {
+          outcomes = pending;
+          body = withOutcomes;
+          break;
+        }
+      }
+    }
     let response;
     try {
       response = await fetch(REPORT_URL, {
@@ -565,6 +592,8 @@
     const payload = typeof response.json === "function" ? await response.json().catch(() => ({})) : {};
     // 旧站点不认 alerts 字段，不回 alertsSaved；此时不记 ACK，站点更新后自动补传。
     if (alerts.length && payload?.alertsSaved === true) await ackExecutionAlerts(alerts);
+    // 旧站点或 0159 未执行时没有 outcomesSaved，读数留在本地下次重传。
+    if (outcomes && payload?.outcomesSaved === true) await store.ackOutcomes(outcomes).catch(() => {});
     return { ok: true, config, payload, commands: Array.isArray(payload?.commands) ? payload.commands : [] };
   }
 
@@ -630,6 +659,9 @@
       if (payload.accountHandle) config.accountHandle = payload.accountHandle;
       await recordDailySuccess(payload, payload.accountHandle || config.accountHandle);
       await recordLimitObservation(payload, payload.accountHandle || config.accountHandle);
+      if (payload.resultId) {
+        await outcomeStore()?.rememberResult({ ...payload, accountHandle: payload.accountHandle || config.accountHandle }).catch(() => {});
+      }
       config.queue = [...config.queue, payload].slice(-40);
       await storageSet(config);
       return { ok: true, queued: true, queueSize: config.queue.length };
@@ -1005,6 +1037,7 @@
     heartbeatFromBackground,
     postMonitorOnly,
     pendingExecutionAlerts,
+    outcomeStore,
     syncStatsFromBackground,
     setRuntimeProvider(provider) { runtimeProvider = typeof provider === "function" ? provider : null; },
     setCommandHandler(handler) { commandHandler = typeof handler === "function" ? handler : null; },

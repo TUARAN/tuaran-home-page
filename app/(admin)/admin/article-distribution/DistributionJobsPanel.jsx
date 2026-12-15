@@ -901,10 +901,11 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
     <Section className={className}>
       <div className="min-w-0 space-y-4" aria-busy={state.loading}>
         <div className="flex items-center justify-between">
-          <h2 className="m-0 text-sm font-semibold">{dashboard === 'feedback' ? `Agent执行反馈 · ${executorStats.length} 组` : '统计看板'}</h2>
+          <h2 className="m-0 text-sm font-semibold">{dashboard === 'feedback' ? `Agent执行反馈 · ${executorStats.length} 组` : '核验与补发'}</h2>
           <AdminButton size="sm" disabled={state.loading} onClick={load}><IconRefresh size={15} /> 刷新</AdminButton>
         </div>
-        {state.loading ? <p role="status">正在读取统计…</p> : state.error ? <p role="alert">{state.error}</p> : (
+        {dashboard !== 'feedback' && <p className="m-0 text-sm text-[var(--admin-muted)]">用于漏发、失败和审核状态的核验与后续处理。先核对平台结果，经人工确认后继续补发或重试；常规分发任务在「任务台」管理。</p>}
+        {state.loading ? <p role="status">正在读取记录…</p> : state.error ? <p role="alert">{state.error}</p> : (
           dashboard === 'feedback' ? <ExecutorStats stats={executorStats} /> : <DistributionHistory history={history} />
         )}
       </div>

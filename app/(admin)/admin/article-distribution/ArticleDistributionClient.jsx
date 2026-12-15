@@ -43,7 +43,7 @@ const SHORT_SOURCE_TABS = [
 
 const PAGE_TABS = Object.freeze([
   { id: 'jobs', label: '任务台' },
-  { id: 'stats', label: '统计看板' },
+  { id: 'stats', label: '核验与补发' },
   { id: 'feedback', label: 'Agent执行反馈' },
   { id: 'create', label: '新建分发' },
   { id: 'setup', label: '环境与手册' },

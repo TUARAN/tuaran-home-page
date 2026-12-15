@@ -24,7 +24,7 @@ export default function BusinessConsole({ view = 'status' }) {
   const payment = id => data ? data.payments.find(p => p.business === id) || { paid: 0, revenue: 0 } : null
   const books = payment('books'), digital = payment('digital')
   const rows = [
-    { id: 'agency', name: '代理推广', state: `${SHOP_ITEMS.filter(p => p.status === 'available').length} 个推广入口`, paid: '未接入', revenue: '未知', source: '小店商品目录；外部平台未回传', action: '查看推广商品', href: '/shop' },
+    { id: 'agency', name: '代理推广', state: `${SHOP_ITEMS.filter(p => p.status === 'available').length} 个推广入口`, paid: '未接入', revenue: '未知', source: '小店商品目录；外部平台未回传', action: '打开代理平台', href: 'https://xiaoyaoshijie.com/join' },
     { id: 'books', name: '签名图书', state: '已接入支付与发货', paid: books?.paid ?? '未知', revenue: books ? money(books.revenue) : '未知', source: '站内订单 · signature 资源', action: '查看订单', href: '/admin/pay' },
     { id: 'digital', name: '付费文章及其他数字资源', state: '已接入支付与解锁', paid: digital?.paid ?? '未知', revenue: digital ? money(digital.revenue) : '未知', source: '站内订单 · 非签名书资源', action: '查看订单与定价', href: '/admin/pay' },
     { id: 'consulting', name: '一对一咨询', state: '收费服务 · 成交数据未接入', paid: '未接入', revenue: '未知', source: '站长确认收费方向', action: '查看合作说明', href: '/services' },

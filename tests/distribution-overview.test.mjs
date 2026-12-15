@@ -30,6 +30,8 @@ const { ProgressFilters, PlatformProgress, DistributionHistory } = await loadJsx
   'admin/article-distribution/DistributionOverview.jsx',
   {
     '../../components/ui/CollapsibleSection': collapsible,
+    '../../components/ui/DataTable': await loadJsx('components/ui/DataTable.jsx', {}),
+    '../../../../lib/content/contentClipboard': {},
     '../../../../lib/distribution/progress': progress,
     '../../../../lib/distribution/platforms': platforms,
   },
@@ -56,20 +58,32 @@ test('一篇同时有发布、审核和失败的文章，保留每种进度，�
   assert.match(text(tabs), /全部文章1.*有失败1.*审核中1.*已有发布1/)
 })
 
-test('历史统计和补发计划默认折叠，没有补发记录时不显示补发分区', () => {
+test('统计看板直接显示历史与补发表格，没有补发记录时不显示补发分区', () => {
   const history = { articleCount: 43, articles: { published: 0 }, platforms: { published: 67 }, backlog: [] }
   const empty = render(DistributionHistory, { history })
   assert.doesNotMatch(empty, /<details[^>]* open|译稿补发|尚未导入|平台项/)
   assert.match(empty, /43 条内容/)
-  assert.match(empty, /<th>内容数<\/th><th>平台结果数<\/th>/)
-  history.backlog.push({ id: 'one', title: '待补译稿', order: 1, url: '/articles/one', remaining: ['zhihu'], complete: false })
+  assert.match(empty, /按整篇归类.*平台结果数/)
+  history.backlog.push({ id: 'one', title: '待补译稿', order: 1, url: '/articles/one', platforms: { zhihu: { status: 'failed' } }, remaining: ['zhihu'], complete: false })
+  history.today = { day: '2026-12-15', jobId: 'one', claimed: false }
   const planned = render(DistributionHistory, { history })
-  assert.match(planned, /译稿补发/)
+  assert.equal(planned.match(/<table /g).length, 2)
+  assert.match(planned, /今日可领取.*复制 Agent 核验指令/)
+  history.today.claimed = true
+  assert.match(render(DistributionHistory, { history }), /今日已领取/)
+  assert.match(planned, /先查失败原因 · 知乎/)
+  history.backlog.push({ ...history.backlog[0], id: 'two', order: 2 })
+  history.backlog[0].complete = true
+  const done = render(DistributionHistory, { history })
+  assert.match(done, /今日已处理/)
+  assert.doesNotMatch(done, /复制 Agent 核验指令|今日可领取/)
+  history.backlog[1].complete = true
+  assert.match(render(DistributionHistory, { history }), /全部已处理/)
   assert.match(planned, /已处理 0\/1 篇/)
   assert.match(planned, /待核验 · 知乎/)
 })
 
-test('默认文章列表在统计前，按选中的平台进度请求服务端分页', async () => {
+test('任务台和统计看板独立，按选中的平台进度请求服务端分页', async () => {
   const panel = await readFile(new URL('admin/article-distribution/DistributionJobsPanel.jsx', admin), 'utf8')
   assert.match(panel, /initialShape = 'article'/)
   assert.match(panel, /shape: initialShape/)
@@ -77,7 +91,9 @@ test('默认文章列表在统计前，按选中的平台进度请求服务端�
   assert.match(panel, /cancelled \? '已取消' : '未回报'/)
   assert.match(panel, /params\.set\('progress', filters\.progress\)/)
   assert.match(panel, /setProgressCounts\(data\.progressCounts/)
-  assert.match(panel, /<ProgressFilters[\s\S]*<DataTable[\s\S]*<DistributionHistory/)
+  const client = await readFile(new URL('admin/article-distribution/ArticleDistributionClient.jsx', admin), 'utf8')
+  assert.match(client, /label: '任务台' },\s*{ id: 'stats', label: '统计看板'/)
+  assert.match(panel, /if \(dashboard\) return [\s\S]*<DistributionHistory[\s\S]*<ProgressFilters[\s\S]*<DataTable/)
   assert.match(panel, /selection\.selectedCount && !state\.loading/)
   assert.match(panel, /<PlatformProgress job=\{job\} platform=\{filters\.platform\}/)
   assert.doesNotMatch(panel, /全历史分发统计|尚未导入补发计划/)

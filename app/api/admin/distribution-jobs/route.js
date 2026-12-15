@@ -1,4 +1,4 @@
-import { distributionHistory, claimCatchupDay } from '../../../../lib/distribution/catchup'
+import { distributionHistory, readCatchupDay, claimCatchupDay } from '../../../../lib/distribution/catchup'
 import { getOwnerOrReject } from '../../../../lib/admin/adminAuth'
 import { getD1 } from '../../../../lib/db/d1'
 import {
@@ -48,6 +48,7 @@ export async function GET(req) {
     })
     const executors = await listDistributionJobExecutorLabels(db)
     const history = await distributionHistory(db)
+    if (history.backlog.length) history.today = await readCatchupDay(db, history)
     const executorStats = await summarizeDistributionExecutors(db)
     return Response.json({ ...listed, page, pageSize, executors, executorStats, history, swept }, { headers: NO_STORE })
   } catch (error) {

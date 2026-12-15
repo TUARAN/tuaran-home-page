@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { IconBook2, IconClipboard, IconExternalLink, IconPlus, IconRobot, IconSearch, IconX } from '@tabler/icons-react'
+import { IconClipboard, IconExternalLink, IconRobot, IconSearch, IconX } from '@tabler/icons-react'
 
 import DistributionCatalogBoard from '../../../(site)/components/DistributionCatalogBoard'
 import { DISTRIBUTOR_SKILL_NAME, HARNESS_VERSION } from '../../../../lib/distribution/harness'
@@ -41,7 +41,8 @@ const SHORT_SOURCE_TABS = [
 ]
 
 const PAGE_TABS = Object.freeze([
-  { id: 'jobs', label: '分发记录' },
+  { id: 'jobs', label: '任务台' },
+  { id: 'stats', label: '统计看板' },
   { id: 'create', label: '新建分发' },
   { id: 'setup', label: '环境与手册' },
 ])
@@ -383,8 +384,8 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
       : {
           tone: 'warning',
           text: reused
-            ? '已复用进行中的任务并签发新 token，但复制失败。请回到分发记录，在详情中复制领取指令。'
-            : '任务已建，但复制失败。请回到分发记录，在详情中复制领取指令。',
+            ? '已复用进行中的任务并签发新 token，但复制失败。请回到任务台，在详情中复制领取指令。'
+            : '任务已建，但复制失败。请回到任务台，在详情中复制领取指令。',
         })
   }
 
@@ -451,16 +452,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     >
       <IconClipboard size={16} className="shrink-0" /> 建任务并复制领取指令
     </AdminButton>
-  ) : pageTab === 'jobs' ? (
-    <>
-      <AdminButton type="button" variant="ghost" onClick={() => openPageTab('setup')}>
-        <IconBook2 size={16} aria-hidden="true" /> 环境与手册
-      </AdminButton>
-      <AdminButton type="button" variant="primary" onClick={() => openPageTab('create')}>
-        <IconPlus size={16} aria-hidden="true" /> 新建分发
-      </AdminButton>
-    </>
-  ) : (
+  ) : pageTab !== 'setup' ? null : (
     <AdminButton
       type="button"
       variant="primary"
@@ -476,27 +468,25 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
       title="分发任务台"
       actions={pageActions}
     >
-      {pageTab !== 'jobs' ? (
-        <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="分发任务台">
-          {PAGE_TABS.map((item) => {
-            const active = pageTab === item.id
-            return (
-              <AdminButton
-                key={item.id}
-                type="button"
-                role="tab"
-                variant={active ? 'default' : 'ghost'}
-                aria-selected={active}
-                onClick={() => openPageTab(item.id)}
-              >
-                {item.label}
-              </AdminButton>
-            )
-          })}
-        </div>
-      ) : null}
+      <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="分发任务台">
+        {PAGE_TABS.map((item) => {
+          const active = pageTab === item.id
+          return (
+            <AdminButton
+              key={item.id}
+              type="button"
+              role="tab"
+              variant={active ? 'default' : 'ghost'}
+              aria-selected={active}
+              onClick={() => openPageTab(item.id)}
+            >
+              {item.label}
+            </AdminButton>
+          )
+        })}
+      </div>
 
-      {pageTab === 'jobs' ? <DistributionJobsPanel key={jobsVersion} initialShape={contentMode === 'short' ? 'short' : 'article'} /> : null}
+      {(pageTab === 'jobs' || pageTab === 'stats') ? <DistributionJobsPanel dashboard={pageTab === 'stats'} key={jobsVersion} initialShape={contentMode === 'short' ? 'short' : 'article'} /> : null}
 
       {pageTab === 'create' ? (
         <div className="min-w-0 max-w-full space-y-5">

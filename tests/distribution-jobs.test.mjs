@@ -821,7 +821,7 @@ test('清理僵死领取与过期观点帖（#897）', async () => {
 })
 
 // 全历史聚合与每日名额使用实际 SQLite 约束验证。
-const { distributionHistory, claimCatchupDay } = await import('../lib/distribution/catchup.js')
+const { distributionHistory, readCatchupDay, claimCatchupDay } = await import('../lib/distribution/catchup.js')
 test('catchup import order uniqueness, historical successes and daily continuation', async () => {
   const db = await createD1()
   const raw = { title: 'One', url: 'https://2aran.com/articles/one', contentKey: 'article:one', markdown: '# One\nBody', platformIds: ['juejin', 'csdn'] }
@@ -829,12 +829,20 @@ test('catchup import order uniqueness, historical successes and daily continuati
   const second = await createDistributionJob(db, { ...raw, contentKey: 'article:two', url: 'https://2aran.com/articles/two' }, { catchupOrder: 2 })
   await assert.rejects(createDistributionJob(db, { ...raw, contentKey: 'article:three' }, { catchupOrder: 1 }))
   const now = Date.now() + 1000
+  const before = await distributionHistory(db)
+  const preview = await readCatchupDay(db, before, now)
+  assert.equal(preview.jobId, first.id)
+  assert.equal((await readCatchupDay(db, before, now)).claimed, false)
   assert.equal((await claimCatchupDay(db, now)).job.id, first.id)
   await claimDistributionJob(db, first.id, first.token)
   for (const platformId of raw.platformIds) await reportDistributionResult(db, first.id, first.token, { platformId, status: 'published', articleUrl: 'https://example.com/post', agent: 'test', model: 'test' })
   const history = await distributionHistory(db)
   assert.equal(history.platforms.published, 2)
   assert.equal(history.backlog[0].complete, true)
+  const today = await readCatchupDay(db, history, now)
+  assert.equal(today.claimed, true)
+  assert.equal(today.jobId, first.id)
+  assert.equal((await readCatchupDay(db, history, now + 86400000)).jobId, second.id)
   assert.equal((await claimCatchupDay(db, now)).job.id, first.id)
   assert.equal((await claimCatchupDay(db, now + 86400000)).job.id, second.id)
   assert.equal((await claimCatchupDay(db, now + 172800000)).job.id, second.id)

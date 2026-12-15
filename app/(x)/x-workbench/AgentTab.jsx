@@ -92,7 +92,7 @@ export default function AgentTab({ accounts, active, onSelect, onAccounts }) {
         </div>
         <p className={s.opsLinks}>
           <Link href="/extension">获取浏览器插件</Link>
-          <Link href="/docs">大互动智能体手册</Link>
+          <Link href="/theory#quick-start">大互动理论 · 实践篇</Link>
         </p>
       </section>
     </section>

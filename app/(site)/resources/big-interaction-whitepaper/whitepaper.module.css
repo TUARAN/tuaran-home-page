@@ -117,3 +117,9 @@
   .entryGrid .toolGuide { padding: 20px; border: 0; border-radius: 0; gap: 12px; }
   .entryGrid .toolGuide + .toolGuide { border-top: 1px solid #c6dac7; }
 }
+
+.readingStarts { display: flex; flex-wrap: wrap; gap: 12px 24px; max-width: 1088px; margin: 0 auto 32px; padding: 16px 0; border-block: 1px solid #d8e2d5; font-size: 14px; }
+.readingStarts a { color: #1d6840; text-underline-offset: 4px; }
+.partHeading { scroll-margin-top: 90px; margin: 48px 0 28px; padding-top: 24px; border-top: 2px solid #214631; }
+.partHeading h2 { margin: 8px 0; font-size: 28px; font-family: Georgia, 'Noto Serif SC', serif; }
+.partHeading p { color: #617967; font-size: 14px; line-height: 1.8; }

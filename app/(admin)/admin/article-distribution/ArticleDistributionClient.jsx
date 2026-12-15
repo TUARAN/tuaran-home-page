@@ -41,8 +41,9 @@ const SHORT_SOURCE_TABS = [
 ]
 
 const PAGE_TABS = Object.freeze([
-  { id: 'create', label: '建任务' },
   { id: 'jobs', label: '任务台' },
+  { id: 'stats', label: '统计看板' },
+  { id: 'create', label: '新建分发' },
   { id: 'setup', label: '环境与手册' },
 ])
 
@@ -196,14 +197,14 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
 
   const openPageTab = useCallback((tab) => {
     const params = new URLSearchParams(searchParams.toString())
-    if (tab === 'jobs') {
+    if (tab === 'jobs' && !params.has('contentKey') && !params.has('shape') && !requestedContentKey) {
       params.delete('tab')
     } else {
       params.set('tab', tab)
     }
     const query = params.toString()
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
-  }, [pathname, router, searchParams])
+  }, [pathname, router, searchParams, requestedContentKey])
   const [contentMode, setContentMode] = useState('article')
   const [items, setItems] = useState([])
   const [query, setQuery] = useState(requestedContentKey)
@@ -282,7 +283,10 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     }
   }, [])
 
+  const sourceInitialized = useRef(false)
   useEffect(() => {
+    if (pageTab !== 'create' || sourceInitialized.current) return
+    sourceInitialized.current = true
     const targetContentKey = contentKeyFromLocation(requestedContentKey)
     const shape = shapeFromLocation(targetContentKey)
     setContentMode(shape)
@@ -294,8 +298,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     }
     setQuery(targetContentKey)
     loadItems(targetContentKey, targetContentKey)
-    if (shape === 'short') loadShortCatalog()
-  }, [loadItems, loadShortCatalog, requestedContentKey])
+  }, [loadItems, pageTab, requestedContentKey])
 
   useEffect(() => {
     setSelectedPlatforms(supportedCatalogPlaybookIds(contentMode))
@@ -381,8 +384,8 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
       : {
           tone: 'warning',
           text: reused
-            ? '已复用进行中的任务并签发新 token，但复制失败。请在下方任务台点「复制领取指令」。'
-            : '任务已建，但复制失败。请在下方任务台点「复制领取指令」。',
+            ? '已复用进行中的任务并签发新 token，但复制失败。请回到任务台，在详情中复制领取指令。'
+            : '任务已建，但复制失败。请回到任务台，在详情中复制领取指令。',
         })
   }
 
@@ -449,16 +452,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     >
       <IconClipboard size={16} className="shrink-0" /> 建任务并复制领取指令
     </AdminButton>
-  ) : pageTab === 'jobs' ? (
-    <AdminButton
-      type="button"
-      variant="primary"
-      className="max-sm:h-auto max-sm:w-full max-sm:px-3 max-sm:py-2.5 max-sm:text-center"
-      onClick={() => openPageTab('create')}
-    >
-      新建任务
-    </AdminButton>
-  ) : (
+  ) : pageTab !== 'setup' ? null : (
     <AdminButton
       type="button"
       variant="primary"
@@ -472,7 +466,6 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   return (
     <AdminPage
       title="分发任务台"
-      description="观点和文章按已有手册建任务。电子书、开源项目先列出平台，手册写好之后才能勾选。"
       actions={pageActions}
     >
       <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="分发任务台">
@@ -493,7 +486,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
         })}
       </div>
 
-      {pageTab === 'jobs' ? <DistributionJobsPanel key={jobsVersion} /> : null}
+      {(pageTab === 'jobs' || pageTab === 'stats') ? <DistributionJobsPanel dashboard={pageTab === 'stats'} key={jobsVersion} initialShape={contentMode === 'short' ? 'short' : 'article'} /> : null}
 
       {pageTab === 'create' ? (
         <div className="min-w-0 max-w-full space-y-5">

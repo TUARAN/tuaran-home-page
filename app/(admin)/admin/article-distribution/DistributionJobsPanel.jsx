@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { IconAlertTriangle, IconClipboard, IconExternalLink, IconNote, IconRefresh, IconTrash, IconX } from '@tabler/icons-react'
+import { IconAdjustmentsHorizontal, IconAlertTriangle, IconChevronRight, IconClipboard, IconExternalLink, IconNote, IconRefresh, IconSearch, IconTrash, IconX } from '@tabler/icons-react'
 
 import { RESULT_STATUS_LABELS } from '../../../../lib/distribution/harness'
 import { CONTENT_SHAPE_FILTER_OPTIONS, contentShapeLabel, platformModeLabel } from '../../../../lib/distribution/shapes'
@@ -16,7 +16,7 @@ import AdminButton from '../../components/ui/AdminButton'
 import DataTable from '../../components/ui/DataTable'
 import Section from '../../components/ui/Section'
 import StatusPill from '../../components/ui/StatusPill'
-import Toolbar from '../../components/ui/Toolbar'
+import { Disclosure, DistributionHistory, PlatformProgress, ProgressFilters } from './DistributionOverview'
 import {
   applyVisibleSelection,
   pruneSelectedPaths,
@@ -27,21 +27,20 @@ import {
 const JOB_STATUS = {
   pending: { label: '待领取', tone: 'neutral' },
   claimed: { label: '执行中', tone: 'info' },
-  done: { label: '完成', tone: 'success' },
+  done: { label: '执行完毕', tone: 'success' },
   partial: { label: '部分完成', tone: 'warning' },
   failed: { label: '失败', tone: 'danger' },
   cancelled: { label: '已取消', tone: 'neutral' },
 }
 
-// 一行就是一篇文章的全部平台；超过这个数才折叠，避免把同一次任务的平台藏起来。
-const MAX_ROW_PLATFORMS = 12
+const DEFAULT_FILTERS = { shape: 'article', progress: '', platform: '', status: '', executor: '', invokedBy: '', query: '' }
 const JOBS_PAGE_SIZE = 10
 
 function JobsPagination({ page, total, pageSize, onChange }) {
   const pages = Math.max(1, Math.ceil(total / pageSize))
   if (pages <= 1) return null
   return (
-    <div className="flex items-center justify-between text-[12px] text-[#686962] dark:text-gray-400">
+    <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#686962] dark:text-gray-400">
       <span>共 {total} 条 · 第 {page} / {pages} 页</span>
       <div className="flex gap-2">
         <button
@@ -67,7 +66,7 @@ function JobsPagination({ page, total, pageSize, onChange }) {
 
 const RESULT_TONES = { published: 'success', reviewing: 'info', draft: 'warning', failed: 'danger', skipped: 'neutral' }
 
-const controlClass = 'h-8 rounded-md border border-[#d8dad0] bg-white px-2 text-[12px] text-[#3f4039] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:bg-[#10161f] dark:text-gray-200'
+const controlClass = 'h-9 min-w-0 rounded-md border border-[#d8dad0] bg-white px-2 text-[12px] text-[#3f4039] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:bg-[#10161f] dark:text-gray-200'
 
 function formatTime(value) {
   if (!value) return ''
@@ -102,13 +101,13 @@ function deviationCount(job) {
   return job.results.filter((result) => hasText(result.playbookDeviation)).length
 }
 
-function PlatformResultPill({ platformId, result, withLink = true, compact = false, mode = '' }) {
+function PlatformResultPill({ platformId, result, withLink = true, mode = '' }) {
   const name = mode === 'short'
     ? shortPlatformProduct(platformId).shortLabel
     : distributionPlatformShortLabel(platformId)
   const pill = (
     <StatusPill tone={result ? RESULT_TONES[result.status] : 'neutral'} size="sm" icon={false}>
-      {compact ? name : `${name}：${resultLabel(result)}`}
+      {name} · {resultLabel(result)}
     </StatusPill>
   )
   if (withLink && result?.articleUrl && /^https?:\/\//.test(result.articleUrl)) {
@@ -369,7 +368,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onCopyPass, onSaveNote, on
       >
         <header className="flex items-start justify-between gap-3 border-b border-[#e2e3da] px-5 py-4 dark:border-[#1e2733]">
           <div className="min-w-0">
-            <h3 id="distribution-job-title" className="m-0 text-base font-semibold leading-6 text-[#15140f] dark:text-gray-100">{job.title}</h3>
+            <h3 id="distribution-job-title" className="m-0 line-clamp-3 text-base font-semibold leading-6 text-[#15140f] dark:text-gray-100 [overflow-wrap:anywhere]">{job.title}</h3>
             <a href={job.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex max-w-full items-center gap-1 text-[12px] text-[#67695d] hover:underline dark:text-gray-400">
               <span className="truncate">{job.url}</span>
               <IconExternalLink size={13} className="shrink-0" aria-hidden="true" />
@@ -389,34 +388,42 @@ function JobDetailDialog({ job, busy, onClose, onAct, onCopyPass, onSaveNote, on
         </header>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 text-[13px] leading-6 text-[#3f4039] dark:text-gray-200">
-          <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-1 min-[480px]:grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_auto_1fr]">
-            {meta.map(([label, value]) => (
-              <div key={label} className="contents">
-                <dt className="whitespace-nowrap text-[#82847a] dark:text-gray-500">{label}</dt>
-                <dd className="m-0 min-w-0 truncate" title={value}>{value}</dd>
-              </div>
+          <PlatformProgress job={job} />
+          <div className="flex flex-wrap gap-1.5">
+            {job.platformIds.map((id) => (
+              <PlatformResultPill key={id} platformId={id} result={results.get(id)} mode={job.platformModes?.[id] || job.contentShape} />
             ))}
-          </dl>
-
-          {job.summary ? <p className="m-0 text-[#53554d] dark:text-gray-300">{job.summary}</p> : null}
-          {job.contentShape === 'short' && job.bodyPreview ? (
-            <div>
-              <p className="m-0 mb-1 text-[11px] font-medium text-[#82847a] dark:text-gray-500">观点帖预览</p>
-              <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[#e1e2d9] bg-[#f8f8f4] p-3 text-[12px] leading-5 dark:border-[#263142] dark:bg-[#0c1118]">{job.bodyPreview}{job.bodyLength > job.bodyPreview.length ? '…' : ''}</pre>
-            </div>
-          ) : null}
-          {job.tags?.length ? (
-            <div className="flex flex-wrap gap-1.5">
-              {job.tags.map((tag) => (
-                <span key={tag} className="rounded border border-[#e1e2d9] px-1.5 text-[11px] text-[#67695d] dark:border-[#263142] dark:text-gray-400">{tag}</span>
-              ))}
-            </div>
-          ) : null}
-
-          <JobInvokedBySection job={job} busy={busy} onSave={onSaveInvokedBy} />
-          <JobPlannedAtSection job={job} busy={busy} onSave={onSavePlannedAt} />
-          <JobAdminNoteSection job={job} busy={busy} onSave={onSaveNote} />
+          </div>
           <JobPassesSection passes={job.passes} busy={busy} onCopyPass={onCopyPass} />
+          <Disclosure title="任务信息与设置" summary="计划与备注">
+            <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-1 min-[480px]:grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_auto_1fr]">
+              {meta.map(([label, value]) => (
+                <div key={label} className="contents">
+                  <dt className="whitespace-nowrap text-[#82847a] dark:text-gray-500">{label}</dt>
+                  <dd className="m-0 min-w-0 truncate" title={value}>{value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            {job.summary ? <p className="m-0 text-[#53554d] dark:text-gray-300">{job.summary}</p> : null}
+            {job.contentShape === 'short' && job.bodyPreview ? (
+              <div>
+                <p className="m-0 mb-1 text-[11px] font-medium text-[#82847a] dark:text-gray-500">观点帖预览</p>
+                <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-[#e1e2d9] bg-[#f8f8f4] p-3 text-[12px] leading-5 dark:border-[#263142] dark:bg-[#0c1118]">{job.bodyPreview}{job.bodyLength > job.bodyPreview.length ? '…' : ''}</pre>
+              </div>
+            ) : null}
+            {job.tags?.length ? (
+              <div className="flex flex-wrap gap-1.5">
+                {job.tags.map((tag) => (
+                  <span key={tag} className="rounded border border-[#e1e2d9] px-1.5 text-[11px] text-[#67695d] dark:border-[#263142] dark:text-gray-400">{tag}</span>
+                ))}
+              </div>
+            ) : null}
+
+            <JobInvokedBySection job={job} busy={busy} onSave={onSaveInvokedBy} />
+            <JobPlannedAtSection job={job} busy={busy} onSave={onSavePlannedAt} />
+            <JobAdminNoteSection job={job} busy={busy} onSave={onSaveNote} />
+          </Disclosure>
 
           <div className="space-y-3">
             {job.platformIds.map((platformId) => {
@@ -494,8 +501,8 @@ function JobDetailDialog({ job, busy, onClose, onAct, onCopyPass, onSaveNote, on
 function ExecutorStats({ stats }) {
   if (!stats.length) return null
   return (
-    <div className="min-w-0 space-y-2 border-t border-[#e2e3da] pt-3 dark:border-[#1e2733]">
-      <p className="m-0 text-[12px] font-medium text-[#53554d] dark:text-gray-300">执行者表现（按平台回报计，已发布 / 审核中算成功）</p>
+    <div className="min-w-0 space-y-2">
+      <p className="m-0 text-[12px] font-medium text-[#53554d] dark:text-gray-300">按平台回报统计，已发布和审核中计入执行成功。</p>
       <ul className="m-0 list-none space-y-2 p-0">
         {stats.map((item) => {
           const percent = Math.round(item.successRate * 100)
@@ -520,7 +527,11 @@ function ExecutorStats({ stats }) {
   )
 }
 
-export default function DistributionJobsPanel({ className = '' }) {
+export default function DistributionJobsPanel({ className = '', initialShape = 'article' }) {
+  const [progressCounts, setProgressCounts] = useState(null)
+  const [showFilters, setShowFilters] = useState(false)
+  const requestRef = useRef(null)
+  const lastSearch = useRef('')
   const [history, setHistory] = useState(null)
   const [jobs, setJobs] = useState([])
   const [listTotal, setListTotal] = useState(0)
@@ -531,17 +542,21 @@ export default function DistributionJobsPanel({ className = '' }) {
   const [busyId, setBusyId] = useState('')
   const [batchBusy, setBatchBusy] = useState(false)
   const [selectedIds, setSelectedIds] = useState(() => new Set())
-  const [filters, setFilters] = useState({ status: '', platform: '', shape: '', executor: '', invokedBy: '', query: '' })
+  const [filters, setFilters] = useState({ ...DEFAULT_FILTERS, shape: initialShape })
   const [detailId, setDetailId] = useState('')
   const selectAllRef = useRef(null)
 
   const load = useCallback(async () => {
+    requestRef.current?.abort()
+    const request = new AbortController()
+    requestRef.current = request
     setState((current) => ({ ...current, loading: true, error: '' }))
     try {
       const params = new URLSearchParams({
         page: String(jobsPage),
         pageSize: String(JOBS_PAGE_SIZE),
       })
+      if (filters.progress) params.set('progress', filters.progress)
       if (filters.status) params.set('status', filters.status)
       if (filters.shape) params.set('shape', filters.shape)
       if (filters.platform) params.set('platform', filters.platform)
@@ -549,9 +564,10 @@ export default function DistributionJobsPanel({ className = '' }) {
       if (filters.invokedBy) params.set('invokedBy', filters.invokedBy)
       const query = filters.query.trim()
       if (query) params.set('q', query)
-      const response = await fetch(`/api/admin/distribution-jobs?${params}`, { cache: 'no-store' })
+      const response = await fetch(`/api/admin/distribution-jobs?${params}`, { cache: 'no-store', signal: request.signal })
       const data = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表字段不全：请在 Cloudflare D1 依次执行迁移 0139、0141、0142、0143、0144、0145、0150、0151。' : data.error || `HTTP ${response.status}`)
+      if (request.signal.aborted) return
+      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表字段不全：请在 Cloudflare D1 依次执行迁移 0139、0141、0142、0143、0144、0145、0150、0151、0157。' : data.error || `HTTP ${response.status}`)
       const total = Number(data.total) || 0
       const maxPage = Math.max(1, Math.ceil(total / JOBS_PAGE_SIZE))
       if (jobsPage > maxPage) {
@@ -560,30 +576,33 @@ export default function DistributionJobsPanel({ className = '' }) {
       }
       setJobs(data.jobs || [])
       setListTotal(total)
+      setProgressCounts(data.progressCounts || null)
       setExecutorOptions(Array.isArray(data.executors) ? data.executors : [])
       setHistory(data.history || null)
       setExecutorStats(Array.isArray(data.executorStats) ? data.executorStats : [])
       setState({ loading: false, error: '', notice: '' })
     } catch (error) {
+      if (request.signal.aborted) return
       setState({ loading: false, error: error.message, notice: '' })
     }
   }, [filters, jobsPage])
 
-  useEffect(() => { load() }, [load])
-
-  const platformOptions = useMemo(
-    () => DISTRIBUTION_PLATFORMS,
-    [],
-  )
+  useEffect(() => {
+    const searching = filters.query.trim() && lastSearch.current !== filters.query
+    lastSearch.current = filters.query
+    // 每次查询都要读取历史记录，连续输入时只发送最后一次。
+    const timer = searching ? setTimeout(load, 250) : null
+    if (!searching) load()
+    return () => {
+      clearTimeout(timer)
+      requestRef.current?.abort()
+    }
+  }, [load, filters.query])
 
   const detailJob = jobs.find((job) => job.id === detailId) || null
   const closeDetail = useCallback(() => setDetailId(''), [])
 
   const pageJobIds = useMemo(() => jobs.map((job) => job.id), [jobs])
-  const cancellableIds = useMemo(
-    () => jobs.filter((job) => isActive(job)).map((job) => job.id),
-    [jobs],
-  )
   const selection = visibleSelectionState(selectedIds, pageJobIds)
   const selectedActiveCount = useMemo(
     () => jobs.filter((job) => selectedIds.has(job.id) && isActive(job)).length,
@@ -600,7 +619,7 @@ export default function DistributionJobsPanel({ className = '' }) {
 
   useEffect(() => {
     if (selectAllRef.current) selectAllRef.current.indeterminate = selection.some
-  }, [selection.some])
+  }, [selection.some, state.loading])
 
   async function batchCancel() {
     const ids = jobs.filter((job) => selectedIds.has(job.id) && isActive(job)).map((job) => job.id)
@@ -784,118 +803,73 @@ export default function DistributionJobsPanel({ className = '' }) {
 
   function setFilter(key, value) {
     setJobsPage(1)
+    setSelectedIds(new Set())
     setFilters((current) => ({ ...current, [key]: value }))
   }
 
   function clearFilters() {
     setJobsPage(1)
-    setFilters({ status: '', platform: '', shape: '', executor: '', invokedBy: '', query: '' })
+    setSelectedIds(new Set())
+    setFilters({ ...DEFAULT_FILTERS, shape: filters.shape })
   }
 
+  const shapeLabel = filters.shape ? contentShapeLabel(filters.shape) : '内容'
+  const extraFilters = [filters.status, filters.platform, filters.executor, filters.invokedBy].filter(Boolean).length
+  const filtered = extraFilters || filters.progress || filters.query.trim()
+  const progressTitle = filters.platform ? distributionPlatformShortLabel(filters.platform) : '平台进度'
   const columns = [
-    {
-      key: 'shape',
-      header: '形态',
-      hideSm: true,
-      width: '4.5rem',
-      minWidth: '4.5rem',
-      render: (job) => (
-        <StatusPill tone={job.contentShape === 'short' ? 'warning' : 'info'} size="sm" icon={false}>
-          {contentShapeLabel(job.contentShape || 'article')}
-        </StatusPill>
-      ),
-    },
     {
       key: 'title',
       header: '内容',
-      width: '36%',
-      minWidth: '11rem',
       tdClassName: 'min-w-0',
       render: (job) => {
         const count = deviationCount(job)
+        const status = JOB_STATUS[job.status] || JOB_STATUS.pending
+        const plan = history?.backlog?.find((item) => job.memberIds?.includes(item.id))
         return (
-          <div className="min-w-0">
-            <a href={job.url} target="_blank" rel="noreferrer" title={job.title} className="block truncate font-medium text-[#15140f] hover:underline dark:text-gray-100">
+          <div className="min-w-0 space-y-1">
+            <a href={job.url} target="_blank" rel="noreferrer" title={job.title}
+              className="line-clamp-2 text-sm font-semibold leading-5 text-[var(--admin-ink)] hover:underline [overflow-wrap:anywhere]">
               {job.title}
             </a>
-            <p className="m-0 mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-[11px] tabular-nums text-[#82847a] dark:text-gray-500">
-              <span className="shrink-0" title={`计划执行时间 ${formatTime(plannedAtOf(job))}`}>计划执行 {formatTime(plannedAtOf(job))}</span>
-              {job.passCount > 1 ? <span className="shrink-0">分 {job.passCount} 次执行</span> : null}
-              {count ? (
-                <span className="inline-flex min-w-0 items-center gap-0.5 truncate text-amber-700 dark:text-amber-300" title={`${count} 个平台回报了手册偏差`}>
-                  <IconAlertTriangle size={12} className="shrink-0" aria-hidden="true" />
-                  <span className="truncate">{count} 处手册偏差</span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] tabular-nums text-[var(--admin-muted)]">
+              {!filters.shape && <span>{contentShapeLabel(job.contentShape || 'article')}</span>}
+              <span className="sm:hidden">{status.label}</span>
+              <span>计划 {formatTime(plannedAtOf(job))}</span>
+              {job.passCount > 1 && <span>{job.passCount} 批</span>}
+              {plan && <span className="text-amber-700 dark:text-amber-300">译稿补发 · {plan.complete ? '已处理' : `待核验 ${plan.remaining.length} 个平台`}</span>}
+              {count > 0 && (
+                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+                  <IconAlertTriangle size={12} aria-hidden="true" />{count} 处手册偏差
                 </span>
-              ) : null}
-            </p>
-            {job.adminNote ? (
-              <p className="m-0 mt-0.5 flex min-w-0 items-center gap-1 truncate text-[11px] text-[#67695d] dark:text-gray-400" title={job.adminNote}>
+              )}
+            </div>
+            {job.adminNote && (
+              <p className="m-0 flex min-w-0 items-center gap-1 text-xs text-[var(--admin-muted)]" title={job.adminNote}>
                 <IconNote size={12} className="shrink-0" aria-hidden="true" />
                 <span className="truncate">{job.adminNote}</span>
               </p>
-            ) : null}
+            )}
+            <div className="pt-1 sm:hidden">
+              {filters.platform && <span className="text-xs">{progressTitle}</span>}
+              <PlatformProgress job={job} platform={filters.platform} />
+            </div>
           </div>
         )
       },
     },
     {
       key: 'platforms',
-      header: '平台',
+      header: progressTitle,
+      width: '31%',
       hideSm: true,
-      width: '28%',
-      minWidth: '10.5rem',
-      render: (job) => {
-        const results = new Map(job.results.map((result) => [result.platformId, result]))
-        const shown = job.platformIds.slice(0, MAX_ROW_PLATFORMS)
-        const hidden = job.platformIds.length - shown.length
-        const summary = job.platformIds.map((id) => `${distributionPlatformShortLabel(id)}：${resultLabel(results.get(id))}`).join('\n')
-        return (
-          <div className="flex min-w-0 flex-wrap items-center gap-1" title={summary}>
-            {shown.map((platformId) => (
-              <PlatformResultPill
-                key={platformId}
-                platformId={platformId}
-                result={results.get(platformId)}
-                mode={job.platformModes?.[platformId] || job.contentShape}
-                compact
-              />
-            ))}
-            {hidden > 0 ? <span className="shrink-0 text-[11px] text-[#82847a] dark:text-gray-500">+{hidden}</span> : null}
-          </div>
-        )
-      },
-    },
-    {
-      key: 'invokedBy',
-      header: '调用者',
-      hideSm: true,
-      width: '7.5rem',
-      minWidth: '7.5rem',
-      render: (job) => (
-        <span className="text-[11px] text-[#53554d] dark:text-gray-300">{invokedByLabel(job.invokedBy)}</span>
-      ),
-    },
-    {
-      key: 'executor',
-      header: '执行者',
-      hideSm: true,
-      width: '14%',
-      minWidth: '7.5rem',
-      render: (job) => {
-        const labels = jobExecutors(job)
-        if (!labels.length) return <span className="text-[11px] text-[#82847a] dark:text-gray-500">—</span>
-        return (
-          <p className="m-0 line-clamp-2 text-[11px] leading-5 text-[#53554d] dark:text-gray-300" title={labels.join('\n')}>
-            {labels[0]}{labels.length > 1 ? ` +${labels.length - 1}` : ''}
-          </p>
-        )
-      },
+      render: (job) => <PlatformProgress job={job} platform={filters.platform} />,
     },
     {
       key: 'status',
-      header: '状态',
-      width: '6.5rem',
-      minWidth: '6.5rem',
+      header: '任务状态',
+      width: '6.75rem',
+      hideSm: true,
       render: (job) => {
         const status = JOB_STATUS[job.status] || JOB_STATUS.pending
         return <StatusPill tone={status.tone} size="sm">{status.label}</StatusPill>
@@ -904,14 +878,16 @@ export default function DistributionJobsPanel({ className = '' }) {
     {
       key: 'actions',
       header: '操作',
-      width: '4.75rem',
-      minWidth: '4.75rem',
+      width: '4.25rem',
       align: 'right',
-      render: (job) => <AdminButton type="button" size="sm" onClick={() => setDetailId(job.id)}>详情</AdminButton>,
+      render: (job) => (
+        <button type="button" onClick={() => setDetailId(job.id)} aria-label={`查看分发详情：${job.title}`}
+          className="inline-flex min-h-10 items-center gap-0.5 whitespace-nowrap text-xs font-medium text-[var(--admin-ink)] hover:underline">
+          详情<IconChevronRight size={13} aria-hidden="true" />
+        </button>
+      ),
     },
   ]
-
-  const filtered = filters.status || filters.platform || filters.shape || filters.executor || filters.invokedBy || filters.query.trim()
 
   const tableSelection = jobs.length
     ? {
@@ -926,77 +902,65 @@ export default function DistributionJobsPanel({ className = '' }) {
     : null
 
   return (
-    <Section
-      className={className}
-      title="智能体任务台"
-      description="同一篇文章只记一条，分几次执行都并进这一行。列表写出计划执行时间与调用者（站长手动 / Grokbot 定时），可按形态、调用者、执行者（智能体 · 模型）筛选；详情可改计划时间，并含各平台成稿链与执行者。"
-      actions={(
-        <AdminButton type="button" size="sm" onClick={load} disabled={state.loading}>
-          <IconRefresh size={15} /> 刷新
-        </AdminButton>
-      )}
-    >
-      <div className="min-w-0 space-y-3 text-sm">
-        {history ? <section aria-label="全历史分发统计" className="space-y-3 rounded-lg border p-3">
-          <h3 className="font-semibold">全历史分发统计 · {history.articleCount} 篇内容</h3>
-          <p className="text-xs">按内容键与形态归并（无内容键按 URL）；平台项为每篇每平台去重。已发优先保留，审核中不算已发。文章状态优先级：失败、待处理、审核中、已发、跳过、取消。草稿计待处理；统计不受分页或筛选影响。</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {Object.entries({ published: '已发布', reviewing: '审核中', pending: '待处理', failed: '失败', skipped: '跳过', cancelled: '取消' }).map(([key, label]) => <div key={key} className="rounded border p-2">{label}<div>{history.articles[key]} 篇 · {history.platforms[key]} 平台项</div></div>)}
+    <Section className={className}>
+      <div className="min-w-0 space-y-3 text-sm" aria-busy={state.loading}>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <select aria-label="按形态筛选" className={`${controlClass} max-w-full font-medium`} value={filters.shape} onChange={(event) => setFilter('shape', event.target.value)}>
+            {CONTENT_SHAPE_FILTER_OPTIONS.map((option) => <option key={option.value || 'all'} value={option.value}>{option.label}</option>)}
+          </select>
+          <label className="relative min-w-0 flex-1 basis-36 sm:max-w-sm">
+            <IconSearch size={15} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--admin-muted)]" />
+            <input
+              type="search"
+              aria-label="按标题、正文、链接、标签或备注搜索"
+              placeholder={`搜索${shapeLabel}、链接或备注`}
+              className={`${controlClass} w-full min-w-0 pl-8`}
+              value={filters.query}
+              onChange={(event) => setFilter('query', event.target.value)}
+            />
+          </label>
+          <AdminButton type="button" aria-expanded={showFilters} aria-controls="distribution-filters" onClick={() => setShowFilters(!showFilters)}>
+            <IconAdjustmentsHorizontal size={15} aria-hidden="true" />筛选{extraFilters > 0 ? ` (${extraFilters})` : ''}
+          </AdminButton>
+          {filtered ? (
+            <button type="button" className="text-xs text-[var(--admin-muted)] hover:underline" onClick={clearFilters}>
+              清除筛选
+            </button>
+          ) : null}
+          <AdminButton type="button" variant="ghost" className="ml-auto" onClick={load} disabled={state.loading}>
+            <IconRefresh size={15} aria-hidden="true" /> 刷新
+          </AdminButton>
+        </div>
+        <div id="distribution-filters" hidden={!showFilters}>
+          <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 lg:grid-cols-4">
+            <select aria-label="按平台筛选" className={controlClass} value={filters.platform} onChange={(event) => setFilter('platform', event.target.value)}>
+              <option value="">全部平台</option>
+              {DISTRIBUTION_PLATFORMS.map((platform) => <option key={platform.id} value={platform.id}>{platform.shortLabel}</option>)}
+            </select>
+            <select aria-label="按任务状态筛选" className={controlClass} value={filters.status} onChange={(event) => setFilter('status', event.target.value)}>
+              <option value="">全部任务状态</option>
+              {Object.entries(JOB_STATUS).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <select aria-label="按调用者筛选" className={controlClass} value={filters.invokedBy} onChange={(event) => setFilter('invokedBy', event.target.value)}>
+              <option value="">全部调用者</option>
+              {DISTRIBUTION_JOB_INVOKERS.map((value) => <option key={value} value={value}>{invokedByLabel(value)}</option>)}
+            </select>
+            {executorOptions.length > 0 && (
+              <select aria-label="按执行者筛选" className={controlClass} value={filters.executor} onChange={(event) => setFilter('executor', event.target.value)}>
+                <option value="">全部执行者</option>
+                {executorOptions.map((label) => <option key={label} value={label}>{label}</option>)}
+              </select>
+            )}
           </div>
-          <h3 className="font-semibold">近期译稿补发计划</h3>
-          <p className="text-xs">每日正常两篇，另补一篇；同日完成也不再领第二篇，未完成次日续跑。已发布、审核中不重发；跳过须说明原因。领取以管理 API 的每日记录为准。</p>
-          {history.backlog.length ? <ol className="space-y-2">{history.backlog.map((job) => <li key={job.id}><a href={job.url}>{job.order}. {job.title}</a> · {job.complete ? '本轮已处理' : `待核验／处理 ${job.remaining.length} 个平台`}<div className="text-xs">{job.adminNote}</div></li>)}</ol> : <p>尚未导入补发计划。</p>}
-        </section> : null}
-        <Toolbar
-          className="min-w-0 w-full"
-          left={(
-            <>
-              <select aria-label="按状态筛选" className={`${controlClass} w-full min-w-0 sm:w-auto`} value={filters.status} onChange={(event) => setFilter('status', event.target.value)}>
-                <option value="">全部状态</option>
-                {Object.entries(JOB_STATUS).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-              <select aria-label="按形态筛选" className={`${controlClass} w-full min-w-0 sm:w-auto`} value={filters.shape} onChange={(event) => setFilter('shape', event.target.value)}>
-                {CONTENT_SHAPE_FILTER_OPTIONS.map((option) => <option key={option.value || 'all'} value={option.value}>{option.label}</option>)}
-              </select>
-              <select aria-label="按平台筛选" className={`${controlClass} w-full min-w-0 sm:w-auto`} value={filters.platform} onChange={(event) => setFilter('platform', event.target.value)}>
-                <option value="">全部平台</option>
-                {platformOptions.map((platform) => <option key={platform.id} value={platform.id}>{platform.shortLabel}</option>)}
-              </select>
-              <select aria-label="按调用者筛选" className={`${controlClass} w-full min-w-0 sm:w-auto`} value={filters.invokedBy} onChange={(event) => setFilter('invokedBy', event.target.value)}>
-                <option value="">全部调用者</option>
-                {DISTRIBUTION_JOB_INVOKERS.map((value) => <option key={value} value={value}>{invokedByLabel(value)}</option>)}
-              </select>
-              {executorOptions.length ? (
-                <select aria-label="按执行者筛选" className={`${controlClass} w-full min-w-0 sm:w-auto`} value={filters.executor} onChange={(event) => setFilter('executor', event.target.value)}>
-                  <option value="">全部执行者</option>
-                  {executorOptions.map((label) => <option key={label} value={label}>{label}</option>)}
-                </select>
-              ) : null}
-              <input
-                type="search"
-                aria-label="按标题搜索"
-                placeholder="搜索标题、正文、链接、标签或备注"
-                className={`${controlClass} w-full min-w-0 sm:w-44 sm:max-w-[14rem]`}
-                value={filters.query}
-                onChange={(event) => setFilter('query', event.target.value)}
-              />
-              {filtered ? (
-                <button type="button" className="text-[12px] text-[#67695d] underline-offset-2 hover:underline dark:text-gray-400" onClick={clearFilters}>
-                  清除筛选
-                </button>
-              ) : null}
-            </>
-          )}
-          right={<span className="w-full text-[12px] tabular-nums text-[#82847a] sm:w-auto dark:text-gray-500">共 {listTotal} 个任务</span>}
-        />
+        </div>
+        <ProgressFilters counts={state.loading || state.error ? null : progressCounts} shapeLabel={shapeLabel}
+          value={filters.progress} onChange={(value) => setFilter('progress', value)} />
         {state.error ? <p className="m-0 text-xs text-rose-600 dark:text-rose-300">{state.error}</p> : null}
         {state.notice ? <p className="m-0 text-xs text-emerald-700 dark:text-emerald-300">{state.notice}</p> : null}
-        {jobs.length ? (
+        {selection.selectedCount && !state.loading && !state.error ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e6e7df] bg-[#fafbf6] px-3 py-2 dark:border-[#243041] dark:bg-[#0e141d]">
             <span className="text-[12px] text-[#55574f] dark:text-gray-400">
-              {selection.selectedCount
-                ? `已选 ${selection.selectedCount} 个（可取消 ${selectedActiveCount} · 可删除 ${selectedDeletableCount}）`
-                : '勾选本页任务后可批量取消（进行中）或删除（已结束）'}
+              已选 {selection.selectedCount} 条 · 可取消 {selectedActiveCount} · 可删除 {selectedDeletableCount}
             </span>
             <div className="flex flex-wrap gap-2">
               <AdminButton
@@ -1020,6 +984,7 @@ export default function DistributionJobsPanel({ className = '' }) {
             </div>
           </div>
         ) : null}
+        {state.loading && <p role="status" className="m-0 py-6 text-center text-xs text-[var(--admin-muted)]">正在读取分发记录…</p>}
         {!state.loading && !state.error ? (
           <DataTable
             columns={columns}
@@ -1027,13 +992,20 @@ export default function DistributionJobsPanel({ className = '' }) {
             rowKey={(job) => job.id}
             selection={tableSelection}
             tableClassName="w-full min-w-full table-fixed"
-            empty={<p className="m-0 py-6 text-center text-xs text-[#7b7d72] dark:text-gray-500">{listTotal ? '没有符合筛选的任务。' : '还没有任务。'}</p>}
+            empty={<p className="m-0 py-6 text-center text-xs text-[#7b7d72] dark:text-gray-500">{filtered ? '没有符合筛选条件的记录。' : `暂无${shapeLabel}分发记录。`}</p>}
           />
         ) : null}
         {!state.loading && !state.error ? (
           <JobsPagination page={jobsPage} total={listTotal} pageSize={JOBS_PAGE_SIZE} onChange={setJobsPage} />
         ) : null}
-        {!state.loading && !state.error ? <ExecutorStats stats={executorStats} /> : null}
+        <div className="border-t border-[var(--admin-line)]">
+          <DistributionHistory history={history} />
+          {executorStats.length > 0 && (
+            <Disclosure title="执行者表现" summary={executorStats.length + ' 位执行者'}>
+              <ExecutorStats stats={executorStats} />
+            </Disclosure>
+          )}
+        </div>
       </div>
       {detailJob ? (
         <JobDetailDialog

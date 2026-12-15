@@ -29,6 +29,7 @@ import {
   updateDistributionJobPlannedAt,
 } from '../lib/distribution/jobs.js'
 import { buildDistributionClaimPrompt } from '../lib/distribution/taskPrompt.js'
+import { distributionProgress } from '../lib/distribution/progress.js'
 
 // 用 node:sqlite 模拟 D1 的 prepare().bind().run/all/first 接口。
 async function createD1() {
@@ -436,6 +437,7 @@ test('同一篇文章多次执行在台账里只记一条', async () => {
 
   const listed = await listDistributionJobs(db, { query: '同一篇' })
   assert.equal(listed.total, 1)
+  assert.deepEqual(listed.progressCounts, { all: 1, published: 1, reviewing: 0, failed: 0, pending: 1 })
   assert.equal(listed.jobs.length, 1)
   const record = listed.jobs[0]
   assert.equal(record.passCount, 2)
@@ -455,6 +457,7 @@ test('同一篇文章多次执行在台账里只记一条', async () => {
 
   const byPlatform = await listDistributionJobs(db, { platform: 'weibo', query: '同一篇' })
   assert.equal(byPlatform.total, 1)
+  assert.deepEqual(byPlatform.progressCounts, { all: 1, published: 0, reviewing: 0, failed: 0, pending: 1 })
   assert.ok(byPlatform.jobs[0].platformIds.includes('juejin'), '按平台筛选仍返回整篇文章')
   assert.equal((await listDistributionJobs(db, { status: 'done', query: '同一篇' })).total, 0)
 
@@ -540,6 +543,42 @@ test('同一篇文章多次执行在台账里只记一条', async () => {
   assert.deepEqual(combined.jobs[0].platformIds, ['juejin', 'csdn'])
   assert.equal(combined.jobs[0].results.find((result) => result.platformId === 'juejin').status, 'published')
   assert.equal(combined.jobs[0].results.find((result) => result.platformId === 'csdn').status, 'failed')
+})
+
+test('按平台进度筛选先按篇计数，再筛选和分页，审核与发布分开', async () => {
+  const db = await createD1()
+  const first = await createDistributionJob(db, {
+    ...ARTICLE, contentKey: 'mixed', platformIds: ['juejin', 'csdn', 'zhihu', 'weibo'],
+  }, { now: 1_000 })
+  await claimDistributionJob(db, first.id, first.token, 1_100)
+  for (const [platformId, status] of [['juejin', 'published'], ['csdn', 'failed'], ['zhihu', 'reviewing'], ['weibo', 'draft']]) {
+    await reportDistributionResult(db, first.id, first.token, {
+      platformId, status, agent: 'test', model: 'test', articleUrl: 'https://example.com/article',
+    }, 1_200)
+  }
+  await createDistributionJob(db, { ...ARTICLE, contentKey: 'waiting', platformIds: ['csdn'] }, { now: 2_000 })
+  const cancelled = await createDistributionJob(db, { ...ARTICLE, contentKey: 'cancelled', platformIds: ['csdn'] }, { now: 3_000 })
+  await cancelDistributionJob(db, cancelled.id, 3_100)
+  const counts = { all: 3, published: 1, reviewing: 1, failed: 1, pending: 2 }
+  const second = await listDistributionJobs(db, { progress: 'pending', limit: 1, offset: 1 })
+  assert.equal(second.total, 2)
+  assert.deepEqual(second.progressCounts, counts)
+  assert.deepEqual(second.jobs.map((job) => job.id), [first.id])
+  assert.deepEqual(distributionProgress(second.jobs[0]), {
+    total: 4, published: 1, reviewing: 1, failed: 1, pending: 1, skipped: 0, cancelled: 0,
+  })
+  const failed = await listDistributionJobs(db, { progress: 'failed' })
+  assert.deepEqual(failed.progressCounts, counts)
+  assert.deepEqual(failed.jobs.map((job) => job.id), [first.id])
+  const scoped = await listDistributionJobs(db, { progress: 'failed', platform: 'zhihu' })
+  assert.deepEqual(scoped.progressCounts, { all: 1, published: 0, reviewing: 1, failed: 0, pending: 0 })
+  assert.equal(scoped.total, 0)
+  const reviewing = await listDistributionJobs(db, { progress: 'reviewing', platform: 'zhihu' })
+  assert.equal(reviewing.total, 1)
+  assert.equal(reviewing.jobs[0].platformIds.length, 4)
+  const unfiltered = await listDistributionJobs(db, { progress: 'unknown' })
+  assert.equal(unfiltered.total, 3)
+  assert.equal(distributionProgress(unfiltered.jobs[0]).cancelled, 1)
 })
 
 test('任务列表分页、总数与标题筛选', async () => {
@@ -715,6 +754,9 @@ test('跳过：必须写原因，不要求重试，收尾不计入（#897）', a
   assert.deepEqual(retro.signals, [])
   const finished = await finishDistributionJob(db, id, token, 5_000)
   assert.equal(finished.status, 'done')
+  const { progressCounts, jobs } = await listDistributionJobs(db, { status: 'done' })
+  assert.deepEqual(progressCounts, { all: 1, published: 0, reviewing: 1, failed: 0, pending: 0 })
+  assert.equal(distributionProgress(jobs[0]).skipped, 2)
 })
 
 test('全部跳过的任务收尾为已取消', async () => {

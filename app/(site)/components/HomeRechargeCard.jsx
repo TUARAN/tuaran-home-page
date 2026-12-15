@@ -17,10 +17,9 @@ export default function HomeRechargeCard({ site }) {
             <T zh={site.label} en={site.labelEn} />
           </h2>
           <span className={styles.tag}><T zh="推广" en="Ad" /></span>
-          <WeChatContact className={styles.contact} />
         </div>
         <div className={styles.copy}>
-          <p><T zh="ChatGPT 等渠道直充，粉丝会员“折上折”，私聊领取返现红包🧧" en="Direct top-ups for ChatGPT and more. Extra discounts for fan members—message us to claim a cashback red packet 🧧" /></p>
+          <p><T zh="ChatGPT 等直充，粉丝专享折上折。私聊领返现 🧧" en="ChatGPT top-ups and more. Extra fan discounts. Message us for cashback 🧧" />{' '}<WeChatContact className={styles.contact} /></p>
         </div>
         <svg className={styles.orbit} aria-hidden="true" viewBox="0 0 144 108" fill="none" stroke="currentColor">
           <circle cx="72" cy="54" r="49" strokeDasharray="1 5.41" strokeWidth="3" />

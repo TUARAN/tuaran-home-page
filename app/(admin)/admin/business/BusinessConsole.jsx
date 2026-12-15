@@ -5,7 +5,7 @@ import { AdminPage, AdminButton, DataTable, EmptyState, Toolbar } from '../../co
 import AdminSubnav from '../../components/AdminSubnav'
 import { SHOP_ITEMS } from '../../../../lib/shop/shopCatalog'
 import { strategy } from '../../../../lib/business/strategy.mjs'
-const tabs = [{ id: 'status', label: '业务现状', href: '/admin/business/status' }, { id: 'strategy', label: '经营研判', href: '/admin/business/strategy' }, { id: 'pay', label: '支付与交付', href: '/admin/pay' }]
+import { BUSINESS_TABS as tabs } from '../../../../lib/business/navigation.mjs'
 const money = n => `¥${(Number(n) / 100).toFixed(2)}`
 export default function BusinessConsole({ view = 'status' }) {
   const [data, setData] = useState(null)

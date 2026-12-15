@@ -642,6 +642,7 @@ export default function ContentWeeklyClient({ initialDays = 7 } = {}) {
 
   return (
     <AdminPage
+      actions={<AdminButton href="/admin/business/funnel">经营转化漏斗 →</AdminButton>}
       title="数据统计"
       description="了解访问、阅读与互动，按问题查看对应数据。"
       notificationTargetReady={!loading && !error && data?.status === 'ok'}

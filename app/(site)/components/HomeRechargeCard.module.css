@@ -5,7 +5,9 @@
   background: linear-gradient(108deg, var(--site-panel-strong), var(--sem-warn-bg));
 }
 
-.heading .contact {
+.copy .contact {
+  vertical-align: middle;
+  margin-inline-start: 0.25rem;
   min-height: 28px;
   padding: 2px 7px;
   gap: 5px;
@@ -52,8 +54,9 @@
   width: 100%;
   margin: 0;
   color: color-mix(in srgb, var(--site-muted) 60%, var(--site-ink));
-  font-size: .9375rem;
-  line-height: 1.55;
+  font-size: .875rem;
+  font-weight: 400;
+  line-height: 1.75;
 }
 
 .orbit {

@@ -69,7 +69,7 @@ test('首页智充社在内容流单独展示，点击前不请求外站资源',
   assert.match(html, /东尼智充社/)
   assert.match(html, /推广/)
   assert.match(html, /复制微信号 atar24/)
-  assert.doesNotMatch(html, /<a[^>]*>[\s\S]*?<button[\s\S]*?<\/a>/)
+  assert.doesNotMatch(html, /<a\b[^>]*>(?:(?!<\/a>)[\s\S])*?<button/)
   assert.match(html, /站长力荐、价格最优、服务最稳/)
   assert.match(html, /rel="sponsored noopener noreferrer"/)
   assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]), [shopCatalog.findShopItem(site.id).href])

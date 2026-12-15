@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 269,
+    "routes": 270,
     "redirects": 27,
-    "private": 69,
+    "private": 70,
     "registeredStatic": 127,
     "indexable": 146,
     "canonical": 170,
@@ -444,6 +444,22 @@
       "file": "app/(admin)/admin/business/page.jsx",
       "kind": "redirect",
       "redirect": "/admin/business/status",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/business/funnel",
+      "file": "app/(admin)/admin/business/funnel/page.jsx",
+      "kind": "private",
       "registered": false,
       "indexable": false,
       "sitemap": false,

@@ -6037,16 +6037,28 @@
     .home-matrixlink {
       width: min(calc(100% - 1.8rem), 420px);
       margin-inline: 0.9rem;
+      padding: 0.85rem 0 1rem;
+      border: 0;
+      border-bottom: 1px solid var(--site-line);
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .home-matrixlink-link,
+    .home-matrixlink-link:visited {
+      border-radius: 0.5rem;
     }
 
     .home-main-grid .home-inspirations {
       width: calc(100% - 1.8rem);
       margin-inline: 0.9rem;
-      padding: 1rem;
-      border: 1px solid var(--site-line);
-      border-radius: 1.375rem;
-      background: var(--site-panel-strong);
-      box-shadow: 0 10px 26px color-mix(in srgb, var(--site-shadow) 35%, transparent);
+      padding: 0.85rem 0 1rem;
+      border: 0;
+      border-bottom: 1px solid var(--site-line);
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
     }
 
     .h5-feed-row,

@@ -106,3 +106,44 @@
   flex-wrap: wrap;
   gap: .35rem .5rem;
 }
+
+/* 手机端与文章列表共用平铺分区，避免独立浮卡打断内容流。 */
+@media (max-width: 767px) {
+  .promo,
+  .promo:hover,
+  .promo:focus-within {
+    margin-inline: .9rem;
+    border: 0;
+    border-bottom: 1px solid var(--site-line);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .promo .card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .65rem;
+    padding: .85rem 0 1rem;
+    border-radius: 0;
+  }
+
+  .heading h2 {
+    font-family: inherit;
+    font-size: 1.125rem;
+    letter-spacing: 0;
+  }
+
+  .copy p {
+    font-size: .875rem;
+    line-height: 1.65;
+    color: var(--site-muted);
+  }
+
+  .orbit { display: none; }
+
+  .action {
+    padding-top: .15rem;
+    border-top: 0;
+    font-size: .8125rem;
+  }
+}

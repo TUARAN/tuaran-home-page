@@ -411,7 +411,7 @@ function ProfileCard() {
         </div>
         <div className="home-profile-heading home-heading-with-couplet">
           <div>
-            <p className="home-kicker">03 · About</p>
+            <p className="home-kicker">About</p>
             <h2 className="home-section-title"><T zh="站长" en="Site owner" /></h2>
           </div>
           <HomeSectionCouplet section="profile" />
@@ -553,9 +553,10 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
             </div>
           </section>
         </aside>
+        <div className="home-masonry-item px-[0.9rem] md:px-0">
+          <HomeMatrixLink inMasonry />
+        </div>
       </HomeMasonry>
-
-      <HomeMatrixLink />
 
       <div className="home-footer flex justify-center pb-20 text-xs md:hidden">
         <OnlinePresenceStatus />

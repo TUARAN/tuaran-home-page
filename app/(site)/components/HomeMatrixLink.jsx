@@ -28,7 +28,7 @@ function SloganMark() {
   )
 }
 
-export default function HomeMatrixLink() {
+export default function HomeMatrixLink({ inMasonry = false }) {
   const { locale } = useLocale()
   const imageAlt = pick(
     locale,
@@ -37,7 +37,7 @@ export default function HomeMatrixLink() {
   )
 
   return (
-    <section className="home-matrixlink" aria-label={pick(locale, '矩联科技', 'MatrixLink')}>
+    <section className="home-matrixlink" style={inMasonry ? { width: '100%', margin: 0 } : undefined} aria-label={pick(locale, '矩联科技', 'MatrixLink')}>
       <div className="home-matrixlink-intro">
         <h2 className="home-matrixlink-title"><T zh="矩联科技 · 业务与项目" en="MatrixLink · Businesses & projects" /></h2>
         <p className="home-matrixlink-description"><T zh="围绕内容、技术与 AI，连接博主合作、开源项目、出版资源和企业服务。" en="Connecting creator partnerships, open-source projects, publishing and enterprise services through content, technology and AI." /></p>

@@ -344,7 +344,7 @@ export default function HomeFeaturedReadingClient() {
     <H5PullToRefresh onRefresh={changeBatch} disabled={changing || scope !== 'recommended'}>
     <section id="articles" className="home-featured-reading home-section scroll-mt-24">
       <div className="home-primary-heading hidden md:grid">
-        <p className="home-kicker">01 · Articles</p>
+        <p className="home-kicker">Articles</p>
         <h2 className="home-section-title"><T zh="文章精选" en="Selected articles" /></h2>
         <div className="home-primary-heading-actions">
           {canRotateRecommended ? (

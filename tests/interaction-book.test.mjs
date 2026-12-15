@@ -1,0 +1,48 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { BOOK_GROUPS, BOOK_URL, legacyDocsTarget } from '../lib/interaction/interactionBook.mjs'
+import { RESOURCE_BOOKS } from '../lib/content/resourceBooks.mjs'
+
+const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+const theory = read('app/(site)/resources/big-interaction-whitepaper/page.jsx')
+const manual = read('app/(site)/resources/x-reply-clipboard-extension/docs/ManualChapters.jsx')
+const components = ['PlateExhibition.jsx'].map(file => read(`app/(site)/resources/big-interaction-whitepaper/${file}`)).join('\n')
+  + ['TaskShelf.jsx', 'TaskWindowPlan.jsx', 'PostWaveTimeline.jsx', 'PromptVoteLedger.jsx'].map(file => read(`app/(site)/resources/x-reply-clipboard-extension/docs/${file}`)).join('\n')
+const content = `${theory}\n${manual}\n${components}`
+const ids = [...content.matchAll(/\bid="([^"]+)"/g)].map(match => match[1])
+
+test('one book owns all three parts and every navigation target', () => {
+  assert.equal(new Set(ids).size, ids.length, 'book must not contain colliding section IDs')
+  for (const group of BOOK_GROUPS) {
+    for (const id of [group.id, ...group.items.map(item => item.id)].filter(Boolean)) {
+      assert.ok(ids.includes(id), `missing section: ${id}`)
+    }
+  }
+  assert.deepEqual(BOOK_GROUPS.filter(group => ['method', 'practice', 'review'].includes(group.id)).map(group => group.heading), ['第一篇 · 方法', '第二篇 · 实践', '第三篇 · 复盘'])
+  assert.equal(RESOURCE_BOOKS.filter(book => /大互动/.test(book.title)).length, 1)
+})
+
+test('legacy docs fragments preserve context including the colliding frequency name', () => {
+  assert.equal(legacyDocsTarget(), `${BOOK_URL}#quick-start`)
+  assert.equal(legacyDocsTarget('#comments'), `${BOOK_URL}#agent-comments`)
+  assert.equal(legacyDocsTarget('#frequency'), `${BOOK_URL}#agent-frequency`)
+  assert.equal(legacyDocsTarget('#outcome-loop'), `${BOOK_URL}#outcome-loop`)
+  assert.equal(legacyDocsTarget('#part-4'), `${BOOK_URL}#appendices`)
+  assert.ok(ids.includes('frequency'), 'old theory frequency anchor stays valid')
+  const plugin = read('tools/x-reply-clipboard-extension/content.js')
+  const map = plugin.match(/const DOCS_SECTION_HASH = \{([\s\S]*?)\n\s*\};/)
+  assert.ok(map)
+  for (const match of map[1].matchAll(/:\s*"([^"]+)"/g)) {
+    const target = legacyDocsTarget(`#${match[1]}`).split('#')[1]
+    assert.ok(ids.includes(target), `plugin help target missing: ${target}`)
+  }
+})
+
+test('compatibility page is canonicalized and opens nested sections after redirect', () => {
+  const oldPage = read('app/(site)/resources/x-reply-clipboard-extension/docs/page.jsx')
+  assert.match(oldPage, /canonical: 'https:\/\/x\.2aran\.com\/theory'/)
+  assert.match(oldPage, /index: false/)
+  assert.match(read('app/(site)/resources/x-reply-clipboard-extension/docs/LegacyDocsRedirect.jsx'), /window\.location\.replace\(legacyDocsTarget\(window\.location\.hash\)\)/)
+  assert.match(theory, /<DocsHashNavigation \/>/)
+})

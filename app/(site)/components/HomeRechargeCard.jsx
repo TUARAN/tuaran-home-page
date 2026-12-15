@@ -31,14 +31,15 @@ export default function HomeRechargeCard({ site }) {
           <circle cx="17" cy="92" r="3" fill="currentColor" />
         </svg>
         <a
-        className={`${styles.action} no-external-arrow`}
-        href={offer.href}
-        target="_blank"
-        rel="sponsored noopener noreferrer"
-        data-analytics-event="shop_item_click"
-        data-analytics-surface="home_recharge"
-        data-analytics-destination-id={site.id}
-      >
+          className={`${styles.action} no-external-arrow`}
+          href={offer.href}
+          aria-label={site.label}
+          target="_blank"
+          rel="sponsored noopener noreferrer"
+          data-analytics-event="shop_item_click"
+          data-analytics-surface="home_recharge"
+          data-analytics-destination-id={site.id}
+        >
           <T zh="站长力荐、价格最优、服务最稳" en="Recommended by the site owner · Best prices · Most reliable service" />
           <IconArrowUpRight aria-hidden="true" size={17} stroke={1.8} />
         </a>

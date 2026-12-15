@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import DashboardMetric from '../../components/ui/DashboardMetric'
 import DataTable from '../../components/ui/DataTable'
 import { copyPlainText } from '../../../../lib/content/contentClipboard'
 import CollapsibleSection from '../../components/ui/CollapsibleSection'
@@ -142,25 +143,54 @@ function CatchupTable({ backlog, today }) {
   )
 }
 
+const SUMMARY_METRICS = [
+  ['failed', 'audit', 'danger'],
+  ['pending', 'todo', 'warning'],
+  ['reviewing', 'eye', 'neutral'],
+  ['published', 'approval', 'success'],
+  ['skipped', 'logs', 'neutral'],
+  ['cancelled', 'archive', 'neutral'],
+]
+
+export function DistributionSummary({ history, updatedAt, loading, error }) {
+  const time = updatedAt && new Date(updatedAt).toLocaleString('zh-CN', {
+    timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  })
+  return (
+    <section className="admin-section mb-5 overflow-hidden rounded-xl border" aria-labelledby="distribution-summary" aria-busy={loading}>
+      <header className="flex items-center justify-between gap-3 px-4 py-3 md:px-5">
+        <div>
+          <h2 id="distribution-summary" className="text-[13px] font-semibold text-[var(--admin-ink)]">
+            全历史分发统计{history && ` · ${history.articleCount} 条内容`}
+          </h2>
+          <p className="mt-0.5 text-[10.5px] text-[var(--admin-muted)]">
+            {time && `更新于 ${time} · `}全部形态，按整篇归类
+          </p>
+        </div>
+        <span role="status" className="shrink-0 rounded-full bg-[var(--admin-canvas)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--admin-muted)]">
+          {loading ? '正在同步' : error ? (history ? '同步失败 · 上次数据' : '读取失败') : '已同步'}
+        </span>
+      </header>
+      <div className="grid grid-cols-2 border-t border-[#e6e7df] dark:border-[#1b2430] md:grid-cols-6">
+        {SUMMARY_METRICS.map(([key, icon, tone], index) => (
+          <DashboardMetric key={key} index={index} label={PROGRESS[key].label} icon={icon} tone={tone}
+            value={history?.articles[key] ?? '—'} sub={`平台结果 ${history?.platforms[key] ?? '—'}`} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export function DistributionHistory({ history }) {
   if (!history) return null
   return (
     <>
-      {!!history.backlog?.length && <CatchupTable backlog={history.backlog} today={history.today} />}
-      <section className="min-w-0 space-y-2">
-        <h2 className="m-0 text-sm font-semibold">全历史分发统计 · {history.articleCount} 条内容</h2>
-        <DataTable className="!touch-auto" rows={['failed', 'pending', 'reviewing', 'published', 'skipped', 'cancelled'].map((key) => ({
-          status: PROGRESS[key].label, articles: history.articles[key], platforms: history.platforms[key],
-        }))} rowKey={(row) => row.status} columns={[
-          { key: 'status', header: '状态' },
-          { key: 'articles', header: '按整篇归类', align: 'right' },
-          { key: 'platforms', header: '平台结果数', align: 'right' },
-        ]} />
-        <p className="m-0 text-xs leading-5 text-[var(--admin-muted)]">每篇按表格从上到下归入首个匹配状态。比如一篇在两个平台已发、一个失败，整篇计为失败，平台分别计为已发 2、失败 1。草稿计入待处理。</p>
-        <Disclosure title="统计口径" summary="归并与去重">
-          同一形态按内容键归并，缺少内容键时按链接归并。每篇在同一平台只计一次，优先保留已发布、审核中，再看最近回报。
-        </Disclosure>
-      </section>
+      {history.backlog?.length ? <CatchupTable backlog={history.backlog} today={history.today} />
+        : <p className="m-0 py-6 text-center text-sm text-[var(--admin-muted)]">暂无译稿补发计划</p>}
+      <Disclosure title="统计口径" summary="整篇归类与平台去重">
+        <p>整篇按失败、待处理、审核中、已发布、跳过、取消的顺序归入首个匹配状态。草稿计入待处理。例如两个平台已发、一个失败，整篇计为失败，平台分别计为已发 2、失败 1。</p>
+        <p>同一形态按内容键归并，缺少内容键时按链接归并。每篇在同一平台只计一次，优先保留已发布、审核中，再看最近回报。</p>
+      </Disclosure>
     </>
   )
 }

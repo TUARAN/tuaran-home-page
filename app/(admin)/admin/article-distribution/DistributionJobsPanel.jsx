@@ -500,22 +500,23 @@ function JobDetailDialog({ job, busy, onClose, onAct, onCopyPass, onSaveNote, on
 // 智能体任务台：同一篇文章多次执行只记一行。回报全文在详情弹窗里看。
 // 执行者表现（#717）：按智能体 · 模型统计逐平台成功率，未全成功时给出换模型或拆任务的建议。
 function ExecutorStats({ stats }) {
-  if (!stats.length) return null
+  if (!stats.length) return <p className="py-6 text-center text-[var(--admin-muted)]">暂无 Agent 执行回报</p>
   return (
     <div className="min-w-0 space-y-2">
-      <p className="m-0 text-[12px] font-medium text-[#53554d] dark:text-gray-300">按平台回报统计，已发布和审核中计入执行成功。</p>
-      <DataTable rows={stats} rowKey={(row) => row.label} className="!touch-auto" columns={[
+      <p className="m-0 text-[12px] font-medium text-[#53554d] dark:text-gray-300">按 Agent 和模型汇总平台回报，已发布和审核中计入执行成功，跳过不计入。</p>
+      <DataTable rows={stats} rowKey={(row) => JSON.stringify([row.agent, row.model])} className="!touch-auto" tableClassName="min-w-[680px] !w-full" columns={[
         { key: 'label', header: '执行者', render: (row) => row.label + (row.fast ? ' · 快速档' : '') },
         { key: 'jobs', header: '任务数', align: 'right' },
         { key: 'successRate', header: '平台成功率', render: (row) => `${Math.round(row.successRate * 100)}%（${row.succeeded}/${row.total}）` },
-        { key: 'retried', header: '重试次数', align: 'right' },
+        { key: 'retried', header: '重试平台项', align: 'right' },
+        { key: 'lastReportedAt', header: '最近回报', render: (row) => formatTime(row.lastReportedAt) || '—' },
         { key: 'advice', header: '建议', render: (row) => row.advice || '—' },
       ]} />
     </div>
   )
 }
 
-export default function DistributionJobsPanel({ className = '', initialShape = 'article', dashboard = false }) {
+export default function DistributionJobsPanel({ className = '', initialShape = 'article', dashboard = '', setSummary }) {
   const [progressCounts, setProgressCounts] = useState(null)
   const [showFilters, setShowFilters] = useState(false)
   const requestRef = useRef(null)
@@ -539,6 +540,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
     requestRef.current?.abort()
     const request = new AbortController()
     requestRef.current = request
+    setSummary((old) => ({ ...old, loading: true }))
     setState((current) => ({ ...current, loading: true, error: '' }))
     try {
       const params = new URLSearchParams({
@@ -568,13 +570,15 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       setProgressCounts(data.progressCounts || null)
       setExecutorOptions(Array.isArray(data.executors) ? data.executors : [])
       setHistory(data.history || null)
+      setSummary({ history: data.history, updatedAt: Date.now(), loading: false })
       setExecutorStats(Array.isArray(data.executorStats) ? data.executorStats : [])
       setState({ loading: false, error: '', notice: '' })
     } catch (error) {
       if (request.signal.aborted) return
+      setSummary((old) => ({ ...old, loading: false, error: true }))
       setState({ loading: false, error: error.message, notice: '' })
     }
-  }, [filters, jobsPage])
+  }, [filters, jobsPage, setSummary])
 
   useEffect(() => {
     // 写操作结束时可能已切到另一页或换了筛选条件。
@@ -897,18 +901,11 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
     <Section className={className}>
       <div className="min-w-0 space-y-4" aria-busy={state.loading}>
         <div className="flex items-center justify-between">
-          <span className="text-xs text-[var(--admin-muted)]">全部形态 · 不受任务台筛选影响</span>
+          <h2 className="m-0 text-sm font-semibold">{dashboard === 'feedback' ? `Agent执行反馈 · ${executorStats.length} 组` : '统计看板'}</h2>
           <AdminButton size="sm" disabled={state.loading} onClick={load}><IconRefresh size={15} /> 刷新</AdminButton>
         </div>
         {state.loading ? <p role="status">正在读取统计…</p> : state.error ? <p role="alert">{state.error}</p> : (
-          <>
-            <DistributionHistory history={history} />
-            {executorStats.length > 0 && (
-              <Disclosure title="执行者表现" summary={executorStats.length + ' 位执行者'}>
-                <ExecutorStats stats={executorStats} />
-              </Disclosure>
-            )}
-          </>
+          dashboard === 'feedback' ? <ExecutorStats stats={executorStats} /> : <DistributionHistory history={history} />
         )}
       </div>
     </Section>

@@ -93,6 +93,7 @@ export async function POST(req) {
       dailyReportSaved: recorded.dailyReportSaved,
       alertsAccepted: recorded.alertsAccepted || 0,
       alertsSaved: Boolean(recorded.alertsSaved),
+      outcomesSaved: Boolean(recorded.outcomesSaved),
       commandsFinished: recorded.commandsFinished || 0,
       commands: recorded.commands || [],
     })

@@ -1,6 +1,6 @@
 "use strict";
 
-if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js");
+if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js");
 
 const leaderboard = globalThis.XrcLeaderboard || (typeof require === "function" ? require("./leaderboard.js") : null);
 const taskEngineApi = globalThis.XrcTaskEngine || (typeof require === "function" ? require("./taskEngine.js") : null);
@@ -6513,6 +6513,21 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
       completeUnfollowScanFailure(sender, message)
         .then(sendResponse)
         .catch((error) => sendResponse({ ok: false, error: error?.message || "清理未回关失败状态写入失败" }));
+      return true;
+    }
+    // #939：内容页把顺带读到的粉丝数、粉丝列表和自己评论的数据交给后台暂存，随下一次回执上报。
+    if (message?.type === "xrc-outcome-observation" || message?.type === "xrc-outcome-known-results") {
+      const store = globalThis.XrcCommunityReceipt?.outcomeStore?.();
+      if (!store) {
+        sendResponse({ ok: false, error: "回查模块没有加载" });
+        return true;
+      }
+      const pending = message.type === "xrc-outcome-observation"
+        ? store.recordObservation(message.observation || {})
+        : store.knownResultIds(message.accountHandle).then((ids) => ({ ok: true, ids }));
+      pending
+        .then(sendResponse)
+        .catch((error) => sendResponse({ ok: false, error: error?.message || "回查数据暂存失败" }));
       return true;
     }
     if (message?.type === "xrc-execution-alert") {

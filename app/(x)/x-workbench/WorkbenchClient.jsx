@@ -7,7 +7,17 @@ import MonitorSection from './MonitorSection'
 import AgentRobotAvatar from './AgentRobotAvatar'
 import { call, compact } from './api'
 import { interactionMarketLabel } from '../../../lib/interaction/marketProfile.js'
-import { ACTION_LABELS, OBSERVED_AGENTS, actionCount, agentFootnote } from '../../../lib/x/workbench/observeCore'
+import {
+  ACTION_LABELS,
+  AGENT_REPORT_STATE_LABELS,
+  OBSERVED_AGENTS,
+  OUTCOME_FOOTNOTE,
+  OUTCOME_LABELS,
+  actionCount,
+  agentFootnote,
+  agentReportState,
+  presentOutcome,
+} from '../../../lib/x/workbench/observeCore'
 import u from './ui.module.css'
 import s from './board.module.css'
 
@@ -15,6 +25,23 @@ function Metric({ ready, value }) {
   if (!ready) return <span className={u.skeleton} aria-hidden="true" />
   if (value == null) return <span className={s.missing}>—</span>
   return compact(value)
+}
+
+const STATE_CHIP = { active: u.chipOk, idle: u.chipMuted }
+
+function OutcomeCell({ ready, label, metricKey, metric }) {
+  const shown = presentOutcome(metricKey, metric)
+  return (
+    <div className={s.outcomeCell}>
+      <dd>
+        {!ready ? <span className={u.skeleton} aria-hidden="true" />
+          : shown.value == null ? <span className={s.missing}>未采集</span>
+            : shown.value}
+      </dd>
+      <dt>{label}</dt>
+      {ready && shown.sample ? <span className={s.outcomeSample}>{shown.sample}</span> : null}
+    </div>
+  )
 }
 
 export default function WorkbenchClient() {
@@ -37,7 +64,7 @@ export default function WorkbenchClient() {
       <section id="agents" className={u.section}>
         <div className={s.agentGrid}>
           {agents.map((agent) => {
-            const hasReport = ready && Object.values(agent.actions || {}).some((value) => value != null)
+            const state = agentReportState(agent.actions, { ready })
             return (
               <article key={agent.handle} className={`${u.card} ${s.agentCard}`}>
                 <div className={s.agentCardHead}>
@@ -51,8 +78,8 @@ export default function WorkbenchClient() {
                       </span>
                     ) : null}
                   </div>
-                  <span className={`${u.chip} ${hasReport ? u.chipOk : ''}`}>
-                    {!ready ? '读取中' : hasReport ? '今日已汇总' : '未采集'}
+                  <span className={`${u.chip} ${STATE_CHIP[state] || ''}`}>
+                    {AGENT_REPORT_STATE_LABELS[state]}
                   </span>
                 </div>
                 <dl className={s.metricRow}>
@@ -61,6 +88,11 @@ export default function WorkbenchClient() {
                       <dd><Metric ready={ready} value={actionCount(agent.actions, key)} /></dd>
                       <dt>{label}</dt>
                     </div>
+                  ))}
+                </dl>
+                <dl className={s.outcomeRow} aria-label="动作效果">
+                  {OUTCOME_LABELS.map(([key, label]) => (
+                    <OutcomeCell key={key} ready={ready} label={label} metricKey={key} metric={agent.outcomes?.[key]} />
                   ))}
                 </dl>
               </article>
@@ -72,6 +104,7 @@ export default function WorkbenchClient() {
           <p className={u.hint}>
             {observe?.footnote || agentFootnote({ reportDate: observe?.reportDate, pendingUpdate: observe === null })}
           </p>
+          <p className={u.hint}>{OUTCOME_FOOTNOTE}</p>
         </div>
         {(observe?.gaps || []).map((gap) => <p key={gap} className={u.hint}>{gap}</p>)}
       </section>

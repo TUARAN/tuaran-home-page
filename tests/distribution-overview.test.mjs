@@ -42,7 +42,7 @@ const { ProgressFilters, PlatformProgress, DistributionHistory, DistributionSumm
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props))
 const text = (html) => html.replace(/<[^>]*>/g, '')
 
-test('一篇同时有发布、审核和失败的文章，保留每种进度，不把审核计作已发', () => {
+test('一篇同时有发布、审核和失败的文章，审核并入已发布，失败仍单列', () => {
   const job = {
     status: 'partial',
     platformIds: ['juejin', 'zhihu', 'csdn', 'weibo'],
@@ -53,29 +53,29 @@ test('一篇同时有发布、审核和失败的文章，保留每种进度，�
     ],
   }
   const row = text(render(PlatformProgress, { job }))
-  for (const label of ['已发 1/4', '审核中 1', '失败 1', '待处理 1']) assert.ok(row.includes(label))
-  assert.equal(text(render(PlatformProgress, { job, platform: 'zhihu' })), '已发 0/1审核中 1')
+  for (const label of ['已发布 2/4', '失败 1', '待处理 1']) assert.ok(row.includes(label))
+  assert.equal(text(render(PlatformProgress, { job, platform: 'zhihu' })), '已发布 1/1')
   const { progressCounts } = progress.filterDistributionProgress([job], {})
   const tabs = render(ProgressFilters, { counts: progressCounts, value: 'failed', shapeLabel: '文章' })
   assert.match(tabs, /aria-pressed="true"[^>]*>有失败/)
-  assert.match(text(tabs), /全部文章1.*有失败1.*审核中1.*已有发布1/)
+  assert.match(text(tabs), /全部文章1.*有失败1.*已有发布1/)
 })
 
-test('顶部摘要按六种状态区分整篇和平台，读取中不把未知显示为零', () => {
+test('顶部摘要按五种状态区分整篇和平台，读取中不把未知显示为零', () => {
   const history = {
     articleCount: 53,
-    articles: { failed: 24, pending: 14, reviewing: 3, published: 0, skipped: 0, cancelled: 12 },
-    platforms: { failed: 72, pending: 117, reviewing: 34, published: 67, skipped: 1, cancelled: 36 },
+    articles: { failed: 24, pending: 14, reviewing: 0, published: 3, skipped: 0, cancelled: 12 },
+    platforms: { failed: 72, pending: 117, reviewing: 0, published: 101, skipped: 1, cancelled: 36 },
   }
   const html = render(DistributionSummary, { history, updatedAt: Date.now() })
-  assert.match(html, /grid-cols-2.*md:grid-cols-6/)
-  assert.equal(html.match(/<svg/g).length, 6)
-  assert.match(text(html), /53 条内容.*失败24平台结果 72.*待处理14平台结果 117.*审核中3平台结果 34.*已发布0平台结果 67.*跳过0平台结果 1.*取消12平台结果 36/)
+  assert.match(html, /grid-cols-2.*md:grid-cols-5/)
+  assert.equal(html.match(/<svg/g).length, 5)
+  assert.match(text(html), /53 条内容.*失败24平台结果 72.*待处理14平台结果 117.*已发布3平台结果 101.*跳过0平台结果 1.*取消12平台结果 36/)
   assert.match(text(render(DistributionSummary, { loading: true })), /正在同步.*已发布—平台结果 —/)
-  assert.match(text(render(DistributionSummary, { history, error: true })), /同步失败.*上次数据.*已发布0平台结果 67/)
+  assert.match(text(render(DistributionSummary, { history, error: true })), /同步失败.*上次数据.*已发布3平台结果 101/)
 })
 
-test('统计看板只保留补发表格和口径，空计划明确提示', () => {
+test('核验与补发只保留补发表格和口径，空计划明确提示', () => {
   const history = { backlog: [] }
   const empty = render(DistributionHistory, { history })
   assert.match(empty, /暂无译稿补发计划/)
@@ -87,7 +87,7 @@ test('统计看板只保留补发表格和口径，空计划明确提示', () =>
   assert.match(planned, /今日可领取.*复制 Agent 核验指令/)
   history.today.claimed = true
   assert.match(render(DistributionHistory, { history }), /今日已领取/)
-  assert.match(planned, /先查失败原因 · 知乎/)
+  assert.match(planned, /href="\?tab=jobs&amp;scope=catchup">查看任务/)
   history.backlog.push({ ...history.backlog[0], id: 'two', order: 2 })
   history.backlog[0].complete = true
   const done = render(DistributionHistory, { history })
@@ -96,10 +96,15 @@ test('统计看板只保留补发表格和口径，空计划明确提示', () =>
   history.backlog[1].complete = true
   assert.match(render(DistributionHistory, { history }), /全部已处理/)
   assert.match(planned, /已处理 0\/1 篇/)
-  assert.match(planned, /待核验 · 知乎/)
+  const batch = render(DistributionHistory, { history: { ...history, backlog: Array.from({ length: 10 }, (_, i) => ({
+    ...history.backlog[0], id: String(i), complete: i === 0, adminNote: '仅在任务台显示',
+  })) } })
+  assert.equal(batch.match(/<tr[ >]/g).length, 2)
+  assert.match(text(batch), /已处理 1\/10 篇.*剩余 9 篇/)
+  assert.doesNotMatch(batch, /待补译稿|仅在任务台显示|平台进度|待核验 · 知乎/)
 })
 
-test('任务台和统计看板独立，按选中的平台进度请求服务端分页', async () => {
+test('任务台和核验与补发独立，按选中的平台进度请求服务端分页', async () => {
   const panel = await readFile(new URL('admin/article-distribution/DistributionJobsPanel.jsx', admin), 'utf8')
   assert.match(panel, /initialShape = 'article'/)
   assert.match(panel, /shape: initialShape/)
@@ -108,9 +113,9 @@ test('任务台和统计看板独立，按选中的平台进度请求服务端�
   assert.match(panel, /params\.set\('progress', filters\.progress\)/)
   assert.match(panel, /setProgressCounts\(data\.progressCounts/)
   const client = await readFile(new URL('admin/article-distribution/ArticleDistributionClient.jsx', admin), 'utf8')
-  assert.match(client, /label: '任务台' },\s*{ id: 'stats', label: '统计看板'/)
+  assert.match(client, /label: '任务台' },\s*{ id: 'stats', label: '核验与补发'/)
   assert.match(client, /<DistributionSummary[\s\S]*role="tablist"/)
-  assert.match(client, /label: '统计看板' },\s*{ id: 'feedback', label: 'Agent执行反馈'/)
+  assert.match(client, /label: '核验与补发' },\s*{ id: 'feedback', label: 'Agent执行反馈'/)
   assert.match(panel, /dashboard === 'feedback' \? <ExecutorStats.* : <DistributionHistory/)
   assert.doesNotMatch(panel, /<Disclosure title="执行者表现"/)
   assert.match(panel, /if \(dashboard\) return [\s\S]*<DistributionHistory[\s\S]*<ProgressFilters[\s\S]*<DataTable/)

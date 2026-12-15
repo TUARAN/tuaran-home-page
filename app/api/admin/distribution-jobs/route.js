@@ -43,6 +43,7 @@ export async function GET(req) {
       limit: pageSize,
       offset: (page - 1) * pageSize,
       status: url.searchParams.get('status') || '',
+      catchupOnly: url.searchParams.get('scope') === 'catchup',
       progress: url.searchParams.get('progress') || '',
       shape: url.searchParams.get('shape') || '',
       platform: url.searchParams.get('platform') || '',

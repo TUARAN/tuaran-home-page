@@ -14,10 +14,10 @@ import {
   resolveAdminTrail,
 } from '../../lib/admin/adminRoutes.js'
 
-test('admin navigation exposes seven focused workspaces without duplicate dashboard entries', () => {
+test('admin navigation exposes eight focused workspaces without duplicate dashboard entries', () => {
   assert.deepEqual(
     ADMIN_CONSOLE_ITEMS.map((item) => item.label),
-    ['站点手册', '内容生产', '内容分发', '内容运营', '内容消费', '站点维护', '个人空间']
+    ['站点手册', '内容生产', '内容分发', '经营中心', '内容运营', '内容消费', '站点维护', '个人空间']
   )
   assert.equal(new Set(ADMIN_CONSOLE_ITEMS.map((item) => item.href)).size, ADMIN_CONSOLE_ITEMS.length)
 })
@@ -45,7 +45,7 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/x-replies').map((item) => item.label), ['内容消费', '社区动作'])
   assert.deepEqual(resolveAdminTrail('/admin/rss-feeds').map((item) => item.label), ['内容消费', '外部订阅'])
   assert.deepEqual(resolveAdminTrail('/admin/points').map((item) => item.label), ['内容运营', '燃币与权益'])
-  assert.deepEqual(resolveAdminTrail('/admin/pay').map((item) => item.label), ['内容运营', '支付订单'])
+  assert.deepEqual(resolveAdminTrail('/admin/pay').map((item) => item.label), ['经营中心', '支付与交付'])
   assert.deepEqual(resolveAdminTrail('/admin/access/grants').map((item) => item.label), ['内容运营', '授权管理'])
   assert.deepEqual(resolveAdminTrail('/admin/security-self-check').map((item) => item.label), ['站点维护', '安全自查'])
   assert.deepEqual(resolveAdminTrail('/admin/site-health').map((item) => item.label), ['站点维护', '异常监控'])
@@ -268,7 +268,7 @@ test('operations workspace groups users, data, governance and on-site interactio
   assert.match(source, /getWorkspaceHubProps\('\/admin\/operations'\)/)
   assert.deepEqual(
     listWorkspaceChildren(operations).map((item) => item.label),
-    ['账号与身份', '授权管理', '燃币与权益', '签到礼物', '支付订单', '菜单可见性', '数据统计', '数据库管理', '对象存储', 'Supabase', '分类管理', '推荐管理', '节日横幅', '存档管理', '内容下架', '站内互动']
+    ['账号与身份', '授权管理', '燃币与权益', '签到礼物', '菜单可见性', '数据统计', '数据库管理', '对象存储', 'Supabase', '分类管理', '推荐管理', '节日横幅', '存档管理', '内容下架', '站内互动']
   )
   assert.deepEqual(
     hub.sections.map((section) => [section.title, section.items.map((item) => item.title)]),

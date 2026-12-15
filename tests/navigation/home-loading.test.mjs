@@ -63,9 +63,9 @@ test('首页智充社在内容流单独展示，点击前不请求外站资源',
   const Card = (await loadComponent('HomeRechargeCard')).default
   const site = SECONDARY_SITES.find((item) => item.id === 'gptplus')
   const html = renderToStaticMarkup(React.createElement(Card, { site }))
-  assert.match(html, /阿燃智充社/)
+  assert.match(html, /东尼智充社/)
   assert.match(html, /推广/)
-  assert.match(html, /逍遥世界/)
+  assert.match(html, /站长力荐、价格最优、服务最稳/)
   assert.match(html, /rel="sponsored noopener noreferrer"/)
   assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]), [shopCatalog.findShopItem(site.id).href])
   assert.doesNotMatch(html, /<(?:link|iframe|script|img|video|form)\b|[¥￥]/)

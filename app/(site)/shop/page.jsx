@@ -9,12 +9,12 @@ export const dynamic = 'force-static'
 
 const title = '甄选小店 · ChatGPT 直充与 Claude 中转'
 const description =
-  '通过阿燃智充社前往逍遥世界查看 ChatGPT 直充套餐和价格，或了解 Wokey 与 CChello 的 Claude 服务。'
+  '通过东尼智充社前往逍遥世界查看 ChatGPT 直充套餐和价格，或了解 Wokey 与 CChello 的 Claude 服务。'
 
 export const metadata = {
   title,
   description,
-  keywords: ['甄选小店', '阿燃智充社', 'ChatGPT 直充', '逍遥世界', 'Claude 代充', 'Claude 中转', 'Wokey', 'CChello', '小店'],
+  keywords: ['甄选小店', '东尼智充社', 'ChatGPT 直充', '逍遥世界', 'Claude 代充', 'Claude 中转', 'Wokey', 'CChello', '小店'],
   alternates: { canonical: SHOP_PATH },
   openGraph: {
     title,

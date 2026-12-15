@@ -73,6 +73,8 @@ test('默认文章列表在统计前，按选中的平台进度请求服务端�
   const panel = await readFile(new URL('admin/article-distribution/DistributionJobsPanel.jsx', admin), 'utf8')
   assert.match(panel, /initialShape = 'article'/)
   assert.match(panel, /shape: initialShape/)
+  assert.match(panel, /className="!touch-auto"/)
+  assert.match(panel, /cancelled \? '已取消' : '未回报'/)
   assert.match(panel, /params\.set\('progress', filters\.progress\)/)
   assert.match(panel, /setProgressCounts\(data\.progressCounts/)
   assert.match(panel, /<ProgressFilters[\s\S]*<DataTable[\s\S]*<DistributionHistory/)

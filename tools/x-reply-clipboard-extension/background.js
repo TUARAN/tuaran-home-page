@@ -1,6 +1,6 @@
 "use strict";
 
-if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js");
+if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "outcomeExperiment.js", "outcomeLookback.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js");
 
 const leaderboard = globalThis.XrcLeaderboard || (typeof require === "function" ? require("./leaderboard.js") : null);
 const taskEngineApi = globalThis.XrcTaskEngine || (typeof require === "function" ? require("./taskEngine.js") : null);
@@ -582,7 +582,7 @@ function buildReplyUserContent({ postText, conversation, avoidReply, english }) 
   return `${tail}${avoid}`;
 }
 
-async function callDeepSeek({ postText, conversation = null, avoidReply = "", inviteGrok = false, mode = "timeline", interactionMarket = "zh", onProgress = () => {}, signal }) {
+async function callDeepSeek({ telemetry = null, experiment = null, postText, conversation = null, avoidReply = "", inviteGrok = false, mode = "timeline", interactionMarket = "zh", onProgress = () => {}, signal }) {
   onProgress("正在读取模型设置…");
   const market = String(interactionMarket || "").toLowerCase() === "en" ? "en" : "zh";
   const settings = await readAiSettings(market);
@@ -591,7 +591,8 @@ async function callDeepSeek({ postText, conversation = null, avoidReply = "", in
 
   const communityNote = mode === "community-share";
   const commentReply = !communityNote && (mode === "notifications" || Boolean(conversation));
-  const replyPrompt = commentReply ? replyCommentPrompt : replyTimelinePrompt;
+  const basePrompt = commentReply ? replyCommentPrompt : replyTimelinePrompt;
+  const replyPrompt = `${basePrompt}\n${globalThis.XrcOutcomeExperiment?.instruction(experiment) || ""}`;
   const grokReply = Boolean(inviteGrok);
   const replyPromptForModel = grokReply
     ? String(replyPrompt || "").replace(/\s*不 @grok。?/u, "").replace(/\s*No @grok\.?/iu, "").trim()
@@ -617,6 +618,7 @@ async function callDeepSeek({ postText, conversation = null, avoidReply = "", in
       : `${replyPromptForModel}\n${replyStyle}` },
     { role: "user", content: userContent }
   ];
+  if (telemetry && globalThis.XrcOutcomeExperiment) telemetry.promptHash = await globalThis.XrcOutcomeExperiment.hash(messages[0].content);
   onProgress(`正在请求${settings.model.label}生成回复…`);
   const result = await chatCompletion({ messages, max_tokens: grokReply ? 160 : 96 }, { signal, timeoutMs: REQUEST_TIMEOUT_MS, settings });
   const reply = cleanReply(result.content, replyMaxLength);
@@ -1082,7 +1084,16 @@ async function handleMessage(message, onProgress = () => {}, signal) {
     if (message.mode === "notifications" && !conversation?.reply?.text) {
       throw new Error("没有读取到对方回复的文字");
     }
+    const account = await savedAccountHandle();
+    const experimentApi = globalThis.XrcOutcomeExperiment;
+    let experiment = null;
+    if (["timeline", "kol"].includes(message.mode) && !conversation && !message.inviteGrok && experimentApi) {
+      const facts = await cachedOutcomeFacts(account);
+      experiment = await experimentApi.assign({ account, target: message.targetId, market: message.interactionMarket, facts });
+    }
+    const telemetry = {};
     const reply = await callDeepSeek({
+      telemetry, experiment,
       postText,
       conversation,
       avoidReply: message.avoidReply,
@@ -1092,7 +1103,12 @@ async function handleMessage(message, onProgress = () => {}, signal) {
       onProgress,
       signal
     });
-    return { ok: true, reply };
+    const context = experimentApi ? {
+      ...(experiment || { experimentId: "", variant: "", market: message.interactionMarket === "en" ? "en" : "zh" }),
+      accountHandle: account, source: message.mode, promptHash: telemetry.promptHash,
+      bodyHash: await experimentApi.hash(reply), targetId: message.targetId
+    } : null;
+    return { ok: true, reply, context };
   }
   return { ok: false, error: "未知请求" };
 }
@@ -4513,10 +4529,23 @@ async function readTaskDetails(query = "", now = Date.now()) {
 
 // Harness tool registry. Read tools return slices of the run facts; write tools
 // carry no run function here — the person confirms them in the panel.
+const outcomeFactsCache = new Map();
+async function cachedOutcomeFacts(handle) {
+  const cached = outcomeFactsCache.get(handle);
+  if (cached && Date.now() - cached.asOf < 3600000) return cached;
+  const facts = await globalThis.XrcCommunityReceipt?.readOutcomes?.(handle);
+  if (facts?.ok && facts.account === handle) outcomeFactsCache.set(handle, facts);
+  return facts;
+}
+
 function agentHarnessTools() {
   const facts = () => readRunFacts(Date.now());
   return {
     "schedule.now": { kind: "read", describe: "排班是否开启、当前占用任务、到期任务、下一项等待和已停任务", run: async () => { const f = await facts(); return { account: f.account, ...f.schedule, warnings: f.warnings }; } },
+    "outcomes.recent": { kind: "read", describe: "当前账号净增粉、7 日回关率、评论被回复率、样本量、采集缺口与两周基线；分析效果或涨粉必须先读此工具，缺采不能当 0，不据此自动改策略", run: async () => {
+      const handle = await savedAccountHandle();
+      return globalThis.XrcCommunityReceipt?.readOutcomes?.(handle) || { unavailable: true };
+    } },
     "facts.today": { kind: "read", describe: "今天评论、发帖、社群、关注的已做数与上限", run: async () => (await facts()).today },
     "alerts.recent": { kind: "read", describe: "最近 24 小时的执行报警，按类型计数并给出最近五条", run: async () => (await facts()).alerts },
     "engine.trace": { kind: "read", describe: "调度引擎最近十二次决定（派发、轮换、刷新、跳过）", run: async () => (await facts()).engine },
@@ -4555,8 +4584,28 @@ function fromOwnExtension(sender) {
   return !sender?.id || sender.id === chrome.runtime?.id;
 }
 
+let outcomeLookback;
+async function tickOutcomeLookback() {
+  if (!globalThis.XrcOutcomeLookback) return;
+  if (!outcomeLookback) outcomeLookback = globalThis.XrcOutcomeLookback.create({
+    chrome,
+    facts: async () => {
+      const plan = await readTaskSchedule();
+      const account = await savedAccountHandle();
+      return { plan: plan.accountHandle && plan.accountHandle !== account ? { enabled: false } : plan,
+        account, runtime: await readPluginRuntime(), due: dueTaskModes(plan, Date.now()) };
+    },
+    results: async account => globalThis.XrcCommunityReceipt?.outcomeStore?.()?.knownResults(account) || []
+  });
+  await outcomeLookback.tick();
+}
+
 function tickTaskSchedule() {
-  const work = scheduleWork.then(runTaskSchedule);
+  const work = scheduleWork.then(async () => {
+    const plan = await runTaskSchedule();
+    await tickOutcomeLookback().catch(() => {});
+    return plan;
+  });
   scheduleWork = work.catch(() => {});
   return work;
 }
@@ -6657,6 +6706,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
   });
   globalThis.XrcCommunityReceipt?.install?.();
   chrome.alarms?.onAlarm?.addListener((alarm) => {
+    if (alarm?.name === "xrc-outcome-lookback-close") tickTaskSchedule().catch(() => {});
     if (alarm?.name === TASK_SCHEDULE_ALARM || alarm?.name === TASK_SLICE_ALARM) {
       syncWorkbenchProfile().catch(() => {});
       tickWorkbenchSchedule().catch(() => {});

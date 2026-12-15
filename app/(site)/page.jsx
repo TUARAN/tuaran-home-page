@@ -474,6 +474,9 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
       <FestivalBanner />
       <HomeMasonry>
         <div className="home-masonry-item">
+          <HomeRechargeCard site={rechargeSite} />
+        </div>
+        <div className="home-masonry-item">
           {/* 让短片跟着精选列表排版，避免多栏瀑布流将它提前填入首屏。 */}
           <div className="flex min-w-0 flex-col gap-4">
             <HomePrimaryColumnsClient featuredReading={featuredReading} />
@@ -489,9 +492,6 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
         <div className="home-masonry-item"><HomeBookCards /></div>
         <div className="home-masonry-item">
           <HomeOpinionPanel />
-        </div>
-        <div className="home-masonry-item">
-          <HomeRechargeCard site={rechargeSite} />
         </div>
         <div className="home-masonry-item">
           <HomeRuanYifengFeed />

@@ -545,7 +545,7 @@ test('同一篇文章多次执行在台账里只记一条', async () => {
   assert.equal(combined.jobs[0].results.find((result) => result.platformId === 'csdn').status, 'failed')
 })
 
-test('按平台进度筛选先按篇计数，再筛选和分页，审核与发布分开', async () => {
+test('按平台进度筛选先按篇计数，再筛选和分页，待审也计入已发布', async () => {
   const db = await createD1()
   const first = await createDistributionJob(db, {
     ...ARTICLE, contentKey: 'mixed', platformIds: ['juejin', 'csdn', 'zhihu', 'weibo'],
@@ -559,19 +559,19 @@ test('按平台进度筛选先按篇计数，再筛选和分页，审核与发�
   await createDistributionJob(db, { ...ARTICLE, contentKey: 'waiting', platformIds: ['csdn'] }, { now: 2_000 })
   const cancelled = await createDistributionJob(db, { ...ARTICLE, contentKey: 'cancelled', platformIds: ['csdn'] }, { now: 3_000 })
   await cancelDistributionJob(db, cancelled.id, 3_100)
-  const counts = { all: 3, published: 1, reviewing: 1, failed: 1, pending: 2 }
+  const counts = { all: 3, published: 1, reviewing: 0, failed: 1, pending: 2 }
   const second = await listDistributionJobs(db, { progress: 'pending', limit: 1, offset: 1 })
   assert.equal(second.total, 2)
   assert.deepEqual(second.progressCounts, counts)
   assert.deepEqual(second.jobs.map((job) => job.id), [first.id])
   assert.deepEqual(distributionProgress(second.jobs[0]), {
-    total: 4, published: 1, reviewing: 1, failed: 1, pending: 1, skipped: 0, cancelled: 0,
+    total: 4, published: 2, reviewing: 0, failed: 1, pending: 1, skipped: 0, cancelled: 0,
   })
   const failed = await listDistributionJobs(db, { progress: 'failed' })
   assert.deepEqual(failed.progressCounts, counts)
   assert.deepEqual(failed.jobs.map((job) => job.id), [first.id])
   const scoped = await listDistributionJobs(db, { progress: 'failed', platform: 'zhihu' })
-  assert.deepEqual(scoped.progressCounts, { all: 1, published: 0, reviewing: 1, failed: 0, pending: 0 })
+  assert.deepEqual(scoped.progressCounts, { all: 1, published: 1, reviewing: 0, failed: 0, pending: 0 })
   assert.equal(scoped.total, 0)
   const reviewing = await listDistributionJobs(db, { progress: 'reviewing', platform: 'zhihu' })
   assert.equal(reviewing.total, 1)
@@ -755,7 +755,7 @@ test('跳过：必须写原因，不要求重试，收尾不计入（#897）', a
   const finished = await finishDistributionJob(db, id, token, 5_000)
   assert.equal(finished.status, 'done')
   const { progressCounts, jobs } = await listDistributionJobs(db, { status: 'done' })
-  assert.deepEqual(progressCounts, { all: 1, published: 0, reviewing: 1, failed: 0, pending: 0 })
+  assert.deepEqual(progressCounts, { all: 1, published: 1, reviewing: 0, failed: 0, pending: 0 })
   assert.equal(distributionProgress(jobs[0]).skipped, 2)
 })
 
@@ -861,7 +861,47 @@ test('catchup requires daily allocation and filters reviewing/published from ret
   assert.deepEqual(retry.platformIds, ['csdn'])
   const history = await distributionHistory(db)
   assert.equal(history.articleCount, 1)
-  assert.equal(history.platforms.reviewing, 1)
-  assert.equal(history.platforms.published, 0)
+  assert.equal(history.platforms.reviewing, 0)
+  assert.equal(history.platforms.published, 1)
   assert.deepEqual(history.backlog[0].remaining, ['csdn'])
+})
+
+test('补发计划被独立批次覆盖后显示分发完成，审核结果不触发重投', async () => {
+  const db = await createD1()
+  const raw = {
+    title: 'Claude Skills', url: 'https://2aran.com/articles/skills', contentKey: 'article:skills',
+    markdown: '# Skills\nBody', platformIds: ['juejin', 'twitter', 'weibo', 'csdn', 'xiaohongshu', 'toutiao', '51cto'],
+  }
+  const plan = await createDistributionJob(db, raw, { catchupOrder: 1 })
+  await claimCatchupDay(db, Date.now() + 100)
+  const run = await createDistributionJob(db, raw, { duplicatePolicy: 'create_new' })
+  const agent = { agent: 'T3', model: 'GPT6.3Astra M' }
+  await claimDistributionJob(db, run.id, run.token)
+  for (const platformId of raw.platformIds) {
+    await reportDistributionResult(db, run.id, run.token, {
+      ...agent, platformId, status: platformId === 'csdn' ? 'reviewing' : 'published',
+      articleUrl: 'https://example.com/post/' + platformId, notes: platformId === 'juejin' ? '已收稿，审核未通过' : '已收稿',
+    })
+  }
+  await reportDistributionRetro(db, run.id, run.token, { ...agent, summary: '七个平台已收稿', issues: [] })
+  await finishDistributionJob(db, run.id, run.token)
+  const { jobs: [job] } = await listDistributionJobs(db, { status: 'done' })
+  assert.equal(job?.id, run.id)
+  await createDistributionJob(db, { ...ARTICLE, contentKey: 'article:normal' })
+  await createDistributionJob(db, { ...raw, contentKey: 'article:second', url: 'https://2aran.com/articles/second' }, { catchupOrder: 2 })
+  const scoped = await listDistributionJobs(db, { catchupOnly: true, limit: 1 })
+  assert.equal(scoped.total, 2)
+  assert.equal(scoped.progressCounts.all, 2)
+  assert.equal(scoped.jobs[0].id, run.id)
+  assert.equal(scoped.jobs[0].results.length, 7)
+  assert.equal((await listDistributionJobs(db, { catchupOnly: true, status: 'pending' })).total, 1)
+  assert.ok(job.memberIds.includes(plan.id))
+  assert.equal(job.passCount, 1)
+  assert.equal(job.tokenExpiresAt, 0)
+  assert.equal(distributionProgress(job).published, 7)
+  assert.equal(job.results.find((r) => r.platformId === 'juejin').notes, '已收稿，审核未通过')
+  assert.equal((await listDistributionJobs(db, { status: 'pending' })).total, 2)
+  assert.equal((await distributionHistory(db)).backlog[0].complete, true)
+  await assert.rejects(claimDistributionJob(db, plan.id, plan.token), /CATCHUP_ALREADY_COMPLETE/)
+  await assert.rejects(reissueDistributionJobToken(db, plan.id), /JOB_NOT_ACTIVE/)
 })

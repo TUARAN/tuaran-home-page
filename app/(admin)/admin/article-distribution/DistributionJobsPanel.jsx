@@ -27,7 +27,7 @@ import {
 const JOB_STATUS = {
   pending: { label: '待领取', tone: 'neutral' },
   claimed: { label: '执行中', tone: 'info' },
-  done: { label: '执行完毕', tone: 'success' },
+  done: { label: '分发完成', tone: 'success' },
   partial: { label: '部分完成', tone: 'warning' },
   failed: { label: '失败', tone: 'danger' },
   cancelled: { label: '已取消', tone: 'neutral' },
@@ -64,7 +64,7 @@ function JobsPagination({ page, total, pageSize, onChange }) {
   )
 }
 
-const RESULT_TONES = { published: 'success', reviewing: 'info', draft: 'warning', failed: 'danger', skipped: 'neutral' }
+const RESULT_TONES = { published: 'success', reviewing: 'success', draft: 'warning', failed: 'danger', skipped: 'neutral' }
 
 const controlClass = 'h-9 min-w-0 rounded-md border border-[#d8dad0] bg-white px-2 text-[12px] text-[#3f4039] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:bg-[#10161f] dark:text-gray-200'
 
@@ -95,6 +95,7 @@ function isActive(job) {
 
 function resultLabel(result, cancelled) {
   if (!result) return cancelled ? '已取消' : '未回报'
+  if (result.status === 'reviewing') return '已发布（收稿时审核中）'
   return RESULT_STATUS_LABELS[result.status] || result.status
 }
 
@@ -390,6 +391,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onCopyPass, onSaveNote, on
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 text-[13px] leading-6 text-[#3f4039] dark:text-gray-200">
           <PlatformProgress job={job} />
+          <p className="m-0 text-xs text-[var(--admin-muted)]">已发布表示平台已接收投稿。审核中或审核未通过均算分发成功，无需重发。仅保存草稿不算发布。</p>
           <div className="flex flex-wrap gap-1.5">
             {job.platformIds.map((id) => (
               <PlatformResultPill key={id} platformId={id} result={results.get(id)} cancelled={job.status === 'cancelled'} mode={job.platformModes?.[id] || job.contentShape} />
@@ -453,7 +455,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onCopyPass, onSaveNote, on
                   ) : null}
                   {hasText(result?.notes) ? (
                     <div className="mt-2">
-                      <p className="m-0 text-[11px] font-medium text-[#82847a] dark:text-gray-500">问题与处理</p>
+                      <p className="m-0 text-[11px] font-medium text-[#82847a] dark:text-gray-500">发布凭据与平台反馈</p>
                       <p className="m-0 whitespace-pre-wrap break-words">{result.notes}</p>
                     </div>
                   ) : null}
@@ -486,7 +488,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onCopyPass, onSaveNote, on
                   </AdminButton>
                 )}
               </>
-            ) : (
+            ) : job.hasCoveredPlan ? null : (
               <AdminButton type="button" size="sm" variant="danger" className="w-full sm:w-auto" onClick={() => onAct(job, 'delete')} disabled={busy}>
                 <IconTrash size={15} /> 删除任务
               </AdminButton>
@@ -503,7 +505,7 @@ function ExecutorStats({ stats }) {
   if (!stats.length) return <p className="py-6 text-center text-[var(--admin-muted)]">暂无 Agent 执行回报</p>
   return (
     <div className="min-w-0 space-y-2">
-      <p className="m-0 text-[12px] font-medium text-[#53554d] dark:text-gray-300">按 Agent 和模型汇总平台回报，已发布和审核中计入执行成功，跳过不计入。</p>
+      <p className="m-0 text-[12px] font-medium text-[#53554d] dark:text-gray-300">按 Agent 和模型汇总平台回报，平台收稿即计入执行成功，审核结果不影响成功率，跳过不计入。</p>
       <DataTable rows={stats} rowKey={(row) => JSON.stringify([row.agent, row.model])} className="!touch-auto" tableClassName="min-w-[680px] !w-full" columns={[
         { key: 'label', header: '执行者', render: (row) => row.label + (row.fast ? ' · 快速档' : '') },
         { key: 'jobs', header: '任务数', align: 'right' },
@@ -516,7 +518,7 @@ function ExecutorStats({ stats }) {
   )
 }
 
-export default function DistributionJobsPanel({ className = '', initialShape = 'article', dashboard = '', setSummary }) {
+export default function DistributionJobsPanel({ className = '', initialShape = 'article', dashboard = '', catchupOnly = false, setSummary }) {
   const [progressCounts, setProgressCounts] = useState(null)
   const [showFilters, setShowFilters] = useState(false)
   const requestRef = useRef(null)
@@ -547,6 +549,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
         page: String(jobsPage),
         pageSize: String(JOBS_PAGE_SIZE),
       })
+      if (catchupOnly) params.set('scope', 'catchup')
       if (filters.progress) params.set('progress', filters.progress)
       if (filters.status) params.set('status', filters.status)
       if (filters.shape) params.set('shape', filters.shape)
@@ -578,7 +581,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       setSummary((old) => ({ ...old, loading: false, error: true }))
       setState({ loading: false, error: error.message, notice: '' })
     }
-  }, [filters, jobsPage, setSummary])
+  }, [catchupOnly, filters, jobsPage, setSummary])
 
   useEffect(() => {
     // 写操作结束时可能已切到另一页或换了筛选条件。
@@ -605,7 +608,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
     [jobs, selectedIds],
   )
   const selectedDeletableCount = useMemo(
-    () => jobs.filter((job) => selectedIds.has(job.id) && !isActive(job)).length,
+    () => jobs.filter((job) => selectedIds.has(job.id) && !isActive(job) && !job.hasCoveredPlan).length,
     [jobs, selectedIds],
   )
 
@@ -644,7 +647,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
   }
 
   async function batchDelete() {
-    const ids = jobs.filter((job) => selectedIds.has(job.id) && !isActive(job)).map((job) => job.id)
+    const ids = jobs.filter((job) => selectedIds.has(job.id) && !isActive(job) && !job.hasCoveredPlan).map((job) => job.id)
     if (!ids.length) return
     if (!window.confirm(`删除选中的 ${ids.length} 个任务？回报、复盘与拒绝事件将一并清除，且不可恢复。`)) return
     setBatchBusy(true)
@@ -904,7 +907,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
           <h2 className="m-0 text-sm font-semibold">{dashboard === 'feedback' ? `Agent执行反馈 · ${executorStats.length} 组` : '核验与补发'}</h2>
           <AdminButton size="sm" disabled={state.loading} onClick={load}><IconRefresh size={15} /> 刷新</AdminButton>
         </div>
-        {dashboard !== 'feedback' && <p className="m-0 text-sm text-[var(--admin-muted)]">用于漏发、失败和审核状态的核验与后续处理。先核对平台结果，经人工确认后继续补发或重试；常规分发任务在「任务台」管理。</p>}
+        {dashboard !== 'feedback' && <p className="m-0 text-sm text-[var(--admin-muted)]">按批次汇总核验与补发进度。逐篇状态、平台回执和执行备注请到任务台查看。</p>}
         {state.loading ? <p role="status">正在读取记录…</p> : state.error ? <p role="alert">{state.error}</p> : (
           dashboard === 'feedback' ? <ExecutorStats stats={executorStats} /> : <DistributionHistory history={history} />
         )}
@@ -915,6 +918,13 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
   return (
     <Section className={className}>
       <div className="min-w-0 space-y-3 text-sm" aria-busy={state.loading}>
+        {catchupOnly && (
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <strong>近期译稿核验与补发 · 共 {history?.backlog?.length ?? '—'} 篇</strong>
+            <a href="?tab=jobs" className="underline underline-offset-4">显示全部任务</a>
+            <a href="?tab=stats" className="underline underline-offset-4">返回批次汇总</a>
+          </div>
+        )}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <select aria-label="按形态筛选" className={`${controlClass} max-w-full font-medium`} value={filters.shape} onChange={(event) => setFilter('shape', event.target.value)}>
             {CONTENT_SHAPE_FILTER_OPTIONS.map((option) => <option key={option.value || 'all'} value={option.value}>{option.label}</option>)}

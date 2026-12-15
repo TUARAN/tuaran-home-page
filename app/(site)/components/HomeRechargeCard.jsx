@@ -36,7 +36,7 @@ export default function HomeRechargeCard({ site }) {
           <circle cx="17" cy="92" r="3" fill="currentColor" />
         </svg>
         <span className={styles.action}>
-          <T zh="去逍遥世界查看套餐与价格" en="View plans and prices at Xiaoyao" />
+          <T zh="查看充值套餐与价格" en="View plans and prices at Xiaoyao" />
           <IconArrowUpRight aria-hidden="true" size={17} stroke={1.8} />
         </span>
       </a>

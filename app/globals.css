@@ -6034,6 +6034,37 @@
       padding: 0 0.9rem;
     }
 
+    .home-main-grid .home-codex-reset-panel,
+    .home-main-grid .home-grok-status-panel {
+      width: calc(100% - 1.8rem);
+      margin: 0.25rem 0.9rem 0.5rem;
+      padding: 0.85rem;
+      border: 1px solid var(--site-line);
+      border-radius: 0.625rem;
+      background: var(--site-panel-strong);
+      box-shadow: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
+    .home-codex-reset-panel .home-section-title,
+    .home-grok-status-panel .home-section-title {
+      font-family: inherit;
+      font-size: 1.125rem;
+    }
+
+    .home-codex-reset-panel .home-section-icon-action,
+    .home-grok-status-panel .home-section-icon-action {
+      width: 2rem;
+      height: 2rem;
+      box-shadow: none;
+    }
+
+    .home-codex-reset-strip,
+    .home-grok-status-strip {
+      border-radius: 0.5rem;
+    }
+
     .home-matrixlink {
       width: min(calc(100% - 1.8rem), 420px);
       margin-inline: 0.9rem;

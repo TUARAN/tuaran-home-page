@@ -107,24 +107,23 @@
   gap: .35rem .5rem;
 }
 
-/* 手机端与文章列表共用平铺分区，避免独立浮卡打断内容流。 */
+/* 手机端用轻边框收拢内容，保持紧凑且不产生悬浮感。 */
 @media (max-width: 767px) {
   .promo,
   .promo:hover,
   .promo:focus-within {
-    margin-inline: .9rem;
-    border: 0;
-    border-bottom: 1px solid var(--site-line);
-    border-radius: 0;
-    background: transparent;
+    margin: .25rem .9rem .5rem;
+    border: 1px solid color-mix(in srgb, var(--site-line) 80%, var(--sem-warn-line));
+    border-radius: .625rem;
+    background: color-mix(in srgb, var(--site-panel-strong) 92%, var(--sem-warn-bg));
     box-shadow: none;
   }
 
   .promo .card {
     grid-template-columns: minmax(0, 1fr);
-    gap: .65rem;
-    padding: .85rem 0 1rem;
-    border-radius: 0;
+    gap: .6rem;
+    padding: .85rem;
+    border-radius: .625rem;
   }
 
   .heading h2 {
@@ -142,8 +141,8 @@
   .orbit { display: none; }
 
   .action {
-    padding-top: .15rem;
-    border-top: 0;
+    padding-top: .65rem;
+    border-top: 1px solid var(--site-line);
     font-size: .8125rem;
   }
 }

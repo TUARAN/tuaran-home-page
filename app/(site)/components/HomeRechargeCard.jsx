@@ -40,7 +40,7 @@ export default function HomeRechargeCard({ site }) {
           data-analytics-surface="home_recharge"
           data-analytics-destination-id={site.id}
         >
-          <T zh="站长力荐、价格最优、服务最稳" en="Recommended by the site owner · Best prices · Most reliable service" />
+          <T zh="站长力荐、价格更优、服务更稳" en="Recommended by the site owner · Better prices · More reliable service" />
           <IconArrowUpRight aria-hidden="true" size={17} stroke={1.8} />
         </a>
       </div>

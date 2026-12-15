@@ -89,7 +89,7 @@ test('上报事件带 resultId，旧库缺列时退回旧插入', async () => {
   assert.equal(recorded.outcomesSaved, false)
 })
 
-test('回查数据写入三张表，粉丝快照按北京时间日期', async () => {
+test('回查数据写入汇总与带时间的观察表，粉丝快照按北京时间日期', async () => {
   const statements = []
   const db = {
     prepare(sql) { return { sql, bind(...values) { this.values = values; return this } } },
@@ -103,7 +103,7 @@ test('回查数据写入三张表，粉丝快照按北京时间日期', async ()
   }, { accountHandle: 'tuaranx', now: NOW })
   const saved = await recordXOutcomes(db, outcomes, { deviceId: 'd1', now: NOW })
   assert.deepEqual(saved, { saved: true, followers: 1, sightings: 1, posts: 1 })
-  assert.equal(statements.length, 3)
+  assert.equal(statements.length, 4)
   assert.equal(statements[0].values[1], '2026-12-15')
   assert.match(statements[1].sql, /MIN\(x_follower_sightings\.first_seen_at/)
   assert.match(statements[2].sql, /MAX\(x_post_outcomes\.replies/)
@@ -170,7 +170,7 @@ test('读取指标：按账号算三项', async () => {
         async all() {
           if (text.includes('x_follower_snapshots')) return { results: [{ date: '2026-12-15', followers: 30 }, { date: '2026-12-08', followers: 25 }] }
           if (text.includes('mutual-target-follow')) return { results: [{ followedAt: NOW - 10 * DAY, firstSeenAt: NOW - 9 * DAY }, { followedAt: NOW - 10 * DAY, firstSeenAt: null }] }
-          if (text.includes('x_post_outcomes')) {
+          if (text.includes('x_post_observations')) {
             assert.deepEqual(this.values.slice(0, 3), ['timeline-reply', 'kol-reply', 'tuaranx'])
             return { results: [{ sentAt: NOW - 9 * DAY, observedAt: NOW - 2 * DAY, replies: 3 }] }
           }

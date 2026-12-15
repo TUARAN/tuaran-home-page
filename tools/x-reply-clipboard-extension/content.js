@@ -1,5 +1,7 @@
 (function () {
   "use strict";
+  // Dedicated observation tabs must never start writing tasks or restore a draft.
+  if (new URLSearchParams(location.search).has("xrcOutcomeReadOnly")) return;
 
   try { if (sessionStorage.getItem("xrcContextTab") === "1") return; } catch (error) {}
 
@@ -5643,7 +5645,7 @@
       activeAiRequestId = requestId;
       const sent = chrome.runtime.sendMessage({
         type, postText, avoidReply, conversation, inviteGrok,
-        mode: state.assistantMode, requestId,
+        mode: state.assistantMode, requestId, targetId: state.pendingTweetId,
         interactionMarket: currentInteractionMarket()
       }, (response) => {
         if (activeAiRequestId === requestId) activeAiRequestId = "";
@@ -5656,6 +5658,7 @@
           reject(new Error(response?.error || "模型请求失败"));
           return;
         }
+        state.pendingOutcomeContext = response.context || null;
         resolve(String(response.reply || "").trim());
       });
       if (sent && typeof sent.catch === "function") sent.catch(() => {});
@@ -8399,6 +8402,7 @@
           result: "success",
           targetId: next.id,
           resultId: takeSentReplyId(),
+          context: state.replyMode === "ai" && state.pendingOutcomeContext?.targetId === next.id && state.pendingOutcomeContext.accountHandle === (currentAccountHandle() || lastKnownAccountHandle).toLowerCase() ? state.pendingOutcomeContext : null,
           accountHandle: currentAccountHandle() || lastKnownAccountHandle
         });
         if (state.assistantMode !== "notifications") state.pageCount += 1;

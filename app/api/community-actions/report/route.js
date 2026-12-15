@@ -1,3 +1,4 @@
+import { readOutcomeLoop } from '../../../../lib/x/outcomeLoop'
 import { getD1 } from '../../../../lib/db/d1'
 import {
   COMMUNITY_ACTION_SECRET_HEADER,
@@ -45,7 +46,7 @@ export async function POST(req) {
 
   // Some deployed proxies only forward POST for this endpoint. Keep cloud
   // history sync compatible with those deployments while GET is rolled out.
-  if (body.action === 'pull') {
+  if (body.action === 'pull' || body.action === 'outcomes') {
     try {
       const authorized = await authorizeCommunitySecret(db, req.headers.get(COMMUNITY_ACTION_SECRET_HEADER), {
         deviceId: body.deviceId || '',
@@ -53,6 +54,10 @@ export async function POST(req) {
         bind: Boolean(body.deviceId),
       })
       if (!authorized.ok) return Response.json({ ok: false, error: authorized.error }, { status: authorized.status })
+      if (body.action === 'outcomes') {
+        const data = await readOutcomeLoop(db, body.accountHandle)
+        return Response.json(data, { status: data.ok ? 200 : 400, headers: { 'Cache-Control': 'no-store' } })
+      }
       const history = await readCommunityActionHistory(db, { accountHandle: body.accountHandle || '' })
       if (!history.ok) return Response.json(history, { status: 400 })
       return Response.json(history)

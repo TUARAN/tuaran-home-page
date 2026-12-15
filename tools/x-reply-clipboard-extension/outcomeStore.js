@@ -137,6 +137,14 @@
             .forEach((key) => { delete current.sightings[key]; });
         }
 
+        for (const post of Array.isArray(raw?.posts) ? raw.posts : []) {
+          const result = current.results.find(item => item.id === String(post.id));
+          if (result) {
+            const age = Number(post.observedAt || now) - result.at;
+            if (age >= DAY_MS && age <= 7 * DAY_MS) result.day1 = true;
+            if (age >= 6 * DAY_MS && age <= 7 * DAY_MS) result.day7 = true;
+          }
+        }
         const known = new Set(pruneResults(current.results, now).map((item) => item.id));
         for (const item of Array.isArray(raw?.posts) ? raw.posts : []) {
           const id = String(item?.id || "");
@@ -227,7 +235,9 @@
       return wire;
     }
 
-    return { rememberResult, knownResultIds, recordObservation, pendingOutcomes, ackOutcomes, wireOutcomes };
+    async function knownResults(handle) { return pruneResults(account(await readAll(), handleOf(handle)).results, clock()); }
+
+    return { knownResults, rememberResult, knownResultIds, recordObservation, pendingOutcomes, ackOutcomes, wireOutcomes };
   }
 
   const api = { createOutcomeStore, STORAGE_KEY };

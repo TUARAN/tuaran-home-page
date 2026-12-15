@@ -93,21 +93,22 @@ function isActive(job) {
   return job.status === 'pending' || job.status === 'claimed'
 }
 
-function resultLabel(result) {
-  return result ? RESULT_STATUS_LABELS[result.status] || result.status : '未回报'
+function resultLabel(result, cancelled) {
+  if (!result) return cancelled ? '已取消' : '未回报'
+  return RESULT_STATUS_LABELS[result.status] || result.status
 }
 
 function deviationCount(job) {
   return job.results.filter((result) => hasText(result.playbookDeviation)).length
 }
 
-function PlatformResultPill({ platformId, result, withLink = true, mode = '' }) {
+function PlatformResultPill({ platformId, result, cancelled, withLink = true, mode = '' }) {
   const name = mode === 'short'
     ? shortPlatformProduct(platformId).shortLabel
     : distributionPlatformShortLabel(platformId)
   const pill = (
     <StatusPill tone={result ? RESULT_TONES[result.status] : 'neutral'} size="sm" icon={false}>
-      {name} · {resultLabel(result)}
+      {name} · {resultLabel(result, cancelled)}
     </StatusPill>
   )
   if (withLink && result?.articleUrl && /^https?:\/\//.test(result.articleUrl)) {
@@ -391,7 +392,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onCopyPass, onSaveNote, on
           <PlatformProgress job={job} />
           <div className="flex flex-wrap gap-1.5">
             {job.platformIds.map((id) => (
-              <PlatformResultPill key={id} platformId={id} result={results.get(id)} mode={job.platformModes?.[id] || job.contentShape} />
+              <PlatformResultPill key={id} platformId={id} result={results.get(id)} cancelled={job.status === 'cancelled'} mode={job.platformModes?.[id] || job.contentShape} />
             ))}
           </div>
           <JobPassesSection passes={job.passes} busy={busy} onCopyPass={onCopyPass} />
@@ -432,7 +433,7 @@ function JobDetailDialog({ job, busy, onClose, onAct, onCopyPass, onSaveNote, on
               return (
                 <article key={platformId} className="rounded-lg border border-[#e1e2d9] p-3 dark:border-[#263142]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <PlatformResultPill platformId={platformId} result={result} withLink={false} mode={mode} />
+                    <PlatformResultPill platformId={platformId} result={result} cancelled={job.status === 'cancelled'} withLink={false} mode={mode} />
                     <span className="text-[11px] text-[#82847a] dark:text-gray-500">
                       {platformModeLabel(mode, platformId)}
                       {result?.reportedAt ? ` · ${formatTime(result.reportedAt)} 回报` : ''}
@@ -531,6 +532,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
   const [progressCounts, setProgressCounts] = useState(null)
   const [showFilters, setShowFilters] = useState(false)
   const requestRef = useRef(null)
+  const refreshList = useRef(null)
   const lastSearch = useRef('')
   const [history, setHistory] = useState(null)
   const [jobs, setJobs] = useState([])
@@ -588,6 +590,8 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
   }, [filters, jobsPage])
 
   useEffect(() => {
+    // 写操作结束时可能已切到另一页或换了筛选条件。
+    refreshList.current = load
     const searching = filters.query.trim() && lastSearch.current !== filters.query
     lastSearch.current = filters.query
     // 每次查询都要读取历史记录，连续输入时只发送最后一次。
@@ -595,6 +599,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
     if (!searching) load()
     return () => {
       clearTimeout(timer)
+      refreshList.current = null
       requestRef.current?.abort()
     }
   }, [load, filters.query])
@@ -638,7 +643,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       let notice = `已取消 ${data.cancelled || ids.length} 个任务。`
       if (skipped) notice += `另有 ${skipped} 个已无法取消（状态已变）。`
       setSelectedIds(new Set())
-      await load()
+      await refreshList.current?.()
       setState((current) => ({ ...current, notice, error: '' }))
     } catch (error) {
       setState((current) => ({ ...current, error: error.message }))
@@ -665,7 +670,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       if (skipped) notice += `另有 ${skipped} 个未删除（进行中或已不存在）。`
       setSelectedIds(new Set())
       if (ids.some((id) => id === detailId)) setDetailId('')
-      await load()
+      await refreshList.current?.()
       setState((current) => ({ ...current, notice, error: '' }))
     } catch (error) {
       setState((current) => ({ ...current, error: error.message }))
@@ -684,7 +689,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
-      await load()
+      await refreshList.current?.()
       setState((current) => ({ ...current, notice: '计划执行时间已保存。', error: '' }))
     } catch (error) {
       setState((current) => ({ ...current, error: error.message }))
@@ -703,7 +708,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
-      await load()
+      await refreshList.current?.()
       setState((current) => ({ ...current, notice: '备注已保存。', error: '' }))
     } catch (error) {
       setState((current) => ({ ...current, error: error.message }))
@@ -722,7 +727,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
-      await load()
+      await refreshList.current?.()
       setState((current) => ({ ...current, notice: '调用者已保存。', error: '' }))
     } catch (error) {
       setState((current) => ({ ...current, error: error.message }))
@@ -771,7 +776,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
         notice = action === 'delete' ? '任务已删除。' : '任务已取消。'
         if (action === 'delete') setDetailId('')
       }
-      await load()
+      await refreshList.current?.()
       setState((current) => ({ ...current, notice }))
     } catch (error) {
       const message = error.message === 'JOB_STILL_ACTIVE'
@@ -792,7 +797,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
         passIndex: pass.passIndex,
         plannedAt: pass.plannedAt,
       })
-      await load()
+      await refreshList.current?.()
       setState((current) => ({ ...current, notice, error: '' }))
     } catch (error) {
       setState((current) => ({ ...current, error: error.message }))
@@ -991,6 +996,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
             rows={jobs}
             rowKey={(job) => job.id}
             selection={tableSelection}
+            className="!touch-auto"
             tableClassName="w-full min-w-full table-fixed"
             empty={<p className="m-0 py-6 text-center text-xs text-[#7b7d72] dark:text-gray-500">{filtered ? '没有符合筛选条件的记录。' : `暂无${shapeLabel}分发记录。`}</p>}
           />

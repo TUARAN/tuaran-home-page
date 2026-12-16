@@ -413,7 +413,7 @@ export default async function ResearchDetailPage({ params }) {
         <ArticleComments articleKey={articleKey} />
       </div>
       <TopicDisclaimer kind={disclaimerKind} className="mt-8" />
-      <ArticleFooterCta />
+      <ArticleFooterCta contentKey={articleKey} />
     </div>
   )
 }

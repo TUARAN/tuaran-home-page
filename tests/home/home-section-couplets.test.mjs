@@ -151,7 +151,7 @@ test('existing captions, kicker, wechat id, and owner line stay in place', () =>
   assert.equal(featured.includes('home-section-description'), false)
   assert.equal(opinion.includes('热点事件、公开讨论与观点变化'), false)
   assert.equal(opinion.includes('home-section-description'), false)
-  assert.match(sources['lib/site/siteNav.js'], /desc: 'AI 智能体、前端工程、开源与著作'/)
+  assert.match(sources['lib/site/siteNav.js'], /desc: 'AI 智能体落地、开源与著作'/)
   assert.match(works, /OpenClaw · \{OPENCLAW_ACHIEVEMENT_COUNT\} merged/)
   assert.match(page, /输入决定输出，输出暴露输入/)
   assert.match(page, /项目合作、产品交流，加微信/)

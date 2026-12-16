@@ -32,7 +32,7 @@ const HELP_SECTIONS = [
   {
     id: 'getting-started', title: '了解本站', items: [
       {
-        id: 'about-site', title: '关于本站', description: '2aran.com 是涂阿燃维护的前端与 AI 工程个人站。', icon: IconHome,
+        id: 'about-site', title: '关于本站', description: '2aran.com 是涂阿燃维护的个人站，写 AI Agent 落地与社会观察。', icon: IconHome,
         steps: [
           '站点集中呈现原创文章、专题分析、真实项目复盘、工程实践、交互作品和整理后的资料。',
           '内容由涂阿燃选题、核验并承担最终责任；搜索、代码和大模型工具用于整理、校对和辅助表达。',

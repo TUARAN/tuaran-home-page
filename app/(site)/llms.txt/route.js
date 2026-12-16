@@ -9,7 +9,7 @@ export const revalidate = 3600
 const SITE_URL = 'https://2aran.com'
 const SITE_TITLE = '涂阿燃（tuaran）的网络日志'
 const SITE_DESC =
-  `涂阿燃（TUARAN，微信 ${WECHAT_CONTACT.value}）：AI 智能体、前端工程与开源实践，著有《AI大模型的底层逻辑》《程序员成长手记》《AI Bots 通关指南》。` +
+  `涂阿燃（TUARAN，微信 ${WECHAT_CONTACT.value}）：AI Agent 前沿部署（FDE）、社会观察与开源实践，著有《AI大模型的底层逻辑》《程序员成长手记》《AI Bots 通关指南》。` +
   '主理博主联盟与前端周看。市场、健康和其他观察仍可检索。'
 
 function line(entry) {

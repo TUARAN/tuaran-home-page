@@ -31,7 +31,6 @@ export const metadata = {
     '简历',
     'AI 前沿部署工程师',
     'FDE',
-    '前端工程师',
     'AI Agent',
   ],
   alternates: { canonical: RESUME_PATH },
@@ -58,7 +57,7 @@ const resumeStructuredData = {
     '@id': 'https://2aran.com/about#person',
     name: resumeProfile.name,
     alternateName: ['TUARAN', ...resumeProfile.aliases],
-    jobTitle: ['AI 前沿部署工程师', '前端工程师'],
+    jobTitle: ['AI Agent 前沿部署工程师（FDE）'],
     url: 'https://2aran.com/about',
     email: 'mailto:tuaran666@gmail.com',
     address: {

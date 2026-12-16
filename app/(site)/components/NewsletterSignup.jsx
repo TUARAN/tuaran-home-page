@@ -10,7 +10,7 @@ async function safeJson(res) {
   }
 }
 
-export default function NewsletterSignup({ source = 'article_footer' }) {
+export default function NewsletterSignup({ source = 'article_footer', series = null }) {
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
@@ -27,12 +27,16 @@ export default function NewsletterSignup({ source = 'article_footer' }) {
       const res = await fetch('/api/newsletter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: value, source }),
+        body: JSON.stringify({ email: value, source, ...(series ? { series: series.key } : {}) }),
       })
       const data = await safeJson(res)
       if (!res.ok) throw new Error(data?.error || `HTTP_${res.status}`)
       setEmail('')
-      setMessage('已订阅。后续会把新文章、资源更新和工具发布整理成邮件发给你。')
+      setMessage(
+        series
+          ? `已订阅「${series.title}」。下一篇上线时会发邮件给你。`
+          : '已订阅。后续会把新文章、资源更新和工具发布整理成邮件发给你。',
+      )
     } catch (err) {
       const code = err?.message || ''
       if (code === 'INVALID_EMAIL') {
@@ -55,13 +59,15 @@ export default function NewsletterSignup({ source = 'article_footer' }) {
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(260px,360px)] md:items-end">
         <div>
           <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#8a6422] dark:text-[#d4ae66]">
-            Newsletter
+            {series ? series.eyebrow : 'Newsletter'}
           </p>
           <h2 className="mb-2 font-serif text-[22px] font-semibold leading-snug text-[#15140f] dark:text-gray-100">
-            每周收一封，少刷一点信息流
+            {series ? series.heading : '每周收一封，少刷一点信息流'}
           </h2>
           <p className="mb-0 text-[13px] leading-6 text-[#66645c] dark:text-gray-400">
-            我会把新文章、专题分析、资源更新和工具发布整理成一封邮件。频率克制，不做日更轰炸。
+            {series
+              ? series.pitch
+              : '我会把新文章、专题分析、资源更新和工具发布整理成一封邮件。频率克制，不做日更轰炸。'}
           </p>
         </div>
         <div>
@@ -87,7 +93,9 @@ export default function NewsletterSignup({ source = 'article_footer' }) {
           {message ? <p className="mb-0 mt-2 text-[12px] leading-5 text-emerald-700 dark:text-emerald-300">{message}</p> : null}
           {error ? <p className="mb-0 mt-2 text-[12px] leading-5 text-rose-600 dark:text-rose-300">{error}</p> : null}
           <p className="mb-0 mt-2 text-[11px] leading-5 text-[#999] dark:text-gray-500">
-            订阅会记录在本站，后续用于发送新文章、资源更新和工具发布提醒。
+            {series
+              ? `订阅会记录在本站，只用于发送「${series.title}」的更新提醒。`
+              : '订阅会记录在本站，后续用于发送新文章、资源更新和工具发布提醒。'}
           </p>
         </div>
       </div>

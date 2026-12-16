@@ -12,7 +12,7 @@ export const revalidate = 3600
 const SITE_URL = 'https://2aran.com'
 const SITE_TITLE = '涂阿燃（tuaran）的网络日志'
 const SITE_DESC =
-  '涂阿燃（安东尼）：前端与 AI 工程化 Agent 工程师；主理博主联盟与前端周看。个人网络日志，记录工程实践、技术情报与创作者增长。'
+  '涂阿燃（安东尼）：AI Agent 前沿部署工程师（FDE），写社会观察；主理博主联盟与前端周看。个人网络日志，记录 AI Agent 落地、社会观察与技术情报。'
 const AUTHOR_EMAIL = 'chaosdefense1@gmail.com'
 const AUTHOR_NAME = '涂阿燃'
 

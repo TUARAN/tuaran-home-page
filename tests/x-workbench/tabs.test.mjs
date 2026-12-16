@@ -6,7 +6,7 @@ import { WORKBENCH_MENU_GROUPS, WORKBENCH_MENU_ITEMS } from '../../app/(x)/x-wor
 
 test('X大互动导航收束为智能体产品与读本', () => {
   assert.deepEqual(WORKBENCH_MENU_GROUPS.map((group) => [group.label, group.items.map((item) => item.label)]), [
-    ['产品', ['大互动智能体', '大互动智能体手册']],
+    ['产品', ['大互动智能体']],
     ['读本', ['大互动理论', '大互动日历', '大互动圆桌', 'Grokbot 秘籍']],
   ])
   const labels = WORKBENCH_MENU_ITEMS.map((item) => item.label)
@@ -15,7 +15,6 @@ test('X大互动导航收束为智能体产品与读本', () => {
   }
   assert.deepEqual(WORKBENCH_MENU_ITEMS.filter((item) => item.href).map((item) => [item.label, item.href, Boolean(item.external)]), [
     ['大互动智能体', '/x-workbench#agents', false],
-    ['大互动智能体手册', '/docs', false],
     ['大互动理论', '/theory', false],
     ['大互动日历', '/calendar', false],
     ['大互动圆桌', '/roundtable', false],
@@ -72,16 +71,16 @@ test('公开首页展示账号池全部智能体，登录后台只留账号与�
   assert.match(operator, /<OpsFrame /)
   assert.doesNotMatch(operator, /排期|海报|ScheduleTab|PosterTab/)
   assert.doesNotMatch(operator, /RadarTab|BoardTab/)
-  assert.match(agentTab, /href="\/docs"[^>]*>大互动智能体手册</)
+  assert.match(agentTab, /href="\/theory#quick-start"[^>]*>大互动理论 · 实践篇</)
   assert.match(operator, /signedIn &&/)
   assert.doesNotMatch(whitepaper, /查看智能体与获取方式|走进圆桌会场|打开日历/)
   assert.match(whitepaper, /<XPage/)
-  assert.match(yellowbook, /https:\/\/x\.2aran\.com\/docs/)
+  assert.match(yellowbook, /https:\/\/x\.2aran\.com\/theory/)
   assert.match(roundtable, /大互动圆桌/)
   assert.match(header, /href: 'https:\/\/x\.2aran\.com\/', label: 'X大互动'/)
   assert.match(shortRoute, /code === 'x'/)
   assert.doesNotMatch(calendar, /className={styles.back}/)
   assert.doesNotMatch(roundtable, /className={styles.back}/)
   assert.match(calendar, /const title = '大互动日历'/)
-  assert.match(yellowbook, /const title = '大互动智能体手册'/)
+  assert.match(yellowbook, /LegacyDocsRedirect/)
 })

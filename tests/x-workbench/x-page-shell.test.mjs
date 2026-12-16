@@ -6,22 +6,21 @@ import { xPageNeighbors } from '../../app/(x)/x-workbench/tabs.js'
 
 const page = (rel) => readFile(new URL(`../../app/${rel}`, import.meta.url), 'utf8')
 
-test('上一页 / 下一页按顶栏顺序串起六个入口', () => {
+test('上一页 / 下一页按顶栏顺序串起五个入口', () => {
   assert.equal(xPageNeighbors('/x-workbench').group.label, '产品')
-  assert.equal(xPageNeighbors('/x-workbench').next.href, '/docs')
-  assert.equal(xPageNeighbors('/docs').group.label, '产品')
-  assert.equal(xPageNeighbors('/docs').next.href, '/theory')
+  assert.equal(xPageNeighbors('/x-workbench').next.href, '/theory')
+  assert.equal(xPageNeighbors('/docs').group.label, '读本')
+  assert.equal(xPageNeighbors('/docs').next.href, '/calendar')
   assert.equal(xPageNeighbors('/theory').group.label, '读本')
-  assert.equal(xPageNeighbors('/theory').prev.href, '/docs')
+  assert.equal(xPageNeighbors('/theory').prev.href, '/x-workbench#agents')
   assert.equal(xPageNeighbors('/calendar').next.href, '/roundtable')
   assert.equal(xPageNeighbors('/grokbot').next, null)
   assert.deepEqual(xPageNeighbors('/nope'), { group: null, prev: null, next: null })
 })
 
-test('六个入口页都用共用外壳，顶栏高亮指向自己，标题统一后缀', async () => {
+test('五个入口页都用共用外壳，顶栏高亮指向自己，标题统一后缀', async () => {
   const pages = [
     ['(x)/x-workbench/WorkbenchClient.jsx', '/x-workbench', null],
-    ['(site)/resources/x-reply-clipboard-extension/docs/page.jsx', '/docs', 'title'],
     ['(site)/resources/big-interaction-whitepaper/page.jsx', '/theory', 'bookTitle'],
     ['(site)/resources/big-interaction-whitepaper/calendar/page.jsx', '/calendar', 'title'],
     ['(site)/resources/big-interaction-whitepaper/roundtable/page.jsx', '/roundtable', 'title'],
@@ -95,8 +94,8 @@ test('首页账号卡用机器人头像，五个账号各有专属造型', async
   assert.match(avatar, /viewBox="0 0 48 48"/)
 })
 
-test('黄皮书收录 v5 Harness 结构图且不标为测试版', async () => {
-  const source = await page('(site)/resources/x-reply-clipboard-extension/docs/page.jsx')
+test('实践篇收录 v5 Harness 结构图且不标为测试版', async () => {
+  const source = await page('(site)/resources/x-reply-clipboard-extension/docs/ManualChapters.jsx')
   assert.match(source, /system-architecture-v5-harness\.png/)
   assert.match(source, /系统结构图 · v5 智能体 Harness/)
   assert.doesNotMatch(source, /5\.0 起 · 本地测试/)

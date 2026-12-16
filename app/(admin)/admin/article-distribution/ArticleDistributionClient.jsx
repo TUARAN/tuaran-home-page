@@ -12,6 +12,7 @@ import { DISTRIBUTION_PLAYBOOKS, DISTRIBUTION_SHORT_AGENT_PLATFORM_IDS, DISTRIBU
 import { DISTRIBUTION_PLATFORMS, getDistributionPlatform } from '../../../../lib/distribution/platforms'
 import { shortPlatformRowLabel } from '../../../../lib/distribution/shortPlatformLabels'
 import { DISTRIBUTION_JOB_INVOKERS, invokedByLabel } from '../../../../lib/distribution/invokers'
+import { distributionDisplayStatus } from '../../../../lib/distribution/status'
 import { buildDistributionClaimPrompt } from '../../../../lib/distribution/taskPrompt'
 import { copyPlainText } from '../../../../lib/content/contentClipboard'
 import AdminButton from '../../components/ui/AdminButton'
@@ -59,15 +60,25 @@ const CREATE_ERRORS = {
   BODY_TEXT_TOO_LARGE: '正文超过上限，无法建任务。',
 }
 
-const ACTIVE_JOB_STATUS_LABEL = { pending: '待领取', claimed: '执行中' }
-
 function formatJobTime(value) {
   if (!value) return ''
-  return new Date(value).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date)
+  const pick = (type) => parts.find((part) => part.type === type)?.value || ''
+  return `${pick('year')}-${pick('month')}-${pick('day')} ${pick('hour')}:${pick('minute')}`
 }
 
 function DuplicateJobDialog({ job, busy, onCancel, onCopyOnly, onCreateNew }) {
-  const statusLabel = ACTIVE_JOB_STATUS_LABEL[job.status] || job.status
+  const statusLabel = distributionDisplayStatus(job).label
   const created = formatJobTime(job.createdAt)
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center sm:p-4" role="presentation" onClick={onCancel}>
@@ -628,7 +639,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
                     <option key={value} value={value}>{invokedByLabel(value)}</option>
                   ))}
                 </select>
-                <span className="text-[#82847a] dark:text-gray-500">译文和分发助手建单请选「Grokbot 定时」。</span>
+                <span className="text-[#82847a] dark:text-gray-500">译文和定时分发建单请选「T3 定时」或「Grokbot 定时」。</span>
               </label>
             </div>
             <div className="mt-4 flex flex-col gap-3 rounded-xl border border-[#e1e2d9] bg-[#fafbf6] p-4 dark:border-[#263142] dark:bg-[#0e141d] sm:flex-row sm:items-center sm:justify-between">
@@ -681,7 +692,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
           />
 
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
-            同一篇内容若已有「待领取 / 执行中」任务，再点建任务会弹出确认：多数情况选「仅复制领取指令」即可；只有要并行跑另一条智能体时才新建。任务台详情里的「复制领取指令」也只重签 token。原创、翻译授权、转载声明这类权利声明，智能体会先停下来问你。领取指令 72 小时内有效，过期后在任务台重新复制。
+            同一篇内容若已有「待处理 / 排队中 / 执行中」任务，再点建任务会弹出确认：多数情况选「仅复制领取指令」即可；只有要并行跑另一条智能体时才新建。任务台详情里的「复制领取指令」也只重签 token。原创、翻译授权、转载声明这类权利声明，智能体会先停下来问你。领取指令 72 小时内有效，过期后在任务台重新复制。
           </div>
         </div>
       ) : null}

@@ -8397,7 +8397,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
 test('documentation center opens the 2aran.com docs route with section hashes', async () => {
   const content = await readFile(new URL('content.js', extensionDir), 'utf8')
   const backgroundSource = await readFile(new URL('background.js', extensionDir), 'utf8')
-  const docsPage = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/page.jsx', extensionDir), 'utf8')
+  const docsPage = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/ManualChapters.jsx', extensionDir), 'utf8') + await readFile(new URL('../../lib/interaction/interactionBook.mjs', extensionDir), 'utf8')
   const resourcePage = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/page.jsx', extensionDir), 'utf8')
   assert.doesNotMatch(content, /data-xrc-flow-docs[^>]*>打开站点文档 · 全流程说明/)
   assert.match(content, /DOCS_BASE_URL = "https:\/\/x\.2aran\.com\/docs"/)
@@ -8409,18 +8409,18 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(content, /"mutual-unfollow": \["xrc-docs-mutual-unfollow"/)
   assert.doesNotMatch(content, /data-xrc-docs hidden/)
   assert.doesNotMatch(content, /data-xrc-docs-close/)
-  assert.match(resourcePage, /href=\{`\/resources\/\$\{RESOURCE_SLUG\}\/docs`\}/)
+  assert.match(resourcePage, /href="https:\/\/x\.2aran\.com\/theory#quick-start"/)
   assert.match(docsPage, /id="flow"/)
   assert.match(docsPage, /跑完一次回到队尾/)
   assert.match(docsPage, /TaskShelf/)
   assert.match(docsPage, /id="states"/)
   assert.match(docsPage, /id="risk"/)
   assert.match(docsPage, /id="tasks"/)
-  assert.match(docsPage, /id="comments"/)
+  assert.match(docsPage, /id="agent-comments"/)
   assert.match(docsPage, /id="likes"/)
   assert.match(docsPage, /id="mutual-rules"/)
   assert.match(docsPage, /id="poster"/)
-  assert.match(docsPage, /id="frequency"/)
+  assert.match(docsPage, /id="agent-frequency"/)
   assert.match(docsPage, /id="rules"/)
   assert.match(docsPage, /id="maintenance"/)
   assert.match(docsPage, /id="releases"/)
@@ -8524,8 +8524,8 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(docsPage, /id: 'part-1', heading: '第一篇 · 入门与运行'/)
   assert.match(docsPage, /id: 'part-4', heading: '第四篇 · 历史与观察'/)
   assert.match(docsPage, /id="poster-wave"/)
-  const docsToc = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/DocsToc.jsx', extensionDir), 'utf8')
-  assert.match(docsToc, /BookToc groups=\{groups\}/)
+  const docsToc = await readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/ChapterNav.jsx', extensionDir), 'utf8')
+  assert.match(docsToc, /groups=\{BOOK_GROUPS\}/)
   const bookToc = await readFile(new URL('../../app/(site)/components/book-reader/BookToc.jsx', extensionDir), 'utf8')
   assert.match(bookToc, /onWheel=\{holdManualScroll\}/)
   assert.match(bookToc, /Date\.now\(\) >= manualUntil\.current/)
@@ -8551,7 +8551,7 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
 
 test('each subtask info link targets its own revealed documentation section', async () => {
   const content = await readFile(new URL('content.js', extensionDir), 'utf8')
-  const docsPage = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/page.jsx', import.meta.url), 'utf8')
+  const docsPage = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/ManualChapters.jsx', import.meta.url), 'utf8')
   const hashNavigation = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/DocsHashNavigation.jsx', import.meta.url), 'utf8')
   const targets = ['reply-timeline', 'reply-notifications', 'likes-posts', 'likes-replies', 'mutual-unfollow', 'mutual-followback', 'poster', 'poster-normal', 'poster-wave', 'poster-premium', 'poster-x']
   for (const target of targets) {
@@ -12957,7 +12957,7 @@ test('group chat sharing stays off by default and runs on the own profile', () =
 
 test('group chat sharing has one batch Send and no speed picker', async () => {
   const content = await readFile(new URL('content.js', extensionDir), 'utf8')
-  const docs = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/page.jsx', import.meta.url), 'utf8')
+  const docs = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/ManualChapters.jsx', import.meta.url), 'utf8')
   assert.doesNotMatch(content, /communityPaceTableHtml\(\)|data-xrc-community-pace/)
   assert.match(content, /选中所有可点击的群聊后，只点一次 Send；多选后页面显示 Send separately 时，同样只点这一次。选择窗关闭或出现新提示，且没有失败提示，就记成功/)
   assert.match(docs, /书签右侧的分享按钮/)

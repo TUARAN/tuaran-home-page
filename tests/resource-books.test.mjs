@@ -24,9 +24,9 @@ test('书架目录的每本书都有唯一且可打开的站内页面', () => {
 
 test('馆藏把站长作品和外部作者作品明确分开', () => {
   assert.equal(LIBRARY_COUNTS.self + LIBRARY_COUNTS.external, LIBRARY_BOOKS.length)
-  assert.deepEqual(LIBRARY_COUNTS, { self: 6, external: 5 })
+  assert.deepEqual(LIBRARY_COUNTS, { self: 5, external: 5 })
   const selfCategories = new Set(LIBRARY_BOOKS.filter((book) => book.ownership === 'self').map((book) => book.category))
-  assert.deepEqual(selfCategories, new Set(['出版社图书', '电子小册', '指南手册', '其他原创资源']))
+  assert.deepEqual(selfCategories, new Set(['出版社图书', '电子小册', '其他原创资源']))
 
   for (const book of LIBRARY_BOOKS) {
     assert.ok(book.credit && book.creditLabel, `${book.href} 缺少作者或来源`)
@@ -53,7 +53,7 @@ test('馆藏同时收录出版作品和在线书，封面路径可用', () => {
     assert.ok(existsSync(join(process.cwd(), 'public', cover.slice(1))), `${book.href} 封面不存在`)
   }
   const yellowBooks = LIBRARY_BOOKS.filter((book) => book.coverTone === 'yellow').map((book) => book.title)
-  assert.deepEqual(yellowBooks, ['大互动智能体手册'])
+  assert.deepEqual(yellowBooks, [])
   assert.equal(LIBRARY_BOOKS.some((book) => book.href === '/tools/syncblog-publisher/docs'), false, '已存档的插件黄皮书不进馆藏')
   assert.equal(LIBRARY_BOOKS.find((book) => book.href === '/resources/big-interaction-whitepaper')?.title, '大互动理论')
   assert.equal(LIBRARY_BOOKS.find((book) => book.href === '/resources/big-interaction-whitepaper')?.cover, undefined, '宣传海报不能冒充封面')
@@ -61,7 +61,7 @@ test('馆藏同时收录出版作品和在线书，封面路径可用', () => {
 
 test('黄皮书和绿皮书正文页使用对应纸色', () => {
   const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
-  assert.match(read('app/(site)/resources/x-reply-clipboard-extension/docs/page.jsx'), /<XPage[\s\S]*?tone="yellow"/)
+  assert.match(read('app/(site)/resources/x-reply-clipboard-extension/docs/page.jsx'), /LegacyDocsRedirect/)
   assert.match(read('app/(site)/tools/syncblog-publisher/docs/page.jsx'), /ManualPaper tone="yellow"/)
   assert.match(read('app/(x)/x-workbench/XPage.jsx'), /tone = 'green'[\s\S]*<ManualPaper tone=\{tone\}>/)
   for (const path of ['app/(site)/resources/big-interaction-whitepaper/page.jsx', 'app/(site)/resources/big-interaction-whitepaper/calendar/page.jsx']) {

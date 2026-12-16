@@ -7,6 +7,9 @@ import ContentEngagement from '../../components/ContentEngagement'
 import ContentPvBeacon from '../../components/ContentPvBeacon'
 import SharePageButton from '../../components/SharePageButton'
 import ChapterNav from './ChapterNav'
+import { BOOK_GROUPS } from '../../../../lib/interaction/interactionBook.mjs'
+import { PracticeChapters, ReviewChapters, AppendixChapters } from '../x-reply-clipboard-extension/docs/ManualChapters'
+import DocsHashNavigation from '../x-reply-clipboard-extension/docs/DocsHashNavigation'
 import PlateExhibition from './PlateExhibition'
 import styles from './whitepaper.module.css'
 
@@ -17,9 +20,9 @@ const url = 'https://x.2aran.com/theory'
 const shareUrl = 'https://x.2aran.com/theory'
 const title = '大互动理论'
 const bookTitle = '大互动理论'
-const description = '一本关于主动交流、认真倾听、接收反馈与守住边界的实践读本。循着三层日常台阶、五段行动循环、互动质量整理、退出边界，建立自己的互动方法。'
+const description = '从真实交流到智能体运营：方法、实践、复盘三篇，涵盖互动质量、插件运行、效果观察与持续修正。'
 const published = '2026-10-20'
-const updated = '2026-11-20'
+const updated = '2026-12-15'
 const archiveImageCount = archive.posts.reduce((count, post) => count + (Array.isArray(post.images) ? post.images.length : 0), 0)
 const archivePostsWithoutImages = archive.posts.filter((post) => !post.images?.length).length
 
@@ -46,15 +49,7 @@ export const metadata = {
   twitter: { card: 'summary_large_image', title: bookTitle, description },
 }
 
-const chapters = [
-  { id: 'foreword', number: '序', title: '从一次交流开始' },
-  { id: 'plates', number: '卷首', title: '卷首图版' },
-  { id: 'framework', number: '第一章', title: '走向互动之前' },
-  { id: 'mechanism', number: '第二章', title: '互动怎样形成反馈' },
-  { id: 'quality', number: '第三章', title: '判断互动的质量' },
-  { id: 'boundaries', number: '第四章', title: '边界与局限' },
-  { id: 'archive', number: '资料', title: 'X 原帖归档' },
-]
+
 
 const layers = [
   { number: '01', title: '大睡理论', action: '睡好觉，养足精神', detail: '先恢复注意力和情绪，再安排需要回应的交流。疲惫时做出的判断，往往经不起第二天再看。' },
@@ -120,11 +115,15 @@ const jsonLd = {
   datePublished: published,
   dateModified: updated,
   image: plates.map((plate) => `https://2aran.com${plate.src}`),
-  hasPart: chapters.map((chapter) => ({
+  hasPart: BOOK_GROUPS.flatMap(group => group.items).map((chapter) => ({
     '@type': 'CreativeWork',
-    name: `${chapter.number} ${chapter.title}`,
+    name: chapter.label,
     url: `${url}#${chapter.id}`,
   })),
+}
+
+function BookPart({ id, number, title, description }) {
+  return <header id={id} className={styles.partHeading}><p>{number ? `第${number}篇` : '附录'}</p><h2>{title}</h2><p>{description}</p></header>
 }
 
 export default function BigInteractionWhitepaperPage() {
@@ -132,12 +131,12 @@ export default function BigInteractionWhitepaperPage() {
     <XPage
       active="/theory"
       title={title}
-      intro="从好好照顾自己，到在互动中认识自己、拓展还能退出的边界。"
+      intro="从真实交流到智能体运营"
       meta={(
         <>
           <time dateTime={published}>{published}</time>
           <span>更新 {updated}</span>
-          <span>四章 · 约 6 分钟</span>
+          <span>三篇 · 十五章 · 四则附录</span>
           <ContentPvBeacon category="resource" slug="big-interaction-whitepaper" display prefix="·" />
         </>
       )}
@@ -145,8 +144,10 @@ export default function BigInteractionWhitepaperPage() {
     >
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
 
+        <DocsHashNavigation />
+        <nav aria-label="阅读起点" className={styles.readingStarts}><a href="#method">理解方法</a><a href="#quick-start">开始使用智能体</a><a href="#outcome-loop">查看效果与自迭代</a><Link href="/extension">获取插件 ↗</Link></nav>
         <div className={styles.readingLayout}>
-          <ChapterNav chapters={chapters} />
+          <ChapterNav />
 
           <article className={styles.paper}>
             <section id="foreword" className={styles.section}>
@@ -155,11 +156,12 @@ export default function BigInteractionWhitepaperPage() {
               <p className={styles.lead}>大互动理论关注一个可以重复的过程：主动接触他人，表达自己的判断，听见不同的经验，再带着反馈调整行动。</p>
               <p>交流可以从一条认真写下的评论、一次追问、一段共同完成的工作开始。对方能够回应，你也愿意根据回应重新检查自己的想法，这一次接触才算进入互动。</p>
               <blockquote>互动让判断接受现实检验；反馈让行动有下一次改进的方向。</blockquote>
-              <p>卷首五张图提供观察线索：日常台阶、走出封闭、行动循环、互动质量、持续练习。后面四章把这些线索收成可以执行的动作，并写明什么时候该停。</p>
+              <p>卷首五张图提供观察线索：日常台阶、走出封闭、行动循环、互动质量、持续练习。方法篇说明交流的质量与边界；实践篇把方法落实到智能体的任务和排班；复盘篇对照实际结果，决定下一次改什么。版本记录与原帖放在附录，便于核对历史。</p>
             </section>
 
             <PlateExhibition plates={plates} />
 
+            <BookPart id="method" number="一" title="方法" description="先判断交流是否有价值，再决定用什么工具、投入多少精力。" />
             <section id="framework" className={styles.section}>
               <p className={styles.sectionIndex}>CHAPTER 01 / 第一章</p>
               <h2>走向互动之前</h2>
@@ -277,10 +279,53 @@ export default function BigInteractionWhitepaperPage() {
               <p>不怕冲突指的是把分歧留在事实和条件上。对方开始侮辱、骚扰、威胁，或者你因为身份、工作、年龄处在说不的代价很高的位置，退出是这套方法的一部分。</p>
               <h3 id="scope">4.3 方法的适用范围</h3>
               <p>互动机会受到工作、照护责任、健康和资源条件影响。评论、点赞、关注和发帖不能衡量人的价值或关系质量。行动循环那张图的下半部是图书推广，不属于理论内容。</p>
-              <p>持续练习那张图里的 1000 条评论、2000 个点赞、200 个关注和 200 条发帖是画面设定，不作为每日目标。用 X 大互动智能体时，一个账号一天大约能做多少、各项上限和冷却怎么定，以<Link href="https://x.2aran.com/docs#daily-volume">大互动智能体手册「频率与设置」</Link>为准；X 页面提示限制时停下等待，不为凑数调高上限或缩短冷却。</p>
+              <p>持续练习那张图里的 1000 条评论、2000 个点赞、200 个关注和 200 条发帖是画面设定，不作为每日目标。用 X 大互动智能体时，一个账号一天大约能做多少、各项上限和冷却怎么定，以<Link href="#daily-volume">实践篇「频率与设置」</Link>为准；X 页面提示限制时停下等待，不为凑数调高上限或缩短冷却。</p>
               <p>这套方法适合自我观察与小范围实践。目前没有足以证明它具有普遍因果效果的研究数据。睡好、喝够、多互动之间也不存在可照搬的医学顺序。</p>
             </section>
 
+            <BookPart id="practice" number="二" title="实践" description="把一次具体交流落到任务、排班与运行记录。频率与恢复以当前插件规则为准。" />
+            <PracticeChapters />
+            <BookPart id="review" number="三" title="复盘" description="分别看原创、评论、净增粉与运行稳定性；保留样本量、观察窗口和下一次修改的依据。" />
+            <ReviewChapters />
+            <section id="growth-review" className={styles.section}>
+              <p className={styles.sectionIndex}>CHAPTER 15 / 第十五章 · 2026-12-15 阶段记录</p>
+              <h2>万粉后的停滞与再出发</h2>
+              <h3>15.1 自动运行之后，增长没有继续</h3>
+              <p>按我的阶段回顾，粉丝达到约 10500 后，账号运营基本交给智能体插件与 Grokbot。随后近一个月没有增长，反而回落约 200，来到约 10300。发帖内容的缺口仍然明显，互动运行不够稳定，反馈与迭代的速度也降了下来。</p>
+              <p>这些是运营者在 2026 年 12 月 15 日提供的回顾，尚无完整的逐日粉丝曲线佐证。当天核对矿工阿三 <a href="https://x.com/tarsixseveneig1" target="_blank" rel="noopener noreferrer">@tarsixseveneig1 的公开主页</a>，页面显示 10.3K Followers，与约 10300 的量级相符；缩写读数不能证明精确人数，也不能单独验证历史峰值和净流失。</p>
+              <h3>15.2 最近发帖的可见样本</h3>
+              <p>以下为 2026 年 12 月 15 日访问主页时，除置顶外加载出的四条近期帖文。发布时间采用当时页面的相对时间，数字来自帖子可访问性标签；浏览量会继续变化。这组样本只有数小时观察期，不代表近一个月的平均表现。</p>
+              <div className={styles.archiveTableWrap}>
+                <table className={styles.archiveTable}>
+                  <caption>表 15-1 · 近期非置顶发帖的公开读数</caption>
+                  <thead><tr><th>主题与原帖</th><th>发布距采集</th><th>浏览</th><th>回复</th><th>点赞</th><th>转发</th></tr></thead>
+                  <tbody>{[
+                    ['2132752498188595564', '制造业与招工', '约 1 小时', 21, 2, 0, 0],
+                    ['2132735007794065791', '工商联人事', '约 2 小时', 20, 0, 0, 0],
+                    ['2132721309113262434', '居民增收', '约 3 小时', 46, 2, 1, 0],
+                    ['2132689872960049307', '伊春单元门结霜', '约 5 小时', 26, 0, 0, 0],
+                  ].map(([id, topic, age, views, replies, likes, reposts]) => (
+                    <tr key={id}><td><a href={`https://x.com/tarsixseveneig1/status/${id}`} target="_blank" rel="noopener noreferrer">{topic} ↗</a></td><td>{age}</td><td>{views}</td><td>{replies}</td><td>{likes}</td><td>{reposts}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>
+              <p>这四条帖文在采集时只有数十次浏览，提醒我继续检查原创内容能否让读者停留。它们不能证明账号被限流，也不能证明自动化造成了掉粉。要比较改进效果，需要为同类原创帖固定 24 小时和 7 日观察窗，分别记录浏览、回复、主页访问和新增关注；读不到的字段保持缺失。</p>
+              <h3>15.3 两个账号的 5M，是阶段成果，也是新的问题</h3>
+              <p>同期，矿工阿三（@tarsixseveneig1）与矿长阿富（@TuaranX）两个智能体运营账号，各自在一个月内突破 5M 浏览量。按我的补充观察，这些流量大多来自评论，原创帖的浏览量仍有明显缺口。这是评论参与获得曝光的阶段成果，尚不能据此声称原创内容已经形成稳定吸引力，或粉丝与收益会持续增长。具体起止日期、Analytics 统计口径和评论流量占比仍待补充；账号、量级及主要流量来源由运营者确认，5M 尚未独立核实。</p>
+              <p>现阶段的判断是：自动化已经能承担大量执行工作，但原创内容的吸引力、互动稳定性和自反馈、自迭代的稳定性仍需验证。曝光、粉丝净增长与商业转化应分别观察；一种指标突破，不能代替另外两种指标。</p>
+              <h3>15.4 深蹲为了起跳，修正要落到记录上</h3>
+              <p>“深蹲还是为了起跳”是我继续投入的态度，不是对下一轮增长的保证。停滞和回落应当保留在理论里：持续互动提供接触机会，能否形成长期关注，还取决于内容质量、可靠执行和根据结果作出的修正。</p>
+              <ul>
+                <li><strong>原创内容：</strong>每周检查原创帖数量、固定观察窗内的浏览与有效回应；将原创、回复、转发分开，先改善一个内容主题或表达变量。</li>
+                <li><strong>运行稳定性：</strong>记录计划运行窗口、实际完成动作、异常中断和恢复时间。动作总数不能掩盖长时间停摆，也不能靠提高频率弥补故障。</li>
+                <li><strong>反馈稳定性：</strong>检查粉丝快照覆盖天数、评论回看覆盖率和数据延迟。此次核查时站内粉丝快照表仍无记录，不能倒推出历史增长曲线。</li>
+                <li><strong>迭代稳定性：</strong>每次只改一个变量，留存版本、假设、样本量与观察期限。两周基线和 A/B 分组只是起点；自动周复盘与确认发布新策略的完整流程仍未完成。</li>
+              </ul>
+              <p>后续每周保留一次相同口径的复盘：先说明数据是否齐，再比较内容与执行结果，最后决定继续观察、保留改动或撤回。具体查看入口见<Link href="#outcome-loop">复盘篇：效果与自迭代</Link>。等 Analytics 记录齐备，再补充两个账号的统计窗口、评论与原创帖浏览占比，以及曝光之后的关注变化。</p>
+            </section>
+
+            <BookPart id="appendices" title="版本与原始记录" description="历史版本与阶段观察供追溯；执行规则以实践篇的现行说明为准。" />
+            <AppendixChapters />
             <section id="archive" className={styles.section}>
               <p className={styles.sectionIndex}>SOURCE ARCHIVE / 来源资料</p>
               <h2>X 原帖归档</h2>

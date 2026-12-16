@@ -6,6 +6,7 @@ import ZoomableResearchMedia from '../../../../components/ZoomableResearchMedia'
 import TableScrollHint from '../../../../components/TableScrollHint'
 import ArticleToc, { ArticleReadingLayout } from '../../../../components/ArticleToc'
 import ReadAloudButton from '../../../../components/ReadAloudButton'
+import ArticleBoundaryFootnotes from '../../../../components/ArticleBoundaryFootnotes'
 
 const QUERY_KEY = 'v'
 const VARIANT_EVENT = 'research:variant'
@@ -85,6 +86,7 @@ export default function ResearchBody({ variants, rail = null }) {
         {/* key 随变体切换重挂，重新检测新 HTML 里的表格溢出 */}
         <TableScrollHint key={active.id} />
         <ZoomableResearchMedia contentKey={active.id} html={active.html} />
+        <ArticleBoundaryFootnotes html={active.footnoteHtml} />
       </div>
     </ArticleReadingLayout>
   )

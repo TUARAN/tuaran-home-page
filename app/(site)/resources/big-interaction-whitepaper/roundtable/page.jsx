@@ -17,8 +17,8 @@ function contentFeedBucket() {
 const path = '/roundtable'
 const canonicalUrl = 'https://x.2aran.com/roundtable'
 const title = '大互动圆桌'
-const intro = '一张圆桌，留下每一次回应。历史互动前 100 位入座，也可以按日期回看。'
-const description = '按账号查看已收录互动累计前100位，切换日期回看每日互动。'
+const intro = '一张圆桌，留下每一次回应。每天十位伙伴上桌，切换日榜、周榜和月榜回看互动。'
+const description = '按账号查看日榜、周榜、月榜互动前十，回看每个时段的上桌伙伴。'
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',

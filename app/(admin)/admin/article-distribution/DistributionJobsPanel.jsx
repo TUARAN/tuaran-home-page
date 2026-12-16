@@ -10,6 +10,7 @@ import { DISTRIBUTION_PLATFORMS, distributionPlatformShortLabel } from '../../..
 import { executorLabel, jobExecutors } from '../../../../lib/distribution/executors'
 import { DISTRIBUTION_JOB_INVOKERS, invokedByLabel } from '../../../../lib/distribution/invokers'
 import { RETRO_CAUSES, RETRO_ISSUE_CATEGORIES } from '../../../../lib/distribution/retro'
+import { DISTRIBUTION_STATUS_FILTER_OPTIONS, distributionDisplayStatus } from '../../../../lib/distribution/status'
 import { buildDistributionClaimPrompt } from '../../../../lib/distribution/taskPrompt'
 import { copyPlainText } from '../../../../lib/content/contentClipboard'
 import AdminButton from '../../components/ui/AdminButton'
@@ -23,15 +24,6 @@ import {
   toggleSelectedPath,
   visibleSelectionState,
 } from '../articles/research-import/researchApprovalSelection'
-
-const JOB_STATUS = {
-  pending: { label: '待领取', tone: 'neutral' },
-  claimed: { label: '执行中', tone: 'info' },
-  done: { label: '分发完成', tone: 'success' },
-  partial: { label: '部分完成', tone: 'warning' },
-  failed: { label: '失败', tone: 'danger' },
-  cancelled: { label: '已取消', tone: 'neutral' },
-}
 
 const DEFAULT_FILTERS = { shape: 'article', progress: '', platform: '', status: '', executor: '', invokedBy: '', query: '' }
 const JOBS_PAGE_SIZE = 10
@@ -70,7 +62,19 @@ const controlClass = 'h-9 min-w-0 rounded-md border border-[#d8dad0] bg-white px
 
 function formatTime(value) {
   if (!value) return ''
-  return new Date(value).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date)
+  const pick = (type) => parts.find((part) => part.type === type)?.value || ''
+  return `${pick('year')}-${pick('month')}-${pick('day')} ${pick('hour')}:${pick('minute')}`
 }
 
 function toDatetimeLocal(value) {
@@ -248,11 +252,11 @@ function JobPassesSection({ passes, busy, onCopyPass }) {
     <section className="space-y-2 rounded-lg border border-[#e1e2d9] p-3 dark:border-[#263142]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="m-0 text-[13px] font-semibold">各批执行</h3>
-        <span className="text-[11px] text-[#82847a] dark:text-gray-500">按 job id 复制对应批次的领取指令；仅待领取批次会重签 token。</span>
+        <span className="text-[11px] text-[#82847a] dark:text-gray-500">按 job id 复制对应批次的领取指令；仅待执行批次（待处理 / 排队中）会重签 token。</span>
       </div>
       <ul className="m-0 list-none space-y-2 p-0">
         {passes.map((pass) => {
-          const status = JOB_STATUS[pass.status] || JOB_STATUS.pending
+          const status = distributionDisplayStatus(pass)
           const canCopy = passCanReissueClaim(pass)
           const platforms = pass.platformIds.map((id) => distributionPlatformShortLabel(id)).join('、')
           return (
@@ -340,10 +344,10 @@ function JobDetailDialog({ job, busy, onClose, onAct, onCopyPass, onSaveNote, on
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const status = JOB_STATUS[job.status] || JOB_STATUS.pending
+  const status = distributionDisplayStatus(job)
   const results = new Map(job.results.map((result) => [result.platformId, result]))
   const meta = [
-    ['计划执行', formatTime(plannedAtOf(job))],
+    ['计划执行（北京时间）', formatTime(plannedAtOf(job))],
     job.passCount > 1 ? ['执行', `分 ${job.passCount} 次，按文章记为一条`] : '',
     ['创建', formatTime(job.createdAt)],
     ['领取', formatTime(job.claimedAt)],
@@ -823,7 +827,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       tdClassName: 'min-w-0',
       render: (job) => {
         const count = deviationCount(job)
-        const status = JOB_STATUS[job.status] || JOB_STATUS.pending
+        const status = distributionDisplayStatus(job)
         const plan = history?.backlog?.find((item) => job.memberIds?.includes(item.id))
         return (
           <div className="min-w-0 space-y-1">
@@ -834,7 +838,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] tabular-nums text-[var(--admin-muted)]">
               {!filters.shape && <span>{contentShapeLabel(job.contentShape || 'article')}</span>}
               <span className="sm:hidden">{status.label}</span>
-              <span>计划 {formatTime(plannedAtOf(job))}</span>
+              <span className="sm:hidden">计划 {formatTime(plannedAtOf(job))}</span>
               {job.passCount > 1 && <span>{job.passCount} 批</span>}
               {plan && <span className="text-amber-700 dark:text-amber-300">译稿补发 · {plan.complete ? '已处理' : `待核验 ${plan.remaining.length} 个平台`}</span>}
               {count > 0 && (
@@ -858,9 +862,28 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       },
     },
     {
+      key: 'plannedAt',
+      header: '计划时间',
+      width: '10.5rem',
+      hideSm: true,
+      render: (job) => {
+        const plannedAt = plannedAtOf(job)
+        const date = new Date(plannedAt)
+        const iso = Number.isNaN(date.getTime()) ? undefined : date.toISOString()
+        return (
+          <div className="leading-5 tabular-nums">
+            <time dateTime={iso} className="whitespace-nowrap text-[12px] font-medium text-[var(--admin-ink)]">
+              {formatTime(plannedAt)}
+            </time>
+            <span className="block text-[11px] text-[var(--admin-muted)]">北京时间</span>
+          </div>
+        )
+      },
+    },
+    {
       key: 'platforms',
       header: progressTitle,
-      width: '31%',
+      width: '27%',
       hideSm: true,
       render: (job) => <PlatformProgress job={job} platform={filters.platform} />,
     },
@@ -870,7 +893,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       width: '6.75rem',
       hideSm: true,
       render: (job) => {
-        const status = JOB_STATUS[job.status] || JOB_STATUS.pending
+        const status = distributionDisplayStatus(job)
         return <StatusPill tone={status.tone} size="sm">{status.label}</StatusPill>
       },
     },
@@ -960,7 +983,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
             </select>
             <select aria-label="按任务状态筛选" className={controlClass} value={filters.status} onChange={(event) => setFilter('status', event.target.value)}>
               <option value="">全部任务状态</option>
-              {Object.entries(JOB_STATUS).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+              {DISTRIBUTION_STATUS_FILTER_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
             <select aria-label="按调用者筛选" className={controlClass} value={filters.invokedBy} onChange={(event) => setFilter('invokedBy', event.target.value)}>
               <option value="">全部调用者</option>

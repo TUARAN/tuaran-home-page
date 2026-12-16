@@ -118,8 +118,8 @@ test('建任务只存 token 哈希，入参校验', async () => {
   await assert.rejects(createDistributionJob(db, { ...ARTICLE, platformIds: ['unknown'] }), /PLATFORMS_REQUIRED/)
 })
 
-test('调用者：站长手动与 Grokbot 定时', async () => {
-  const { invokedByLabel } = await import('../lib/distribution/invokers.js')
+test('调用者：站长手动与定时任务', async () => {
+  const { invokedByLabel, isScheduledInvoker } = await import('../lib/distribution/invokers.js')
   const db = await createD1()
   const defaulted = await createDistributionJob(db, { ...ARTICLE, contentKey: 'default-invoker' }, { now: 1_000 })
   const manual = await createDistributionJob(db, { ...ARTICLE, contentKey: 'manual' }, { invokedBy: 'owner_manual', now: 1_001 })
@@ -128,13 +128,24 @@ test('调用者：站长手动与 Grokbot 定时', async () => {
     { ...ARTICLE, contentKey: 'bot', plannedAt: Date.parse('2026-12-03T06:00:00+08:00') },
     { invokedBy: 'grokbot_schedule', now: Date.parse('2026-12-02T12:00:00+08:00') },
   )
+  const t3 = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 't3', plannedAt: Date.parse('2026-12-03T06:00:00+08:00') },
+    { invokedBy: 't3_schedule', now: Date.parse('2026-12-02T12:00:00+08:00') },
+  )
   assert.equal(defaulted.invokedBy, 'owner_manual')
   assert.equal(manual.invokedBy, 'owner_manual')
   assert.equal(scheduled.invokedBy, 'grokbot_schedule')
+  assert.equal(t3.invokedBy, 't3_schedule')
   assert.equal(invokedByLabel('grokbot_schedule'), 'Grokbot 定时')
+  assert.equal(invokedByLabel('t3_schedule'), 'T3 定时')
+  assert.equal(isScheduledInvoker('t3_schedule'), true)
+  assert.equal(isScheduledInvoker('grokbot_schedule'), true)
+  assert.equal(isScheduledInvoker('owner_manual'), false)
   const listed = await listDistributionJobs(db, { invokedBy: 'grokbot_schedule' })
   assert.equal(listed.total, 1)
   assert.equal(listed.jobs[0].contentKey, 'bot')
+  assert.equal((await listDistributionJobs(db, { invokedBy: 't3_schedule' })).jobs[0].contentKey, 't3')
 })
 
 test('调用者可由站长更正，非法取值拒绝', async () => {
@@ -820,6 +831,39 @@ test('清理僵死领取与过期观点帖（#897）', async () => {
   assert.deepEqual(await sweepStaleDistributionJobs(db, now), { released: 0, settled: 0, expired: 0 }, '重复清理无副作用')
 })
 
+test('任务台区分待处理与排队中，并按计划时间排序', async () => {
+  const db = await createD1()
+  const planned = Date.parse('2026-12-15T08:43:00+08:00')
+  const plan1 = await createDistributionJob(db, {
+    ...ARTICLE, contentKey: 'article:p1', title: '补发一', url: 'https://2aran.com/articles/p1', plannedAt: planned,
+  }, { catchupOrder: 1, now: planned })
+  const plan2 = await createDistributionJob(db, {
+    ...ARTICLE, contentKey: 'article:p2', title: '补发二', url: 'https://2aran.com/articles/p2', plannedAt: planned,
+  }, { catchupOrder: 2, now: planned })
+  const manual = await createDistributionJob(db, {
+    ...ARTICLE, contentKey: 'article:manual', title: '人工待处理', url: 'https://2aran.com/articles/manual', plannedAt: planned,
+  }, { invokedBy: 'owner_manual', now: planned })
+  const scheduled = await createDistributionJob(db, {
+    ...ARTICLE, contentKey: 'article:t3', title: 'T3 排队', url: 'https://2aran.com/articles/t3', plannedAt: planned + 3_600_000,
+  }, { invokedBy: 't3_schedule', now: planned })
+
+  const { distributionDisplayStatus } = await import('../lib/distribution/status.js')
+  const listed = await listDistributionJobs(db, { limit: 10 })
+  assert.deepEqual(listed.jobs.map((job) => job.title), ['T3 排队', '补发一', '补发二', '人工待处理'])
+  const byId = new Map(listed.jobs.map((job) => [job.id, job]))
+  assert.equal(distributionDisplayStatus(byId.get(plan1.id)).label, '排队中')
+  assert.equal(distributionDisplayStatus(byId.get(plan2.id)).label, '排队中')
+  assert.equal(distributionDisplayStatus(byId.get(manual.id)).label, '待处理')
+  assert.equal(distributionDisplayStatus(byId.get(scheduled.id)).label, '排队中')
+  assert.equal(byId.get(manual.id).queueKind, 'todo')
+  assert.equal(byId.get(scheduled.id).queueKind, 'queued')
+
+  assert.deepEqual((await listDistributionJobs(db, { status: 'queued' })).jobs.map((job) => job.title), ['T3 排队', '补发一', '补发二'])
+  assert.deepEqual((await listDistributionJobs(db, { status: 'todo' })).jobs.map((job) => job.title), ['人工待处理'])
+  assert.equal((await listDistributionJobs(db, { status: 'pending' })).total, 4)
+  assert.equal(distributionDisplayStatus({ status: 'claimed' }).label, '执行中')
+})
+
 // 全历史聚合与每日名额使用实际 SQLite 约束验证。
 const { distributionHistory, readCatchupDay, claimCatchupDay } = await import('../lib/distribution/catchup.js')
 test('catchup import order uniqueness, historical successes and daily continuation', async () => {
@@ -875,7 +919,7 @@ test('补发计划被独立批次覆盖后显示分发完成，审核结果不�
   const plan = await createDistributionJob(db, raw, { catchupOrder: 1 })
   await claimCatchupDay(db, Date.now() + 100)
   const run = await createDistributionJob(db, raw, { duplicatePolicy: 'create_new' })
-  const agent = { agent: 'T3', model: 'GPT6.3Astra M' }
+  const agent = { agent: 'T3', model: 'DeepSeek V4.1 Flash' }
   await claimDistributionJob(db, run.id, run.token)
   for (const platformId of raw.platformIds) {
     await reportDistributionResult(db, run.id, run.token, {

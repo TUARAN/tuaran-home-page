@@ -10,10 +10,10 @@ test('上一页 / 下一页按顶栏顺序串起五个入口', () => {
   assert.equal(xPageNeighbors('/x-workbench').group.label, '产品')
   assert.equal(xPageNeighbors('/x-workbench').next.href, '/theory')
   assert.equal(xPageNeighbors('/docs').group.label, '读本')
-  assert.equal(xPageNeighbors('/docs').next.href, '/calendar')
+  assert.equal(xPageNeighbors('/docs').next.href, '/roundtable')
   assert.equal(xPageNeighbors('/theory').group.label, '读本')
   assert.equal(xPageNeighbors('/theory').prev.href, '/x-workbench#agents')
-  assert.equal(xPageNeighbors('/calendar').next.href, '/roundtable')
+  assert.equal(xPageNeighbors('/calendar').next.href, '/grokbot')
   assert.equal(xPageNeighbors('/grokbot').next, null)
   assert.deepEqual(xPageNeighbors('/nope'), { group: null, prev: null, next: null })
 })
@@ -22,7 +22,6 @@ test('五个入口页都用共用外壳，顶栏高亮指向自己，标题统�
   const pages = [
     ['(x)/x-workbench/WorkbenchClient.jsx', '/x-workbench', null],
     ['(site)/resources/big-interaction-whitepaper/page.jsx', '/theory', 'bookTitle'],
-    ['(site)/resources/big-interaction-whitepaper/calendar/page.jsx', '/calendar', 'title'],
     ['(site)/resources/big-interaction-whitepaper/roundtable/page.jsx', '/roundtable', 'title'],
     ['(site)/resources/big-interaction-whitepaper/grokbot/page.jsx', '/grokbot', 'title'],
   ]

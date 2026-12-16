@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 271,
+    "routes": 272,
     "redirects": 27,
-    "private": 70,
+    "private": 71,
     "registeredStatic": 128,
     "indexable": 145,
     "canonical": 171,
@@ -861,6 +861,22 @@
     {
       "path": "/admin/ops",
       "file": "app/(admin)/admin/ops/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/patents",
+      "file": "app/(admin)/admin/patents/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,

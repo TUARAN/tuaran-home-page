@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import InteractionAccountSelect from '../InteractionAccountSelect'
 import { DAILY_TOP_SUBJECT, canonicalDailyTopSubject, dailyTopSubjectKey, isDailyTopSubject, shanghaiDateKey } from '../../../../../lib/interaction/dailyTop/model.js'
-import { historySeats, seatPosition, rankingWindow } from '../../../../../lib/interaction/roundtable/history.js'
+import { historySeats, rankingWindow } from '../../../../../lib/interaction/roundtable/history.js'
+import RoundtableStage from './RoundtableStage'
 import styles from './historyTable.module.css'
 
 export default function RoundtableHall({ days = [] }) {
@@ -47,17 +48,11 @@ export default function RoundtableHall({ days = [] }) {
       <label>找一位伙伴<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="昵称或 @账号" /></label>
     </div>
     <div className={styles.caption}><strong>{periodLabel} · {people.length} 位在席</strong><span>{range.start} 至 {range.end} · 已收录 {covered} 天 · 上海时间</span></div>
-    <p className={styles.note}>席位来自已收录的每日互动前十，按回复、提及和引用累计排序；不含私信，也不代表完整历史。记录更新后重新打开即可看到新排名。日榜取当天，周榜按周一至周日，月榜按自然月汇总。未收录日期不视为零互动，不足 10 位时保留空席。</p>
     {!people.length ? <p className={styles.empty}>这个账号在所选{periodLabel}时段还没有收录互动记录。选择其他日期或账号查看。</p> : <>
-      <p className={styles.mobileHint}>十个席位，每个周期重新排名。点击席位查看这位伙伴的记录。</p>
-      <div className={styles.viewport} tabIndex={0} aria-label="十人互动圆桌">
-        <div className={styles.table}>
-          <div className={styles.center}><span>大互动圆桌</span><strong>{people.length}</strong><span>位交流伙伴</span><small>{periodLabel}</small></div>
-          {people.map((item, index) => <button key={item.handle} type="button" className={`${styles.seat} ${matches(item) ? '' : styles.dim}`} style={seatPosition(index)} aria-pressed={person?.handle === item.handle} onClick={() => setSelected(item.handle)} title={`第 ${item.rank} · ${item.name} @${item.handle} · ${item.count} 次`}><span>{item.name.slice(0, 2)}</span><small>{item.rank}</small></button>)}
-        </div>
-      </div>
+      <RoundtableStage people={people} person={person} matches={matches} onSelect={setSelected} />
       {person && <aside className={styles.detail} aria-live="polite"><strong>#{person.rank} {person.name}</strong><a href={`https://x.com/${person.handle}`} target="_blank" rel="noopener noreferrer">@{person.handle} ↗</a><span>{person.count} 次已收录互动 · {person.days} 天上榜 · 最近 {person.lastDate}</span></aside>}
       <details className={styles.list} open={Boolean(term) || undefined}><summary>查看席位名单（{people.filter(matches).length} 位）</summary><ol>{people.filter(matches).map(item => <li key={item.handle}><button onClick={() => setSelected(item.handle)}>#{item.rank} {item.name} <small>@{item.handle}</small></button><span>{item.count} 次 · {item.days} 天</span><a href={`https://x.com/${item.handle}`} target="_blank" rel="noopener noreferrer">主页 ↗</a></li>)}</ol>{term && !people.some(matches) && <p>当前席位没有匹配的伙伴。</p>}</details>
     </>}
+    <p className={styles.note}>席位来自已收录的每日互动前十，按回复、提及和引用累计排序；不含私信，也不代表完整历史。记录更新后重新打开即可看到新排名。日榜取当天，周榜按周一至周日，月榜按自然月汇总。未收录日期不视为零互动，不足 10 位时保留空席。</p>
   </div>
 }

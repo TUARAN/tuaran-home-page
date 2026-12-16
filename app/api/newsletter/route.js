@@ -6,6 +6,7 @@ import {
 } from '../../../lib/auth/abuseControls'
 import { getD1 } from '../../../lib/db/d1'
 import { getUserFromRequest } from '../../../lib/auth/edgeSession'
+import { getSubscriptionSeries } from '../../../lib/content/subscriptionSeries'
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
@@ -51,6 +52,31 @@ async function ensureNewsletterTable(db) {
     .prepare(
       `CREATE INDEX IF NOT EXISTS idx_newsletter_subscribers_updated
        ON newsletter_subscribers(updated_at DESC)`,
+    )
+    .run()
+}
+
+// 系列订阅单独成表：同一邮箱可订多个系列；只收该系列更新，不进入通用周报池。
+async function ensureSeriesTable(db) {
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS newsletter_series_subscriptions (
+        email TEXT NOT NULL,
+        series_key TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active',
+        source TEXT NOT NULL DEFAULT '',
+        user_id TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        unsubscribed_at INTEGER,
+        PRIMARY KEY (email, series_key)
+      )`,
+    )
+    .run()
+  await db
+    .prepare(
+      `CREATE INDEX IF NOT EXISTS idx_newsletter_series_key_status
+       ON newsletter_series_subscriptions(series_key, status, created_at DESC)`,
     )
     .run()
 }
@@ -111,6 +137,10 @@ export async function POST(req) {
     return Response.json({ error: 'DB_UNAVAILABLE' }, { status: 503 })
   }
 
+  const seriesInput = String(body?.series || '').trim()
+  const series = seriesInput ? getSubscriptionSeries(seriesInput) : null
+  if (seriesInput && !series) return Response.json({ error: 'INVALID_SERIES' }, { status: 400 })
+
   const ip = getClientIp(req)
   const source = normalizeSource(body?.source)
   const user = await getUserFromRequest(req).catch(() => null)
@@ -126,6 +156,27 @@ export async function POST(req) {
   if (!limit.ok) return rateLimitResponse(limit)
 
   const now = Date.now()
+
+  if (series) {
+    await ensureSeriesTable(db)
+    await db
+      .prepare(
+        `INSERT INTO newsletter_series_subscriptions
+           (email, series_key, status, source, user_id, created_at, updated_at, unsubscribed_at)
+         VALUES (?1, ?2, 'active', ?3, ?4, ?5, ?5, NULL)
+         ON CONFLICT(email, series_key) DO UPDATE SET
+           status = 'active',
+           source = excluded.source,
+           user_id = COALESCE(excluded.user_id, newsletter_series_subscriptions.user_id),
+           updated_at = excluded.updated_at,
+           unsubscribed_at = NULL`,
+      )
+      .bind(email, series.key, source, userId, now)
+      .run()
+    await cleanupRateLimits(db).catch(() => {})
+    return Response.json({ ok: true, email, series: series.key })
+  }
+
   const sync = await syncButtondown(email, source)
 
   await db

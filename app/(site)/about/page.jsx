@@ -33,7 +33,8 @@ export const metadata = {
     '掘金安东尼',
     '安东尼404',
     '关于我',
-    '前端工程师',
+    'FDE',
+    '社会观察',
     'AI Agent',
     '技术作者',
     '程序员成长手记',
@@ -91,7 +92,7 @@ const beliefs = [
 
 const introLines = [
   { icon: '📚', text: '《AI大模型的底层逻辑》《程序员成长手记》《AI Bots 通关指南》作者' },
-  { icon: '💡', text: '专注前端工程化与 AI 智能体，深耕实战与技术社区共建' },
+  { icon: '💡', text: '专注 AI Agent 前沿部署（FDE），也写大厂职场与公共人物的社会观察' },
   {
     icon: '🧩',
     text: `OpenClaw 开源贡献者：${OPENCLAW_ACHIEVEMENT_COUNT} 个 PR 已合并至 openclaw:main`,
@@ -106,7 +107,7 @@ const introLines = [
 ]
 
 const publisherAuthorBio =
-  '涂阿燃（TUARAN），AI 前沿部署工程师、技术作者、矩联科技创始人，曾任职于大型互联网企业与央企。长期从事前端工程化、大模型与 AI Agent 研究及产品实践，关注模型工具协议、上下文工程和智能体的工程化落地。自 2019 年开始技术写作，累计发布内容 1500 余篇，技术内容阅读量千万+。著有《AI大模型的底层逻辑》《程序员成长手记》《AI Bots 通关指南》，同时也是开源项目 OpenClaw 贡献者，多项代码贡献已合并至主分支。擅长用清晰、易懂的方式讲解复杂技术，帮助读者建立对大模型的系统认知，并将其应用到真实工作与产品开发中。'
+  '涂阿燃（TUARAN），AI 前沿部署工程师、技术作者、矩联科技创始人，曾任职于大型互联网企业与央企。长期从事大模型与 AI Agent 的研究、部署与产品实践，并持续写作社会观察，关注模型工具协议、上下文工程和智能体的工程化落地。自 2019 年开始技术写作，累计发布内容 1500 余篇，技术内容阅读量千万+。著有《AI大模型的底层逻辑》《程序员成长手记》《AI Bots 通关指南》，同时也是开源项目 OpenClaw 贡献者，多项代码贡献已合并至主分支。擅长用清晰、易懂的方式讲解复杂技术，帮助读者建立对大模型的系统认知，并将其应用到真实工作与产品开发中。'
 
 const stats = [
   { value: '1500+', label: '公开内容/发帖' },
@@ -144,7 +145,7 @@ const aboutStructuredData = {
       jobTitle: ['AI 前沿部署工程师', '社区 KOL', '矩联科技创始人'],
       description:
         'AI 前沿部署工程师、社区 KOL 与矩联科技创始人。《AI大模型的底层逻辑》《程序员成长手记》《AI Bots 通关指南》作者，OpenClaw Contributor。',
-      knowsAbout: ['前端工程化', 'AI Agent', 'OpenClaw', '技术写作', '产品实践'],
+      knowsAbout: ['AI Agent', 'FDE', '社会观察', 'OpenClaw', '技术写作', '产品实践'],
       sameAs: listContactSameAs(),
     },
     ...publishedWorks.map((work) => ({

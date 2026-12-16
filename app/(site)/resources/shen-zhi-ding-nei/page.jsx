@@ -2,6 +2,7 @@ import Link from 'next/link'
 import ArticleActionsDropdown from '../../components/ArticleActionsDropdown'
 import RanbiPaywall from '../../components/RanbiPaywall'
 import ContentPvBeacon from '../../components/ContentPvBeacon'
+import ContentEngagement from '../../components/ContentEngagement'
 import DistributeContentButton from '../../components/DistributeContentButton'
 
 import SharePageButton from '../../components/SharePageButton'
@@ -291,6 +292,7 @@ export default function ShenZhiXNeiResourcePage() {
       <RanbiPaywall resourceKey="resource:shen-zhi-ding-nei" unitLabel="资料">
         <ShenZhiXNeiResourceContent />
       </RanbiPaywall>
+      <ContentEngagement contentKey="resource:shen-zhi-ding-nei" width="standard" />
     </>
   )
 }

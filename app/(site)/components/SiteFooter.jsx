@@ -119,7 +119,7 @@ export default function SiteFooter({ className = '', showOnline = false }) {
             <span className="font-serif text-lg font-semibold tracking-wide text-[var(--site-ink)]">TUARAN</span>
           </Link>
           <p className="max-w-xs text-sm leading-snug text-[var(--site-muted)]">
-            {pick(locale, '前端与 AI 工程、技术情报、知识库与社会调研。', 'Frontend & AI engineering, tech intel, knowledge base and research.')}
+            {pick(locale, 'AI Agent 落地、社会观察、技术情报与知识库。', 'AI Agent deployment, social observation, tech intel and knowledge base.')}
           </p>
           <p className={`site-footer-slogan${locale === 'en' ? ' is-en' : ''}`}>
             {pick(

@@ -75,7 +75,7 @@ export default function DadStackPage() {
           一个工程师爸爸的育儿线
         </h1>
         <p className="mt-5 max-w-2xl text-[15px] leading-8 text-[#51514a] dark:text-gray-300">
-          我是涂阿燃，一个用代码养家的前端 / AI Agent 工程师，也是一岁半孩子的爸爸。这条线把我「当爸爸」这件事单独拎出来——循证育儿调研、家庭小工具、日常记录都收在这里。它还很早，会慢慢长。
+          我是涂阿燃，做 AI Agent 前沿部署（FDE）的工程师，也是一岁半孩子的爸爸。这条线把我「当爸爸」这件事单独拎出来——循证育儿调研、家庭小工具、日常记录都收在这里。它还很早，会慢慢长。
         </p>
       </header>
 

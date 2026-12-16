@@ -17,7 +17,7 @@ test('author intro: site byline is two lines; distribution markdown keeps third�
   assert.doesNotMatch(bylineSource, /博主联盟/)
   assert.match(markdownSource, /AUTHOR_INTRO_MARKDOWN[\s\S]*AUTHOR_LINE_3_MARKDOWN/)
   assert.match(markdownSource, /join\('\\n'\)/)
-  assert.match(markdownSource, /前端与智能体工程师 · 技术作者 · 社区 KOL，粉丝 5 万\+，内容月曝光百万\+/)
+  assert.match(markdownSource, /AI Agent 前沿部署工程师（FDE）· 社会观察 · 技术作者 · 社区 KOL，粉丝 5 万\+，内容月曝光百万\+/)
   assert.doesNotMatch(source, /AI 前沿部署工程师/)
   assert.match(markdownSource, /持续出版多部\[技术作品\]\(\$\{AUTHOR_LIBRARY_URL\}\)/)
   assert.match(markdownSource, /\$\{AUTHOR_LINE_2_BEFORE_PRACTICE\}\[工程实践\]\(\$\{AUTHOR_PRACTICE_URL\}\)/)

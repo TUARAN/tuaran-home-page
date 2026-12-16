@@ -1,7 +1,9 @@
 import Link from 'next/link'
 
 import ArticleComments from './ArticleComments'
+import NewsletterSignup from './NewsletterSignup'
 import PageContainer from './PageContainer'
+import { getSeriesForContentKey, toSeriesProps } from '../../../lib/content/subscriptionSeries'
 import { CONTENT_PIPELINE_TYPE_LABELS, getRelatedContent } from '../../../lib/content/contentPipeline'
 
 /**
@@ -14,9 +16,15 @@ import { CONTENT_PIPELINE_TYPE_LABELS, getRelatedContent } from '../../../lib/co
  */
 export default async function ContentEngagement({ contentKey, width = 'narrow', relatedLimit = 4 }) {
   const related = await getRelatedContent(contentKey, { limit: relatedLimit })
+  const series = toSeriesProps(getSeriesForContentKey(contentKey))
 
   return (
     <PageContainer as="section" width={width} className="pb-12">
+      {series ? (
+        <div className="mt-10">
+          <NewsletterSignup series={series} source={`series_footer:${contentKey}`} />
+        </div>
+      ) : null}
       {related.length ? (
         <section className="mt-10 rounded-lg border border-[#dee0db] bg-white/80 p-4 dark:border-gray-800 dark:bg-gray-900/60">
           <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#858876] dark:text-[#8e9ab0]">

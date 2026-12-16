@@ -40,6 +40,7 @@ function PrimaryNavItem({ item, pathname, collapsed, badges, onNavigate, onAdmin
     <>
       <AdminIcon name={item.icon} size={18} className="shrink-0" />
       {collapsed ? null : <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+      {!collapsed && item.priorityNote ? <span role="img" aria-label={item.priorityNote} title={item.priorityNote} className="shrink-0 text-sm">🌟</span> : null}
       {!collapsed && externalHop ? <span className="font-mono text-[10px] text-[#9a9c8e]">↗</span> : null}
       {!collapsed && badge != null ? (
         <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-normal text-[#67695d] dark:bg-[#0f151e] dark:text-gray-400">
@@ -70,7 +71,7 @@ function PrimaryNavItem({ item, pathname, collapsed, badges, onNavigate, onAdmin
       onClick={onNavigate}
       aria-current={exact ? 'page' : undefined}
       data-workspace-active={active ? 'true' : undefined}
-      title={item.label}
+      title={item.priorityNote ? `${item.label} · ${item.priorityNote}` : item.label}
       className={className}
     >
       {inner}

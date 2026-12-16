@@ -13,7 +13,6 @@ export const WORKBENCH_MENU_GROUPS = [
     label: '读本',
     items: [
       { id: 'theory', label: '大互动理论', short: '读本', href: '/theory' },
-      { id: 'calendar', label: '大互动日历', short: '日历', href: '/calendar' },
       { id: 'roundtable', label: '大互动圆桌', short: '圆桌', href: '/roundtable' },
       { id: 'grokbot', label: 'Grokbot 秘籍', short: 'Grokbot', href: '/grokbot' },
     ],
@@ -23,7 +22,7 @@ export const WORKBENCH_MENU_GROUPS = [
 export const WORKBENCH_MENU_ITEMS = WORKBENCH_MENU_GROUPS.flatMap((group) => group.items.map((item) => ({ ...item, group: group.label })))
 // 当前页在顶栏里的分组，以及按顶栏顺序的上一页 / 下一页。智能体页的 active 是 /x-workbench。
 export function xPageNeighbors(active) {
-  const key = active === '/docs' ? '/theory' : active === '/x-workbench' ? '/x-workbench#agents' : active
+  const key = active === '/calendar' || active === '/docs' ? (active === '/calendar' ? '/roundtable' : '/theory') : active === '/x-workbench' ? '/x-workbench#agents' : active
   const index = WORKBENCH_MENU_ITEMS.findIndex((item) => item.href === key)
   if (index < 0) return { group: null, prev: null, next: null }
   const group = WORKBENCH_MENU_GROUPS.find((entry) => entry.items.some((item) => item.href === key)) || null

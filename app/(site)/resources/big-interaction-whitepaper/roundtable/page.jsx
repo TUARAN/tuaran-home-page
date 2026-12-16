@@ -1,28 +1,57 @@
-import XPage from '../../../../(x)/x-workbench/XPage'
-import RoundtableGuestbook from './RoundtableGuestbook'
-import RoundtableHall from './RoundtableHall'
-import styles from './roundtable.module.css'
+import { getOptionalRequestContext } from '@cloudflare/next-on-pages'
 
-export const dynamic = 'force-static'
+import { DAILY_TOP_METRIC_LABEL } from '../../../../../lib/interaction/dailyTop/model.js'
+import { loadCombinedDailyTopDays } from '../../../../../lib/interaction/dailyTop/store.js'
+import XPage from '../../../../(x)/x-workbench/XPage'
+import RoundtableHall from './RoundtableHall'
+
+export const runtime = 'edge'
+export const dynamic = 'force-dynamic'
+
+function contentFeedBucket() {
+  // next build / next dev 在 Node 里调用会抛错。线上 Edge 才有 CONTENT_FEED。
+  if (globalThis.process?.release?.name === 'node') return null
+  return getOptionalRequestContext()?.env?.CONTENT_FEED || null
+}
+
 const path = '/roundtable'
 const canonicalUrl = 'https://x.2aran.com/roundtable'
 const title = '大互动圆桌'
-const intro = '切换运营账号，从该账号的 X 认证粉丝名录入座。互动越多的伙伴越靠前桌次；默认矿工阿三（tarsixseveneig1）。'
-const description = '按账号浏览认证粉丝圆桌，席位按大互动日历累计互动量排序；认识可以一起交流的伙伴。'
-const jsonLd = { '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, url: canonicalUrl, description, inLanguage: 'zh-CN', isPartOf: { '@type': 'WebSite', name: 'X大互动', url: 'https://x.2aran.com/' } }
-export const metadata = { alternates: { canonical: canonicalUrl }, openGraph: { type: 'website', title, description, url: canonicalUrl, locale: 'zh_CN' }, title: { absolute: `${title}｜X大互动` }, description }
+const intro = '一张圆桌，留下每一次回应。历史互动前 100 位入座，也可以按日期回看。'
+const description = '按账号查看已收录互动累计前100位，切换日期回看每日互动。'
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: title,
+  description,
+  url: canonicalUrl,
+  inLanguage: 'zh-CN',
+  isPartOf: {
+    '@type': 'WebPage',
+    name: 'X大互动',
+    url: 'https://x.2aran.com/',
+  },
+}
 
-export default function RoundtablePage() {
+export const metadata = {
+  title: { absolute: `${title}｜X大互动` },
+  description,
+  alternates: { canonical: canonicalUrl },
+  openGraph: {
+    type: 'website',
+    title,
+    description,
+    url: canonicalUrl,
+    locale: 'zh_CN',
+  },
+}
+
+export default async function RoundtablePage() {
+  const days = await loadCombinedDailyTopDays(contentFeedBucket())
   return (
-    <XPage active="/roundtable" title={title} intro={intro} meta={<span>席位按大互动日历双向公开互动累计量排序；其他账号需先完成名录采集。</span>}>
+    <XPage active="/roundtable" title={title} intro={intro} meta={<span>{DAILY_TOP_METRIC_LABEL}。</span>}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-      <RoundtableHall />
-      <RoundtableGuestbook />
-      <aside className={styles.note}>
-        <h2>认证粉丝名录</h2>
-        <p>已收录本次采集结果；连续无新增后暂停，尚未确认名单完整。缺失或加载失败的头像使用昵称占位。</p>
-        <p>圆桌是认证粉丝关系的可视化展示。所列账号不代表实际参会、发言或认可会议主题。点击头像可查看其 X 主页。</p>
-      </aside>
+      <RoundtableHall days={days} />
     </XPage>
   )
 }

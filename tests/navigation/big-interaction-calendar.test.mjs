@@ -160,10 +160,10 @@ test('theory page keeps the body and drops the three entry cards', async () => {
 
 test('calendar page renders the five ranking columns and an empty state', async () => {
   const [page, view] = await Promise.all([
-    readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/calendar/page.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/roundtable/page.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/calendar/InteractionCalendar.jsx', import.meta.url), 'utf8'),
   ])
-  assert.match(page, /const canonicalUrl = 'https:\/\/x\.2aran\.com\/calendar'/)
+  assert.match(page, /const canonicalUrl = 'https:\/\/x\.2aran\.com\/roundtable'/)
   assert.doesNotMatch(page, /<a href=\{path\}>\{canonicalUrl\}<\/a>/)
   assert.match(page, /canonical: canonicalUrl/)
   assert.match(page, /application\/ld\+json/)

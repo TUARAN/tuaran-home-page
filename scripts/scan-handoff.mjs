@@ -42,19 +42,22 @@ if (!process.env.GITHUB_ACTIONS) {
 }
 
 const date = report.generatedAt.slice(0, 10)
-const title = `[autopilot] ${type} 巡检 ${date}：${actionable.length} 个待处理项`
+const title = `[autopilot] ${type} 巡检整改主单`
 
 try {
-  const existing = gh([
-    'issue', 'list',
-    '--repo', process.env.GITHUB_REPOSITORY,
-    '--state', 'open',
-    '--search', `in:title "${title}"`,
-    '--json', 'number',
-    '--jq', 'length',
-  ])
-  if (Number(existing) > 0) {
-    console.log('[scan-handoff] 同标题 Issue 已存在，跳过创建。')
+  const existing = JSON.parse(gh([
+    'issue', 'list', '--repo', process.env.GITHUB_REPOSITORY,
+    '--state', 'open', '--limit', '1000', '--json', 'number,title',
+  ]))
+  const matches = existing.filter((issue) =>
+    issue.title.startsWith(`[autopilot] ${type} 巡检`) ||
+    (type === 'security' && issue.title.startsWith('安全巡检整改主单'))
+  ).sort((a, b) => a.number - b.number)
+  if (matches.length) {
+    const number = matches[0].number
+    gh(['issue', 'comment', String(number), '--repo', process.env.GITHUB_REPOSITORY,
+      '--body', `## ${date} 复扫结果\n\n${fullMarkdown}\n\n请逐项核验历史问题；本次报告未列出不自动视为修复。`])
+    console.log(`[scan-handoff] 复用整改 Issue #${number}，已追加复扫结果。`)
     process.exit(0)
   }
 } catch (error) {
@@ -81,6 +84,8 @@ try {
     '--repo', process.env.GITHUB_REPOSITORY,
     '--title', title,
     '--body', body,
+    '--label', 'type:ops',
+    '--label', 'priority:now',
   ])
   const match = String(url).match(/issues\/(\d+)/)
   const number = match ? match[1] : url

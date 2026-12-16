@@ -3164,6 +3164,17 @@
     }
   }
 
+  @media (max-width: 767px) {
+    .home-main-grid .home-masonry-item {
+      margin-bottom: .5rem;
+    }
+
+    .home-main-grid[data-masonry-ready='true'] {
+      grid-auto-rows: 1px;
+      row-gap: .5rem;
+    }
+  }
+
   @media (min-width: 1280px) {
     .home-main-grid {
       column-count: 3;

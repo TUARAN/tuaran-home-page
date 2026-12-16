@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-import { publicMonitorPayload, summarizeReports } from '../../lib/x/workbench/monitorPublic.js'
+import { publicMonitorPayload, splitStaleOfflineDevices, summarizeReports, summarizeTaskSuccesses } from '../../lib/x/workbench/monitorPublic.js'
 
 const source = (rel) => readFile(new URL(`../../${rel}`, import.meta.url), 'utf8')
 
@@ -115,7 +115,9 @@ test('X 监控与排班在 X 站后台，主站不再保留插件监控页', asy
     source('app/(x)/x-workbench/ops/PluginConsole.jsx'),
     source('app/(admin)/admin/community-actions/CommunityActionsClient.jsx'),
   ])
-  assert.match(ops, /<PluginConsole \/>/)
+  assert.match(ops, /<PluginConsole view="devices" \/>/)
+  assert.match(ops, /<PluginConsole view="schedule" \/>/)
+  assert.match(ops, /<PluginConsole view="events" \/>/)
   assert.match(consoleSrc, /schedule-set/)
   assert.match(consoleSrc, /task-start/)
   assert.match(consoleSrc, /动作明细/)
@@ -135,6 +137,61 @@ test('首页在智能体卡片之后渲染插件现场，日历默认展开并�
   assert.match(section, /account=\$\{encodeURIComponent\(queryAccount\)\}/)
   assert.match(section, /changeAccount/)
   assert.match(section, /aria-expanded=\{calendarOpen\}/)
+  assert.match(section, /useState\(false\)/) // 过时离线实例默认折叠
+  assert.match(section, /splitStaleOfflineDevices/)
   assert.doesNotMatch(section, /data\?\.owner/) // 站长指令只在 /x-workbench/ops
   assert.doesNotMatch(section, /s\[`/)
+})
+
+test('离线且版本低于现场最高版本的实例归入折叠', () => {
+  const devices = [
+    { id: 'live', phase: 'running', extensionVersion: '5.22.1', accountHandle: 'tuaranx' },
+    { id: 'same', phase: 'offline', extensionVersion: '5.22.1', accountHandle: 'tuaran003' },
+    { id: 'old-a', phase: 'offline', extensionVersion: '5.10.1', accountHandle: 'drbenjamin81269' },
+    { id: 'current-paused', phase: 'paused', extensionVersion: '5.22.1', accountHandle: 'drbenjamin81269' },
+    { id: 'old-b', phase: 'offline', extensionVersion: '5.10.1', accountHandle: 'mhnchebokldif' },
+    { id: 'blank', phase: 'offline', extensionVersion: '', accountHandle: 'unknown' },
+  ]
+  const { current, stale } = splitStaleOfflineDevices(devices)
+  assert.deepEqual(stale.map((device) => device.id), ['old-a', 'old-b'])
+  assert.deepEqual(current.map((device) => device.id), ['live', 'same', 'current-paused', 'blank'])
+})
+
+test('没有日报时，八类按任务成功回执汇总', () => {
+  const counts = summarizeTaskSuccesses([
+    { task: 'mutual-target-follow', success: 36 },
+    { task: 'mutual-follow-back', success: 2 },
+    { task: 'timeline-reply', success: 1 },
+    { task: 'notification-reply', success: 1 },
+    { task: 'kol-reply', success: 1 },
+    { task: 'post-like', success: 3 },
+    { task: 'reply-like', success: 1 },
+    { task: 'mutual-unfollow', success: 4 },
+    { task: 'mutual-unfollow-non-sc', success: 1 },
+    { task: 'tweet-post', success: 1 },
+    { task: 'community-share', success: 2 },
+    { task: 'post-prune', success: 1 },
+    { task: 'reply-prune', success: 1 },
+    { task: 'article-draft', success: 9 },
+    { task: 'timeline-reply', success: 0, failed: 5 },
+  ])
+  assert.deepEqual(counts, {
+    comments: 3,
+    likes: 4,
+    follows: 38,
+    unfollows: 5,
+    posts: 1,
+    communityShares: 2,
+    prunes: 1,
+    replyPrunes: 1,
+  })
+  assert.deepEqual(summarizeTaskSuccesses(null).follows, 0)
+})
+
+test('没有更高版本可比时，离线实例留在主列表', () => {
+  const devices = [{ id: 'only', phase: 'offline', extensionVersion: '5.10.1' }]
+  const { current, stale } = splitStaleOfflineDevices(devices)
+  assert.equal(stale.length, 0)
+  assert.equal(current.length, 1)
+  assert.deepEqual(splitStaleOfflineDevices(null), { current: [], stale: [] })
 })

@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ACTION_LABELS, OBSERVED_AGENTS } from '../../../lib/x/workbench/observeCore'
-import { summarizeReports } from '../../../lib/x/workbench/monitorPublic'
+import { splitStaleOfflineDevices, summarizeReports, summarizeTaskSuccesses } from '../../../lib/x/workbench/monitorPublic'
 import { ago, call } from './api'
-import s from './workbench.module.css'
+import u from './ui.module.css'
+import s from './board.module.css'
 
 const DEFAULT_MONITOR_ACCOUNT = OBSERVED_AGENTS[0]?.handle || ''
 
@@ -21,9 +22,9 @@ const PHASES = {
 const RESULTS = [['success', '成功'], ['failed', '失败'], ['skipped', '跳过'], ['limited', '受限']]
 
 // CSS Modules 的类名必须逐字写进源码，模板拼接的类不会进编译产物。
-const PHASE_CLASS = { ok: s.phaseOk, warn: s.phaseWarn, idle: s.phaseIdle, off: s.phaseOff }
+const PHASE_CLASS = { ok: u.chipOk, warn: u.chipWarn, idle: '', off: u.chipMuted }
 const RESULT_LABEL = { success: '成功', failed: '失败', skipped: '跳过', limited: '受限' }
-const RESULT_CLASS = { success: s.resultOk, failed: s.resultBad, skipped: s.resultMuted, limited: s.resultWarn }
+const RESULT_CLASS = { success: u.chipOk, failed: u.chipBad, skipped: u.chipMuted, limited: u.chipWarn }
 
 const todayInShanghai = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 const adjacentDate = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
@@ -33,9 +34,32 @@ function EventLine({ label, event }) {
   return (
     <p className={s.deviceEvent}>
       {label}：{event.taskLabel || event.task}
-      <span className={`${s.resultChip} ${RESULT_CLASS[event.result] || ''}`}>{RESULT_LABEL[event.result] || event.result}</span>
+      <span className={`${u.chip} ${u.chipSm} ${RESULT_CLASS[event.result] || ''}`}>{RESULT_LABEL[event.result] || event.result}</span>
       {event.occurredAt ? <span className={s.deviceAgo}>{ago(event.occurredAt)}</span> : null}
     </p>
+  )
+}
+
+function deviceKey(device, index) {
+  return device.id || `${device.accountHandle || 'unknown'}:${device.extensionVersion || ''}:${device.lastSeenAt || index}`
+}
+
+function DeviceCard({ device, latestVersion }) {
+  const [phaseLabel, tone] = PHASES[device.phase] || PHASES.unknown
+  return (
+    <li className={u.card}>
+      <div className={s.deviceHead}>
+        <span className={s.deviceWho}>@{device.accountHandle || '账号待识别'}</span>
+        <span className={`${u.chip} ${PHASE_CLASS[tone] || ''}`}>{phaseLabel}</span>
+      </div>
+      <div className={s.deviceMeta}>
+        <span>心跳 {device.lastSeenAt ? ago(device.lastSeenAt) : '—'}</span>
+        <span>v{device.extensionVersion || '—'}</span>
+        {device.updateAvailable ? <span className={u.update}>可更新到 v{latestVersion}</span> : null}
+      </div>
+      <EventLine label="最近动作" event={device.lastAction} />
+      <EventLine label="最近失败" event={device.lastFailure} />
+    </li>
   )
 }
 
@@ -46,6 +70,7 @@ export default function MonitorSection() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [calendarOpen, setCalendarOpen] = useState(true)
+  const [staleOpen, setStaleOpen] = useState(false)
   const requestRef = useRef(0)
   const dateRef = useRef(date)
   const accountRef = useRef(account)
@@ -96,6 +121,8 @@ export default function MonitorSection() {
   const calendarAccountLabel = activeAgent ? `${activeAgent.name} · @${activeAgent.handle}` : `@${account}`
 
   const devices = data?.devices || []
+  const { current: currentDevices, stale: staleDevices } = splitStaleOfflineDevices(devices)
+  const staleVersions = [...new Set(staleDevices.map((device) => device.extensionVersion).filter(Boolean))]
   const tasks = data?.tasks || []
   const reports = data?.reports || []
   const trend = data?.trend || []
@@ -103,25 +130,27 @@ export default function MonitorSection() {
   const running = devices.filter((device) => device.phase === 'running').length
   const updateable = devices.filter((device) => device.updateAvailable).length
   const successes = tasks.reduce((sum, task) => sum + task.success, 0)
-  const dayActions = summarizeReports(reports)
   const activeTasks = tasks.filter((task) => task.success + task.failed + task.skipped + task.limited > 0)
+  const hasReport = reports.length > 0
+  const dayActions = hasReport ? summarizeReports(reports) : summarizeTaskSuccesses(tasks)
+  const showDayActions = hasReport || activeTasks.length > 0
   const maxBar = Math.max(1, ...trend.map((day) => day.success + day.failed + day.skipped + day.limited))
   const minDate = data?.minDate || adjacentDate(todayInShanghai(), -365)
   const maxDate = data?.maxDate || todayInShanghai()
   const today = todayInShanghai()
 
   return (
-    <section id="monitor" className={s.section}>
-      <div className={s.sectionHead}>
-        <span className={s.sectionMark} aria-hidden="true" />
-        <h2 className={s.sectionTitle}>插件现场</h2>
-        <p className={s.sectionQ}>X 账号的实时状态与历史</p>
+    <section id="monitor" className={u.section}>
+      <div className={u.sectionHead}>
+        <span className={u.sectionMark} aria-hidden="true" />
+        <h2 className={u.sectionTitle}>插件现场</h2>
+        <p className={u.sectionQ}>X 账号的实时状态与历史</p>
       </div>
 
-      {error ? <p className={s.hint} role="status">{error}，稍后自动重试。</p> : null}
+      {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}
 
       <div className={s.monitorBoard}>
-        <dl className={s.monitorMetrics}>
+        <dl className={`${u.card} ${u.flush} ${s.monitorMetrics}`}>
           {[
             ['在线实例', loading && !data ? '—' : online, '5 分钟内有心跳'],
             ['运行中', loading && !data ? '—' : running, '任务正在执行'],
@@ -136,33 +165,40 @@ export default function MonitorSection() {
           ))}
         </dl>
 
-        {devices.length ? (
+        {currentDevices.length ? (
           <ul className={s.deviceList}>
-            {devices.map((device) => {
-              const [phaseLabel, tone] = PHASES[device.phase] || PHASES.unknown
-              return (
-                <li key={device.id || device.accountHandle} className={s.deviceRow}>
-                  <div className={s.deviceHead}>
-                    <span className={s.deviceWho}>@{device.accountHandle || '账号待识别'}</span>
-                    <span className={`${s.phaseChip} ${PHASE_CLASS[tone] || ''}`}>{phaseLabel}</span>
-                  </div>
-                  <div className={s.deviceMeta}>
-                    <span>心跳 {device.lastSeenAt ? ago(device.lastSeenAt) : '—'}</span>
-                    <span>v{device.extensionVersion || '—'}</span>
-                    {device.updateAvailable ? <span className={s.deviceUpdate}>可更新到 v{data?.latestExtensionVersion}</span> : null}
-                  </div>
-                  <EventLine label="最近动作" event={device.lastAction} />
-                  <EventLine label="最近失败" event={device.lastFailure} />
-                </li>
-              )
-            })}
+            {currentDevices.map((device, index) => (
+              <DeviceCard key={deviceKey(device, index)} device={device} latestVersion={data?.latestExtensionVersion} />
+            ))}
           </ul>
-        ) : (
-          <p className={s.hint}>{loading ? '正在读取插件实例。' : '还没有插件上报心跳。'}</p>
+        ) : staleDevices.length ? null : (
+          <p className={u.hint}>{loading ? '正在读取插件实例。' : '还没有插件上报心跳。'}</p>
         )}
+
+        {staleDevices.length ? (
+          <div className={`${u.card} ${u.flush}`}>
+            <button
+              type="button"
+              className={s.staleToggle}
+              aria-expanded={staleOpen}
+              aria-controls="x-monitor-stale-devices"
+              onClick={() => setStaleOpen((open) => !open)}
+            >
+              <span>过时版本 · {staleDevices.length} 台离线{staleVersions.length ? ` · v${staleVersions.join('、v')}` : ''}</span>
+              <span className={s.staleHint}>{staleOpen ? '收起' : '展开'}</span>
+            </button>
+            {staleOpen ? (
+              <ul id="x-monitor-stale-devices" className={`${s.deviceList} ${s.staleList}`}>
+                {staleDevices.map((device, index) => (
+                  <DeviceCard key={deviceKey(device, index)} device={device} latestVersion={data?.latestExtensionVersion} />
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
-      <div className={s.calendarPanel}>
+      <div className={`${u.card} ${u.flush} ${s.calendarPanel}`}>
         <button
           type="button"
           className={s.calendarToggle}
@@ -184,7 +220,7 @@ export default function MonitorSection() {
                     type="button"
                     role="tab"
                     aria-selected={on}
-                    className={`${s.pill} ${on ? s.pillOn : ''}`}
+                    className={`${u.btn} ${u.sm} ${on ? u.on : ''}`}
                     onClick={() => changeAccount(agent.handle)}
                   >
                     {agent.name}
@@ -192,19 +228,19 @@ export default function MonitorSection() {
                 )
               })}
             </div>
-            <div className={s.calendarNav}>
-              <button type="button" className={s.calendarStep} onClick={() => changeDate(adjacentDate(date, -1))} disabled={date <= minDate} aria-label="前一天">←</button>
+            <div className={u.toolbar}>
+              <button type="button" className={`${u.btn} ${u.sm} ${u.square}`} onClick={() => changeDate(adjacentDate(date, -1))} disabled={date <= minDate} aria-label="前一天">←</button>
               <input
                 type="date"
-                className={s.calendarInput}
+                className={`${u.input} ${u.inputSm}`}
                 value={date}
                 min={minDate}
                 max={maxDate}
                 aria-label="选择日期"
                 onChange={(event) => changeDate(event.target.value)}
               />
-              <button type="button" className={s.calendarStep} onClick={() => changeDate(adjacentDate(date, 1))} disabled={date >= maxDate} aria-label="后一天">→</button>
-              <button type="button" className={s.calendarToday} onClick={() => changeDate(today)} disabled={date === today}>今天</button>
+              <button type="button" className={`${u.btn} ${u.sm} ${u.square}`} onClick={() => changeDate(adjacentDate(date, 1))} disabled={date >= maxDate} aria-label="后一天">→</button>
+              <button type="button" className={`${u.btn} ${u.sm}`} onClick={() => changeDate(today)} disabled={date === today}>今天</button>
             </div>
 
             <div className={s.trendScroll}>
@@ -235,20 +271,20 @@ export default function MonitorSection() {
             </div>
 
             <div className={s.daySummary}>
-              <h3 className={s.subHead}>{date === today ? `@${account} 今日动作` : `@${account} · ${date} 动作`}</h3>
+              <h3 className={u.subHead}>{date === today ? `@${account} 今日动作` : `@${account} · ${date} 动作`}</h3>
               <dl className={s.actionGrid}>
                 {ACTION_LABELS.map(([key, label]) => (
                   <div key={key}>
-                    <dd>{reports.length ? dayActions[key] : '—'}</dd>
+                    <dd>{showDayActions ? dayActions[key] : '—'}</dd>
                     <dt>{label}</dt>
                   </div>
                 ))}
               </dl>
-              <p className={s.hint}>{reports.length ? `@${account} 当日自动同步日报。` : `@${account} 这一天还没有同步日报，任务结果见下。`}</p>
+              <p className={u.hint}>{hasReport ? `@${account} 当日自动同步日报。` : showDayActions ? `@${account} 当日成功回执。` : `@${account} 这一天没有确认动作。`}</p>
 
               {activeTasks.length ? (
-                <div className={s.tableWrap}>
-                  <table className={s.taskTable}>
+                <div className={u.tableWrap}>
+                  <table className={u.table}>
                     <thead>
                       <tr><th scope="col">任务</th><th scope="col">成功</th><th scope="col">失败</th><th scope="col">跳过</th><th scope="col">受限</th></tr>
                     </thead>
@@ -265,7 +301,7 @@ export default function MonitorSection() {
                     </tbody>
                   </table>
                 </div>
-              ) : <p className={s.hint}>这一天没有确认动作。</p>}
+              ) : <p className={u.hint}>这一天没有确认动作。</p>}
             </div>
           </div>
         ) : null}

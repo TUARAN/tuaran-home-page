@@ -358,7 +358,7 @@ export default function DbAdminClient({ embedded = false }) {
 
       <details className="mt-8 rounded-xl border border-[#c9c4af] bg-[#fbfaf3] dark:border-[#3b3b2d] dark:bg-[#17170f]">
         <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[#34342e] dark:text-gray-200">
-          懂你诗词数据库改造运行手册 · 独立 D1
+          阿燃学诗数据库改造运行手册 · 独立 D1
         </summary>
         <div className="px-3 pb-3">
           <PoemcnMigrationRunbook />
@@ -373,7 +373,7 @@ function PoemcnMigrationRunbook() {
     <section className="mb-6 overflow-hidden rounded-xl border border-[#c9c4af] bg-[#fbfaf3] dark:border-[#3b3b2d] dark:bg-[#17170f]">
       <div className="border-b border-[#ddd8c4] px-4 py-4 dark:border-[#353528]">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-base font-semibold text-[#15140f] dark:text-gray-100">懂你诗词数据库改造运行手册</h2>
+          <h2 className="text-base font-semibold text-[#15140f] dark:text-gray-100">阿燃学诗数据库改造运行手册</h2>
           <span className="rounded bg-[#e9e3c9] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#70582e] dark:bg-[#302b19] dark:text-[#d9bd78]">
             独立 D1：china-poetry
           </span>

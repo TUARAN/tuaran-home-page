@@ -160,10 +160,45 @@ test('hash targets and directory filters stay on public pages', async () => {
 
 test('hub pages surface the newest research instead of only the curated list', async () => {
   const { listHubRecent } = await import('../../lib/content/topicHubRecent.js')
+  const { selectHubRecent } = await import('../../lib/content/topicHubRecentMatch.js')
   const recent = listHubRecent('ai-agents')
   assert.ok(recent.length >= 3)
   const dates = recent.map((item) => item.date)
   assert.deepEqual([...dates].sort().reverse(), dates)
+  assert.equal(RESEARCH_ENTRY_KEY_SET.has('topics/anthropic-engineers-ideas-to-ai-agents'), false)
+  const synced = selectHubRecent('ai-agents', [
+    ...Object.values(RESEARCH_ENTRY_META)
+      .filter((meta) => meta.category === 'topics')
+      .map((meta) => ({ ...meta, href: `/articles/research/${meta.category}/${meta.slug}` })),
+    {
+      title: 'Anthropic 的工程师如何把想法做成 AI 智能体',
+      tags: ['MCP', '智能体'],
+      date: '2026-12-08',
+      time: '10:30:00',
+      summary: '新发布的智能体文章应出现在主线最近更新。',
+      href: '/articles/research/topics/anthropic-engineers-ideas-to-ai-agents',
+    },
+    {
+      title: '日记里的智能体',
+      tags: ['Agent'],
+      date: '2026-12-09',
+      summary: '日记不进主线最近更新。',
+      href: '/diary',
+    },
+  ])
+  assert.equal(synced[0].href, '/articles/research/topics/anthropic-engineers-ideas-to-ai-agents')
+  assert.equal(synced.some((item) => item.href === '/diary'), false)
   assert.match(viewSource, /RecentStrip/)
   assert.match(viewSource, /最近更新/)
+  assert.match(viewSource, /listLiveHubRecent/)
+  assert.match(viewSource, /与已发布内容同步/)
+  const runtimeSource = await readFile(new URL('../../lib/content/topicHubRecentRuntime.js', import.meta.url), 'utf8')
+  assert.match(runtimeSource, /listRuntimeResearchByCategory\('topics'\)/)
+  assert.match(runtimeSource, /listDiscoverablePosts/)
+  for (const slug of ['ai-agents', 'frontend-cloud', 'books', 'openclaw', 'editorial']) {
+    const page = await readFile(new URL(`../../app/(site)/topics/${slug}/page.jsx`, import.meta.url), 'utf8')
+    assert.match(page, /export const runtime = 'edge'/, slug)
+    assert.match(page, /export const dynamic = 'force-dynamic'/, slug)
+    assert.doesNotMatch(page, /force-static/, slug)
+  }
 })

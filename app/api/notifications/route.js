@@ -2,7 +2,8 @@ import { loadContentKeyMeta, resolveContentKeyLite } from '../../../lib/content/
 import { getD1 } from '../../../lib/db/d1'
 import { getUserFromRequest } from '../../../lib/auth/edgeSession'
 import { resolveActorDisplay } from '../../../lib/site/notificationActorDisplay'
-import { presentNotification } from '../../../lib/site/siteNotificationsDisplay'
+import { presentPaidOrderExcerpt } from '../../../lib/site/siteNotificationsCore'
+import { payOrderNoFromArticleKey, presentNotification } from '../../../lib/site/siteNotificationsDisplay'
 import { notificationOpenHref } from '../../../lib/site/notificationNavigation'
 
 export const runtime = 'edge'
@@ -14,6 +15,69 @@ function resolveNotificationContent(row, metaMap) {
     return { title: '', href: '' }
   }
   return resolveContentKeyLite(row.article_key, metaMap)
+}
+
+async function loadPaidOrderDisplay(db, rows) {
+  const orderNos = [...new Set(
+    (rows || [])
+      .filter((row) => row?.type === 'paid_order')
+      .map((row) => payOrderNoFromArticleKey(row.article_key))
+      .filter(Boolean),
+  )].slice(0, 100)
+  if (!db || orderNos.length === 0) return new Map()
+
+  try {
+    const orderPlaceholders = orderNos.map((_, index) => `?${index + 1}`).join(', ')
+    const ordersResult = await db
+      .prepare(
+        `SELECT out_trade_no, user_id, resource_key, amount_fen
+         FROM paid_orders
+         WHERE out_trade_no IN (${orderPlaceholders})`,
+      )
+      .bind(...orderNos)
+      .all()
+    const orders = ordersResult?.results || []
+    const userIds = [...new Set(
+      orders.map((order) => String(order.user_id || '').trim()).filter((id) => id && !id.startsWith('guest:')),
+    )]
+    const names = new Map()
+    if (userIds.length > 0) {
+      const userPlaceholders = userIds.map((_, index) => `?${index + 1}`).join(', ')
+      const usersResult = await db
+        .prepare(
+          `SELECT platform_id, id, name
+           FROM site_users
+           WHERE platform_id IN (${userPlaceholders}) OR id IN (${userPlaceholders})`,
+        )
+        .bind(...userIds, ...userIds)
+        .all()
+      for (const user of usersResult?.results || []) {
+        const name = String(user.name || '').trim()
+        if (user.platform_id) names.set(String(user.platform_id), name)
+        if (user.id) names.set(String(user.id), name)
+      }
+    }
+    return new Map(orders.map((order) => {
+      const userId = String(order.user_id || '')
+      return [String(order.out_trade_no), {
+        userId,
+        resourceKey: String(order.resource_key || ''),
+        amountFen: Number(order.amount_fen || 0),
+        buyerName: names.get(userId) || '',
+      }]
+    }))
+  } catch {
+    return new Map()
+  }
+}
+
+function withPaidOrderExcerpt(row, payOrders) {
+  if (row?.type !== 'paid_order') return row
+  const order = payOrders.get(payOrderNoFromArticleKey(row.article_key))
+  return {
+    ...row,
+    message_excerpt: presentPaidOrderExcerpt(row.article_key, row.message_excerpt, order),
+  }
 }
 
 function mapNotification(row, metaMap) {
@@ -114,16 +178,17 @@ export async function GET(req) {
         .bind(...whereParams)
         .first(),
     ])
-    const metaMap = await loadContentKeyMeta(
-      db,
-      (itemsResult?.results || []).map((row) => row.article_key)
-    )
+    const rows = itemsResult?.results || []
+    const [metaMap, payOrders] = await Promise.all([
+      loadContentKeyMeta(db, rows.map((row) => row.article_key)),
+      loadPaidOrderDisplay(db, rows),
+    ])
 
     return Response.json({
       status: 'ok',
       unread: Number(summary?.unread) || 0,
       total: Number(summary?.total) || 0,
-      items: (itemsResult?.results || []).map((row) => mapNotification(row, metaMap)),
+      items: rows.map((row) => mapNotification(withPaidOrderExcerpt(row, payOrders), metaMap)),
     })
   } catch {
     return Response.json({ items: [], unread: 0, total: 0, status: 'error' }, { status: 500 })

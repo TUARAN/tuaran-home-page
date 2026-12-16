@@ -154,18 +154,18 @@ test('validator accepts counted-day, legacy recording-day, and 21:00 windows for
 test('theory page keeps the body and drops the three entry cards', async () => {
   const page = await readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/page.jsx', import.meta.url), 'utf8')
   assert.doesNotMatch(page, /查看智能体与获取方式|走进圆桌会场|打开日历|大互动 · 圆桌大会/)
-  assert.match(page, /href="https:\/\/x\.2aran\.com\/docs#daily-volume"/)
+  assert.match(page, /href="#daily-volume"/)
   assert.match(page, /ChapterNav/)
 })
 
 test('calendar page renders the five ranking columns and an empty state', async () => {
   const [page, view] = await Promise.all([
-    readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/calendar/page.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/roundtable/page.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/calendar/InteractionCalendar.jsx', import.meta.url), 'utf8'),
   ])
-  assert.match(page, /const canonicalUrl = 'https:\/\/x\.2aran\.com\/calendar'/)
+  assert.match(page, /const canonicalUrl = 'https:\/\/x\.2aran\.com\/roundtable'/)
   assert.doesNotMatch(page, /<a href=\{path\}>\{canonicalUrl\}<\/a>/)
-  assert.match(page, /canonical: path/)
+  assert.match(page, /canonical: canonicalUrl/)
   assert.match(page, /application\/ld\+json/)
   assert.match(view, /排名/)
   assert.match(view, /账号/)

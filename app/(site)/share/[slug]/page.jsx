@@ -4,8 +4,8 @@ export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
 
 export const metadata = {
-  title: '密码保护分享',
-  description: '密码保护的分享文档；公开链接需要密码解锁。',
+  title: '分享',
+  description: '打开分享的文档。设了密码的链接需要密码。',
   robots: {
     index: false,
     follow: false,

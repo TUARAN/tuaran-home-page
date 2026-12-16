@@ -10,11 +10,10 @@
   const THREAD_DOCK_WIDTH = 720;
   const PANEL_LARGE = 920;
   // Four window sizes behind the head zoom button. 最大 is the enlarged width the user last kept.
+  // v5.17.0：窗口只留两档——大（完整左栏，宽度可拖动记忆）和小（图标左栏）。
   const PANEL_SIZES = Object.freeze([
-    Object.freeze({ key: "max", label: "最大", width: PANEL_LARGE, rail: "full" }),
-    Object.freeze({ key: "large", label: "大", width: THREAD_DOCK_WIDTH, rail: "full" }),
-    Object.freeze({ key: "small", label: "小", width: FRAME_DEFAULT.width, rail: "icons" }),
-    Object.freeze({ key: "min", label: "最小", width: FRAME_MIN.width, rail: "icons" })
+    Object.freeze({ key: "large", label: "大", width: PANEL_LARGE, rail: "full" }),
+    Object.freeze({ key: "small", label: "小", width: FRAME_DEFAULT.width, rail: "icons" })
   ]);
   const MAX_TURNS = 40;
   const MAX_THREADS = 30;
@@ -32,10 +31,11 @@
   const MEMORY_TYPE_NAMES = Object.freeze({ account: "账号事实", preference: "站长偏好", rule: "协作约定" });
   const LOCAL_INTENTS = new Set(["remember", "forget", "memory-list", "compact", "open-profile"]);
   const sessions = new WeakMap();
+  const hosts = new WeakMap();
 
   function plannerApi() {
     return root.XrcAgentPlanner || {
-      PROVIDER_ORDER: ["deepseek", "bai", "mobileoffice", "nas"],
+      PROVIDER_ORDER: ["model"],
       planTurn: async () => ({ used: false, ok: false, fallback: "command-route" })
     };
   }
@@ -258,7 +258,7 @@
     } else {
       text = `${label}没有跑成：${clip(message, 140) || "原因未记录"}。`;
       why = help || "需要你决定是重新启动，还是先放一放。";
-      if (/模型|密钥|API|MobileOffice|DeepSeek|B\.AI|NAS/u.test(message)) confirm.push("模型设置");
+      if (/模型|密钥|API|接口/u.test(message)) confirm.push("模型设置");
       if (mode && labels[mode]) confirm.unshift(`重新启动${label}`);
     }
     // 需要选择的卡片带倒计时；人不处理，到点自动按第一个「重新启动」处理。
@@ -814,7 +814,7 @@
   }
 
   function sizeWidth(size, largeWidth) {
-    if (size.key !== "max") return size.width;
+    if (size.key !== "large") return size.width;
     return Math.max(THREAD_DOCK_WIDTH + 1, Number(largeWidth) || PANEL_LARGE);
   }
 
@@ -882,7 +882,7 @@
     return node;
   }
 
-  const PROVIDER_NAMES = Object.freeze({ deepseek: "DeepSeek", bai: "B.AI", mobileoffice: "MobileOffice", nas: "NAS" });
+  const PROVIDER_NAMES = Object.freeze({ model: "" });
   const ROUTE_TOOLS = Object.freeze({
     "xrc-runtime-get": "读取运行状态",
     "xrc-flow-pause": "暂停全部",
@@ -1106,7 +1106,7 @@
     const meta = el("div", "xrc-agent-meta");
     meta.append(el("time", "xrc-agent-time", clockOf(turn.at)));
     const provider = turn.planner?.used && turn.planner?.ok
-      ? (PROVIDER_NAMES[turn.planner.provider] || turn.planner.provider || "")
+      ? String(PROVIDER_NAMES[turn.planner.provider] ?? "")
       : "";
     if (provider) meta.append(el("span", "xrc-agent-provider", provider));
     meta.append(metaButton("复制", "copy", "copy", index));
@@ -1219,72 +1219,18 @@
     const close = actionButton("关闭动态", "activity", "xrc-agent-tool", "close");
     close.title = "关闭动态";
     head.append(title, clear, close);
+    // v5.22.0：面板的状态灯（注意 / 暂停）挂在动态最前面，正常时不显示。
+    const status = el("div", "xrc-agent-activity-status");
+    status.setAttribute("data-xrc-agent-activity-status", "");
     const list = el("ol", "xrc-agent-activity-list");
     list.setAttribute("data-xrc-agent-activity-list", "");
-    drawer.append(head, list);
+    drawer.append(head, status, list);
     return drawer;
   }
 
   function profileOpen(rootNode) {
     const drawer = rootNode?.querySelector?.("[data-xrc-agent-profile]");
     return Boolean(drawer && drawer.hidden !== true);
-  }
-
-  function profileDrawer() {
-    const drawer = el("section", "xrc-agent-drawer xrc-agent-profile");
-    drawer.setAttribute("data-xrc-agent-profile", "");
-    drawer.setAttribute("aria-label", "账号人格与记忆");
-    setHidden(drawer, true);
-    // Same header and section parts as the other sub pages (设置、每日报告).
-    const head = el("header", "xrc-docs-head xrc-page-head");
-    const titles = el("div");
-    const account = el("span", "", "");
-    account.setAttribute("data-xrc-agent-profile-account", "");
-    titles.append(el("small", "", "PERSONA"), el("strong", "", "账号人格与记忆"), account);
-    const close = el("button", "", "×");
-    close.type = "button";
-    close.dataset.xrcAgentAction = "profile";
-    close.title = "关闭";
-    close.setAttribute("aria-label", "关闭账号人格与记忆");
-    head.append(titles, close);
-    const body = el("div", "xrc-docs-content xrc-agent-profile-body");
-    const persona = el("section", "xrc-docs-section");
-    const personaTitle = el("div", "xrc-docs-title");
-    const personaCopy = el("span");
-    personaCopy.append(el("strong", "", "人格"), el("small", "", "只作用于当前账号，排在原则和角色提示词之后"));
-    personaTitle.append(personaCopy);
-    persona.append(personaTitle);
-    for (const [field, label, hint] of [
-      ["role", "账号定位", "例如：中文 AI 工具圈，主做开发者互动"],
-      ["goal", "当前目标", "例如：这周先把评论回复做稳"],
-      ["tone", "回复方式", "例如：先给结论，一两句话"]
-    ]) {
-      const row = el("label", "xrc-agent-profile-field");
-      const input = el("textarea", "xrc-agent-profile-input");
-      input.setAttribute("data-xrc-agent-persona", field);
-      input.rows = 2;
-      input.placeholder = hint;
-      input.maxLength = PERSONA_LIMITS[field];
-      row.append(el("span", "", label), input);
-      persona.append(row);
-    }
-    const save = actionButton("保存人格", "save-persona", "xrc-agent-command is-confirm", "check");
-    const note = el("p", "xrc-agent-profile-note", "");
-    note.setAttribute("data-xrc-agent-profile-note", "");
-    persona.append(save, note);
-    const memory = el("section", "xrc-docs-section");
-    const memoryTitle = el("div", "xrc-docs-title");
-    const memoryCopy = el("span");
-    const count = el("small", "", "");
-    count.setAttribute("data-xrc-agent-memory-count", "");
-    memoryCopy.append(el("strong", "", "记忆"), count);
-    memoryTitle.append(memoryCopy);
-    const list = el("ol", "xrc-agent-memory-list");
-    list.setAttribute("data-xrc-agent-memory-list", "");
-    memory.append(memoryTitle, list);
-    body.append(persona, memory);
-    drawer.append(head, body);
-    return drawer;
   }
 
   function paintProfile(rootNode, profiles, account, { fields = true, note = "" } = {}) {
@@ -1522,33 +1468,28 @@
     return button;
   }
 
-  // Window size control at the top right of the chat header: opens the four size levels.
-  function railZoomButton() {
-    const button = actionButton("窗口大小", "rail", "xrc-agent-tool xrc-agent-zoom", "expand");
-    button.title = "窗口大小";
-    button.setAttribute("data-xrc-agent-handle", "");
-    button.setAttribute("aria-haspopup", "menu");
-    button.setAttribute("aria-expanded", "false");
-    return button;
-  }
-
-  function sizeMenu() {
-    const menu = el("div", "xrc-agent-size-menu");
-    menu.setAttribute("role", "menu");
-    menu.setAttribute("aria-label", "窗口大小");
-    menu.setAttribute("data-xrc-agent-size-menu", "");
-    for (const size of PANEL_SIZES) {
-      const item = el("button", "xrc-agent-size-item");
+  // v5.16.0：窗口大小改成页头里的直选开关（小 → 大，从左到右变宽），
+  // 一眼看到当前档位，点一下就切，不再藏在放大镜下拉菜单里。
+  function sizeSwitch() {
+    const group = el("div", "xrc-agent-sizes");
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-label", "窗口大小");
+    group.setAttribute("data-xrc-agent-sizes", "");
+    const steps = PANEL_SIZES.slice().reverse();
+    steps.forEach((size, index) => {
+      const item = el("button", "xrc-agent-size-step");
       item.type = "button";
       item.dataset.xrcAgentAction = "size";
       item.dataset.xrcAgentSize = size.key;
-      item.setAttribute("role", "menuitemradio");
+      item.dataset.xrcAgentStep = String(index + 1);
+      item.setAttribute("role", "radio");
       item.setAttribute("aria-checked", "false");
-      item.append(el("span", "xrc-agent-size-name", size.label), el("small", "xrc-agent-size-width", ""));
-      menu.append(item);
-    }
-    setHidden(menu, true);
-    return menu;
+      item.setAttribute("aria-label", `窗口${size.label}`);
+      item.title = `窗口${size.label}`;
+      item.append(el("i", "xrc-agent-size-bar", ""));
+      group.append(item);
+    });
+    return group;
   }
 
   function railGroup(name, buttons) {
@@ -1559,7 +1500,7 @@
   }
 
   // Today's confirmed actions per category; content.js renderTodaySummary fills the numbers.
-  const TODAY_CHIPS = [["comment", "评论"], ["like", "点赞"], ["follow", "关注"], ["post", "发帖"], ["community", "社群"], ["clean", "清理"]];
+  const TODAY_CHIPS = [["comment", "互动"], ["post", "发帖"], ["follow", "互关"], ["clean", "清理"]];
 
   function todayChips() {
     const box = el("div", "xrc-agent-today");
@@ -1577,12 +1518,13 @@
     return box;
   }
 
-  function pageHead(kicker, title) {
+  function pageHead(title) {
     const head = el("header", "xrc-docs-head xrc-page-head xrc-agent-page-head");
     const pageTitle = el("strong", "xrc-agent-page-title", title);
     pageTitle.setAttribute("data-xrc-agent-page-title", "");
     const row = el("div");
-    row.append(el("small", "", kicker), pageTitle, statusStrip());
+    // v5.13 minimal: the title stands alone; the status light is the only state readout.
+    row.append(pageTitle, statusStrip());
     const tools = el("div", "xrc-agent-head-tools");
     const bell = actionButton("运行动态", "activity", "xrc-agent-tool xrc-agent-bell", "bell");
     bell.title = "运行动态";
@@ -1592,18 +1534,8 @@
     bell.append(badge);
     const closeButton = actionButton("关闭插件", "close", "xrc-agent-tool xrc-agent-close", "close");
     closeButton.title = "关闭插件";
-    const palette = actionButton("命令面板（⌘K）", "palette", "xrc-agent-tool xrc-agent-palette-open", "command");
-    palette.title = "命令面板（⌘K / Ctrl+K）";
-    palette.append(el("kbd", "xrc-agent-kbd", "⌘K"));
-    const theme = actionButton("外观", "theme", "xrc-agent-tool xrc-agent-theme", "theme");
-    theme.title = "切换外观";
-    const pause = el("button", "xrc-agent-tool xrc-agent-pause");
-    pause.type = "button";
-    pause.dataset.xrcAgentCommand = "暂停全部";
-    pause.title = "暂停全部（先确认）";
-    pause.setAttribute("aria-label", "暂停全部");
-    pause.append(icon("pause"), el("span", "xrc-agent-label", "暂停全部"));
-    tools.append(palette, theme, pause, bell, railZoomButton(), sizeMenu(), closeButton);
+    // v5.18.0：记忆、模型、外观、说明、重置与版本 / IP 收进底部「我的」页；页头只留铃铛、窗口大小和关闭。
+    tools.append(bell, sizeSwitch(), closeButton);
     head.append(row, tools);
     return head;
   }
@@ -1616,15 +1548,32 @@
     field.setAttribute("aria-label", "给大互动智能体发消息");
     field.setAttribute("enterkeyhint", "send");
     field.rows = 1;
-    field.placeholder = "问状态、今日数据或报警，也可以说暂停全部";
+    field.placeholder = "问点什么…";
     const send = el("button", "xrc-agent-send");
     send.type = "submit";
     send.title = "发送（Enter）";
     send.setAttribute("aria-label", "发送");
     send.append(icon("send"), el("span", "xrc-agent-label", "发送"));
     box.append(field, send);
-    form.append(box, el("p", "xrc-agent-hint", "Enter 发送 · Shift+Enter 换行 · 暂停或开始全部会先请你确认"));
+    form.append(quickCommands(), box);
     return form;
+  }
+
+  // v5.15.0：四条常用命令常驻在输入框上方（v5.17.2 起 ⌘K 面板不再重复列出）。
+  function quickCommands() {
+    const bar = el("div", "xrc-agent-quickbar");
+    bar.setAttribute("data-xrc-agent-quickbar", "");
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", "常用命令");
+    for (const [text, iconName, hint] of PALETTE_COMMANDS) {
+      const item = el("button", "xrc-agent-quick");
+      item.type = "button";
+      item.dataset.xrcAgentCommand = text;
+      item.title = hint;
+      item.append(icon(iconName), el("span", "xrc-agent-label", text));
+      bar.append(item);
+    }
+    return bar;
   }
 
   function fitComposer(field) {
@@ -1648,9 +1597,11 @@
     return accept(rootNode, host, text);
   }
 
-  // v5.10 cockpit: five tabs at the bottom; low-frequency actions live in the ⌘K palette.
-  const COCKPIT_TABS = [["对话", "chat", "thread"], ["排班", "schedule", "advanced"], ["报告", "report", "report"], ["监控", "monitor", "monitor"], ["工具", "toolbox", "toolbox"]];
-  const PALETTE_ACTIONS = [["记忆", "profile", "persona", "账号人格与记忆"], ["模型", "model", "model", "模型与线路设置"], ["外观", "theme", "theme", "浅色 / 深色 / 跟随系统"], ["说明", "docs", "docs", "文档中心"], ["重置", "reset", "reset", "重置面板"]];
+  // Bottom tabs; low-frequency pages and settings live on the 我的 page (⌘K opens it too).
+  const COCKPIT_TABS = [["对话", "chat", "thread"], ["排班", "schedule", "advanced"], ["数据", "report", "report"], ["我的", "mine", "persona"]];
+  const THEME_CHOICES = [["system", "跟随系统"], ["light", "浅色"], ["dark", "深色"]];
+  // Actions that work inside the 我的 page and keep it open.
+  const MINE_STAYS = new Set(["theme", "theme-set", "ip", "reset", "save-persona", "forget-memory", "profile", "model", "model-page"]);
   const PALETTE_COMMANDS = [["暂停全部", "pause", "先确认再暂停"], ["开始全部", "arrow", "先确认再开始"], ["现在在干什么", "spark", "读取运行状态"], ["最近有报警吗", "shield", "看报警"]];
 
   function cockpitBand() {
@@ -1682,65 +1633,160 @@
     return band;
   }
 
-  function commandPalette() {
-    const palette = el("div", "xrc-agent-more xrc-agent-palette");
-    palette.setAttribute("data-xrc-agent-more", "");
-    palette.setAttribute("role", "dialog");
-    palette.setAttribute("aria-label", "命令面板");
-    setHidden(palette, true);
-    const box = el("div", "xrc-agent-palette-box");
-    const search = el("input", "xrc-agent-palette-input");
-    search.type = "search";
-    search.placeholder = "输入命令或页面，Enter 执行";
-    search.setAttribute("aria-label", "搜索命令");
-    search.setAttribute("data-xrc-agent-palette-input", "");
-    const list = el("div", "xrc-agent-palette-list");
-    list.setAttribute("role", "listbox");
-    list.append(el("small", "xrc-agent-palette-group", "页面与设置"));
-    for (const [label, action, iconName, hint] of PALETTE_ACTIONS) {
-      const item = menuButton(label, action, iconName);
-      item.className += " xrc-agent-palette-item";
-      item.dataset.xrcAgentKeywords = `${label} ${hint}`;
-      item.append(el("small", "xrc-agent-palette-hint", hint));
-      list.append(item);
-    }
-    list.append(el("small", "xrc-agent-palette-group", "命令"));
-    for (const [text, iconName, hint] of PALETTE_COMMANDS) {
-      const item = el("button", "xrc-agent-menu-item xrc-agent-palette-item");
-      item.type = "button";
-      item.dataset.xrcAgentCommand = text;
-      item.dataset.xrcAgentKeywords = `${text} ${hint}`;
-      item.append(icon(iconName), el("span", "xrc-agent-label", text), el("small", "xrc-agent-palette-hint", hint));
-      list.append(item);
-    }
-    box.append(search, list, chromeReadout("xrc-agent-menu-meta"));
-    palette.append(box);
-    return palette;
+  function mineOpen(rootNode) {
+    const page = rootNode?.querySelector?.("[data-xrc-agent-mine]");
+    return Boolean(page && page.hidden !== true);
   }
 
-  function filterPalette(rootNode, query) {
-    const words = String(query || "").trim().toLowerCase();
-    let first = null;
-    for (const item of nodesOf(rootNode, ".xrc-agent-palette-item")) {
-      const match = !words || String(item.dataset?.xrcAgentKeywords || "").toLowerCase().includes(words);
-      setHidden(item, !match);
-      if (match && !first) first = item;
-    }
-    return first;
+  function setMine(rootNode, open) {
+    setHidden(rootNode.querySelector?.("[data-xrc-agent-mine]"), !open);
+    if (rootNode.dataset) rootNode.dataset.xrcAgentMinePage = open ? "open" : "closed";
   }
 
-  function openPalette(rootNode, open) {
-    const palette = rootNode.querySelector("[data-xrc-agent-more]");
-    if (!palette) return false;
-    const opening = open ?? palette.hidden === true;
-    setHidden(palette, !opening);
-    const search = palette.querySelector?.("[data-xrc-agent-palette-input]");
-    if (opening && search) {
-      search.value = "";
-      filterPalette(rootNode, "");
-      root.setTimeout?.(() => search.focus?.(), 0);
+  function mineSection(key, title, note, iconName, row) {
+    const section = el("section", `xrc-agent-mine-section${row ? " is-row" : ""}`);
+    section.setAttribute("data-xrc-agent-mine-section", key);
+    const head = el("div", "xrc-agent-mine-head");
+    const tile = el("span", "xrc-agent-mine-icon");
+    tile.append(icon(iconName));
+    const copy = el("span", "xrc-agent-mine-copy");
+    const small = el("small", "", note || "");
+    copy.append(el("strong", "", title), small);
+    head.append(tile, copy);
+    section.append(head);
+    return { section, head, small };
+  }
+
+  function mineGroup(title, note, ...sections) {
+    const group = el("div", "xrc-agent-mine-group");
+    const label = el("div", "xrc-agent-mine-group-label");
+    label.append(el("strong", "", title), el("span", "", note));
+    const card = el("div", "xrc-agent-mine-card");
+    card.append(...sections);
+    group.append(label, card);
+    return group;
+  }
+
+  // v5.20.0：「我的」只放自我设置，分两组：账号（当前账号、人格、记忆）和偏好（模型、外观）。
+  // 说明书和重置留在面板顶栏，不进这一页。
+  function minePage() {
+    const page = el("section", "xrc-agent-drawer xrc-agent-mine");
+    page.setAttribute("data-xrc-agent-mine", "");
+    page.setAttribute("data-xrc-agent-profile", "");
+    page.setAttribute("aria-label", "我的");
+    setHidden(page, true);
+    const head = el("header", "xrc-docs-head xrc-page-head");
+    const titles = el("div");
+    const account = el("span", "", "");
+    account.setAttribute("data-xrc-agent-profile-account", "");
+    titles.append(el("small", "", "MINE"), el("strong", "", "我的"), account);
+    head.append(titles);
+    const body = el("div", "xrc-agent-mine-body");
+
+    const who = mineSection("account", "当前账号", "社区、版本和出口 IP", "persona").section;
+    who.append(chromeReadout("xrc-agent-menu-meta"));
+
+    const persona = mineSection("profile", "人格", "只作用于当前账号，排在原则之后", "spark").section;
+    const fields = el("div", "xrc-agent-mine-fields");
+    for (const [field, label, hint] of [
+      ["role", "账号定位", "例如：中文 AI 工具圈，主做开发者互动"],
+      ["goal", "当前目标", "例如：这周先把评论回复做稳"],
+      ["tone", "说话方式", "例如：先给结论，一两句话，少用感叹号"]
+    ]) {
+      const row = el("label", "xrc-agent-profile-field");
+      const input = el("textarea", "xrc-agent-profile-input");
+      input.setAttribute("data-xrc-agent-persona", field);
+      input.rows = 2;
+      input.placeholder = hint;
+      input.maxLength = PERSONA_LIMITS[field];
+      row.append(el("span", "", label), input);
+      fields.append(row);
     }
-    return opening;
+    const note = el("p", "xrc-agent-profile-note", "");
+    note.setAttribute("data-xrc-agent-profile-note", "");
+    const actions = el("div", "xrc-agent-mine-actions");
+    actions.append(note, actionButton("保存人格", "save-persona", "xrc-agent-command is-confirm", "check"));
+    persona.append(fields, actions);
+
+    const memory = mineSection("memory", "记忆", "", "prompts");
+    memory.small.textContent = "对话里让它记住的事";
+    const count = el("span", "xrc-agent-mine-pill", "");
+    count.setAttribute("data-xrc-agent-memory-count", "");
+    memory.head.append(count);
+    const list = el("ol", "xrc-agent-memory-list");
+    list.setAttribute("data-xrc-agent-memory-list", "");
+    memory.section.append(list);
+
+    const model = mineSection("model", "模型", "默认开箱即用；也可以换成自己的 OpenAI 兼容模型", "model").section;
+    const slot = el("div", "xrc-agent-mine-model");
+    slot.setAttribute("data-xrc-agent-mine-model", "");
+    // Replaced by the real model form once the host mounts it.
+    slot.append(actionButton("打开模型设置", "model-page", "xrc-agent-command", "model"));
+    model.append(slot);
+
+    const theme = mineSection("theme", "外观", "浅色、深色，或跟随系统", "theme", true).section;
+    const choices = el("div", "xrc-agent-mine-choices");
+    choices.setAttribute("role", "radiogroup");
+    choices.setAttribute("aria-label", "外观");
+    for (const [value, label] of THEME_CHOICES) {
+      const choice = actionButton(label, "theme-set", "xrc-agent-mine-choice", "");
+      choice.setAttribute("role", "radio");
+      choice.setAttribute("aria-checked", "false");
+      choice.dataset.xrcAgentTheme = value;
+      choices.append(choice);
+    }
+    theme.append(choices);
+
+    body.append(
+      mineGroup("账号", "智能体以谁的身份说话、记住了什么", who, persona, memory.section),
+      mineGroup("偏好", "用哪个模型、长什么样", model, theme)
+    );
+    page.append(head, body);
+    return page;
+  }
+
+  // Marks the current theme preference on the 外观 choices.
+  function paintTheme(rootNode) {
+    const current = panelOf(rootNode)?.dataset?.xrcThemePreference || "system";
+    for (const choice of nodesOf(rootNode, ".xrc-agent-mine-choice")) {
+      const on = choice.dataset.xrcAgentTheme === current;
+      choice.setAttribute("aria-checked", on ? "true" : "false");
+      choice.className = String(choice.className || "").replace(/\s*is-active/gu, "") + (on ? " is-active" : "");
+    }
+  }
+
+  async function setTheme(rootNode, host, preference) {
+    const panel = panelOf(rootNode);
+    if (typeof host?.setTheme === "function") await host.setTheme(preference);
+    else {
+      for (let step = 0; step < THEME_CHOICES.length; step += 1) {
+        if ((panel?.dataset?.xrcThemePreference || "system") === preference) break;
+        clickExisting(rootNode, "[data-xrc-theme-toggle]");
+      }
+    }
+    paintTheme(rootNode);
+    return "theme";
+  }
+
+  function modelMounted(rootNode) {
+    return rootNode.querySelector?.("[data-xrc-agent-mine-model]")?.dataset?.xrcAgentMounted === "1";
+  }
+
+  async function openMinePage(rootNode, host, section = "", focus = "") {
+    // The 我的 page sits on the chat page; leave any open sub page first.
+    await host?.showChat?.();
+    setHidden(rootNode.querySelector("[data-xrc-agent-activity]"), true);
+    setMine(rootNode, true);
+    paintTheme(rootNode);
+    const profiles = await profilesOf(rootNode, host);
+    paintProfile(rootNode, profiles, currentAccount(host));
+    paintProfileButton(rootNode);
+    paintRail(rootNode);
+    const store = sessions.get(rootNode);
+    if (store?.threads) paintActivity(rootNode, store);
+    if (section) rootNode.querySelector?.(`[data-xrc-agent-mine-section="${section}"]`)?.scrollIntoView?.({ block: "start" });
+    if (focus) rootNode.querySelector?.(focus)?.focus?.();
+    return "mine";
   }
 
   function build(rootNode) {
@@ -1751,26 +1797,19 @@
     rail.setAttribute("aria-label", "智能体页面");
     const top = el("div", "xrc-agent-rail-top");
     for (const [label, action, iconName] of COCKPIT_TABS) {
-      const button = railButton(label, action, iconName);
-      if (action === "monitor") {
-        const badge = el("span", "xrc-agent-tab-badge", "");
-        badge.setAttribute("data-xrc-agent-alerts", "");
-        setHidden(badge, true);
-        button.append(badge);
-      }
-      top.append(button);
+      top.append(railButton(label, action, iconName));
     }
     rail.append(top);
     const main = el("div", "xrc-agent-main");
-    const head = pageHead("AGENT", "大互动智能体");
+    const head = pageHead("大互动智能体");
     const log = el("div", "xrc-agent-log");
     log.setAttribute("data-xrc-agent-log", "");
     log.setAttribute("role", "log");
     log.setAttribute("aria-live", "polite");
-    main.append(activityDrawer(), profileDrawer(), log, composer());
+    main.append(activityDrawer(), minePage(), log, composer());
     const stage = el("div", "xrc-agent-stage");
     stage.append(main);
-    rootNode.append(head, cockpitBand(), stage, rail, commandPalette());
+    rootNode.append(head, cockpitBand(), stage, rail);
   }
 
   async function remember(rootNode, host, store) {
@@ -1862,12 +1901,15 @@
     return entry;
   }
 
-  // The two drawers share one overlay slot; opening one closes the other.
+  // Persona and memory live on the 我的 page; opening them opens it at 人格.
   function openProfile(rootNode, profiles, account) {
     setHidden(rootNode.querySelector("[data-xrc-agent-activity]"), true);
-    setHidden(rootNode.querySelector("[data-xrc-agent-profile]"), false);
+    setMine(rootNode, true);
+    paintTheme(rootNode);
     paintProfile(rootNode, profiles, account);
     paintProfileButton(rootNode);
+    paintRail(rootNode);
+    rootNode.querySelector?.('[data-xrc-agent-mine-section="profile"]')?.scrollIntoView?.({ block: "start" });
     const store = sessions.get(rootNode);
     if (store?.threads) paintActivity(rootNode, store);
   }
@@ -1875,22 +1917,14 @@
   function paintProfileButton(rootNode) {
     const button = rootNode.querySelector?.("[data-xrc-agent-action='profile']");
     button?.setAttribute?.("aria-expanded", profileOpen(rootNode) ? "true" : "false");
-    // The profile page replaces the chat view, so the status header steps aside.
-    rootNode.dataset.xrcAgentProfilePage = profileOpen(rootNode) ? "open" : "closed";
+    rootNode.dataset.xrcAgentMinePage = profileOpen(rootNode) ? "open" : "closed";
   }
 
   async function profileAction(rootNode, host, button, action) {
     const account = currentAccount(host);
     const profiles = await profilesOf(rootNode, host);
     if (action === "profile") {
-      if (profileOpen(rootNode)) {
-        setHidden(rootNode.querySelector("[data-xrc-agent-profile]"), true);
-        paintProfileButton(rootNode);
-        return "profile-closed";
-      }
-      // The drawer lives on the chat page; leave any open sub page first.
-      await host.showChat?.();
-      openProfile(rootNode, profiles, account);
+      await openMinePage(rootNode, host, "profile");
       return "profile-open";
     }
     if (action === "save-persona") {
@@ -2006,11 +2040,15 @@
       openSizeMenu(rootNode, false);
       return setPanelSize(rootNode, host, button.dataset.xrcAgentSize);
     }
-    if (action === "menu" || action === "more" || action === "palette") {
-      openPalette(rootNode);
-      return action;
+    if (action === "mine" || action === "menu" || action === "more" || action === "palette") {
+      return openMinePage(rootNode, host);
     }
-    setHidden(rootNode.querySelector("[data-xrc-agent-more]"), true);
+    if (action === "theme-set") return setTheme(rootNode, host, button.dataset.xrcAgentTheme || "system");
+    // Settings on the 我的 page act in place; navigation leaves it.
+    if (!MINE_STAYS.has(action)) {
+      setMine(rootNode, false);
+      paintRail(rootNode);
+    }
     if (action === "profile" || action === "save-persona" || action === "forget-memory") {
       return profileAction(rootNode, host, button, action);
     }
@@ -2045,16 +2083,23 @@
       paintRail(rootNode);
       return "chat";
     }
-    if (action === "schedule" || action === "model" || action === "report" || action === "monitor" || action === "toolbox") {
+    if (action === "model" && modelMounted(rootNode)) {
+      await openMinePage(rootNode, host, "model");
+      return action;
+    }
+    if (action === "model-page" || action === "model") {
+      setMine(rootNode, false);
+      paintRail(rootNode);
+      await enlargePanel(rootNode, host);
+      await host.openSettings?.("model");
+      return "model";
+    }
+    if (action === "schedule" || action === "report" || action === "monitor" || action === "toolbox") {
       await enlargePanel(rootNode, host);
     }
     if (action === "schedule") {
       await host.openAdvanced?.();
       return "schedule";
-    }
-    if (action === "model") {
-      await host.openSettings?.(action);
-      return action;
     }
     if (action === "report") {
       clickExisting(rootNode, "[data-xrc-report-open]");
@@ -2078,7 +2123,10 @@
     }
     if (action === "docs") clickExisting(rootNode, "[data-xrc-docs-open]");
     if (action === "reset") clickExisting(rootNode, "[data-xrc-header-reset]");
-    if (action === "theme") clickExisting(rootNode, "[data-xrc-theme-toggle]");
+    if (action === "theme") {
+      clickExisting(rootNode, "[data-xrc-theme-toggle]");
+      paintTheme(rootNode);
+    }
     if (action === "collapse") clickExisting(rootNode, "[data-xrc-collapse]");
     if (action === "close") clickExisting(rootNode, ".xrc-close");
     if (action === "ip") {
@@ -2092,8 +2140,7 @@
     if (!panel?.dataset) return "chat";
     if (panel.dataset.xrcPage === "schedule") return "schedule";
     if (panel.dataset.xrcPage === "report") return "report";
-    if (panel.dataset.xrcPage === "monitor") return "monitor";
-    if (panel.dataset.xrcToolbox === "open") return "toolbox";
+    if (panel.dataset.xrcPage === "monitor") return "report";
     if (panel.dataset.xrcConfig === "open") return panel.dataset.xrcConfigPage || "model";
     return "chat";
   }
@@ -2105,28 +2152,18 @@
     const panel = panelOf(rootNode);
     const largeWidth = panel.dataset?.xrcAgentLarge;
     const current = panel.dataset?.xrcAgentSize || panelSizeFor(panel.dataset?.xrcAgentWidth, largeWidth);
-    const size = PANEL_SIZES.find((item) => item.key === current) || PANEL_SIZES[2];
-    const label = `窗口大小：${size.label}`;
-    for (const button of nodesOf(panel, "[data-xrc-agent-handle]")) {
-      button.title = label;
-      button.setAttribute?.("aria-label", label);
-      const text = button.querySelector?.(".xrc-agent-label");
-      if (text) text.textContent = label;
-      const next = icon(size.key === "max" ? "narrow" : "expand");
-      const old = button.querySelector?.(".xrc-agent-icon");
-      if (old && old.replaceWith) old.replaceWith(next);
-    }
+    const size = PANEL_SIZES.find((item) => item.key === current) || PANEL_SIZES[PANEL_SIZES.length - 1];
     for (const item of nodesOf(panel, "[data-xrc-agent-size]")) {
       const key = item.dataset?.xrcAgentSize;
       const preset = PANEL_SIZES.find((entry) => entry.key === key);
+      if (!preset) continue;
       item.setAttribute?.("aria-checked", key === size.key ? "true" : "false");
-      const width = item.querySelector?.(".xrc-agent-size-width");
-      if (width && preset) width.textContent = `${Math.round(sizeWidth(preset, largeWidth))}px`;
+      item.title = `窗口${preset.label} · ${Math.round(sizeWidth(preset, largeWidth))}px`;
     }
   }
 
   function paintRail(rootNode) {
-    const page = currentPage(panelOf(rootNode));
+    const page = mineOpen(rootNode) ? "mine" : currentPage(panelOf(rootNode));
     for (const button of nodesOf(rootNode, ".xrc-agent-rail-button")) {
       const active = button.dataset.xrcAgentAction === page;
       button.className = String(button.className || "").replace(/\s*is-active/gu, "") + (active ? " is-active" : "");
@@ -2241,12 +2278,6 @@
     rootNode.dataset.xrcAgentSliceStart = String(Number(cockpit?.sliceStartedAt) || 0);
     rootNode.dataset.xrcAgentSliceSeconds = String(Number(cockpit?.sliceSeconds) || 0);
     rootNode.dataset.xrcAgentRunning = state === "running" && view?.taskName ? "1" : "";
-    const badge = rootNode.querySelector("[data-xrc-agent-alerts]");
-    const alerts = Math.max(0, Number(cockpit?.alerts) || 0);
-    if (badge) {
-      badge.textContent = alerts > 99 ? "99+" : String(alerts);
-      setHidden(badge, alerts === 0);
-    }
     paintClock(rootNode);
   }
 
@@ -2333,6 +2364,14 @@
     }
     build(rootNode);
     rootNode.dataset.xrcAgentReady = "1";
+    hosts.set(rootNode, host);
+    // The model form moves into the 我的 page, so it is edited in place.
+    const modelSlot = rootNode.querySelector("[data-xrc-agent-mine-model]");
+    if (modelSlot && host.mountModelSettings?.(modelSlot)) modelSlot.dataset.xrcAgentMounted = "1";
+    // The panel status light moves to the top of 运行动态 instead of sitting under the chat.
+    const statusSlot = rootNode.querySelector("[data-xrc-agent-activity-status]");
+    const statusLight = panel.querySelector?.("[data-xrc-status]");
+    if (statusSlot && statusLight) statusSlot.append(statusLight);
     const storage = storageOf(host);
     ensureRailHandle(panel);
     panel.addEventListener("click", (event) => {
@@ -2348,7 +2387,8 @@
       paintClock(rootNode);
     }, 1000);
     ticker?.unref?.();
-    loadFrame(storage).then((frame) => applyFrame(panel, frame)).catch(() => applyFrame(panel, FRAME_DEFAULT));
+    loadFrame(storage).then((frame) => applyFrame(panel, frame)).catch(() => applyFrame(panel, FRAME_DEFAULT))
+      .then(() => paintRailToggle(rootNode));
     const loading = loadSession(storage).then((stored) => {
       const current = sessions.get(rootNode);
       if (hasTurns(current)) return current;
@@ -2374,22 +2414,16 @@
       if ((event.metaKey || event.ctrlKey) && !event.altKey && String(event.key || "").toLowerCase() === "k") {
         event.preventDefault?.();
         event.stopPropagation?.();
-        openPalette(rootNode);
+        const tab = rootNode.querySelector?.("[data-xrc-agent-action='mine']");
+        if (tab) runAction(rootNode, host, tab);
       }
-    });
-    rootNode.addEventListener("input", (event) => {
-      const search = event.target?.closest?.("[data-xrc-agent-palette-input]");
-      if (search) filterPalette(rootNode, search.value);
     });
     rootNode.addEventListener("keydown", (event) => {
-      const search = event.target?.closest?.("[data-xrc-agent-palette-input]");
-      if (search && event.key === "Enter" && !event.isComposing) {
-        event.preventDefault?.();
-        filterPalette(rootNode, search.value)?.click?.();
-        return null;
-      }
       if (event.key === "Escape") {
-        setHidden(rootNode.querySelector("[data-xrc-agent-more]"), true);
+        if (mineOpen(rootNode)) {
+          setMine(rootNode, false);
+          paintRail(rootNode);
+        }
         openSizeMenu(rootNode, false);
         if (activityOpen(rootNode)) {
           setHidden(rootNode.querySelector("[data-xrc-agent-activity]"), true);
@@ -2421,12 +2455,24 @@
       const button = event.target?.closest?.("[data-xrc-agent-command]");
       if (!button) return null;
       if (typeof rootNode.contains === "function" && !rootNode.contains(button)) return null;
-      setHidden(rootNode.querySelector("[data-xrc-agent-more]"), true);
       return accept(rootNode, host, button.dataset.xrcAgentCommand || button.textContent || "");
     });
   }
 
+  // Opens the 我的 page from outside (content.js) at a section. Returns false when the
+  // page cannot show it, so the caller falls back to its own settings page.
+  function openMine(panel, host, section = "", focus = "") {
+    const rootNode = panel?.querySelector?.("[data-xrc-agent-home]");
+    if (!rootNode || rootNode.dataset?.xrcAgentReady !== "1") return false;
+    if (section === "model" && !modelMounted(rootNode)) return false;
+    const owner = host || hosts.get(rootNode);
+    if (!owner) return false;
+    openMinePage(rootNode, owner, section, focus).catch(() => {});
+    return true;
+  }
+
   const api = {
+    openMine,
     PROTOCOL,
     SESSION_KEY,
     PROFILE_KEY,

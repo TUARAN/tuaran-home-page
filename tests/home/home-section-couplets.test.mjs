@@ -42,11 +42,13 @@ const EXPECTED = {
   openSource: '一技之长，公之于众，却不道修修补补，亦是修行。',
   profile: '日复一日，岁不我与，却不道三十年事，只此一件。',
   resetCalendar: '寒来暑往，周而复始，却不道时辰一到，再起新程。',
+  grokStatus: '风云忽变，转眼又晴，却不道事有先后，各占其时。',
   platforms: '言路多门，各有听者，却不道同声相应，自有同气。',
   explore: '径路纷然，门庭自开，却不道一站虽小，天地颇宽。',
   contact: '远近无碍，一讯可通，却不道有缘来访，便是开始。',
   downloads: '善事利器，取用随心，却不道工具在手，事已近半。',
   githubTrending: '一日所列，星标起伏，却不道热度易过，眼力长存。',
+  frontendWeekly: '每周一刊，精选成册，却不道篇目虽多，取用在精。',
 }
 
 const PLACEMENTS = [
@@ -58,16 +60,18 @@ const PLACEMENTS = [
   ['app/(site)/components/HomeWorkCards.jsx', 'openSource', 1],
   ['app/(site)/page.jsx', 'profile', 1],
   ['app/(site)/components/HomeCodexResetCard.jsx', 'resetCalendar', 1],
+  ['app/(site)/components/HomeGrokStatusCard.jsx', 'grokStatus', 1],
   ['app/(site)/page.jsx', 'platforms', 1],
   ['app/(site)/components/HomeDiscoveryPanel.jsx', 'explore', 1],
   ['app/(site)/page.jsx', 'contact', 1],
   ['app/(site)/components/HomeWorkCards.jsx', 'downloads', 1],
   ['app/(site)/components/HomeGithubTrending.jsx', 'githubTrending', 1],
+  ['app/(site)/components/HomeFrontendWeekly.jsx', 'frontendWeekly', 1],
 ]
 
 test('homepage section lines use the confirmed wording once', () => {
   assert.deepEqual(HOME_SECTION_COUPLETS, EXPECTED)
-  assert.equal(Object.keys(HOME_SECTION_COUPLETS).length, 13)
+  assert.equal(Object.keys(HOME_SECTION_COUPLETS).length, 15)
   for (const text of Object.values(EXPECTED)) {
     assert.equal(countText(text), 1, text)
     assert.match(text, /^[^，]{4}，[^，]{4}，却不道[^，]{4}，[^。]{4}。$/)
@@ -114,7 +118,9 @@ test('each homepage section renders its line under the existing title', () => {
     'contact',
     'downloads',
     'explore',
+    'frontendWeekly',
     'githubTrending',
+    'grokStatus',
     'inspirations',
     'openSource',
     'opinion', 'opinion',

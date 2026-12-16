@@ -1,0 +1,70 @@
+.root { color: var(--site-ink); }
+.toolbar { display:flex; flex-wrap:wrap; gap:20px; align-items:end; }
+.toolbar label { display:grid; gap:8px; font-size:13px; }
+.toolbar select,.toolbar input { padding:10px 12px; border:1px solid var(--site-line); border-radius:8px; background:var(--site-panel); color:inherit; max-width:100%; }
+.caption { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; margin-top:28px; }
+.caption span,.note { font-size:13px; color:var(--site-muted); line-height:1.8; }
+.viewport {
+  container-type:inline-size;
+  margin-top:16px;
+  border-radius:24px;
+  background:radial-gradient(ellipse at 50% 44%,#fff 12%,#edf7ff 65%,#dfedfb);
+  border:1px solid #d9e8f4;
+  padding:18px 0 34px;
+}
+.table { position:relative; width:100%; max-width:860px; aspect-ratio:1.72; margin:auto; }
+.table::before {
+  content:""; position:absolute; inset:19%; border-radius:50%;
+  background:radial-gradient(ellipse at 38% 32%,#26547f,#0c2445);
+  box-shadow:0 6px #173e64,0 9px #63cbff,0 15px #162f50,0 24px 32px #183c674d;
+}
+.canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.center {
+  position:absolute; inset:34% 32%; color:white; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:clamp(2px,0.7cqw,7px); line-height:1.3;
+  font-size:clamp(12px,2cqw,17px);
+}
+.center small { color:#92deff; letter-spacing:.12em; }
+.center strong,.name { max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.center strong { font-size:clamp(16px,3.6cqw,32px); }
+.seat,.vacant {
+  position:absolute; transform:translate(-50%,-50%); width:clamp(44px,10cqw,76px);
+  aspect-ratio:1; border-radius:50%; display:grid; place-items:center; padding:0;
+}
+.vacant { border:1px dashed #97b1c7; color:#516d88; font-size:12px; background:#ffffffa6; }
+.seat { cursor:pointer; background:white; border:3px solid white; box-shadow:0 5px 14px #18375730; }
+.avatar,.avatar img,.avatar svg { position:absolute; inset:0; width:100%; height:100%; border-radius:50%; object-fit:cover; }
+.avatar img[hidden] { display:none; }
+.seat small {
+  position:absolute; bottom:-2px; right:-5px; display:grid; place-items:center;
+  width:clamp(18px,3cqw,24px); aspect-ratio:1; border-radius:50%; background:#142f4d;
+  color:white; font:bold 11px/1 system-ui; border:2px solid white;
+}
+.name {
+  position:absolute; left:50%; transform:translateX(-50%); top:calc(100% + 6px); max-width:clamp(68px,16cqw,126px); width:max-content;
+  font:600 13px/1.5 system-ui; background:#fff; color:#183654; border-radius:12px;
+  padding:1px 8px; box-shadow:0 2px 6px #1a3a5014;
+}
+.seat[aria-pressed=true],.seat:hover { box-shadow:0 0 0 3px #159df5,0 6px 20px #068ded60; }
+.seat[aria-pressed=true] .name,.seat[aria-pressed=true] small { background:#0676c3; color:white; }
+.seat:focus-visible { outline:3px solid #004580; outline-offset:5px; }
+.dim { opacity:.32; }
+@container (max-width:660px) {
+  .table { aspect-ratio:1.12; }
+  .name { display:none; }
+  .seat,.vacant { width:clamp(40px,14cqw,62px); }
+}
+.detail { display:flex; flex-wrap:wrap; align-items:center; gap:12px 24px; padding:22px 0; border-bottom:1px solid var(--site-line); }
+.detail span { font-size:13px; color:var(--site-muted); }
+.list { margin-top:24px; }
+.list summary { cursor:pointer; padding:12px 0; }
+.list ol { padding:0; list-style:none; }
+.list li { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:12px 0; border-top:1px solid var(--site-line); }
+.list button { flex:1; text-align:left; background:none; border:0; color:inherit; cursor:pointer; }
+.list small,.list li>span { font-size:12px; color:var(--site-muted); }
+.empty { padding:60px 20px; text-align:center; border:1px dashed var(--site-line); }
+.note { margin-top:24px; }
+
+.periods { display:flex; gap:4px; }
+.periods button { min-height:44px; padding:8px 16px; border:1px solid var(--site-line); border-radius:8px; background:var(--site-panel); color:inherit; cursor:pointer; }
+.periods button[aria-pressed=true] { background:#0676c3; color:white; }

@@ -45,6 +45,7 @@ test('install guide lists supported agents, ego lite downloads and the skill dow
   assert.match(guide, /https:\/\/lite\.ego\.app\//)
   assert.match(guide, /https:\/\/2aran\.com\/api\/resources\/aran-distributor-skill/)
   assert.match(guide, /ego-browser skill/)
+  assert.match(guide, /调度电脑/)
   assert.match(INSTALL_PROMPT, /install\.md/)
 
   const route = await read('../app/(site)/tools/aran-distributor/install.md/route.js')

@@ -1,6 +1,6 @@
 import {
   cookieNames,
-  cookiesConfig,
+  cookieBaseOptions,
   getUserFromRequest,
   serializeCookie,
 } from '../../../../lib/auth/edgeSession'
@@ -14,9 +14,9 @@ import { getD1 } from '../../../../lib/db/d1'
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
 
-function expiredSessionHeaders() {
-  const { secure } = cookiesConfig()
-  const options = { maxAge: 0, expires: new Date(0), secure }
+function expiredSessionHeaders(req) {
+  const { secure, requestHost } = cookieBaseOptions(req)
+  const options = { maxAge: 0, expires: new Date(0), secure, requestHost }
   const headers = new Headers()
   headers.append('Set-Cookie', serializeCookie(cookieNames.session, '', options))
   return headers
@@ -47,7 +47,7 @@ export async function POST(req) {
     return Response.json({ error: result.error, emailReusableAt: result.emailReusableAt }, { status: result.status || 400 })
   }
 
-  const headers = expiredSessionHeaders()
+  const headers = expiredSessionHeaders(req)
   return Response.json(
     {
       ok: true,

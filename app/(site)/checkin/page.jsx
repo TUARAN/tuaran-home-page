@@ -18,11 +18,11 @@ export const dynamic = 'force-dynamic'
 
 export const metadata = {
   title: '每日签到 · 领取燃币',
-  description: '登录后打开本页，经 Turnstile 校验后领取当日燃币（北京时间），每天一次。',
+  description: '登录后打开本页领取当日燃币（北京时间），每天一次。',
   alternates: { canonical: '/checkin' },
   openGraph: {
     title: '每日签到 · 领取燃币',
-    description: '登录后打开本页，经 Turnstile 校验后领取当日燃币（北京时间），每天一次。',
+    description: '登录后打开本页领取当日燃币（北京时间），每天一次。',
     url: '/checkin',
     type: 'website',
   },
@@ -32,7 +32,7 @@ const checkinJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
   name: '每日签到 · 领取燃币',
-  description: '登录后打开本页，经 Turnstile 校验后领取当日燃币（北京时间），每天一次。',
+  description: '登录后打开本页领取当日燃币（北京时间），每天一次。',
   url: 'https://2aran.com/checkin',
   inLanguage: 'zh-CN',
 }

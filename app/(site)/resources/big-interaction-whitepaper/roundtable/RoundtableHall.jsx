@@ -1,218 +1,58 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-
-import { findInteractionAgent } from '../../../../../lib/interaction/agentPool.js'
 import InteractionAccountSelect from '../InteractionAccountSelect'
-import {
-  canonicalDailyTopSubject,
-  dailyTopSubjectKey,
-  DAILY_TOP_SUBJECT,
-  isDailyTopSubject,
-} from '../../../../../lib/interaction/dailyTop/model.js'
-import styles from './roundtable.module.css'
+import { DAILY_TOP_SUBJECT, canonicalDailyTopSubject, dailyTopSubjectKey, isDailyTopSubject, shanghaiDateKey } from '../../../../../lib/interaction/dailyTop/model.js'
+import { historySeats, rankingWindow } from '../../../../../lib/interaction/roundtable/history.js'
+import RoundtableStage from './RoundtableStage'
+import styles from './historyTable.module.css'
 
-const PER_PAGE = 8
-const DEFAULT_ACCOUNT = DAILY_TOP_SUBJECT
-
-function readAccountFromQuery() {
-  if (typeof window === 'undefined') return DEFAULT_ACCOUNT
-  const account = canonicalDailyTopSubject(new URLSearchParams(window.location.search).get('account') || DEFAULT_ACCOUNT)
-  return isDailyTopSubject(account) ? account : DEFAULT_ACCOUNT
-}
-
-function Seat({ person, position }) {
-  const [failed, setFailed] = useState(false)
-  const interactionHint = person.interactionCount > 0 ? ` · 日历累计互动 ${person.interactionCount}` : ''
-  return (
-    <a
-      className={styles.seat}
-      style={position}
-      href={`https://x.com/${person.handle}`}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={`${person.name} · @${person.handle}${interactionHint}`}
-    >
-      {person.avatar && !failed ? (
-        <img
-          src={person.avatar}
-          alt={`${person.name}的头像`}
-          width="64"
-          height="64"
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <span className={styles.avatarFallback}>{person.name.slice(0, 2).toUpperCase()}</span>
-      )}
-      <strong>{person.name}</strong>
-      <small>@{person.handle}</small>
-    </a>
-  )
-}
-
-export default function RoundtableHall() {
-  const [account, setAccount] = useState(DEFAULT_ACCOUNT)
-  const accountKey = dailyTopSubjectKey(account)
-  const [people, setPeople] = useState([])
-  const [meta, setMeta] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [emptyMessage, setEmptyMessage] = useState('')
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    const nextAccount = readAccountFromQuery()
-    setAccount(nextAccount)
-  }, [])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    setLoading(true)
-    setError('')
-    setEmptyMessage('')
-    const handle = canonicalDailyTopSubject(account)
-    const url = `/api/interaction/roundtable?account=${encodeURIComponent(handle)}`
-    fetch(url, { signal: controller.signal })
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({}))
-        if (response.status === 404) {
-          setPeople([])
-          setMeta(null)
-          setEmptyMessage(body.message || '该账号还没有圆桌名录。')
-          setLoading(false)
-          return
-        }
-        if (!response.ok) throw new Error(body.error === 'INVALID_ACCOUNT' ? '账号不在大互动池内' : '名录暂时无法加载')
-        if (!Array.isArray(body.people)) throw new Error('名录数据暂不可用')
-        setPeople(body.people)
-        setMeta({
-          count: body.count,
-          updatedAt: body.updatedAt || body.capturedAt,
-          complete: body.complete,
-        })
-        setLoading(false)
-      })
-      .catch((fetchError) => {
-        if (controller.signal.aborted) return
-        setError(fetchError.message)
-        setLoading(false)
-      })
-    return () => controller.abort()
-  }, [account, attempt])
-
+export default function RoundtableHall({ days = [] }) {
+  const [account, setAccount] = useState(DAILY_TOP_SUBJECT)
+  const [date, setDate] = useState('')
+  const [period, setPeriod] = useState('day')
+  const [selected, setSelected] = useState('')
   const [query, setQuery] = useState('')
-  const [page, setPage] = useState(0)
-
   useEffect(() => {
-    setPage(0)
-    setQuery('')
-  }, [accountKey])
-
-  const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase().replace(/^@/, '')
-    return term ? people.filter((person) => `${person.name} ${person.handle}`.toLowerCase().includes(term)) : people
-  }, [people, query])
-
-  const tableCount = Math.ceil(filtered.length / 8)
-  const pages = Math.ceil(tableCount / PER_PAGE)
-  const current = Math.min(page, Math.max(0, pages - 1))
-  const activeAgent = findInteractionAgent(account)
-
-  function syncAccount(nextAccount) {
+    const params = new URLSearchParams(window.location.search)
+    const candidate = canonicalDailyTopSubject(params.get('account') || DAILY_TOP_SUBJECT)
+    if (isDailyTopSubject(candidate)) setAccount(candidate)
+    const requested = params.get('date') || ''
+    setDate(rankingWindow(requested) ? requested : '')
+    const mode = params.get('period')
+    if (['day', 'week', 'month'].includes(mode)) setPeriod(mode)
+  }, [])
+  const dates = useMemo(() => [...new Set(days.filter(day => dailyTopSubjectKey(day.subject) === dailyTopSubjectKey(account)).map(day => day.date))].sort().reverse(), [days, account])
+  const anchor = date || dates[0] || shanghaiDateKey()
+  const range = rankingWindow(anchor, period)
+  const covered = dates.filter(day => day >= range.start && day <= range.end).length
+  const periodLabel = { day: '日榜', week: '周榜', month: '月榜' }[period]
+  const people = useMemo(() => historySeats(days, account, anchor, period), [days, account, anchor, period])
+  const person = people.find(item => item.handle === selected) || people[0]
+  const term = query.trim().toLowerCase().replace(/^@/, '')
+  const matches = item => !term || `${item.name} ${item.handle}`.toLowerCase().includes(term)
+  function choose(nextAccount, nextDate, nextPeriod = period) {
+    setAccount(nextAccount); setDate(nextDate); setPeriod(nextPeriod); setSelected(''); setQuery('')
     const url = new URL(window.location.href)
-    url.searchParams.set('account', canonicalDailyTopSubject(nextAccount))
-    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+    url.searchParams.set('account', nextAccount)
+    url.searchParams.set('period', nextPeriod)
+    if (nextDate) url.searchParams.set('date', nextDate)
+    else url.searchParams.delete('date')
+    window.history.replaceState(null, '', `${url.pathname}${url.search}`)
   }
-
-  function chooseAccount(next) {
-    const handle = canonicalDailyTopSubject(next)
-    if (!isDailyTopSubject(handle) || dailyTopSubjectKey(handle) === accountKey) return
-    setAccount(handle)
-    syncAccount(handle)
-  }
-
-  const updatedLabel = meta?.updatedAt
-    ? new Date(meta.updatedAt).toISOString().replace('T', ' ').slice(0, 16)
-  : null
-
-  return (
-    <>
-      <div className={styles.accountPanel}>
-        <InteractionAccountSelect
-          account={account}
-          onChoose={chooseAccount}
-          ariaLabel="圆桌认证粉丝名录账号"
-          label="圆桌账号"
-        />
-      </div>
-      {loading && <p className={styles.noResults} role="status">伙伴们正在入座，请稍候……</p>}
-      {!loading && error && (
-        <div className={styles.controls} role="alert">
-          <p>{error}</p>
-          <button type="button" onClick={() => setAttempt(attempt + 1)}>重新加载名录</button>
-        </div>
-      )}
-      {!loading && !error && emptyMessage && (
-        <p className={styles.noResults} role="status">{emptyMessage}</p>
-      )}
-      {!loading && !error && !emptyMessage && (
-        <>
-          <div className={styles.controls}>
-            <label>
-              找一位交流伙伴
-              <input
-                type="search"
-                value={query}
-                placeholder="搜索昵称或 @账号"
-                onChange={(event) => { setQuery(event.target.value); setPage(0) }}
-              />
-            </label>
-            <p role="status">
-              {activeAgent?.name || account} · {meta?.count?.toLocaleString('en-US') ?? filtered.length} 位伙伴
-              {updatedLabel ? ` · 名录更新 ${updatedLabel} UTC` : ''}
-              {meta?.complete === false ? ' · 采集未完成' : ''}
-              {' · '}
-              {filtered.length} 位在席 · {tableCount} 张圆桌 · 席位按日历累计互动量从前到后排列
-            </p>
-          </div>
-          {!filtered.length && <p className={styles.noResults}>没有找到匹配的伙伴，试试其他昵称或账号。</p>}
-          <div className={styles.hall}>
-            {Array.from({ length: Math.min(PER_PAGE, tableCount - current * PER_PAGE) }, (_, i) => {
-              const table = current * PER_PAGE + i
-              const seats = filtered.slice(table * 8, table * 8 + 8)
-              return (
-                <section key={`${accountKey}-${query}-${table}`} className={styles.scene} aria-label={`第 ${table + 1} 桌`}>
-                  <div className={styles.table}>
-                    <span>圆桌 {String(table + 1).padStart(3, '0')}</span>
-                    <h2>大互动理论</h2>
-                    <p>表达 · 倾听 · 反馈 · 行动</p>
-                    <i aria-hidden="true">✳</i>
-                  </div>
-                  {seats.map((person, seat) => {
-                    const angle = seat * Math.PI / 4 - Math.PI / 2
-                    return (
-                      <Seat
-                        key={person.handle}
-                        person={person}
-                        position={{ left: `${50 + Math.cos(angle) * 40}%`, top: `${50 + Math.sin(angle) * 40}%` }}
-                      />
-                    )
-                  })}
-                </section>
-              )
-            })}
-          </div>
-          {pages > 0 && (
-            <nav className={styles.pagination} aria-label="圆桌分页">
-              <button type="button" disabled={current === 0} onClick={() => setPage(current - 1)}>上一组圆桌</button>
-              <span>{current + 1} / {pages}</span>
-              <button type="button" disabled={current + 1 >= pages} onClick={() => setPage(current + 1)}>下一组圆桌</button>
-            </nav>
-          )}
-        </>
-      )}
-    </>
-  )
+  return <div className={styles.root}>
+    <div className={styles.toolbar}>
+      <InteractionAccountSelect account={account} onChoose={next => choose(next, '')} label="圆桌账号" ariaLabel="圆桌账号" />
+      <div className={styles.periods} role="group" aria-label="榜单周期">{[['day', '日榜'], ['week', '周榜'], ['month', '月榜']].map(([value, label]) => <button key={value} type="button" aria-pressed={period === value} onClick={() => choose(account, anchor, value)}>{label}</button>)}</div>
+      <label>选择日期<input type="date" value={anchor} onChange={event => { if (rankingWindow(event.target.value)) choose(account, event.target.value) }} /></label>
+      <label>找一位伙伴<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="昵称或 @账号" /></label>
+    </div>
+    <div className={styles.caption}><strong>{periodLabel} · {people.length} 位在席</strong><span>{range.start} 至 {range.end} · 已收录 {covered} 天 · 上海时间</span></div>
+    {!people.length ? <p className={styles.empty}>这个账号在所选{periodLabel}时段还没有收录互动记录。选择其他日期或账号查看。</p> : <>
+      <RoundtableStage people={people} person={person} matches={matches} onSelect={setSelected} />
+      {person && <aside className={styles.detail} aria-live="polite"><strong>#{person.rank} {person.name}</strong><a href={`https://x.com/${person.handle}`} target="_blank" rel="noopener noreferrer">@{person.handle} ↗</a><span>{person.count} 次已收录互动 · {person.days} 天上榜 · 最近 {person.lastDate}</span></aside>}
+      <details className={styles.list} open={Boolean(term) || undefined}><summary>查看席位名单（{people.filter(matches).length} 位）</summary><ol>{people.filter(matches).map(item => <li key={item.handle}><button onClick={() => setSelected(item.handle)}>#{item.rank} {item.name} <small>@{item.handle}</small></button><span>{item.count} 次 · {item.days} 天</span><a href={`https://x.com/${item.handle}`} target="_blank" rel="noopener noreferrer">主页 ↗</a></li>)}</ol>{term && !people.some(matches) && <p>当前席位没有匹配的伙伴。</p>}</details>
+    </>}
+    <p className={styles.note}>席位来自已收录的每日互动前十，按回复、提及和引用累计排序；不含私信，也不代表完整历史。记录更新后重新打开即可看到新排名。日榜取当天，周榜按周一至周日，月榜按自然月汇总。未收录日期不视为零互动，不足 10 位时保留空席。</p>
+  </div>
 }

@@ -2,7 +2,15 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-import { COMMUNITY_MEMBERSHIP, getCommunityCountdown, getCommunityPlanPrice, getCommunityPlanResourceKey } from '../lib/auth/communityMembership.js'
+import {
+  COMMUNITY_MEMBERSHIP,
+  getCommunityCountdown,
+  getCommunityPlanPrice,
+  getCommunityPlanResourceKey,
+  getPayableCommunityPlans,
+  getVisibleCommunityPlans,
+  isCircleJoinPromoActive,
+} from '../lib/auth/communityMembership.js'
 
 const membershipCard = await readFile(new URL('../app/(site)/components/CommunityMembershipCard.jsx', import.meta.url), 'utf8')
 const payPanel = await readFile(new URL('../app/(site)/components/CommunityPayPanel.jsx', import.meta.url), 'utf8')
@@ -12,7 +20,7 @@ test('community membership exposes distinct circle and personal service tiers', 
   assert.deepEqual(
     COMMUNITY_MEMBERSHIP.plans.map(({ id, price }) => [id, price]),
     [
-      ['topic-circle', 69],
+      ['topic-circle', 0],
       ['all-circles', 199],
       ['personal-service', 699],
     ],
@@ -20,18 +28,27 @@ test('community membership exposes distinct circle and personal service tiers', 
   assert.match(COMMUNITY_MEMBERSHIP.invoice, /发票/)
 })
 
-test('topic circle annual price is always 69', () => {
+test('circle join promo keeps circles free and leaves one-on-one as the only paid plan', () => {
+  assert.equal(isCircleJoinPromoActive(), true)
   const plan = COMMUNITY_MEMBERSHIP.plans[0]
 
-  assert.equal(getCommunityPlanPrice(plan), 69)
-  assert.equal(getCommunityPlanPrice(COMMUNITY_MEMBERSHIP.plans[1]), 199)
+  assert.equal(getCommunityPlanPrice(plan), 0)
+  assert.deepEqual(
+    getVisibleCommunityPlans().map(({ id }) => id),
+    ['topic-circle'],
+  )
+  assert.deepEqual(
+    getPayableCommunityPlans().map(({ id, price }) => [id, price]),
+    [['personal-service', 699]],
+  )
+  assert.match(COMMUNITY_MEMBERSHIP.personalService?.refundNote || '', /3.*自然日.*全额退款/)
 })
 
 test('each plan maps to its own xunhupay resource key', () => {
   assert.deepEqual(
     COMMUNITY_MEMBERSHIP.plans.map((plan) => [plan.price, getCommunityPlanResourceKey(plan)]),
     [
-      [69, 'community:topic-circle'],
+      [0, 'community:topic-circle'],
       [199, 'community:all-circles'],
       [699, 'community:personal-service'],
     ],
@@ -42,7 +59,15 @@ test('each plan maps to its own xunhupay resource key', () => {
   }
 })
 
-test('membership card uses xunhupay panel instead of static QR codes', () => {
+test('membership card uses limited-free promo panel while circle join promo is active', () => {
+  assert.match(membershipCard, /限时免费加入/)
+  assert.match(membershipCard, /CircleJoinPromoPanel/)
+  assert.match(membershipCard, /PersonalServiceCheckout/)
+  assert.match(membershipCard, /personalService\?\.refundNote/)
+  assert.match(membershipCard, /promoActive/)
+})
+
+test('membership card still wires xunhupay for paid mode', () => {
   assert.match(membershipCard, /CommunityPayPanel/)
   assert.match(membershipCard, /微信支付/)
   assert.doesNotMatch(membershipCard, /getCommunityPaymentQr/)

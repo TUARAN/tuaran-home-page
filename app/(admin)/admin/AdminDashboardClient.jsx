@@ -18,6 +18,7 @@ import {
 } from '../../../lib/admin/adminRoutes'
 import { AdminIcon } from '../../../lib/admin/adminIcons'
 import { AdminButton, AdminPage, EmptyState } from '../components/ui'
+import DashboardMetric from '../components/ui/DashboardMetric'
 import { ActiveReadersList } from '../components/ActiveReadersList'
 
 async function safeJson(res) {
@@ -110,6 +111,15 @@ function TodayAudienceStrip({ breakdown, loading }) {
   )
 }
 
+function ReaderGroupLabel({ title, count }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 border-b border-[#eceee6] bg-[#f7f7f2] px-4 py-2 dark:border-[#1b2430] dark:bg-[#121a24] md:px-5">
+      <h4 className="text-[11px] font-semibold text-[#3f4039] dark:text-gray-200">{title}</h4>
+      <span className="text-[10.5px] tabular-nums text-[#929487] dark:text-gray-500">{count} 人</span>
+    </div>
+  )
+}
+
 function TodayRankEmpty({ title, loading }) {
   return (
     <p className="px-4 py-6 text-center text-[11.5px] text-[#929487] dark:text-gray-500 md:px-5">
@@ -166,52 +176,6 @@ function TodayContentRankList({ rows, loading }) {
         </li>
       ))}
     </ol>
-  )
-}
-
-const toneClasses = {
-  success: 'text-emerald-600 dark:text-emerald-400',
-  warning: 'text-amber-600 dark:text-amber-400',
-  danger: 'text-rose-600 dark:text-rose-400',
-  neutral: 'text-[#15140f] dark:text-gray-100',
-}
-
-function DashboardMetric({ label, value, sub, icon, tone = 'neutral', href, index }) {
-  const body = (
-    <>
-      <span className="flex items-center justify-between gap-2 text-[11.5px] font-medium text-[#77796d] dark:text-gray-400">
-        <span className="flex min-w-0 items-center gap-2">
-          <AdminIcon name={icon} size={15} className={toneClasses[tone]} />
-          {label}
-        </span>
-        {href ? (
-          <IconArrowRight
-            size={14}
-            className="shrink-0 text-[#b0b2a6] transition-transform group-hover:translate-x-0.5 group-hover:text-[#67695d] group-focus-visible:translate-x-0.5 group-focus-visible:text-[#15140f] dark:text-gray-600 dark:group-hover:text-gray-300 dark:group-focus-visible:text-gray-100"
-            aria-hidden="true"
-          />
-        ) : null}
-      </span>
-      <span className={`mt-2 block text-[1.45rem] font-semibold leading-none tabular-nums ${toneClasses[tone]}`}>
-        {value}
-      </span>
-      <span className="mt-1.5 block truncate text-[11px] text-[#929487] dark:text-gray-500">{sub}</span>
-    </>
-  )
-  const dividerClass =
-    index === 0
-      ? ''
-      : index % 2 === 1
-        ? 'border-l border-[#e6e7df] dark:border-[#1b2430]'
-        : 'border-t border-[#e6e7df] dark:border-[#1b2430] md:border-l md:border-t-0'
-  const className = `group min-w-0 px-4 py-3.5 transition hover:bg-[#f8f8f4] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-600 dark:hover:bg-[#131b25] ${dividerClass}`
-
-  return href ? (
-    <Link href={href} className={className} aria-label={`查看${label}`}>
-      {body}
-    </Link>
-  ) : (
-    <div className={className}>{body}</div>
   )
 }
 
@@ -339,8 +303,9 @@ export default function AdminDashboardClient() {
   const activeStyle = overview?.recent?.style || null
   const todayTopContent = overview?.today?.topContent || []
   const todayTopReaders = overview?.today?.topReaders || []
+  const todayLoggedInReaders = overview?.today?.topLoggedInReaders || []
+  const todayGuestReaders = todayTopReaders.filter((visitor) => visitor.type !== 'user')
   const todayAudienceBreakdown = overview?.today?.audience?.breakdown || []
-  const todayLoggedInUv = todayAudienceBreakdown.find((row) => row.type === 'user')?.uv ?? null
   const todayReaderUv = todayAudienceBreakdown.reduce((sum, row) => sum + (Number(row.uv) || 0), 0) || null
   const systemHealthy = db?.status === 'connected' && ['reachable', 'access'].includes(ops?.status)
   const systemLabel = busy ? '正在同步' : systemHealthy ? '运行正常' : '需要留意'
@@ -388,14 +353,10 @@ export default function AdminDashboardClient() {
           <DashboardMetric
             index={2}
             label="今日登录"
-            value={todayLoggedInUv != null && todayLoggedInUv !== '' ? todayLoggedInUv : '—'}
-            sub={
-              uv?.today != null
-                ? `读者合计 ${uv.today}${uv?.total != null ? ` · 累计 ${uv.total.toLocaleString('zh-CN')}` : ''}`
-                : '已登录账号读者'
-            }
+            value={users?.loginsToday != null ? users.loginsToday : '—'}
+            sub={users?.registrationsToday != null ? `今日注册 ${users.registrationsToday}` : '今天登录过的账号'}
             icon="users"
-            href="/admin/content-weekly?days=1#reading"
+            href="/admin/users"
           />
           <DashboardMetric
             index={3}
@@ -424,7 +385,7 @@ export default function AdminDashboardClient() {
               今日阅读与读者
             </h2>
             <p className="mt-0.5 text-[10.5px] text-[#929487] dark:text-gray-500">
-              北京时间自然日 · 有效阅读口径 · 右侧含登录用户与游客排行 · 各显示前 8 名
+              北京时间自然日 · 有效阅读口径 · 登录用户排在活跃游客前面 · 各组显示前 8 名
             </p>
           </div>
           <Link
@@ -453,12 +414,22 @@ export default function AdminDashboardClient() {
               </span>
             </div>
             <TodayAudienceStrip breakdown={todayAudienceBreakdown} loading={loadingOverview && !overview} />
+            <ReaderGroupLabel title="登录读者" count={todayLoggedInReaders.length} />
             <ActiveReadersList
-              visitors={todayTopReaders}
+              visitors={todayLoggedInReaders}
               days={1}
               variant="dashboard"
               loading={loadingOverview && !overview}
-              emptyTitle="今天还没有读者"
+              emptyTitle="今天还没有登录读者"
+              returnTo="/admin"
+            />
+            <ReaderGroupLabel title="活跃游客" count={todayGuestReaders.length} />
+            <ActiveReadersList
+              visitors={todayGuestReaders}
+              days={1}
+              variant="dashboard"
+              loading={loadingOverview && !overview}
+              emptyTitle="今天还没有活跃游客"
               returnTo="/admin"
             />
           </div>

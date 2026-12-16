@@ -793,7 +793,7 @@
           return;
         }
         if (!response?.ok || (!response.post && !response.skip)) {
-          reject(new Error(response?.error || "DeepSeek 没有返回可用改写"));
+          reject(new Error(response?.error || "模型没有返回可用改写"));
           return;
         }
         resolve({ post: String(response.post || ""), topic: String(response.topic || ""), skip: Boolean(response.skip) });

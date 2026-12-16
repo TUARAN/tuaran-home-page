@@ -323,17 +323,17 @@ test('a failed planning turn tells the owner why, with each provider error', asy
   globalThis.document = { createElement: () => ({}) }
   const chat = require('../../tools/x-reply-clipboard-extension/agentChat.js')
   const base = { accountHandle: () => 'tuaran', snapshot: () => ({ ok: false }), async readRuntime() { return { ok: true, runtime: { tasks: {} }, schedule: { enabled: true, queue: [] } } } }
-  const keyless = await chat.handleTurn('为啥关注没成功', { ...base, async harness() { return { ok: false, stopReason: 'planner-failed', error: '规划模型没有返回（DeepSeek：未配置 API Key）' } } })
-  assert.match(keyless.text, /^规划没有完成：规划模型没有返回（DeepSeek：未配置 API Key）。/)
+  const keyless = await chat.handleTurn('为啥关注没成功', { ...base, async harness() { return { ok: false, stopReason: 'planner-failed', error: '规划模型没有返回（模型：默认模型本小时额度已用完）' } } })
+  assert.match(keyless.text, /^规划没有完成：规划模型没有返回（模型：默认模型本小时额度已用完）。/)
   const slow = await chat.handleTurn('为啥关注没成功', { ...base, async harness() { return { ok: false, stopReason: 'timeout', error: '这一轮规划超时' } } })
   assert.match(slow.text, /^规划没有完成：这一轮超过 45 秒。/)
 
   const background = await readFile(new URL('background.js', extensionDir), 'utf8')
   assert.doesNotMatch(background, /String\(user \|\| ""\)\.slice\(0, 4000\)/)
   assert.match(background, /max_tokens: 480/)
-  assert.match(background, /finish_reason === "length"/)
+  assert.match(background, /finishReason === "length"/)
   assert.match(background, /规划模型没有返回（\$\{why/)
-  assert.equal(planner.PROVIDER_NAMES.deepseek, 'DeepSeek')
+  assert.equal(planner.PROVIDER_NAMES.model, '模型')
 })
 
 test('tasks.detail answers why one task did not run, matched by name', async () => {

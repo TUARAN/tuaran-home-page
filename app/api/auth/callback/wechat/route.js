@@ -1,6 +1,6 @@
 import {
   cookieNames,
-  cookiesConfig,
+  cookieBaseOptions,
   getSecrets,
   getUserFromRequest,
   parseCookies,
@@ -25,10 +25,11 @@ function accountLocation(req, result) {
   return url.toString()
 }
 
-function clearOAuthCookies(headers, secure) {
-  headers.append('Set-Cookie', serializeCookie(cookieNames.oauthState, '', { maxAge: 0, secure }))
-  headers.append('Set-Cookie', serializeCookie(cookieNames.oauthIntent, '', { maxAge: 0, secure }))
-  headers.append('Set-Cookie', serializeCookie(cookieNames.returnTo, '', { maxAge: 0, secure }))
+function clearOAuthCookies(headers, { secure, requestHost }) {
+  const opts = { maxAge: 0, secure, requestHost }
+  headers.append('Set-Cookie', serializeCookie(cookieNames.oauthState, '', opts))
+  headers.append('Set-Cookie', serializeCookie(cookieNames.oauthIntent, '', opts))
+  headers.append('Set-Cookie', serializeCookie(cookieNames.returnTo, '', opts))
 }
 
 export async function GET(req) {
@@ -89,20 +90,20 @@ export async function GET(req) {
   }
   // openid 在当前微信开放平台应用内稳定；不以昵称、手机号或邮箱作身份键。
   const providerAccountId = openid
-  const { secure } = cookiesConfig()
+  const cookieOpts = cookieBaseOptions(req)
 
   if (intent === 'bind') {
     const currentUser = await getUserFromRequest(req)
     if (!currentUser?.id) {
       const headers = new Headers({ Location: accountLocation(req, 'login_required') })
-      clearOAuthCookies(headers, secure)
+      clearOAuthCookies(headers, cookieOpts)
       return new Response(null, { status: 302, headers })
     }
     const binding = await bindIdentityToUser({
       provider: 'wechat', providerAccountId, userId: currentUser.id, profile,
     })
     const headers = new Headers({ Location: accountLocation(req, binding.ok ? (binding.alreadyBound ? 'already_bound' : 'bound') : 'belongs_to_other_account') })
-    clearOAuthCookies(headers, secure)
+    clearOAuthCookies(headers, cookieOpts)
     return new Response(null, { status: 302, headers })
   }
 
@@ -130,10 +131,14 @@ export async function GET(req) {
   const mergedGid = await mergeGuestFromRequest(req, user)
   const now = Math.floor(Date.now() / 1000)
   const jwt = await signSession({ user, iat: now, exp: now + 7 * 24 * 60 * 60 }, sessionSecret)
+  const { secure, requestHost } = cookieOpts
   const headers = new Headers({ Location: returnTo })
-  headers.append('Set-Cookie', serializeCookie(cookieNames.session, jwt, { maxAge: 7 * 24 * 60 * 60, secure }))
+  headers.append(
+    'Set-Cookie',
+    serializeCookie(cookieNames.session, jwt, { maxAge: 7 * 24 * 60 * 60, secure, requestHost })
+  )
   headers.append('Set-Cookie', serializeLastLoginMethodCookie('wechat', { secure }))
-  clearOAuthCookies(headers, secure)
-  if (mergedGid) headers.append('Set-Cookie', clearGuestCookie())
+  clearOAuthCookies(headers, cookieOpts)
+  if (mergedGid) headers.append('Set-Cookie', clearGuestCookie(req))
   return new Response(null, { status: 302, headers })
 }

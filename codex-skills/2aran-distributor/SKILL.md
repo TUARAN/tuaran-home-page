@@ -1,28 +1,59 @@
 ---
 name: 2aran-distributor
 description: >
-  东尼分发 Skill（2aran-distributor）。用 ego lite 把 2aran.com 长文、观点帖（沸点/推文/想法/微博/微头条）或自备 Markdown 发到各内容平台。
-  Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把文章/观点帖同步到自己的内容平台账号。
+  东尼分发 Skill（2aran-distributor）。站长任务台用调度电脑浏览器、自备账号模式用 ego lite，把观点、文章发到各内容平台；电子书和开源项目已列入平台清单，没有手册的平台不要执行。
+  Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把观点、文章、电子书、开源项目同步到自己的内容平台账号。
 metadata:
-  version: "1.12.0"
+  version: "1.19.0"
 ---
 
 # 2aran-distributor
 
-由 2aran.com 的 `lib/distribution/` 生成，不要直接修改本文件。公开下载见站内「东尼分发 Skill」；站长在仓库运行 `npm run distributor:skill:install` 同步到本机。
+由 2aran.com 的 `lib/distribution/` 生成，不要直接修改本文件。公开下载见站内「东尼分发 Skill」；在调度电脑维护 skill 时可运行 `npm run distributor:skill:install` 同步到本机，或按 install.md 下载 SKILL.md。
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.12.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（站长运行 `npm run distributor:skill:install`；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
-- 任务列出的平台在下方没有手册时，先问任务创建者：跳过，还是边探索边发布。探索发布时同样遵守全部安全规则，并在回报里给出这个平台的手册草稿（入口、登录判断、步骤、核对、成功标志）。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.19.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（任务台在调度电脑按 install.md 或 `npm run distributor:skill:install` 更新；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
+- 站长通过 Grok Bot 调度分发时：任务在调度电脑上由译文和分发助手领取并执行，使用调度电脑上已有的浏览器（见「站长任务台 · 浏览器与账号」）。
+- 本 skill 当前优先服务上述路径；站长未另行要求复制前，不要拆成给其他智能体客户端或其他模型的并行手册。
+- 只执行任务里列出、且本 skill 有对应形态手册的平台。平台清单里标为待支持、或下文没有手册的平台，直接跳过，回报写「手册未写」；不要边探索边发布，也不要为此询问。
 - 按任务里的平台顺序逐个处理：一个平台发布并核对完，再开始下一个。
+
+## 平台清单
+
+分发分成四种形态：观点（`short`）、文章（`article`）、电子书（`ebook`）、开源项目（`opensource`）。每一项写明「已支持」才有下文手册，可以执行。标成待支持的平台只在清单里占位：任务里如果出现，跳过并回报「手册未写」，不要探索发布，不要询问。电子书和开源项目目前整类都没有手册，任务台也不会为它们建任务。
+
+### 分发观点（`short`）已支持 5/28
+
+- 即时观点：微博（`weibo`，已支持）、即刻（待支持）、X（`twitter`，已支持）、知乎-写想法（`zhihu`，已支持）、掘金沸点（`juejin`，已支持）、脉脉（待支持）、雪球（待支持）、Bsky（待支持）、Threads（待支持）
+- 图文短内容：小红书（待支持）、抖音(图文)（待支持）、视频号(图文)（待支持）、快手(图文)（待支持）、B站（待支持）、Instagram（待支持）、Pinterest（待支持）、Facebook（待支持）
+- 社区与专栏：知识星球（待支持）、微信公众号(图文)（待支持）、百家号（待支持）、豆瓣（待支持）、小黑盒（待支持）、得到（待支持）、微头条（`toutiao`，已支持）、LinkedIn（待支持）、Substack（待支持）、Reddit（待支持）
+- 私域社群：飞书/企微/钉钉社群（待支持）
+
+### 分发文章（`article`）已支持 10/31
+
+- 媒体：微信公众号（`wechat`，已支持）、知乎（`zhihu`，已支持）、网易号（待支持）、微博头条（`weibo`，已支持）、少数派（待支持）、抖音文章（待支持）、豆瓣（待支持）、今日头条（`toutiao`，已支持）、百家号（待支持）、搜狐号（待支持）、B站专栏（待支持）、Twitter Articles（`twitter`，已支持）、小红书（`xiaohongshu`，已支持）
+- 博客：CSDN（`csdn`，已支持）、掘金（`juejin`，已支持）、51CTO（`51cto`，已支持）、开源中国（待支持）、简书（待支持）、博客园（待支持）、Medium（待支持）、思否（`segmentfault`，已支持）、InfoQ（待支持）
+- 云与开发者：腾讯云开发者社区（待支持）、华为云开发者博客（待支持）、百度云千帆（待支持）、ModelScope 魔搭（待支持）、阿里云开发者社区（待支持）、华为开发者文章（待支持）、支付宝开放平台（待支持）、火山引擎开发者社区（待支持）、电子发烧友（待支持）
+
+### 分发电子书（`ebook`）已支持 0/14
+
+- 知识付费 / 小册：小报童（待支持）、知识星球（待支持）、掘金小册（待支持）、知乎盐选（待支持）、得到（待支持）、极客时间（待支持）
+- 网文小说：起点中文网（待支持）、番茄小说（待支持）、七猫小说（待支持）、晋江文学城（待支持）、纵横中文网（待支持）、刺猬猫（待支持）
+- 电子书长尾：微信读书（待支持）、传统出版社（待支持）
+
+### 分发开源项目（`opensource`）已支持 0/26
+
+- 开源发布：GitHub（待支持）、Gitee（待支持）、GitCode（待支持）、GitLab（待支持）、Product Hunt（待支持）、Show HN（待支持）
+- 开发者社区：掘金（待支持）、CSDN（待支持）、V2EX（待支持）、开源中国（待支持）、思否（待支持）、InfoQ（待支持）、DEV（待支持）、Medium（待支持）
+- 社交扩散：微博（待支持）、X（待支持）、即刻（待支持）、Reddit（待支持）、LinkedIn（待支持）、Bsky（待支持）
+- 云与技术生态：腾讯云开发者社区（待支持）、阿里云开发者社区（待支持）、华为云开发者博客（待支持）、华为开发者文章（待支持）、ModelScope 魔搭（待支持）、火山引擎开发者社区（待支持）
 
 ## 站长任务台 · 浏览器与账号
 
-- 先运行 `ego-browser skill`，按输出的使用指南操作。
-- 只用 ego lite 的「Aran」账号：创建任务空间时传 `{ profileId: "Profile 1" }`。不要用其他 profile，也不要改用别的浏览器。
-- 每个平台先确认已登录；未登录就把任务空间交给站长登录（handOff），站长回复后再继续。
-- 全部平台处理完后关闭任务空间（`finish({ keep: [] })`）。
+- 在调度电脑上使用已有浏览器完成领取与发布，由译文和分发助手操作；不依赖站长 Mac 上的 Cursor private worker，也不要求安装 ego lite。
+- 每个平台先确认已登录；调度电脑上可能已有各平台登录态，先核对再决定是否需要 handOff。未登录时 handOff 给站长本人登录；验证码、扫码须站长在场，站长回复后再继续。
+- 全部平台处理完后关闭本次任务使用的浏览器会话或标签页，不要留下未关闭的编辑页。
 - 富文本正文（Tiptap / ProseMirror / Draft.js）与知乎、T3 任务成功路径一致：聚焦后 `page.keyboard.paste({ text, html })`，`text` 与 `html` 须同时提供。不要用 `innerHTML` / `innerText` / `execCommand` 当捷径。
 - `page.evaluate(fn, data)` 的 `data` 只能是单个 JSON 可序列化对象；多个字段包进一个对象，勿把 `title`、`summary` 当作第二、第三个参数。
 
@@ -44,7 +75,7 @@ metadata:
 ## 内容处理
 
 - 正文使用任务里的 Markdown 原文，保留图片、代码块、引用和标题层级；文首顺序为：单块三行作者 blockquote → 单独一行本篇首发短链（`https://2aran.com/s/…`）→ 正文（建任务已预处理）。不要把短链放在作者介绍前，也不要删掉短链。建任务时已将「适用范围」等边界说明引用挪到文末（紧贴「## 来源」之前）；转译稿分发时会去掉「某某在某日写了…」类开场。不要把三行作者介绍合并成普通段落或拆成多个引用块。
-- 文末「## 来源」仅保留一条外部原文出处（作者、原标题、原链、日期、刊物等）；不出现「原创」「转译原文」等标签，正文不出现「转译」二字，也不重复文首已写的首发短链 `https://2aran.com/s/…`。无外部出处时整节省略，不要用短链或「原创」占位。建任务已预处理。
+- 文末「## 来源」节标题已写明来源；节内不要再写「来源」二字，直接列作者、原标题、原链、日期、刊物等。仅保留一条外部原文出处；不出现「原创」「转译原文」等标签，正文不出现「转译」二字，不写「非站内原创」，也不重复文首已写的首发短链 `https://2aran.com/s/…`。无外部出处时整节省略，不要用短链或「原创」占位。建任务已预处理。
 - 平台编辑页有独立「标题」输入框时：标题只填该输入框，正文不得再保留与标题相同的首条 `#` 标题（建任务时已去掉；若仍出现，发布前先删掉）。
 - 正文里指代站点的「本站」改成「我的个人站」，其他内容不改写。
 - 掘金：站内图床（2aran.com）与预览「转存失败」/裂图必须走「下载 → 编辑器上传 → 替换 Markdown 链接」；含 `<figure>`/`<svg>` 的 HTML 需截图或导出 PNG 后上传替换，不能只粘贴原始 HTML。详见掘金手册「图床替换」。
@@ -58,17 +89,17 @@ metadata:
 
 - 每个平台发布前在预览里核对：标题、图片全部加载、代码块数量、章节标题。
 - 正文开头顺序：一块三行作者介绍 → 单独一行首发短链（各平台一致，含 X 粘贴包）。富文本平台先粘 `authorIntroHtml` 再粘正文后，若文首出现两块以上引用、短链错位或与标题相同的标题行，按任务 `markdown` 顺序改正再发布。
-- 发布后按手册的「核对」和「成功标志」确认结果，不以点过按钮为准。
+- 平台确认收稿即为发布成功，统一回报 `published`。审核中或审核未通过都不等审、不重投。notes 写明收稿凭据、稿件 ID 和当时的审核状态。仅点击按钮、保存草稿或提交前被拦截不算成功。
 - 任务台回报前必须完成该平台手册「核对」；未完成不得 POST `action:result` 为 `published` / `reviewing`。
 - 正文里还残留 `[[IMG1]]` 这类图片占位、外链图没转存到平台图床、发布设置仍提示「图片上传未完成」时，不得报 `published` / `reviewing`，先补完图片。
 - 一个平台核对通过、回报成功后再开下一个平台；不并行赶进度，不因为耗时、弹窗或多标签页跳过手册步骤。
-- `articleUrl` 填读者可见的成稿链接（各平台手册「成功标志」）；勿填编辑器、compose、write、publish 发布页或仅草稿箱入口。标题与任务不完全一致时（平台截断标题），按手册用前缀或任务 title 子串在列表里匹配。
+- `articleUrl` 填成稿链接或对应稿件的收稿回执链接（各平台手册「成功标志」）；勿填编辑器、compose、write、publish 发布页或仅草稿箱入口。标题与任务不完全一致时（平台截断标题），按手册用前缀或任务 title 子串在列表里匹配。
 - 掘金：`.../editor/drafts/<sid>` ≠ 成稿 `article_id`；须 `creator/home` 或 `query_list` 取 `/post/<id>`。
 - CSDN：`editor.csdn.net` 仅是编辑页；成稿链在成功页或 `blog.csdn.net` 文章页。
 - X：须出现 `/status/<id>` 或 Articles「Published」列表；勿把 `/compose/articles/edit/<id>` 当已发布。
 - 知乎：回报链为 `https://zhuanlan.zhihu.com/p/<id>`，不能带 `/edit`。
-- 头条：仅在 `profile_v4/graphic/articles`（或带「审核中」）出现才可记 reviewing/published；只在 `manage/draft` 则为 draft。
-- 小红书：须在笔记管理「已发布」或「审核中」看到标题匹配项；长文排版页停留不算成功。
+- 头条：仅在 `profile_v4/graphic/articles`（或带「审核中」）出现才可记 published；只在 `manage/draft` 则为 draft。
+- 小红书：须在笔记管理的非草稿投稿记录中看到标题匹配项；长文排版页停留不算成功。
 - 51CTO：须在创作中心文章管理出现该标题；勿把 `/blogger/draft/` 编辑链当已发布。
 - 思否：须离开 `/write` 并打开 `https://segmentfault.com/a/<id>` 核对标题；`/write` 与 `/howtowrite` 不是成稿。
 - 公众号：须在近期发表或发表记录看到该标题，读者链为 `https://mp.weixin.qq.com/s/…` 且不含 `tempkey`；草稿箱、`cgi-bin/appmsg` 编辑页和临时预览记草稿。
@@ -116,8 +147,8 @@ const articleId = match?.href?.match(/\/post\/(\d+)/)?.[1];
 const row = (await res.json()).data?.find((x) => x.article_info?.title === title);
   ```
 
-- 核对：按任务 title 核对成稿：打开 `https://juejin.cn/creator/home`（勿用已失效的 `creator/content/article`）在列表里匹配标题并取 `/post/<article_id>`；或在当前页 `POST https://api.juejin.cn/content_api/v1/article/query_list`（`user_id` 来自 `GET https://api.juejin.cn/user_api/v1/user/get` 的 `data.user_id`，`sort_type: 2`，`cursor: "0"`）按标题取 `article_id`。再 `goto https://juejin.cn/post/<article_id>` 核对 `h1` 与任务标题一致。不要用 GET `list_by_user`（实测 `err_no: 2`）。
-- 成功标志：创作者首页或个人 `/user/<user_id>/posts` 出现该标题，且 `https://juejin.cn/post/<article_id>` 可打开（`h1` 一致）。任务台 `articleUrl` 必须是该 post 链接；仅当只有草稿编辑器 URL、且上述校验均失败时，才用 `status: draft` 并写编辑器 drafts 链。
+- 核对：按任务 title 核对成稿：打开 `https://juejin.cn/creator/home`（勿用已失效的 `creator/content/article`）在列表里匹配标题并取 `/post/<article_id>`；或在当前页 `POST https://api.juejin.cn/content_api/v1/article/query_list`（`user_id` 来自 `GET https://api.juejin.cn/user_api/v1/user/get` 的 `data.user_id`，`sort_type: 2`，`cursor: "0"`）按标题取 `article_id`。已公开时再 `goto https://juejin.cn/post/<article_id>` 核对 `h1` 与任务标题一致。不要用 GET `list_by_user`（实测 `err_no: 2`）。
+- 成功标志：创作者首页或个人 `/user/<user_id>/posts` 出现该标题，并取得投稿 ID 即为已收稿，审核中或未通过无需等待公开。任务台 `articleUrl` 必须是该 post 链接；仅当只有草稿编辑器 URL、且上述校验均失败时，才用 `status: draft` 并写编辑器 drafts 链。
 
 ### 知乎（`zhihu`，2026-11-28 实测）
 
@@ -254,8 +285,8 @@ await page.click("loc=css:.tiptap.ProseMirror");
 await page.keyboard.paste({ text: paste.text, html: paste.html });
   ```
 
-- 核对：打开 https://creator.xiaohongshu.com/new/note-manager ，在「审核中」或「已发布」按标题匹配（笔记标题可能被截到 20 字）；长文「一键排版」预览页不算发布成功；noteId 在 `note-card` 的 `data-impression` 里。
-- 成功标志：笔记管理出现该笔记且状态为审核中或已发布；`articleUrl` 优先 `https://www.xiaohongshu.com/explore/<笔记ID>`，审核中若无 explore 链可填笔记管理页并记 `reviewing`；勿填仅停留在发布流程的 URL。
+- 核对：打开 https://creator.xiaohongshu.com/new/note-manager ，在「审核中」「审核未通过」或「已发布」按标题匹配（笔记标题可能被截到 20 字）；长文「一键排版」预览页不算发布成功；noteId 在 `note-card` 的 `data-impression` 里。
+- 成功标志：笔记管理出现该笔记且确认已收稿；`articleUrl` 优先 `https://www.xiaohongshu.com/explore/<笔记ID>`，审核中若无 explore 链可填笔记管理页并在 notes 写明笔记 ID，记 `published`；勿填仅停留在发布流程的 URL。
 
 ### 头条（`toutiao`，2026-11-29 实测）
 
@@ -270,7 +301,7 @@ await page.keyboard.paste({ text: paste.text, html: paste.html });
   6. 取消「头条首发」「同时发布微头条」。「作品声明」留空，需声明时先问站长。
   7. 「草稿保存中」可能一直不结束，不影响发布；只要「预览并发布」可点就继续。
   8. 点「预览并发布」，预览页点「确认发布」。
-  9. 核对：在 `profile_v4/graphic/articles` 按截短标题找「审核中」；仅 `manage/draft` 有稿则记 `draft`。
+  9. 核对：在 `profile_v4/graphic/articles` 按截短标题找已收稿记录（含审核中或审核未通过）；仅 `manage/draft` 有稿则记 `draft`。
 - 收起创作助手：
 
   ```js
@@ -287,7 +318,7 @@ await page.keyboard.paste({ text: paste.text, html: paste.html });
 }));
   ```
 
-- 核对：打开 https://mp.toutiao.com/profile_v4/graphic/articles 按截短后的标题找「审核中」；若无，再查 https://mp.toutiao.com/profile_v4/manage/draft — 仅草稿箱有则为 draft，不能记 published。确认无「首发」误勾选。
+- 核对：打开 https://mp.toutiao.com/profile_v4/graphic/articles 按截短后的标题找已收稿记录（含审核中或审核未通过）；若无，再查 https://mp.toutiao.com/profile_v4/manage/draft — 仅草稿箱有则为 draft，不能记 published。确认无「首发」误勾选。
 - 成功标志：图文列表出现该文（通常审核中）；`articleUrl` 用列表预览/详情链或后续 `https://www.toutiao.com/item/<ID>`，勿只填 `graphic/publish` 编辑页。
 
 ### 51CTO（`51cto`，2026-11-29 实测）
@@ -303,7 +334,7 @@ await page.keyboard.paste({ text: paste.text, html: paste.html });
   6. 「原创」类声明直接勾选，不再问站长；「翻译授权」「转载许可」仍先问站长。邀请码活动弹窗非本任务范围时不要误填。
   7. 点「发布」或「提交审核」（以页面按钮文案为准）。发布后按「核对」在创作中心文章列表找成稿，不凭仍在 `/blogger/publish` 或 `/blogger/draft/` 编辑页记 published。
 - 核对：发布成功会跳到 `https://blog.51cto.com/blogger/success/<id>`。再打开 https://blog.51cto.com/creative-center/manager 在「文章管理」按任务 title 匹配；或打开 `https://blog.51cto.com/blogger/draft/<did>` 仅当手册确认仍为草稿且列表无已发布项时用 `status: draft`。
-- 成功标志：文章管理列表出现该标题且状态为已发布/审核通过；`articleUrl` 填读者链 `https://blog.51cto.com/u_<uid>/<id>`（成功页或列表给出的博文链），勿只填 `blogger/publish` 或草稿 edit 链。
+- 成功标志：文章管理列表出现该标题且确认收稿（含审核中和审核未通过）；`articleUrl` 填读者链 `https://blog.51cto.com/u_<uid>/<id>`（成功页或列表给出的博文链），勿只填 `blogger/publish` 或草稿 edit 链。
 
 ### 思否（`segmentfault`，2026-12-03 实测）
 
@@ -441,17 +472,19 @@ if (el) {
 ## 任务台模式
 
 - 任务给出「任务地址」和「token」时用任务台模式；任务直接带 Markdown 原文时是离线任务，跳过本节，处理完在对话里回报。
-- 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。长文 JSON：title、url、summary、tags、platformIds、`contentShape: article`、markdown、`authorIntroHtml`、`richArticleBodyPaste`（含 X/知乎/头条/微博/公众号时）、`xArticlePaste`（含 twitter 时）、`xhsTiptapPaste`（含 xiaohongshu 时）、harnessVersion、results。观点帖 JSON：`contentShape: short`、body、variants、media、platformModes、appendSourceLink，无 markdown/authorIntroHtml。长文：Markdown 平台用 markdown；富文本先 authorIntroHtml 再 `richArticleBodyPaste.html`；X 只用 `xArticlePaste`；小红书长文只用 `xhsTiptapPaste`。观点帖：按各平台 short 手册用 `variants` 填对应产品编辑器（沸点/推文/想法等）。
+- 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。长文 JSON：title、url、summary、tags、platformIds、`contentShape: article`、markdown、`authorIntroHtml`、`richArticleBodyPaste`（含 X/知乎/头条/微博/公众号时）、`xArticlePaste`（含 twitter 时）、`xhsTiptapPaste`（含 xiaohongshu 时）、harnessVersion、results。观点帖 JSON：`contentShape: short`、body、variants、media、platformModes、appendSourceLink，无 markdown/authorIntroHtml。长文：Markdown 平台用 markdown；富文本先 authorIntroHtml 再 `richArticleBodyPaste.html`；X 只用 `xArticlePaste`；小红书长文只用 `xhsTiptapPaste`。观点帖：按各平台 short 手册用 `variants` 填对应产品编辑器（沸点/推文/想法等）。电子书是 `contentShape: ebook`，开源项目是 `contentShape: opensource`；这两种以及平台清单里待支持的平台目前没有手册，任务里如果出现，按「平台清单」跳过。
 - 领取 JSON 的 harnessVersion 与本 skill 版本不一致时，先按 skill「开工前」主动更新 skill，确认已加载后再继续；无法自行更新时再停下说明。
 - 每条回报必填 `agent`（智能体客户端名，如 `Codex`、`Claude Code`、`Claude Desktop`、`Cursor`）和 `model`（当前会话实际使用的模型 ID，如 `gpt-5.5`、`claude-opus-5-5`；系统提示里写明的模型 ID 优先）。照实填写，无法确认时填 `unknown`，不得编造；同一任务中途换了模型，就按各平台实际执行时的模型填。缺这两个字段接口返回 400 `AGENT_REQUIRED` / `MODEL_REQUIRED`。
-- results 里已有 `published` / `reviewing` 的平台直接跳过，不重复发布；只有 `draft` / `failed` 的平台从已有草稿接着发，发成后重新回报。
-- 目标是每个平台都发成（`published` 或 `reviewing`），全程不等站长审批：遇到弹窗、敏感词误判、按钮不出现、图片上传失败，先按手册排查，换手册里的备用做法，在同一会话里重试；`draft` 不算成功。
-- 当前模型是快速档（名字带 fast、mini、flash、haiku、lite 等）时，开工前在对话里提醒一句「建议换非快速档模型」，然后照常执行，不等回复。
-- 每个平台处理完立刻回报，不要等全部结束。用 heredoc 把 JSON 从标准输入传给 curl，避免引号转义：`curl -sS -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" --data-binary @- <任务地址>`，请求体 `{"action":"result","platformId":"juejin","status":"published","articleUrl":"…","notes":"…","playbookDeviation":"…","agent":"Claude Code","model":"claude-opus-5-5"}`。`articleUrl` 填手册「成功标志」里的公开成稿址；各平台编辑器/compose/drafts 链仅在 `status: draft` 且手册核对确认未成稿时使用。
-- status 取值：`published`（已发布）、`reviewing`（审核中）、`draft`（草稿）、`failed`（失败）、`skipped`（跳过）。notes 写「问题与处理」，playbookDeviation 写「手册偏差」，没有就写「无」。
-- 报 `published` / `reviewing` 必须带读者可见的成稿链；编辑器、草稿、写作入口、创作者后台首页会被接口拒绝（400 `ARTICLE_URL_REQUIRED` / `NON_FINAL_ARTICLE_URL:<原因>`），拿到真正的成稿链再报。
+- results 里已有 `published` / `reviewing` 的平台直接跳过，不重复发布、不改已公开页；对 `draft` / `failed` 先查投稿记录，已收稿只更正回报，确认未收稿才从已有草稿接着发，发成后重新回报。任务里若已有大量草稿或失败记录，优先用已有草稿补完发布，对失败平台在本单内按手册重试，不要为此停下来问站长。
+- 目标是每个平台都发成（`published`），全程不等站长审批：遇到弹窗、敏感词误判、按钮不出现、图片上传失败，先按手册排查，换手册里的备用做法，在同一会话里重试；`draft` 不算成功。
+- 单次任务 `platformIds` 不要超过 4 个平台；要发满 8 个平台时由站长拆成多批任务，不要把 8 个平台一次塞进一单。失败的平台单独开新任务重试，不要靠单会话硬扛全量平台。
+- 每个平台处理完立刻回报，不要等全部结束。用 heredoc 把 JSON 从标准输入传给 curl，避免引号转义：`curl -sS -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" --data-binary @- <任务地址>`，请求体 `{"action":"result","platformId":"juejin","status":"published","articleUrl":"…","notes":"…","playbookDeviation":"…","agent":"Claude Code","model":"claude-opus-5-5"}`。`articleUrl` 填手册「成功标志」里的成稿或收稿回执链接；各平台编辑器/compose/drafts 链仅在 `status: draft` 且手册核对确认未成稿时使用。
+- status 取值：`published`（已发布）、`reviewing`（已发布，旧版审核中回报）、`draft`（草稿）、`failed`（失败）、`skipped`（跳过）。notes 写收稿证据、平台反馈或问题与处理，playbookDeviation 写「手册偏差」，没有就写「无」。
+- `skipped`（跳过）只用于本轮确实不执行的平台：窗口计划不跑这一批、手册未写、站长停发该平台。notes 必须写明原因（否则 400 `SKIP_REASON_REQUIRED`）。跳过不算失败，不要求重试；打开过编辑器、尝试过发布的平台不能报跳过，按实际结果报 `failed` / `draft`。不要为了收尾把没执行的平台报成 `failed`。
+- 报 `published` / `reviewing` 必须带成稿或收稿回执链接；编辑器、草稿、写作入口、创作者后台首页会被接口拒绝（400 `ARTICLE_URL_REQUIRED` / `NON_FINAL_ARTICLE_URL:<原因>`），从投稿记录补齐链接再报，不得为获取链接重投。
 - 复盘：全部平台回报之后、收尾之前，POST 一次 `action:retro`，照实写本次执行情况和可改进之处，接口不调用大模型，按分类汇总给站长迭代手册和执行者备注。请求体 `{"action":"retro","agent":"Claude Code","model":"claude-opus-5-5","summary":"本次执行情况（顺利 / 卡点 / 耗时环节）","issues":[{"category":"non_final_url","cause":"self","platformId":"juejin","detail":"先报了 drafts 链被 400 拒绝，改从 creator/home 取 /post/<id>"}],"suggestions":{"forSelf":"…","forPlaybook":"…","forHarness":"…"}}`。category 取 `skipped_verify`、`non_final_url`、`duplicate_author_block`、`image_not_uploaded`、`parallel_platforms`、`login_handoff`、`selector_stale`、`misread_task_json`、`overwrote_editor`、`rights_or_type`、`title_summary_tags`、`tooling`、`other`；cause 取 `self`、`playbook`、`platform`、`environment`。被接口拒绝过、有平台回报过两次以上或有平台未成功时，issues 不能为空（400 `RETRO_ISSUES_REQUIRED:<信号>`），按信号逐条写清原因；确实顺利时 issues 可为 `[]`，suggestions 没有就留空字符串。复盘可重复提交覆盖；之后若再回报平台结果，需要重新提交复盘。
-- 收尾：POST `{"action":"finish"}`。没有复盘或复盘早于最后一次平台回报时返回 400 `RETRO_REQUIRED` / `RETRO_STALE`，先补交复盘再收尾。每个平台都要先回报，否则返回 400 `PLATFORMS_NOT_REPORTED:<平台>`；未成功的平台至少回报两次（首次 + 一次完整重试），否则返回 400 `RETRY_REQUIRED:<平台>`，这时回去重试对应平台，不要问站长。收尾后 token 失效，台账按结果标成完成、部分完成或失败（只有全部 `published` / `reviewing` 才算完成）。
+- 收尾：POST `{"action":"finish"}`。没有复盘或复盘早于最后一次平台回报时返回 400 `RETRO_REQUIRED` / `RETRO_STALE`，先补交复盘再收尾。每个平台都要先回报，否则返回 400 `PLATFORMS_NOT_REPORTED:<平台>`；未成功的平台（`skipped` 除外）至少回报两次（首次 + 一次完整重试），否则返回 400 `RETRY_REQUIRED:<平台>`，这时回去重试对应平台，不要问站长。收尾后 token 失效，台账按结果标成完成、部分完成或失败：跳过的平台不计入，其余全部 `published` / `reviewing` 才算完成；全部平台都跳过记为已取消。
+- token 有效期从领取时起算 72 小时。领取后超时未收尾的任务，打开后台台账时会自动处理：一条回报都没有的退回待领取，已有回报的按已报结果收尾。所以每个平台处理完要立刻回报，不要只写本地记录。
 - 收尾响应带 `advice` 时，在对话回报末尾原样转述，方便站长下次换模型或拆任务。
 - 接口返回 401 `INVALID_TOKEN` 时 token 已过期或任务已取消：停下，请站长在后台 /admin/article-distribution 重新复制领取指令。
 - token 只放在命令行参数里，不写进文件、提交或回报内容。
@@ -462,7 +495,7 @@ if (el) {
 
 - 执行者：智能体客户端（Codex、Claude Code、Claude Desktop、Cursor 等）和具体模型 ID（如 `gpt-5.5`、`claude-opus-5-5`），照实填写，不知道就写「未知」，不要猜
 - 平台
-- 结果：已发布 / 审核中 / 草稿 / 失败 / 跳过
+- 结果：已发布（含待审和审核未通过） / 草稿 / 失败 / 跳过
 - 文章链接或文章 ID
 - 问题与处理：遇到的异常和处理方式，没有就写「无」
 - 手册偏差：页面和手册不一致的地方（按钮改名、选择器失效、新增弹窗等）和建议的改法，没有就写「无」

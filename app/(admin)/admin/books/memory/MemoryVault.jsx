@@ -5,9 +5,14 @@ import { LoadingState } from '../../../../components/loading/LoadingPrimitives'
 import BookNavigation from '../../../components/BookNavigation'
 import { BookCover, BookProse, BookShell, BookSpread, PaperPage } from '../../../components/ResearchBook'
 import styles from '../../../components/ResearchBook.module.css'
+import { outlineBook } from '../../../../../lib/admin/bookOutline'
 import { renderMarkdown } from '../../../../../lib/research/markdown'
 
-const BOOK_TITLE = '站点记忆'
+const BOOK = {
+  spine: '站点记忆',
+  slogan: '记得住的要有版本',
+  line: '上下文会改。留下的每一版都能按时间打开，当前版不盖掉上一版。',
+}
 
 const SOURCE_META = {
   codex: { label: 'Codex 项目规则与记忆' },
@@ -71,14 +76,14 @@ export default function MemoryVault({ description }) {
     return map
   }, [grouped])
 
-  const navGroups = useMemo(() => [
-    { id: 'preface', label: '序', items: [{ id: 'overview', title: '翻开站点记忆' }] },
+  const navGroups = useMemo(() => outlineBook([
+    { id: 'preface', label: '序 · 全书概览', preface: true, items: [{ id: 'overview', title: '翻开这本书' }] },
     ...grouped.map((g) => ({
       id: g.sourceId,
-      label: `${g.label} · ${g.files.length}`,
-      items: g.files.map((f) => ({ id: fileKey(f), title: `${f.title} · v${f.versions.length}` })),
+      label: g.label,
+      items: g.files.map((f) => ({ id: fileKey(f), title: f.title })),
     })),
-  ], [grouped])
+  ]), [grouped])
 
   const activeFile = fileByKey.get(activeKey) || null
 
@@ -116,20 +121,20 @@ export default function MemoryVault({ description }) {
   let page
   if (manifestError) {
     page = (
-      <PaperPage title="读取失败" summary={`站点记忆读取失败：${manifestError}。确认已登录后台，并已执行 migration 0132。`} running={BOOK_TITLE} folio={false} />
+      <PaperPage title="读取失败" summary={`站点记忆读取失败：${manifestError}。确认已登录后台，并已执行 migration 0132。`} running={BOOK.slogan} folio={false} />
     )
   } else if (!versions) {
     page = (
-      <PaperPage running={BOOK_TITLE} folio={false}>
+      <PaperPage running={BOOK.slogan} folio={false}>
         <LoadingState label="正在加载记忆索引" compact />
       </PaperPage>
     )
   } else if (!activeFile) {
     page = (
-      <PaperPage chapter="序" title="翻开站点记忆" summary={`更新 ${generatedAt} · 文件 ${totalFiles} · 版本累计 ${totalVersions}`} running={BOOK_TITLE} folio={false}>
+      <PaperPage chapter="序 · 全书概览" title="翻开这本书" summary={`更新 ${generatedAt} · 文件 ${totalFiles} · 版本累计 ${totalVersions}`} running={BOOK.slogan} folio={false}>
         <BookProse>
           <p className="text-[14px] leading-7">
-            在左侧目录选一份快照，正文自动加载；沿版本时间线切换历史版本。
+            左侧按来源分篇，每份快照是一章。点开后沿版本时间线切换。
           </p>
           <p className="mt-3 text-[13px] leading-7 opacity-80">
             内容存放在 D1，只通过后台 owner 鉴权的接口读取，不进仓库和公开静态目录。本地运行 <code className="font-mono">pnpm snapshot-memory</code> 写入新版本。
@@ -138,9 +143,9 @@ export default function MemoryVault({ description }) {
       </PaperPage>
     )
   } else {
-    const group = grouped.find((g) => g.sourceId === activeFile.sourceId)
+    const chapter = navGroups.flatMap((group) => group.items).find((item) => item.id === activeKey)
     page = (
-      <PaperPage chapter={group?.label} title={activeFile.title} summary={activeFile.description} running={BOOK_TITLE} folio={false}>
+      <PaperPage chapter={chapter?.chapter} title={activeFile.title} summary={activeFile.description} running={BOOK.slogan} folio={false}>
         <div className="mb-4 flex flex-wrap items-center gap-1 border-b border-[var(--rb-line)] pb-3">
           <span className="mr-1 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--rb-faint)]">版本</span>
           {activeFile.versions.map((v, i) => (
@@ -175,9 +180,9 @@ export default function MemoryVault({ description }) {
 
   return (
     <BookShell>
-      <BookCover title={BOOK_TITLE} subtitle={description} edition="站长手册" spine={BOOK_TITLE} line="" />
+      <BookCover title={BOOK.slogan} subtitle={description} edition="站长手册 · 第一版" spine={BOOK.spine} line={BOOK.line} />
       <BookSpread>
-        <BookNavigation title={BOOK_TITLE} groups={navGroups} activeId={activeKey} onSelect={select} />
+        <BookNavigation title={BOOK.spine} groups={navGroups} activeId={activeKey} onSelect={select} />
         <div className={styles.chapters}>{page}</div>
       </BookSpread>
     </BookShell>

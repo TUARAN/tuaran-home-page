@@ -64,6 +64,8 @@ import {
   IconId,
   IconGift,
   IconReceipt,
+  IconBriefcase,
+  IconFilter,
   IconMicroscope,
   IconTags,
   IconConfetti,
@@ -78,6 +80,11 @@ import {
   IconBooks,
   IconFileOff,
   IconSend,
+  IconNews,
+  IconScan,
+  IconChartArea,
+  IconBucket,
+  IconBrandSupabase,
 } from '@tabler/icons-react'
 
 const ICONS = {
@@ -127,6 +134,7 @@ const ICONS = {
   life: IconCalendarEvent,
   contentHub: IconStack2,
   distribution: IconSend,
+  consumption: IconNews,
   recommend: IconThumbUp,
   statistics: IconChartPie,
   usage: IconGauge,
@@ -141,6 +149,8 @@ const ICONS = {
   identity: IconId,
   gift: IconGift,
   payment: IconReceipt,
+  business: IconBriefcase,
+  funnel: IconFilter,
   researchMethods: IconMicroscope,
   taxonomy: IconTags,
   banner: IconConfetti,
@@ -151,6 +161,10 @@ const ICONS = {
   documents: IconFileDescription,
   securityCheck: IconShieldCheck,
   branch: IconGitBranch,
+  tonyScrape: IconScan,
+  payrollTrend: IconChartArea,
+  objectStorage: IconBucket,
+  supabaseAdmin: IconBrandSupabase,
 }
 
 export function AdminIcon({ name, size = 18, stroke = 1.6, className, ...rest }) {

@@ -1,6 +1,6 @@
 import {
   cookieNames,
-  cookiesConfig,
+  cookieBaseOptions,
   getSecrets,
   serializeCookie,
   serializeLastLoginMethodCookie,
@@ -69,11 +69,14 @@ export async function POST(req) {
       { user: result.user, iat: nowSeconds, exp: nowSeconds + 7 * 24 * 60 * 60 },
       sessionSecret
     )
-    const { secure } = cookiesConfig()
+    const { secure, requestHost } = cookieBaseOptions(req)
     const headers = new Headers()
-    headers.append('Set-Cookie', serializeCookie(cookieNames.session, token, { maxAge: 7 * 24 * 60 * 60, secure }))
+    headers.append(
+      'Set-Cookie',
+      serializeCookie(cookieNames.session, token, { maxAge: 7 * 24 * 60 * 60, secure, requestHost })
+    )
     headers.append('Set-Cookie', serializeLastLoginMethodCookie('credential', { secure }))
-    if (mergedGid) headers.append('Set-Cookie', clearGuestCookie())
+    if (mergedGid) headers.append('Set-Cookie', clearGuestCookie(req))
     return Response.json({ ok: true, user: result.user }, { headers })
   } catch (error) {
     console.error('credential login failed', error)

@@ -125,7 +125,7 @@ export default function HomeOpinionSignals() {
   return (
     <div className="home-opinion-overview">
       <div className="home-primary-heading hidden md:grid">
-        <p className="home-kicker">02 · Public Opinion</p>
+        <p className="home-kicker">Public Opinion</p>
         <div className="home-opinion-heading-title">
           <h2 className="home-section-title"><T zh="热点观察" en="Trending topics" /></h2>
           {showCollectionStatus ? <CollectionStatus updated={updated} /> : null}

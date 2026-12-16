@@ -18,6 +18,13 @@
 - Next.js 15 App Router 个人站，部署在 Cloudflare Pages（Functions + D1）。
 - 使用 JavaScript（无 TypeScript）、Tailwind CSS 3、React 19。
 
+## 通用组件优先复用开源（强制遵守）
+
+- 漏斗、图表、日历、表格等通用界面能力，先检查项目已有依赖与组件，再查 GitHub 和官方文档；优先使用广泛采用、维护活跃、接入简单的成熟开源组件，不默认自行重写。
+- 已有依赖能满足需求时优先复用。图表当前已有 Apache ECharts，应先评估它的原生图表；漏斗使用原生漏斗图，不以进度条代替。
+- 选型同时核对许可证、框架兼容、移动端与无障碍、维护情况和包体积，不仅按 star 数决策。按需导入、延迟加载并保持后台统一样式；只有现有组件确实不适用时才新增依赖或自研，并说明原因。
+- 图形必须忠实表达真实数据：不为了凑形状虚构阶段、补假数或夸大零值；缺数据展示未接入，零样本展示空状态，并保留可读取的数字说明。
+
 ## 关键目录
 
 - `app/`：页面、布局、API 路由；`app/(admin)/admin/*` 为站长后台，由 `AdminPageGate` 鉴权。后台书籍式手册只放在 `app/(admin)/admin/books/`，规则见「后台手册」。
@@ -41,6 +48,7 @@
 - 后台用书籍外壳阅读的规则、规范和站点认知页，只放在 `app/(admin)/admin/books/<手册名>/`，URL 为 `/admin/books/<手册名>`。工作台入口是 `/admin/books`。
 - 新手册不得在 `app/(admin)/admin/` 其他目录新建。操作台、可写控制台、任务台账不进这个目录。
 - 正本仍在 `docs/specs/`、`docs/context/` 或 `lib/`。新手册默认用 `AdminBook`；写作方法论继续用 `ResearchBook`。
+- 各手册共用同一套体例：封面书名是一句判断，目录按篇、章、节，章内分段、分点，表和图在章内编号。说明在 `docs/specs/admin-books.md`「手册体例」。阅读页只在目录最前放一行入口。
 - 旧地址写入 `ADMIN_LEGACY_REDIRECTS`，不留空壳 `page.jsx`。细则见 `docs/specs/admin-books.md`。
 
 ## 调研知识库协作
@@ -48,6 +56,7 @@
 - 写任何调研前先选风格，例如默认调研、人味调研、周刊解释、投研备忘、资料档案。
 - Claude Code 可使用 `/research-company <名称>`、`/research-topic <事项>`；命令定义位于 `.claude/commands/`。
 - 不要自动提交调研产出，须由站长确认后再提交。
+- 外文转译和舆情入库写文件前先认领路径。同一天的舆情转译共用一张清单，写明原文 URL 和 `research/` 落盘路径；清单里已有的 URL 不再另派。细则见 `docs/runbooks/issue-first-workflow.md`「稿件认领」。
 - 网站不调用任何大模型；调研作者统一记为 `TUARAN`，AI 仅作为协助工具标注在 `assistance` 字段。
 - 必要的适用范围、风险与合规说明写成白名单引用，渲染在文末。写法以 `research/README.md` 为准。不要用「写在前面」当通用外壳。
 - 外文稿件翻译成中文时固定走两步工具，顺序不能反：先用 [JimLiu/baoyu-skills](https://github.com/JimLiu/baoyu-skills) 的 `baoyu-translate` 精翻去英文味（`/translate <文件或链接> --mode refined --to zh-CN`），再用 [op7418/Humanizer-zh](https://github.com/op7418/Humanizer-zh) 润色去 AI 味（`/humanizer-zh`，只改腔调，不改事实与数字），最后按流畅转译风格收尾并运行 `npm run research:style-audit`。中文稿只需去 AI 味时，直接用 Humanizer-zh。每日自动翻译流程（DeepSeek）不在此列。说明页见 `/admin/books/research-methods?method=styles`「翻译与去 AI 味」。
@@ -94,7 +103,7 @@
 
 - 先搜索 open/closed Issue 与相关 PR，开新 Issue 或复用已有 Issue，再开 PR。
 - 本机 Mac、Codex 与本机助手开的分支是正式贡献路径，同样先走 Issue 优先；分支名按任务类型选前缀，见「Git 发布规则」。
-- 本地 Codex 与聊天助手并行时，同一条 Issue 只走一条落地路径。细则见 `docs/runbooks/issue-first-workflow.md` 的「本地 Codex 与助手协同」。
+- 本地 Codex、聊天助手与云端代理并行时，同一条 Issue 只走一条落地路径。落到同一文件路径或同一原文 URL 的稿件也只由一条路径写入，即使 Issue 号不同。写之前按 `docs/runbooks/issue-first-workflow.md`「稿件认领」查 `main`、未合并 PR 和打开的 Issue。
 - 本 PR 做完某 Issue 的建议动作时，每条写一行 `Closes #N`（可多条；一个 PR 可以关闭多条）。做完的不要写成 `Related`。
 - `Related: #N` 只用于合并后仍应打开的 Issue：部分推进、依赖或后续。
 - 合并后若做完的 Issue 因只写了 `Related` 仍开着，Issues 助手或站长按已完成关闭，并引用该 PR。细则见 `docs/runbooks/issue-first-workflow.md` 的「关闭关键词」。

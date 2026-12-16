@@ -1374,7 +1374,15 @@
     await sleepActive(SCROLL_DELAY_MS);
     const after = scrollInfo();
     const next = visibleRows(mode);
-    return { progressed: after.top > before.top + 8 || next.map((item) => item.handle).join("|") !== signature, items: next, atBottom: after.maxTop > 0 && after.top >= after.maxTop - 24 };
+    const moved = after.top > before.top + 8;
+    const scrollable = after.maxTop > 0;
+    return {
+      progressed: moved || next.map((item) => item.handle).join("|") !== signature,
+      moved,
+      scrollable,
+      items: next,
+      atBottom: scrollable && after.top >= after.maxTop - 24
+    };
   }
 
   async function reset(mode, onUpdate) {
@@ -1704,7 +1712,13 @@
         for (const item of result.items || []) observedSourceHandles.add(item.handle);
         if (newHandles.length) sourceIdleSince = Date.now();
       }
-      stalled = result.progressed || !result.atBottom ? 0 : stalled + 1;
+      // Follow-back used to reset the stall whenever the page was not at the
+      // bottom. A followers page that never finishes loading has no bottom, so
+      // the same screen looped until the whole flow was stuck on this task.
+      const followAdvanced = Boolean(result.moved) || (Boolean(result.progressed) && result.scrollable !== false);
+      stalled = mode === "followBack"
+        ? (followAdvanced ? 0 : stalled + 1)
+        : (result.progressed || !result.atBottom ? 0 : stalled + 1);
       const idleMs = sourceIdleSince ? Date.now() - sourceIdleSince : 0;
       const followable = items.some((item) => item.candidate && !state.seenHandles.has(item.handle));
       const sourceReadyToAdvance = mode === "targetFollow" && targetSourceMayAdvance({ seenRows: seenFollowerRows, stalled, idleMs, followed: sourceFollowed, followable });

@@ -39,7 +39,7 @@ test("home delivers visible poems, crawlable links, brand metadata and bootstrap
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Set-Cookie"), null);
   const html = await response.text();
-  assert.match(html, /<title>懂你诗词｜古诗词与文言文<\/title>/);
+  assert.match(html, /<title>阿燃学诗｜古诗词与文言文<\/title>/);
   assert.match(html, /<a href="\/poems\/seed-chun-jiang-hua-yue-ye">春江花月夜<\/a>/);
   assert.match(html, /春江潮水连海平/);
   assert.doesNotMatch(html, /正在翻开诗卷/);
@@ -56,7 +56,7 @@ test("poems have their own canonical, real original text, sources and shared acc
   const response = await get("/poems/seed-jiang-xue");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /<title>江雪（柳宗元）原文｜懂你诗词<\/title>/);
+  assert.match(html, /<title>江雪（柳宗元）原文｜阿燃学诗<\/title>/);
   assert.match(html, /rel="canonical" href="https:\/\/poemcn.2aran.com\/poems\/seed-jiang-xue"/);
   assert.match(html, /千山鸟飞绝，万径人踪灭。/);
   assert.match(html, /<h2>作品来源<\/h2>/);
@@ -124,7 +124,7 @@ test("teaching collection is a public, extensible page with owner names, standar
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("X-Robots-Tag"), null);
   const html = await response.text();
-  assert.match(html, /<title>教小茉莉的诗词｜懂你诗词<\/title>/);
+  assert.match(html, /<title>教小茉莉的诗词｜阿燃学诗<\/title>/);
   assert.match(html, /rel="canonical" href="https:\/\/poemcn\.2aran\.com\/collections\/jiaoxue-xiaomoli"/);
   assert.match(html, /把教过的篇目用网站记下来/);
   assert.match(html, /不是一次写死的展板/);

@@ -1,9 +1,9 @@
 import AdminPageGate from '../../components/AdminPageGate'
-import ContractRenewalClient from './ContractRenewalClient'
+import WorkBriefingHub from './WorkBriefingHub'
 
 export const metadata = {
-  title: '续签述职',
-  description: '劳动合同续签对稿：PPT 原页、口播稿、倒计时和答问。',
+  title: '工作汇报',
+  description: '工作汇报：材料目录。点开后在弹窗里阅读，也可以分享。分享时可以留密码，也可以不设。',
   robots: {
     index: false,
     follow: false,
@@ -14,11 +14,11 @@ export const metadata = {
 export default function AdminContractRenewalPage() {
   return (
     <AdminPageGate
-      label="续签述职"
+      label="工作汇报"
       returnTo="/admin/contract-renewal"
-      description="合同续签答辩对稿仅站长本人可见。"
+      description="工作汇报仅站长本人可见。"
     >
-      <ContractRenewalClient />
+      <WorkBriefingHub />
     </AdminPageGate>
   )
 }

@@ -96,7 +96,7 @@
 | 雷达与监控表 | 已在远程 D1 执行；2026-11-23 补上当时缺失的 `x_radar_topic_suggestions` | `migrations/0134_x_workbench_radar.sql` |
 | 雷达（爆发指数、筛选、监控备注、手动收录）、账号榜（今日/昨日/7 天 × 发帖/评论/曝光/互动，北京时间 8 点为界） | 已写并有测试 | `lib/x/workbench/radar*.js`、`app/api/x-workbench/{radar,leaderboard}` |
 | AI 改写、找角度（扣额度，失败退回；带账号人格与记忆） | 已写并有测试，需要 `DEEPSEEK_API_KEY` | `lib/x/workbench/rewrite*.js`、`llm.js` |
-| 海报（浏览器内 SVG 转 PNG，下载与复制） | 已写，ops 面板已下线 | `posterCore.js`、`PosterTab.jsx` |
+| 海报（浏览器内 SVG 转 PNG，下载与复制） | ops 面板已下线，界面文件已删除 | `posterCore.js` |
 | 公开首页（账号池全部智能体的插件日报卡片 + slogan）；读本为大互动理论；账号与插件配对在 ops（只剩智能体） | 已写 | `app/(x)/x-workbench/` |
 | 插件桥模块（同步人格记忆、领取与回报排期、提交采集推文） | 已接入 `background.js`，使用 Bearer 配对令牌；有本地门禁与重启测试 | `tools/x-reply-clipboard-extension/workbenchBridge.js` |
 | 测试 | `tests/x-workbench/`、`tests/extensions/workbench-bridge.test.mjs` | |

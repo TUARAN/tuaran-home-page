@@ -1,6 +1,6 @@
 import {
   cookieNames,
-  cookiesConfig,
+  cookieBaseOptions,
   createPkcePair,
   getSecrets,
   getUserFromRequest,
@@ -93,31 +93,25 @@ export async function GET(req) {
     authUrl.searchParams.set('prompt', 'select_account')
   }
 
-  const { secure } = cookiesConfig()
+  const { secure, requestHost } = cookieBaseOptions(req)
+  const oauthOpts = { maxAge: 10 * 60, secure, requestHost }
   const headers = new Headers()
   if (isX) {
     const { verifier, challenge } = await createPkcePair()
     authUrl.searchParams.set('response_type', 'code')
     authUrl.searchParams.set('code_challenge', challenge)
     authUrl.searchParams.set('code_challenge_method', 'S256')
-    headers.append(
-      'Set-Cookie',
-      serializeCookie(cookieNames.oauthVerifier, verifier, { maxAge: 10 * 60, secure })
-    )
+    headers.append('Set-Cookie', serializeCookie(cookieNames.oauthVerifier, verifier, oauthOpts))
   }
+  headers.append('Set-Cookie', serializeCookie(cookieNames.oauthState, state, oauthOpts))
   headers.append(
     'Set-Cookie',
-    serializeCookie(cookieNames.oauthState, state, { maxAge: 10 * 60, secure })
-  )
-  headers.append(
-    'Set-Cookie',
-    serializeCookie(cookieNames.returnTo, returnTo, { maxAge: 10 * 60, secure, httpOnly: true })
+    serializeCookie(cookieNames.returnTo, returnTo, { ...oauthOpts, httpOnly: true })
   )
   headers.append(
     'Set-Cookie',
     serializeCookie(cookieNames.oauthIntent, wantsBind ? 'bind' : 'login', {
-      maxAge: 10 * 60,
-      secure,
+      ...oauthOpts,
       httpOnly: true,
     })
   )

@@ -39,6 +39,12 @@ test('every admin menu icon key maps to a distinct Tabler component', () => {
   }
 })
 
+test('薪资走势 sits right after 工作汇报', () => {
+  const hrefs = entries.map((entry) => entry.href)
+  const briefing = hrefs.indexOf('/admin/contract-renewal')
+  assert.equal(hrefs[briefing + 1], '/admin/contract-renewal/payroll')
+})
+
 test('站点记忆 sits right after 站点架构', () => {
   const hrefs = entries.map((entry) => entry.href)
   const architecture = hrefs.indexOf('/admin/books/architecture')

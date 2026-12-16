@@ -59,6 +59,7 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/seo').map((item) => item.label), ['内容分发', 'SEO 管理'])
   assert.deepEqual(resolveAdminTrail('/admin/short-links').map((item) => item.label), ['内容分发', '短链管理'])
   assert.deepEqual(resolveAdminTrail('/admin/wallpapers').map((item) => item.label), ['个人空间', '壁纸资源'])
+  assert.deepEqual(resolveAdminTrail('/admin/patents').map((item) => item.label), ['个人空间', '专利管理'])
   assert.deepEqual(resolveAdminTrail('/admin/archives').map((item) => item.label), ['内容运营', '存档管理'])
   assert.deepEqual(resolveAdminTrail('/admin/personal-profile').map((item) => item.label), ['个人空间', '个人画像'])
   assert.deepEqual(resolveAdminTrail('/admin/contract-renewal').map((item) => item.label), ['个人空间', '工作汇报'])
@@ -74,10 +75,10 @@ test('admin trails retain workspace context for deep routes', () => {
 
 test('private data navigation titles use four Chinese characters', () => {
   const personal = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/personal')
-  const privateSections = personal.sections.filter((section) => ['vaults', 'analysis', 'private-assets'].includes(section.id))
+  const privateSections = personal.sections.filter((section) => ['vaults', 'analysis', 'intellectual-property', 'private-assets'].includes(section.id))
   const titles = privateSections.flatMap((section) => section.items.map((item) => item.label))
 
-  assert.deepEqual(titles, ['个人画像', '工作汇报', '薪资走势', '信息金库', '软贴空间', '交易分析', '私密媒体', '书签导航', '壁纸资源'])
+  assert.deepEqual(titles, ['个人画像', '工作汇报', '薪资走势', '信息金库', '软贴空间', '交易分析', '专利管理', '私密媒体', '书签导航', '壁纸资源'])
   assert.ok(titles.every((title) => Array.from(title).length === 4))
   assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/life'], '/admin/personal')
   assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/private-data'], '/admin/personal')
@@ -112,7 +113,7 @@ test('operations directory separates live tools from review records', () => {
 
 test('previously hidden admin routes have explicit child entries', () => {
   const hrefs = new Set(ADMIN_NAV_CHILD_ITEMS.map((item) => item.matchPath || item.href))
-  for (const href of ['/admin/wallpapers', '/admin/personal-profile', '/admin/contract-renewal']) {
+  for (const href of ['/admin/wallpapers', '/admin/personal-profile', '/admin/contract-renewal', '/admin/patents']) {
     assert.ok(hrefs.has(href), `${href} should be present in the admin navigation registry`)
   }
   assert.equal(hrefs.has('/admin/research-style'), false)
@@ -311,13 +312,13 @@ test('personal workspace holds private data away from site operations', async ()
 
   assert.match(source, /PrivateDataWorkspace/)
   assert.match(workspace, /getWorkspaceHubProps\('\/admin\/personal'\)/)
-  assert.deepEqual(personal.sections.map((section) => section.label), ['个人密文', '私密分析', '私有资产'])
+  assert.deepEqual(personal.sections.map((section) => section.label), ['个人密文', '私密分析', '知识产权', '私有资产'])
   assert.deepEqual(
     hub.sections.map((section) => [section.title, section.items.map((item) => item.title)]),
     personal.sections.map((section) => [section.label, section.items.map((item) => item.label)])
   )
   assert.deepEqual(
     listWorkspaceChildren(personal).map((item) => item.label),
-    ['个人画像', '工作汇报', '薪资走势', '信息金库', '软贴空间', '交易分析', '私密媒体', '书签导航', '壁纸资源']
+    ['个人画像', '工作汇报', '薪资走势', '信息金库', '软贴空间', '交易分析', '专利管理', '私密媒体', '书签导航', '壁纸资源']
   )
 })

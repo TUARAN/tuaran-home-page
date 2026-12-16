@@ -10360,12 +10360,21 @@
     margin: 1.85rem 0 0.2rem;
   }
 
-  .research-article-footnotes__prose .research-risk-note {
-    margin-top: 0.35rem;
+  /* 页脚注解：与「注解」标签同列左对齐，不沿用正文 72ch 居中 */
+  .research-article-footnotes .research-article-footnotes__prose {
+    max-width: 72ch;
+    margin-left: 0;
+    margin-right: 0;
   }
 
+  .research-article-footnotes__prose .research-risk-note,
   .research-article-footnotes__prose .research-risk-note--end {
-    margin-top: 0.35rem;
+    margin: 0.5rem 0 0;
+    background: transparent;
+  }
+
+  .research-article-footnotes__prose .research-risk-note__body {
+    background: transparent;
   }
 
   .dark .prose-tuaran .research-risk-note {

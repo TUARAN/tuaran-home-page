@@ -8,10 +8,10 @@ const pdf = 'https://socserv.socsci.mcmaster.ca/~econ/ugcm/3ll3/lebon/Crowds.pdf
 const collection = 'https://wellcomecollection.org/works/yjcp7nex'
 const critique = 'https://www.icrc.org/sites/default/files/external/doc/en/assets/files/other/irrc_860_reicher.pdf'
 export const metadata = {
-  title: '乌合之众：中文研究导读与英文 PDF',
+  title: '乌合之众：中文研究导读与中英文 PDF',
   description: '阅读古斯塔夫·勒庞的群体心理经典：核心观点、证据局限、现代社会认同研究，以及大学馆藏英文 PDF。',
-  openGraph: { type: 'article', title: '乌合之众：中文研究导读与英文 PDF', description: '群体心理经典的观点、局限与大学馆藏英文 PDF。', url: 'https://2aran.com/resources/the-crowd', locale: 'zh_CN' },
-  twitter: { card: 'summary', title: '乌合之众：中文研究导读与英文 PDF' },
+  openGraph: { type: 'article', title: '乌合之众：中文研究导读与中英文 PDF', description: '群体心理经典的观点、局限与大学馆藏英文 PDF。', url: 'https://2aran.com/resources/the-crowd', locale: 'zh_CN' },
+  twitter: { card: 'summary', title: '乌合之众：中文研究导读与中英文 PDF' },
   alternates: { canonical: '/resources/the-crowd' },
 }
 
@@ -48,7 +48,7 @@ export default function TheCrowdPage() {
   return <PageContainer width="standard" className="py-10 md:py-16">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd({
       '@context': 'https://schema.org', '@type': 'WebPage',
-      name: '乌合之众：中文研究导读与英文 PDF', url: 'https://2aran.com/resources/the-crowd', inLanguage: 'zh-CN',
+      name: '乌合之众：中文研究导读与中英文 PDF', url: 'https://2aran.com/resources/the-crowd', inLanguage: 'zh-CN',
       about: { '@type': 'Book', name: 'The Crowd: A Study of the Popular Mind', author: { '@type': 'Person', name: 'Gustave Le Bon' }, inLanguage: 'en' },
     }) }} />
     <Link href="/resources/books" className="text-sm underline underline-offset-4">返回图书馆</Link>
@@ -59,9 +59,12 @@ export default function TheCrowdPage() {
       <p className="mt-3 text-sm text-[var(--site-muted)]">中文导读：TUARAN · Codex 协助 · 资料核对：2026-12-16</p>
     </header>
     <section aria-labelledby="pdf-title" className="rounded-xl border border-[var(--site-line)] p-5">
-      <h2 id="pdf-title" className="text-xl font-semibold">英文 PDF 与原始馆藏</h2>
+      <h2 id="pdf-title" className="text-xl font-semibold">中英文 PDF 对照阅读</h2>
       <p className="my-3 leading-7">PDF 来自麦克马斯特大学网站，共 129 页，封面标注 1896 年及 2001 年电子排版信息。它是英文版本，不是现代中文译本。点击后由来源网站提供阅读与保存。</p>
+      <p className="my-3 leading-7">中文版：戴光年译，新世界出版社，版权页标注 2010 年出版、2011 年重印，共 219 页。中英文版本的编排与页码不同，请按章节主题对照阅读。</p>
       <div className="flex flex-wrap gap-5">
+        <a href="/books/the-crowd-zh.pdf" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">打开中文 PDF ↗</a>
+        <a href="/books/the-crowd-zh.pdf" download="乌合之众-戴光年译.pdf" className="underline underline-offset-4">下载中文 PDF</a>
         <a href={pdf} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">打开英文 PDF ↗</a>
         <a href={collection} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">查看 Wellcome 公版馆藏 ↗</a>
       </div>

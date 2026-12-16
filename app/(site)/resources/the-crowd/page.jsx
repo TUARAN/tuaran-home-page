@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { serializeJsonLd } from '../../../../lib/site/jsonLd'
 import PageContainer from '../../components/PageContainer'
 
 export const dynamic = 'force-static'
@@ -8,6 +9,8 @@ const critique = 'https://www.icrc.org/sites/default/files/external/doc/en/asset
 export const metadata = {
   title: '乌合之众：中文研究导读与英文 PDF',
   description: '阅读古斯塔夫·勒庞的群体心理经典：核心观点、证据局限、现代社会认同研究，以及大学馆藏英文 PDF。',
+  openGraph: { type: 'article', title: '乌合之众：中文研究导读与英文 PDF', description: '群体心理经典的观点、局限与大学馆藏英文 PDF。', url: 'https://2aran.com/resources/the-crowd', locale: 'zh_CN' },
+  twitter: { card: 'summary', title: '乌合之众：中文研究导读与英文 PDF' },
   alternates: { canonical: '/resources/the-crowd' },
 }
 
@@ -36,6 +39,11 @@ const sections = [
 
 export default function TheCrowdPage() {
   return <PageContainer width="narrow" className="py-10 md:py-16">
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd({
+      '@context': 'https://schema.org', '@type': 'WebPage',
+      name: '乌合之众：中文研究导读与英文 PDF', url: 'https://2aran.com/resources/the-crowd', inLanguage: 'zh-CN',
+      about: { '@type': 'Book', name: 'The Crowd: A Study of the Popular Mind', author: { '@type': 'Person', name: 'Gustave Le Bon' }, inLanguage: 'en' },
+    }) }} />
     <Link href="/resources/books" className="text-sm underline underline-offset-4">返回图书馆</Link>
     <header className="my-8">
       <p className="text-sm text-[var(--site-muted)]">外部资源书 · 群体心理 · 原作者：古斯塔夫·勒庞</p>

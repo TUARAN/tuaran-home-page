@@ -30,6 +30,11 @@
   const STATS_MIN_INTERVAL_MS = 60 * 60 * 1000;
   const STATS_ALARM_MINUTES = 60;
   const REPORT_URL = "https://2aran.com/api/community-actions/report";
+  // 执行告警（background.js recordExecutionAlert 写入）随心跳上云；ACK 记每条已上报的次数。
+  const ALERTS_KEY = "xrcExecutionAlertsV1";
+  const ALERTS_ACK_KEY = "xrcExecutionAlertsAckV1";
+  const ALERTS_PER_REPORT = 10;
+  const REPORT_BODY_BUDGET = 18000;
   const TASKS = new Set([
     "timeline-reply",
     "notification-reply",
@@ -220,6 +225,22 @@
     return Array.isArray(stored?.[DAILY_KEY]) ? stored[DAILY_KEY] : [];
   }
 
+  // Queue only the changed day; receipt uploads never trigger X actions.
+  const pendingDailyWrites = new Set();
+  function syncWrittenDailyReport(date, handle) {
+    const key = `${date}:${handle}`;
+    if (pendingDailyWrites.has(key)) return;
+    pendingDailyWrites.add(key);
+    enqueue(async () => {
+      pendingDailyWrites.delete(key);
+      const rows = await dailyReports();
+      const row = rows.find((item) => item.date === date && item.accountHandle === handle);
+      if (row && (!Number(row.uploadedAt) || Number(row.updatedAt) > Number(row.uploadedAt))) {
+        await uploadDailyNow(date, handle);
+      }
+    }).catch(() => { pendingDailyWrites.delete(key); });
+  }
+
   async function recordDailySuccess(event, accountHandle) {
     const metric = DAILY_TASKS[event.task];
     if (event.result !== "success" || !metric) return;
@@ -243,6 +264,7 @@
       row.targetKeys = [...row.targetKeys, targetKey].slice(-500);
     }
     row.counts[metric] = Math.max(0, Number(row.counts[metric]) || 0) + 1;
+    if (row.zeroAction) delete row.zeroAction;
     const taskMode = event.task === "tweet-post" ? ({ premium: "poster-premium", x: "poster-x", en: "poster-en" }[event.postKind] || "poster") : TASK_MODES[event.task];
     if (taskMode) {
       row.taskCounts = row.taskCounts && typeof row.taskCounts === "object" ? row.taskCounts : {};
@@ -259,9 +281,40 @@
     }
     syncCommentTotal(row.counts);
     row.eventIds = [...row.eventIds, event.id].slice(-300);
-    row.updatedAt = Date.now();
+    row.updatedAt = Math.max(Date.now(), (Number(row.uploadedAt) || 0) + 1);
     const oldest = shanghaiDate(Date.now() - 365 * 24 * 60 * 60 * 1000);
     await root.chrome.storage.local.set({ [DAILY_KEY]: rows.filter((item) => item.date >= oldest).sort((a, b) => b.date.localeCompare(a.date)) });
+    syncWrittenDailyReport(date, handle);
+  }
+
+  // A day the schedule actually ran still needs a row when nothing was confirmed.
+  // Missing rows show up as 未采集; an all-zero row is a zero-action day.
+  async function ensureObservedDailyReport(accountHandle, now = Date.now()) {
+    const handle = cleanHandle(accountHandle).toLowerCase();
+    const date = shanghaiDate(now);
+    if (!handle || !/^\d{4}-\d{2}-\d{2}$/u.test(date)) return { ok: false, created: false };
+    const rows = await dailyReports();
+    const existing = rows.find((item) => item.date === date && String(item.accountHandle || "").toLowerCase() === handle);
+    if (existing) {
+      syncWrittenDailyReport(date, handle);
+      return { ok: true, created: false, date, accountHandle: handle };
+    }
+    rows.push({
+      date,
+      accountHandle: handle,
+      counts: emptyCounts(),
+      eventIds: [],
+      targetKeys: [],
+      updatedAt: Date.now(),
+      uploadedAt: 0,
+      zeroAction: true
+    });
+    const oldest = shanghaiDate(Date.now() - 365 * 24 * 60 * 60 * 1000);
+    await root.chrome.storage.local.set({
+      [DAILY_KEY]: rows.filter((item) => item.date >= oldest).sort((a, b) => b.date.localeCompare(a.date))
+    });
+    syncWrittenDailyReport(date, handle);
+    return { ok: true, created: true, date, accountHandle: handle };
   }
 
   async function limitObservations() {
@@ -395,8 +448,15 @@
       id: ID_RE.test(suppliedId) ? suppliedId : createId(),
       task,
       result,
+      context: raw?.context && /^[a-f0-9]{64}$/.test(raw.context.promptHash || "") && /^[a-f0-9]{64}$/.test(raw.context.bodyHash || "") ? {
+        experimentId: String(raw.context.experimentId || "").slice(0, 64), variant: String(raw.context.variant || "").slice(0, 1),
+        market: raw.context.market === "en" ? "en" : "zh", source: String(raw.context.source || "").slice(0, 32),
+        promptHash: raw.context.promptHash, bodyHash: raw.context.bodyHash
+      } : null,
       postKind: task === "tweet-post" && ["premium", "x"].includes(raw?.postKind) ? raw.postKind : "normal",
       targetId: String(raw?.targetId || "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80),
+      // #939：成功评论带回自己那条评论的 id，站点据此回查被回复率。
+      resultId: result === "success" && /^\d{5,25}$/.test(String(raw?.resultId || "")) ? String(raw.resultId) : "",
       accountHandle: cleanHandle(raw?.accountHandle),
       errorCode: cleanCode(raw?.errorCode),
       occurredAt: Date.now()
@@ -424,7 +484,7 @@
       secret: String(stored.secret || "").trim(),
       deviceId,
       accountHandle: cleanHandle(stored.accountHandle),
-      queue: Array.isArray(stored.queue) ? stored.queue.slice(-40) : []
+      queue: Array.isArray(stored.queue) ? stored.queue.slice(-1000) : []
     };
     if (deviceId !== stored.deviceId || !Array.isArray(stored.queue)) await storageSet(config);
     return config;
@@ -436,12 +496,95 @@
     return run;
   }
 
+  async function pendingExecutionAlerts() {
+    const chrome = root.chrome;
+    if (!chrome?.storage?.local) return [];
+    try {
+      const stored = await chrome.storage.local.get([ALERTS_KEY, ALERTS_ACK_KEY]);
+      const alerts = Array.isArray(stored?.[ALERTS_KEY]) ? stored[ALERTS_KEY] : [];
+      const ack = stored?.[ALERTS_ACK_KEY] && typeof stored[ALERTS_ACK_KEY] === "object" ? stored[ALERTS_ACK_KEY] : {};
+      return alerts
+        .filter((alert) => ID_RE.test(String(alert?.id || "")) && (Number(ack[alert.id]) || 0) < (Number(alert.count) || 1))
+        // 最旧的先补传，刷屏的同一条不会一直挤掉别的。
+        .sort((a, b) => (Number(a.occurredAt) || 0) - (Number(b.occurredAt) || 0))
+        .slice(0, ALERTS_PER_REPORT)
+        .map((alert) => ({
+          id: alert.id, occurredAt: Number(alert.occurredAt) || 0, task: String(alert.task || ""),
+          kind: String(alert.kind || ""), message: String(alert.message || "").slice(0, 240),
+          attempts: Number(alert.attempts) || 0, count: Number(alert.count) || 1,
+          accountHandle: cleanHandle(alert.accountHandle)
+        }));
+    } catch (error) {
+      return [];
+    }
+  }
+
+  async function ackExecutionAlerts(sent) {
+    const chrome = root.chrome;
+    if (!sent?.length || !chrome?.storage?.local) return;
+    try {
+      const stored = await chrome.storage.local.get([ALERTS_KEY, ALERTS_ACK_KEY]);
+      const alive = new Set((Array.isArray(stored?.[ALERTS_KEY]) ? stored[ALERTS_KEY] : []).map((alert) => alert?.id));
+      const previous = stored?.[ALERTS_ACK_KEY] && typeof stored[ALERTS_ACK_KEY] === "object" ? stored[ALERTS_ACK_KEY] : {};
+      const next = {};
+      for (const [id, count] of Object.entries(previous)) if (alive.has(id)) next[id] = count;
+      for (const alert of sent) next[alert.id] = Math.max(Number(next[alert.id]) || 0, alert.count);
+      await chrome.storage.local.set({ [ALERTS_ACK_KEY]: next });
+    } catch (error) {}
+  }
+
+  // #939 动作效果回查的暂存区，只在后台 service worker 里有（outcomeStore.js 由 importScripts 载入）。
+  let outcomeStoreInstance = null;
+  function outcomeStore() {
+    if (!outcomeStoreInstance && typeof root.XrcOutcomeStore?.createOutcomeStore === "function" && root.chrome?.storage?.local) {
+      outcomeStoreInstance = root.XrcOutcomeStore.createOutcomeStore(root.chrome.storage.local);
+    }
+    return outcomeStoreInstance;
+  }
+
   async function postPayload(extra = {}) {
     const config = await ensureConfig();
     if (!config.secret) return { ok: true, skipped: true, config };
     const version = root.chrome?.runtime?.getManifest?.().version || "";
     let runtime = null;
     try { runtime = await runtimeProvider?.(); } catch (error) {}
+    const base = {
+      deviceId: config.deviceId,
+      platform: PLATFORM,
+      extensionVersion: version,
+      accountHandle: config.accountHandle,
+      events: (Array.isArray(extra.events) ? extra.events : config.queue).slice(0, 40),
+      ...(runtime ? { runtime } : {}),
+      ...(Array.isArray(extra.commandResults) ? { commandResults: extra.commandResults } : {})
+    };
+    let alerts = await pendingExecutionAlerts();
+    let body = JSON.stringify(alerts.length ? { ...base, alerts } : base);
+    // 站点单次回执上限 20000 字符；超了就这次不带告警，心跳和回执优先。
+    if (alerts.length && body.length > REPORT_BODY_BUDGET) {
+      alerts = [];
+      body = JSON.stringify(base);
+    }
+    // Context hashes make each event larger. Fit batches and acknowledge only sent IDs.
+    while (body.length > REPORT_BODY_BUDGET && base.events.length) {
+      base.events = base.events.slice(0, -1);
+      body = JSON.stringify(alerts.length ? { ...base, alerts } : base);
+    }
+    // 动作效果读数排在告警之后：超长时先减半，仍超就这次不带。
+    let outcomes = null;
+    const store = outcomeStore();
+    if (store && config.accountHandle) {
+      for (const scale of [1, 0.5, 0.25]) {
+        let pending = null;
+        try { pending = await store.pendingOutcomes(config.accountHandle, { scale }); } catch (error) { pending = null; }
+        if (!pending) break;
+        const withOutcomes = JSON.stringify({ ...JSON.parse(body), outcomes: store.wireOutcomes(pending) });
+        if (withOutcomes.length <= REPORT_BODY_BUDGET) {
+          outcomes = pending;
+          body = withOutcomes;
+          break;
+        }
+      }
+    }
     let response;
     try {
       response = await fetch(REPORT_URL, {
@@ -450,22 +593,18 @@
           "content-type": "application/json",
           "x-community-action-secret": config.secret
         },
-        body: JSON.stringify({
-          deviceId: config.deviceId,
-          platform: PLATFORM,
-          extensionVersion: version,
-          accountHandle: config.accountHandle,
-          events: Array.isArray(extra.events) ? extra.events : config.queue,
-          ...(runtime ? { runtime } : {}),
-          ...(Array.isArray(extra.commandResults) ? { commandResults: extra.commandResults } : {})
-        })
+        body
       });
     } catch (error) {
       return { ok: false, error: "network", config };
     }
     if (!response.ok) return { ok: false, error: `HTTP_${response.status}`, config };
     const payload = typeof response.json === "function" ? await response.json().catch(() => ({})) : {};
-    return { ok: true, config, payload, commands: Array.isArray(payload?.commands) ? payload.commands : [] };
+    // 旧站点不认 alerts 字段，不回 alertsSaved；此时不记 ACK，站点更新后自动补传。
+    if (alerts.length && payload?.alertsSaved === true) await ackExecutionAlerts(alerts);
+    // 旧站点或 0159 未执行时没有 outcomesSaved，读数留在本地下次重传。
+    if (outcomes && payload?.outcomesSaved === true) await store.ackOutcomes(outcomes).catch(() => {});
+    return { ok: true, sentEventIds: base.events.map(event => event.id), config, payload, commands: Array.isArray(payload?.commands) ? payload.commands : [] };
   }
 
   async function handleRemoteCommands(commands) {
@@ -490,7 +629,8 @@
     const posted = await postPayload();
     if (!posted.ok) return posted;
     if (posted.skipped) return posted;
-    posted.config.queue = [];
+    const sent = new Set(posted.sentEventIds || []);
+    posted.config.queue = posted.config.queue.filter(event => !sent.has(event.id));
     await storageSet(posted.config);
     await handleRemoteCommands(posted.commands);
     return { ok: true, commands: posted.commands, mode: "stats" };
@@ -530,7 +670,10 @@
       if (payload.accountHandle) config.accountHandle = payload.accountHandle;
       await recordDailySuccess(payload, payload.accountHandle || config.accountHandle);
       await recordLimitObservation(payload, payload.accountHandle || config.accountHandle);
-      config.queue = [...config.queue, payload].slice(-40);
+      if (payload.resultId) {
+        await outcomeStore()?.rememberResult({ ...payload, accountHandle: payload.accountHandle || config.accountHandle }).catch(() => {});
+      }
+      config.queue = [...config.queue, payload].slice(-1000);
       await storageSet(config);
       return { ok: true, queued: true, queueSize: config.queue.length };
     });
@@ -645,6 +788,22 @@
     return { ok: true, schedule };
   }
 
+  async function readOutcomes(accountHandle) {
+    const config = await ensureConfig();
+    const handle = cleanHandle(accountHandle).toLowerCase();
+    if (!handle || !config.secret) return { ok: false, unavailable: true, error: "效果数据尚未连接" };
+    try {
+      const response = await fetch(REPORT_URL, {
+        method: "POST", headers: { "content-type": "application/json", "x-community-action-secret": config.secret },
+        body: JSON.stringify({ action: "outcomes", accountHandle: handle, deviceId: config.deviceId }),
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!response.ok) return { ok: false, unavailable: true, error: `效果读取失败（${response.status}）` };
+      const data = await response.json();
+      return data.account === handle ? data : { ok: false, unavailable: true, error: "效果账号不匹配" };
+    } catch { return { ok: false, unavailable: true, error: "效果数据暂时无法读取" }; }
+  }
+
   function pullRemoteData(accountHandle) {
     return enqueue(async () => {
       const config = await ensureConfig();
@@ -713,6 +872,15 @@
       const config = await ensureConfig();
       if (handle) config.accountHandle = handle;
       await storageSet(config);
+      // Monitoring continues while the flow is paused. Record observation independently
+      // of task progress so an enabled schedule has an explicit zero-action day.
+      const stored = await root.chrome.storage.local.get("xrcTaskSchedule");
+      const schedule = stored?.xrcTaskSchedule;
+      const observedHandle = cleanHandle(config.accountHandle);
+      if (schedule?.enabled && observedHandle
+        && (!schedule.accountHandle || cleanHandle(schedule.accountHandle).toLowerCase() === observedHandle.toLowerCase())) {
+        await ensureObservedDailyReport(observedHandle, now);
+      }
       return postMonitorOnly();
     }).then(async (result) => {
       if (handle) await mergeAccountData("default", handle).catch(() => null);
@@ -861,7 +1029,11 @@
     if (!chrome?.alarms?.create || !chrome.alarms.onAlarm) return;
     try {
       chrome.alarms.create(ALARM_NAME, { periodInMinutes: HEARTBEAT_ALARM_MINUTES });
-      chrome.alarms.create(STATS_ALARM_NAME, { periodInMinutes: STATS_ALARM_MINUTES });
+      // Worker restarts must not postpone the next hourly upload.
+      Promise.resolve(chrome.alarms.get(STATS_ALARM_NAME)).then((alarm) => {
+        if (!alarm) return chrome.alarms.create(STATS_ALARM_NAME, { periodInMinutes: STATS_ALARM_MINUTES });
+      }).catch(() => {});
+      syncStatsFromBackground().catch(() => {});
       chrome.alarms.onAlarm.addListener((alarm) => {
         if (alarm?.name === ALARM_NAME) heartbeatFromBackground().catch(() => {});
         if (alarm?.name === STATS_ALARM_NAME) {
@@ -890,6 +1062,9 @@
     heartbeat,
     accept,
     heartbeatFromBackground,
+    postMonitorOnly,
+    pendingExecutionAlerts,
+    outcomeStore,
     syncStatsFromBackground,
     setRuntimeProvider(provider) { runtimeProvider = typeof provider === "function" ? provider : null; },
     setCommandHandler(handler) { commandHandler = typeof handler === "function" ? handler : null; },
@@ -909,8 +1084,10 @@
     runScheduledDailyUpload,
     tomorrowShanghaiNine,
     pullRemoteData,
+    readOutcomes,
     mergeAccountData,
     recordDailySuccess,
+    ensureObservedDailyReport,
     shanghaiDate,
     COMMENT_DAILY_CAP_KEY,
     COMMENT_DAILY_CAP_MIN,

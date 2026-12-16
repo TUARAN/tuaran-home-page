@@ -173,7 +173,7 @@ export default function HomeMasonry({ children, eagerCount = SSR_EAGER_COUNT, pr
   return (
     <>
       {/* data-masonry-ready 与卡片 gridRowEnd 由首屏内联脚本在水合前写入，属于预期的属性差异。 */}
-      <div ref={gridRef} className="home-main-grid" suppressHydrationWarning>
+      <div ref={gridRef} className={`home-main-grid ${styles.compactGrid}`} suppressHydrationWarning>
         {items.map((child, index) => {
           if (mounted.has(index)) return child
           // 占位继承原卡片的类名，保留 hidden lg:block 等响应式规则，避免移动端露出本应隐藏的侧栏。

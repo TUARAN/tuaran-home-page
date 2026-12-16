@@ -1,6 +1,6 @@
 import {
   cookieNames,
-  cookiesConfig,
+  cookieBaseOptions,
   getSecrets,
   getUserFromRequest,
   serializeCookie,
@@ -42,11 +42,11 @@ export async function PATCH(req) {
     { user: nextUser, iat: nowSeconds, exp: nowSeconds + 7 * 24 * 60 * 60 },
     sessionSecret
   )
-  const { secure } = cookiesConfig()
+  const { secure, requestHost } = cookieBaseOptions(req)
   const headers = new Headers({ 'content-type': 'application/json' })
   headers.append(
     'Set-Cookie',
-    serializeCookie(cookieNames.session, token, { maxAge: 7 * 24 * 60 * 60, secure })
+    serializeCookie(cookieNames.session, token, { maxAge: 7 * 24 * 60 * 60, secure, requestHost })
   )
   return Response.json({ ok: true, user: nextUser }, { headers })
 }

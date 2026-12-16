@@ -1,5 +1,6 @@
 import Link from 'next/link'
 
+import { isCircleJoinPromoActive } from '../../../lib/auth/communityMembership'
 import { COMMUNITY_TOPICS } from '../../../lib/content/communityTopics'
 import ContentEngagement from '../components/ContentEngagement'
 import PageContainer from '../components/PageContainer'
@@ -33,6 +34,7 @@ function InfoSection({ eyebrow, title, items }) {
 export default function CircleTopicPage({ topic }) {
   const related = COMMUNITY_TOPICS.filter((item) => item.id !== topic.id).slice(0, 4)
   const isOpen = topic.tag === '已开放'
+  const joinPromo = isOpen && isCircleJoinPromoActive()
 
   return (
     <>
@@ -55,7 +57,7 @@ export default function CircleTopicPage({ topic }) {
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link href="#join" className="circle-topic-primary-link">
-                {isOpen ? '查看加入方案' : '登记加入意向'}
+                {joinPromo ? '限时免费加入' : isOpen ? '查看加入方式' : '登记加入意向'}
               </Link>
               <SharePageButton
                 title={topic.label}

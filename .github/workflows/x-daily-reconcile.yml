@@ -1,0 +1,82 @@
+name: X agent daily reconcile
+
+on:
+  schedule:
+    # GitHub Actions 使用 UTC；每日 01:10 UTC = 上海时间 09:10，对账上海时间昨天。
+    - cron: '10 1 * * *'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: '对账日期（上海时间 YYYY-MM-DD），留空为昨天'
+        required: false
+        default: ''
+
+concurrency:
+  group: x-daily-reconcile
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    name: Reconcile X agent actions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: POST /api/maintenance/x-daily-reconcile
+        env:
+          X_RECONCILE_SECRET: ${{ secrets.X_RECONCILE_SECRET || secrets.WEEKLY_SUMMARY_SECRET || secrets.PUBLIC_OPINION_COLLECT_SECRET }}
+          RECONCILE_DATE: ${{ github.event.inputs.date }}
+        run: |
+          if [ -z "$X_RECONCILE_SECRET" ]; then
+            echo "::error::缺少仓库 Secret X_RECONCILE_SECRET，且没有可用的兼容 Secret"
+            exit 1
+          fi
+          url="https://2aran.com/api/maintenance/x-daily-reconcile"
+          if [ -n "$RECONCILE_DATE" ]; then
+            if ! printf '%s' "$RECONCILE_DATE" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
+              echo "::error::date 必须是 YYYY-MM-DD"
+              exit 1
+            fi
+            url="$url?date=$RECONCILE_DATE"
+          fi
+
+          code=$(curl -sS --retry 2 --retry-delay 5 \
+            -o /tmp/x-daily-reconcile-response.json \
+            -w '%{http_code}' \
+            -X POST \
+            -H "x-reconcile-secret: $X_RECONCILE_SECRET" \
+            "$url")
+
+          echo "HTTP $code"
+          python3 -c "import json,sys; d=json.load(open('/tmp/x-daily-reconcile-response.json')); print(d.get('summary') or d); print(json.dumps(d, ensure_ascii=False, indent=2)[:6000])" \
+            || cat /tmp/x-daily-reconcile-response.json
+          test "$code" = "200"
+
+      - name: Notify owner of failure
+        if: failure()
+        env:
+          ALERT_SECRET: ${{ secrets.AUTOMATION_ALERT_SECRET || secrets.WEEKLY_SUMMARY_SECRET || secrets.PUBLIC_OPINION_COLLECT_SECRET }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          BODY=$(python3 - <<'PY'
+          import json, os
+          detail = ""
+          try:
+              detail = open("/tmp/x-daily-reconcile-response.json").read().strip()[:300]
+          except OSError:
+              pass
+          print(json.dumps({
+              "workflow": "x-daily-reconcile",
+              "taskName": "X 大互动每日对账",
+              "runId": os.environ.get("GITHUB_RUN_ID", ""),
+              "runUrl": os.environ.get("RUN_URL", ""),
+              "status": "failed",
+              "error": detail,
+          }, ensure_ascii=False))
+          PY
+          )
+          curl -sS --retry 2 --retry-delay 5 --fail-with-body \
+            -X POST \
+            -H "x-automation-alert-secret: $ALERT_SECRET" \
+            -H "content-type: application/json" \
+            -d "$BODY" \
+            https://2aran.com/api/automation/alert || echo "alert delivery failed (non-fatal)"

@@ -1,0 +1,183 @@
+.promo {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  border: 1px solid color-mix(in srgb, var(--site-line) 70%, var(--sem-warn-line));
+  border-radius: 1.375rem;
+  background: linear-gradient(108deg, var(--site-panel-strong), var(--sem-warn-bg));
+}
+
+.copy .contact {
+  position: relative;
+  z-index: 2;
+  vertical-align: baseline;
+  margin-inline-start: 0.25rem;
+  min-height: 28px;
+  padding: 2px 0;
+  gap: 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sem-warn-ink);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.promo .card {
+  display: grid;
+  grid-template-columns: 1fr 30%;
+  align-items: center;
+  gap: .75rem .5rem;
+  padding: 1.125rem 1.25rem 1rem;
+  border-radius: 1.375rem;
+  color: var(--site-ink);
+  text-decoration: none;
+}
+
+.copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem .625rem;
+}
+
+.heading h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.4;
+  letter-spacing: .03em;
+}
+
+.tag {
+  padding: 0 .35rem;
+  font-size: .6875rem;
+  line-height: 1.6;
+  color: var(--sem-warn-ink);
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: .35rem;
+}
+
+.copy p {
+  width: 100%;
+  margin: 0;
+  color: color-mix(in srgb, var(--site-muted) 60%, var(--site-ink));
+  font-size: .875rem;
+  font-weight: 400;
+  line-height: 1.75;
+}
+
+.orbit {
+  width: 100%;
+  max-width: 8.5rem;
+  justify-self: end;
+  color: var(--sem-warn-line);
+}
+
+.action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  grid-column: 1 / -1;
+  padding-top: .75rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  color: var(--sem-warn-ink);
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.action svg { flex: none; }
+.promo:focus-within, .promo:hover { border-color: var(--sem-warn-line); }
+.action:focus-visible { outline: 2px solid var(--sem-warn-ink); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .orbit, .action svg { transition: transform .35s ease; }
+  .card:is(:hover, :focus-visible) .orbit { transform: rotate(-8deg); }
+  .card:is(:hover, :focus-visible) .action svg { transform: translate(2px, -2px); }
+}
+
+@media (max-width: 767px) {
+  .promo { margin-inline: .9rem; }
+}
+
+@container (max-width: 20rem) {
+  .promo .card { padding: 1rem; grid-template-columns: 1fr 25%; }
+  .heading h2 { font-size: 1.2rem; }
+}
+
+.heading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem .5rem;
+}
+
+/* 手机端用轻边框收拢内容，保持紧凑且不产生悬浮感。 */
+@media (max-width: 767px) {
+  .promo,
+  .promo:hover,
+  .promo:focus-within {
+    margin: .25rem .9rem .5rem;
+    border: 1px solid color-mix(in srgb, var(--site-line) 80%, var(--sem-warn-line));
+    border-radius: .625rem;
+    background: color-mix(in srgb, var(--site-panel-strong) 92%, var(--sem-warn-bg));
+    box-shadow: none;
+  }
+
+  .promo .card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .6rem;
+    padding: .85rem;
+    border-radius: .625rem;
+  }
+
+  .heading h2 {
+    font-family: inherit;
+    font-size: 1.125rem;
+    letter-spacing: 0;
+  }
+
+  .copy p {
+    font-size: .875rem;
+    line-height: 1.65;
+    color: var(--site-muted);
+  }
+
+  .orbit { display: none; }
+
+  .action {
+    padding-top: .65rem;
+    border-top: 1px solid var(--site-line);
+    font-size: .8125rem;
+  }
+}
+
+/* 扩展原生链接的点击范围，复制按钮在上层独立操作。 */
+.promo .action::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.copy .contact:hover {
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.copy .contact:focus-visible {
+  outline: 2px solid var(--sem-warn-ink);
+  outline-offset: 3px;
+}
+
+.copy .contact span:last-child {
+  font-size: 10px;
+  color: var(--site-muted);
+}

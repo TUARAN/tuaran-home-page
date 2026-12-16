@@ -64,7 +64,6 @@ const PRODUCT_SCREENSHOTS = {
   matrixlink: '/images/works/matrixlink.webp',
   weekly: '/images/works/weekly.webp',
   rank: '/images/works/rank.webp',
-  gptplus: '/images/works/gptplus.webp',
   poemcn: '/images/works/poemcn.webp',
   workbuddy: '/images/works/workbuddy.webp',
   'claude-code-unpacked': '/images/works/claude-code-unpacked.webp',

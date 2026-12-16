@@ -1,10 +1,11 @@
-import TopicHubView, { topicHubJsonLd } from '../TopicHubView'
+import TopicHubView from '../TopicHubView'
 import { getTopicHub } from '../../../../lib/content/topicHubs'
 
 const hub = getTopicHub('editorial')
 const title = '内容说明 · 涂阿燃 TUARAN'
 
-export const dynamic = 'force-static'
+export const runtime = 'edge'
+export const dynamic = 'force-dynamic'
 
 export const metadata = {
   title,
@@ -21,13 +22,5 @@ export const metadata = {
 }
 
 export default function EditorialHubPage() {
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(topicHubJsonLd(hub)).replace(/</g, '\\u003c') }}
-      />
-      <TopicHubView hub={hub} />
-    </>
-  )
+  return <TopicHubView hub={hub} />
 }

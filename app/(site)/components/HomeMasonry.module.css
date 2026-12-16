@@ -32,3 +32,9 @@
 :global(.dark) .placeholder {
   border-color: #252d36;
 }
+
+/* 更细的行高减少卡片高度取整产生的额外留白。 */
+.compactGrid[data-masonry-ready='true'] {
+  grid-auto-rows: 1px;
+  row-gap: 0.5rem;
+}

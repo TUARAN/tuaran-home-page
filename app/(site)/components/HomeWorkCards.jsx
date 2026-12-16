@@ -27,7 +27,7 @@ export function HomeBookCards() {
     <section className="home-work-stack home-book-stack" aria-labelledby="home-books-title">
       <div className="home-work-heading home-heading-with-couplet">
         <div>
-          <p className="home-kicker hidden md:block">Books · {PUBLISHED_WORKS.length}</p>
+          <p className="home-kicker hidden md:block">Books</p>
           <h2 id="home-books-title" className="home-section-title"><T zh="站长著作" en="Published books" /></h2>
         </div>
         <HomeSectionCouplet section="books" />

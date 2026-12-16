@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { IconCheck, IconClipboard, IconExternalLink, IconRobot, IconSearch, IconX } from '@tabler/icons-react'
+import { IconClipboard, IconExternalLink, IconRobot, IconSearch, IconX } from '@tabler/icons-react'
 
+import DistributionCatalogBoard from '../../../(site)/components/DistributionCatalogBoard'
 import { DISTRIBUTOR_SKILL_NAME, HARNESS_VERSION } from '../../../../lib/distribution/harness'
 import { HARNESS_CHANGELOG } from '../../../../lib/distribution/harnessChangelog'
+import { distributionCatalogCanCreate, distributionCatalogStats, supportedCatalogPlaybookIds } from '../../../../lib/distribution/platformCatalog'
 import { DISTRIBUTION_PLAYBOOKS, DISTRIBUTION_SHORT_AGENT_PLATFORM_IDS, DISTRIBUTION_SHORT_PLAYBOOKS } from '../../../../lib/distribution/playbooks'
 import { DISTRIBUTION_PLATFORMS, getDistributionPlatform } from '../../../../lib/distribution/platforms'
 import { shortPlatformRowLabel } from '../../../../lib/distribution/shortPlatformLabels'
@@ -17,6 +19,7 @@ import AdminPage from '../../components/ui/AdminPage'
 import Section from '../../components/ui/Section'
 import StatusPill from '../../components/ui/StatusPill'
 import { articleFromHtml } from './articleMarkdown'
+import { DistributionSummary } from './DistributionOverview'
 import DistributionJobsPanel from './DistributionJobsPanel'
 
 const INSTALL_COMMAND = 'npm run distributor:skill:install'
@@ -25,8 +28,6 @@ const ARTICLE_PLATFORM_ROWS = DISTRIBUTION_PLATFORMS.map((platform) => ({
   ...platform,
   playbook: DISTRIBUTION_PLAYBOOKS[platform.id] || null,
 }))
-const ARTICLE_READY_IDS = ARTICLE_PLATFORM_ROWS.filter((row) => row.playbook).map((row) => row.id)
-
 const SHORT_PLATFORM_ROWS = DISTRIBUTION_SHORT_AGENT_PLATFORM_IDS.map((id) => ({
   id,
   label: shortPlatformRowLabel(id),
@@ -34,7 +35,6 @@ const SHORT_PLATFORM_ROWS = DISTRIBUTION_SHORT_AGENT_PLATFORM_IDS.map((id) => ({
   home: getDistributionPlatform(id)?.home,
   playbook: DISTRIBUTION_SHORT_PLAYBOOKS[id],
 }))
-const SHORT_READY_IDS = SHORT_PLATFORM_ROWS.map((row) => row.id)
 const SHORT_SOURCE_TABS = [
   ['feed', '灵感流'],
   ['opinion', '首页舆情'],
@@ -42,8 +42,10 @@ const SHORT_SOURCE_TABS = [
 ]
 
 const PAGE_TABS = Object.freeze([
-  { id: 'create', label: '建任务' },
   { id: 'jobs', label: '任务台' },
+  { id: 'stats', label: '核验与补发' },
+  { id: 'feedback', label: 'Agent执行反馈' },
+  { id: 'create', label: '新建分发' },
   { id: 'setup', label: '环境与手册' },
 ])
 
@@ -107,7 +109,7 @@ function contentKeyFromLocation(fallback = '') {
 }
 
 function initialContentMode(contentKey, searchShape = '') {
-  if (searchShape === 'short' || searchShape === 'article') return searchShape
+  if (['short', 'article', 'ebook', 'opensource'].includes(searchShape)) return searchShape
   return /^(feed|opinion|rss):/.test(String(contentKey || '')) ? 'short' : 'article'
 }
 
@@ -122,7 +124,7 @@ function resolvePageTab(searchParams, requestedContentKey = '') {
   if (PAGE_TAB_IDS.has(raw)) return raw
   const contentKey = String(searchParams.get('contentKey') || requestedContentKey || '').trim()
   const shape = String(searchParams.get('shape') || '').trim()
-  if (contentKey || shape === 'short' || shape === 'article') return 'create'
+  if (contentKey || ['short', 'article', 'ebook', 'opensource'].includes(shape)) return 'create'
   return 'jobs'
 }
 
@@ -194,22 +196,24 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const pageTab = resolvePageTab(searchParams, requestedContentKey)
+  const catchupOnly = pageTab === 'jobs' && searchParams.get('scope') === 'catchup'
 
   const openPageTab = useCallback((tab) => {
     const params = new URLSearchParams(searchParams.toString())
-    if (tab === 'jobs') {
+    params.delete('scope')
+    if (tab === 'jobs' && !params.has('contentKey') && !params.has('shape') && !requestedContentKey) {
       params.delete('tab')
     } else {
       params.set('tab', tab)
     }
     const query = params.toString()
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
-  }, [pathname, router, searchParams])
+  }, [pathname, router, searchParams, requestedContentKey])
   const [contentMode, setContentMode] = useState('article')
   const [items, setItems] = useState([])
   const [query, setQuery] = useState(requestedContentKey)
   const [selectedKey, setSelectedKey] = useState('')
-  const [selectedPlatforms, setSelectedPlatforms] = useState(ARTICLE_READY_IDS)
+  const [selectedPlatforms, setSelectedPlatforms] = useState(() => supportedCatalogPlaybookIds('article'))
   const [shortSource, setShortSource] = useState('feed')
   const [shortCatalog, setShortCatalog] = useState({ feed: [], opinion: [], rss: [] })
   const [shortCatalogError, setShortCatalogError] = useState('')
@@ -219,10 +223,27 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   const [message, setMessage] = useState({ tone: 'neutral', text: '选内容源和平台，建任务后把领取指令交给本机智能体。' })
   const [loading, setLoading] = useState(false)
   const [jobsVersion, setJobsVersion] = useState(0)
+  const [summary, setSummary] = useState({ loading: true })
+  const showPanel = pageTab === 'jobs' || pageTab === 'stats' || pageTab === 'feedback'
+  // 任务台及两个看板复用列表响应。直接打开新建或手册时只读摘要，不触发任务清理。
+  useEffect(() => {
+    if (showPanel) return
+    const controller = new AbortController()
+    setSummary((old) => ({ ...old, loading: true }))
+    async function readSummary() {
+      try {
+        const response = await fetch('/api/admin/distribution-jobs?summary=1', { cache: 'no-store', signal: controller.signal })
+        if (!response.ok) throw new Error('读取失败')
+        const { history } = await response.json()
+        if (!controller.signal.aborted) setSummary({ history, updatedAt: Date.now(), loading: false })
+      } catch {
+        if (!controller.signal.aborted) setSummary((old) => ({ ...old, loading: false, error: true }))
+      }
+    }
+    readSummary()
+    return () => controller.abort()
+  }, [showPanel, jobsVersion])
   const [duplicatePrompt, setDuplicatePrompt] = useState(null)
-
-  const platformRows = contentMode === 'short' ? SHORT_PLATFORM_ROWS : ARTICLE_PLATFORM_ROWS.filter((row) => row.home || row.playbook)
-  const readyCount = contentMode === 'short' ? SHORT_READY_IDS.length : ARTICLE_READY_IDS.length
 
   const selectedItem = useMemo(
     () => items.find((item) => item.contentKey === selectedKey) || null,
@@ -242,7 +263,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   const shortDraft = selectedShortOption?.draft || null
 
   const canCreate = useMemo(() => {
-    if (!selectedPlatforms.length) return false
+    if (!distributionCatalogCanCreate(contentMode) || !selectedPlatforms.length) return false
     if (contentMode === 'article') return Boolean(selectedItem)
     return Boolean(shortDraft?.bodyText)
   }, [contentMode, selectedItem, selectedPlatforms, shortDraft])
@@ -286,11 +307,14 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     }
   }, [])
 
+  const sourceInitialized = useRef(false)
   useEffect(() => {
+    if (pageTab !== 'create' || sourceInitialized.current) return
+    sourceInitialized.current = true
     const targetContentKey = contentKeyFromLocation(requestedContentKey)
     const shape = shapeFromLocation(targetContentKey)
     setContentMode(shape)
-    setSelectedPlatforms(shape === 'short' ? SHORT_READY_IDS : ARTICLE_READY_IDS)
+    setSelectedPlatforms(supportedCatalogPlaybookIds(shape))
     const prefix = targetContentKey.includes(':') ? targetContentKey.split(':')[0] : ''
     if (['feed', 'opinion', 'rss'].includes(prefix)) {
       setShortSource(prefix)
@@ -298,11 +322,10 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     }
     setQuery(targetContentKey)
     loadItems(targetContentKey, targetContentKey)
-    if (shape === 'short') loadShortCatalog()
-  }, [loadItems, loadShortCatalog, requestedContentKey])
+  }, [loadItems, pageTab, requestedContentKey])
 
   useEffect(() => {
-    setSelectedPlatforms(contentMode === 'short' ? SHORT_READY_IDS : ARTICLE_READY_IDS)
+    setSelectedPlatforms(supportedCatalogPlaybookIds(contentMode))
     if (contentMode === 'short') loadShortCatalog()
   }, [contentMode, loadShortCatalog])
 
@@ -310,10 +333,6 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     const options = shortCatalog[shortSource] || []
     setSelectedShortId((current) => (options.some((item) => item.id === current) ? current : (options[0]?.id || '')))
   }, [shortCatalog, shortSource])
-
-  function togglePlatform(id) {
-    setSelectedPlatforms((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
-  }
 
   async function readArticle(item) {
     const response = await fetch(`/api/admin/article-distribution/article?href=${encodeURIComponent(item.href)}`, {
@@ -380,7 +399,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     }))
     setJobsVersion((value) => value + 1)
     const reused = Boolean(data.reused)
-    const actionLabel = reused ? '已复用进行中的任务' : `已建${contentShape === 'short' ? '观点帖' : ''}任务`
+    const actionLabel = reused ? '已复用进行中的任务' : `已建${contentShape === 'short' ? '观点' : '文章'}任务`
     setMessage(copied
       ? {
           tone: 'success',
@@ -389,8 +408,8 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
       : {
           tone: 'warning',
           text: reused
-            ? '已复用进行中的任务并签发新 token，但复制失败。请在下方任务台点「复制领取指令」。'
-            : '任务已建，但复制失败。请在下方任务台点「复制领取指令」。',
+            ? '已复用进行中的任务并签发新 token，但复制失败。请回到任务台，在详情中复制领取指令。'
+            : '任务已建，但复制失败。请回到任务台，在详情中复制领取指令。',
         })
   }
 
@@ -399,7 +418,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     creatingRef.current = true
     setLoading(true)
     setDuplicatePrompt(null)
-    setMessage({ tone: 'neutral', text: contentMode === 'short' ? '正在建观点帖分发任务…' : '正在读取文章正文并建任务…' })
+    setMessage({ tone: 'neutral', text: contentMode === 'short' ? '正在建观点分发任务…' : '正在读取文章正文并建任务…' })
     try {
       const draft = await buildCreatePayload()
       const result = await postCreateJob(draft.payload, 'check')
@@ -457,16 +476,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     >
       <IconClipboard size={16} className="shrink-0" /> 建任务并复制领取指令
     </AdminButton>
-  ) : pageTab === 'jobs' ? (
-    <AdminButton
-      type="button"
-      variant="primary"
-      className="max-sm:h-auto max-sm:w-full max-sm:px-3 max-sm:py-2.5 max-sm:text-center"
-      onClick={() => openPageTab('create')}
-    >
-      新建任务
-    </AdminButton>
-  ) : (
+  ) : pageTab !== 'setup' ? null : (
     <AdminButton
       type="button"
       variant="primary"
@@ -480,9 +490,9 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   return (
     <AdminPage
       title="分发任务台"
-      description="长文走专栏；观点帖走沸点、推文、想法、微博、微头条等各平台自有形态。结果逐平台回到任务台。"
       actions={pageActions}
     >
+      <DistributionSummary {...summary} />
       <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="分发任务台">
         {PAGE_TABS.map((item) => {
           const active = pageTab === item.id
@@ -501,7 +511,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
         })}
       </div>
 
-      {pageTab === 'jobs' ? <DistributionJobsPanel key={jobsVersion} /> : null}
+      {showPanel ? <DistributionJobsPanel setSummary={setSummary} dashboard={pageTab === 'jobs' ? '' : pageTab} key={`${jobsVersion}-${catchupOnly}`} catchupOnly={catchupOnly} initialShape={!catchupOnly && contentMode === 'short' ? 'short' : 'article'} /> : null}
 
       {pageTab === 'create' ? (
         <div className="min-w-0 max-w-full space-y-5">
@@ -512,25 +522,14 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
             </button>
           </div>
 
-          <Section title="内容形态" description="长文对应各站「文章/专栏」；观点帖对应沸点、推文、想法、微博、微头条等。">
-            <div className="flex flex-wrap gap-2">
-              {[
-                ['article', '长文 · 文章 / 调研'],
-                ['short', '观点帖 · 多平台动态'],
-              ].map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setContentMode(id)}
-                  aria-pressed={contentMode === id}
-                  className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${contentMode === id ? 'border-[#7f8863] bg-[#f1f2ea] dark:border-[#82906a] dark:bg-[#151c26]' : 'border-[#d8dad0] bg-white dark:border-[#2d3744] dark:bg-[#10161f]'}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </Section>
-
+          <DistributionCatalogBoard
+            shape={contentMode}
+            onShapeChange={setContentMode}
+            selectedIds={selectedPlatforms}
+            onSelectedIdsChange={setSelectedPlatforms}
+            interactive={distributionCatalogCanCreate(contentMode)}
+            intro="灰色是清单里的待支持平台，还没有手册，不能勾选。电子书和开源项目整类都还不能建任务。"
+          >
           {contentMode === 'article' ? (
             <Section title="选择站内文章" description="只列已公开的文章与调研。建任务时读取公开页正文，转成 Markdown 存进任务。">
               <form
@@ -568,7 +567,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
                 </div>
               ) : null}
             </Section>
-          ) : (
+          ) : contentMode === 'short' ? (
             <Section title="观点来源" description="与首页同源：灵感流、舆情观察、RSS 精选（AI HOT + 阮一峰 + V2EX）。领取 JSON 的 variants 已按各平台字数裁剪。">
               <div className="mb-3 flex flex-wrap gap-2">
                 {SHORT_SOURCE_TABS.map(([id, label]) => (
@@ -607,37 +606,16 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
                 文末附带「原文：」链接（默认开启，可关）
               </label>
             </Section>
+          ) : (
+            <p className="m-0 rounded-xl border border-dashed border-[#d5d9e2] px-4 py-3 text-sm leading-7 text-[#5d6674] dark:border-[#33404e] dark:text-slate-400">
+              {distributionCatalogStats(contentMode).verb}已列入清单，已支持 {distributionCatalogStats(contentMode).supported}/{distributionCatalogStats(contentMode).total} 个平台。手册写好之前不能建任务。
+            </p>
           )}
+          </DistributionCatalogBoard>
 
-          <Section
-            title="选择平台"
-            description={`有实测手册的平台才能选（当前 ${readyCount} 个）；${contentMode === 'short' ? '观点帖' : '长文'}与另一形态互斥。`}
-          >
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {platformRows.map((row) => {
-                const ready = Boolean(row.playbook)
-                const checked = ready && selectedPlatforms.includes(row.id)
-                return (
-                  <button
-                    key={row.id}
-                    type="button"
-                    onClick={() => togglePlatform(row.id)}
-                    disabled={!ready}
-                    aria-pressed={checked}
-                    className={`rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-55 ${checked ? 'border-[#7f8863] bg-[#f1f2ea] dark:border-[#82906a] dark:bg-[#151c26]' : 'border-[#d8dad0] bg-white hover:border-[#a6aa9a] dark:border-[#2d3744] dark:bg-[#10161f]'}`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 text-sm font-semibold">{row.label}</span>
-                      {checked ? <IconCheck size={16} /> : null}
-                    </div>
-                    <p className="mb-0 mt-2 text-[11px] text-[#7b7d72] dark:text-gray-500">
-                      {ready ? `手册实测 ${row.playbook.verifiedAt}` : '待实测'}
-                    </p>
-                  </button>
-                )
-              })}
-            </div>
-            <div className="mt-4 space-y-3">
+          {distributionCatalogCanCreate(contentMode) ? (
+          <Section title="建任务" description="只把勾中的、已经有手册的平台写进任务。">
+            <div className="space-y-3">
               <label className="flex flex-wrap items-center gap-2 text-xs text-[#53554d] dark:text-gray-300">
                 <span className="shrink-0 font-medium">调用者</span>
                 <select
@@ -666,20 +644,21 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
               </AdminButton>
             </div>
           </Section>
+          ) : null}
         </div>
       ) : null}
 
       {pageTab === 'setup' ? (
         <div className="min-w-0 max-w-full space-y-5">
-          <Section title="智能体在哪里" description="执行在你的 Mac 上，本站只存任务和结果。">
+          <Section title="智能体在哪里" description="执行在调度电脑上，本站只存任务和结果。">
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill tone="info" icon={false}><IconRobot size={14} /> {DISTRIBUTOR_SKILL_NAME}</StatusPill>
               <StatusPill tone="neutral" icon={false}>harness v{HARNESS_VERSION}</StatusPill>
             </div>
             <ol className="mb-0 mt-3 list-decimal space-y-1.5 pl-5 text-[13px] leading-6 text-[#53554d] dark:text-gray-300">
-              <li>在本机仓库根目录执行 <code className="break-all">{INSTALL_COMMAND}</code>，把 skill 装进 <code className="break-all">~/.claude/skills</code>。手册或规则更新、版本号变化后再执行一次。</li>
-              <li>打开 ego lite，在里面登录要发的平台。智能体沿用这份浏览器登录态，本站不保存平台 Cookie。</li>
-              <li>在「建任务」页创建任务，把领取指令粘贴给 Claude Desktop 或 Codex。智能体领取正文或 variants、逐平台发布，并把成稿地址和手册偏差回报到任务台。</li>
+              <li>在调度电脑的 Agent 里按 <a href="/tools/aran-distributor/install.md" className="underline">install.md</a> 装好 skill，或有仓库时在根目录执行 <code className="break-all">{INSTALL_COMMAND}</code>。手册或规则更新、版本号变化后再更新一次。</li>
+              <li>在调度电脑已有浏览器里保持各平台登录态；未登录须 handOff 给站长本人（验证码、扫码须站长在场）。智能体沿用这份浏览器登录态，本站不保存平台 Cookie。</li>
+              <li>在「建任务」页创建任务，把领取指令粘贴给调度电脑上的智能体。智能体领取正文或 variants、逐平台发布，并把成稿地址和手册偏差回报到任务台。</li>
             </ol>
             <div className="mt-4">
               <AdminButton type="button" size="sm" onClick={copyInstallCommand}>
@@ -702,7 +681,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
           />
 
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
-            同一篇内容若已有「待领取 / 执行中」任务，再点建任务会弹出确认：多数情况选「仅复制领取指令」即可；只有要并行跑另一条智能体时才新建。任务台详情里的「复制领取指令」也只重签 token。原创、翻译授权、转载声明这类权利声明，智能体会先停下来问你。领取指令 24 小时内有效，过期后在任务台重新复制。
+            同一篇内容若已有「待领取 / 执行中」任务，再点建任务会弹出确认：多数情况选「仅复制领取指令」即可；只有要并行跑另一条智能体时才新建。任务台详情里的「复制领取指令」也只重签 token。原创、翻译授权、转载声明这类权利声明，智能体会先停下来问你。领取指令 72 小时内有效，过期后在任务台重新复制。
           </div>
         </div>
       ) : null}

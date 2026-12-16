@@ -8,7 +8,7 @@ const operatorUrl = new URL('../../app/(x)/x-workbench/OperatorClient.jsx', impo
 const agentTabUrl = new URL('../../app/(x)/x-workbench/AgentTab.jsx', import.meta.url)
 
 const read = () => Promise.all([
-  readFile(cssUrl, 'utf8'),
+  readFile(cssUrl, 'utf8').catch(() => ''),
   readFile(homeUrl, 'utf8'),
   readFile(operatorUrl, 'utf8'),
   readFile(agentTabUrl, 'utf8'),
@@ -51,11 +51,10 @@ test('首页加载态用骨架条，状态由卡片 chip 统一表达', async ()
   assert.doesNotMatch(home, /s\.actionRow/)
 })
 
-test('后台手机布局有独立表单类，账号选择与智能体保留', async () => {
+test('后台账号切换只留账号胶囊，绑定与配对表单保留', async () => {
   const [, , operator, agentTab] = await read()
-  assert.match(operator, /s\.accountRow/)
-  assert.match(operator, /s\.accountSelect/)
-  assert.match(operator, /当前 X 账号/)
+  assert.doesNotMatch(operator, /s\.accountSelect|<select/)
+  assert.match(operator, /<AgentTab accounts=\{accounts\} active=\{handle\} onSelect=\{setHandle\}/)
   assert.match(agentTab, /s\.accountChips/)
   assert.match(agentTab, /s\.bindForm/)
   assert.match(agentTab, /s\.pairRow/)

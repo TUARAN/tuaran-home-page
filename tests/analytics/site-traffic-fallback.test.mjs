@@ -4,9 +4,10 @@ import test from 'node:test'
 
 import { fetchPublicSiteTrafficSummary } from '../../lib/site/umamiShareStats.mjs'
 
-const [route, footer, trafficPage] = await Promise.all([
+const [route, footer, siteFooter, trafficPage] = await Promise.all([
   readFile(new URL('../../app/api/site-traffic-stats/route.js', import.meta.url), 'utf8'),
   readFile(new URL('../../app/(site)/components/SiteFooterTrafficStats.jsx', import.meta.url), 'utf8'),
+  readFile(new URL('../../app/(site)/components/SiteFooter.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../../app/(site)/traffic/page.jsx', import.meta.url), 'utf8'),
 ])
 
@@ -54,9 +55,16 @@ test('footer and traffic page document the fallback link and qualified-read anch
   assert.match(route, /fetchPublicSiteTrafficSummary\(getIntegrationEnv\(\), now, db\)/)
   assert.match(route, /fetchProbeLatencySummary/)
   assert.match(route, /statsVersion: 2/)
+  assert.match(footer, /IconChartBar/)
+  assert.match(footer, /打开 Umami 访问统计/)
   assert.match(footer, /stats\?\.fallback/)
   assert.match(footer, /\/traffic#qualified-reads/)
   assert.doesNotMatch(footer, /title=\{labels\.qualifiedReads\}/)
   assert.match(trafficPage, /id="qualified-reads"/)
   assert.match(trafficPage, /TrafficSourceNotice/)
+  assert.match(footer, /lg:justify-between/)
+  assert.doesNotMatch(footer, /max-w-sm/)
+  assert.match(siteFooter, /flex w-full max-w-\[1120px\] flex-col gap-10/)
+  assert.match(siteFooter, /site-footer-identity/)
+  assert.doesNotMatch(siteFooter, /lg:grid-cols-\[minmax\(0,1\.4fr\)/)
 })

@@ -1,3 +1,4 @@
+import { distributionHistory, readCatchupDay, claimCatchupDay } from '../../../../lib/distribution/catchup'
 import { getOwnerOrReject } from '../../../../lib/admin/adminAuth'
 import { getD1 } from '../../../../lib/db/d1'
 import {
@@ -13,6 +14,7 @@ import {
   NO_STORE,
   reissueDistributionJobToken,
   summarizeDistributionExecutors,
+  sweepStaleDistributionJobs,
   updateDistributionJobAdminNote,
   updateDistributionJobInvokedBy,
   updateDistributionJobPlannedAt,
@@ -31,10 +33,18 @@ export async function GET(req) {
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1)
     const pageSize = Math.max(1, Math.min(100, Number(url.searchParams.get('pageSize')) || 10))
     const db = getD1()
+    if (url.searchParams.get('summary') === '1') {
+      const { articleCount, articles, platforms } = await distributionHistory(db)
+      return Response.json({ history: { articleCount, articles, platforms } }, { headers: NO_STORE })
+    }
+    // #897：列表前先清理领取超时和过期的观点帖，台账不再堆积僵死的执行中 / 待领取。
+    const swept = await sweepStaleDistributionJobs(db)
     const listed = await listDistributionJobs(db, {
       limit: pageSize,
       offset: (page - 1) * pageSize,
       status: url.searchParams.get('status') || '',
+      catchupOnly: url.searchParams.get('scope') === 'catchup',
+      progress: url.searchParams.get('progress') || '',
       shape: url.searchParams.get('shape') || '',
       platform: url.searchParams.get('platform') || '',
       executor: url.searchParams.get('executor') || '',
@@ -42,8 +52,10 @@ export async function GET(req) {
       query: url.searchParams.get('q') || url.searchParams.get('query') || '',
     })
     const executors = await listDistributionJobExecutorLabels(db)
+    const history = await distributionHistory(db)
+    if (history.backlog.length) history.today = await readCatchupDay(db, history)
     const executorStats = await summarizeDistributionExecutors(db)
-    return Response.json({ ...listed, page, pageSize, executors, executorStats }, { headers: NO_STORE })
+    return Response.json({ ...listed, page, pageSize, executors, executorStats, history, swept }, { headers: NO_STORE })
   } catch (error) {
     return distributionJobErrorResponse(error, 'List distribution jobs')
   }
@@ -56,6 +68,25 @@ export async function POST(req) {
     const body = await req.json()
     const { action, id } = body
     const db = getD1()
+    if (action === 'claim_catchup') return Response.json(await claimCatchupDay(db), { headers: NO_STORE })
+    if (action === 'import_catchup') {
+      const order = Number(body.order)
+      if (!Number.isInteger(order) || order < 1 || order > 10) throw new RangeError('INVALID_CATCHUP_ORDER')
+      const existing = await db.prepare('SELECT id, url FROM distribution_jobs WHERE catchup_order = ?').bind(order).first()
+      if (existing) {
+        if (existing.url !== body.url) throw new RangeError('CATCHUP_ORDER_CONFLICT')
+        return Response.json({ id: existing.id, reused: true }, { headers: NO_STORE })
+      }
+      try {
+        const created = await createDistributionJob(db, body, { createdBy: auth.user?.login || '', duplicatePolicy: 'create_new', catchupOrder: order })
+        await updateDistributionJobAdminNote(db, created.id, `近期译稿补发 ${order}/10；执行前先核验平台，已发及审核中不重发。`)
+        return Response.json({ id: created.id, reused: false }, { headers: NO_STORE })
+      } catch (error) {
+        const raced = await db.prepare('SELECT id, url FROM distribution_jobs WHERE catchup_order = ?').bind(order).first()
+        if (raced?.url === body.url) return Response.json({ id: raced.id, reused: true }, { headers: NO_STORE })
+        throw error
+      }
+    }
     if (action === 'create') {
       const createdBy = auth.user?.login || auth.user?.name || ''
       const duplicatePolicy = ['check', 'reuse', 'create_new'].includes(body?.duplicatePolicy) ? body.duplicatePolicy : 'check'

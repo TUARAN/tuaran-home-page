@@ -49,6 +49,13 @@ class MiniNode {
   }
 
   querySelector(selector) { return find(this, selector) }
+  querySelectorAll(selector) {
+    const out = []
+    const walk = (node) => { if (matches(node, selector)) out.push(node); for (const child of node.children || []) walk(child) }
+    walk(this)
+    return out
+  }
+  getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attrs, name) ? this.attrs[name] : null }
   closest(selector) {
     let node = this
     while (node) {
@@ -125,13 +132,11 @@ function runtimeHost(overrides = {}) {
   return host
 }
 
-test('planner prompt stays separate and falls back DeepSeek, B.AI, NAS, MobileOffice', async () => {
+test('planner prompt stays separate and uses the one configured model', async () => {
   const planner = require('../../tools/x-reply-clipboard-extension/agentPlanner.js')
-  const background = await readFile(new URL('background.js', extensionDir), 'utf8')
   const content = await readFile(new URL('content.js', extensionDir), 'utf8')
-  assert.deepEqual([...planner.PROVIDER_ORDER], ['deepseek', 'bai', 'nas', 'mobileoffice'])
-  assert.match(background, /const REPLY_PROVIDER_ORDER = \["deepseek", "bai", "nas", "mobileoffice"\]/)
-  assert.match(content, /const REPLY_PROVIDER_ORDER = \["deepseek", "bai", "nas", "mobileoffice"\]/)
+  assert.deepEqual([...planner.PROVIDER_ORDER], ['model'])
+  assert.doesNotMatch(content, /REPLY_PROVIDER_ORDER/)
   assert.equal(planner.readPlannerPrompt({
     replyTimelinePrompt: '写得幽默一点',
     postNormalPrompt: '发帖风格',
@@ -144,31 +149,22 @@ test('planner prompt stays separate and falls back DeepSeek, B.AI, NAS, MobileOf
   assert.doesNotMatch(planner.DEFAULT_PROMPT, /写得幽默/)
 
   const calls = []
-  const failed = await planner.callPlannerProviders({
-    apiKey: 'sk-deepseekkey',
-    baiApiKey: 'sk-baibaibai',
-    mobileOfficeToken: 'token',
-    mobileOfficeVerified: true,
-    nasSecretAvailable: true,
-  }, async (provider, prompt) => {
+  const failed = await planner.callPlannerProviders({ model: { ready: true } }, async (provider, prompt) => {
     calls.push(provider)
     assert.equal(prompt, planner.DEFAULT_PROMPT)
-    return { ok: false, error: `${provider} down` }
+    return { ok: false, error: 'down' }
   })
-  assert.deepEqual(calls, ['deepseek', 'bai', 'nas', 'mobileoffice'])
+  assert.deepEqual(calls, ['model'])
   assert.equal(failed.ok, false)
   assert.equal(failed.fallback, 'status-buttons')
 
-  const stopped = []
-  const recovered = await planner.callPlannerProviders({
-    apiKey: 'sk-deepseekkey',
-    baiApiKey: 'sk-baibaibai',
-  }, async (provider) => {
-    stopped.push(provider)
-    return provider === 'bai' ? { ok: true } : { ok: false }
-  })
-  assert.deepEqual(stopped, ['deepseek', 'bai'])
-  assert.equal(recovered.provider, 'bai')
+  const ok = await planner.callPlannerProviders({ model: { ready: true } }, async () => ({ ok: true }))
+  assert.equal(ok.provider, 'model')
+
+  const unfinished = []
+  const skipped = await planner.callPlannerProviders({ model: { ready: false } }, async (provider) => { unfinished.push(provider); return { ok: true } })
+  assert.deepEqual(unfinished, [])
+  assert.equal(skipped.ok, false)
 })
 
 test('this slice does not call the planner while routing status, pause and start', async () => {
@@ -263,7 +259,7 @@ test('the dialog stores one local session and does not rewrite model or queue ke
   const schedule = home.querySelector('[data-xrc-agent-action="schedule"]')
   assert.equal(schedule?.querySelector('.xrc-agent-label')?.textContent, '排班')
   assert.ok(schedule?.querySelector('.xrc-agent-icon'))
-  assert.equal(home.querySelector('[data-xrc-agent-action="model"]')?.querySelector('.xrc-agent-label')?.textContent, '模型')
+  assert.ok(home.querySelector('[data-xrc-agent-mine-section="model"]'))
   assert.ok(home.querySelector('[data-xrc-agent-resize], [data-xrc-agent-rail]') || panel.querySelector('[data-xrc-agent-resize]'))
   assert.equal(home.querySelector('.xrc-agent-chips'), null)
 })
@@ -296,15 +292,43 @@ test('the frame stays within the viewport and no multi-thread entry is offered',
   assert.deepEqual(opened, [])
 })
 
-test('the window size menu offers four levels with max as the former enlarged state', () => {
+test('the window size offers two levels: large keeps the remembered wide width, small is the icon rail', () => {
   installDocument()
   const chat = require('../../tools/x-reply-clipboard-extension/agentChat.js')
-  assert.deepEqual(chat.PANEL_SIZES.map((size) => size.key), ['max', 'large', 'small', 'min'])
-  assert.deepEqual(chat.PANEL_SIZES.map((size) => size.label), ['最大', '大', '小', '最小'])
-  assert.equal(chat.panelSizeFor(920, 920), 'max')
+  assert.deepEqual(chat.PANEL_SIZES.map((size) => size.key), ['large', 'small'])
+  assert.deepEqual(chat.PANEL_SIZES.map((size) => size.label), ['大', '小'])
+  assert.equal(chat.panelSizeFor(920, 920), 'large')
   assert.equal(chat.panelSizeFor(720, 920), 'large')
   assert.equal(chat.panelSizeFor(400, 920), 'small')
-  assert.equal(chat.panelSizeFor(320, 920), 'min')
+  assert.equal(chat.panelSizeFor(320, 920), 'small')
+})
+
+test('the head offers the two window sizes as an inline switch, small then large', async () => {
+  installDocument()
+  const chat = require('../../tools/x-reply-clipboard-extension/agentChat.js')
+  const storage = memoryStorage({ xrcAiSettings: { apiKey: 'sk-keep' } })
+  const host = runtimeHost({ storage })
+  const panel = new MiniNode('section')
+  panel.id = 'x-reply-clipboard-panel'
+  const home = new MiniNode('div')
+  home.attrs['data-xrc-agent-home'] = ''
+  panel.append(home)
+  chat.mount(panel, host)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  const group = home.querySelector('[data-xrc-agent-sizes]')
+  assert.ok(group)
+  assert.equal(group.getAttribute('role'), 'radiogroup')
+  const steps = home.querySelectorAll('[data-xrc-agent-size]')
+  assert.deepEqual(steps.map((step) => step.dataset.xrcAgentSize), ['small', 'large'])
+  assert.equal(steps.every((step) => step.getAttribute('role') === 'radio'), true)
+  assert.equal(home.querySelector('[data-xrc-agent-size-menu]'), null)
+  await home.listeners.click[0]({ target: steps[1] })
+  assert.equal(panel.dataset.xrcAgentSize, 'large')
+  assert.equal(steps[1].getAttribute('aria-checked'), 'true')
+  assert.equal(steps[0].getAttribute('aria-checked'), 'false')
+  await home.listeners.click[0]({ target: steps[0] })
+  assert.equal(panel.dataset.xrcAgentSize, 'small')
+  assert.equal(panel.dataset.xrcAgentRail, 'icons')
 })
 
 test('v5 home is wired without publishing or changing the writing provider order', async () => {
@@ -316,13 +340,29 @@ test('v5 home is wired without publishing or changing the writing provider order
   const catalog = await readFile(new URL('../../lib/content/resourceCatalog.js', import.meta.url), 'utf8')
   const siteVersion = await readFile(new URL('../../lib/community/xExtensionVersion.js', import.meta.url), 'utf8')
   const scripts = manifest.content_scripts[3].js
-  assert.equal(manifest.version, '5.10.1')
+  assert.equal(manifest.version, '5.24.0')
   assert.equal(manifest.name, 'X 大互动智能体')
   assert.ok(scripts.indexOf('agentPlanner.js') < scripts.indexOf('agentChat.js'))
   assert.ok(scripts.indexOf('agentChat.js') < scripts.indexOf('content.js'))
   assert.ok(scripts.indexOf('experiments.js') > scripts.indexOf('content.js'))
   assert.ok(manifest.content_scripts[3].css.includes('agentChat.css'))
-  assert.match(readme, /当前本地源码为 v5\.10\.1/)
+  assert.match(readme, /当前本地源码为 v5\.24\.0/)
+  assert.match(chat, /const COCKPIT_TABS = \[\["对话", "chat", "thread"\], \["排班", "schedule", "advanced"\], \["数据", "report", "report"\], \["我的", "mine", "persona"\]\];/)
+  assert.doesNotMatch(chat, /xrc-agent-palette|data-xrc-agent-more/)
+  assert.doesNotMatch(css, /xrc-agent-palette/)
+  assert.match(css, /\.xrc-agent-drawer\.xrc-agent-mine \{\s*top: 0;/)
+  assert.doesNotMatch(chat, /xrc-agent-tab-badge|data-xrc-agent-alerts/)
+  // v5.22.0：状态灯挂到运行动态最前面。
+  assert.match(chat, /drawer\.append\(head, status, list\)/)
+  assert.match(chat, /if \(statusSlot && statusLight\) statusSlot\.append\(statusLight\)/)
+  assert.match(css, /\.xrc-agent-activity-status:not\(:has\(\.xrc-status:not\(\[data-level="ok"\]\)\)\) \{ display: none; \}/)
+  assert.doesNotMatch(content, /data-xrc-monitor-close/)
+  assert.match(chat, /form\.append\(quickCommands\(\), box\)/)
+  assert.doesNotMatch(chat, /"xrc-agent-palette-group", "命令"/)
+  assert.match(chat, /function quickCommands\(\) \{[\s\S]*?for \(const \[text, iconName, hint\] of PALETTE_COMMANDS\)[\s\S]*?item\.type = "button";[\s\S]*?item\.dataset\.xrcAgentCommand = text;/)
+  assert.match(css, /\.xrc-agent-quickbar \{[\s\S]*?overflow-x: auto;/)
+  assert.match(css, /\[data-xrc-toolbox="open"\]\) \.xrc-agent-band \{\s*background: var\(--xrc-home-bg/)
+  assert.match(content, /data-xrc-report-page hidden aria-label="每日报告">[\s\S]*?<strong>数据<\/strong>[\s\S]*?累计统计[\s\S]*?data-xrc-monitor aria-label="异常监控"[\s\S]*?data-xrc-limit-entries[\s\S]*?<div class="xrc-config"/)
   assert.match(readme, /v5\.8\.1（2026-11-24，本地测试）/)
   assert.match(chat, /大互动智能体/)
   assert.match(chat, /xrc-agent-typing/)
@@ -399,10 +439,24 @@ test('an empty thread offers read-only starters and the header carries live run 
   assert.equal(home.querySelector('.xrc-agent-chips'), null)
 })
 
+test('the four common commands stay pinned above the composer', async () => {
+  const host = runtimeHost({ snapshot: () => ({ ok: true, accountHandle: 'tuaran', runtime: { tasks: {} }, schedule: { enabled: false, current: '' } }) })
+  const { home } = await mountedHome(host)
+  const bar = home.querySelector('[data-xrc-agent-quickbar]')
+  assert.ok(bar)
+  const commands = findAll(bar, 'xrc-agent-quick').map((node) => node.dataset.xrcAgentCommand)
+  assert.deepEqual(commands, ['暂停全部', '开始全部', '现在在干什么', '最近有报警吗'])
+  assert.ok(findAll(bar, 'xrc-agent-quick').every((node) => node.type === 'button'))
+  await home.listeners.click[0]({ target: bar.querySelector('[data-xrc-agent-command="现在在干什么"]') })
+  const log = home.querySelector('[data-xrc-agent-log]')
+  assert.match(textOf(log.querySelector('.xrc-agent-trace')), /读取运行状态/)
+  assert.ok(home.querySelector('[data-xrc-agent-quickbar]'))
+})
+
 test('a proposed write becomes a confirm card that can be declined without running anything', async () => {
   const host = runtimeHost({
     async harness() {
-      return { ok: true, provider: 'deepseek', stopReason: 'confirm', answer: '最近报警 6 次，建议先暂停。', steps: [{ call: { tool: 'alerts.recent' }, result: { ok: true } }, { call: { tool: 'facts.today' }, result: { ok: false } }], pending: [{ tool: 'schedule.pauseAll', label: '暂停全部', why: '报警连续出现' }] }
+      return { ok: true, provider: 'model', stopReason: 'confirm', answer: '最近报警 6 次，建议先暂停。', steps: [{ call: { tool: 'alerts.recent' }, result: { ok: true } }, { call: { tool: 'facts.today' }, result: { ok: false } }], pending: [{ tool: 'schedule.pauseAll', label: '暂停全部', why: '报警连续出现' }] }
     },
   })
   const { chat, home } = await mountedHome(host)
@@ -415,7 +469,7 @@ test('a proposed write becomes a confirm card that can be declined without runni
   assert.match(textOf(card), /报警连续出现/)
   assert.equal(card.querySelector('[data-xrc-agent-command="暂停全部"]').textContent, '确认暂停全部')
   assert.match(textOf(log.querySelector('.xrc-agent-trace')), /调用 2 个工具 · 1 个失败/)
-  assert.match(textOf(log.querySelector('.xrc-agent-meta')), /DeepSeek/)
+  assert.doesNotMatch(textOf(log.querySelector('.xrc-agent-meta')), /DeepSeek|model/)
   await home.listeners.click[0]({ target: card.querySelector('[data-xrc-agent-action="dismiss-confirm"]') })
   assert.equal(host.calls.includes('xrc-flow-pause'), false)
   const saved = host.storage.data[chat.SESSION_KEY]
@@ -670,13 +724,14 @@ test('long threads compact into a rolling summary that reaches the harness', asy
   assert.match(after.turns[1].text, /已把前面 \d+ 条压缩成摘要/)
 })
 
-test('the profile drawer edits persona per account, refuses conflicts and shares the slot with activity', async () => {
+test('the 我的 page edits persona per account, refuses conflicts and closes activity', async () => {
   const host = runtimeHost()
   const { chat, home } = await mountedHome(host)
   const drawer = home.querySelector('[data-xrc-agent-profile]')
+  assert.equal(drawer, home.querySelector('[data-xrc-agent-mine]'))
   assert.equal(drawer.hidden, true)
   await home.listeners.click[0]({ target: home.querySelector('[data-xrc-agent-action="activity"]') })
-  await home.listeners.click[0]({ target: home.querySelector('[data-xrc-agent-action="profile"]') })
+  await home.listeners.click[0]({ target: home.querySelector('[data-xrc-agent-action="mine"]') })
   assert.equal(drawer.hidden, false)
   assert.equal(home.querySelector('[data-xrc-agent-activity]').hidden, true)
   assert.equal(home.querySelector('[data-xrc-agent-profile-account]').textContent, '@tuaran')
@@ -697,12 +752,78 @@ test('the profile drawer edits persona per account, refuses conflicts and shares
   assert.equal(drawer.hidden, true)
 })
 
-test('the side rail offers the profile drawer and the memory card is gone', async () => {
+test('我的 is a bottom tab: it shows pages, settings and version, and the head has no palette button', async () => {
+  const host = runtimeHost()
+  const { home } = await mountedHome(host)
+  assert.equal(home.querySelector('[data-xrc-agent-action="palette"]'), null)
+  assert.equal(home.querySelector('[data-xrc-agent-more]'), null)
+  const tab = home.querySelector('[data-xrc-agent-action="mine"]')
+  assert.ok(tab, '我的 tab is missing')
+  const page = home.querySelector('[data-xrc-agent-mine]')
+  assert.equal(page.hidden, true)
+  await home.listeners.click[0]({ target: tab })
+  assert.equal(page.hidden, false)
+  assert.match(tab.className, /is-active/)
+  // Every section is expanded on the page itself: no click-through rows.
+  for (const section of ['account', 'profile', 'memory', 'model', 'theme']) {
+    assert.ok(page.querySelector(`[data-xrc-agent-mine-section="${section}"]`), section)
+  }
+  // Only self settings: docs and reset stay in the panel header.
+  for (const section of ['docs', 'reset']) assert.equal(page.querySelector(`[data-xrc-agent-mine-section="${section}"]`), null, section)
+  assert.equal(page.querySelectorAll('.xrc-agent-mine-card').length, 2)
+  assert.equal(page.querySelector('.xrc-agent-mine-item'), null)
+  for (const field of ['role', 'goal', 'tone']) assert.ok(page.querySelector(`[data-xrc-agent-persona="${field}"]`), field)
+  assert.ok(page.querySelector('[data-xrc-agent-memory-list]'))
+  assert.ok(page.querySelector('[data-xrc-agent-mine-model]'))
+  assert.equal(page.querySelectorAll('[data-xrc-agent-action="theme-set"]').length, 3)
+  assert.equal(page.querySelector('[data-xrc-agent-action="reset"]'), null)
+  assert.equal(page.querySelector('[data-xrc-agent-action="docs"]'), null)
+  const who = page.querySelector('[data-xrc-agent-mine-section="account"]')
+  assert.ok(who.querySelector('[data-xrc-agent-version]'))
+  assert.ok(who.querySelector('[data-xrc-agent-ip]'))
+  assert.ok(who.querySelector('[data-xrc-agent-pool-account]'))
+  await home.listeners.click[0]({ target: home.querySelector('[data-xrc-agent-action="chat"]') })
+  assert.equal(page.hidden, true)
+  assert.doesNotMatch(tab.className, /is-active/)
+})
+
+test('我的 edits model and theme in place: the host mounts the model form and theme is a 3-way choice', async () => {
+  let mountedInto = null
+  const themes = []
+  const host = runtimeHost({
+    mountModelSettings(slot) {
+      const form = new MiniNode('section')
+      form.attrs['data-xrc-model-form'] = ''
+      slot.replaceChildren?.()
+      while (slot.firstChild) slot.removeChild(slot.firstChild)
+      slot.append(form)
+      mountedInto = slot
+      return true
+    },
+    async setTheme(preference) { themes.push(preference) },
+  })
+  const { chat, panel, home } = await mountedHome(host)
+  const slot = home.querySelector('[data-xrc-agent-mine-model]')
+  assert.equal(mountedInto, slot)
+  assert.equal(slot.dataset.xrcAgentMounted, '1')
+  assert.equal(home.querySelector('[data-xrc-agent-action="model-page"]'), null)
+  const page = home.querySelector('[data-xrc-agent-mine]')
+  assert.equal(chat.openMine(panel, host, 'model'), true)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(page.hidden, false)
+  assert.equal(host.calls.includes('settings:model'), false)
+  const dark = home.querySelectorAll('[data-xrc-agent-action="theme-set"]').find((node) => node.dataset.xrcAgentTheme === 'dark')
+  await home.listeners.click[0]({ target: dark })
+  assert.deepEqual(themes, ['dark'])
+  assert.equal(page.hidden, false)
+})
+
+test('the 我的 tab holds memory and the memory card is gone', async () => {
   const host = runtimeHost()
   const { chat, home } = await mountedHome(host)
   assert.equal(home.querySelector('[data-xrc-agent-memory-card]'), null)
-  const button = home.querySelector('[data-xrc-agent-action="profile"]')
-  assert.ok(button, 'rail memory button is missing')
+  const button = home.querySelector('[data-xrc-agent-action="mine"]')
+  assert.ok(button, '我的 tab is missing')
   await new Promise((resolve) => setTimeout(resolve, 0))
   await say(home, '记住（约定）：报警超过 5 次先问我')
   assert.equal(host.storage.data[chat.PROFILE_KEY].accounts.tuaran.memory.length, 1)
@@ -716,7 +837,7 @@ test('排班失败写进对话：需要人选择时给选项，自己会恢复�
   const chat = require('../../tools/x-reply-clipboard-extension/agentChat.js')
   const labels = { timeline: '评论首页' }
   assert.equal(chat.alertTurn({ id: 'a1', task: 'timeline', kind: 'self-healed', message: 'x' }, labels), null)
-  const failed = chat.alertTurn({ id: 'a2', task: 'timeline', kind: 'retry-exhausted', message: '页内启动失败：MobileOffice 未测试' }, labels)
+  const failed = chat.alertTurn({ id: 'a2', task: 'timeline', kind: 'retry-exhausted', message: '页内启动失败：自定义模型接口地址不对' }, labels)
   assert.equal(failed.alertId, 'a2')
   assert.ok(failed.text.includes('评论首页没有跑成'))
   assert.deepEqual(failed.confirm, ['重新启动评论首页', '模型设置'])

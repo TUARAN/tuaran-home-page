@@ -46,7 +46,7 @@ test('X monitor task labels match the extension task names', () => {
 
 test('X daily report validates post counts and accepts older reports without posts', async () => {
   const dailyReport = { date: '2026-10-12', accountHandle: '@Tuaran', counts: { comments: 3, likes: 5, follows: 2, unfollows: 1, followBacks: 4 } }
-  assert.equal(normalizeXDailyReport(dailyReport, NOW).accountHandle, 'Tuaran')
+  assert.equal(normalizeXDailyReport(dailyReport, NOW).accountHandle, 'tuaran') // #915 站点统一小写
   assert.equal(normalizeXDailyReport(dailyReport, NOW).counts.posts, 0)
   assert.equal(normalizeXDailyReport(dailyReport, NOW).counts.prunes, 0)
   assert.equal(normalizeXDailyReport(dailyReport, NOW).counts.replyPrunes, 0)
@@ -78,13 +78,43 @@ test('X daily report validates post counts and accepts older reports without pos
   assert.match(dailyWrite.sql, /ON CONFLICT\(device_id, report_date, account_handle\) DO UPDATE/)
   assert.match(dailyWrite.sql, /timeline_comments/)
   assert.match(dailyWrite.sql, /reply_prunes/)
-  assert.deepEqual(dailyWrite.values.slice(0, 13), ['device-x-daily', '2026-10-12', 'Tuaran', 3, 5, 2, 1, 4, 0, 0, 0, 0, 0])
+  assert.deepEqual(dailyWrite.values.slice(0, 13), ['device-x-daily', '2026-10-12', 'tuaran', 3, 5, 2, 1, 4, 0, 0, 0, 0, 0])
   const beforeReject = writes.length
   const rejected = await recordCommunityActionReport(db, { deviceId: 'device-x-daily', platform: 'x', dailyReport: { ...dailyReport, counts: { ...dailyReport.counts, posts: -1 } } }, NOW)
   assert.deepEqual(rejected, { ok: false, error: 'INVALID_DAILY_REPORT' })
   const rejectedPrunes = await recordCommunityActionReport(db, { deviceId: 'device-x-daily', platform: 'x', dailyReport: { ...dailyReport, counts: { ...dailyReport.counts, prunes: -1 } } }, NOW)
   assert.deepEqual(rejectedPrunes, { ok: false, error: 'INVALID_DAILY_REPORT' })
   assert.equal(writes.length, beforeReject)
+})
+
+test('a scheduled day with no actions still stores an explicit zero report', async () => {
+  const saved = {}
+  const previousChrome = globalThis.chrome
+  globalThis.chrome = { storage: { local: {
+    async get(key) { return { [key]: saved[key] } },
+    async set(value) { Object.assign(saved, value) },
+  } } }
+  try {
+    const created = await xReceipt.ensureObservedDailyReport('@Tuaran', NOW)
+    assert.equal(created.created, true)
+    assert.equal(created.accountHandle, 'tuaran')
+    assert.equal(saved.xrcDailyReports[0].zeroAction, true)
+    assert.equal(saved.xrcDailyReports[0].uploadedAt, 0)
+    assert.ok(saved.xrcDailyReports[0].updatedAt > 0)
+    assert.deepEqual(saved.xrcDailyReports[0].counts, {
+      comments: 0, timelineComments: 0, notificationComments: 0, kolComments: 0,
+      likes: 0, follows: 0, unfollows: 0, followBacks: 0, posts: 0, prunes: 0, replyPrunes: 0,
+      articleDrafts: 0, siteForwards: 0, communityShares: 0,
+    })
+    const again = await xReceipt.ensureObservedDailyReport('tuaran', NOW)
+    assert.equal(again.created, false)
+    assert.equal(saved.xrcDailyReports.length, 1)
+    await xReceipt.recordDailySuccess({ id: 'event-like-zero-001', task: 'post-like', result: 'success', occurredAt: NOW }, 'Tuaran')
+    assert.equal(saved.xrcDailyReports[0].counts.likes, 1)
+    assert.equal(saved.xrcDailyReports[0].zeroAction, undefined)
+  } finally {
+    globalThis.chrome = previousChrome
+  }
 })
 
 test('local daily report counts successful actions once and refuses a false upload acknowledgement', async () => {
@@ -136,7 +166,7 @@ test('report validation keeps confirmed task results and drops unknown items', (
   }, NOW)
 
   assert.equal(report.ok, true)
-  assert.equal(report.accountHandle, 'Tuaran')
+  assert.equal(report.accountHandle, 'tuaran') // #915 站点统一小写
   assert.deepEqual(report.events.map((event) => event.id), ['event-success-1', 'event-limited-1'])
   assert.equal(report.events[1].errorCode, '')
   assert.equal(normalizeCommunityActionReport({ deviceId: 'short', platform: 'x' }, NOW).ok, false)

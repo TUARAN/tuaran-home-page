@@ -8,5 +8,5 @@ export const PRIVATE_PLANNED = [
 ]
 
 export default function PrivateDataWorkspace() {
-  return <WorkspaceHub {...getWorkspaceHubProps('/admin/projects')} planned={PRIVATE_PLANNED} />
+  return <WorkspaceHub {...getWorkspaceHubProps('/admin/personal')} planned={PRIVATE_PLANNED} />
 }

@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 257,
-    "redirects": 22,
-    "private": 63,
-    "registeredStatic": 126,
+    "routes": 271,
+    "redirects": 27,
+    "private": 70,
+    "registeredStatic": 128,
     "indexable": 145,
-    "canonical": 169,
+    "canonical": 171,
     "openGraph": 100,
-    "jsonLd": 74,
-    "errors": 9,
-    "warnings": 135
+    "jsonLd": 70,
+    "errors": 8,
+    "warnings": 139
   },
   "routes": [
     {
@@ -136,7 +136,8 @@
     {
       "path": "/admin/access",
       "file": "app/(admin)/admin/access/page.jsx",
-      "kind": "private",
+      "kind": "redirect",
+      "redirect": "/admin/operations",
       "registered": false,
       "indexable": false,
       "sitemap": false,
@@ -264,7 +265,8 @@
     {
       "path": "/admin/automation",
       "file": "app/(admin)/admin/automation/page.jsx",
-      "kind": "private",
+      "kind": "redirect",
+      "redirect": "/admin/projects",
       "registered": false,
       "indexable": false,
       "sitemap": false,
@@ -328,6 +330,22 @@
     {
       "path": "/admin/books",
       "file": "app/(admin)/admin/books/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/books/annual-review",
+      "file": "app/(admin)/admin/books/annual-review/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,
@@ -422,8 +440,89 @@
       }
     },
     {
+      "path": "/admin/business",
+      "file": "app/(admin)/admin/business/page.jsx",
+      "kind": "redirect",
+      "redirect": "/admin/business/status",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/business/funnel",
+      "file": "app/(admin)/admin/business/funnel/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/business/status",
+      "file": "app/(admin)/admin/business/status/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/business/strategy",
+      "file": "app/(admin)/admin/business/strategy/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
       "path": "/admin/community-actions",
       "file": "app/(admin)/admin/community-actions/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/consumption",
+      "file": "app/(admin)/admin/consumption/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,
@@ -518,6 +617,22 @@
       }
     },
     {
+      "path": "/admin/contract-renewal/payroll",
+      "file": "app/(admin)/admin/contract-renewal/payroll/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
       "path": "/admin/crypto-research",
       "file": "app/(admin)/admin/crypto-research/page.jsx",
       "kind": "private",
@@ -536,7 +651,8 @@
     {
       "path": "/admin/data",
       "file": "app/(admin)/admin/data/page.jsx",
-      "kind": "private",
+      "kind": "redirect",
+      "redirect": "/admin/operations",
       "registered": false,
       "indexable": false,
       "sitemap": false,
@@ -568,6 +684,22 @@
     {
       "path": "/admin/deepseek-tasks",
       "file": "app/(admin)/admin/deepseek-tasks/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/distribution",
+      "file": "app/(admin)/admin/distribution/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,
@@ -711,6 +843,22 @@
       }
     },
     {
+      "path": "/admin/operations",
+      "file": "app/(admin)/admin/operations/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
       "path": "/admin/ops",
       "file": "app/(admin)/admin/ops/page.jsx",
       "kind": "private",
@@ -729,6 +877,22 @@
     {
       "path": "/admin/pay",
       "file": "app/(admin)/admin/pay/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/personal",
+      "file": "app/(admin)/admin/personal/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,
@@ -809,23 +973,8 @@
     {
       "path": "/admin/private-data",
       "file": "app/(admin)/admin/private-data/page.jsx",
-      "kind": "private",
-      "registered": false,
-      "indexable": false,
-      "sitemap": false,
-      "signals": {
-        "canonical": false,
-        "canonicalValues": [],
-        "noindex": "inherited",
-        "openGraph": false,
-        "jsonLd": false,
-        "ogUrls": []
-      }
-    },
-    {
-      "path": "/admin/private-data/documents",
-      "file": "app/(admin)/admin/private-data/documents/page.jsx",
-      "kind": "private",
+      "kind": "redirect",
+      "redirect": "/admin/personal",
       "registered": false,
       "indexable": false,
       "sitemap": false,
@@ -841,6 +990,22 @@
     {
       "path": "/admin/projects",
       "file": "app/(admin)/admin/projects/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/r2",
+      "file": "app/(admin)/admin/r2/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,
@@ -970,7 +1135,7 @@
       "path": "/admin/share",
       "file": "app/(admin)/admin/share/page.jsx",
       "kind": "redirect",
-      "redirect": "/admin/private-data/documents?view=shares",
+      "redirect": "/admin/contract-renewal",
       "registered": false,
       "indexable": false,
       "sitemap": false,
@@ -1113,6 +1278,22 @@
       }
     },
     {
+      "path": "/admin/supabase",
+      "file": "app/(admin)/admin/supabase/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
       "path": "/admin/syncblog-download",
       "file": "app/(admin)/admin/syncblog-download/page.jsx",
       "kind": "redirect",
@@ -1132,6 +1313,22 @@
     {
       "path": "/admin/system",
       "file": "app/(admin)/admin/system/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/tony-scrape",
+      "file": "app/(admin)/admin/tony-scrape/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,
@@ -2137,6 +2334,22 @@
       }
     },
     {
+      "path": "/grok-status",
+      "file": "app/(site)/grok-status/page.jsx",
+      "kind": "rich-page",
+      "registered": false,
+      "indexable": true,
+      "sitemap": false,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": true,
+        "jsonLd": true,
+        "ogUrls": []
+      }
+    },
+    {
       "path": "/guoqi-guodan",
       "file": "app/(site)/guoqi-guodan/page.jsx",
       "kind": "rich-page",
@@ -2904,7 +3117,7 @@
       "kind": "static",
       "registered": true,
       "indexable": true,
-      "sitemap": true,
+      "sitemap": false,
       "signals": {
         "canonical": true,
         "canonicalValues": [],
@@ -2919,14 +3132,16 @@
       "file": "app/(site)/resources/big-interaction-whitepaper/calendar/page.jsx",
       "kind": "static",
       "registered": true,
-      "indexable": true,
-      "sitemap": true,
+      "indexable": false,
+      "sitemap": false,
       "signals": {
         "canonical": true,
-        "canonicalValues": [],
-        "noindex": "inherited",
-        "openGraph": true,
-        "jsonLd": true,
+        "canonicalValues": [
+          "https://x.2aran.com/roundtable"
+        ],
+        "noindex": "explicit",
+        "openGraph": false,
+        "jsonLd": false,
         "ogUrls": []
       }
     },
@@ -2936,7 +3151,7 @@
       "kind": "static",
       "registered": true,
       "indexable": true,
-      "sitemap": true,
+      "sitemap": false,
       "signals": {
         "canonical": true,
         "canonicalValues": [],
@@ -2952,7 +3167,7 @@
       "kind": "static",
       "registered": true,
       "indexable": true,
-      "sitemap": true,
+      "sitemap": false,
       "signals": {
         "canonical": true,
         "canonicalValues": [],
@@ -3250,6 +3465,26 @@
       }
     },
     {
+      "path": "/resources/the-crowd",
+      "file": "app/(site)/resources/the-crowd/page.jsx",
+      "kind": "static",
+      "registered": true,
+      "indexable": true,
+      "sitemap": true,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [
+          "/resources/the-crowd"
+        ],
+        "noindex": "inherited",
+        "openGraph": true,
+        "jsonLd": true,
+        "ogUrls": [
+          "https://2aran.com/resources/the-crowd"
+        ]
+      }
+    },
+    {
       "path": "/resources/wallpapers",
       "file": "app/(site)/resources/wallpapers/page.jsx",
       "kind": "static",
@@ -3362,7 +3597,7 @@
       "kind": "static",
       "registered": true,
       "indexable": true,
-      "sitemap": true,
+      "sitemap": false,
       "signals": {
         "canonical": true,
         "canonicalValues": [],
@@ -3376,14 +3611,16 @@
       "path": "/resources/x-reply-clipboard-extension/docs",
       "file": "app/(site)/resources/x-reply-clipboard-extension/docs/page.jsx",
       "kind": "static",
-      "registered": false,
-      "indexable": true,
+      "registered": true,
+      "indexable": false,
       "sitemap": false,
       "signals": {
         "canonical": true,
-        "canonicalValues": [],
-        "noindex": "inherited",
-        "openGraph": true,
+        "canonicalValues": [
+          "https://x.2aran.com/theory"
+        ],
+        "noindex": "explicit",
+        "openGraph": false,
         "jsonLd": false,
         "ogUrls": []
       }
@@ -3928,9 +4165,9 @@
       "file": "app/(site)/tools/syncblog-publisher/page.jsx",
       "kind": "redirect",
       "redirect": "/tools/aran-distributor",
-      "registered": true,
+      "registered": false,
       "indexable": false,
-      "sitemap": true,
+      "sitemap": false,
       "signals": {
         "canonical": false,
         "canonicalValues": [],
@@ -4028,7 +4265,7 @@
         ],
         "noindex": "index",
         "openGraph": true,
-        "jsonLd": true,
+        "jsonLd": false,
         "ogUrls": [
           "/topics/ai-agents"
         ]
@@ -4048,7 +4285,7 @@
         ],
         "noindex": "index",
         "openGraph": true,
-        "jsonLd": true,
+        "jsonLd": false,
         "ogUrls": [
           "/topics/books"
         ]
@@ -4068,7 +4305,7 @@
         ],
         "noindex": "index",
         "openGraph": true,
-        "jsonLd": true,
+        "jsonLd": false,
         "ogUrls": [
           "/topics/editorial"
         ]
@@ -4088,7 +4325,7 @@
         ],
         "noindex": "index",
         "openGraph": true,
-        "jsonLd": true,
+        "jsonLd": false,
         "ogUrls": [
           "/topics/frontend-cloud"
         ]
@@ -4108,7 +4345,7 @@
         ],
         "noindex": "index",
         "openGraph": true,
-        "jsonLd": true,
+        "jsonLd": false,
         "ogUrls": [
           "/topics/openclaw"
         ]
@@ -4873,13 +5110,6 @@
       "message": "可索引页面缺少页面级 JSON-LD。"
     },
     {
-      "id": "jsonld.missing:/resources/x-reply-clipboard-extension/docs",
-      "rule": "jsonld.missing",
-      "route": "/resources/x-reply-clipboard-extension/docs",
-      "severity": "warning",
-      "message": "可索引页面缺少页面级 JSON-LD。"
-    },
-    {
       "id": "jsonld.missing:/resources/x-tweet-to-pdf-extension",
       "rule": "jsonld.missing",
       "route": "/resources/x-tweet-to-pdf-extension",
@@ -5016,6 +5246,41 @@
       "id": "jsonld.missing:/tools/syncblog-publisher/docs",
       "rule": "jsonld.missing",
       "route": "/tools/syncblog-publisher/docs",
+      "severity": "warning",
+      "message": "可索引页面缺少页面级 JSON-LD。"
+    },
+    {
+      "id": "jsonld.missing:/topics/ai-agents",
+      "rule": "jsonld.missing",
+      "route": "/topics/ai-agents",
+      "severity": "warning",
+      "message": "可索引页面缺少页面级 JSON-LD。"
+    },
+    {
+      "id": "jsonld.missing:/topics/books",
+      "rule": "jsonld.missing",
+      "route": "/topics/books",
+      "severity": "warning",
+      "message": "可索引页面缺少页面级 JSON-LD。"
+    },
+    {
+      "id": "jsonld.missing:/topics/editorial",
+      "rule": "jsonld.missing",
+      "route": "/topics/editorial",
+      "severity": "warning",
+      "message": "可索引页面缺少页面级 JSON-LD。"
+    },
+    {
+      "id": "jsonld.missing:/topics/frontend-cloud",
+      "rule": "jsonld.missing",
+      "route": "/topics/frontend-cloud",
+      "severity": "warning",
+      "message": "可索引页面缺少页面级 JSON-LD。"
+    },
+    {
+      "id": "jsonld.missing:/topics/openclaw",
+      "rule": "jsonld.missing",
+      "route": "/topics/openclaw",
       "severity": "warning",
       "message": "可索引页面缺少页面级 JSON-LD。"
     },
@@ -5429,13 +5694,6 @@
       "id": "registry.missing:/products/new-message-phone",
       "rule": "registry.missing",
       "route": "/products/new-message-phone",
-      "severity": "error",
-      "message": "普通静态页面未登记到统一注册表。"
-    },
-    {
-      "id": "registry.missing:/resources/x-reply-clipboard-extension/docs",
-      "rule": "registry.missing",
-      "route": "/resources/x-reply-clipboard-extension/docs",
       "severity": "error",
       "message": "普通静态页面未登记到统一注册表。"
     },

@@ -1,11 +1,20 @@
 import Link from 'next/link'
 
 import { TOPIC_HUB_GROUPS } from '../../../lib/content/topicHubs'
-import { latestHubDate, listHubRecent } from '../../../lib/content/topicHubRecent'
+import { latestHubDate } from '../../../lib/content/topicHubRecentMatch'
+import { listLiveHubRecent } from '../../../lib/content/topicHubRecentRuntime'
 import { SITE_AUTHORITY_LINKS } from '../../../lib/site/siteNav'
 import PageContainer from '../components/PageContainer'
 
-export function topicHubJsonLd(hub) {
+export function topicHubJsonLd(hub, recent = []) {
+  const seen = new Set()
+  const items = []
+  for (const item of [...recent, ...hub.leads]) {
+    const href = String(item?.href || '')
+    if (!href || seen.has(href)) continue
+    seen.add(href)
+    items.push(item)
+  }
   return {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -20,11 +29,11 @@ export function topicHubJsonLd(hub) {
     },
     mainEntity: {
       '@type': 'ItemList',
-      itemListElement: hub.leads.map((lead, index) => ({
+      itemListElement: items.map((item, index) => ({
         '@type': 'ListItem',
         position: index + 1,
-        name: lead.label,
-        url: lead.href.startsWith('http') ? lead.href : `https://2aran.com${lead.href.split('#')[0]}`,
+        name: item.label,
+        url: item.href.startsWith('http') ? item.href : `https://2aran.com${item.href.split('#')[0]}`,
       })),
     },
   }
@@ -89,7 +98,7 @@ function RecentStrip({ items }) {
       <div className="mb-3 flex items-baseline gap-3">
         <span className="inline-block h-2 w-2 rounded-full bg-[#d9772f]" aria-hidden="true" />
         <h2 className="mb-0 text-[17px] font-bold text-[var(--site-ink)]">最近更新</h2>
-        <span className="text-[12px] text-[var(--site-faint)]">按发布时间，持续追加</span>
+        <span className="text-[12px] text-[var(--site-faint)]">与已发布内容同步</span>
       </div>
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-3">
         {items.map((item) => (
@@ -111,13 +120,16 @@ function RecentStrip({ items }) {
   )
 }
 
-export default function TopicHubView({ hub }) {
+export default async function TopicHubView({ hub }) {
   const sections = hubSections(hub)
-  const recent = listHubRecent(hub.slug)
+  const recent = await listLiveHubRecent(hub.slug)
   const latest = latestHubDate(hub, recent)
+  const jsonLd = JSON.stringify(topicHubJsonLd(hub, recent)).replace(/</g, '\\u003c')
 
   return (
-    <PageContainer className="grid gap-8 py-6 md:py-8 lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-10">
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      <PageContainer className="grid gap-8 py-6 md:py-8 lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-10">
       <AuthorityIndex current={hub.path} />
       <div className="min-w-0">
         <header className="mb-6 rounded-2xl border border-[var(--site-line)] bg-[var(--site-panel)] px-5 py-5 md:px-7 md:py-6">
@@ -159,5 +171,6 @@ export default function TopicHubView({ hub }) {
         </footer>
       </div>
     </PageContainer>
+    </>
   )
 }

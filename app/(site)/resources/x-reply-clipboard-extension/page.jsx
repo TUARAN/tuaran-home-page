@@ -377,7 +377,7 @@ export const metadata = {
     '本地运行',
   ],
   alternates: {
-    canonical: PUBLIC_PATH,
+    canonical: RESOURCE_URL,
   },
   openGraph: {
     title,
@@ -465,10 +465,10 @@ export default function XReplyClipboardResourcePage() {
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <DownloadButton />
           <Link
-            href={`/resources/${RESOURCE_SLUG}/docs`}
+            href="https://x.2aran.com/theory#quick-start"
             className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-900 no-underline transition hover:border-slate-900 dark:border-white/20 dark:bg-white/10 dark:text-white"
           >
-            大互动智能体手册
+            大互动理论 · 实践篇
           </Link>
           <SharePageButton title={title} text={shareText} url={RESOURCE_URL} size="md" idleLabel="分享智能体" />
           <ArticleActionsDropdown label="更多">

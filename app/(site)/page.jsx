@@ -9,6 +9,7 @@ import {
   IconBrandX,
   IconBrandZhihu,
   IconArchive,
+  IconBolt,
   IconBuildingSkyscraper,
   IconBulb,
   IconCalendarEvent,
@@ -44,19 +45,26 @@ import { SitePresenceProvider } from './components/SitePresenceProvider'
 import HomeDiscoveryPanel from './components/HomeDiscoveryPanel'
 import HomePrimaryColumnsClient, { HomeInspirations } from './components/HomePrimaryColumnsClient'
 import HomeMasonry from './components/HomeMasonry'
+import HomeFilm from './components/HomeFilm'
+import HomeRechargeCard from './components/HomeRechargeCard'
 import { AVATAR_PATH } from '../../lib/auth/avatar'
 import HomeFeaturedReadingFallback from './components/HomeFeaturedReadingFallback'
 import HomeFeaturedReadingSlot from './components/HomeFeaturedReadingSlot'
 import { getLatestFeedItems } from './feed/data'
 import { SECONDARY_SITES } from '../../lib/site/secondarySites'
 import HomeCodexResetCard from './components/HomeCodexResetCard'
+import HomeGrokStatusCard from './components/HomeGrokStatusCard'
 import HomeOpinionSignals from './components/HomeOpinionSignals'
 import HomeRuanYifengFeed from './components/HomeRuanYifengFeed'
 import FestivalBanner from './components/FestivalBanner'
 import HomeAllianceBanner from './components/HomeAllianceBanner'
+import HomeMatrixLink from './components/HomeMatrixLink'
 import HomeDiarySeries from './components/HomeDiarySeries'
 import HomeYearSummaryCard from './components/HomeYearSummaryCard'
 import HomeGithubTrending from './components/HomeGithubTrending'
+import HomeFrontendWeekly from './components/HomeFrontendWeekly'
+import { getFrontendWeeklyData } from '../../lib/page-data/frontendWeekly'
+import { selectHomeFrontendWeeklyPreview } from '../../lib/home/homeFrontendWeekly.mjs'
 import HomeBranchEvolution from './components/HomeBranchEvolution'
 import HomeSectionCouplet from './components/HomeSectionCouplet'
 import { HomeSectionIconGlyph, HomeSectionIconLink } from './components/HomeSectionIconAction'
@@ -64,6 +72,7 @@ import archivedDiary from '../../public/data/article-archive/diary-self-reflecti
 import { previewFromDiary } from '../../lib/diary/diarySeries.mjs'
 
 const syncblogSite = SECONDARY_SITES.find((site) => site.id === 'syncblog')
+const rechargeSite = SECONDARY_SITES.find((site) => site.id === 'gptplus')
 
 export const revalidate = 60
 
@@ -129,8 +138,8 @@ const HOME_EXPLORE_GROUPS = [
     labelEn: 'More sites',
     tone: 'external',
     items: [
-      { id: 'poetry', href: 'https://poemcn.2aran.com/', title: '懂你诗词', titleEn: 'Dongni Poetry', desc: '古典诗词作品', descEn: 'Classical Chinese poetry', icon: IconFeather, external: true },
-      { id: 'codex-credit', href: 'https://gptplus.2aran.com', title: '低价 Codex 直充', titleEn: 'Codex credits', desc: '独立服务入口', descEn: 'Independent service', icon: IconCoin, external: true },
+      { id: 'poetry', href: 'https://poemcn.2aran.com/', title: '阿燃学诗', titleEn: 'Aran Learns Poetry', desc: '古典诗词作品', descEn: 'Classical Chinese poetry', icon: IconFeather, external: true },
+      { id: rechargeSite.id, href: rechargeSite.href, title: rechargeSite.label, titleEn: rechargeSite.labelEn, icon: IconBolt, external: true },
     ],
   },
 ]
@@ -402,7 +411,7 @@ function ProfileCard() {
         </div>
         <div className="home-profile-heading home-heading-with-couplet">
           <div>
-            <p className="home-kicker">03 · About</p>
+            <p className="home-kicker">About</p>
             <h2 className="home-section-title"><T zh="站长" en="Site owner" /></h2>
           </div>
           <HomeSectionCouplet section="profile" />
@@ -451,7 +460,7 @@ function ProfileCard() {
   )
 }
 
-function PolishedHomePage({ featuredReading, inspirations, diaryPreview }) {
+function PolishedHomePage({ featuredReading, inspirations, diaryPreview, frontendWeeklyPreview }) {
   return (
     <main className="home-polished-root home-page">
       <script
@@ -459,18 +468,26 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview }) {
           __html: `(function(){try{var t='';var e=performance.getEntriesByType&&performance.getEntriesByType('navigation');if(e&&e[0])t=e[0].type;else if(performance.navigation&&performance.navigation.type===1)t='reload';if(t==='reload')document.documentElement.setAttribute('data-home-batch-reload','1');}catch(err){}})();`,
         }}
       />
-      <h1 className="sr-only">
-        <T zh="涂阿燃的网络日志：前端与 AI 工程、技术情报、知识库与社会调研" en="TUARAN's web log: frontend and AI engineering, tech intelligence, knowledge base and research" />
-      </h1>
       <div className="home-backdrop" aria-hidden="true" />
+      <h1 className="sr-only"><T zh="涂阿燃的网络日志" en="TUARAN’s Weblog" /></h1>
       <HomeAllianceBanner />
       <FestivalBanner />
       <HomeMasonry>
         <div className="home-masonry-item">
-          <HomePrimaryColumnsClient featuredReading={featuredReading} />
+          <HomeRechargeCard site={rechargeSite} />
+        </div>
+        <div className="home-masonry-item">
+          {/* 让短片跟着精选列表排版，避免多栏瀑布流将它提前填入首屏。 */}
+          <div className="flex min-w-0 flex-col gap-4">
+            <HomePrimaryColumnsClient featuredReading={featuredReading} />
+            <HomeFilm />
+          </div>
         </div>
         <div className="home-masonry-item lg:hidden">
           <HomeCodexResetCard />
+        </div>
+        <div className="home-masonry-item lg:hidden">
+          <HomeGrokStatusCard />
         </div>
         <div className="home-masonry-item"><HomeBookCards /></div>
         <div className="home-masonry-item">
@@ -495,6 +512,7 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview }) {
         <div className="home-masonry-item">
           <HomeBranchEvolution />
         </div>
+        <HomeFrontendWeekly initial={frontendWeeklyPreview} />
         <HomeGithubTrending />
 
         <aside className="home-masonry-item home-side-stack hidden lg:block">
@@ -503,6 +521,10 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview }) {
 
         <aside className="home-masonry-item home-side-stack hidden lg:block">
           <HomeCodexResetCard />
+        </aside>
+
+        <aside className="home-masonry-item home-side-stack hidden lg:block">
+          <HomeGrokStatusCard />
         </aside>
 
         <aside className="home-masonry-item home-side-stack hidden lg:block">
@@ -531,6 +553,9 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview }) {
             </div>
           </section>
         </aside>
+        <div className="home-masonry-item px-[0.9rem] md:px-0">
+          <HomeMatrixLink inMasonry />
+        </div>
       </HomeMasonry>
 
       <div className="home-footer flex justify-center pb-20 text-xs md:hidden">
@@ -544,6 +569,7 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview }) {
 export default function HomePage() {
   const inspirations = getLatestFeedItems(8)
   const diaryPreview = previewFromDiary(archivedDiary)
+  const frontendWeeklyPreview = selectHomeFrontendWeeklyPreview(getFrontendWeeklyData().weekly)
 
   return (
     <SitePresenceProvider>
@@ -555,6 +581,7 @@ export default function HomePage() {
         )}
         inspirations={inspirations}
         diaryPreview={diaryPreview}
+        frontendWeeklyPreview={frontendWeeklyPreview}
       />
     </SitePresenceProvider>
   )

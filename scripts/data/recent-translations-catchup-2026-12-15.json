@@ -1,0 +1,118 @@
+{
+  "createdAt": "2026-12-15",
+  "timezone": "Asia/Shanghai",
+  "dailyRegularArticles": 2,
+  "dailyBacklogArticleLimit": 1,
+  "platformIds": [
+    "juejin",
+    "twitter",
+    "weibo",
+    "csdn",
+    "xiaohongshu",
+    "toutiao",
+    "51cto"
+  ],
+  "articles": [
+    {
+      "order": 1,
+      "slug": "openrouter-claude-skills",
+      "title": "Claude Skills 是什么，以及它们如何运作",
+      "sourceDate": "2026-12-09",
+      "url": "https://2aran.com/articles/research/topics/openrouter-claude-skills",
+      "state": "pending_verification",
+      "platformResults": {},
+      "attempts": []
+    },
+    {
+      "order": 2,
+      "slug": "unhobbling-agent-harnesses",
+      "title": "解除智能体框架的束缚",
+      "sourceDate": "2026-12-09",
+      "url": "https://2aran.com/articles/research/topics/unhobbling-agent-harnesses",
+      "state": "pending_verification",
+      "platformResults": {},
+      "attempts": []
+    },
+    {
+      "order": 3,
+      "slug": "cloudflare-security-audit-skill",
+      "title": "开源新版 security-audit 技能：从找到与遗漏的漏洞里长出来",
+      "sourceDate": "2026-12-10",
+      "url": "https://2aran.com/articles/research/topics/cloudflare-security-audit-skill",
+      "state": "pending_verification",
+      "platformResults": {},
+      "attempts": []
+    },
+    {
+      "order": 4,
+      "slug": "vercel-state-of-production-ai-2026",
+      "title": "2026 年生产环境 AI 现状",
+      "sourceDate": "2026-12-10",
+      "url": "https://2aran.com/articles/research/topics/vercel-state-of-production-ai-2026",
+      "state": "pending_verification",
+      "platformResults": {},
+      "attempts": []
+    },
+    {
+      "order": 5,
+      "slug": "beaker-do-you-really-need-rl",
+      "title": "你的智能体真的需要强化学习吗？",
+      "sourceDate": "2026-12-11",
+      "url": "https://2aran.com/articles/research/topics/beaker-do-you-really-need-rl",
+      "state": "pending_verification",
+      "platformResults": {},
+      "attempts": []
+    },
+    {
+      "order": 6,
+      "slug": "dor-cohen-from-neurons-to-notes",
+      "title": "从神经元到笔记：AI 智能体为什么学不会",
+      "sourceDate": "2026-12-11",
+      "url": "https://2aran.com/articles/research/topics/dor-cohen-from-neurons-to-notes",
+      "state": "pending_verification",
+      "platformResults": {},
+      "attempts": []
+    },
+    {
+      "order": 7,
+      "slug": "uber-evals-agent-skills",
+      "title": "Uber 每月如何评估 100 万次智能体技能调用",
+      "sourceDate": "2026-12-12",
+      "url": "https://2aran.com/articles/research/topics/uber-evals-agent-skills",
+      "state": "pending_verification",
+      "platformResults": {},
+      "attempts": []
+    },
+    {
+      "order": 8,
+      "slug": "expand-mdbench-v2",
+      "title": "智能体看得见网页吗？MDBench v2 发布",
+      "sourceDate": "2026-12-12",
+      "url": "https://2aran.com/articles/research/topics/expand-mdbench-v2",
+      "state": "pending_verification",
+      "platformResults": {},
+      "attempts": []
+    },
+    {
+      "order": 9,
+      "slug": "randal-olson-superpowers-plugin",
+      "title": "Superpowers 插件很可能正在让你的 AI 编码智能体变差",
+      "sourceDate": "2026-12-13",
+      "url": "https://2aran.com/articles/research/topics/randal-olson-superpowers-plugin",
+      "state": "pending_verification",
+      "platformResults": {},
+      "attempts": []
+    },
+    {
+      "order": 10,
+      "slug": "ahrefs-get-cited-by-chatgpt",
+      "title": "如何让 ChatGPT 引用你（基于 Ahrefs 数据）",
+      "sourceDate": "2026-12-13",
+      "url": "https://2aran.com/articles/research/topics/ahrefs-get-cited-by-chatgpt",
+      "state": "pending_verification",
+      "platformResults": {},
+      "attempts": []
+    }
+  ],
+  "runs": []
+}

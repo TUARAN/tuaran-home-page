@@ -16,6 +16,8 @@ import { AdminButton, AdminPage, Section, StatCard, StatusPill } from '../../com
 import GeoCitationPrompts from './GeoCitationPrompts'
 import SeoRegistryTable from './SeoRegistryTable'
 import SeoGrowthRoadmap from './SeoGrowthRoadmap'
+import IndexNowRunsSection from './IndexNowRunsSection'
+import SearchFeedbackSection from './SearchFeedbackSection'
 
 const STATUS_META = {
   stable: { label: '稳定运行', tone: 'success' },
@@ -241,6 +243,9 @@ export default async function SeoManagementConsole() {
           关闭 Bot Fight Mode，避免 JS 挑战把 AI 爬虫挡在正文之外。
         </p>
       </Section>
+
+      <IndexNowRunsSection />
+      <SearchFeedbackSection />
 
       <Section
         className="mt-5"

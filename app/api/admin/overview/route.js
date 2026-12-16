@@ -6,6 +6,7 @@ import { listSiteUsers } from '../../../../lib/auth/userDirectory'
 import { getD1QuickStatus } from '../../../../lib/admin/dbAdmin'
 import { RESEARCH_STYLE_TEMPLATES } from '../../../../lib/research/researchStyleTemplates'
 import { loadOverviewTodayRankings } from '../../../../lib/admin/overviewTodayRankings.mjs'
+import { countLoginsToday } from '../../../../lib/admin/overviewLoginCounts.mjs'
 import { summarizePaidOrders } from '../../../../lib/pay/summary.mjs'
 import { shanghaiDayStartMs } from '../../../../lib/site/analyticsSources.mjs'
 
@@ -44,7 +45,7 @@ export async function GET(req) {
       status: 'unavailable',
       generatedAt: Date.now(),
       badges: {},
-      users: { count: null },
+      users: { count: null, loginsToday: null, registrationsToday: null },
       pv: { total: null, today: null },
       uv: { total: null, today: null },
       db: { status: 'unavailable', tables: null, name: null },
@@ -81,7 +82,7 @@ export async function GET(req) {
       60,
       async () => {
         const todayStart = shanghaiDayStartMs()
-        const [users, dbSnap, pvTotalRow, pvTodayRow, uvRow, pay] = await Promise.all([
+        const [users, dbSnap, pvTotalRow, pvTodayRow, uvRow, pay, activeLoginRows] = await Promise.all([
           listSiteUsers(db).catch(() => []),
           getD1QuickStatus(db).catch(() => ({ status: 'error', tableCount: null })),
           db.prepare("SELECT COUNT(*) AS total FROM research_pv_hits WHERE quality = 'qualified'").first().catch(() => null),
@@ -104,8 +105,31 @@ export async function GET(req) {
             .first()
             .catch(() => null),
           summarizePaidOrders(db, todayStart).catch(() => null),
+          db
+            .prepare(
+              `SELECT DISTINCT user_id AS id
+               FROM research_pv_hits
+               WHERE quality = 'qualified'
+                 AND created_at >= ?1
+                 AND visitor_type = 'user'
+                 AND user_id <> ''`
+            )
+            .bind(todayStart)
+            .all()
+            .catch(() => ({ results: [] })),
         ])
 
+        // 今日登录：今天完成登录的账号，加上今天以登录身份产生有效阅读的账号。同一个人只计一次。
+        // 会话最长 7 天，last_seen_at 只在登录握手时更新，只看目录会漏掉仍在登录态里阅读的人。
+        const loginsToday = countLoginsToday(
+          users,
+          (activeLoginRows?.results || []).map((row) => row.id),
+          todayStart,
+        )
+        const registrationsToday = users.reduce(
+          (sum, user) => sum + (Number(user.firstSeenAt) >= todayStart ? 1 : 0),
+          0,
+        )
         const recentUsers = users.slice(0, 5).map((u) => ({
           id: u.id,
           name: u.name || u.login || u.id,
@@ -121,7 +145,7 @@ export async function GET(req) {
           status: 'ok',
           generatedAt: Date.now(),
           badges: { users: users.length },
-          users: { count: users.length },
+          users: { count: users.length, loginsToday, registrationsToday },
           pv: {
             total: Math.max(0, Number(pvTotalRow?.total) || 0),
             today: Math.max(0, Number(pvTodayRow?.today) || 0),

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   IconAdjustmentsHorizontal,
   IconBell,
+  IconCalendarCheck,
   IconCheck,
   IconChevronRight,
   IconDeviceDesktop,
@@ -363,6 +364,11 @@ function ChannelTrigger({ channel, isOpen, isActive, pathname, searchParams, onT
         <span className="relative">
           {navLabel(channel, locale)}
           {channel.key === 'community' ? <span className="site-nav-vip-badge">VIP</span> : null}
+          {channel.key === 'ranbi' ? (
+            <span className="site-nav-checkin-badge" title={pick(locale, '每日签到', 'Daily check-in')}>
+              <IconCalendarCheck size={11} stroke={2.2} aria-hidden="true" />
+            </span>
+          ) : null}
         </span>
         <ChevronDown />
       </Link>

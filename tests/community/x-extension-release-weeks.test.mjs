@@ -58,7 +58,7 @@ test('loadXExtensionReleaseWeeks reads the live README changelog', () => {
   assert.ok(weeks.length >= 3)
   assert.equal(weeks.at(-1)?.week, 0)
   assert.equal(weeks.find((item) => item.week === 1)?.weekStart, '2026-10-12')
-  const docsPage = readFileSync(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/page.jsx', import.meta.url), 'utf8')
+  const docsPage = readFileSync(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/ManualChapters.jsx', import.meta.url), 'utf8')
   assert.match(docsPage, /loadXExtensionReleaseWeeks/)
   assert.match(docsPage, /周总结/)
   assert.doesNotMatch(docsPage, /const RELEASES = \[/)

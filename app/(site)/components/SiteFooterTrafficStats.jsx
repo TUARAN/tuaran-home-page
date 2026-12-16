@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { Children, Fragment, useEffect, useState } from 'react'
+import { IconChartBar } from '@tabler/icons-react'
 
 import { pick } from '../../../lib/site/i18n'
 import { useLocale } from './LocaleProvider'
@@ -65,9 +66,9 @@ function StatMetrics({ children }) {
   )
 }
 
-function StatRow({ title, children }) {
+function StatRow({ title, children, className = '' }) {
   return (
-    <div className="mt-2.5 flex flex-wrap items-baseline gap-y-1">
+    <div className={['flex min-w-0 flex-wrap items-baseline gap-y-1', className].join(' ')}>
       {title ? (
         <>
           <span className="shrink-0 text-[11px] font-medium text-[var(--site-muted)]">{title}</span>
@@ -158,7 +159,7 @@ export default function SiteFooterTrafficStats({ className = '' }) {
   return (
     <div
       className={[
-        'site-footer-traffic-stats mt-5 max-w-sm text-[13px] leading-snug',
+        'site-footer-traffic-stats w-full text-[13px] leading-snug',
         !stats ? 'opacity-80' : '',
         className,
       ].join(' ')}
@@ -168,34 +169,37 @@ export default function SiteFooterTrafficStats({ className = '' }) {
       <div className={sectionRuleClass}>
         <Link
           href={detailPath}
-          className="text-[13px] font-semibold text-[var(--site-ink)] underline decoration-[color-mix(in_srgb,var(--site-line)_75%,transparent)] underline-offset-[3px] transition-colors hover:decoration-[var(--site-muted)]"
-          title={pick(locale, '查看完整访问统计', 'Open traffic dashboard')}
+          className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--site-ink)] underline decoration-[color-mix(in_srgb,var(--site-line)_75%,transparent)] underline-offset-[3px] transition-colors hover:decoration-[var(--site-muted)]"
+          title={pick(locale, '打开 Umami 访问统计', 'Open the Umami traffic dashboard')}
         >
+          <IconChartBar size={14} stroke={1.8} aria-hidden="true" />
           {pick(locale, '访问统计', 'Traffic')}
         </Link>
       </div>
 
-      <StatRow>
-        <StatPair value={totalPvValue} label={labels.totalPv} hint={hints.totalPv} />
-        <StatPair value={weekPvValue} label={labels.weekPv} hint={hints.weekPv} />
-        <StatPair value={weekUvValue} label={labels.weekUv} hint={hints.weekUv} />
-      </StatRow>
+      <div className="mt-3 flex flex-col gap-2.5 lg:flex-row lg:items-baseline lg:justify-between lg:gap-10">
+        <StatRow>
+          <StatPair value={totalPvValue} label={labels.totalPv} hint={hints.totalPv} />
+          <StatPair value={weekPvValue} label={labels.weekPv} hint={hints.weekPv} />
+          <StatPair value={weekUvValue} label={labels.weekUv} hint={hints.weekUv} />
+        </StatRow>
 
-      <StatRow title={labels.siteLatency}>
-        <StatPair value={currentLatencyValue} label={labels.currentLatency} hint={currentLatencyHint} />
-        <StatPair value={avgLatencyValue} label={labels.avgLatency} hint={avgLatencyHint} />
-      </StatRow>
+        <StatRow title={labels.siteLatency}>
+          <StatPair value={currentLatencyValue} label={labels.currentLatency} hint={currentLatencyHint} />
+          <StatPair value={avgLatencyValue} label={labels.avgLatency} hint={avgLatencyHint} />
+        </StatRow>
 
-      <StatRow title={labels.visitors}>
-        <StatPair value={totalVisitorsValue} label={labels.totalVisitors} hint={hints.totalVisitors} />
-        <span className="inline-flex items-baseline gap-1.5" title={onlineHint}>
-          <span className="text-[12px] text-[var(--site-faint)]">{labels.online}</span>
-          {onlineCount != null ? (
-            <span className="mb-[2px] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
+        <StatRow title={labels.visitors}>
+          <StatPair value={totalVisitorsValue} label={labels.totalVisitors} hint={hints.totalVisitors} />
+          {onlineValue !== '—' ? (
+            <span className="inline-flex items-baseline gap-1.5" title={onlineHint}>
+              <span className="text-[12px] text-[var(--site-faint)]">{labels.online}</span>
+              <span className="mb-[2px] h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span className="tabular-nums text-[13px] font-medium text-[var(--site-ink)]">{onlineValue}</span>
+            </span>
           ) : null}
-          <span className="tabular-nums text-[13px] font-medium text-[var(--site-ink)]">{onlineValue}</span>
-        </span>
-      </StatRow>
+        </StatRow>
+      </div>
 
       {usingFallback ? (
         <p className="mt-2 text-[11px] leading-relaxed text-[var(--site-faint)]">

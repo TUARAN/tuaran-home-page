@@ -14,6 +14,8 @@ const context = require('../../tools/x-reply-clipboard-extension/context.js')
 const background = require('../../tools/x-reply-clipboard-extension/background.js')
 const autoLike = require('../../tools/x-reply-clipboard-extension/autoLike.js')
 const receipt = require('../../tools/x-reply-clipboard-extension/receipt.js')
+// The default model goes through the site proxy, which needs the community invite code.
+globalThis.XrcCommunityReceipt = { ...receipt, async readSecret() { return 'test-secret' } }
 const devUpdate = require('../../tools/x-reply-clipboard-extension/devUpdate.js')
 const extensionDir = new URL('../../tools/x-reply-clipboard-extension/', import.meta.url)
 const contentSourceForHelpers = await readFile(new URL('content.js', extensionDir), 'utf8')
@@ -2247,7 +2249,7 @@ test('scheduled starts bypass manual waiting-button actions', async () => {
     resumeManuallyStoppedTask: async () => { manualActions += 1; return false },
     getLikeController: () => ({ start() { likeState.running = true; starts += 1 } }),
     postApi: { setPostKind() {}, start() { state.poster.running = true; starts += 1 } },
-    flushConfigSave: async () => true, loadAiSettings: async () => {},
+    flushConfigSave: async () => true, loadAiSettings: async () => {}, modelReady: () => true,
     isTaskUnlimited: () => false,
     registerCurrentTaskTab() {}, updatePosterState() {}, renderPanel() {},
   })
@@ -2344,13 +2346,13 @@ test('all seven task panels show the same blocked state with a readable reason',
   assert.match(source, /Do not embed a frozen countdown here/)
 })
 
-test('missing DeepSeek key guide opens model settings and focuses its saved key field', async () => {
+test('unfinished custom model guide opens model settings and focuses its endpoint field', async () => {
   const source = await readFile(new URL('content.js', extensionDir), 'utf8')
   const definition = source.match(/  function openModelSettingsForKey\(panel(?:, [^\)]*)?\) \{[\s\S]*?\n  \}/)?.[0]
   assert.ok(definition)
   let focused = 0
   const panel = { querySelector(selector) {
-    assert.equal(selector, '[data-xrc-config-key]')
+    assert.equal(selector, '[data-xrc-custom-base-url]')
     return { focus() { focused += 1 } }
   } }
   const context = vm.createContext({
@@ -2931,7 +2933,8 @@ test('daily report panel relies on automatic sync instead of manual upload or pu
   assert.doesNotMatch(content, /同步云端/)
   assert.doesNotMatch(content, /上传当日报告/)
   // X 的监控与排班在 X 站后台；主站后台不再保留插件监控页。
-  assert.match(console_, /插件与排班/)
+  assert.match(console_, /插件状态/)
+  assert.match(console_, /排班/)
   assert.match(console_, /schedule-set/)
   assert.match(console_, /task-start/)
   assert.match(console_, /task-stop/)
@@ -6842,285 +6845,80 @@ test('Grok mention duplication is managed and the composer rewrite retries autom
   assert.equal(textbox.text, phrase)
 })
 
-test('verified MobileOffice bridge handles replies and connection tests without DeepSeek', async () => {
+test('default model posts to the site proxy with the community invite code and no model key', async () => {
+  const originalChrome = globalThis.chrome
   const originalFetch = globalThis.fetch
-  const requests = []
+  const calls = []
+  globalThis.chrome = { storage: { local: { async get() { return { xrcAiSettings: {} } } } } }
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, headers: options.headers, body: JSON.parse(options.body) })
+    return { ok: true, async json() { return { choices: [{ message: { content: '默认模型回复' } }] } } }
+  }
+  try {
+    const reply = await background.callDeepSeek({ postText: '今天天气不错' })
+    assert.equal(reply, '默认模型回复')
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].url, 'https://2aran.com/api/community-actions/model-chat')
+    assert.equal(calls[0].headers['x-community-action-secret'], 'test-secret')
+    assert.equal(calls[0].headers.authorization, undefined)
+    assert.equal(calls[0].body.model, undefined)
+    assert.equal(calls[0].body.thinking, undefined)
+  } finally {
+    globalThis.chrome = originalChrome
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('custom model calls the standard OpenAI chat endpoint with its own key and model', async () => {
+  const originalChrome = globalThis.chrome
+  const originalFetch = globalThis.fetch
+  const calls = []
   globalThis.chrome = { storage: { local: { async get() { return { xrcAiSettings: {
-    replyProviders: ['mobileoffice'], mobileOfficeToken: 'test-token', mobileOfficeVerified: true
+    modelMode: 'custom', customBaseUrl: 'https://api.example.com/v1/', customModel: 'my-model', customApiKey: 'custom-key',
   } } } } } }
   globalThis.fetch = async (url, options) => {
-    requests.push({ url, options })
-    return { ok: true, async json() { return { reply: options.body.includes('连接成功') ? '连接成功' : '说得好！' } } }
+    calls.push({ url, headers: options.headers, body: JSON.parse(options.body) })
+    return { ok: true, async json() { return { choices: [{ message: { content: '自定义回复' } }] } } }
   }
   try {
-    assert.equal(await background.callDeepSeek({ postText: '今天进展不错' }), '说得好！')
-    assert.equal(requests.length, 1)
-    assert.equal(requests[0].url, 'http://127.0.0.1:8765/chat')
-    assert.equal(requests[0].options.headers['X-Bridge-Token'], 'test-token')
-    assert.match(JSON.parse(requests[0].options.body).prompt, /今天进展不错/)
-    assert.deepEqual(await background.handleMessage({ type: 'xrc-ai-mobileoffice-test', token: 'test-token' }), { ok: true, reply: '连接成功' })
-    const completion = await background.fetchConfiguredModel('https://api.deepseek.com/chat/completions', {
-      body: JSON.stringify({ messages: [{ role: 'system', content: '只输出正文' }, { role: 'user', content: '发帖素材' }] })
-    })
-    assert.equal((await completion.json()).choices[0].message.content, '说得好！')
-    assert.match(JSON.parse(requests.at(-1).options.body).prompt, /发帖素材/)
-    assert.ok(requests.every((request) => request.url === 'http://127.0.0.1:8765/chat'))
+    assert.equal(await background.callDeepSeek({ postText: '今天天气不错' }), '自定义回复')
+    assert.equal(calls[0].url, 'https://api.example.com/v1/chat/completions')
+    assert.equal(calls[0].headers.authorization, 'Bearer custom-key')
+    assert.equal(calls[0].headers['x-community-action-secret'], undefined)
+    assert.equal(calls[0].body.model, 'my-model')
   } finally {
+    globalThis.chrome = originalChrome
     globalThis.fetch = originalFetch
-    delete globalThis.chrome
   }
 })
 
-test('MobileOffice selection requires a successful connection test', async () => {
-  globalThis.chrome = { storage: { local: { async get() { return { xrcAiSettings: {
-    replyProviders: ['mobileoffice'], mobileOfficeToken: 'test-token', mobileOfficeVerified: false
-  } } } } } }
-  try {
-    await assert.rejects(background.callDeepSeek({ postText: '你好' }), /测试 MobileOffice 连接/)
-  } finally { delete globalThis.chrome }
-})
-
-test('MobileOffice failure keeps saved keys and falls through to DeepSeek', async () => {
+test('an unfinished custom model is refused before any request', async () => {
+  const originalChrome = globalThis.chrome
   const originalFetch = globalThis.fetch
-  const requests = []
-  globalThis.chrome = { storage: { local: { async get() { return { xrcAiSettings: {
-    replyProviders: ['mobileoffice', 'deepseek', 'nas', 'bai'], mobileOfficeToken: 'test-token', mobileOfficeVerified: true,
-    apiKey: 'sk-12345678', baiApiKey: 'sk-87654321'
-  } } } } } }
-  globalThis.fetch = async (url) => {
-    requests.push(url)
-    if (url.includes('127.0.0.1')) throw new TypeError('bridge offline')
-    return { ok: true, async json() { return { choices: [{ message: { content: '继续使用 DeepSeek' } }] } } }
-  }
+  let fetched = 0
+  globalThis.chrome = { storage: { local: { async get() { return { xrcAiSettings: { modelMode: 'custom', customBaseUrl: '', customModel: '' } } } } } }
+  globalThis.fetch = async () => { fetched += 1; return { ok: true, async json() { return {} } } }
   try {
-    assert.equal(await background.callDeepSeek({ postText: '你好' }), '继续使用 DeepSeek')
-    assert.deepEqual(requests, ['http://127.0.0.1:8765/chat', 'https://api.deepseek.com/chat/completions'])
+    await assert.rejects(background.callDeepSeek({ postText: '你好' }), /自定义模型缺少接口地址或模型名/)
+    assert.equal(fetched, 0)
   } finally {
+    globalThis.chrome = originalChrome
     globalThis.fetch = originalFetch
-    delete globalThis.chrome
   }
 })
 
-test('temporary DeepSeek overload falls back to NAS with the same reply context', async () => {
+test('default model errors explain quota and missing setup without naming a provider key', async () => {
+  const originalChrome = globalThis.chrome
   const originalFetch = globalThis.fetch
-  const originalReceipt = globalThis.XrcCommunityReceipt
-  const requests = []
-  globalThis.chrome = { storage: { local: { async get() { return { xrcAiSettings: { apiKey: 'sk-12345678', replyProviders: ['deepseek', 'nas', 'bai'], replyProvidersDefaultVersion: 2 }, xrcAccountHandle: 'Tuaran' } } } } }
-  globalThis.XrcCommunityReceipt = { async readSecret() { return 'test-secret' } }
-  globalThis.fetch = async (url, options) => {
-    requests.push({ url, options })
-    if (url.includes('api.deepseek.com')) return {
-      ok: false, status: 503,
-      async json() { return { error: { message: 'Service is too busy' } } },
-    }
-    return { ok: true, async json() { return { content: '谢谢提醒，我再说清楚点。' } } }
-  }
+  globalThis.chrome = { storage: { local: { async get() { return { xrcAiSettings: {} } } } } }
   try {
-    const reply = await background.callDeepSeek({
-      postText: '对方回复',
-      conversation: { ownPost: { text: '我的帖子' }, reply: { text: '对方回复' } },
-    })
-    assert.equal(reply, '谢谢提醒，我再说清楚点。')
-    assert.equal(requests.length, 2)
-    assert.equal(requests[1].url, 'https://2aran.com/api/community-actions/model-fallback')
-    assert.equal(requests[1].options.headers['x-community-action-secret'], 'test-secret')
-    assert.match(JSON.parse(requests[1].options.body).messages[1].content, /我的帖子：\n我的帖子/)
-
-    requests.length = 0
-    globalThis.fetch = async (url) => {
-      requests.push({ url })
-      return { ok: false, status: 401, async json() { return { error: { message: 'Invalid API key' } } } }
-    }
-    await assert.rejects(background.callDeepSeek({ postText: '你好' }), /Invalid API key/)
-    assert.equal(requests.length, 2)
+    globalThis.fetch = async () => ({ ok: false, status: 429, async json() { return { error: { code: 'RATE_LIMITED' } } } })
+    await assert.rejects(background.callDeepSeek({ postText: '你好' }), /本小时额度已用完/)
+    globalThis.fetch = async () => ({ ok: false, status: 503, async json() { return { error: { code: 'MISSING_DEEPSEEK_API_KEY' } } } })
+    await assert.rejects(background.callDeepSeek({ postText: '你好' }), /默认模型暂未开通/)
   } finally {
+    globalThis.chrome = originalChrome
     globalThis.fetch = originalFetch
-    globalThis.XrcCommunityReceipt = originalReceipt
-    delete globalThis.chrome
-  }
-})
-
-test('NAS failure falls back to configured B.AI without losing reply context', async () => {
-  const originalFetch = globalThis.fetch
-  const originalReceipt = globalThis.XrcCommunityReceipt
-  const requests = []
-  const progress = []
-  globalThis.chrome = { storage: { local: { async get() { return { xrcAiSettings: { apiKey: 'sk-12345678', baiApiKey: 'sk-bai-test-key', replyProviders: ['deepseek', 'nas', 'bai'], replyProvidersDefaultVersion: 2 }, xrcAccountHandle: 'Tuaran' } } } } }
-  globalThis.XrcCommunityReceipt = { async readSecret() { return 'test-secret' } }
-  globalThis.fetch = async (url, options) => {
-    requests.push({ url, options })
-    if (url.includes('api.deepseek.com')) return { ok: false, status: 503, async json() { return { error: { message: 'Service is too busy' } } } }
-    if (url.includes('2aran.com')) return { ok: false, status: 502, async json() { return { error: 'OLLAMA_API_TIMEOUT' } } }
-    return { ok: true, async json() { return { output: [{ type: 'message', content: [{ type: 'output_text', text: '谢谢提醒，我再核对一下。' }] }] } } }
-  }
-  try {
-    const reply = await background.callDeepSeek({
-      postText: '生日快乐',
-      conversation: { ownPost: { text: '我今天过生日' }, reply: { text: '生日快乐' } },
-      onProgress: (status) => progress.push(status),
-    })
-    assert.equal(reply, '谢谢提醒，我再核对一下。')
-    assert.deepEqual(progress, [
-      '正在读取模型设置…',
-      '正在请求 DeepSeek 生成回复…',
-      'DeepSeek 暂不可用，正在尝试 NAS 模型…',
-      'NAS 暂不可用，正在尝试 B.AI 模型…',
-    ])
-    assert.equal(requests.length, 3)
-    assert.equal(requests[2].url, 'https://api.b.ai/v1/responses')
-    assert.equal(requests[2].options.headers.authorization, 'Bearer sk-bai-test-key')
-    const baiBody = JSON.parse(requests[2].options.body)
-    assert.equal(baiBody.model, 'gpt-6-luna')
-    assert.equal(baiBody.reasoning.effort, 'none')
-    assert.match(baiBody.input[0].content, /我的帖子：\n我今天过生日/)
-    assert.match(baiBody.input[0].content, /生日快乐/)
-  } finally {
-    globalThis.fetch = originalFetch
-    globalThis.XrcCommunityReceipt = originalReceipt
-    delete globalThis.chrome
-  }
-})
-
-test('saved reply keys enable DeepSeek and B.AI unless all models were explicitly disabled', async () => {
-  const originalFetch = globalThis.fetch
-  const requests = []
-  const progress = []
-  let settings = { apiKey: 'sk-12345678', baiApiKey: 'sk-bai-test-key', replyProviders: ['deepseek', 'bai'], replyProvidersManual: true }
-  globalThis.chrome = { storage: { local: { async get() { return { xrcAiSettings: settings } } } } }
-  globalThis.fetch = async (url) => {
-    requests.push(url)
-    if (url.includes('api.deepseek.com')) return { ok: false, status: 503, async json() { return { error: { message: 'Service is too busy' } } } }
-    return { ok: true, async json() { return { output: [{ type: 'message', content: [{ type: 'output_text', text: 'B.AI 回复' }] }] } } }
-  }
-  try {
-    assert.equal(await background.callDeepSeek({ postText: '你好', onProgress: (status) => progress.push(status) }), 'B.AI 回复')
-    assert.deepEqual(requests, ['https://api.deepseek.com/chat/completions', 'https://api.b.ai/v1/responses'])
-    assert.equal(progress.some((status) => status.includes('NAS')), false)
-    settings = { ...settings, replyProviders: [], replyProvidersManual: true, replyProvidersDisabled: ['deepseek', 'bai'] }
-    await assert.rejects(background.callDeepSeek({ postText: '你好' }), /请至少启用一个回复模型/)
-  } finally {
-    globalThis.fetch = originalFetch
-    delete globalThis.chrome
-  }
-})
-
-test('legacy provider selection preserves NAS and all saved keys', async () => {
-  const originalFetch = globalThis.fetch
-  const originalReceipt = globalThis.XrcCommunityReceipt
-  const storage = { xrcAiSettings: { apiKey: 'sk-12345678', baiApiKey: 'sk-bai-test-key', replyProviders: ['deepseek', 'nas', 'bai'] } }
-  const requests = []
-  globalThis.chrome = { storage: { local: {
-    async get(key) { return typeof key === 'string' ? { [key]: storage[key] } : storage },
-    async set(value) { Object.assign(storage, value) },
-  } } }
-  globalThis.XrcCommunityReceipt = { async readSecret() { return 'test-secret' } }
-  globalThis.fetch = async (url) => {
-    requests.push(url)
-    if (url.includes('api.deepseek.com')) return { ok: false, status: 503, async json() { return { error: { message: 'Service is too busy' } } } }
-    return { ok: true, async json() { return { output: [{ type: 'message', content: [{ type: 'output_text', text: 'B.AI 回复' }] }] } } }
-  }
-  try {
-    assert.equal(await background.callDeepSeek({ postText: '你好' }), 'B.AI 回复')
-    assert.deepEqual(requests, ['https://api.deepseek.com/chat/completions', 'https://2aran.com/api/community-actions/model-fallback', 'https://api.b.ai/v1/responses'])
-    assert.deepEqual(storage.xrcAiSettings.replyProviders, ['deepseek', 'nas', 'bai'])
-    assert.equal(storage.xrcAiSettings.baiApiKey, 'sk-bai-test-key')
-    storage.xrcAiSettings = { ...storage.xrcAiSettings, replyProviders: ['deepseek', 'nas', 'bai'], replyProvidersDefaultVersion: 2 }
-    requests.length = 0
-    globalThis.fetch = async (url) => {
-      requests.push(url)
-      if (url.includes('2aran.com')) return { ok: true, async json() { return { content: 'NAS 回复' } } }
-      return { ok: false, status: 503, async json() { return { error: { message: 'Service is too busy' } } } }
-    }
-    assert.equal(await background.callDeepSeek({ postText: '你好' }), 'NAS 回复')
-    assert.equal(requests[1], 'https://2aran.com/api/community-actions/model-fallback')
-  } finally {
-    globalThis.fetch = originalFetch
-    globalThis.XrcCommunityReceipt = originalReceipt
-    delete globalThis.chrome
-  }
-})
-
-test('selected reply providers skip disabled models and do not require a DeepSeek key', async () => {
-  const originalFetch = globalThis.fetch
-  const originalReceipt = globalThis.XrcCommunityReceipt
-  const requests = []
-  const settings = { replyProviders: ['nas'], replyProvidersManual: true, baiApiKey: 'sk-bai-test-key' }
-  globalThis.chrome = { storage: { local: { async get() { return { xrcAiSettings: settings, xrcAccountHandle: 'Tuaran' } } } } }
-  globalThis.XrcCommunityReceipt = { async readSecret() { return 'test-secret' } }
-  globalThis.fetch = async (url) => {
-    requests.push(url)
-    if (url.includes('2aran.com')) return { ok: true, async json() { return { content: 'NAS 回复' } } }
-    return { ok: true, async json() { return { output: [{ type: 'message', content: [{ type: 'output_text', text: 'B.AI 回复' }] }] } } }
-  }
-  try {
-    assert.equal(await background.callDeepSeek({ postText: '你好' }), 'NAS 回复')
-    assert.deepEqual(requests, ['https://2aran.com/api/community-actions/model-fallback'])
-    requests.length = 0
-    settings.replyProviders = ['bai']
-    assert.equal(await background.callDeepSeek({ postText: '你好' }), 'B.AI 回复')
-    assert.deepEqual(requests, ['https://api.b.ai/v1/responses'])
-  } finally {
-    globalThis.fetch = originalFetch
-    globalThis.XrcCommunityReceipt = originalReceipt
-    delete globalThis.chrome
-  }
-})
-
-test('cancelling a NAS reply aborts its request without trying the next model', async () => {
-  const originalFetch = globalThis.fetch
-  const originalReceipt = globalThis.XrcCommunityReceipt
-  let markStarted
-  const started = new Promise((resolve) => { markStarted = resolve })
-  const requests = []
-  globalThis.chrome = { storage: { local: { async get() { return { xrcAiSettings: { replyProviders: ['nas', 'bai'], baiApiKey: 'sk-bai-test-key' }, xrcAccountHandle: 'Tuaran' } } } } }
-  globalThis.XrcCommunityReceipt = { async readSecret() { return 'test-secret' } }
-  globalThis.fetch = (url, { signal }) => {
-    requests.push(url)
-    markStarted()
-    return new Promise((resolve, reject) => {
-      signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), { once: true })
-    })
-  }
-  try {
-    const controller = new AbortController()
-    const pending = background.callDeepSeek({ postText: '你好', signal: controller.signal })
-    await started
-    controller.abort()
-    await assert.rejects(pending, /回复任务已取消/)
-    assert.deepEqual(requests, ['https://2aran.com/api/community-actions/model-fallback'])
-  } finally {
-    globalThis.fetch = originalFetch
-    globalThis.XrcCommunityReceipt = originalReceipt
-    delete globalThis.chrome
-  }
-})
-
-test('B.AI billing restriction pauses repeated third-provider requests', async () => {
-  const originalFetch = globalThis.fetch
-  const originalReceipt = globalThis.XrcCommunityReceipt
-  const storage = { xrcAiSettings: { apiKey: 'sk-12345678', baiApiKey: 'sk-bai-test-key', replyProviders: ['deepseek', 'nas', 'bai'], replyProvidersDefaultVersion: 2 } }
-  const requests = []
-  globalThis.chrome = { storage: { local: {
-    async get(key) { return typeof key === 'string' ? { [key]: storage[key] } : storage },
-    async set(value) { Object.assign(storage, value) },
-  } } }
-  globalThis.XrcCommunityReceipt = { async readSecret() { return 'test-secret' } }
-  globalThis.fetch = async (url) => {
-    requests.push(url)
-    if (url.includes('api.deepseek.com')) return { ok: false, status: 503, async json() { return { error: { message: 'Service is too busy' } } } }
-    if (url.includes('2aran.com')) return { ok: false, status: 404, async json() { return {} } }
-    return { ok: false, status: 403, async json() { return { error: { message: 'Deposit required' } } } }
-  }
-  try {
-    await assert.rejects(background.callDeepSeek({ postText: '你好' }), /B.AI 余额或模型权限不足（403）/)
-    await assert.rejects(background.callDeepSeek({ postText: '你好' }), /暂缓重复请求/)
-    assert.equal(requests.filter((url) => url.includes('api.b.ai')).length, 1)
-    assert.equal(requests.filter((url) => url.includes('2aran.com')).length, 2)
-    assert.ok(storage.xrcBaiAccessCooldown.until > Date.now())
-  } finally {
-    globalThis.fetch = originalFetch
-    globalThis.XrcCommunityReceipt = originalReceipt
-    delete globalThis.chrome
   }
 })
 
@@ -8100,13 +7898,13 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.match(backgroundSource, /MAX_TASK_PRIORITY = 10/)
   assert.ok(manifest.host_permissions.includes('https://x.com/*'))
   assert.ok(manifest.host_permissions.includes('https://twitter.com/*'))
-  assert.ok(manifest.host_permissions.includes('https://api.deepseek.com/*'))
-  assert.ok(manifest.host_permissions.includes('https://api.b.ai/*'))
+  assert.ok(manifest.host_permissions.includes('https://2aran.com/*'))
+  for (const host of ['https://api.deepseek.com/*', 'https://api.b.ai/*', 'http://127.0.0.1:8765/*']) assert.ok(!manifest.host_permissions.includes(host))
   assert.equal(manifest.content_scripts[0].world, 'MAIN')
   assert.deepEqual(manifest.content_scripts[0].js, ['threadProof.js', 'draftFill.js', 'vendor/x-article/main-world.js'])
   assert.deepEqual(manifest.content_scripts[1].js, ['vendor/x-article/format-core.js', 'vendor/x-article/site-content.js'])
   assert.deepEqual(manifest.content_scripts[2].js, ['interactionAgentHandles.js', 'context.js'])
-  assert.deepEqual(manifest.content_scripts[3].js, ['vendor/x-article/format-core.js', 'vendor/x-article/x-content.js', 'receipt.js', 'phrases.js', 'loop.js', 'timer.js', 'postImage.js', 'vendor/xhs-textcard/bundle.js', 'poster.js', 'kolMarketSources.js', 'leaderboard.js', 'interactionAgentPool.js', 'marketProfile.js', 'mutual.js', 'tweetPdf.js', 'autoLike.js', 'prunePosts.js', 'articleDraft.js', 'communityShare.js', 'communityCopy.js', 'kolRoster.js', 'workbenchCollector.js', 'extensionContext.js', 'bigInteractionArchive.js', 'interactionRecap.js', 'postPageMarks.js', 'panelTheme.js', 'idleTaskWindowAlert.js', 'agentPlanner.js', 'agentChat.js', 'content.js', 'experiments.js'])
+  assert.deepEqual(manifest.content_scripts[3].js, ['vendor/x-article/format-core.js', 'vendor/x-article/x-content.js', 'receipt.js', 'phrases.js', 'loop.js', 'timer.js', 'postImage.js', 'vendor/xhs-textcard/bundle.js', 'poster.js', 'kolMarketSources.js', 'leaderboard.js', 'interactionAgentPool.js', 'marketProfile.js', 'mutual.js', 'tweetPdf.js', 'autoLike.js', 'prunePosts.js', 'outcomeObserver.js', 'articleDraft.js', 'communityShare.js', 'communityCopy.js', 'kolRoster.js', 'workbenchCollector.js', 'extensionContext.js', 'bigInteractionArchive.js', 'interactionRecap.js', 'postPageMarks.js', 'panelTheme.js', 'idleTaskWindowAlert.js', 'agentPlanner.js', 'agentChat.js', 'statusLight.js', 'content.js', 'experiments.js'])
   assert.deepEqual(manifest.permissions, ['storage', 'offscreen', 'alarms', 'unlimitedStorage'])
   assert.ok(manifest.host_permissions.includes('https://2aran.com/*'))
   assert.ok(manifest.host_permissions.includes('https://aihot.news/*'))
@@ -8260,8 +8058,11 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.match(content, /data-xrc-hub hidden aria-label="设置中心"/)
   const todaySummary = content.match(/<div class="xrc-today-strip"[^>]*>([\s\S]*?)<\/section>\s*<\/div>\s*<section class="xrc-hub"/)?.[1] || ''
   const taskCategories = content.match(/const TASK_CATEGORIES = Object\.freeze\(\[[\s\S]*?\]\);/)?.[0] || ''
-  for (const category of ['comment', 'like', 'follow', 'post', 'community', 'clean']) {
+  for (const category of ['comment', 'follow', 'post', 'clean']) {
     assert.ok(taskCategories.includes(`"${category}"`), `task categories should include ${category}`)
+  }
+  for (const merged of ['like', 'community']) {
+    assert.ok(!taskCategories.includes(`id: "${merged}"`), `${merged} is folded into the four intents`)
   }
   assert.match(todaySummary, /data-xrc-today-plate/)
   assert.match(todaySummary, /TASK_CATEGORIES\.map/)
@@ -8304,7 +8105,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.match(content, /function expandCollapsedPanel/)
   assert.match(todayCss, /\[data-view="collapsed"\][\s\S]*width: 40px/)
   assert.match(todayCss, /\[data-view="collapsed"\] \.xrc-header-actions[\s\S]*display: none/)
-  assert.match(content, /data-xrc-monitor-open aria-expanded="false">异常监控/)
+  assert.match(content, /data-xrc-monitor-open aria-expanded="false">异常记录/)
   assert.match(content, /data-xrc-report-page hidden aria-label="每日报告"/)
   assert.match(content, /data-xrc-monitor-current/)
   assert.match(content, /function syncMonitorMenu\(panel\)/)
@@ -8377,9 +8178,9 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.match(content, /wakeScheduledWait\?\.\(\)/)
   assert.doesNotMatch(content, /当前 AI 回复/)
   assert.doesNotMatch(content, /读取原帖后自动生成/)
-  assert.ok(content.indexOf('id: "comment"') < content.indexOf('id: "like"'))
-  assert.ok(content.indexOf('id: "like"') < content.indexOf('id: "follow"'))
-  assert.ok(content.indexOf('id: "follow"') < content.indexOf('id: "post"'))
+  assert.ok(content.indexOf('id: "comment"') < content.indexOf('id: "post"'))
+  assert.ok(content.indexOf('id: "post"') < content.indexOf('id: "follow"'))
+  assert.ok(content.indexOf('id: "follow"') < content.indexOf('id: "clean"'))
   assert.match(content, /NOTIFICATION_HISTORY_KEY = "xrcNotificationProcessedIds"/)
   assert.doesNotMatch(content, /最近 2 小时/)
   assert.match(content, /state\.assistantMode !== "notifications"/)
@@ -8443,28 +8244,28 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.doesNotMatch(content, /data-xrc-expand/)
   assert.match(content, /data-xrc-mini-progress/)
   assert.match(content, /data-xrc-start/)
-  assert.match(content, /data-xrc-config-key/)
-  assert.match(content, /data-xrc-key-save="deepseek"/)
-  assert.match(content, /data-xrc-key-save="bai"/)
-  assert.match(content, /saveSingleApiKey/)
+  assert.match(content, /data-xrc-model-mode/)
+  assert.match(content, /data-xrc-custom-base-url/)
+  assert.match(content, /data-xrc-custom-model/)
+  assert.match(content, /data-xrc-custom-api-key/)
+  assert.match(content, /data-xrc-model-save/)
   assert.match(content, /returnHomeAfterModelSave/)
-  assert.doesNotMatch(content, /data-xrc-model-save/)
-  assert.doesNotMatch(content, /data-xrc-reply-provider="nas" checked/)
+  assert.doesNotMatch(content, /data-xrc-key-save|data-xrc-reply-provider|saveSingleApiKey|data-xrc-config-key/)
   assert.match(content, /panelView/)
   assert.doesNotMatch(content, /本轮已回复/)
   assert.match(content, /replyMode: "ai"/)
   assert.match(content, /function validReplyMode\(\) \{\s*return "ai";/)
   assert.doesNotMatch(content, /data-xrc-mode="ai"/)
   assert.doesNotMatch(content, /data-xrc-ai-key/)
-  assert.match(content, /data-xrc-mobileoffice-token/)
+  assert.doesNotMatch(content, /data-xrc-mobileoffice-token|data-xrc-nas-|xrc-ai-mobileoffice-test/)
   assert.doesNotMatch(content, /data-xrc-secret-input[^>]{0,160}type="password"/)
   assert.match(content, /data-xrc-secret-input/)
   assert.match(content, /data-1p-ignore="true"/)
   assert.match(content, /不要填写 X 登录密码/)
   assert.match(content, /xrc-ai-generate/)
-  assert.match(content, /data-xrc-mobileoffice-test/)
+  assert.match(content, /data-xrc-model-test/)
   assert.doesNotMatch(content, /xrc-ai-test|data-xrc-ai-test/)
-  assert.match(content, /尚未启用回复模型 · 点击前往模型设置/)
+  assert.match(content, /自定义模型还没填完 · 点击前往模型设置/)
   assert.match(content, /openModelSettingsForKey\(panel\)/)
   assert.doesNotMatch(content, /state\.replyMode === "ai" && !state\.aiKeySaved/)
   assert.doesNotMatch(content, /AI 模式需要先通过连接测试/)
@@ -8596,7 +8397,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
 test('documentation center opens the 2aran.com docs route with section hashes', async () => {
   const content = await readFile(new URL('content.js', extensionDir), 'utf8')
   const backgroundSource = await readFile(new URL('background.js', extensionDir), 'utf8')
-  const docsPage = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/page.jsx', extensionDir), 'utf8')
+  const docsPage = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/ManualChapters.jsx', extensionDir), 'utf8') + await readFile(new URL('../../lib/interaction/interactionBook.mjs', extensionDir), 'utf8')
   const resourcePage = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/page.jsx', extensionDir), 'utf8')
   assert.doesNotMatch(content, /data-xrc-flow-docs[^>]*>打开站点文档 · 全流程说明/)
   assert.match(content, /DOCS_BASE_URL = "https:\/\/x\.2aran\.com\/docs"/)
@@ -8608,18 +8409,18 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(content, /"mutual-unfollow": \["xrc-docs-mutual-unfollow"/)
   assert.doesNotMatch(content, /data-xrc-docs hidden/)
   assert.doesNotMatch(content, /data-xrc-docs-close/)
-  assert.match(resourcePage, /href=\{`\/resources\/\$\{RESOURCE_SLUG\}\/docs`\}/)
+  assert.match(resourcePage, /href="https:\/\/x\.2aran\.com\/theory#quick-start"/)
   assert.match(docsPage, /id="flow"/)
   assert.match(docsPage, /跑完一次回到队尾/)
   assert.match(docsPage, /TaskShelf/)
   assert.match(docsPage, /id="states"/)
   assert.match(docsPage, /id="risk"/)
   assert.match(docsPage, /id="tasks"/)
-  assert.match(docsPage, /id="comments"/)
+  assert.match(docsPage, /id="agent-comments"/)
   assert.match(docsPage, /id="likes"/)
   assert.match(docsPage, /id="mutual-rules"/)
   assert.match(docsPage, /id="poster"/)
-  assert.match(docsPage, /id="frequency"/)
+  assert.match(docsPage, /id="agent-frequency"/)
   assert.match(docsPage, /id="rules"/)
   assert.match(docsPage, /id="maintenance"/)
   assert.match(docsPage, /id="releases"/)
@@ -8723,8 +8524,8 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(docsPage, /id: 'part-1', heading: '第一篇 · 入门与运行'/)
   assert.match(docsPage, /id: 'part-4', heading: '第四篇 · 历史与观察'/)
   assert.match(docsPage, /id="poster-wave"/)
-  const docsToc = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/DocsToc.jsx', extensionDir), 'utf8')
-  assert.match(docsToc, /BookToc groups=\{groups\}/)
+  const docsToc = await readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/ChapterNav.jsx', extensionDir), 'utf8')
+  assert.match(docsToc, /groups=\{BOOK_GROUPS\}/)
   const bookToc = await readFile(new URL('../../app/(site)/components/book-reader/BookToc.jsx', extensionDir), 'utf8')
   assert.match(bookToc, /onWheel=\{holdManualScroll\}/)
   assert.match(bookToc, /Date\.now\(\) >= manualUntil\.current/)
@@ -8750,7 +8551,7 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
 
 test('each subtask info link targets its own revealed documentation section', async () => {
   const content = await readFile(new URL('content.js', extensionDir), 'utf8')
-  const docsPage = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/page.jsx', import.meta.url), 'utf8')
+  const docsPage = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/ManualChapters.jsx', import.meta.url), 'utf8')
   const hashNavigation = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/DocsHashNavigation.jsx', import.meta.url), 'utf8')
   const targets = ['reply-timeline', 'reply-notifications', 'likes-posts', 'likes-replies', 'mutual-unfollow', 'mutual-followback', 'poster', 'poster-normal', 'poster-wave', 'poster-premium', 'poster-x']
   for (const target of targets) {
@@ -8787,12 +8588,12 @@ test('today totals keep big category cards with filtered task rows and place the
   assert.match(content, /querySelectorAll\("\[data-xrc-report-open\]"\)/)
 })
 
-test('DeepSeek background worker keeps AI replies short and non-thinking', async () => {
+test('background worker keeps AI replies short and goes through one model call', async () => {
   const backgroundText = await readFile(new URL('background.js', extensionDir), 'utf8')
   const background = require('../../tools/x-reply-clipboard-extension/background.js')
 
-  assert.equal(background.DEEPSEEK_MODEL, 'deepseek-flash')
-  assert.equal(background.REQUEST_TIMEOUT_MS, 10000)
+  assert.equal(background.DEEPSEEK_MODEL, undefined)
+  assert.equal(background.REQUEST_TIMEOUT_MS, 20000)
   assert.equal(background.validTaskMode('poster'), 'poster')
   assert.equal(background.validTaskMode('likes'), 'likes-posts')
   assert.equal(background.validTaskMode('likes-replies'), 'likes-replies')
@@ -8834,8 +8635,9 @@ test('DeepSeek background worker keeps AI replies short and non-thinking', async
   assert.equal(background.cleanPost('推文：第一行\n第二行\n\n第三行'), '第一行\n\n第二行\n\n第三行')
   assert.equal(background.cleanPost('听说东北以前一家子睡一个炕。\n$KAITO'), '听说东北以前一家子睡一个炕。')
   assert.match(background.POST_PREMIUM_PROMPT, /2～4 短段/)
-  assert.match(backgroundText, /https:\/\/api\.deepseek\.com\/chat\/completions/)
-  assert.match(backgroundText, /thinking: \{ type: "disabled" \}/)
+  assert.match(backgroundText, /https:\/\/2aran\.com\/api\/community-actions\/model-chat/)
+  assert.doesNotMatch(backgroundText, /api\.deepseek\.com|api\.b\.ai|127\.0\.0\.1:8765/)
+  assert.match(backgroundText, /delete payload\.thinking/)
   assert.match(backgroundText, /max_tokens: grokReply \? 160 : 96/)
   assert.match(backgroundText, /已被 X 判定为重复/)
   assert.match(backgroundText, /xrc-ai-post-generate/)
@@ -10140,6 +9942,73 @@ test('a legacy task that cannot confirm suspension keeps its window and stops mi
     await assert.rejects(background.openAllTasks(null, 'tuaran'), /尚未安全停止/)
     assert.deepEqual(removed, [])
     assert.equal(local.xrcTaskSchedule.enabled, false)
+  } finally { delete globalThis.chrome }
+})
+
+test('an empty follow-back pass rotates to the next task and stores a zero-action day', async () => {
+  const local = {}
+  const previousChrome = globalThis.chrome
+  globalThis.chrome = { storage: { local: {
+    async get(key) { return { [key]: local[key] } },
+    async set(value) { Object.assign(local, value) },
+  } } }
+  try {
+    const plan = {
+      enabled: true,
+      current: 'mutual-followBack',
+      startedAt: 1000,
+      accountHandle: 'tuaran',
+      queue: ['mutual-followBack', 'notifications', 'timeline'],
+      rules: {},
+      items: { 'mutual-followBack': { reloadAttempts: 1, lastStartError: '旧的启动错误' } },
+    }
+    const now = Date.parse('2026-12-09T00:30:00.000Z')
+    const finished = await background.finishTerminalTask(plan, 'mutual-followBack', '粉丝列表没有可回关对象，本次结束', now)
+    assert.equal(finished.current, '')
+    assert.equal(finished.queue[0], 'notifications')
+    assert.equal(finished.queue.at(-1), 'mutual-followBack')
+    assert.equal(finished.items['mutual-followBack'].resumeAt, now + 5 * 60 * 1000)
+    assert.equal(finished.items['mutual-followBack'].reloadAttempts, 0)
+    assert.equal(background.dueTaskModes(finished, now)[0], 'notifications')
+    assert.equal(local.xrcDailyReports[0].accountHandle, 'tuaran')
+    assert.equal(local.xrcDailyReports[0].date, '2026-12-09')
+    assert.equal(local.xrcDailyReports[0].zeroAction, true)
+    assert.equal(local.xrcDailyReports[0].counts.followBacks, 0)
+    assert.equal(local.xrcDailyReports[0].counts.comments, 0)
+  } finally {
+    globalThis.chrome = previousChrome
+  }
+})
+
+test('a failed start keeps a schedule that was already on', async () => {
+  const now = Date.now()
+  const session = { xrcTaskTabs: { timeline: 11, notifications: 22 } }
+  const local = {
+    xrcTaskSchedule: { enabled: true, accountHandle: 'tuaran', items: {}, rules: {} },
+    xrcPluginRuntime: { tasks: {
+      timeline: { tabId: 11, phase: 'running', updatedAt: now },
+      notifications: { tabId: 22, phase: 'running', updatedAt: now },
+    }, flow: { phase: 'running' } },
+  }
+  const removed = []
+  globalThis.chrome = {
+    storage: {
+      local: { async get(key) { return { [key]: local[key] } }, async set(value) { Object.assign(local, value) } },
+      session: { async get(key) { return { [key]: session[key] } }, async set(value) { Object.assign(session, value) } },
+    },
+    tabs: {
+      async get(id) { return { id, windowId: id, url: 'https://x.com/home' } },
+      async sendMessage(id, message) {
+        if (message.type === 'xrc-task-state-probe') return { ok: true, mode: id === 11 ? 'timeline' : 'notifications', phase: 'running' }
+        return { ok: false, error: 'busy' }
+      },
+      async remove(id) { removed.push(id) },
+    },
+  }
+  try {
+    await assert.rejects(background.openAllTasks(null, 'tuaran'), /尚未安全停止/)
+    assert.deepEqual(removed, [])
+    assert.equal(local.xrcTaskSchedule.enabled, true)
   } finally { delete globalThis.chrome }
 })
 
@@ -12771,6 +12640,42 @@ test('follow-back stops immediately when X shows an empty followers list', async
   assert.equal(state.running, false)
 })
 
+test('follow-back ends a followers page that never moves instead of scrolling forever', async () => {
+  const source = await readFile(new URL('mutual.js', extensionDir), 'utf8')
+  const runWithStorage = source.match(/  async function runWithStorage\(mode, onUpdate, options = \{\}\) \{[\s\S]*?\n  \}/)?.[0]
+  assert.ok(runWithStorage)
+  const state = { running: false, stopping: false, mode: '', followedBack: 0, sharedDailyFollowed: 0,
+    seenHandles: new Set(), skippedHandles: new Set(), errors: 0, cooldownUntil: 0 }
+  let scrolls = 0
+  const context = vm.createContext({
+    state,
+    isFollowingPage: () => false, isFollowersPage: () => true, listReady: () => true,
+    targetFollowHandleFromPath: () => '', loadSharedFollowRate: async () => {},
+    reset: (mode) => { state.running = true; state.mode = mode; state.followedBack = 0 },
+    emit: () => {}, waitForSharedCooldown: async () => true,
+    rateLimitVisible: () => false, automationWarningVisible: () => false,
+    followersPageEmpty: () => false,
+    followBackEmptyStopReason: () => '粉丝列表为空，没有可回关的粉丝，本次结束',
+    followingRetryButton: () => null,
+    visibleRows: () => [{ handle: 'seen', candidate: false }],
+    scrollForward: async () => {
+      scrolls += 1
+      if (scrolls > 8) throw new Error('follow-back kept scrolling a page that does not move')
+      return { progressed: false, moved: false, scrollable: false, atBottom: false, items: [{ handle: 'seen', candidate: false }] }
+    },
+    sleepActive: async () => {},
+    window: { scrollTo() {} },
+    MANUAL_LIST_EMPTY_LIMIT: 12, MANUAL_LIST_RETRY_LIMIT: 3,
+    FOLLOW_DAILY_LIMIT: 400, MAX_STALLED_SCROLLS: 4, RESCAN_INTERVAL_MS: 30 * 60 * 1000,
+    SCROLL_DELAY_MS: 450,
+  })
+  vm.runInContext(`${runWithStorage}\nglobalThis.runTest = runWithStorage`, context)
+  const result = await context.runTest('followBack', () => {})
+  assert.equal(scrolls, 4)
+  assert.match(result.error, /粉丝列表没有可回关对象，本次结束/)
+  assert.equal(state.running, false)
+})
+
 test('uncertain follows-you rows are skipped instead of queued as not following back', () => {
   const userCell = ({ name = '张三', follows = '', busy = false, testId = 'UserCell' } = {}) => ({
     getAttribute: (key) => (key === 'data-testid' ? testId : key === 'aria-busy' && busy ? 'true' : null),
@@ -13052,7 +12957,7 @@ test('group chat sharing stays off by default and runs on the own profile', () =
 
 test('group chat sharing has one batch Send and no speed picker', async () => {
   const content = await readFile(new URL('content.js', extensionDir), 'utf8')
-  const docs = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/page.jsx', import.meta.url), 'utf8')
+  const docs = await readFile(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/ManualChapters.jsx', import.meta.url), 'utf8')
   assert.doesNotMatch(content, /communityPaceTableHtml\(\)|data-xrc-community-pace/)
   assert.match(content, /选中所有可点击的群聊后，只点一次 Send；多选后页面显示 Send separately 时，同样只点这一次。选择窗关闭或出现新提示，且没有失败提示，就记成功/)
   assert.match(docs, /书签右侧的分享按钮/)

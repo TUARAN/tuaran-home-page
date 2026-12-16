@@ -6,7 +6,10 @@ function HonorCard({ honor }) {
   const provider = getSiteHonorProvider(honor.providerId)
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#dfe0d8] bg-white shadow-sm dark:border-[#232c36] dark:bg-[#121821]">
+    <article
+      id={honor.id}
+      className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#dfe0d8] bg-white shadow-sm dark:border-[#232c36] dark:bg-[#121821]"
+    >
       {honor.image ? (
         <a
           href={honor.image}

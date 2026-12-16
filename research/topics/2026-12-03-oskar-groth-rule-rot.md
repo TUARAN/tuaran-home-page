@@ -130,9 +130,101 @@ Backdrop 更夸张：**392 条活跃笔记**，外加 **20 KB** 的 `MEMORY.md` 
 
 ### 一句随口话如何层层固化成硬规则
 
-原页该段为页面渲染的 SVG 示意图（无独立图片 URL）；结构如下。
-
-<svg viewBox="0 0 560 448" role="img" aria-label="Day 1 一句随口纠正；Week 1 分支进 AGENTS.md 与 auto-memory；Week 3 再分支进 Skills、Checker、Duplicates、Tombstones；Month 2 汇入新会话第一轮，Git skew 从陈旧 local main 重放全部硬规则。" style="max-width:560px;width:100%;height:auto;display:block;margin:1.5rem auto;"><defs><marker id="rr-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker><marker id="rr-arrow-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker></defs><text x="12" y="20" font-size="10" fill="#6b7280">Day 1</text><text x="12" y="128" font-size="10" fill="#6b7280">Week 1</text><text x="12" y="236" font-size="10" fill="#6b7280">Week 3</text><text x="12" y="370" font-size="10" fill="#6b7280">Month 2</text><rect x="140" y="32" width="280" height="56" rx="8" fill="#f9fafb" stroke="#d1d5db"/><text x="280" y="56" text-anchor="middle" font-size="13" font-weight="600" fill="#111827">One casual remark</text><text x="280" y="72" text-anchor="middle" font-size="11" fill="#6b7280">“stop by midnight tonight” · single case</text><rect x="49" y="140" width="210" height="60" rx="8" fill="#f9fafb" stroke="#d1d5db"/><text x="154" y="166" text-anchor="middle" font-size="13" font-weight="600">AGENTS.md</text><rect x="301" y="140" width="210" height="60" rx="8" fill="#f9fafb" stroke="#d1d5db"/><text x="406" y="166" text-anchor="middle" font-size="13" font-weight="600">Auto-memory</text><rect x="96" y="382" width="368" height="54" rx="8" fill="#f9fafb" stroke="#ea580c" stroke-width="2" stroke-dasharray="4 4"/><text x="280" y="405" text-anchor="middle" font-size="13" font-weight="600">Turn 1 of a fresh session</text><path d="M280,88 V136 M154,136 V140 M406,136 V140 M280,330 V382" fill="none" stroke="#6b7280" stroke-width="1.25" marker-end="url(#rr-arrow)"/></svg>
+<figure class="research-inline-diagram">
+<svg viewBox="0 0 560 448" role="img" aria-label="Day 1 一句随口纠正，只适用于单次；Week 1 分叉进 AGENTS.md 与 auto-memory；Week 3 再分叉成 Skills、Checker、Duplicates、Tombstones；Month 2 汇入新会话第一轮，Git skew 从陈旧 local main 重放。">
+<defs>
+<marker id="rule-rot-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0,0 L10,5 L0,10 z" fill="#6b7280">
+</path>
+</marker>
+<marker id="rule-rot-arrow-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0,0 L10,5 L0,10 z" fill="#eb6834">
+</path>
+</marker>
+</defs>
+<g font-size="10" fill="#6b7280">
+<text x="12" y="20">Day 1</text>
+<text x="12" y="128">Week 1</text>
+<text x="12" y="236">Week 3</text>
+<text x="12" y="370">Month 2</text>
+</g>
+<path d="M280,88 V108 M154,108 H406" fill="none" stroke="#6b7280" stroke-width="1.25">
+</path>
+<path d="M154,108 V136" fill="none" stroke="#6b7280" stroke-width="1.25" marker-end="url(#rule-rot-arrow)">
+</path>
+<path d="M406,108 V136" fill="none" stroke="#6b7280" stroke-width="1.25" marker-end="url(#rule-rot-arrow)">
+</path>
+<text x="168" y="126" font-size="11" fill="#6b7280">generalized</text>
+<text x="392" y="126" text-anchor="end" font-size="11" fill="#6b7280">saved</text>
+<path d="M154,200 V222 M91,222 H217 M406,200 V222 M343,222 H469" fill="none" stroke="#eb6834" stroke-width="1.25">
+</path>
+<path d="M91,222 V244" fill="none" stroke="#eb6834" stroke-width="1.25" marker-end="url(#rule-rot-arrow-warn)">
+</path>
+<path d="M217,222 V244" fill="none" stroke="#eb6834" stroke-width="1.25" marker-end="url(#rule-rot-arrow-warn)">
+</path>
+<path d="M343,222 V244" fill="none" stroke="#eb6834" stroke-width="1.25" marker-end="url(#rule-rot-arrow-warn)">
+</path>
+<path d="M469,222 V244" fill="none" stroke="#eb6834" stroke-width="1.25" marker-end="url(#rule-rot-arrow-warn)">
+</path>
+<g>
+<rect x="140" y="32" width="280" height="56" rx="8" fill="#ffffff" stroke="#d6d5d0" stroke-width="1">
+</rect>
+<text x="280" y="56" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">One casual remark</text>
+<text x="280" y="72" text-anchor="middle" font-size="11" fill="#6b7280">“stop by midnight tonight” · single case</text>
+</g>
+<g>
+<rect x="49" y="140" width="210" height="60" rx="8" fill="#ffffff" stroke="#d6d5d0" stroke-width="1">
+</rect>
+<text x="154" y="166" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">AGENTS.md</text>
+<text x="154" y="182" text-anchor="middle" font-size="11" fill="#6b7280">stretched into standing policy</text>
+</g>
+<g>
+<rect x="301" y="140" width="210" height="60" rx="8" fill="#ffffff" stroke="#d6d5d0" stroke-width="1">
+</rect>
+<text x="406" y="166" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">Auto-memory</text>
+<text x="406" y="182" text-anchor="middle" font-size="11" fill="#6b7280">logged as permanent rule</text>
+</g>
+<g>
+<rect x="34" y="248" width="114" height="60" rx="8" fill="#ffffff" stroke="#eb6834" stroke-width="2">
+</rect>
+<text x="91" y="274" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">Skills</text>
+<text x="91" y="290" text-anchor="middle" font-size="11" fill="#6b7280">copied prose</text>
+</g>
+<g>
+<rect x="160" y="248" width="114" height="60" rx="8" fill="#ffffff" stroke="#eb6834" stroke-width="2">
+</rect>
+<text x="217" y="274" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">Checker</text>
+<text x="217" y="290" text-anchor="middle" font-size="11" fill="#6b7280">hardcoded regex</text>
+</g>
+<g>
+<rect x="286" y="248" width="114" height="60" rx="8" fill="#ffffff" stroke="#eb6834" stroke-width="2">
+</rect>
+<text x="343" y="274" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">Duplicates</text>
+<text x="343" y="290" text-anchor="middle" font-size="11" fill="#6b7280">rule-on-rule</text>
+</g>
+<g>
+<rect x="412" y="248" width="114" height="60" rx="8" fill="#ffffff" stroke="#eb6834" stroke-width="2">
+</rect>
+<text x="469" y="274" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">Tombstones</text>
+<text x="469" y="290" text-anchor="middle" font-size="11" fill="#6b7280">note of removal</text>
+</g>
+<path d="M91,308 V330 H469 V308 M217,308 V330 M343,308 V330" fill="none" stroke="#eb6834" stroke-width="1.25">
+</path>
+<path d="M280,330 V378" fill="none" stroke="#eb6834" stroke-width="1.25" marker-end="url(#rule-rot-arrow-warn)">
+</path>
+<path d="M469,330 H540 V409 H468" fill="none" stroke="#eb6834" stroke-width="1.25" marker-end="url(#rule-rot-arrow-warn)">
+</path>
+<text x="528" y="350" text-anchor="end" font-size="13" font-weight="600" fill="#eb6834">Git skew</text>
+<text x="528" y="366" text-anchor="end" font-size="11" fill="#6b7280">stale local main</text>
+<g>
+<rect x="96" y="382" width="368" height="54" rx="8" fill="#ffffff" stroke="#eb6834" stroke-width="2" stroke-dasharray="4 4">
+</rect>
+<text x="280" y="405" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">Turn 1 of a fresh session</text>
+<text x="280" y="421" text-anchor="middle" font-size="11" fill="#6b7280">boxed in by rules from one remark</text>
+</g>
+</svg>
+<figcaption>图 1：一句随口纠正会分叉进文档、技能、检查器与记忆；陈旧的 checkout 在新会话第一轮把这些硬规则全部重放。</figcaption>
+</figure>
 
 一句随口纠正会在文档、skill、脚本与 memory 里层层复制；陈旧的 checkout 还会把这一切重放。
 
@@ -156,7 +248,81 @@ Claude 很擅长深挖仓库与 transcript、写干净迁移、重构文档—�
 
 ### 跨模型的规则保洁循环
 
-<svg viewBox="0 0 540 444" role="img" aria-label="Claude memory 加载器外：Gemini 编排与挑战范围，Codex 只读并实跑检查器；仓库内：Claude Opus 挖 git 与 transcript。发现汇入决策表：修根元规则、收窄检查器、归档僵尸笔记、保护真护栏。Opus 应用修复与回归测试；Codex blind Pass-2 批复。" style="max-width:560px;width:100%;height:auto;display:block;margin:1.5rem auto;"><rect x="12" y="12" width="280" height="148" rx="8" fill="none" stroke="#7c3aed" stroke-width="1.25" stroke-dasharray="4 4"/><text x="152" y="34" text-anchor="middle" font-size="12" font-weight="600" fill="#7c3aed">Outside Claude memory loader</text><rect x="28" y="46" width="248" height="46" rx="8" fill="#f9fafb" stroke="#d1d5db"/><text x="152" y="72" text-anchor="middle" font-size="13" font-weight="600">Gemini</text><rect x="28" y="104" width="248" height="44" rx="8" fill="#f9fafb" stroke="#d1d5db"/><text x="152" y="128" text-anchor="middle" font-size="13" font-weight="600">Codex</text><rect x="308" y="12" width="220" height="148" rx="8" fill="none" stroke="#d1d5db"/><text x="418" y="34" text-anchor="middle" font-size="12" font-weight="600" fill="#6b7280">Inside repo context</text><rect x="324" y="60" width="188" height="76" rx="8" fill="#f9fafb" stroke="#d1d5db"/><text x="418" y="92" text-anchor="middle" font-size="13" font-weight="600">Claude Opus</text><rect x="50" y="192" width="440" height="68" rx="8" fill="#f9fafb" stroke="#d1d5db"/><text x="270" y="220" text-anchor="middle" font-size="13" font-weight="600">One decision table</text><rect x="296" y="288" width="220" height="66" rx="8" fill="#f9fafb" stroke="#16a34a" stroke-width="2"/><text x="406" y="320" text-anchor="middle" font-size="13" font-weight="600">Codex blind Pass-2</text><rect x="50" y="384" width="440" height="48" rx="8" fill="#f9fafb" stroke="#d1d5db"/><text x="270" y="408" text-anchor="middle" font-size="13" font-weight="600">Clean rules + SessionStart hook</text></svg>
+<figure class="research-inline-diagram">
+<svg viewBox="0 0 540 444" role="img" aria-label="Claude memory 加载器之外，Gemini 编排并挑战范围，Codex 只读并实跑检查器；仓库内 Claude Opus 挖 git 与 transcript。发现汇入决策表：修根元规则、收窄检查器、归档僵尸笔记、保护真护栏。Opus 应用修复与回归测试；Codex blind Pass-2 批复为 Approved。产出是干净规则和 SessionStart 钩子。">
+<defs>
+<marker id="rule-rot-loop-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0,0 L10,5 L0,10 z" fill="#6b7280">
+</path>
+</marker>
+<marker id="rule-rot-loop-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+<path d="M0,0 L10,5 L0,10 z" fill="#1baf7a">
+</path>
+</marker>
+</defs>
+<rect x="12" y="12" width="280" height="148" rx="8" fill="none" stroke="#2a78d6" stroke-width="1.25" stroke-dasharray="4 4">
+</rect>
+<text x="152" y="34" text-anchor="middle" font-size="12" font-weight="600" fill="#2a78d6">Outside Claude memory loader</text>
+<g>
+<rect x="28" y="46" width="248" height="46" rx="8" fill="#ffffff" stroke="#d6d5d0" stroke-width="1">
+</rect>
+<text x="152" y="65" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">Gemini</text>
+<text x="152" y="81" text-anchor="middle" font-size="11" fill="#6b7280">orchestrator · scope challenge</text>
+</g>
+<g>
+<rect x="28" y="104" width="248" height="44" rx="8" fill="#ffffff" stroke="#d6d5d0" stroke-width="1">
+</rect>
+<text x="152" y="122" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">Codex</text>
+<text x="152" y="138" text-anchor="middle" font-size="11" fill="#6b7280">read-only · executes checkers live</text>
+</g>
+<rect x="308" y="12" width="220" height="148" rx="8" fill="none" stroke="#d6d5d0">
+</rect>
+<text x="418" y="34" text-anchor="middle" font-size="12" font-weight="600" fill="#6b7280">Inside repo context</text>
+<g>
+<rect x="324" y="60" width="188" height="76" rx="8" fill="#ffffff" stroke="#d6d5d0" stroke-width="1">
+</rect>
+<text x="418" y="86" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">Claude Opus</text>
+<text x="418" y="102" text-anchor="middle" font-size="11" fill="#6b7280">git &amp; transcript</text>
+<text x="418" y="118" text-anchor="middle" font-size="11" fill="#6b7280">archaeology</text>
+</g>
+<path d="M152,160 V176 H418 V160" fill="none" stroke="#6b7280" stroke-width="1.25">
+</path>
+<path d="M270,176 V188" fill="none" stroke="#6b7280" stroke-width="1.25" marker-end="url(#rule-rot-loop-arrow)">
+</path>
+<g>
+<rect x="50" y="192" width="440" height="68" rx="8" fill="#ffffff" stroke="#d6d5d0" stroke-width="1">
+</rect>
+<text x="270" y="214" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">One decision table</text>
+<text x="270" y="230" text-anchor="middle" font-size="11" fill="#6b7280">fix root meta-rules · narrow checkers</text>
+<text x="270" y="246" text-anchor="middle" font-size="11" fill="#6b7280">archive zombie notes · protect real guardrails</text>
+</g>
+<path d="M270,260 V274 H134 V284" fill="none" stroke="#6b7280" stroke-width="1.25" marker-end="url(#rule-rot-loop-arrow)">
+</path>
+<g>
+<rect x="24" y="288" width="220" height="66" rx="8" fill="#ffffff" stroke="#d6d5d0" stroke-width="1">
+</rect>
+<text x="134" y="317" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">Opus applies fixes</text>
+<text x="134" y="333" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">+ regression tests</text>
+</g>
+<path d="M244,321 H292" fill="none" stroke="#6b7280" stroke-width="1.25" marker-end="url(#rule-rot-loop-arrow)">
+</path>
+<g>
+<rect x="296" y="288" width="220" height="66" rx="8" fill="#ffffff" stroke="#1baf7a" stroke-width="2">
+</rect>
+<text x="406" y="317" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">Codex blind Pass-2 audit</text>
+<text x="406" y="333" text-anchor="middle" font-size="11" fill="#1baf7a">Verdict: Approved</text>
+</g>
+<path d="M406,354 V370 H270 V380" fill="none" stroke="#1baf7a" stroke-width="1.25" marker-end="url(#rule-rot-loop-ok)">
+</path>
+<g>
+<rect x="50" y="384" width="440" height="48" rx="8" fill="#ffffff" stroke="#d6d5d0" stroke-width="1">
+</rect>
+<text x="270" y="404" text-anchor="middle" font-size="13" font-weight="600" fill="#171717">Clean rules + SessionStart hook</text>
+<text x="270" y="420" text-anchor="middle" font-size="11" fill="#6b7280">auto-FF main · turn-1 drift warning</text>
+</g>
+</svg>
+<figcaption>图 2：在目标 harness 的 memory 加载器之外审计，由另一模型族做 blind Pass-2 签收。</figcaption>
+</figure>
 
 在目标 harness 的 memory 加载器之外审计，由另一模型族做 blind Pass-2 签收。
 
@@ -182,6 +348,6 @@ Claude 很擅长深挖仓库与 transcript、写干净迁移、重构文档—�
 ## 来源
 
 - 来源：转译自 Oskar Groth 的 [Rule Rot: How Long-Running AI Agents Calcify Your Own Instructions](https://oskargroth.com/blog/rule-rot)，2026-12-02。非站内原创。
-- 文中文件名、命令、路径、模型名与数字保持原文。插画 [`rule-rot-fortress.jpg`](https://oskargroth.com/blog/rule-rot/rule-rot-fortress.jpg) 沿用原页；「How one remark cascades into hard rules」「The cross-model rule-hygiene loop」两段为原页内嵌 SVG（无单独图片 URL），中文稿按结构重绘简化 SVG。前序文章：[orchestrating agents](https://oskargroth.com/blog/orchestrating-agents)。工具仓库：[OskarGroth/orchestrating-agents](https://github.com/OskarGroth/orchestrating-agents)。
+- 文中文件名、命令、路径、模型名与数字保持原文。插画 [`rule-rot-fortress.jpg`](https://oskargroth.com/blog/rule-rot/rule-rot-fortress.jpg) 沿用原页；「How one remark cascades into hard rules」「The cross-model rule-hygiene loop」两段按原页内嵌 SVG 的结构重绘为站内示意图，框内标签保留原文。前序文章：[orchestrating agents](https://oskargroth.com/blog/orchestrating-agents)。工具仓库：[OskarGroth/orchestrating-agents](https://github.com/OskarGroth/orchestrating-agents)。
 - 资料截至 2026-12-03。英文正文或仓库若有更新，以原页与 GitHub 为准。
 - 版权归 Oskar Groth 所有。中文稿供阅读与讨论，不替代原文授权。

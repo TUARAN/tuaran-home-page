@@ -15,7 +15,6 @@ import {
   renderMarkdown,
   splitResearchEndNotes,
 } from '../../../../../../lib/research/markdown'
-import ResearchBoundaryFootnotes from './ResearchBoundaryFootnotes'
 import { buildResearchShareTitle, isAShareCompanyObservation, isAShareResearchEntry, isCryptoAssetObservation } from '../../../../../../lib/research/shareTitle'
 import { AUTHOR_INTRO_MARKDOWN } from '../../../../components/ArticleAuthorIntro'
 import ArticleDetailHeader from '../../../../components/ArticleDetailHeader'
@@ -404,10 +403,6 @@ export default async function ResearchDetailPage({ params }) {
         </div>
       ) : null}
       <ArticleEngagementPanel articleKey={articleKey} related={related} />
-
-      {!isEncrypted && !isAShareCompanyList ? (
-        <ResearchBoundaryFootnotes variants={renderedVariants} />
-      ) : null}
 
       <div id="comments" className="scroll-mt-24">
         <ArticleComments articleKey={articleKey} />

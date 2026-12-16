@@ -1,19 +1,19 @@
 /**
- * 调研/文章正文外的页脚注解：适用范围、风险提示等（从正文 HTML 拆出）。
- * 标签与说明同一左对齐列，不随 prose-tuaran 的 72ch 居中漂到页面中间。
+ * 调研/文章正文末尾的注解：适用范围、风险提示等（从正文 HTML 拆出）。
+ * 紧跟正文最后一节、放在正文列内，小字左对齐，不单独占一块版面。
  */
 export default function ArticleBoundaryFootnotes({ html }) {
   if (!html) return null
   return (
     <aside
-      className="research-article-footnotes mt-10 border-t border-[var(--site-line)] pt-5"
+      className="research-article-footnotes mt-6 flex items-start gap-3 border-t border-[var(--site-line)] pt-3"
       aria-label="注解说明"
     >
-      <p className="research-article-footnotes__label mb-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--site-muted)]">
+      <span className="research-article-footnotes__label shrink-0 pt-px font-mono text-[10px] leading-[1.55rem] tracking-[0.18em] text-[var(--site-muted)]">
         注解
-      </p>
+      </span>
       <div
-        className="prose-tuaran research-article-footnotes__prose"
+        className="prose-tuaran research-article-footnotes__prose min-w-0 flex-1"
         dangerouslySetInnerHTML={{ __html: html }}
       />
     </aside>

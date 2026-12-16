@@ -146,9 +146,9 @@ export default function PublishedArticle({ article, siteUrl }) {
           </figure>
         ) : null}
         <ArticlePostBody content={article.content} />
+        {markdownFootnoteHtml ? <ArticleBoundaryFootnotes html={markdownFootnoteHtml} /> : null}
       </ArticleReadingLayout>
       <ArticleEngagementPanel articleKey={articleKey} />
-      {markdownFootnoteHtml ? <ArticleBoundaryFootnotes html={markdownFootnoteHtml} /> : null}
       <div id="comments" className="scroll-mt-24">
         <ArticleComments articleKey={articleKey} />
       </div>

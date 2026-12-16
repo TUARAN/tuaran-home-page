@@ -517,10 +517,9 @@ export default async function ArticleDetailPage({ params }) {
             </div>
         </>
       )}
+      {articleFootnoteHtml ? <ArticleBoundaryFootnotes html={articleFootnoteHtml} /> : null}
       </ArticleReadingLayout>
       <ArticleEngagementPanel articleKey={`article:${article.slug}`} />
-
-      {articleFootnoteHtml ? <ArticleBoundaryFootnotes html={articleFootnoteHtml} /> : null}
 
       <div id="comments" className="scroll-mt-24">
         <ArticleComments articleKey={`article:${article.slug}`} />

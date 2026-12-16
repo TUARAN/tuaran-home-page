@@ -33,8 +33,8 @@ test('X subsite pages are indexable on x.2aran.com but stay out of the main site
     if (legacyPath === '/x' || shortPath === '/') continue
     const page = STATIC_PAGE_REGISTRY.find((entry) => entry.path === legacyPath)
     assert.ok(page, `${legacyPath} 应登记在静态页注册表`)
-    assert.equal(page.canonical, `https://x.2aran.com${shortPath === '/docs' ? '/theory' : shortPath}`)
-    assert.equal(page.indexable, shortPath !== '/docs')
+    assert.equal(page.canonical, `https://x.2aran.com${shortPath === '/docs' ? '/theory' : shortPath === '/calendar' ? '/roundtable' : shortPath}`)
+    assert.equal(page.indexable, !['/docs', '/calendar'].includes(shortPath))
     assert.equal(page.sitemap, false)
   }
 })

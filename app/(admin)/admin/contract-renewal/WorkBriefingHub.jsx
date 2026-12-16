@@ -1,8 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
-import { IconLock } from '@tabler/icons-react'
+import { IconChartLine, IconLock, IconPlus, IconSearch, IconShare2 } from '@tabler/icons-react'
 
 import { WORK_BRIEFING_TITLE, workBriefingReadableRecords } from '../../../../lib/admin/workBriefingCatalog'
 import { BRIEFING_NAV, isBriefingCatalogTitle, placeBriefing } from '../../../../lib/admin/workBriefingNav'
@@ -12,21 +11,21 @@ import { renderMarkdown } from '../../../../lib/research/markdown'
 import { WORK_BRIEFING_A_LIST } from '../work-briefing/aList'
 import { WORK_BRIEFING_DOCUMENTS } from '../work-briefing/documents'
 import { WORK_BRIEFING_REPORT_HTML } from '../work-briefing/reportHtml'
-import { StatusPill } from '../../components/ui'
+import { AdminButton, AdminPage, EmptyState, StatusPill } from '../../components/ui'
 import PrivateDocumentsConsole from '../private-data/documents/PrivateDocumentsConsole'
 import ContractRenewalClient from './ContractRenewalClient'
 import DocumentShareSheet from './DocumentShareSheet'
 
 function chipClass(active) {
   return active
-    ? 'border-[#15140f] bg-[#15140f] text-white dark:border-gray-100 dark:bg-gray-100 dark:text-[#111827]'
-    : 'border-[#d4d6cc] text-[#5c5e55] hover:border-[#8b8d82] dark:border-[#2d3744] dark:text-gray-300'
+    ? 'border-[var(--admin-ink)] bg-[var(--admin-ink)] text-[var(--admin-surface)]'
+    : 'border-[var(--admin-line)] bg-[var(--admin-surface)] text-[var(--admin-muted)] hover:border-[var(--admin-focus)] hover:text-[var(--admin-ink)]'
 }
 
 function groupTabClass(active) {
   return active
-    ? 'border-[#15140f] text-[#15140f] dark:border-gray-100 dark:text-gray-100'
-    : 'border-transparent text-[#6a6c63] hover:text-[#15140f] dark:text-gray-400 dark:hover:text-gray-100'
+    ? 'border-[var(--admin-ink)] text-[var(--admin-ink)]'
+    : 'border-transparent text-[var(--admin-muted)] hover:text-[var(--admin-ink)]'
 }
 
 function withPlace(item) {
@@ -688,129 +687,155 @@ export default function WorkBriefingHub() {
     return (
       <div>
         <div className="border-b border-[var(--admin-line-soft)] px-4 py-3 sm:px-5 md:px-6">
-          <button type="button" onClick={() => setSection('library')} className={`rounded-full border px-3 py-1.5 text-[13px] ${chipClass(false)}`}>
-            返回材料目录
-          </button>
+          <AdminButton size="sm" onClick={() => setSection('library')}>返回材料目录</AdminButton>
         </div>
         <ContractRenewalClient />
       </div>
     )
   }
 
+  const filtersActive = Boolean(query.trim()) || groupId !== 'all' || year !== 'all'
+  const chip = 'inline-flex h-7 items-center rounded-full border px-2.5 text-[12px] transition'
+
   return (
-    <div className="flex h-[calc(100dvh-4.5rem)] min-h-[32rem] flex-col">
-      <header className="shrink-0 border-b border-[var(--admin-line-soft)] px-4 py-4 sm:px-5 md:px-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="mb-0 font-mono text-[11px] tracking-wide text-[#8b8d82]">工作材料</p>
-          <StatusPill tone="neutral"><IconLock size={13} />仅站长可见</StatusPill>
+    <AdminPage
+      title={WORK_BRIEFING_TITLE}
+      description="材料点开后在弹窗里阅读。每份材料都可以分享，分享时可以留密码，也可以不设。进度备忘的原件只在站长登录后从私有存储读取。"
+      actions={(
+        <>
+          <StatusPill tone="neutral" icon={false}><IconLock size={13} aria-hidden="true" />仅站长可见</StatusPill>
+          <AdminButton href="/admin/contract-renewal/payroll" size="sm" variant="ghost"><IconChartLine size={15} aria-hidden="true" />薪资走势</AdminButton>
+          <AdminButton size="sm" variant={composerOpen ? 'primary' : 'default'} onClick={() => setComposerOpen((open) => !open)} aria-expanded={composerOpen}>
+            <IconPlus size={15} aria-hidden="true" />添加文档
+          </AdminButton>
+        </>
+      )}
+    >
+      {composerOpen ? (
+        <div className="admin-section mb-5 rounded-xl border p-4">
+          <PrivateDocumentsConsole onCreated={() => setRefreshKey((value) => value + 1)} />
         </div>
-        <h1 className="mt-1 font-serif text-[1.7rem] font-semibold tracking-[-0.02em] text-[#15140f] dark:text-gray-100">{WORK_BRIEFING_TITLE}</h1>
-        <p className="mb-0 mt-1 max-w-3xl text-[13px] leading-6 text-[#5f6158] dark:text-gray-400">
-          材料点开后在弹窗里阅读。每份材料都可以分享，分享时可以留密码，也可以不设。进度备忘的原件只在站长登录后从私有存储读取。
-        </p>
-        <Link href="/admin/contract-renewal/payroll" className="mt-3 inline-flex text-[13px] text-[#376552] underline-offset-4 hover:underline dark:text-[#9dceb8]">
-          薪资走势
-        </Link>
-        <div className="mt-4 space-y-3">
+      ) : null}
+
+      <div className="space-y-3">
+        <label className="relative block">
+          <span className="sr-only">搜索材料</span>
+          <IconSearch size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--admin-muted)]" aria-hidden="true" />
           <input
+            type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="搜索标题或正文"
-            className="h-9 w-full rounded-lg border border-[#d4d6cc] bg-transparent px-3 text-[13px] text-[#15140f] outline-none dark:border-[#2d3744] dark:text-gray-100"
+            className="h-10 w-full rounded-lg border pl-9 pr-3 text-[13px] outline-none sm:max-w-md"
           />
-          {memoNote ? <p className="mb-0 text-[12px] text-[#8b8d82]">{memoNote}</p> : null}
-          <div className="flex flex-wrap gap-x-1 border-b border-[#e6e7df] dark:border-[#1b2430]" role="tablist" aria-label="材料分类">
-            <button type="button" onClick={() => chooseGroup('all')} className={`border-b-2 px-3 py-2 text-[14px] font-medium ${groupTabClass(groupId === 'all')}`}>
+        </label>
+        {memoNote ? <p className="mb-0 text-[12px] text-[var(--admin-muted)]">{memoNote}</p> : null}
+
+        <div className="-mx-1 flex gap-x-1 overflow-x-auto border-b border-[var(--admin-line-soft)] px-1" role="tablist" aria-label="材料分类">
+          {[{ id: 'all', label: '全部', count: library.length }, ...BRIEFING_NAV.map((group) => ({ id: group.id, label: group.label, count: library.filter((item) => item.groupId === group.id).length }))]
+            .filter((tab) => tab.count)
+            .map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={groupId === tab.id}
+                onClick={() => chooseGroup(tab.id)}
+                className={`-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-[13px] transition ${groupTabClass(groupId === tab.id)} ${groupId === tab.id ? 'font-medium' : ''}`}
+              >
+                {tab.label}
+                <span className="font-mono text-[11px] tabular-nums text-[var(--admin-muted)]">{tab.count}</span>
+              </button>
+            ))}
+        </div>
+
+        {activeGroup ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 w-10 shrink-0 text-[12px] text-[var(--admin-muted)]">小节</span>
+            <button type="button" onClick={() => setSectionId('all')} className={`${chip} ${chipClass(sectionId === 'all')}`}>
               全部
-              <span className="ml-1 font-mono text-[11px]">{library.length}</span>
             </button>
-            {BRIEFING_NAV.map((group) => {
-              const count = library.filter((item) => item.groupId === group.id).length
+            {activeGroup.sections.map((entry) => {
+              const count = library.filter((item) => item.sectionId === entry.id).length
               if (!count) return null
               return (
-                <button key={group.id} type="button" onClick={() => chooseGroup(group.id)} className={`border-b-2 px-3 py-2 text-[14px] font-medium ${groupTabClass(groupId === group.id)}`}>
-                  {group.label}
-                  <span className="ml-1 font-mono text-[11px]">{count}</span>
+                <button key={entry.id} type="button" onClick={() => setSectionId(entry.id)} className={`${chip} gap-1 ${chipClass(sectionId === entry.id)}`}>
+                  {entry.label}<span className="font-mono text-[11px] tabular-nums opacity-70">{count}</span>
                 </button>
               )
             })}
           </div>
-          {activeGroup ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-[12px] text-[#8b8d82]">{activeGroup.label}</span>
-              <button type="button" onClick={() => setSectionId('all')} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(sectionId === 'all')}`}>
-                全部小节
-              </button>
-              {activeGroup.sections.map((entry) => {
-                const count = library.filter((item) => item.sectionId === entry.id).length
-                if (!count) return null
-                return (
-                  <button key={entry.id} type="button" onClick={() => setSectionId(entry.id)} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(sectionId === entry.id)}`}>
-                    {entry.label} {count}
-                  </button>
-                )
-              })}
-            </div>
-          ) : null}
-          <div className="flex flex-wrap gap-1.5">
-            <button type="button" onClick={() => setYear('all')} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(year === 'all')}`}>
-              全部年份
-            </button>
-            {years.map((label) => (
-              <button key={label} type="button" onClick={() => setYear(label)} className={`rounded-full border px-2.5 py-1 text-[12px] ${chipClass(year === label)}`}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <button type="button" onClick={() => setComposerOpen((open) => !open)} className={`rounded-full border px-3 py-1 text-[12px] ${chipClass(composerOpen)}`}>
-            添加文档
+        ) : null}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 w-10 shrink-0 text-[12px] text-[var(--admin-muted)]">年份</span>
+          <button type="button" onClick={() => setYear('all')} className={`${chip} ${chipClass(year === 'all')}`}>
+            全部
           </button>
-          {composerOpen ? (
-            <PrivateDocumentsConsole onCreated={() => setRefreshKey((value) => value + 1)} />
-          ) : null}
-        </div>
-      </header>
-
-      <div className="min-h-0 flex-1 overflow-auto">
-          {yearGroups.length === 0 ? (
-            <p className="px-4 py-6 text-[13px] text-[#6a6c63]">没有匹配的材料</p>
-          ) : yearGroups.map((group) => (
-            <section key={group.label}>
-              <div className="sticky top-0 z-10 border-b border-[#e6e7df] bg-[#f6f6f1] px-4 py-1.5 font-mono text-[11px] font-normal leading-5 tracking-wide text-[#8b8d82] dark:border-[#1b2430] dark:bg-[#151c26]">{group.label}</div>
-              <ul className="grid gap-px sm:grid-cols-2 xl:grid-cols-3">
-                {group.items.map((item) => {
-                  const active = item.id === openId
-                  return (
-                    <li key={item.id} className="relative">
-                      <button
-                        type="button"
-                        onClick={() => setOpenId(item.id)}
-                        className={`block h-full w-full px-4 py-3 pr-16 text-left ${active ? 'bg-[#15140f] text-white dark:bg-gray-100 dark:text-[#111827]' : 'hover:bg-[#f3f4ee] dark:hover:bg-[#151c26]'}`}
-                      >
-                        <span className="block text-[14px] font-medium">{item.title}</span>
-                        <span className={`mt-1 block text-[12px] ${active ? 'text-white/70 dark:text-[#111827]/70' : 'text-[#6a6c63] dark:text-gray-400'}`}>
-                          {[item.period, item.format, placeText(item), item.share ? '已分享' : ''].filter(Boolean).join(' · ')}
-                        </span>
-                        {item.excerpt ? (
-                          <span className={`mt-1 line-clamp-2 block text-[12px] leading-5 ${active ? 'text-white/80 dark:text-[#111827]/80' : 'text-[#8b8d82]'}`}>
-                            {item.excerpt}
-                          </span>
-                        ) : null}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShareTarget(shareDraftFromItem(item, item.kind === 'memo' && item.id === openId ? memoBody : null))}
-                        className="absolute right-2 top-2 rounded-full border border-[#d4d6cc] bg-white px-2 py-0.5 text-[11px] text-[#5c5e55] dark:border-[#2d3744] dark:bg-[#10161f] dark:text-gray-200"
-                      >
-                        分享
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
+          {years.map((label) => (
+            <button key={label} type="button" onClick={() => setYear(label)} className={`${chip} font-mono tabular-nums ${chipClass(year === label)}`}>
+              {label}
+            </button>
           ))}
+        </div>
       </div>
+
+      <p className="mb-0 mt-5 text-[12px] text-[var(--admin-muted)]" aria-live="polite">
+        共 <span className="font-mono tabular-nums">{visible.length}</span> 份材料
+      </p>
+
+      {yearGroups.length === 0 ? (
+        <div className="admin-section mt-3 rounded-xl border">
+          <EmptyState
+            title="没有匹配的材料"
+            description={filtersActive ? '换个关键词，或清除分类与年份筛选。' : '还没有可阅读的材料，可以先添加文档。'}
+            action={filtersActive ? <AdminButton size="sm" onClick={() => { setQuery(''); chooseGroup('all') }}>清除筛选</AdminButton> : null}
+          />
+        </div>
+      ) : yearGroups.map((group) => (
+        <section key={group.label} className="mt-6 first-of-type:mt-3" aria-label={group.label}>
+          {/* 年份条钉在 AdminTopbar（h-14）下方，长列表滚动时仍知道所在年份。 */}
+          <div className="sticky top-14 z-10 mb-3 border-b border-[var(--admin-line-soft)] bg-[var(--admin-canvas)] py-2">
+            <h2 className="mb-0 flex items-baseline gap-2 text-[13px] font-semibold text-[var(--admin-ink)]">
+              <span className="font-mono tabular-nums">{group.label}</span>
+              <span className="font-mono text-[11px] font-normal tabular-nums text-[var(--admin-muted)]">{group.items.length}</span>
+            </h2>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {group.items.map((item) => {
+              const active = item.id === openId
+              const meta = [item.period, item.format].filter(Boolean).join(' · ')
+              const place = placeText(item)
+              const excerpt = item.excerpt && item.excerpt.trim() !== item.title.trim() ? item.excerpt : ''
+              return (
+                <li key={item.id} className={`admin-section group flex flex-col rounded-xl border transition hover:border-[var(--admin-focus)] ${active ? 'ring-2 ring-[var(--admin-focus)]' : ''}`}>
+                  <button type="button" onClick={() => setOpenId(item.id)} className="block flex-1 rounded-t-xl px-4 pb-2 pt-3.5 text-left">
+                    {meta ? <span className="block font-mono text-[11px] tracking-wide text-[var(--admin-muted)]">{meta}</span> : null}
+                    <span className="mt-1 line-clamp-2 block text-[14px] font-medium leading-6 text-[var(--admin-ink)]">{item.title}</span>
+                    {excerpt ? (
+                      <span className="mt-1 line-clamp-2 block text-[12.5px] leading-5 text-[var(--admin-muted)]">{excerpt}</span>
+                    ) : null}
+                  </button>
+                  <div className="flex items-center justify-between gap-2 border-t border-[var(--admin-line-soft)] px-4 py-2">
+                    <span className="min-w-0 truncate text-[12px] text-[var(--admin-muted)]">{place}</span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {item.share ? <StatusPill tone="success" size="sm" icon={false}>{item.share.protected ? '已分享 · 有密码' : '已分享'}</StatusPill> : null}
+                      <AdminButton
+                        size="sm"
+                        variant="ghost"
+                        className="!h-7 !px-2 text-[12px]"
+                        aria-label={`分享 ${item.title}`}
+                        onClick={() => setShareTarget(shareDraftFromItem(item, item.kind === 'memo' && item.id === openId ? memoBody : null))}
+                      >
+                        <IconShare2 size={14} aria-hidden="true" />分享
+                      </AdminButton>
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))}
       {openItem ? (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center sm:p-6"
@@ -840,6 +865,6 @@ export default function WorkBriefingHub() {
         onClose={() => setShareTarget(null)}
         onChanged={() => setRefreshKey((value) => value + 1)}
       />
-    </div>
+    </AdminPage>
   )
 }

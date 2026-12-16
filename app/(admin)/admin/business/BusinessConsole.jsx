@@ -31,11 +31,11 @@ export default function BusinessConsole({ view = 'status' }) {
     { id: 'alliance', name: '博主联盟', state: '收费模式待验证', paid: '未接入', revenue: '未知', source: '经营规划', action: '查看研判', href: '/admin/business/strategy' },
     { id: 'community', name: '免费社群', state: '保持免费', paid: '不适用', revenue: '不适用', source: '站长确认免费', action: '查看研判', href: '/admin/business/strategy' },
   ]
-  return <AdminPage title={view === 'strategy' ? '经营研判' : '业务现状'} description="经营中心 · 产品、收入与下一步">
-    <div className="space-y-6">
-      <AdminSubnav label="经营中心" items={tabs} activeId={view} />
+  return <AdminPage title={view === 'strategy' ? '经营研判' : '业务现状'} description="经营中心 · 产品、收入与下一步" actions={view === 'status' ? <AdminButton onClick={load} disabled={loading}><IconRefresh size={16} />{loading ? '读取中' : '刷新现状'}</AdminButton> : undefined}>
+    <div className="space-y-5">
+      <AdminSubnav variant="underline" label="经营中心" items={tabs} activeId={view} />
       {view === 'status' ? <>
-        <Toolbar left={<p className="text-sm text-[var(--admin-muted)]">累计现状 · {data ? `订单读取于 ${new Date(data.updatedAt).toLocaleString('zh-CN')}` : '站内订单待读取'}</p>} right={<AdminButton onClick={load} disabled={loading}><IconRefresh size={16} />{loading ? '读取中' : '刷新现状'}</AdminButton>} />
+        <Toolbar left={<p className="text-sm text-[var(--admin-muted)]">累计现状 · {data ? `订单读取于 ${new Date(data.updatedAt).toLocaleString('zh-CN')}` : '站内订单待读取'}</p>} />
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <DataTable rows={rows} rowKey={r => r.id} tableClassName="min-w-[900px]" columns={[
           { key: 'name', header: '业务', render: r => <span className="font-semibold">{r.name}</span> },

@@ -2,12 +2,14 @@ import Link from 'next/link'
 import NewsletterSignup from './NewsletterSignup'
 import { ContactDialogButton } from './ContactCards'
 import { WECHAT_CONTACT } from '../../../lib/site/contactChannels'
+import { getSeriesForContentKey, toSeriesProps } from '../../../lib/content/subscriptionSeries'
 
 /**
  * 文章底部统一 CTA：留住流量、引导下一步
  * 设计原则：克制 + 信息密度高 + 不卖货式
  */
-export default function ArticleFooterCta() {
+export default function ArticleFooterCta({ contentKey = '' } = {}) {
+  const series = toSeriesProps(getSeriesForContentKey(contentKey))
   return (
     <aside className="mt-12 w-full border-t border-[#dee0db] pt-8 dark:border-gray-800">
       <div className="mb-4 flex items-baseline justify-between">
@@ -17,7 +19,7 @@ export default function ArticleFooterCta() {
         <p className="text-[11px] text-[#999] dark:text-gray-500">写完一篇 · 走到下一段</p>
       </div>
 
-      <NewsletterSignup />
+      <NewsletterSignup series={series} source={series ? `series_footer:${contentKey}` : 'article_footer'} />
 
       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <a
@@ -64,7 +66,7 @@ export default function ArticleFooterCta() {
           <div className="flex-1">
             <div className="text-[15px] font-semibold text-[#15140f] dark:text-gray-100">关于站长 →</div>
             <p className="mt-0.5 text-[12px] leading-5 text-[#666] dark:text-gray-400">
-              前端 · AI Agent · 政企方案
+              AI Agent FDE · 社会观察 · 政企方案
             </p>
           </div>
         </Link>

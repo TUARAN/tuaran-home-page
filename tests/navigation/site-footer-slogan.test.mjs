@@ -4,7 +4,7 @@ import test from 'node:test'
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
 
-const TOPIC = '前端与 AI 工程、技术情报、知识库与社会调研。'
+const TOPIC = 'AI Agent 落地、社会观察、技术情报与知识库。'
 
 test('首页刊头沿用站点主题文案', async () => {
   const page = await read('../../app/(site)/page.jsx')
@@ -42,6 +42,6 @@ test('site slogan sits under the footer topic line and stays out of the name loc
   assert.match(css, /prefers-reduced-motion: reduce/)
   assert.match(header, /涂阿燃 · 网络日志/)
   assert.doesNotMatch(header, /重新定义内容的生产/)
-  assert.match(layout, /const SITE_DESCRIPTION = '前端与 AI 工程、技术情报、知识库与社会调研。'/)
+  assert.match(layout, /const SITE_DESCRIPTION = 'AI Agent 落地、社会观察、技术情报与知识库。'/)
   assert.doesNotMatch(layout, /重新定义内容的生产/)
 })

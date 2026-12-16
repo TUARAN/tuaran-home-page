@@ -4,7 +4,9 @@
 
 ## 部署与首次导入
 
-先部署 migration `0157_distribution_catchup.sql`，再部署代码。未执行迁移时管理 API 返回 `MIGRATION_REQUIRED`。本次开发没有执行线上迁移或导入。
+先部署 migration `0157_distribution_catchup.sql` 与 `0162_distribution_catchup_planned_at.sql`，再部署代码。未执行迁移时管理 API 返回 `MIGRATION_REQUIRED`。本次开发没有执行线上迁移或导入。
+
+导入建单时若未显式指定 `plannedAt`，第 1 篇计划时间取导入时刻，之后每篇顺延一天；需要人工调整时仍用 `set_planned_at`。`0162` 只回填历史上 `planned_at = created_at` 的补发记录，不覆盖已手工调整的时间。
 
 在仓库运行：
 

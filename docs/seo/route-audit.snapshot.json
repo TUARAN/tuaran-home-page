@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 270,
+    "routes": 271,
     "redirects": 27,
     "private": 70,
-    "registeredStatic": 127,
-    "indexable": 144,
-    "canonical": 170,
-    "openGraph": 99,
-    "jsonLd": 69,
+    "registeredStatic": 128,
+    "indexable": 145,
+    "canonical": 171,
+    "openGraph": 100,
+    "jsonLd": 70,
     "errors": 8,
     "warnings": 139
   },
@@ -3461,6 +3461,26 @@
         "jsonLd": false,
         "ogUrls": [
           "https://2aran.com/resources/tapeout-protocol"
+        ]
+      }
+    },
+    {
+      "path": "/resources/the-crowd",
+      "file": "app/(site)/resources/the-crowd/page.jsx",
+      "kind": "static",
+      "registered": true,
+      "indexable": true,
+      "sitemap": true,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [
+          "/resources/the-crowd"
+        ],
+        "noindex": "inherited",
+        "openGraph": true,
+        "jsonLd": true,
+        "ogUrls": [
+          "https://2aran.com/resources/the-crowd"
         ]
       }
     },

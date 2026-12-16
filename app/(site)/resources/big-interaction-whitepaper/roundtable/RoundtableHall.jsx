@@ -23,8 +23,8 @@ export default function RoundtableHall({ days = [] }) {
   }, [])
   const dates = useMemo(() => [...new Set(days.filter(day => dailyTopSubjectKey(day.subject) === dailyTopSubjectKey(account)).map(day => day.date))].sort().reverse(), [days, account])
   const anchor = date || dates[0] || shanghaiDateKey()
-  const window = rankingWindow(anchor, period)
-  const covered = dates.filter(day => day >= window.start && day <= window.end).length
+  const range = rankingWindow(anchor, period)
+  const covered = dates.filter(day => day >= range.start && day <= range.end).length
   const periodLabel = { day: '日榜', week: '周榜', month: '月榜' }[period]
   const people = useMemo(() => historySeats(days, account, anchor, period), [days, account, anchor, period])
   const person = people.find(item => item.handle === selected) || people[0]
@@ -46,7 +46,7 @@ export default function RoundtableHall({ days = [] }) {
       <label>选择日期<input type="date" value={anchor} onChange={event => { if (rankingWindow(event.target.value)) choose(account, event.target.value) }} /></label>
       <label>找一位伙伴<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="昵称或 @账号" /></label>
     </div>
-    <div className={styles.caption}><strong>{periodLabel} · {people.length} 位在席</strong><span>{window.start} 至 {window.end} · 已收录 {covered} 天 · 上海时间</span></div>
+    <div className={styles.caption}><strong>{periodLabel} · {people.length} 位在席</strong><span>{range.start} 至 {range.end} · 已收录 {covered} 天 · 上海时间</span></div>
     <p className={styles.note}>席位来自已收录的每日互动前十，按回复、提及和引用累计排序；不含私信，也不代表完整历史。记录更新后重新打开即可看到新排名。日榜取当天，周榜按周一至周日，月榜按自然月汇总。未收录日期不视为零互动，不足 10 位时保留空席。</p>
     {!people.length ? <p className={styles.empty}>这个账号在所选{periodLabel}时段还没有收录互动记录。选择其他日期或账号查看。</p> : <>
       <p className={styles.mobileHint}>十个席位，每个周期重新排名。点击席位查看这位伙伴的记录。</p>

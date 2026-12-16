@@ -43,6 +43,7 @@ async function createD1() {
   sqlite.exec(await readFile(new URL('../migrations/0150_distribution_job_planned_at.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0151_distribution_job_invoked_by.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0157_distribution_catchup.sql', import.meta.url), 'utf8'))
+  sqlite.exec(await readFile(new URL('../migrations/0162_distribution_catchup_planned_at.sql', import.meta.url), 'utf8'))
   return {
     sqlite,
     prepare(sql) {
@@ -399,6 +400,48 @@ test('计划执行时间默认等于创建时间，可改写', async () => {
   assert.equal(explicit.plannedAt, future)
   await assert.rejects(updateDistributionJobPlannedAt(db, created.id, 'nope', now), /INVALID_PLANNED_AT/)
   await assert.rejects(updateDistributionJobPlannedAt(db, created.id, now + 400 * 24 * 60 * 60 * 1000, now), /INVALID_PLANNED_AT/)
+})
+
+test('补发计划未显式给时间时按顺序逐日顺延', async () => {
+  const db = await createD1()
+  const now = Date.parse('2026-12-15T08:43:00+08:00')
+  const day = 24 * 60 * 60 * 1000
+  const first = await createDistributionJob(db, { ...ARTICLE, contentKey: 'catchup-plan-1' }, { catchupOrder: 1, now })
+  const second = await createDistributionJob(db, { ...ARTICLE, contentKey: 'catchup-plan-2' }, { catchupOrder: 2, now })
+  const explicit = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'catchup-plan-3', plannedAt: now + 5 * day },
+    { catchupOrder: 3, now },
+  )
+  assert.equal(first.plannedAt, now)
+  assert.equal(second.plannedAt, now + day)
+  assert.equal(explicit.plannedAt, now + 5 * day)
+})
+
+test('补发计划时间迁移只回填未调整过的旧记录', async () => {
+  const db = await createD1()
+  const now = Date.parse('2026-12-15T08:43:00+08:00')
+  const day = 24 * 60 * 60 * 1000
+  const legacy = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'legacy-plan-2', plannedAt: now },
+    { catchupOrder: 2, now },
+  )
+  const adjusted = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'adjusted-plan-3', plannedAt: now + 2 * day },
+    { catchupOrder: 3, now },
+  )
+  const manual = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'manual-plan', title: '人工任务', url: 'https://2aran.com/articles/manual-plan', plannedAt: now },
+    { now },
+  )
+  db.sqlite.exec(await readFile(new URL('../migrations/0162_distribution_catchup_planned_at.sql', import.meta.url), 'utf8'))
+  const plannedAt = (id) => db.sqlite.prepare('SELECT planned_at FROM distribution_jobs WHERE id = ?').get(id).planned_at
+  assert.equal(plannedAt(legacy.id), now + day)
+  assert.equal(plannedAt(adjusted.id), now + 2 * day)
+  assert.equal(plannedAt(manual.id), now)
 })
 
 test('执行者标签：逐平台去重，缺逐平台记录时退回任务级字段（#711）', async () => {

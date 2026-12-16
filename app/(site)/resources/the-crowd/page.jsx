@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { serializeJsonLd } from '../../../../lib/site/jsonLd'
+import BookToc from '../../components/book-reader/BookToc'
 import PageContainer from '../../components/PageContainer'
 
 export const dynamic = 'force-static'
@@ -37,8 +38,14 @@ const sections = [
   ]},
 ]
 
+const originalContents = [
+  { heading: '第一卷：群体心理', chapters: [['群体的一般特征与心理统一', 13], ['群体的感情与道德', 20], ['群体的观念、推理与想象力', 35], ['群体信念的宗教形式', 43]] },
+  { heading: '第二卷：群体的意见与信念', chapters: [['意见与信念的间接因素', 47], ['群体意见的直接因素', 59], ['群体领袖及其说服手段', 67], ['信念与意见变化的限度', 81]] },
+  { heading: '第三卷：不同群体的分类与描述', chapters: [['群体的分类', 90], ['被称为犯罪群体的群体', 93], ['刑事陪审团', 96], ['选民群体', 100], ['议会', 107]] },
+]
+
 export default function TheCrowdPage() {
-  return <PageContainer width="narrow" className="py-10 md:py-16">
+  return <PageContainer width="standard" className="py-10 md:py-16">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd({
       '@context': 'https://schema.org', '@type': 'WebPage',
       name: '乌合之众：中文研究导读与英文 PDF', url: 'https://2aran.com/resources/the-crowd', inLanguage: 'zh-CN',
@@ -60,14 +67,26 @@ export default function TheCrowdPage() {
       </div>
       <p className="mt-3 text-sm leading-6 text-[var(--site-muted)]">Wellcome 对其馆藏标注 Public Domain Mark；该标记对应馆藏版本，不代表任意中文翻译或新版排印均可自由转载。</p>
     </section>
-    <nav aria-label="导读目录" className="my-8"><ul className="space-y-2">{sections.map(s => <li key={s.id}><a href={`#${s.id}`} className="underline underline-offset-4">{s.title}</a></li>)}</ul></nav>
-    <article className="prose-tuaran">
+    <section aria-labelledby="original-contents-title" className="my-8 rounded-xl border border-[var(--site-line)] p-5">
+      <h2 id="original-contents-title" className="text-xl font-semibold">原书目录 · 英文 PDF</h2>
+      <p className="mt-2 text-sm leading-6 text-[var(--site-muted)]">全书三卷十三章，另有序言与引言。章名为英文目录的中文释义，不对应特定中文译本。点击章节打开英文 PDF；页码按所链接版本标注。</p>
+      <div className="mt-4 grid gap-6 md:grid-cols-3">{originalContents.map(volume => <div key={volume.heading}>
+        <h3 className="font-semibold">{volume.heading}</h3>
+        <ol className="mt-3 list-inside list-decimal space-y-2 text-sm leading-6">{volume.chapters.map(([label, page]) => <li key={page}><a href={`${pdf}#page=${page}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">{label}（第 {page} 页）</a></li>)}</ol>
+      </div>)}</div>
+    </section>
+    <div className="grid items-start gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <aside className="min-w-0 lg:sticky lg:top-24">
+        <BookToc title="中文导读目录" caption="以下四节是研究导读，并非原书章节。" groups={[{ heading: '导读', items: sections.map(s => ({ id: s.id, label: s.title })) }, { heading: '参考资料', items: [{ id: 'sources', label: '资料来源' }] }]} />
+      </aside>
+      <article className="prose-tuaran min-w-0 w-full">
       {sections.map(s => <section key={s.id} id={s.id} className="mb-8 scroll-mt-24"><h2>{s.title}</h2>{s.paragraphs.map(p => <p key={p}>{p}</p>)}</section>)}
-      <section><h2>资料来源</h2><ol>
+      <section id="sources" className="scroll-mt-24"><h2>资料来源</h2><ol>
         <li><a href={pdf}>勒庞英文原著 PDF，麦克马斯特大学</a>：三卷结构与原著观点。</li>
         <li><a href={collection}>Wellcome Collection 馆藏记录</a>：英文馆藏、年代及使用标记。</li>
         <li><a href={critique}>Reicher 等，Entrepreneurs of hate and entrepreneurs of solidarity（2005）</a>：以社会认同解释集体传播与行动。</li>
       </ol></section>
-    </article>
+      </article>
+    </div>
   </PageContainer>
 }

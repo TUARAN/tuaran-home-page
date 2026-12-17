@@ -19,13 +19,13 @@ auto_images: false
 
 大语言模型（LLM）正在以软件从未设计来承受的方式施压。形式化验证——一种基于数理逻辑的深度校验——正好对上这个时刻：它曾局限于航天等高风险场景，如今借助 AI，有望在更广范围内加固软件。
 
-下面用 [mlkem-native](https://github.com/pq-code-package/mlkem-native/) 举例：这是美国国家标准与技术研究院（NIST）后量子标准 ML-KEM（FIPS 203）的开源实现。先前工作中，我们[证明了其 C 代码不存在缓冲区溢出等安全问题](https://www.amazon.science/blog/verifying-and-optimizing-post-quantum-cryptography-at-amazon)，并对直接用机器码（处理器能执行的指令）实现的部分，建立了功能正确性与无信息泄漏等更深性质。
+以 [mlkem-native](https://github.com/pq-code-package/mlkem-native/) 为例：这是美国国家标准与技术研究院（NIST）后量子标准 ML-KEM（FIPS 203）的开源实现。先前工作中，我们[证明了其 C 代码不存在缓冲区溢出等安全问题](https://www.amazon.science/blog/verifying-and-optimizing-post-quantum-cryptography-at-amazon)，并对直接用机器码（处理器能执行的指令）实现的部分，建立了功能正确性与无信息泄漏等更深性质。
 
 如今我们把机器码验证与优化的范围扩大到整个库。先用 GCC 与 Clang 以多种优化级别编译 mlkem-native 及其姊妹库 mldsa-native；再由 LLM 针对 ML-KEM 的形式化规范，证明所得可执行文件（二进制）功能正确。随后允许 LLM 直接在机器码层面、跨整个库做优化，同时保留正确性证明。
 
 新二进制包含难以用 C 表达的跨函数优化，速度约为原本已高度优化基线的 1.2–1.6 倍。与先前工作一样，证明使用 HOL Light 交互式定理证明器，以及建立在其上的 s2n-bignum 机器码验证基础设施。
 
-这段经历让我们重新审视软件工程与形式化验证里的一些常见说法，也再次强调必须弄清「证明代码」究竟意味着什么：越多信任压在证明上，证明的可靠性就越重要；下文会介绍我们提高信心的几种做法。
+这段经历让我们重新审视软件工程与形式化验证里的一些常见说法，也再次强调必须弄清「证明代码」究竟意味着什么：越多信任压在证明上，证明的可靠性就越重要；后文会介绍我们提高信心的几种做法。
 
 ### 要点
 

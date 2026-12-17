@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 273,
+    "routes": 274,
     "redirects": 27,
-    "private": 72,
+    "private": 73,
     "registeredStatic": 128,
     "indexable": 145,
     "canonical": 171,
@@ -426,6 +426,22 @@
     {
       "path": "/admin/books/research-methods",
       "file": "app/(admin)/admin/books/research-methods/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/books/security-standards",
+      "file": "app/(admin)/admin/books/security-standards/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,

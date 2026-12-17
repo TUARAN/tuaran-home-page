@@ -60,7 +60,7 @@ Anthropic 在 2025 年推出的终端编码 Agent，现在覆盖终端 CLI、VS 
 - **指令与扩展：** 以 `CLAUDE.md` 为主，可读取 `AGENTS.md` 作为替代；支持 auto memory、skills、hooks、MCP、子 Agent、后台 Agent、插件和 Agent SDK。
 - **权限与沙箱：** 权限模式包括 `default`（Manual）、`acceptEdits`、`plan`、`auto`、`dontAsk`、`bypassPermissions`；新版本交互式终端默认启动在 auto 模式。Bash 沙箱在 macOS、Linux、WSL2 可用，但**默认关闭**，需要运行 `/sandbox` 开启；官方明确说明 Bash 沙箱不构成安全边界，真正隔离仍需容器或虚拟机。[权限模式](https://code.claude.com/docs/en/permission-modes)、[Bash 沙箱](https://code.claude.com/docs/en/sandboxing)
 - **形态特点：** 多端同步、云端任务、定时任务、后台 Agent、Remote Control、Agent SDK 等能力在四者中最完整；代价是订阅额度消耗快，重度使用成本高。
-- **在 T3 Code 里：** 对应 Claude provider，技能从 `~/.claude/skills` 加载；`t3-orchestrator` 已安装在该目录。
+- **在 T3 Code 里：** 对应 Claude provider，技能从 `~/.claude/skills` 加载；`t3-smart-router`（T3智能路由）已安装在该目录。
 
 ### 3.2 Codex
 
@@ -70,7 +70,7 @@ OpenAI 的 Codex 包含终端 CLI（[openai/codex](https://github.com/openai/cod
 - **指令与扩展：** 原生读取 `AGENTS.md`；官方提供 skills、MCP、子代理/插件、生命周期 hooks、自定义 provider 配置；本地代码在用户机器上运行。
 - **权限与沙箱：** 默认启用操作系统沙箱：macOS 使用 Seatbelt，Linux/WSL2 使用 bubblewrap/Landlock 一类机制，另有原生 Windows 支持；沙箱模式包括 `read-only`、`workspace-write`、`danger-full-access`，配合 `on-request` 等审批策略；还提供审批自动审查与 managed hooks。[官方文档](https://developers.openai.com/codex/security)在本次抓取时返回 403，具体措辞参考仓库 `docs/sandbox.md` 指向的同一页面与第三方核对结果。
 - **形态特点：** 默认安全边界最严，适合终端任务、脚本、DevOps 和无人值守；社区对比常把它列为性价比高、沙箱稳的选项。账号与模型体系仍偏 OpenAI。
-- **在 T3 Code 里：** 对应 Codex provider，技能从 `~/.codex/skills` 加载；`t3-orchestrator` 已安装在该目录。
+- **在 T3 Code 里：** 对应 Codex provider，技能从 `~/.codex/skills` 加载；`t3-smart-router`（T3智能路由）已安装在该目录。
 
 ### 3.3 OpenCode
 
@@ -80,7 +80,7 @@ Anomaly（SST 团队）维护的开源项目，仓库 [anomalyco/opencode](https
 - **模型：** 通过 AI SDK 与 Models.dev 支持 75+ provider，支持 OpenAI-compatible 自定义 baseURL 与 Ollama、LM Studio、llama.cpp 等本地模型；也支持 ChatGPT、GitHub Copilot 等登录方式。
 - **指令与扩展：** 原生加载 `AGENTS.md` 并回退读取 `CLAUDE.md`；支持 skills、MCP、LSP、插件、自定义 agent。内置 `build`、`plan` 两个主 agent，`general`、`explore` 子 agent，可自定义 primary/subagent/all 模式与独立 model、system prompt、permissions。
 - **权限与沙箱：** 使用有序的 `permissions` 规则（`action` + `resource` + `allow/ask/deny`），默认基础策略为多数操作允许、`.env` 读取询问；没有内置 OS 级沙箱，shell 拥有宿主机用户权限，官方建议用容器或隔离环境做边界。[权限文档](https://opencode.ai/docs/permissions/)
-- **在 T3 Code 里：** 对应 OpenCode provider；T3 文档要求 OpenCode 1.14.19+ 或 2.0.18+，支持本地托管服务或外部服务器；更改凭据或配置后需刷新 provider 状态，项目级模型在打开项目模型选择器时加载；Auto 权限在 T3 中等同 Supervised；ACP 之外的会话压缩、后台压缩等能力由 OpenCode 配置控制。技能目录可放在 `~/.config/opencode` 的项目规则中，OpenCode 也读取 `.claude/skills`；本机把 `t3-orchestrator` 装在 `~/.agents/skills`，OpenCode 也能加载。
+- **在 T3 Code 里：** 对应 OpenCode provider；T3 文档要求 OpenCode 1.14.19+ 或 2.0.18+，支持本地托管服务或外部服务器；更改凭据或配置后需刷新 provider 状态，项目级模型在打开项目模型选择器时加载；Auto 权限在 T3 中等同 Supervised；ACP 之外的会话压缩、后台压缩等能力由 OpenCode 配置控制。技能目录可放在 `~/.config/opencode` 的项目规则中，OpenCode 也读取 `.claude/skills`；本机把 `t3-smart-router`（T3智能路由）装在 `~/.agents/skills`，OpenCode 也能加载。
 
 ### 3.4 WorkBuddy
 
@@ -133,7 +133,7 @@ T3 Code 的模型选择器把 provider 实例和模型放在一起显示。切�
 
 T3 Code 会通过 portable handoff 保留对话上下文，所以切 harness 后仍能继续任务；但旧 harness 的原生子 Agent、hooks、skills、检查点和工具行为不会一起过去。这也是同一个模型在不同 harness 下体验不同的原因。
 
-本机 2026 年 12 月 17 日用 `t3-code_orchestrator_capabilities` 观测到：Codex、Claude、Cursor、OpenCode、WorkBuddy 的 `canRunChildTask` 和 `canRunCrossProviderChildTask` 都为 `true`；WorkBuddy 的 driverKind 为 `acpRegistry`，带多任务和沙箱开关；Grok、Antigravity、fx、Kiro、Muse、Pi 处于禁用或不可委派状态。`t3-orchestrator` 分别安装到了 `~/.claude/skills`、`~/.codex/skills`、`~/.agents/skills`，工作线程若切到 WorkBuddy 则加载不到这套技能。
+本机 2026 年 12 月 17 日用 `t3-code_orchestrator_capabilities` 观测到：Codex、Claude、Cursor、OpenCode、WorkBuddy 的 `canRunChildTask` 和 `canRunCrossProviderChildTask` 都为 `true`；WorkBuddy 的 driverKind 为 `acpRegistry`，带多任务和沙箱开关；Grok、Antigravity、fx、Kiro、Muse、Pi 处于禁用或不可委派状态。`t3-smart-router`（T3智能路由，基于 `t3-orchestrator` 的中文分支）分别安装到了 `~/.claude/skills`、`~/.codex/skills`、`~/.agents/skills`，工作线程若切到 WorkBuddy 则加载不到这套技能。
 
 ## 六、模型路由工具与配额现实
 
@@ -149,6 +149,8 @@ T3 Code 会通过 portable handoff 保留对话上下文，所以切 harness 后
 它的路由规则按角色分配：硬设计、跨模块调试给最强模型和高 effort；明确的功能实现给强编码模型、中等 effort；research、test 给快模型和较低 effort；review 换到另一个模型系列。它也能发现模型分层（`profiles.py` 刷新 42 个模型）并读写配额账本（`ledger.py`）。
 
 主线程（lead）默认保持你手动选的模型和 harness。只有在 lead 自身账号额度耗尽时，技能才会尝试把同一线程迁到下一个账号（`t3_thread_configure` 加 handoff），T3 拒绝时在同一 worktree 启动新线程。它需要显式触发（例如“用 t3-orchestrator 编排……”），不会作为后台代理拦截每条消息；WorkBuddy 不在支持名单里。作者在 README 中也注明，账号耗尽检测尚未在真实耗尽账号上端到端验证，T3 工具可能不直接暴露 limited 状态和重置时间。
+
+基于该仓库的中文二次开发分支 [T3智能路由](/articles/research/topics/t3-smart-router-localization)（`TUARAN/t3-smart-router`，MIT）把触发语改为“帮我智能路由，任务是：……”，中文化技能说明、路由规则、额度规则和脚本提示，状态目录改为 `~/.local/state/t3-smart-router/`，支持中文模型描述分级，并已安装到 Claude Code、Codex、OpenCode 的全局 skills 目录。它仍然是 lead harness 中的路由技能，不是后台代理；WorkBuddy 主线程不加载，主线程默认仍需手动选择模型。
 
 ### 6.2 其他路由工具与 star 现状
 
@@ -203,7 +205,7 @@ T3 Code 当前没有原生 OpenRouter provider。要在 T3 里使用，需要把
 - [anomalyco/opencode](https://github.com/anomalyco/opencode)、[OpenCode Agents 文档](https://opencode.ai/docs/agents/)、[Permissions 文档](https://opencode.ai/docs/permissions/)、[Config 文档](https://opencode.ai/docs/config/)
 - [WorkBuddy 官方简介](https://www.codebuddy.cn/docs/workbuddy/Overview)、[默认权限与安全沙箱](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Permission-Modes)、[模型配置](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Model)、[连接器](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Connector)、[记忆](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Memory)、[常见问题](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/FQA)
 - [T3 Code OpenCode provider 文档](https://t3.codes/docs/providers-opencode)、[T3 Code ACP providers 文档](https://t3.codes/docs/providers-acp)、[T3 Code 文档首页](https://t3.codes/docs)
-- [wincrack07/t3-orchestrator](https://github.com/wincrack07/t3-orchestrator)、[pablosalme/t3-autopilot](https://github.com/pablosalme/t3-autopilot)、[thenitai/task-router](https://github.com/thenitai/task-router)、[charlesjones-dev/ai-agent-plugins](https://github.com/charlesjones-dev/ai-agent-plugins)
+- [wincrack07/t3-orchestrator](https://github.com/wincrack07/t3-orchestrator)、[TUARAN/t3-smart-router](https://github.com/TUARAN/t3-smart-router)（中文二次开发分支，T3智能路由）、[pablosalme/t3-autopilot](https://github.com/pablosalme/t3-autopilot)、[thenitai/task-router](https://github.com/thenitai/task-router)、[charlesjones-dev/ai-agent-plugins](https://github.com/charlesjones-dev/ai-agent-plugins)
 - [farion1231/cc-switch](https://github.com/farion1231/cc-switch)、[musistudio/claude-code-router](https://github.com/musistudio/claude-code-router)、[weave-os/router](https://github.com/weave-os/router)、[lm-sys/RouteLLM](https://github.com/lm-sys/RouteLLM)、[BerriAI/litellm](https://github.com/BerriAI/litellm)
 - [OpenRouter Auto Router 文档](https://openrouter.ai/docs/guides/routing/routers/auto-router)、[OpenRouter Model Routing 文档](https://openrouter.ai/docs/guides/routing/routers/overview)
 - T3 Code 本机观测：`t3-code_orchestrator_capabilities` 返回的 provider/模型与选项；`t3 --version` 为 v0.1.13；`t3-orchestrator` 已安装并运行 17 项测试通过

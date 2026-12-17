@@ -1,0 +1,430 @@
+(function () {
+  const data = window.OAS_DASHBOARD_DATA;
+  if (!data) return;
+
+  const statusMeta = data.statusMeta;
+  const chartColors = {
+    pass: '#2f9e73',
+    partial: '#d59a2f',
+    blocked: '#d15e57',
+    untested: '#8298ad',
+  };
+  const charts = [];
+
+  const $ = (selector) => document.querySelector(selector);
+
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function toneClass(status) {
+    const meta = statusMeta[status];
+    return meta ? meta.tone : 'untested';
+  }
+
+  function statusLabel(status) {
+    const meta = statusMeta[status];
+    return meta ? meta.label : status;
+  }
+
+  function pill(status, customLabel) {
+    return `<span class="pill tone-${toneClass(status)}">${esc(customLabel || statusLabel(status))}</span>`;
+  }
+
+  function priorityBadge(priority) {
+    return `<span class="priority ${priority.toLowerCase()}">${esc(priority)}</span>`;
+  }
+
+  function countByStatus(items) {
+    return items.reduce((acc, item) => {
+      acc[item.status] = (acc[item.status] || 0) + 1;
+      return acc;
+    }, {});
+  }
+
+  function renderHero() {
+    const { meta } = data;
+    document.title = meta.title;
+    $('#hero-eyebrow').textContent = `${meta.phase} · ${meta.environment}`;
+    $('#page-title').textContent = meta.title;
+    $('#page-lead').textContent = meta.lead;
+    const metaItems = [
+      { text: `最后核对 ${meta.updatedAt}`, live: true },
+      { text: meta.sourceLabel },
+      { text: 'noindex · 不收录' },
+      { text: '敏感标识已脱敏' },
+    ];
+    $('#hero-meta').innerHTML = metaItems
+      .map((item) => `<span class="chip${item.live ? ' chip-live' : ''}">${esc(item.text)}</span>`)
+      .join('');
+    $('#footer-source').textContent = meta.sourceLabel;
+    $('#footer-note').textContent = meta.sourceNote;
+    $('#footer-disclaimer').textContent = meta.footer;
+  }
+
+  function renderKpis() {
+    const items = data.checklist;
+    const counts = countByStatus(items);
+    const kpis = [
+      { label: '建设项', value: items.length, note: 'P0 / P1 / P2 合计' },
+      { label: '部分通过', value: counts.partial || 0, note: '已有证据但未闭环' },
+      { label: '阻塞', value: counts.blocked || 0, note: '当前需要平台或配置处理' },
+      { label: '待验证', value: counts.untested || 0, note: `${counts.passed || 0} 项已完整通过` },
+    ];
+    $('#kpi-grid').innerHTML = kpis
+      .map(
+        (kpi) => `<article class="kpi-card"><span>${esc(kpi.label)}</span><strong>${esc(kpi.value)}</strong><small>${esc(kpi.note)}</small></article>`,
+      )
+      .join('');
+  }
+
+  function renderSummary() {
+    const items = data.checklist;
+    const counts = countByStatus(items);
+    $('#status-chart-note').textContent = `${data.meta.updatedAt} 快照`;
+    $('#summary-passed').textContent =
+      `当前有 ${(counts.passed || 0) + (counts.partial || 0)} 项取得直接证据（其中 ${counts.partial || 0} 项仍为部分通过）。模型对话、记忆召回与沙箱服务直测已有通过记录，但知识库应用侧、网盘鉴权、删改同步和持久化尚未闭环。`;
+    $('#summary-blocker').textContent =
+      `当前 ${counts.blocked || 0} 项阻塞，最硬的前置条件是实例份额为 0 与 oasrt 网关连接中断；因此端到端对话、模型围栏审计和知识库应用侧查询都无法在本轮完成复核。`;
+    $('#summary-tags').innerHTML = [
+      '无运行实例',
+      '网关中断',
+      '模型 401',
+      '知识库 ENOTFOUND',
+      '网盘 401',
+      '持久化未配置',
+    ]
+      .map((tag) => `<span>${esc(tag)}</span>`)
+      .join('');
+    $('#status-legend').innerHTML = ['passed', 'partial', 'blocked', 'untested']
+      .map(
+        (key) =>
+          `<span><i style="background:${chartColors[key]}"></i>${esc(statusLabel(key))} ${counts[key] || 0}</span>`,
+      )
+      .join('');
+  }
+
+  function renderRisks() {
+    $('#risk-grid').innerHTML = data.risks
+      .map(
+        (risk) => `<article class="risk-card">
+          <div class="risk-head">${priorityBadge(risk.severity)}${pill('blocked', '待 OAS 核查')}</div>
+          <h3>${esc(risk.title)}</h3>
+          <p>${esc(risk.detail)}</p>
+          <div class="risk-ask"><strong>建议动作：</strong>${esc(risk.ask)}</div>
+          <span class="risk-ref">详见 ${esc(risk.ref)}</span>
+        </article>`,
+      )
+      .join('');
+  }
+
+  function renderChecklist() {
+    const items = data.checklist;
+    const counts = {
+      all: items.length,
+      P0: items.filter((item) => item.priority === 'P0').length,
+      P1: items.filter((item) => item.priority === 'P1').length,
+      P2: items.filter((item) => item.priority === 'P2').length,
+    };
+    $('#count-all').textContent = counts.all;
+    $('#count-p0').textContent = counts.P0;
+    $('#count-p1').textContent = counts.P1;
+    $('#count-p2').textContent = counts.P2;
+
+    $('#checklist-grid').innerHTML = items
+      .map(
+        (item) => `<article class="check-card" data-priority="${esc(item.priority)}" data-status="${esc(item.status)}">
+          <div class="check-top">
+            ${priorityBadge(item.priority)}
+            <span class="status-pill">${pill(item.status)}</span>
+          </div>
+          <h3>${esc(item.title)}</h3>
+          <p class="check-summary">${esc(item.summary)}</p>
+          <ul class="evidence">${item.evidence.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
+          <p class="next-step"><strong>下一步：</strong>${esc(item.nextAction)}</p>
+          <div class="check-meta"><span>最后核对 ${esc(item.lastChecked)}</span><span>${esc(item.id)}</span></div>
+        </article>`,
+      )
+      .join('');
+
+    let activePriority = 'all';
+    const cards = [...document.querySelectorAll('.check-card')];
+    const statusSelect = $('#status-filter');
+    const empty = $('#checklist-empty');
+
+    function applyFilters() {
+      const status = statusSelect.value;
+      let visible = 0;
+      cards.forEach((card) => {
+        const matchesPriority = activePriority === 'all' || card.dataset.priority === activePriority;
+        const matchesStatus = status === 'all' || card.dataset.status === status;
+        const show = matchesPriority && matchesStatus;
+        card.hidden = !show;
+        if (show) visible += 1;
+      });
+      empty.hidden = visible !== 0;
+    }
+
+    document.querySelectorAll('#filter-bar .filter').forEach((button) => {
+      button.addEventListener('click', () => {
+        activePriority = button.dataset.priority;
+        document.querySelectorAll('#filter-bar .filter').forEach((item) => item.classList.remove('active'));
+        button.classList.add('active');
+        applyFilters();
+      });
+    });
+    statusSelect.addEventListener('change', applyFilters);
+  }
+
+  function renderServices() {
+    $('#service-grid').innerHTML = data.services
+      .map(
+        (service) => `<article class="service-card">
+          <div class="service-head">
+            <span class="service-kind">${esc(service.kind)}</span>
+            ${pill(service.status)}
+          </div>
+          <h3>${esc(service.name)}</h3>
+          <p class="service-status">${esc(service.statusText)}</p>
+          <p class="service-detail">${esc(service.detail)}</p>
+          <p class="service-meta">${esc(service.meta)}</p>
+        </article>`,
+      )
+      .join('');
+  }
+
+  function renderVersions() {
+    $('#version-list').innerHTML = data.versions
+      .map(
+        (version) => `<article class="version-card${version.status === 'current' ? ' current' : ''}">
+          <div>
+            <span class="version-id">${esc(version.version)}</span>
+            <span class="version-date">${esc(version.date)}</span>
+          </div>
+          <div>
+            <h3>${esc(version.title)}</h3>
+            <p>${esc(version.note)}</p>
+            <div class="version-tags">${version.tags.map((tag) => `<span>${esc(tag)}</span>`).join('')}</div>
+          </div>
+        </article>`,
+      )
+      .join('');
+  }
+
+  function renderTimeline() {
+    $('#timeline-list').innerHTML = data.timeline
+      .map(
+        (event) => `<li class="timeline-item" data-tone="${esc(event.tone)}">
+          <span class="timeline-date">${esc(event.date.slice(5))}</span>
+          <div class="timeline-body">
+            <h3>${esc(event.title)}</h3>
+            <p>${esc(event.detail)}</p>
+          </div>
+        </li>`,
+      )
+      .join('');
+  }
+
+  function renderTests() {
+    const grouped = [];
+    const map = new Map();
+    data.tests.forEach((test) => {
+      if (!map.has(test.group)) {
+        const group = { name: test.group, items: [] };
+        map.set(test.group, group);
+        grouped.push(group);
+      }
+      map.get(test.group).items.push(test);
+    });
+    $('#test-groups').innerHTML = grouped
+      .map(
+        (group) => `<article class="test-group">
+          <div class="test-group-head">
+            <h3>${esc(group.name)}</h3>
+            <span>${group.items.length} 项</span>
+          </div>
+          <div class="test-table-wrap">
+            <table class="test-table">
+              <thead><tr><th scope="col">验证项</th><th scope="col">结果</th><th scope="col">记录</th></tr></thead>
+              <tbody>${group.items
+                .map(
+                  (item) => `<tr>
+                    <td>${esc(item.name)}</td>
+                    <td>${pill(item.result, item.resultText)}</td>
+                    <td>${esc(item.detail)}</td>
+                  </tr>`,
+                )
+                .join('')}</tbody>
+            </table>
+          </div>
+        </article>`,
+      )
+      .join('');
+  }
+
+  function renderChapters() {
+    $('#chapter-nav').innerHTML = data.chapters
+      .map(
+        (chapter) =>
+          `<a href="#${esc(chapter.id)}"><span>${esc(chapter.number)}</span>${esc(chapter.title)}</a>`,
+      )
+      .join('');
+    $('#chapter-list').innerHTML = data.chapters
+      .map(
+        (chapter, index) => `<details class="chapter" id="${esc(chapter.id)}"${index === 0 ? ' open' : ''}>
+          <summary><span class="chapter-number">${esc(chapter.number)}</span>${esc(chapter.title)}</summary>
+          <div class="chapter-body">
+            ${chapter.sections
+              .map(
+                (section) => `<section class="chapter-section">
+                  <h3>${esc(section.title)}</h3>
+                  ${(section.paragraphs || []).map((text) => `<p>${esc(text)}</p>`).join('')}
+                  ${(section.bullets || []).length ? `<ul>${section.bullets.map((text) => `<li>${esc(text)}</li>`).join('')}</ul>` : ''}
+                  ${section.code ? `<pre><code>${esc(section.code)}</code></pre>` : ''}
+                  ${(section.references || []).length
+                    ? `<div class="chapter-refs">${section.references.map((href) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(href)}</a>`).join('')}</div>`
+                    : ''}
+                </section>`,
+              )
+              .join('')}
+          </div>
+        </details>`,
+      )
+      .join('');
+    document.querySelectorAll('#chapter-list details').forEach((details) => {
+      details.addEventListener('toggle', () => {
+        if (details.open && window.location.hash === `#${details.id}`) {
+          details.scrollIntoView({ block: 'start' });
+        }
+      });
+    });
+  }
+
+  function openChapterFromHash() {
+    if (!window.location.hash) return;
+    const target = document.querySelector(window.location.hash);
+    if (target && target.tagName === 'DETAILS') {
+      target.open = true;
+    }
+  }
+
+  function initCharts() {
+    if (!window.echarts || !document.querySelector('#status-chart')) return;
+    const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const textColor = dark ? '#9db0c1' : '#5b7083';
+    const splitColor = dark ? '#2c3d4c' : '#d8e2ea';
+    const axisColor = dark ? '#3d5263' : '#bccbd8';
+
+    const counts = countByStatus(data.checklist);
+    const order = ['passed', 'partial', 'blocked', 'untested'];
+    const statusChart = window.echarts.init($('#status-chart'), null, { renderer: 'canvas' });
+    statusChart.setOption({
+      animationDuration: 500,
+      grid: { left: 0, right: 0, top: 18, bottom: 8, containLabel: false },
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        backgroundColor: dark ? '#1d2c38' : '#ffffff',
+        borderColor: splitColor,
+        textStyle: { color: dark ? '#eaf2f8' : '#172533' },
+        formatter: (params) => {
+          const item = params[0];
+          return `${statusLabel(item.seriesName)}：${item.value} 项`;
+        },
+      },
+      xAxis: { type: 'value', max: data.checklist.length, show: false },
+      yAxis: { type: 'category', show: false, data: ['建设项'] },
+      series: order.map((key) => ({
+        name: key,
+        type: 'bar',
+        stack: 'total',
+        barWidth: 34,
+        data: [counts[key] || 0],
+        itemStyle: { color: chartColors[key], borderRadius: 4 },
+        label: {
+          show: (counts[key] || 0) > 0,
+          color: '#fff',
+          fontWeight: 700,
+          fontSize: 12,
+          formatter: (params) => (params.value > 0 ? params.value : ''),
+        },
+        emphasis: { focus: 'series' },
+      })),
+    });
+    charts.push(statusChart);
+
+    const dates = data.timeline.map((event) => event.date.slice(5));
+    const values = data.timeline.map(() => 1);
+    const timelineChart = window.echarts.init($('#timeline-chart'), null, { renderer: 'canvas' });
+    timelineChart.setOption({
+      animationDuration: 500,
+      grid: { left: 34, right: 12, top: 14, bottom: 28 },
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        backgroundColor: dark ? '#1d2c38' : '#ffffff',
+        borderColor: splitColor,
+        textStyle: { color: dark ? '#eaf2f8' : '#172533' },
+        formatter: (params) => {
+          const item = params[0];
+          const event = data.timeline[item.dataIndex];
+          return `${event.date} · ${event.title}`;
+        },
+      },
+      xAxis: {
+        type: 'category',
+        data: dates,
+        axisLine: { lineStyle: { color: axisColor } },
+        axisTick: { show: false },
+        axisLabel: { color: textColor, fontSize: 10 },
+      },
+      yAxis: {
+        type: 'value',
+        minInterval: 1,
+        splitLine: { lineStyle: { color: splitColor, type: 'dashed' } },
+        axisLabel: { color: textColor, fontSize: 10 },
+      },
+      series: [
+        {
+          type: 'bar',
+          data: values,
+          barWidth: 22,
+          itemStyle: { color: dark ? '#6fc3dc' : '#17677e', borderRadius: [4, 4, 0, 0] },
+          label: { show: true, position: 'top', color: textColor, fontSize: 10 },
+        },
+      ],
+    });
+    charts.push(timelineChart);
+
+    window.addEventListener('resize', () => {
+      charts.forEach((chart) => chart.resize());
+    });
+  }
+
+  function renderAll() {
+    renderHero();
+    renderKpis();
+    renderSummary();
+    renderRisks();
+    renderChecklist();
+    renderServices();
+    renderVersions();
+    renderTimeline();
+    renderTests();
+    renderChapters();
+    initCharts();
+    openChapterFromHash();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', renderAll);
+  } else {
+    renderAll();
+  }
+  window.addEventListener('hashchange', openChapterFromHash);
+})();

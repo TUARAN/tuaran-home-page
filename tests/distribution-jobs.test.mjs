@@ -44,6 +44,7 @@ async function createD1() {
   sqlite.exec(await readFile(new URL('../migrations/0151_distribution_job_invoked_by.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0157_distribution_catchup.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0162_distribution_catchup_planned_at.sql', import.meta.url), 'utf8'))
+  sqlite.exec(await readFile(new URL('../migrations/0164_distribution_grokbot_default_model.sql', import.meta.url), 'utf8'))
   return {
     sqlite,
     prepare(sql) {
@@ -446,9 +447,16 @@ test('补发计划时间迁移只回填未调整过的旧记录', async () => {
 })
 
 test('执行者标签：逐平台去重，缺逐平台记录时退回任务级字段（#711）', async () => {
-  const { executorLabel, jobExecutors } = await import('../lib/distribution/executors.js')
+  const { executorLabel, jobExecutors, normalizeExecutor } = await import('../lib/distribution/executors.js')
   assert.equal(executorLabel({ agent: 'Codex', model: 'gpt-5.5' }), 'Codex · gpt-5.5')
   assert.equal(executorLabel({ agent: '', model: '' }), '')
+  assert.equal(executorLabel({ agent: 'Grok Bot', model: 'unknown' }), 'Grok Bot · grok-bot-default')
+  assert.equal(executorLabel({ agent: 'grok-bot', model: '不知道' }), 'grok-bot · grok-bot-default')
+  assert.equal(executorLabel({ agent: 'Grok Bot', model: '未知' }), 'Grok Bot · grok-bot-default')
+  assert.equal(executorLabel({ agent: 'Grok Bot', model: '默认' }), 'Grok Bot · grok-bot-default')
+  assert.equal(executorLabel({ agent: 'Grok Bot', model: 'computer-use' }), 'Grok Bot · computer-use')
+  assert.deepEqual(normalizeExecutor({ agent: 'Grok Bot', model: 'unknown' }), { agent: 'Grok Bot', model: 'grok-bot-default' })
+  assert.deepEqual(normalizeExecutor({ agent: 'Cursor', model: 'unknown' }), { agent: 'Cursor', model: 'unknown' })
   assert.deepEqual(jobExecutors({
     results: [
       { agent: 'Codex', model: 'gpt-5.5' },
@@ -456,8 +464,51 @@ test('执行者标签：逐平台去重，缺逐平台记录时退回任务级�
       { agent: 'Codex', model: 'gpt-5.5' },
     ],
   }), ['Codex · gpt-5.5', 'Claude Code · claude-opus-5-5'])
+  assert.deepEqual(jobExecutors({ results: [{ agent: 'Grok Bot', model: 'unknown' }] }), ['Grok Bot · grok-bot-default'])
   assert.deepEqual(jobExecutors({ results: [{ agent: '', model: '' }], agentClient: 'Cursor', agentModel: 'unknown' }), ['Cursor · unknown'])
   assert.deepEqual(jobExecutors({ results: [] }), [])
+})
+
+test('Grok Bot 回报、复盘与事件统一记 grok-bot-default，旧台账由迁移 0164 更正', async () => {
+  const db = await createD1()
+  const grok = { agent: 'Grok Bot', model: 'unknown' }
+  const job = await createDistributionJob(db, { ...ARTICLE, platformIds: ['juejin', 'csdn'] }, { now: 1_000 })
+  await claimDistributionJob(db, job.id, job.token, 1_100)
+  const reported = await reportDistributionResult(db, job.id, job.token, {
+    platformId: 'juejin',
+    status: 'published',
+    articleUrl: 'https://juejin.cn/post/1',
+    ...grok,
+  }, 1_200)
+  assert.equal(reported.model, 'grok-bot-default')
+  const retro = await reportDistributionRetro(db, job.id, job.token, {
+    ...grok,
+    summary: '掘金已发，CSDN 未执行',
+    issues: [{ category: 'other', cause: 'self', platformId: 'csdn', detail: '本轮未跑' }],
+  }, 1_300)
+  assert.equal(retro.ok, true)
+  await recordDistributionJobEvent(db, job.id, job.token, { action: 'result', platformId: 'csdn', ...grok, code: 'ARTICLE_URL_REQUIRED' }, 1_400)
+  assert.equal(db.sqlite.prepare('SELECT model FROM distribution_job_results WHERE job_id = ?').get(job.id).model, 'grok-bot-default')
+  assert.equal(db.sqlite.prepare('SELECT model FROM distribution_job_retros WHERE job_id = ?').get(job.id).model, 'grok-bot-default')
+  assert.equal(db.sqlite.prepare('SELECT model FROM distribution_job_events WHERE job_id = ?').get(job.id).model, 'grok-bot-default')
+  assert.equal(db.sqlite.prepare('SELECT agent_model FROM distribution_jobs WHERE id = ?').get(job.id).agent_model, 'grok-bot-default')
+  const listed = await listDistributionJobs(db, { query: 'Cloudflare' })
+  const record = listed.jobs.find((item) => item.id === job.id)
+  assert.equal(record.results[0].model, 'grok-bot-default')
+  assert.equal(record.retro.model, 'grok-bot-default')
+
+  // 模拟迁移前的旧记录，再执行 0164。
+  db.sqlite.exec(`
+    UPDATE distribution_jobs SET agent_client = 'grok-bot', agent_model = 'unknown' WHERE id = '${job.id}';
+    UPDATE distribution_job_results SET agent = 'grok-bot', model = '未知' WHERE job_id = '${job.id}';
+    UPDATE distribution_job_retros SET agent = 'Grok Bot', model = '不知道' WHERE job_id = '${job.id}';
+    UPDATE distribution_job_events SET agent = 'grok-bot', model = '不知道' WHERE job_id = '${job.id}';
+  `)
+  db.sqlite.exec(await readFile(new URL('../migrations/0164_distribution_grokbot_default_model.sql', import.meta.url), 'utf8'))
+  assert.equal(db.sqlite.prepare('SELECT agent_model FROM distribution_jobs WHERE id = ?').get(job.id).agent_model, 'grok-bot-default')
+  assert.equal(db.sqlite.prepare('SELECT model FROM distribution_job_results WHERE job_id = ?').get(job.id).model, 'grok-bot-default')
+  assert.equal(db.sqlite.prepare('SELECT model FROM distribution_job_retros WHERE job_id = ?').get(job.id).model, 'grok-bot-default')
+  assert.equal(db.sqlite.prepare('SELECT model FROM distribution_job_events WHERE job_id = ?').get(job.id).model, 'grok-bot-default')
 })
 
 test('同一篇文章多次执行在台账里只记一条', async () => {
@@ -657,6 +708,9 @@ test('harness 要求回报 agent 与 model（#711）', async () => {
   const rules = AGENT_JOB_MODE_RULES.join('\n')
   assert.match(rules, /"agent":"Claude Code","model":"claude-opus-5-5"/)
   assert.match(rules, /AGENT_REQUIRED/)
+  assert.match(rules, /Grok Bot 例外/)
+  assert.match(rules, /统一写 `grok-bot-default`/)
+  assert.ok(REPORT_FIELDS.some((field) => /grok-bot-default/.test(field)))
   assert.ok(REPORT_FIELDS.some((field) => field.startsWith('执行者')))
 })
 

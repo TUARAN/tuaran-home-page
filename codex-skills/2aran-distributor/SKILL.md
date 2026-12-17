@@ -4,7 +4,7 @@ description: >
   东尼分发 Skill（2aran-distributor）。站长任务台用调度电脑浏览器、自备账号模式用 ego lite，把观点、文章发到各内容平台；电子书和开源项目已列入平台清单，没有手册的平台不要执行。
   Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把观点、文章、电子书、开源项目同步到自己的内容平台账号。
 metadata:
-  version: "1.20.0"
+  version: "1.21.0"
 ---
 
 # 2aran-distributor
@@ -13,7 +13,7 @@ metadata:
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.20.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（任务台在调度电脑按 install.md 或 `npm run distributor:skill:install` 更新；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.21.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（任务台在调度电脑按 install.md 或 `npm run distributor:skill:install` 更新；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
 - 站长通过 Grok Bot 调度分发时：任务在调度电脑上由译文和分发助手领取并执行，使用调度电脑上已有的浏览器（见「站长任务台 · 浏览器与账号」）。
 - 本 skill 当前优先服务上述路径；站长未另行要求复制前，不要拆成给其他智能体客户端或其他模型的并行手册。
 - 只执行任务里列出、且本 skill 有对应形态手册的平台。平台清单里标为待支持、或下文没有手册的平台，直接跳过，回报写「手册未写」；不要边探索边发布，也不要为此询问。
@@ -474,7 +474,7 @@ if (el) {
 - 任务给出「任务地址」和「token」时用任务台模式；任务直接带 Markdown 原文时是离线任务，跳过本节，处理完在对话里回报。
 - 领取：`curl -sS -H "Authorization: Bearer <token>" <任务地址>`。长文 JSON：title、url、summary、tags、platformIds、`contentShape: article`、markdown、`authorIntroHtml`、`richArticleBodyPaste`（含 X/知乎/头条/微博/公众号时）、`xArticlePaste`（含 twitter 时）、`xhsTiptapPaste`（含 xiaohongshu 时）、harnessVersion、results。观点帖 JSON：`contentShape: short`、body、variants、media、platformModes、appendSourceLink，无 markdown/authorIntroHtml。长文：Markdown 平台用 markdown；富文本先 authorIntroHtml 再 `richArticleBodyPaste.html`；X 只用 `xArticlePaste`；小红书长文只用 `xhsTiptapPaste`。观点帖：按各平台 short 手册用 `variants` 填对应产品编辑器（沸点/推文/想法等）。电子书是 `contentShape: ebook`，开源项目是 `contentShape: opensource`；这两种以及平台清单里待支持的平台目前没有手册，任务里如果出现，按「平台清单」跳过。
 - 领取 JSON 的 harnessVersion 与本 skill 版本不一致时，先按 skill「开工前」主动更新 skill，确认已加载后再继续；无法自行更新时再停下说明。
-- 每条回报必填 `agent`（智能体客户端名，如 `Codex`、`Claude Code`、`Claude Desktop`、`Cursor`）和 `model`（当前会话实际使用的模型 ID，如 `gpt-5.5`、`claude-opus-5-5`；系统提示里写明的模型 ID 优先）。照实填写，无法确认时填 `unknown`，不得编造；同一任务中途换了模型，就按各平台实际执行时的模型填。缺这两个字段接口返回 400 `AGENT_REQUIRED` / `MODEL_REQUIRED`。
+- 每条回报必填 `agent`（智能体客户端名，如 `Codex`、`Claude Code`、`Claude Desktop`、`Cursor`、`Grok Bot`）和 `model`（当前会话实际使用的模型 ID，如 `gpt-5.5`、`claude-opus-5-5`、`grok-bot-default`；系统提示里写明的模型 ID 优先）。照实填写，无法确认时填 `unknown`，不得编造；Grok Bot 例外：`agent` 写 `Grok Bot`，`model` 统一写 `grok-bot-default`，不要写 `unknown`、`未知`、`不知道`，台账、复盘和备注都按此记录。同一任务中途换了模型，就按各平台实际执行时的模型填。缺这两个字段接口返回 400 `AGENT_REQUIRED` / `MODEL_REQUIRED`。
 - results 里已有 `published` / `reviewing` 的平台直接跳过，不重复发布、不改已公开页；对 `draft` / `failed` 先查投稿记录，已收稿只更正回报，确认未收稿才从已有草稿接着发，发成后重新回报。任务里若已有大量草稿或失败记录，优先用已有草稿补完发布，对失败平台在本单内按手册重试，不要为此停下来问站长。
 - 目标是每个平台都发成（`published`），全程不等站长审批：遇到弹窗、敏感词误判、按钮不出现、图片上传失败，先按手册排查，换手册里的备用做法，在同一会话里重试；`draft` 不算成功。
 - 单次任务 `platformIds` 不要超过 4 个平台；要发满 8 个平台时由站长拆成多批任务，不要把 8 个平台一次塞进一单。失败的平台单独开新任务重试，不要靠单会话硬扛全量平台。
@@ -493,7 +493,7 @@ if (el) {
 
 全部平台处理完后，在对话里按平台逐条回报（任务台模式也要）：
 
-- 执行者：智能体客户端（Codex、Claude Code、Claude Desktop、Cursor 等）和具体模型 ID（如 `gpt-5.5`、`claude-opus-5-5`），照实填写，不知道就写「未知」，不要猜
+- 执行者：智能体客户端（Codex、Claude Code、Claude Desktop、Cursor、Grok Bot 等）和具体模型 ID（如 `gpt-5.5`、`claude-opus-5-5`、`grok-bot-default`），照实填写，不要猜；Grok Bot 的模型统一写 `grok-bot-default`，不要写 `unknown`、`未知`、`不知道`，其他客户端确认不了写 `unknown`
 - 平台
 - 结果：已发布（含待审和审核未通过） / 草稿 / 失败 / 跳过
 - 文章链接或文章 ID

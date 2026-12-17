@@ -1,6 +1,12 @@
+import Link from 'next/link'
+
 import AdminPageGate from '../../components/AdminPageGate'
 import OperationsDirectory from '../../components/OperationsDirectory'
 import { AdminPage, Section, StatCard, StatusPill } from '../../components/ui'
+import {
+  SECURITY_STANDARDS,
+  SECURITY_STANDARDS_UPDATED_AT,
+} from '../../../../lib/admin/securityStandards'
 import {
   ACCEPTED_PUBLIC_METADATA,
   OPTIONAL_PRIVACY_ITEMS,
@@ -112,6 +118,62 @@ function AttackAuditBlock() {
   )
 }
 
+function SecurityStandardsBlock() {
+  return (
+    <Section
+      className="mt-5"
+      title="安全规范依据"
+      description={`移动智能终端与业务安全评估引用的 ${SECURITY_STANDARDS.length} 份规范与标准摘要。完整章节、版本状态和更多原文来源见《安全规范》手册。`}
+    >
+      <div className="mb-4 flex flex-wrap items-center gap-3 text-[12.5px]">
+        <Link
+          href="/admin/books/security-standards"
+          className="rounded-full bg-[#15140f] px-3.5 py-1.5 font-medium text-white no-underline transition hover:bg-[#33312b] dark:bg-gray-100 dark:text-[#10161f] dark:hover:bg-gray-300"
+        >
+          打开《安全规范》手册
+        </Link>
+        <span className="text-[#777966] dark:text-gray-500">资料整理于 {SECURITY_STANDARDS_UPDATED_AT}</span>
+      </div>
+      <div className="grid gap-3 xl:grid-cols-2">
+        {SECURITY_STANDARDS.map((doc) => (
+          <article
+            key={doc.id}
+            className="flex flex-col rounded-xl border border-[#dde0d5] p-4 dark:border-[#293544]"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <h3 className="font-serif text-[16px] font-semibold text-[#15140f] dark:text-gray-100">{doc.title}</h3>
+              <StatusPill tone={doc.statusTone || 'neutral'} size="sm">{doc.status}</StatusPill>
+            </div>
+            <p className="mt-1 font-mono text-[11px] leading-5 text-[#777966] dark:text-gray-500">
+              {[doc.code, doc.issuer, doc.publishedAt].filter(Boolean).join(' · ')}
+            </p>
+            <p className="mt-2 flex-1 text-[13px] leading-6 text-[#62645b] dark:text-gray-400">{doc.summary}</p>
+            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 border-t border-[#e5e7df] pt-3 text-[12px] dark:border-[#293544]">
+              <Link
+                href={`/admin/books/security-standards#${doc.id}`}
+                className="font-medium text-[#334d73] no-underline hover:underline dark:text-[#9db8e8]"
+              >
+                摘要与要点 →
+              </Link>
+              {doc.links.map((link) => (
+                <a
+                  key={link.url}
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-[#8b5a1f] no-underline hover:underline dark:text-[#a1ab76]"
+                >
+                  {link.label} ↗
+                </a>
+              ))}
+            </div>
+          </article>
+        ))}
+      </div>
+    </Section>
+  )
+}
+
 function ItemList({ items }) {
   return (
     <ul className="space-y-2 text-[13px] leading-6 text-[#454740] dark:text-gray-300">
@@ -136,6 +198,8 @@ export default function SecuritySelfCheckPage() {
         <OperationsDirectory activeHref="/admin/security-self-check" />
         <h2 className="mb-3 mt-2 font-serif text-[20px] font-semibold text-[#15140f] dark:text-gray-100">{ATTACK_AUDIT_SUMMARY.title}</h2>
         <AttackAuditBlock />
+
+        <SecurityStandardsBlock />
 
         <h2 className="mb-3 mt-10 border-t border-[#e5e7df] pt-6 font-serif text-[20px] font-semibold text-[#15140f] dark:border-[#293544] dark:text-gray-100">{SECURITY_SELF_CHECK_SUMMARY.title}</h2>
         <p className="mb-4 text-[13px] leading-6 text-[#62645b] dark:text-gray-400">{SECURITY_SELF_CHECK_SUMMARY.conclusion}</p>

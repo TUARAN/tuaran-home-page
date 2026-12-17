@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   containsInlineSvgOrHtmlFigure,
   ensureDistributionHeaderOrder,
+  finalizeDistributionMarkdown,
   listMarkdownImageUrls,
   normalizeDistributionSourcesHeading,
   unifyIntroBlockquoteLines,
@@ -120,7 +121,7 @@ test('normalizeDistributionJobInput relocates boundary notes like site rendering
 test('prepareDistributionMarkdown inserts short link after author intro', () => {
   const short = 'https://2aran.com/s/xyz99'
   const out = prepareDistributionMarkdown('## 正文\n\n段落。', { title: '标题', firstPublishShortUrl: short })
-  assert.match(out, /^> ✨ 涂阿燃 ·[\s\S]*\nhttps:\/\/2aran\.com\/s\/xyz99\n\n## 正文/)
+  assert.match(out, /^> ✨ 涂阿燃 ·[\s\S]*\n文章首发在：https:\/\/2aran\.com\/s\/xyz99\n\n## 正文/)
 })
 
 test('prepareDistributionMarkdown reorders short link before author intro', () => {
@@ -149,6 +150,25 @@ test('prepareDistributionMarkdown is idempotent with short link', () => {
   const once = prepareDistributionMarkdown('## 节\n\n正文', { title: 't', firstPublishShortUrl: short })
   assert.equal(prepareDistributionMarkdown(once, { title: 't', firstPublishShortUrl: short }), once)
   assert.equal(ensureDistributionHeaderOrder(once, { firstPublishShortUrl: short }), once)
+})
+
+test('finalizeDistributionMarkdown refreshes legacy author intro and short link copy', () => {
+  const short = 'https://2aran.com/s/legacy1'
+  const legacy = [
+    '> ✨ 涂阿燃 · AI Agent 前沿部署工程师（FDE）· 社会观察 · 技术作者 · 社区 KOL，粉丝 5 万+，内容月曝光百万+',
+    '> 📚 持续出版多部技术作品，深度参与开源社区与智能体工程实践，全面拥抱 AI 与去中心化。',
+    '> 🔗 更多请关注个人网络日志；推广合作在博主联盟。',
+    '',
+    short,
+    '',
+    '## 正文',
+    '',
+    '段落。',
+  ].join('\n')
+  const out = finalizeDistributionMarkdown(legacy)
+  assert.match(out, /> ✨ 涂阿燃 · AI Agent 工程师（FDE）· 技术作者 · 社区 KOL · 社会观察/)
+  assert.match(out, /\n文章首发在：https:\/\/2aran\.com\/s\/legacy1\n/)
+  assert.doesNotMatch(out, /前沿部署工程师/)
 })
 
 test('offline task prompt drops duplicate title in markdown fence', () => {

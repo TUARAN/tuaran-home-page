@@ -64,6 +64,7 @@ const experimentFieldMeta = [
 
 const CATEGORY_FOLLOW = 'follow'
 const CATEGORY_POST = 'post'
+const CATEGORY_BOT_CODE = 'bot-code'
 
 function experimentFieldsFor(record) {
   return experimentFieldMeta.filter(({ key }) => record[key] != null && record[key] !== '')
@@ -626,6 +627,56 @@ function PostCategoryPanel() {
   )
 }
 
+function BotCodePanel({ sections }) {
+  const list = sections?.length ? sections : []
+  const [sectionId, setSectionId] = useState(list[0]?.id || 'legislative')
+  const active = list.find((s) => s.id === sectionId) || list[0]
+
+  if (!list.length) {
+    return (
+      <section className={styles.section} aria-labelledby="grokbot-bot-code-missing">
+        <h2 id="grokbot-bot-code-missing">Bot法典</h2>
+        <p className={styles.lead}>立法、司法、执法记录暂未加载。</p>
+      </section>
+    )
+  }
+
+  return (
+    <section className={styles.section} aria-labelledby="grokbot-bot-code-main">
+      <h2 id="grokbot-bot-code-main">Bot法典</h2>
+      <p className={styles.lead}>
+        立法记规则，司法记判定，执法记各 bot 实例状态。以下为截至 2026-12-17 的原文记录，未改写条文。
+      </p>
+
+      <nav className={styles.botCodeNav} aria-label="Bot法典分卷">
+        {list.map((section) => (
+          <button
+            key={section.id}
+            type="button"
+            role="tab"
+            className={
+              section.id === active?.id ? styles.categoryTabActive : styles.categoryTab
+            }
+            aria-selected={section.id === active?.id}
+            onClick={() => setSectionId(section.id)}
+          >
+            {section.label}
+          </button>
+        ))}
+      </nav>
+
+      {active ? (
+        <article
+          key={active.id}
+          className={`prose-tuaran ${styles.botCodeArticle}`}
+          aria-label={`${active.label}记录`}
+          dangerouslySetInnerHTML={{ __html: active.html }}
+        />
+      ) : null}
+    </section>
+  )
+}
+
 function Endorsements() {
   return (
     <section className={styles.section} aria-labelledby="grokbot-endorsements">
@@ -644,7 +695,7 @@ function Endorsements() {
   )
 }
 
-export default function GrokbotPlaybook() {
+export default function GrokbotPlaybook({ botCodeSections = [] }) {
   const [category, setCategory] = useState(CATEGORY_FOLLOW)
 
   return (
@@ -668,10 +719,22 @@ export default function GrokbotPlaybook() {
         >
           发帖类
         </button>
+        <button
+          type="button"
+          role="tab"
+          className={category === CATEGORY_BOT_CODE ? styles.categoryTabActive : styles.categoryTab}
+          aria-selected={category === CATEGORY_BOT_CODE}
+          onClick={() => setCategory(CATEGORY_BOT_CODE)}
+        >
+          Bot法典
+        </button>
       </nav>
 
       {category === CATEGORY_FOLLOW ? <FollowCategoryPanel key="follow" /> : null}
       {category === CATEGORY_POST ? <PostCategoryPanel key="post" /> : null}
+      {category === CATEGORY_BOT_CODE ? (
+        <BotCodePanel key="bot-code" sections={botCodeSections} />
+      ) : null}
 
       <Endorsements />
     </>

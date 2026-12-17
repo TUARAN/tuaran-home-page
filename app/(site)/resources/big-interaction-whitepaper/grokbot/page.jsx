@@ -1,6 +1,9 @@
 import XPage from '../../../../(x)/x-workbench/XPage'
+import { loadGrokbotBotCodeSections } from '../../../../../lib/interaction/grokbotBotCode.js'
 import { GROKBOT_PLAYBOOK_VERSION } from '../../../../../lib/interaction/grokbotPlaybook.js'
 import GrokbotPlaybook from './GrokbotPlaybook'
+
+const botCodeSections = loadGrokbotBotCodeSections()
 
 export const dynamic = 'force-static'
 
@@ -26,10 +29,14 @@ export default function GrokbotPage() {
       active="/grokbot"
       title={title}
       intro={intro}
-      meta={<span>Playbook {GROKBOT_PLAYBOOK_VERSION} · 关注类 / 发帖类</span>}
+      meta={
+        <span>
+          Playbook {GROKBOT_PLAYBOOK_VERSION} · 关注类 / 发帖类 / Bot法典
+        </span>
+      }
     >
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-      <GrokbotPlaybook />
+      <GrokbotPlaybook botCodeSections={botCodeSections} />
     </XPage>
   )
 }

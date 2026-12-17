@@ -152,7 +152,7 @@ test('任务提示词默认覆盖全部有手册的平台', () => {
   const wx = prompt.indexOf('- 公众号（`wechat`）')
   assert.ok(sf > prompt.indexOf('- 51CTO（`51cto`）') && wx > sf)
   assert.match(prompt, /```markdown\n> ✨ 涂阿燃 ·[\s\S]*\nbody\n```/)
-  assert.ok(prompt.includes('## 作者介绍 HTML（富文本平台先粘这段，再粘站内正文）'))
+  assert.ok(prompt.includes('## 作者介绍 HTML（除 X 外，富文本平台先粘这段，再粘站内正文）'))
 })
 
 test('离线任务去掉与标题重复的首条 H1', () => {

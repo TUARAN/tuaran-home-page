@@ -34,24 +34,32 @@ function paste(markdown = MD) {
   return buildXArticlePaste({ bodyHtml: rich.html, subtitle: rich.subtitle })
 }
 
-test('X 粘贴包：文首作者介绍 → 正文；cardSummary 只取正文', () => {
+test('X 粘贴包：正文在前，作者介绍在文末；cardSummary 只取正文', () => {
   const x = paste()
-  assert.match(x.html, /^<p>✨ 涂阿燃 ·/)
-  assert.match(x.html, /<p>导语第一段。<\/p>/)
-  assert.doesNotMatch(x.html, /<hr>/)
-  assert.equal(x.authorIntroAtEnd, false)
+  assert.match(x.html, /^<p>导语第一段。<\/p>/)
+  const bodyAt = x.html.indexOf('导语第一段。')
+  const separatorAt = x.html.indexOf('<hr>')
+  const introAt = x.html.indexOf('✨ 涂阿燃')
+  assert.ok(bodyAt >= 0 && bodyAt < separatorAt && separatorAt < introAt)
+  assert.match(x.html, /<hr><p>✨ 涂阿燃 ·/)
+  assert.equal(x.authorIntroAtEnd, true)
   assert.equal(x.cardSummary, '导语第一段。')
   assert.doesNotMatch(x.cardSummary, /涂阿燃|2aran\.com\/s\//)
-  assert.match(x.text, /^✨ 涂阿燃 ·/)
+  assert.ok(x.text.indexOf('导语第一段。') < x.text.indexOf('✨ 涂阿燃'))
   assert.match(x.text, /导语第一段。/)
 })
 
-test('X 粘贴包：首发短链在作者介绍之后、正文之前', () => {
+test('X 粘贴包：正文 → 首发短链 → 文末作者介绍', () => {
   const rich = buildRichArticleBodyPasteFromMarkdown({ title: 'T', summary: '摘要', markdown: '## 一\n\n段落' })
   const short = 'https://2aran.com/s/abc12'
   const x = buildXArticlePaste({ bodyHtml: rich.html, subtitle: rich.subtitle, firstPublishShortUrl: short })
-  assert.match(x.html, /<p>✨ 涂阿燃 ·[\s\S]*<p>文章首发在：<a href="https:\/\/2aran\.com\/s\/abc12">https:\/\/2aran\.com\/s\/abc12<\/a><\/p>[\s\S]*<p>段落/)
-  assert.match(x.text, /文章首发在：https:\/\/2aran\.com\/s\/abc12/)
+  const bodyAt = x.html.indexOf('<p>段落</p>')
+  const shortAt = x.html.indexOf('文章首发在：')
+  const separatorAt = x.html.indexOf('<hr>')
+  const introAt = x.html.indexOf('✨ 涂阿燃')
+  assert.ok(bodyAt >= 0 && bodyAt < shortAt && shortAt < separatorAt && separatorAt < introAt)
+  assert.match(x.html, /<p>段落<\/p><p>文章首发在：<a href="https:\/\/2aran\.com\/s\/abc12">https:\/\/2aran\.com\/s\/abc12<\/a><\/p><hr><p>✨ 涂阿燃 ·/)
+  assert.match(x.text, /段落[\s\S]*文章首发在：https:\/\/2aran\.com\/s\/abc12[\s\S]*✨ 涂阿燃 ·/)
   assert.equal(x.cardSummary, '段落')
   assert.doesNotMatch(x.cardSummary, /2aran\.com/)
   assert.equal(bodyCardSummaryFromHtml(`<p>${short}</p><p>真正正文。</p>`), '真正正文。')
@@ -84,13 +92,16 @@ test('表格无表头时每行首列加粗、其余原样', () => {
   assert.equal(inline.images.length, 2)
 })
 
-test('X 手册：banner 必填，正文只用 xArticlePaste，cardSummary 取正文', () => {
+test('X 手册：banner 必填，正文只用 xArticlePaste，作者介绍在文末，cardSummary 取正文', () => {
   const steps = DISTRIBUTION_PLAYBOOKS.twitter.steps.join('\n')
   assert.match(steps, /Banner（\*\*必填\*\*）/)
   assert.match(steps, /coverImageUrl/)
   assert.match(steps, /xArticlePaste\.html/)
   assert.match(steps, /cardSummary/)
-  assert.doesNotMatch(steps, /作者介绍在文末/)
+  assert.match(steps, /正文.*首发短链.*作者介绍三段/)
+  assert.match(steps, /粘贴文末.*作者介绍三段/)
+  assert.doesNotMatch(steps, /文首三个作者段落/)
+  assert.doesNotMatch(steps, /不要把作者介绍挪到文末/)
   assert.doesNotMatch(steps, /封面（可选）/)
   assert.doesNotMatch(steps, /先 `keyboard\.paste\(\{ text, html: authorIntroHtml \}\)`/)
 })

@@ -74,12 +74,14 @@ export default function DesktopDownloadChooser({ downloads, version }) {
           <p className="mt-4 max-w-2xl text-sm leading-7 text-white/[0.72] dark:text-black/[0.68]">{platform.detail}</p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            <a
-              href={recommended.href}
-              className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#f3d15e] px-6 py-3 text-sm font-bold text-[#111418] no-underline transition hover:bg-[#ffde6d] dark:bg-[#111418] dark:text-white dark:hover:bg-[#34383f]"
-            >
-              下载推荐版本
-            </a>
+            <form method="POST" action={recommended.href}>
+              <button
+                type="submit"
+                className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border-0 bg-[#f3d15e] px-6 py-3 text-sm font-bold text-[#111418] transition hover:bg-[#ffde6d] dark:bg-[#111418] dark:text-white dark:hover:bg-[#34383f]"
+              >
+                下载推荐版本
+              </button>
+            </form>
             <span className="text-sm text-white/65 dark:text-black/60">
               {recommended.arch} · {recommended.size}
             </span>
@@ -102,16 +104,17 @@ export default function DesktopDownloadChooser({ downloads, version }) {
             </summary>
             <div className="mt-4 space-y-3">
               {otherDownloads.map((item) => (
-                <a
-                  key={item.file}
-                  href={item.href}
-                  className="block rounded-md bg-white/[0.08] px-4 py-3 text-sm text-white no-underline transition hover:bg-white/[0.14] dark:bg-black/[0.06] dark:text-[#111418] dark:hover:bg-black/[0.1]"
-                >
-                  <span className="block font-semibold">
-                    {item.platform} · {item.arch}
-                  </span>
-                  <span className="mt-1 block text-xs text-white/55 dark:text-black/[0.52]">{item.size}</span>
-                </a>
+                <form key={item.file} method="POST" action={item.href}>
+                  <button
+                    type="submit"
+                    className="block w-full cursor-pointer rounded-md border-0 bg-white/[0.08] px-4 py-3 text-left text-sm text-white transition hover:bg-white/[0.14] dark:bg-black/[0.06] dark:text-[#111418] dark:hover:bg-black/[0.1]"
+                  >
+                    <span className="block font-semibold">
+                      {item.platform} · {item.arch}
+                    </span>
+                    <span className="mt-1 block text-xs text-white/55 dark:text-black/[0.52]">{item.size}</span>
+                  </button>
+                </form>
               ))}
             </div>
           </details>

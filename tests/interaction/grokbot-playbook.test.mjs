@@ -20,6 +20,7 @@ import {
   GROKBOT_DEFAULT_FRIEND_SELECTION,
   GROKBOT_DEFAULT_SELECTION,
 } from '../../lib/interaction/grokbotPromptBuilder.js'
+import { loadGrokbotBotCodeSections } from '../../lib/interaction/grokbotBotCode.js'
 
 test('grokbot playbook covers layers, rules, and quality checks', () => {
   assert.equal(grokbotLayers.length, 5)
@@ -108,15 +109,36 @@ test('grokbot page uses category tabs and follow-first builders', async () => {
     readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/grokbot/GrokbotPlaybook.jsx', import.meta.url), 'utf8'),
   ])
   assert.match(page, /GrokbotPlaybook/)
+  assert.match(page, /loadGrokbotBotCodeSections/)
   assert.match(page, /关注类/)
   assert.match(client, /复制指令/)
   assert.match(client, /categoryNav/)
   assert.match(client, /关注类/)
   assert.match(client, /发帖类/)
+  assert.match(client, /Bot法典/)
+  assert.match(client, /BotCodePanel/)
+  assert.match(client, /Endorsements/)
   assert.match(client, /buildGrokbotFollowFriendPrompt/)
   assert.match(client, /buildGrokbotPostPrompt/)
   assert.match(client, /grokbotExperimentRecords/)
   assert.match(client, /archiveBlock/)
   assert.doesNotMatch(client, /x\.com\/grokbot/)
   assert.doesNotMatch(client, /打开 @grokbot/)
+})
+
+test('bot code legislative omits empty judicial and enforcement stubs', () => {
+  const sections = loadGrokbotBotCodeSections()
+  assert.equal(sections.length, 3)
+  assert.deepEqual(
+    sections.map((s) => s.label),
+    ['立法', '司法', '执法'],
+  )
+  const legislative = sections.find((s) => s.id === 'legislative')
+  assert.ok(legislative.html.includes('第四十条'))
+  assert.ok(!legislative.html.includes('第五篇'))
+  assert.ok(!legislative.html.includes('此编由司法记录'))
+  const judicial = sections.find((s) => s.id === 'judicial')
+  assert.ok(judicial.html.includes('司法记录'))
+  const enforcement = sections.find((s) => s.id === 'enforcement')
+  assert.ok(enforcement.html.includes('执法记录'))
 })

@@ -50,10 +50,12 @@ test('X 粘贴包：首发短链在作者介绍之后、正文之前', () => {
   const rich = buildRichArticleBodyPasteFromMarkdown({ title: 'T', summary: '摘要', markdown: '## 一\n\n段落' })
   const short = 'https://2aran.com/s/abc12'
   const x = buildXArticlePaste({ bodyHtml: rich.html, subtitle: rich.subtitle, firstPublishShortUrl: short })
-  assert.match(x.html, /<p>✨ 涂阿燃 ·[\s\S]*<p>https:\/\/2aran\.com\/s\/abc12<\/p>[\s\S]*<p>段落/)
+  assert.match(x.html, /<p>✨ 涂阿燃 ·[\s\S]*<p>文章首发在：<a href="https:\/\/2aran\.com\/s\/abc12">https:\/\/2aran\.com\/s\/abc12<\/a><\/p>[\s\S]*<p>段落/)
+  assert.match(x.text, /文章首发在：https:\/\/2aran\.com\/s\/abc12/)
   assert.equal(x.cardSummary, '段落')
   assert.doesNotMatch(x.cardSummary, /2aran\.com/)
   assert.equal(bodyCardSummaryFromHtml(`<p>${short}</p><p>真正正文。</p>`), '真正正文。')
+  assert.equal(bodyCardSummaryFromHtml(`<p>文章首发在：${short}</p><p>真正正文。</p>`), '真正正文。')
 })
 
 test('X 粘贴包：两级标题、表格改列表、图片占位与 banner', () => {

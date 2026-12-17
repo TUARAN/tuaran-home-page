@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 272,
+    "routes": 273,
     "redirects": 27,
-    "private": 71,
+    "private": 72,
     "registeredStatic": 128,
     "indexable": 145,
     "canonical": 171,
@@ -700,6 +700,22 @@
     {
       "path": "/admin/distribution",
       "file": "app/(admin)/admin/distribution/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/domains",
+      "file": "app/(admin)/admin/domains/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,

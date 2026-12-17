@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process'
 import test from 'node:test'
 import { SYNCBLOG_EXTENSION_PACKAGE as release } from '../../lib/generated/syncblogExtensionPackage.js'
 import { BROWSER_EXTENSION_ARCHIVED, MANAGED_EXTENSIONS, isManagedExtensionResource } from '../../lib/content/managedExtensions.mjs'
-import { getResourceDelivery } from '../../lib/content/resourceCatalog.js'
+import { getResourceDelivery, requiresPrivateStorage } from '../../lib/content/resourceCatalog.js'
 import { readPrivateExtensionPackage } from '../../lib/content/privateExtensionPackage.mjs'
 import { injectZipStoredFile, communitySecretLocalJson } from '../../lib/content/zipStoredAppend.mjs'
 
@@ -57,8 +57,8 @@ test('managed extension ZIP delivery returns archived', { skip: !existsSync(new 
   let reads = 0
   const context = vm.createContext({ Request, Response, URL, Headers, Uint8Array, crypto,
     getD1: () => ({}), getUserFromRequest: async () => ({ id: 'test-user' }), getUserRole: async () => 'owner',
-    GUEST_USER_PREFIX: 'guest:', getOrIssueGuest: async () => null, awardGuestSeed: async () => {}, unlockResource: async () => ({ ok: true }),
-    getResourceDelivery, BROWSER_EXTENSION_ARCHIVED, isManagedExtensionResource, privateExtensionReleaseForKey, readPrivateExtensionPackage, injectZipStoredFile, communitySecretLocalJson,
+    GUEST_USER_PREFIX: 'guest:', getOrIssueGuest: async () => null, awardGuestSeed: async () => {}, isUnlocked: async () => true, unlockResource: async () => ({ ok: true }),
+    getResourceDelivery, requiresPrivateStorage, BROWSER_EXTENSION_ARCHIVED, isManagedExtensionResource, privateExtensionReleaseForKey, readPrivateExtensionPackage, injectZipStoredFile, communitySecretLocalJson,
     getR2: () => { throw new Error('Managed release must never read public R2') },
     getPrivateDocumentsR2: () => ({ get: async () => { reads++; return { arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) } } }),
     recordResourceEvent: async () => {}, publicUrlFor: () => '',
@@ -67,7 +67,11 @@ test('managed extension ZIP delivery returns archived', { skip: !existsSync(new 
   })
   vm.runInContext(source, context)
   const endpoint = 'https://2aran.com/api/resources/deliver?resourceKey=resource:syncblog-publisher&file=extension-zip'
-  const delivered = await context.POST(new Request(endpoint, { method: 'POST', body: JSON.stringify({ password: 'test-valid-person-code' }) }))
+  const delivered = await context.POST(new Request(endpoint, {
+    method: 'POST',
+    headers: { origin: 'https://2aran.com' },
+    body: JSON.stringify({ password: 'test-valid-person-code' }),
+  }))
   assert.equal(delivered.status, 410)
   const body = await delivered.json()
   assert.equal(body.error, BROWSER_EXTENSION_ARCHIVED.error)

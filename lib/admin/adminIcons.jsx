@@ -35,6 +35,7 @@ import {
   IconShieldLock,
   IconBinaryTree2,
   IconWorldSearch,
+  IconWorld,
   IconKey,
   IconTimelineEvent,
   IconHistory,
@@ -167,6 +168,7 @@ const ICONS = {
   objectStorage: IconBucket,
   supabaseAdmin: IconBrandSupabase,
   patent: IconCertificate,
+  domain: IconWorld,
 }
 
 export function AdminIcon({ name, size = 18, stroke = 1.6, className, ...rest }) {

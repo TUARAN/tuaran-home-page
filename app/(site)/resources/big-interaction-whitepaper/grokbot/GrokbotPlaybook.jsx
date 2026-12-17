@@ -645,7 +645,7 @@ function BotCodePanel({ sections }) {
     <section className={styles.section} aria-labelledby="grokbot-bot-code-main">
       <h2 id="grokbot-bot-code-main">Bot法典</h2>
       <p className={styles.lead}>
-        立法记规则，司法记判定，执法记各 bot 实例状态。以下为截至 2026-12-17 的原文记录，未改写条文。
+        立法记各 bot 实例状态，司法记判定，执法记规则。以下为截至 2026-12-17 的原文记录，未改写条文。
       </p>
 
       <nav className={styles.botCodeNav} aria-label="Bot法典分卷">

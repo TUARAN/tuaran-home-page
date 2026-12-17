@@ -208,7 +208,7 @@ export default function QuizClient() {
               <h1>把 100 道题，<br />真正学会。</h1>
             </div>
             <div className={styles.heroCopy}>
-              <p>完整收录《{QUESTION_BANK_META.source.replace('.doc', '')}》内容。先在学习模式逐题巩固，再用考试模式检验掌握程度。</p>
+              <p>完整收录《{QUESTION_BANK_META.source.replace('.doc', '')}》内容。先在学习模式逐题巩固，再用考试模式检验掌握程度；仅用于学习自测，答案以原题库为准，不代表任何组织立场。</p>
               <div className={styles.metrics} aria-label="题库信息">
                 <span><strong>101</strong> 道题目</span>
                 <span><strong>3</strong> 个知识板块</span>

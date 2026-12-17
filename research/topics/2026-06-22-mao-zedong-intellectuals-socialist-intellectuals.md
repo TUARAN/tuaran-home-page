@@ -375,3 +375,5 @@ pv: 0
 - [AI先驱人物谱系调研](/articles/research/people/ai-pioneers)
 - [15分钟理解大语言模型](/articles/research/topics/15-minutes-understand-large-language-models)
 - [大模型涌现能力与阈值调研](/articles/research/topics/llm-emergent-abilities-threshold)
+
+> **合规提示：** 本文依据公开历史文本与官方资料整理，仅用于历史与理论学习，不构成政治立场判断；具体政策与表述以官方最新发布为准。

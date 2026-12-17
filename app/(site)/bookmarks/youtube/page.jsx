@@ -21,70 +21,6 @@ const EPIGRAPHS = [
 
 const COLLECTIONS = [
   {
-    id: 'politics-economy',
-    title: '政治与经济',
-    links: [
-      {
-        label: '福建帮：中共党内派系',
-        url: 'https://www.youtube.com/watch?v=4o3qbZMkr-M',
-        summary: '以福建系人事网络为线索，观察中共高层派系、地方履历和未来接班格局。',
-      },
-      {
-        label: 'A 股暴涨真相',
-        url: 'https://www.youtube.com/watch?v=req-Y83RHWo',
-        summary: '从政策刺激、市场预期和实体收益角度解释 2024 年国庆前后的股市波动。',
-      },
-      {
-        label: '王沪宁纪录片',
-        url: 'https://www.youtube.com/watch?v=U2k0IGFl7rQ',
-        summary: '梳理王沪宁从学者到三朝意识形态设计者的路径，以及新威权主义思想的影响。',
-      },
-    ],
-    commentary: [
-      '中国经济的问题不在于金融。作者前两期视频明确说到：中国的统治深谙「利出一孔」，明白这一点，就应清楚中国政府不可能让直接融资做大。',
-      '中国的矛盾是统治者与被统治者的矛盾，是统治力量与民众发展诉求之间的矛盾——这绝非什么金融改革就能解决。如果直接融资可以放开，那何必在养老金问题上简单粗暴地延迟退休、对现有分配丝毫不动？',
-      '其次，金融刺激就算有，也没什么作用。市场缺的不是资金也不是信心，而是收益。明明投进去都是亏，非说是信心问题；明明老百姓没钱，非说是有钱不消费。',
-      '再说储蓄率，那个储蓄率没什么用：储蓄金额高，但高的不是普通老百姓。到这个时候还想走偏门延续经济盛景，纯属痴心妄想。全是亏损的国企，加上内卷到奄奄一息的民企，股市还想怎样？',
-    ],
-  },
-  {
-    id: 'leadership-2027',
-    title: '2027 换届',
-    links: [
-      {
-        label: '2027 年谁来做总书记',
-        url: 'https://www.youtube.com/watch?v=wovUoN_mJ6k',
-        summary: '围绕李强、丁薛祥、陈吉宁等人选推演 2027 年权力安排的可能性。',
-      },
-      {
-        label: '陈吉宁纪录片',
-        url: 'https://www.youtube.com/watch?v=ar0woNFQiFw',
-        summary: '从陈吉宁的技术官僚背景和地方履历出发，分析其在未来政治排序中的位置。',
-      },
-      {
-        label: '利出一孔与贫穷结构',
-        url: 'https://www.youtube.com/watch?v=9Mu9Cpy2rG0',
-        summary: '借“利出一孔”解释集权财政、资源分配和普通人财富积累受限之间的关系。',
-      },
-    ],
-  },
-  {
-    id: 'prc',
-    title: 'PRC · 制度参考',
-    links: [
-      {
-        label: '中共中央政治局常务委员会',
-        url: 'https://zh.wikipedia.org/wiki/中国共产党中央政治局常务委员会',
-        summary: '用于快速查阅中共最高领导机构的组成、沿革和职权背景。',
-      },
-      {
-        label: '中华人民共和国公务员',
-        url: 'https://zh.wikipedia.org/wiki/中华人民共和国公务员',
-        summary: '补充理解中国行政体系、干部身份和公务员制度的基础资料。',
-      },
-    ],
-  },
-  {
     id: 'domestic',
     title: '国内',
     links: [
@@ -280,7 +216,7 @@ const COLLECTIONS = [
     id: 'geography',
     title: '地理与西部',
     note: '待补充链接的主题清单。',
-    extras: ['地貌：喀斯特地形、丹霞地貌', '西部：巡游轨迹', '新疆：建设兵团、独库公路'],
+      extras: ['地貌：喀斯特地形、丹霞地貌', '西部：巡游轨迹', '西北：独库公路与地貌'],
   },
   {
     id: 'misc',
@@ -395,20 +331,6 @@ export default function YoutubeBookmarksPage() {
               </ul>
             ) : null}
 
-            {c.commentary ? (
-              <div className="mt-4 border-l-2 border-[#b7791f] bg-[#ebede3] px-4 py-3 dark:border-[#9ba475] dark:bg-[#1c1d15]">
-                <div className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#8a5a14] dark:text-[#9ba475]">
-                  评论 · 引自视频作者
-                </div>
-                <div className="mt-2 space-y-2 text-sm leading-relaxed text-[#333431] dark:text-gray-200">
-                  {c.commentary.map((para, idx) => (
-                    <p key={idx} className="m-0">
-                      {para}
-                    </p>
-                  ))}
-                </div>
-              </div>
-            ) : null}
           </section>
         ))}
       </div>

@@ -481,7 +481,7 @@ function ChinaPoliticsContent() {
               中国政治体制
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-[#666] dark:text-gray-300">
-              资料库：梳理中国政治体制的三条线索——中央与国务院的组织结构、历届三中全会的改革主线、以及领导层 1971 年至今的沿革。以公开资料为据，偏结构性描述。
+              资料库：梳理中国政治体制的三条线索——中央与国务院的组织结构、历届三中全会的改革主线、以及领导层 1971 年至今的沿革。以公开资料为据，偏结构性描述；仅作制度与历史资料查阅，不代表本站政治立场，具体人事与会议内容以官方发布为准。
             </p>
             <div className="mt-4 flex flex-wrap gap-4 text-sm text-[#666] dark:text-gray-300">
               <Link href="/articles" className="opacity-80 hover:opacity-100 underline underline-offset-4">
@@ -509,6 +509,10 @@ function ChinaPoliticsContent() {
           </div>
         </div>
       </header>
+
+      <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+        <strong>合规提示：</strong>以下内容依据公开资料整理，仅用于制度与历史资料查阅，不构成政治立场判断；人事、会议和机构信息如有更新，以官方发布为准。资料截至 2026 年 12 月。
+      </div>
 
       <div className="flex flex-col gap-6 md:flex-row">
         <aside className="hidden md:block md:w-52 shrink-0">

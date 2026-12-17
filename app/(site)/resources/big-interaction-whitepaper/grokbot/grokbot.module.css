@@ -1,3 +1,38 @@
+.botCodeNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+.botCodeArticle {
+  max-width: none;
+  margin-top: 4px;
+  padding: 14px 16px;
+  border: 1px solid #d5e4d2;
+  border-radius: 14px;
+  background: #fff;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.botCodeArticle table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.botCodeArticle th,
+.botCodeArticle td {
+  border: 1px solid #d5e4d2;
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.botCodeArticle th {
+  background: #e7efe2;
+  font-weight: 700;
+}
 .categoryNav {
   display: flex;
   flex-wrap: wrap;

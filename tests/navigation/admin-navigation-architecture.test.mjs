@@ -70,6 +70,7 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/person-strawberry').map((item) => item.label), ['个人空间'])
   assert.deepEqual(resolveAdminTrail('/admin/nsfw').map((item) => item.label), ['个人空间', '私密媒体'])
   assert.deepEqual(resolveAdminTrail('/admin/bookmark-nav').map((item) => item.label), ['个人空间', '书签导航'])
+  assert.deepEqual(resolveAdminTrail('/admin/domains').map((item) => item.label), ['个人空间', '域名管理'])
   assert.deepEqual(resolveAdminTrail('/admin/personal').map((item) => item.label), ['个人空间'])
 })
 
@@ -78,7 +79,7 @@ test('private data navigation titles use four Chinese characters', () => {
   const privateSections = personal.sections.filter((section) => ['vaults', 'analysis', 'intellectual-property', 'private-assets'].includes(section.id))
   const titles = privateSections.flatMap((section) => section.items.map((item) => item.label))
 
-  assert.deepEqual(titles, ['个人画像', '工作汇报', '薪资走势', '信息金库', '软贴空间', '交易分析', '专利管理', '私密媒体', '书签导航', '壁纸资源'])
+  assert.deepEqual(titles, ['个人画像', '工作汇报', '薪资走势', '信息金库', '软贴空间', '交易分析', '专利管理', '私密媒体', '书签导航', '域名管理', '壁纸资源'])
   assert.ok(titles.every((title) => Array.from(title).length === 4))
   assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/life'], '/admin/personal')
   assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/private-data'], '/admin/personal')
@@ -319,6 +320,6 @@ test('personal workspace holds private data away from site operations', async ()
   )
   assert.deepEqual(
     listWorkspaceChildren(personal).map((item) => item.label),
-    ['个人画像', '工作汇报', '薪资走势', '信息金库', '软贴空间', '交易分析', '专利管理', '私密媒体', '书签导航', '壁纸资源']
+    ['个人画像', '工作汇报', '薪资走势', '信息金库', '软贴空间', '交易分析', '专利管理', '私密媒体', '书签导航', '域名管理', '壁纸资源']
   )
 })

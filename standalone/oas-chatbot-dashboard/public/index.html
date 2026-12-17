@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="googlebot" content="noindex, nofollow, noarchive">
+  <meta name="description" content="OAS × Chatbot 智能体对接记录可视化看板：对接要点、建设状态、版本时间线与验证记录。">
+  <meta name="theme-color" content="#eef3f7">
+  <title>OAS × Chatbot 智能体对接看板</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <aside class="side-nav" aria-label="页面目录">
+    <a class="side-brand" href="#top"><span class="brand-mark" aria-hidden="true">O</span><span><strong>OAS × Chatbot</strong><small>对接看板</small></span></a>
+    <p class="side-label">看板导航</p>
+    <nav>
+      <a href="#overview"><span>01</span>总览</a>
+      <a href="#risks"><span>02</span>优先风险</a>
+      <a href="#checklist"><span>03</span>建设状态</a>
+      <a href="#topology"><span>04</span>服务拓扑</a>
+      <a href="#versions"><span>05</span>版本与时间线</a>
+      <a href="#tests"><span>06</span>验证记录</a>
+      <a href="#chapters"><span>07</span>原始对接记录</a>
+    </nav>
+    <p class="side-label side-label-secondary">章节</p>
+    <nav id="chapter-nav" class="chapter-nav" aria-label="正文章节目录"></nav>
+    <p class="side-note">禁止搜索引擎收录<br>敏感标识已脱敏</p>
+  </aside>
+
+  <main id="top">
+    <section class="hero" id="overview">
+      <div class="content-width">
+        <div class="hero-top">
+          <div class="hero-copy">
+            <p class="eyebrow" id="hero-eyebrow">验证阶段 · UAT · 1.0.8</p>
+            <h1 id="page-title">OAS × Chatbot 智能体对接看板</h1>
+            <p class="lede" id="page-lead"></p>
+            <div class="hero-meta" id="hero-meta"></div>
+          </div>
+          <div class="hero-badge" aria-hidden="true">
+            <span class="badge-ring"></span>
+            <strong>UAT</strong>
+            <span>1.0.8</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="kpi-grid" aria-label="建设项状态概览"></div>
+
+        <div class="overview-panels">
+          <article class="panel chart-panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">状态分布</p>
+                <h2>建设项当前状态</h2>
+              </div>
+              <span class="panel-note" id="status-chart-note"></span>
+            </div>
+            <div class="status-chart" id="status-chart" role="img" aria-label="建设项状态分布图"></div>
+            <div class="chart-legend" id="status-legend"></div>
+          </article>
+
+          <article class="panel summary-panel">
+            <p class="eyebrow">当前判断</p>
+            <h2>已通过的能力与待解问题</h2>
+            <p id="summary-passed"></p>
+            <p id="summary-blocker"></p>
+            <div class="summary-tags" id="summary-tags"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-soft" id="risks">
+      <div class="content-width">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">02 / 验收前必须核查</p>
+            <h2>优先风险</h2>
+          </div>
+          <p>来自 1.0.8 服务复测与当前账号核对；两项都不能仅凭模型回答判定通过。</p>
+        </div>
+        <div class="risk-grid" id="risk-grid"></div>
+      </div>
+    </section>
+
+    <section class="section" id="checklist">
+      <div class="content-width">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">03 / 按 P0 · P1 · P2 排列</p>
+            <h2>建设状态矩阵</h2>
+          </div>
+          <p>每项保留当前情况、证据和下一步动作。状态用文字标签表达，不仅依赖颜色。</p>
+        </div>
+        <div class="filter-bar" id="filter-bar" role="group" aria-label="按优先级筛选">
+          <button class="filter active" type="button" data-priority="all">全部 <span id="count-all"></span></button>
+          <button class="filter" type="button" data-priority="P0">P0 <span id="count-p0"></span></button>
+          <button class="filter" type="button" data-priority="P1">P1 <span id="count-p1"></span></button>
+          <button class="filter" type="button" data-priority="P2">P2 <span id="count-p2"></span></button>
+          <label class="filter-select">
+            <span>状态</span>
+            <select id="status-filter" aria-label="按状态筛选">
+              <option value="all">全部</option>
+              <option value="blocked">阻塞</option>
+              <option value="partial">部分通过</option>
+              <option value="untested">待验证</option>
+              <option value="passed">已通过</option>
+            </select>
+          </label>
+        </div>
+        <div class="checklist-grid" id="checklist-grid"></div>
+        <p class="empty-state" id="checklist-empty" hidden>没有符合筛选条件的建设项。</p>
+      </div>
+    </section>
+
+    <section class="section section-soft" id="topology">
+      <div class="content-width">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">04 / 服务与依赖</p>
+            <h2>服务拓扑与当前状态</h2>
+          </div>
+          <p>保留服务名与状态；实例路径、资源 ID、凭证等敏感标识已脱敏。</p>
+        </div>
+        <div class="flow-strip" aria-label="调用链路">
+          <span class="flow-node">浏览器</span>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <span class="flow-node flow-node-warn">OAS 共享网关</span>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <span class="flow-node flow-node-warn">Chatbot 实例</span>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <span class="flow-node">模型 / MCP / 存储</span>
+        </div>
+        <div class="service-grid" id="service-grid"></div>
+      </div>
+    </section>
+
+    <section class="section" id="versions">
+      <div class="content-width">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">05 / 版本沿革与验证节奏</p>
+            <h2>版本与时间线</h2>
+          </div>
+          <p>只记录原文档中有依据的版本、日期和测试结果，不补造趋势。</p>
+        </div>
+        <div class="version-layout">
+          <div class="version-list" id="version-list"></div>
+          <article class="panel chart-panel timeline-panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">有记录的验证事件</p>
+                <h2>按日期分布</h2>
+              </div>
+              <span class="panel-note">来源：时间线</span>
+            </div>
+            <div class="timeline-chart" id="timeline-chart" role="img" aria-label="按日期分布的验证事件数量图"></div>
+          </article>
+        </div>
+        <ol class="timeline" id="timeline-list"></ol>
+      </div>
+    </section>
+
+    <section class="section section-soft" id="tests">
+      <div class="content-width">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">06 / 测试与复测</p>
+            <h2>验证记录</h2>
+          </div>
+          <p>保留失败与部分通过的具体现象，便于复测时对照。</p>
+        </div>
+        <div class="test-groups" id="test-groups"></div>
+      </div>
+    </section>
+
+    <section class="section" id="chapters">
+      <div class="content-width">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">07 / 腾讯文档正文</p>
+            <h2>原始对接记录</h2>
+          </div>
+          <p>九章正文完整保留，点击章节展开阅读。资源 ID、实例路径与凭证已脱敏。</p>
+        </div>
+        <div class="chapter-list" id="chapter-list"></div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <div class="content-width footer-inner">
+        <div>
+          <strong id="footer-source"></strong>
+          <p id="footer-note"></p>
+          <p id="footer-disclaimer"></p>
+        </div>
+        <a href="#top">回到顶部 ↑</a>
+      </div>
+    </footer>
+  </main>
+
+  <noscript>
+    <p class="noscript">这个看板需要 JavaScript 渲染交互内容。请启用 JavaScript 后刷新页面。</p>
+  </noscript>
+  <script src="/vendor/echarts.min.js" defer></script>
+  <script src="/data.js" defer></script>
+  <script src="/app.js" defer></script>
+</body>
+</html>

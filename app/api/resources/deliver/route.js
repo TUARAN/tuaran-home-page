@@ -1,9 +1,9 @@
 import { getD1 } from '../../../../lib/db/d1'
 import { getUserFromRequest } from '../../../../lib/auth/edgeSession'
 import { GUEST_USER_PREFIX, getOrIssueGuest } from '../../../../lib/auth/guestSession'
-import { awardGuestSeed, unlockResource } from '../../../../lib/ledger/points'
+import { awardGuestSeed, isUnlocked, unlockResource } from '../../../../lib/ledger/points'
 import { getR2, getPrivateDocumentsR2, publicUrlFor } from '../../../../lib/db/r2'
-import { getResourceDelivery } from '../../../../lib/content/resourceCatalog'
+import { getResourceDelivery, requiresPrivateStorage } from '../../../../lib/content/resourceCatalog'
 import { recordResourceEvent } from '../../../../lib/content/resourceEvents'
 import { getUserRole } from '../../../../lib/auth/userDirectory'
 import { readPrivateExtensionPackage } from '../../../../lib/content/privateExtensionPackage.mjs'
@@ -15,12 +15,58 @@ export const dynamic = 'force-dynamic'
 import { BROWSER_EXTENSION_ARCHIVED, isManagedExtensionResource, privateExtensionReleaseForKey } from '../../../../lib/content/managedExtensions.mjs'
 
 function jsonError(error, status, setCookie = null, details = {}) {
-  return Response.json({ error, ...details }, { status, headers: setCookie ? { 'Set-Cookie': setCookie } : undefined })
+  const headers = setCookie ? { 'Set-Cookie': setCookie } : {}
+  if (status === 405) headers.Allow = 'POST'
+  return Response.json({ error, ...details }, { status, headers })
 }
 
 function attachmentHeader(fileName) {
   const safe = String(fileName || 'download').replace(/[\\/\r\n"]/g, '_')
   return `attachment; filename*=UTF-8''${encodeURIComponent(safe)}`
+}
+
+function isSameOriginRequest(req) {
+  const requestOrigin = new URL(req.url).origin
+  const origin = req.headers.get('origin')
+  if (origin) return origin === requestOrigin
+  const referer = req.headers.get('referer')
+  if (referer) {
+    try {
+      return new URL(referer).origin === requestOrigin
+    } catch {
+      return false
+    }
+  }
+  const secFetchSite = String(req.headers.get('sec-fetch-site') || '').toLowerCase()
+  return secFetchSite === 'same-origin'
+}
+
+function rangeOptionsFor(req) {
+  if (req.method !== 'GET') return undefined
+  return req.headers.get('range') ? { range: req.headers } : undefined
+}
+
+function privateObjectResponse(req, object, fileName, setCookie) {
+  const headers = new Headers({
+    'Content-Type': object.httpMetadata?.contentType || 'application/octet-stream',
+    'Content-Disposition': attachmentHeader(fileName),
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Accept-Ranges': 'bytes',
+  })
+  if (object.httpEtag) headers.set('ETag', object.httpEtag)
+  const requestedRange = req.headers.get('range')
+  const range = object.range
+  if (requestedRange && range && Number.isFinite(range.offset) && Number.isFinite(range.length)) {
+    const end = range.offset + range.length - 1
+    headers.set('Content-Range', `bytes ${range.offset}-${end}/${object.size}`)
+    headers.set('Content-Length', String(range.length))
+    if (setCookie) headers.set('Set-Cookie', setCookie)
+    return new Response(object.body, { status: 206, headers })
+  }
+  if (object.size != null) headers.set('Content-Length', String(object.size))
+  if (setCookie) headers.set('Set-Cookie', setCookie)
+  return new Response(object.body, { status: 200, headers })
 }
 
 async function actorFor(req) {
@@ -58,14 +104,21 @@ async function deliver(req, options = {}) {
       await awardGuestSeed(db, actor.userId)
     }
 
-    // 付费工具包按真正点击领取时结算；文字页的解锁仍由 RanbiPaywall 处理。
-    if (delivery.kind === 'tool' && delivery.access !== 'free') {
-      const result = await unlockResource(db, actor.userId, resourceKey)
-      if (!result.ok) {
-        return jsonError(result.error || 'UNLOCK_FAILED', result.status || 400, actor.setCookie, {
-          cost: Number(result.cost || 0),
-          balance: Number(result.balance || 0),
-          need: Number(result.need || 0),
+    // 付费工具包只允许 POST + 同源校验时结算；GET 只服务已解锁用户，避免跨站扣燃币。
+    const isPaidTool = delivery.kind === 'tool' && delivery.access !== 'free'
+    if (isPaidTool) {
+      if (req.method === 'POST') {
+        const result = await unlockResource(db, actor.userId, resourceKey)
+        if (!result.ok) {
+          return jsonError(result.error || 'UNLOCK_FAILED', result.status || 400, actor.setCookie, {
+            cost: Number(result.cost || 0),
+            balance: Number(result.balance || 0),
+            need: Number(result.need || 0),
+          })
+        }
+      } else if (!(await isUnlocked(db, actor.userId, resourceKey))) {
+        return jsonError('POST_REQUIRED', 405, actor.setCookie, {
+          message: '领取付费资源请通过资源页按钮提交下载请求。',
         })
       }
     }
@@ -97,10 +150,26 @@ async function deliver(req, options = {}) {
       await db.prepare('UPDATE wallpapers SET downloads = downloads + 1 WHERE id = ?1').bind(wallpaper.id).run()
     }
 
-    // This release must never be placed in the public R2 bucket.
-    const bucket = locked ? null : getR2()
-    const object = locked ? null : await bucket.get(objectKey)
-    const embedded = locked || !object ? await readPrivateExtensionPackage(getPrivateDocumentsR2(), objectKey, privateExtensionReleaseForKey(objectKey)) : null
+    const privateStorage = locked || requiresPrivateStorage(delivery)
+    let object = null
+    let embedded = null
+    if (locked) {
+      embedded = await readPrivateExtensionPackage(getPrivateDocumentsR2(), objectKey, privateExtensionReleaseForKey(objectKey))
+    } else if (privateStorage) {
+      try {
+        object = await getPrivateDocumentsR2().get(objectKey, rangeOptionsFor(req))
+      } catch (error) {
+        if (String(error?.message || error).includes('10039')) {
+          return jsonError('RANGE_NOT_SATISFIABLE', 416, actor.setCookie)
+        }
+        throw error
+      }
+    } else {
+      object = await getR2().get(objectKey)
+      if (!object) {
+        embedded = await readPrivateExtensionPackage(getPrivateDocumentsR2(), objectKey, privateExtensionReleaseForKey(objectKey))
+      }
+    }
     if (!object && !embedded) return jsonError('FILE_NOT_FOUND', 404, actor.setCookie)
     await recordResourceEvent(db, {
       userId: actor.userId,
@@ -113,6 +182,10 @@ async function deliver(req, options = {}) {
       await markPersonInviteDownloaded(db, options.personInviteId).catch(() => {})
     }
 
+    if (privateStorage && object) {
+      return privateObjectResponse(req, object, fileName, actor.setCookie)
+    }
+
     let body = embedded?.bytes || object.body
     let size = embedded?.size ?? object?.size
     if (locked && invite && embedded?.bytes) {
@@ -120,7 +193,7 @@ async function deliver(req, options = {}) {
       size = body.byteLength
     }
 
-    // 一百多 MB 的安装包经 Worker 转发时会被截断，磁盘镜像打不开。公开对象先扣费，再跳到 R2 让浏览器下完整文件。
+    // 公开 MEDIA 桶只保留免费资源；免费对象仍可跳转到 R2 让浏览器完整下载。
     if (!embedded && object) {
       const publicUrl = publicUrlFor(objectKey)
       if (publicUrl) {
@@ -137,6 +210,7 @@ async function deliver(req, options = {}) {
       'Content-Type': embedded?.contentType || object?.httpMetadata?.contentType || 'application/octet-stream',
       'Content-Disposition': attachmentHeader(fileName),
       'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
     })
     if (size != null) headers.set('Content-Length', String(size))
     if (actor.setCookie) headers.set('Set-Cookie', actor.setCookie)
@@ -151,30 +225,33 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
+  if (!isSameOriginRequest(req)) return jsonError('INVALID_ORIGIN', 403)
   const url = new URL(req.url)
-  if (!isManagedExtensionResource(url.searchParams.get('resourceKey')) || url.searchParams.get('file') !== 'extension-zip') {
-    return jsonError('DELIVERY_NOT_FOUND', 404)
-  }
-  if (Number(req.headers.get('content-length') || 0) > 512) return jsonError('INVALID_PASSWORD', 400)
-  let payload
-  try {
-    payload = await req.json()
-  } catch {
-    return jsonError('INVALID_PASSWORD', 400)
-  }
-  const invite = String(payload?.password || payload?.invite || '').trim()
-  let auth
-  try {
-    auth = await authorizeDownloadInvite(getD1(), invite)
-  } catch (error) {
-    if (/no such table/i.test(String(error?.message || error))) {
-      return jsonError('PASSWORD_STORE_UNAVAILABLE', 503)
+  const resourceKey = String(url.searchParams.get('resourceKey') || '').trim()
+  const fileKey = String(url.searchParams.get('file') || '').trim()
+  if (isManagedExtensionResource(resourceKey) && fileKey === 'extension-zip') {
+    if (Number(req.headers.get('content-length') || 0) > 512) return jsonError('INVALID_PASSWORD', 400)
+    let payload
+    try {
+      payload = await req.json()
+    } catch {
+      return jsonError('INVALID_PASSWORD', 400)
     }
-    throw error
+    const invite = String(payload?.password || payload?.invite || '').trim()
+    let auth
+    try {
+      auth = await authorizeDownloadInvite(getD1(), invite)
+    } catch (error) {
+      if (/no such table/i.test(String(error?.message || error))) {
+        return jsonError('PASSWORD_STORE_UNAVAILABLE', 503)
+      }
+      throw error
+    }
+    if (!auth.ok) return jsonError(auth.error, auth.status || 403)
+    return deliver(req, {
+      invite,
+      personInviteId: auth.kind === 'person' ? auth.invite?.id : '',
+    })
   }
-  if (!auth.ok) return jsonError(auth.error, auth.status || 403)
-  return deliver(req, {
-    invite,
-    personInviteId: auth.kind === 'person' ? auth.invite?.id : '',
-  })
+  return deliver(req)
 }

@@ -50,13 +50,14 @@ export const metadata = {
 
 function DownloadButton({ className = '' }) {
   return (
-    <a
-      href={DOWNLOAD_URL}
-      download
-      className={`inline-flex min-h-11 items-center justify-center rounded-full border border-[#0f1419] bg-[#0f1419] px-5 py-2 text-sm font-semibold text-white no-underline transition hover:-translate-y-0.5 hover:bg-[#2f3336] dark:border-white dark:bg-white dark:text-black dark:hover:bg-gray-200 ${className}`}
-    >
-      下载浏览器扩展 v{VERSION}
-    </a>
+    <form method="POST" action={DOWNLOAD_URL}>
+      <button
+        type="submit"
+        className={`inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border border-[#0f1419] bg-[#0f1419] px-5 py-2 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#2f3336] dark:border-white dark:bg-white dark:text-black dark:hover:bg-gray-200 ${className}`}
+      >
+        下载浏览器扩展 v{VERSION}
+      </button>
+    </form>
   )
 }
 

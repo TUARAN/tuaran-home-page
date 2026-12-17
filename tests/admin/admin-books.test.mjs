@@ -27,6 +27,7 @@ test('handbook pages live under admin/books and old directories are gone', async
     'books/research-methods/page.jsx',
     'books/branch-rules/page.jsx',
     'books/design/page.jsx',
+    'books/security-standards/page.jsx',
     'books/architecture/page.jsx',
     'books/memory/page.jsx',
     'books/annual-review/page.jsx',

@@ -85,6 +85,7 @@ import {
   IconChartArea,
   IconBucket,
   IconBrandSupabase,
+  IconCertificate,
 } from '@tabler/icons-react'
 
 const ICONS = {
@@ -165,6 +166,7 @@ const ICONS = {
   payrollTrend: IconChartArea,
   objectStorage: IconBucket,
   supabaseAdmin: IconBrandSupabase,
+  patent: IconCertificate,
 }
 
 export function AdminIcon({ name, size = 18, stroke = 1.6, className, ...rest }) {

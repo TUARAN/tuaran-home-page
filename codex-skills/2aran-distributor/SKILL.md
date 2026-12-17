@@ -4,7 +4,7 @@ description: >
   东尼分发 Skill（2aran-distributor）。站长任务台用调度电脑浏览器、自备账号模式用 ego lite，把观点、文章发到各内容平台；电子书和开源项目已列入平台清单，没有手册的平台不要执行。
   Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把观点、文章、电子书、开源项目同步到自己的内容平台账号。
 metadata:
-  version: "1.19.0"
+  version: "1.20.0"
 ---
 
 # 2aran-distributor
@@ -13,7 +13,7 @@ metadata:
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.19.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（任务台在调度电脑按 install.md 或 `npm run distributor:skill:install` 更新；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.20.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（任务台在调度电脑按 install.md 或 `npm run distributor:skill:install` 更新；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
 - 站长通过 Grok Bot 调度分发时：任务在调度电脑上由译文和分发助手领取并执行，使用调度电脑上已有的浏览器（见「站长任务台 · 浏览器与账号」）。
 - 本 skill 当前优先服务上述路径；站长未另行要求复制前，不要拆成给其他智能体客户端或其他模型的并行手册。
 - 只执行任务里列出、且本 skill 有对应形态手册的平台。平台清单里标为待支持、或下文没有手册的平台，直接跳过，回报写「手册未写」；不要边探索边发布，也不要为此询问。
@@ -74,12 +74,12 @@ metadata:
 
 ## 内容处理
 
-- 正文使用任务里的 Markdown 原文，保留图片、代码块、引用和标题层级；文首顺序为：单块三行作者 blockquote → 单独一行本篇首发短链（`https://2aran.com/s/…`）→ 正文（建任务已预处理）。不要把短链放在作者介绍前，也不要删掉短链。建任务时已将「适用范围」等边界说明引用挪到文末（紧贴「## 来源」之前）；转译稿分发时会去掉「某某在某日写了…」类开场。不要把三行作者介绍合并成普通段落或拆成多个引用块。
+- 正文使用任务里的 Markdown 原文，保留图片、代码块、引用和标题层级；文首顺序为：单块三行作者 blockquote → 单独一行本篇首发短链（`https://2aran.com/s/…`）→ 正文（建任务已预处理）。不要把短链放在作者介绍前，也不要删掉短链。建任务时已将「适用范围」等边界说明引用挪到文末（紧贴「## 来源」之前）；转译稿分发时会去掉「某某在某日写了…」类开场。不要把三行作者介绍合并成普通段落或拆成多个引用块。X 粘贴包例外：正文在文首，作者介绍放在文末，见下条。
 - 文末「## 来源」节标题已写明来源；节内不要再写「来源」二字，直接列作者、原标题、原链、日期、刊物等。仅保留一条外部原文出处；不出现「原创」「转译原文」等标签，正文不出现「转译」二字，不写「非站内原创」，也不重复文首已写的首发短链 `https://2aran.com/s/…`。无外部出处时整节省略，不要用短链或「原创」占位。建任务已预处理。
 - 平台编辑页有独立「标题」输入框时：标题只填该输入框，正文不得再保留与标题相同的首条 `#` 标题（建任务时已去掉；若仍出现，发布前先删掉）。
 - 正文里指代站点的「本站」改成「我的个人站」，其他内容不改写。
 - 掘金：站内图床（2aran.com）与预览「转存失败」/裂图必须走「下载 → 编辑器上传 → 替换 Markdown 链接」；含 `<figure>`/`<svg>` 的 HTML 需截图或导出 PNG 后上传替换，不能只粘贴原始 HTML。详见掘金手册「图床替换」。
-- 站内 TL;DR 旁的作者介绍不在 `article.prose-tuaran` 里。掘金/CSDN/51CTO/思否 用任务 `markdown`（含文首作者 blockquote 与首发短链单行）；富文本平台（知乎、今日头条、微博头条、微信公众号）须先粘 `authorIntroHtml`，再粘领取 JSON 的 `richArticleBodyPaste.html`（已去掉文首作者 blockquote 与短链行），**勿**把整份 `markdown` 渲染进正文（会重复两遍作者介绍）。平台「简要介绍 / 导语 / 摘要」只填任务 `summary` 或 `richArticleBodyPaste.subtitle`（文章 TL;DR），**禁止**填 `authorIntroHtml` 纯文本或作者署名。**X 例外**：只粘一次领取 JSON 的 `xArticlePaste`（文首作者介绍 → 首发短链行 → 正文）；缩略简介 / 卡片摘要填 `xArticlePaste.cardSummary`（只取正文首段，不是短链也不是作者介绍）；若有 Subtitle 字段可填 `subtitle`（TL;DR）。banner 必填，用 `xArticlePaste.coverImageUrl`。**小红书长文例外**：禁止把 `authorIntroHtml` / 三行 blockquote 粘进 tiptap（一键排版后第 1 张图易空白）；标题只填长文标题框，tiptap 文首勿再粘同款标题。tiptap 只用 `xhsTiptapPaste` 或 `distributor-xhs-paste.mjs` 输出：`keyboard.paste` 后文首为摘要首句 + 正文。51CTO 与思否优先整篇 Markdown，不行再走 HTML。思否正文写入 `.sf-editor .CodeMirror`。公众号正文是另一个 `.ProseMirror`，作者栏最多 8 字，只填署名，不把三行作者介绍粘进作者栏。
+- 站内 TL;DR 旁的作者介绍不在 `article.prose-tuaran` 里。掘金/CSDN/51CTO/思否 用任务 `markdown`（含文首作者 blockquote 与首发短链单行）；富文本平台（知乎、今日头条、微博头条、微信公众号）须先粘 `authorIntroHtml`，再粘领取 JSON 的 `richArticleBodyPaste.html`（已去掉文首作者 blockquote 与短链行），**勿**把整份 `markdown` 渲染进正文（会重复两遍作者介绍）。平台「简要介绍 / 导语 / 摘要」只填任务 `summary` 或 `richArticleBodyPaste.subtitle`（文章 TL;DR），**禁止**填 `authorIntroHtml` 纯文本或作者署名。**X 例外**：只粘一次领取 JSON 的 `xArticlePaste`（正文 → 首发短链行 → 分隔线后的文末作者介绍三段，作者介绍放最末尾）；缩略简介 / 卡片摘要填 `xArticlePaste.cardSummary`（只取正文首段，不是短链也不是作者介绍）；若有 Subtitle 字段可填 `subtitle`（TL;DR）。banner 必填，用 `xArticlePaste.coverImageUrl`。**小红书长文例外**：禁止把 `authorIntroHtml` / 三行 blockquote 粘进 tiptap（一键排版后第 1 张图易空白）；标题只填长文标题框，tiptap 文首勿再粘同款标题。tiptap 只用 `xhsTiptapPaste` 或 `distributor-xhs-paste.mjs` 输出：`keyboard.paste` 后文首为摘要首句 + 正文。51CTO 与思否优先整篇 Markdown，不行再走 HTML。思否正文写入 `.sf-editor .CodeMirror`。公众号正文是另一个 `.ProseMirror`，作者栏最多 8 字，只填署名，不把三行作者介绍粘进作者栏。
 - 标题超过平台字数上限时，取原标题冒号前的部分；仍超出就从原标题里删减，不新编措辞，并记进回报。
 - 文章类型：正文开头注明转译或转载外部原文时，按「翻译」或「转载」发布并填写那个原文链接；否则选「原创」。**CSDN 例外（站长任务台）**：转译文章基本都经过二次创作，直接选「原创」发布，不选「翻译」、不填原文链接；站长已授权，这一项不用再问。
 - 摘要按平台字数限制从任务里的摘要压缩，不编造正文没有的信息。
@@ -88,7 +88,7 @@ metadata:
 ## 核对
 
 - 每个平台发布前在预览里核对：标题、图片全部加载、代码块数量、章节标题。
-- 正文开头顺序：一块三行作者介绍 → 单独一行首发短链（各平台一致，含 X 粘贴包）。富文本平台先粘 `authorIntroHtml` 再粘正文后，若文首出现两块以上引用、短链错位或与标题相同的标题行，按任务 `markdown` 顺序改正再发布。
+- 正文开头顺序（X 除外）：一块三行作者介绍 → 单独一行首发短链（各平台一致）。X 粘贴包开头是正文，文末依次是单独一行首发短链（若有）→ 分隔线后的作者介绍三段（放最末尾）。其他富文本平台先粘 `authorIntroHtml` 再粘正文后，若文首出现两块以上引用、短链错位或与标题相同的标题行，按任务 `markdown` 顺序改正再发布。
 - 平台确认收稿即为发布成功，统一回报 `published`。审核中或审核未通过都不等审、不重投。notes 写明收稿凭据、稿件 ID 和当时的审核状态。仅点击按钮、保存草稿或提交前被拦截不算成功。
 - 任务台回报前必须完成该平台手册「核对」；未完成不得 POST `action:result` 为 `published` / `reviewing`。
 - 正文里还残留 `[[IMG1]]` 这类图片占位、外链图没转存到平台图床、发布设置仍提示「图片上传未完成」时，不得报 `published` / `reviewing`，先补完图片。
@@ -173,9 +173,9 @@ const row = (await res.json()).data?.find((x) => x.article_info?.title === title
   1. 在 Articles 列表点新建（Write），进入编辑器。标题填顶部标题输入框；标题为空时「Publish」是灰的，不能点。
   2. Banner（**必填**）：先下载领取 JSON 的 `xArticlePaste.coverImageUrl`（正文第一张图，正文无图时是站点分享卡），用编辑器顶部的 `input[data-testid="fileInput"][multiple]` 上传，裁剪弹窗点「Apply」。没有 banner 不得发布。
   3. 「简要介绍 / Subtitle」（当前界面多数没有这个字段）若有 Subtitle，可填 `xArticlePaste.subtitle`（文章 TL;DR）。**缩略简介 / 卡片摘要**（若编辑器单独提供）只填 `xArticlePaste.cardSummary`（正文首段），**禁止**填作者三行介绍、首发短链或 `cardSummary` 以外的粘贴文首。
-  4. 正文：聚焦正文区后只粘一次 `keyboard.paste({ text: xArticlePaste.text, html: xArticlePaste.html })`。**不要**再粘 `authorIntroHtml` 或 `richArticleBodyPaste.html`。自备账号 / 离线没有领取 JSON 时，在仓库根用 `node scripts/distributor-x-paste.mjs --title "…" --summary "…"`（stdin=Markdown 或 `--article-html-file`）生成同结构 JSON。`xArticlePaste` 已按 X 的能力转好：文首三个作者段落 → 单独一行首发短链（若有）→ 正文（两级标题、表格改列表、图片 `[[IMGn]]` 占位）。缩略简介单独用 `cardSummary`，不要把作者介绍挪到文末。
+  4. 正文：聚焦正文区后只粘一次 `keyboard.paste({ text: xArticlePaste.text, html: xArticlePaste.html })`。**不要**再粘 `authorIntroHtml` 或 `richArticleBodyPaste.html`。自备账号 / 离线没有领取 JSON 时，在仓库根用 `node scripts/distributor-x-paste.mjs --title "…" --summary "…"`（stdin=Markdown 或 `--article-html-file`）生成同结构 JSON。`xArticlePaste` 已按 X 的能力转好：正文（两级标题、表格改列表、图片 `[[IMGn]]` 占位）→ 单独一行首发短链（若有）→ 分隔线后的作者介绍三段（放最末尾）。缩略简介单独用 `cardSummary`，作者介绍不要放到文首。
   5. 粘贴的图片不会上传。按 `xArticlePaste.images` 逐张处理（`images[n-1]` 对应 `[[IMGn]]`）：先下载图片到本地，选中对应 `[[IMGn]]` 占位段落，点「Insert → Media」，在 Media 弹窗里用 `page.setInputFiles('[role="dialog"] input[type="file"]', 路径)` 上传（编辑器外层的 `fileInput` 是封面入口，不要用来插正文图）；有图注时写进弹窗里的 `[role="dialog"] textarea`。
-  6. 发布前核对：顶部有 banner；粘贴文首是作者介绍三段 → 首发短链行（若有）→ 正文；缩略简介字段用的是正文首段（`cardSummary`），不是作者介绍或短链。
+  6. 发布前核对：顶部有 banner；正文开头是文章内容，不是作者介绍；粘贴文末依次是单独一行首发短链（若有）→ 分隔线后的作者介绍三段，各自成段、没有和正文最后一段粘在一起；缩略简介字段用的是正文首段（`cardSummary`），不是作者介绍或短链。
   7. 菜单或弹窗的遮罩会挡住点击：选择器必须只匹配一个元素，被挡时先用 evaluate 算坐标再 `page.mouse.click`。
   8. 点「Publish」，在确认弹窗里再点 `[role="dialog"]` 内的「Publish」。之后弹出的 Boost（付费推广）直接关掉，不付费。
 - 核对：发布完成后地址应跳到 `https://x.com/<账号>/status/<ID>`，或在 `compose/articles` 的 Published 列表见到该标题；`/compose/articles/edit/<id>` 仅 Draft 不能记 published。
@@ -463,7 +463,7 @@ if (el) {
 - 任务标明「自备账号（guest）」时走本节；含「任务地址」和「token」的是站长任务台，访客不要混用。
 - 先运行 `ego-browser skill`。创建任务空间时使用任务给出的 `profileId`（默认 SyncBlog），专用于各平台登录态，不要与日常上网 profile 混用。
 - 每个平台先确认已登录；未登录就把任务空间交给任务创建者登录（handOff），对方回复后再继续。
-- 正文默认不含全文：打开任务里的站内原文 URL，按「内容处理」从页面取正文；富文本平台先粘文首作者介绍 HTML（见 skill「内容处理」），再粘正文；禁止从第三方镜像粘贴整篇替代原文。
+- 正文默认不含全文：打开任务里的站内原文 URL，按「内容处理」从页面取正文；其他富文本平台先粘文首作者介绍 HTML（见 skill「内容处理」），再粘正文；X Articles 只用 `xArticlePaste`（正文在文首，作者介绍在文末分隔线后）；禁止从第三方镜像粘贴整篇替代原文。
 - 发布到自己的平台账号；文首或文末保留原文链接。转载或翻译须填原文 URL，权利声明勾选前必须经任务创建者确认。
 - 不要使用他人的 Bearer token，不要调用站长的任务台接口。
 - 安装或更新 skill：按 https://2aran.com/tools/aran-distributor/install.md 操作（GET https://2aran.com/api/resources/aran-distributor-skill 保存为各 Agent skills 目录下的 `2aran-distributor/SKILL.md`；Claude Code、Codex、Cursor、WorkBuddy、豆包办公均已支持）。

@@ -123,8 +123,11 @@ test('list selection toggles, selects visible rows, and drops removed paths', ()
   assert.equal(pruneSelectedPaths(pruned, ['/a']), pruned)
 })
 
-test('static list matches migration 0148 seed', () => {
-  const sql = readFileSync(new URL('../migrations/0148_content_maintenance.sql', import.meta.url), 'utf8')
+test('static list matches maintenance migration seeds', () => {
+  const sql = [
+    readFileSync(new URL('../migrations/0148_content_maintenance.sql', import.meta.url), 'utf8'),
+    readFileSync(new URL('../migrations/0165_content_maintenance_ccporg.sql', import.meta.url), 'utf8'),
+  ].join('\n')
   const seeded = [...sql.matchAll(/VALUES \('([^']+)'/g)].map((m) => m[1])
   assert.deepEqual(seeded.sort(), [...STATIC_MAINTENANCE_PATH_LIST].sort())
   for (const path of seeded) {

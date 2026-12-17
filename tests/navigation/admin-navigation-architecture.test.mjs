@@ -30,6 +30,7 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/books/research-methods').map((item) => item.label), ['站点手册', '写作方法论'])
   assert.deepEqual(resolveAdminTrail('/admin/books/branch-rules').map((item) => item.label), ['站点手册', '分支规范'])
   assert.deepEqual(resolveAdminTrail('/admin/books/design').map((item) => item.label), ['站点手册', 'UI 设计'])
+  assert.deepEqual(resolveAdminTrail('/admin/books/security-standards').map((item) => item.label), ['站点手册', '安全规范'])
   assert.deepEqual(resolveAdminTrail('/admin/books/architecture').map((item) => item.label), ['站点手册', '站点架构'])
   assert.deepEqual(resolveAdminTrail('/admin/books/memory').map((item) => item.label), ['站点手册', '站点记忆'])
   assert.deepEqual(resolveAdminTrail('/admin/content-taxonomy').map((item) => item.label), ['内容运营', '分类管理'])
@@ -205,6 +206,7 @@ test('handbook workspace groups writing, branch, design and site books', () => {
       '/admin/books/research-methods',
       '/admin/books/branch-rules',
       '/admin/books/design',
+      '/admin/books/security-standards',
       '/admin/books/architecture',
       '/admin/books/memory',
       '/admin/books/annual-review',

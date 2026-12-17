@@ -293,14 +293,18 @@ function CloudflarePersonalSiteMapContent() {
       </Section>
 
       <Section id="security" title="安全防御">
-      {(num) => (
+      {(num) => <>
         <LayerTables
           numbers={num}
           layers={SECURITY_LAYERS}
           headers={['组件', '本站状态', '判定']}
           rowBuilder={(item) => [item.component, item.site, <VerdictPill key={`${item.component}-pill`} verdict={item.verdict} />]}
         />
-      )}
+        <p className="mt-4 text-sm text-[var(--admin-muted)]">
+          移动智能终端与业务安全规范、标准摘要与原文入口：
+          <Link href="/admin/books/security-standards" className="underline">安全规范</Link>。
+        </p>
+      </>}
       </Section>
 
       <Section id="ops" title="运营飞轮">

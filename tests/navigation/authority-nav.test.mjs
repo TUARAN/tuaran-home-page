@@ -20,7 +20,7 @@ test('authority entry points live in the content nav instead of a homepage band'
   assert.ok(authorityBlock.length > 0)
   for (const href of [
     '/topics/ai-agents',
-    '/topics/frontend-cloud',
+    '/topics/architecture-cloud',
     '/topics/books',
     '/topics/openclaw',
     '/topics/editorial',

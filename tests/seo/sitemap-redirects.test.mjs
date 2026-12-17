@@ -22,6 +22,7 @@ test('static sitemap never lists an address that redirects', async () => {
   const sources = await redirectSources()
   assert.ok(sources.has('/tools/syncblog-publisher'))
   assert.ok(sources.has('/resources/big-interaction-whitepaper'))
+  assert.ok(sources.has('/topics/frontend-cloud'))
   const offenders = listStaticPageSitemapEntries(SITE_URL)
     .map((entry) => entry.url.slice(SITE_URL.length) || '/')
     .filter((path) => sources.has(path))

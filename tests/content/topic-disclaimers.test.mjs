@@ -37,7 +37,7 @@ test('finance and health pieces get a disclaimer while ordinary engineering does
 test('topic hubs only point at existing site paths', () => {
   assert.deepEqual(TOPIC_HUB_LIST.map((hub) => hub.path), [
     '/topics/ai-agents',
-    '/topics/frontend-cloud',
+    '/topics/architecture-cloud',
     '/topics/books',
     '/topics/openclaw',
     '/topics/editorial',
@@ -53,5 +53,5 @@ test('topic hubs only point at existing site paths', () => {
   assert.ok(getTopicHub('openclaw').leads.some((lead) => lead.href === '/about#openclaw-contributions'))
   assert.ok(getTopicHub('books').leads.some((lead) => lead.href === '/books/llm-underlying-logic'))
   assert.ok(getTopicHub('editorial').leads.some((lead) => lead.href === '/editorial'))
-  assert.ok(getTopicHub('frontend-cloud').leads.some((lead) => lead.href.includes('cloudflare-d1-free-tier-limit-enforcement')))
+  assert.ok(getTopicHub('architecture-cloud').leads.some((lead) => lead.href.includes('cloudflare-d1-free-tier-limit-enforcement')))
 })

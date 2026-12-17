@@ -82,9 +82,9 @@ const resources = [
     },
   },
   {
-    title: '前端工程与全栈框架',
-    description: '覆盖日常前端开发、React/Next.js、构建工具、样式系统和组件工程。',
-    tags: ['Frontend', 'React', 'Full-stack'],
+    title: 'Web 工程与全栈框架',
+    description: '覆盖日常 Web 开发、React/Next.js、构建工具、样式系统和组件工程。',
+    tags: ['Web', 'React', 'Full-stack'],
     table: {
       headers: RESOURCE_HEADERS,
       rows: [

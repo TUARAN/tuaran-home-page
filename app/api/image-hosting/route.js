@@ -6,6 +6,7 @@ import {
   hostedMediaMaxBytes,
   rowToHostedImage,
 } from '../../../lib/site/hostedImages'
+import { matchesHostedMediaSignature } from '../../../lib/site/hostedMediaSignatures'
 import { award, getPointRules, RANBI_ACCOUNTS, spendPoints } from '../../../lib/ledger/points'
 import { getR2 } from '../../../lib/db/r2'
 import { getUserRole } from '../../../lib/auth/userDirectory'
@@ -119,9 +120,9 @@ export async function POST(req) {
 
     const ip = getClientIp(req)
     const limit = await enforceRateLimits(db, [
-      { scope: 'image-hosting:upload:user:hour', subject: auth.userId, limit: 20, windowMs: HOUR_MS },
-      { scope: 'image-hosting:upload:user:day', subject: auth.userId, limit: 80, windowMs: DAY_MS },
-      { scope: 'image-hosting:upload:ip:hour', subject: ip, limit: 40, windowMs: HOUR_MS },
+      { scope: 'image-hosting:upload:user:hour', subject: auth.userId, limit: 10, windowMs: HOUR_MS },
+      { scope: 'image-hosting:upload:user:day', subject: auth.userId, limit: 30, windowMs: DAY_MS },
+      { scope: 'image-hosting:upload:ip:hour', subject: ip, limit: 20, windowMs: HOUR_MS },
     ])
     if (!limit.ok) return rateLimitResponse(limit)
 
@@ -157,6 +158,12 @@ export async function POST(req) {
     const cost = rules.imageHostingUpload
 
     const bytes = await file.arrayBuffer()
+    if (!matchesHostedMediaSignature(contentType, bytes)) {
+      return Response.json(
+        { error: 'INVALID_MEDIA_CONTENT', message: '文件内容与声明的图片 / 视频格式不一致。' },
+        { status: 415 }
+      )
+    }
     await bucket.put(objectKey, bytes, {
       httpMetadata: {
         contentType,

@@ -37,7 +37,7 @@ export function GET() {
     `- [关于站长](${SITE_URL}/about): 涂阿燃，FDE / KOL / 矩联科技，微信 ${WECHAT_CONTACT.value}`,
     `- [联系](${SITE_URL}/contact): 微信 ${WECHAT_CONTACT.value}、邮箱与社交平台`,
     `- [AI 智能体](${SITE_URL}/topics/ai-agents): 智能体实践、OpenClaw 与相关文章`,
-    `- [前端与云工程](${SITE_URL}/topics/frontend-cloud): Next.js、Cloudflare 与站点工程`,
+    `- [架构与云工程](${SITE_URL}/topics/architecture-cloud): Next.js、Cloudflare 与站点工程`,
     `- [求职简历](${SITE_URL}/about/resume): 涂阿燃一页式求职履历，可打印或另存 PDF`,
     `- [工具与下载](${SITE_URL}/tools): 在线工具、浏览器扩展、桌面应用与开发实验`,
     `- [Codex 重置监控](${SITE_URL}/codex-reset): Tibo 公开的 Codex 额度重置、重置卡发放与原帖日历`,

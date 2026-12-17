@@ -14,7 +14,7 @@ const viewSource = await readFile(new URL('../../app/(site)/topics/TopicHubView.
 
 const POSITIONING = {
   'ai-agents': '智能体实践总入口',
-  'frontend-cloud': '前端与云工程总入口',
+  'architecture-cloud': '架构与云工程总入口',
   books: '著作总入口',
   openclaw: 'OpenClaw 总入口',
   editorial: '内容说明总入口',
@@ -66,7 +66,7 @@ test('topic hubs share one directory layout and keep the lead without standing',
 test('each hub is the topic entry, with standing and existing links only', async () => {
   assert.deepEqual(TOPIC_HUB_LIST.map((hub) => hub.path), [
     '/topics/ai-agents',
-    '/topics/frontend-cloud',
+    '/topics/architecture-cloud',
     '/topics/books',
     '/topics/openclaw',
     '/topics/editorial',
@@ -99,7 +99,7 @@ test('each hub is the topic entry, with standing and existing links only', async
   assert.ok(getTopicHub('openclaw').leads.some((lead) => lead.href === '/about#openclaw-contributions'))
   assert.ok(getTopicHub('books').leads.some((lead) => lead.href === '/books/llm-underlying-logic'))
   assert.ok(getTopicHub('editorial').leads.some((lead) => lead.href === '/editorial'))
-  assert.ok(getTopicHub('frontend-cloud').leads.some((lead) => lead.href.includes('cloudflare-d1-free-tier-limit-enforcement')))
+  assert.ok(getTopicHub('architecture-cloud').leads.some((lead) => lead.href.includes('cloudflare-d1-free-tier-limit-enforcement')))
   assert.ok(getTopicHub('ai-agents').leads.filter((lead) => lead.group === 'essay').length > 4)
 })
 
@@ -195,7 +195,7 @@ test('hub pages surface the newest research instead of only the curated list', a
   const runtimeSource = await readFile(new URL('../../lib/content/topicHubRecentRuntime.js', import.meta.url), 'utf8')
   assert.match(runtimeSource, /listRuntimeResearchByCategory\('topics'\)/)
   assert.match(runtimeSource, /listDiscoverablePosts/)
-  for (const slug of ['ai-agents', 'frontend-cloud', 'books', 'openclaw', 'editorial']) {
+  for (const slug of ['ai-agents', 'architecture-cloud', 'books', 'openclaw', 'editorial']) {
     const page = await readFile(new URL(`../../app/(site)/topics/${slug}/page.jsx`, import.meta.url), 'utf8')
     assert.match(page, /export const runtime = 'edge'/, slug)
     assert.match(page, /export const dynamic = 'force-dynamic'/, slug)

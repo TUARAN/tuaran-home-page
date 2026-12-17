@@ -4288,6 +4288,26 @@
       }
     },
     {
+      "path": "/topics/architecture-cloud",
+      "file": "app/(site)/topics/architecture-cloud/page.jsx",
+      "kind": "static",
+      "registered": true,
+      "indexable": true,
+      "sitemap": true,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [
+          "/topics/architecture-cloud"
+        ],
+        "noindex": "index",
+        "openGraph": true,
+        "jsonLd": false,
+        "ogUrls": [
+          "/topics/architecture-cloud"
+        ]
+      }
+    },
+    {
       "path": "/topics/books",
       "file": "app/(site)/topics/books/page.jsx",
       "kind": "static",
@@ -4324,26 +4344,6 @@
         "jsonLd": false,
         "ogUrls": [
           "/topics/editorial"
-        ]
-      }
-    },
-    {
-      "path": "/topics/frontend-cloud",
-      "file": "app/(site)/topics/frontend-cloud/page.jsx",
-      "kind": "static",
-      "registered": true,
-      "indexable": true,
-      "sitemap": true,
-      "signals": {
-        "canonical": true,
-        "canonicalValues": [
-          "/topics/frontend-cloud"
-        ],
-        "noindex": "index",
-        "openGraph": true,
-        "jsonLd": false,
-        "ogUrls": [
-          "/topics/frontend-cloud"
         ]
       }
     },
@@ -5273,6 +5273,13 @@
       "message": "可索引页面缺少页面级 JSON-LD。"
     },
     {
+      "id": "jsonld.missing:/topics/architecture-cloud",
+      "rule": "jsonld.missing",
+      "route": "/topics/architecture-cloud",
+      "severity": "warning",
+      "message": "可索引页面缺少页面级 JSON-LD。"
+    },
+    {
       "id": "jsonld.missing:/topics/books",
       "rule": "jsonld.missing",
       "route": "/topics/books",
@@ -5283,13 +5290,6 @@
       "id": "jsonld.missing:/topics/editorial",
       "rule": "jsonld.missing",
       "route": "/topics/editorial",
-      "severity": "warning",
-      "message": "可索引页面缺少页面级 JSON-LD。"
-    },
-    {
-      "id": "jsonld.missing:/topics/frontend-cloud",
-      "rule": "jsonld.missing",
-      "route": "/topics/frontend-cloud",
       "severity": "warning",
       "message": "可索引页面缺少页面级 JSON-LD。"
     },

@@ -151,6 +151,11 @@ const nextConfig = {
         permanent: true,
       },
       {
+        source: '/topics/frontend-cloud',
+        destination: '/topics/architecture-cloud',
+        permanent: true,
+      },
+      {
         source: '/site',
         destination: '/help#about-site',
         permanent: true,

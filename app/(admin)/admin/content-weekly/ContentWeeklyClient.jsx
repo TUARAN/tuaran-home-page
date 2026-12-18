@@ -48,6 +48,58 @@ const VIEWS = [
 
 const AUDIENCE_LABELS = { user: '登录用户', guest: '稳定游客', anonymous: '匿名访客' }
 const AUDIENCE_COLORS = { user: 'bg-blue-500', guest: 'bg-emerald-500', anonymous: 'bg-stone-400' }
+
+function formatChangelogScore(value) {
+  if (value == null) return '—'
+  return Number.isInteger(value) ? String(value) : value.toFixed(1)
+}
+
+function SiteWeeklyChangelogSection({ snapshot, loading }) {
+  if (loading) {
+    return (
+      <Section title="站点周报 · 更新记录评分" description="与消息中心「站点周报」同一统计周，评分来自更新记录七维雷达。" className="mb-4">
+        <Skeleton className="h-24 w-full rounded-xl" />
+      </Section>
+    )
+  }
+  if (!snapshot?.week) return null
+  const { week, rangeLabel, changelogTitle, rating, dimensions, ratingMeta, changelogHref } = snapshot
+  return (
+    <Section
+      title="站点周报 · 更新记录评分"
+      description={`上一自然周 ${rangeLabel}（${week}）· 与消息通知口径一致；评分自动读取更新记录，不在 DeepSeek 周报里重复维护。`}
+      className="mb-4"
+    >
+      {changelogTitle ? <p className="mb-3 text-sm font-medium text-[#171611] dark:text-gray-100">{changelogTitle}</p> : null}
+      {rating ? (
+        <div className="rounded-xl border border-[#dfe1d8] bg-[#fafaf7] p-4 dark:border-[#273240] dark:bg-[#0f1520]">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {(dimensions || []).map(({ id, label }) => (
+              <div key={id} className="flex items-baseline justify-between gap-2 border-b border-dashed border-[#e0e0d8] pb-1.5 text-sm dark:border-[#2a3644]">
+                <span className="text-[#77786f] dark:text-gray-400">{label}</span>
+                <span className="font-mono text-[#171611] dark:text-gray-100">{formatChangelogScore(rating.scores?.[id])}</span>
+              </div>
+            ))}
+          </div>
+          {rating.note ? <p className="mt-3 text-[13px] leading-6 text-[#5c5d54] dark:text-gray-400">{rating.note}</p> : null}
+          <p className="mt-2 text-right text-[11px] text-[#9a9b92]">
+            {ratingMeta?.rater} · {ratingMeta?.ratedAt}
+          </p>
+        </div>
+      ) : (
+        <p className="text-sm leading-6 text-[#77786f] dark:text-gray-400">
+          该周更新记录条目已生成，七维评分尚未写入 <code className="text-[12px]">changelogRatings.js</code>。补评后会在此自动出现。
+        </p>
+      )}
+      <p className="mt-3 text-xs">
+        <Link href={changelogHref || '/changelog'} className="font-medium text-emerald-700 underline underline-offset-4 dark:text-emerald-400">
+          在更新记录查看雷达图与历史评分 →
+        </Link>
+      </p>
+    </Section>
+  )
+}
+
 const SOURCE_LABELS = {
   direct: '直接访问', internal: '站内流转', organic: '自然搜索', social: '社交媒体',
   referral: '外部引荐', campaign: '活动投放', navigation: '站内导航', none: '无媒介',
@@ -666,6 +718,7 @@ export default function ContentWeeklyClient({ initialDays = 7 } = {}) {
       {view !== 'testing' && data?.status === 'unavailable' ? <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200">当前环境没有连接统计数据库，部署后才会显示真实数据。</div> : null}
       {view === 'reading' && data?.status === 'ok' && !cumulative && !data.window?.complete && days > 7 ? <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">{label}维度已启用，但历史明细此前只保留约 8 天；当前最早可用数据为 {formatDateTime(data.window?.availableFrom)}，30/90 天数据会从本次升级后逐日补齐。</div> : null}
 
+      {view === 'overview' ? <SiteWeeklyChangelogSection snapshot={data?.siteWeekly} loading={loading} /> : null}
       {view === 'overview' || view === 'sources' ? <UnifiedAnalyticsOverview sourceData={sourceData} contentOverview={data?.status === 'ok' ? overview : null} loading={loading} view={view} /> : null}
       {view === 'overview' ? <p className="text-xs leading-6 text-[#77786f] dark:text-gray-400">数据为 — 时表示尚未取得统计结果。<a href="#sources" onClick={() => setView('sources')} className="ml-1 font-medium text-emerald-700 underline underline-offset-4 dark:text-emerald-400">查看接入状态与统计规则 →</a></p> : null}
       {view === 'testing' ? <VibeCafeUvTest /> : null}

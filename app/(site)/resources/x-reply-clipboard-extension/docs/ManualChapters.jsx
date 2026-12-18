@@ -199,8 +199,26 @@ export function PracticeChapters() {
               <li>点右上角「开始」启动排班。「全自动排班」负责勾选全部任务；单项暂停在任务子页，全停用「暂停全部」。</li>
               <li>能运行的任务按队列轮到就跑一次，然后回到队尾。还没到时间的先跳过。普通等待可通过「立即开启」排到队首；共享关注冷却、风控与每日额度继续生效。</li>
             </ol>
-            <p>当前说明核对至本地源码 v{SOURCE_VERSION}（2026-12-15）。站内下载包是 v{DOWNLOAD_VERSION}，实际交付以下载文件为准；标为「本地测试」的功能还没有打包，下载包里没有。多配置后台长时间持续运行仍需验证。</p>
+            <p>当前说明核对至本地源码 v{SOURCE_VERSION}（2026-12-18）。站内下载包是 v{DOWNLOAD_VERSION}，实际交付以下载文件为准；标为「本地测试」的功能还没有打包，下载包里没有。多配置后台长时间持续运行仍需验证。</p>
             <p className="rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] px-4 py-3 text-[13px] leading-6">v5 起打开面板先看到对话框。可以直接问「今天评论了多少」「最近有报警吗」「下一项是什么」，大互动智能体读插件记录后回答；需要暂停全部或开始全部时，对话只给确认按钮，点了才执行。排班台改为左侧图标栏里的「排班」，模型、提示词、频率、名单从图标栏进入设置。上面五步在 v5 里照样适用，入口位置不同。</p>
+          </Section>
+
+          <Section id="multi-platform-strategy" index="五附" title="多平台大互动" summary="一个插件、按站点切换；X 保持高频任务，掘金先做日更维护">
+            <p>大互动智能体从 X 专用助手演进为按平台切换的浏览器扩展：在 <code className="text-[12px]">x.com</code> 打开时运行现有评论、点赞、互关与发帖队列；在 <code className="text-[12px]">juejin.cn</code> 打开时运行掘金侧的签到、沸点与文章草稿。排班引擎、面板外壳、社区回执与模型设置共用一套，各平台任务清单和执行页 DOM 分开实现。</p>
+            <p><code className="text-[12px]">x.2aran.com</code> 品牌收束为「大互动」，域名不变。工作台与首页先选平台（X / 掘金），再查看该平台下的账号日报或插件现场。读本、日历与圆桌仍是跨平台的方法资产。</p>
+            <h3 className="text-[14px] font-semibold text-[var(--site-ink)]">频率分层</h3>
+            <ul className="list-disc space-y-2 pl-5">
+              <li><strong>X</strong>：多任务队列、日上限与冷却以本章「频率与设置」为准；六个智能体账号由 ego 分配置文件登录，站点汇总日报。</li>
+              <li><strong>掘金</strong>：签到页打开后自动尝试今日签到与待补签；补签只通过日历点击与弹窗确认（约 3～5 秒一步），不经公开签到 API。面板为对话式智能体（芯片「签到并补签」与自然语言），模型与 X 共用社区邀请码。沸点与草稿带每日上限（默认各 3 次），间隔用慢档（约 50～70 分钟）；到期任务只在当前活动标签页属于掘金时开页执行。</li>
+              <li><strong>后续</strong>：掘金文章/帖子评论与点赞会单列任务，日次数明显低于 X，不复制评论首页 + 通知回复的高频组合。</li>
+            </ul>
+            <h3 className="text-[14px] font-semibold text-[var(--site-ink)]">首期范围与边界</h3>
+            <ul className="list-disc space-y-2 pl-5">
+              <li>首期并入扩展的掘金能力：每日签到、定时沸点、文章/草稿（自原「掘金大互动智能体」独立扩展移植）。</li>
+              <li>小红书大互动仍保持独立扩展；站点只保留说明与后台回执登记，不在首期合并进同一安装包。</li>
+              <li>不因多平台而抬高任一侧日上限，也不绕开各平台自己的自动化检测；限流或待发审时停下并写入回执。</li>
+            </ul>
+            <p className="text-[12px] leading-6 text-[var(--site-faint)]">工程细则见仓库 <code className="text-[11px]">docs/specs/big-interaction-multi-platform.md</code>。</p>
           </Section>
 
           <Section id="flow" index="六" title="运行与任务窗口" summary="共享执行页签、排班台与真实界面">

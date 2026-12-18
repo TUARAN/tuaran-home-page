@@ -15,19 +15,98 @@ test('daily checkin uses Shanghai date and respects completed day', () => {
   const settings = { enabled: { checkin: true } }
   assert.equal(core.dayKey(now), '2026-10-12')
   assert.equal(core.shouldRun('checkin', settings, {}, now), true)
-  assert.equal(core.shouldRun('checkin', settings, { checkinDay: '2026-10-12' }, now), false)
+  assert.equal(core.shouldRun('checkin', settings, { checkinDay: '2026-10-12' }, now), true, 'signed today still runs makeup sweep')
+  assert.equal(core.shouldRun('checkin', settings, { checkinDay: '2026-10-12', makeupSweepDay: '2026-10-12' }, now), false)
   assert.equal(core.shouldRun('checkin', settings, { checkinRetryAt: now + 1000 }, now), false)
+})
+
+test('makeup checkin helpers find pending days and confirmation controls', () => {
+  const view = { getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }) }
+  const ownerDocument = { defaultView: view }
+  const preMiss = {
+    textContent: '2 待补签',
+    className: 'pre-miss universal',
+    tagName: 'DIV',
+    disabled: false,
+    getClientRects: () => [1],
+    ownerDocument,
+    closest(selector) {
+      if (String(selector).includes('pre-miss') || String(selector).includes('calendar-day')) return this
+      return null
+    }
+  }
+  const dayContainer = {
+    querySelectorAll(selector) {
+      if (selector.includes('pre-miss')) return [preMiss]
+      return []
+    }
+  }
+  const confirmButton = {
+    textContent: '确定补签',
+    className: 'ui-btn btn primary large default',
+    disabled: false,
+    getClientRects: () => [1],
+    ownerDocument
+  }
+  const modal = {
+    querySelector(sel) {
+      if (sel.includes('wrapper')) return { getAttribute: () => '', getClientRects: () => [1], ownerDocument }
+      if (sel.includes('h2')) return { textContent: '使用 1 张补签卡' }
+      return null
+    },
+    querySelectorAll(sel) {
+      if (sel.includes('button')) return [confirmButton]
+      return []
+    }
+  }
+  const doc = {
+    body: {
+      innerText: '',
+      querySelector(sel) {
+        if (sel === '.day-container') return dayContainer
+        return null
+      },
+      querySelectorAll(sel) {
+        if (sel.includes('byte-modal')) return [modal]
+        return []
+      }
+    }
+  }
+  const dayCell = { querySelector: () => preMiss, className: 'calendar-day day', getClientRects: () => [1], ownerDocument }
+  dayContainer.querySelectorAll = (selector) => (selector.includes('calendar-day') ? [dayCell] : selector.includes('pre-miss') ? [preMiss] : [])
+  assert.equal(core.pickMakeupDayElement(doc), dayCell)
+  assert.equal(core.makeupPendingOnPage(doc), true)
+  assert.equal(core.pickMakeupConfirmButton(doc), confirmButton)
+  const blockedModal = {
+    querySelector(sel) {
+      if (sel.includes('h2')) return { textContent: '补签卡不足' }
+      if (sel.includes('wrapper')) return { getAttribute: () => '', getClientRects: () => [1], ownerDocument }
+      return null
+    }
+  }
+  blockedModal.querySelectorAll = () => []
+  const blockedDoc = {
+    body: {
+      innerText: '当前你还没有补签卡',
+      querySelectorAll(sel) {
+        if (sel.includes('byte-modal')) return [blockedModal]
+        return []
+      }
+    }
+  }
+  blockedModal.ownerDocument = blockedDoc
+  assert.equal(core.makeupBlockedText(blockedDoc), true)
+  assert.equal(core.shanghaiDayUnixSeconds('2026-12-02'), Math.floor(Date.parse('2026-12-02T00:00:00+08:00') / 1000))
 })
 
 test('posting pace, pending state and Beijing daily caps prevent extra work', () => {
   const now = 1000000000
   const settings = { enabled: { pin: true, article: true } }
   assert.equal(core.hasApiKey(settings), false)
-  assert.equal(core.shouldRun('pin', settings, {}, now), false)
-  assert.equal(core.shouldRun('article', settings, {}, now), false)
+  assert.equal(core.shouldRun('pin', settings, {}, now), true)
+  assert.equal(core.shouldRun('article', settings, {}, now), true)
   settings.apiKey = 'sk-test-123456'
   assert.equal(core.hasApiKey(settings), true)
-  assert.equal(core.shouldRun('pin', settings, {}, now), true)
   assert.equal(core.intervalMs('medium', () => 0), 25 * 60000)
   assert.equal(core.intervalMs('turbo', () => 0.9999), 10 * 60000)
   assert.equal(core.shouldRun('pin', settings, { pinPending: 'source-1' }, now), false)
@@ -147,7 +226,7 @@ test('manifest, page selectors and receipt task names cover all three actions', 
   assert.match(content, /button\.signin\.btn/)
   assert.match(content, /\.rich-editor\[contenteditable='true'\]/)
   assert.match(content, /input\.title-input/)
-  for (const task of ['daily-checkin', 'pin-post', 'article-post']) {
+  for (const task of ['daily-checkin', 'checkin-makeup', 'pin-post', 'article-post']) {
     assert.equal(receipt.normalizeEvent({ task, result: 'success' }).task, task)
   }
 })

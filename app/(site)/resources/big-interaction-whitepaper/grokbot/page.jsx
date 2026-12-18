@@ -17,7 +17,7 @@ const description =
 const jsonLd = { '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url: canonicalUrl, inLanguage: 'zh-CN' }
 
 export const metadata = {
-  title: { absolute: `${title}｜X大互动` },
+  title: { absolute: `${title}｜大互动` },
   description,
   alternates: { canonical: canonicalUrl },
   openGraph: { type: 'website', title, description, url: canonicalUrl, locale: 'zh_CN' },

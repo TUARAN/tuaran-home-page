@@ -55,7 +55,7 @@ const NAV_GROUPS = [
 
 const HEADER_RECOMMENDATIONS = [
   { href: '/books/llm-underlying-logic', label: '新书出版发售', labelEn: 'New book on sale', tone: 'book', kind: 'page' },
-  { href: 'https://x.2aran.com/', label: 'X大互动', labelEn: 'X大互动', tone: 'green', kind: 'page' },
+  { href: 'https://x.2aran.com/theory', label: '大互动理论', labelEn: 'Big interaction theory', tone: 'green', kind: 'page' },
   { href: '/shop', label: '甄选小店', labelEn: 'Shop', tone: 'shop', kind: 'page', icon: 'shop' },
 ]
 

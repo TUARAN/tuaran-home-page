@@ -45,4 +45,5 @@ test('compatibility page is canonicalized and opens nested sections after redire
   assert.match(oldPage, /index: false/)
   assert.match(read('app/(site)/resources/x-reply-clipboard-extension/docs/LegacyDocsRedirect.jsx'), /window\.location\.replace\(legacyDocsTarget\(window\.location\.hash\)\)/)
   assert.match(theory, /<DocsHashNavigation \/>/)
+  assert.ok(ids.includes('multi-platform-strategy'), 'multi-platform strategy section')
 })

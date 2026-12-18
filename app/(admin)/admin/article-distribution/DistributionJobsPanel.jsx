@@ -14,6 +14,7 @@ import { DISTRIBUTION_STATUS_FILTER_OPTIONS, distributionDisplayStatus } from '.
 import { buildDistributionClaimPrompt } from '../../../../lib/distribution/taskPrompt'
 import { copyPlainText } from '../../../../lib/content/contentClipboard'
 import AdminButton from '../../components/ui/AdminButton'
+import AdminPagination from '../../components/ui/AdminPagination'
 import DataTable from '../../components/ui/DataTable'
 import Section from '../../components/ui/Section'
 import StatusPill from '../../components/ui/StatusPill'
@@ -27,6 +28,7 @@ import {
 
 const DEFAULT_FILTERS = { shape: 'article', progress: '', platform: '', status: '', executor: '', invokedBy: '', query: '' }
 const JOBS_PAGE_SIZE = 10
+const EXECUTOR_PAGE_SIZE = 5
 
 function JobsPagination({ page, total, pageSize, onChange }) {
   const pages = Math.max(1, Math.ceil(total / pageSize))
@@ -506,11 +508,15 @@ function JobDetailDialog({ job, busy, onClose, onAct, onCopyPass, onSaveNote, on
 // 智能体任务台：同一篇文章多次执行只记一行。回报全文在详情弹窗里看。
 // 执行者表现（#717）：按智能体 · 模型统计逐平台成功率，未全成功时给出换模型或拆任务的建议。
 function ExecutorStats({ stats }) {
+  const [offset, setOffset] = useState(0)
   if (!stats.length) return <p className="py-6 text-center text-[var(--admin-muted)]">暂无 Agent 执行回报</p>
+  const maxOffset = Math.max(0, Math.floor((stats.length - 1) / EXECUTOR_PAGE_SIZE) * EXECUTOR_PAGE_SIZE)
+  const safeOffset = Math.min(offset, maxOffset)
+  const visible = stats.slice(safeOffset, safeOffset + EXECUTOR_PAGE_SIZE)
   return (
     <div className="min-w-0 space-y-2">
       <p className="m-0 text-[12px] font-medium text-[#53554d] dark:text-gray-300">按 Agent 和模型汇总平台回报，平台收稿即计入执行成功，审核结果不影响成功率，跳过不计入。</p>
-      <DataTable rows={stats} rowKey={(row) => JSON.stringify([row.agent, row.model])} className="!touch-auto" tableClassName="min-w-[680px] !w-full" columns={[
+      <DataTable rows={visible} rowKey={(row) => JSON.stringify([row.agent, row.model])} className="!touch-auto" tableClassName="min-w-[680px] !w-full" columns={[
         { key: 'label', header: '执行者', render: (row) => row.label + (row.fast ? ' · 快速档' : '') },
         { key: 'jobs', header: '任务数', align: 'right' },
         { key: 'successRate', header: '平台成功率', render: (row) => `${Math.round(row.successRate * 100)}%（${row.succeeded}/${row.total}）` },
@@ -518,6 +524,7 @@ function ExecutorStats({ stats }) {
         { key: 'lastReportedAt', header: '最近回报', render: (row) => formatTime(row.lastReportedAt) || '—' },
         { key: 'advice', header: '建议', render: (row) => row.advice || '—' },
       ]} />
+      <AdminPagination total={stats.length} offset={safeOffset} limit={EXECUTOR_PAGE_SIZE} onOffsetChange={setOffset} />
     </div>
   )
 }

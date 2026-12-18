@@ -117,6 +117,8 @@ test('任务台和核验与补发独立，按选中的平台进度请求服务�
   assert.match(client, /<DistributionSummary[\s\S]*role="tablist"/)
   assert.match(client, /label: '核验与补发' },\s*{ id: 'feedback', label: 'Agent执行反馈'/)
   assert.match(panel, /dashboard === 'feedback' \? <ExecutorStats.* : <DistributionHistory/)
+  assert.match(panel, /const EXECUTOR_PAGE_SIZE = 5/)
+  assert.match(panel, /function ExecutorStats[\s\S]*<AdminPagination[\s\S]*limit=\{EXECUTOR_PAGE_SIZE\}/)
   assert.doesNotMatch(panel, /<Disclosure title="执行者表现"/)
   assert.match(panel, /if \(dashboard\) return [\s\S]*<DistributionHistory[\s\S]*<ProgressFilters[\s\S]*<DataTable/)
   assert.match(panel, /selection\.selectedCount && !state\.loading/)

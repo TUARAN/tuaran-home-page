@@ -14,10 +14,10 @@ export default function OpsFrame({ title, tabs = [], current, onTab, returnTo, c
       <header className={f.bar}>
         <div className={f.barInner}>
           <div className={`${f.brand} ${s.opsBrand}`}>
-            <Link className={s.opsBack} href="/x-workbench" aria-label="回到 X大互动">
+            <Link className={s.opsBack} href="/x-workbench" aria-label="回到大互动">
               <span className={s.opsBackMark} aria-hidden="true">‹</span>
               <span className={f.logo}>X</span>
-              <span className={s.opsBackText}>X大互动</span>
+              <span className={s.opsBackText}>大互动</span>
             </Link>
             <span className={s.opsDivider} aria-hidden="true" />
             <span className={f.brandName}>{title}</span>

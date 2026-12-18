@@ -63,9 +63,9 @@ function DeviceCard({ device, latestVersion }) {
   )
 }
 
-export default function MonitorSection() {
+export default function MonitorSection({ platform = 'x' }) {
   const [date, setDate] = useState(todayInShanghai)
-  const [account, setAccount] = useState(DEFAULT_MONITOR_ACCOUNT)
+  const [account, setAccount] = useState(platform === 'x' ? DEFAULT_MONITOR_ACCOUNT : '')
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -82,7 +82,7 @@ export default function MonitorSection() {
     if (!quiet) setLoading(true)
     const queryDate = nextDate || dateRef.current
     const queryAccount = nextAccount || accountRef.current
-    const res = await call(`/monitor?date=${encodeURIComponent(queryDate)}&account=${encodeURIComponent(queryAccount)}`)
+    const res = await call(`/monitor?platform=${encodeURIComponent(platform)}&date=${encodeURIComponent(queryDate)}&account=${encodeURIComponent(queryAccount)}`)
     if (id !== requestRef.current) return
     if (res.ok) {
       setData(res.data)
@@ -94,9 +94,13 @@ export default function MonitorSection() {
       setError(res.data?.error === 'MIGRATION_REQUIRED' ? '监控数据表还没就绪' : '监控暂时读不到')
     }
     setLoading(false)
-  }, [])
+  }, [platform])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    const defaultAccount = platform === 'x' ? DEFAULT_MONITOR_ACCOUNT : ''
+    setAccount(defaultAccount)
+    load({ nextAccount: defaultAccount })
+  }, [platform, load])
   useEffect(() => {
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') load({ quiet: true })
@@ -117,8 +121,9 @@ export default function MonitorSection() {
     load({ nextAccount: handle })
   }
 
-  const activeAgent = OBSERVED_AGENTS.find((agent) => agent.handle.toLowerCase() === account.toLowerCase())
-  const calendarAccountLabel = activeAgent ? `${activeAgent.name} · @${activeAgent.handle}` : `@${account}`
+  const activeAgent = platform === 'x' ? OBSERVED_AGENTS.find((agent) => agent.handle.toLowerCase() === account.toLowerCase()) : null
+  const calendarAccountLabel = activeAgent ? `${activeAgent.name} · @${activeAgent.handle}` : (account ? `@${account}` : '全部账号')
+  const platformLabel = platform === 'juejin' ? '掘金' : 'X'
 
   const devices = data?.devices || []
   const { current: currentDevices, stale: staleDevices } = splitStaleOfflineDevices(devices)
@@ -144,7 +149,7 @@ export default function MonitorSection() {
       <div className={u.sectionHead}>
         <span className={u.sectionMark} aria-hidden="true" />
         <h2 className={u.sectionTitle}>插件现场</h2>
-        <p className={u.sectionQ}>X 账号的实时状态与历史</p>
+        <p className={u.sectionQ}>{platformLabel} 账号的实时状态与历史</p>
       </div>
 
       {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}

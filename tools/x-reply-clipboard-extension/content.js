@@ -9801,7 +9801,7 @@
             <div class="xrc-brand">
               <div class="xrc-mark" aria-hidden="true"><img class="xrc-mark-img" src="${extensionIconUrl(48)}" alt="" width="36" height="36" decoding="async"></div>
               <div class="xrc-brand-copy">
-                <div class="xrc-title">X 大互动智能体</div>
+                <div class="xrc-title">大互动智能体</div>
                 <div class="xrc-market-badge" data-xrc-market-badge hidden></div>
               </div>
             </div>
@@ -11939,7 +11939,7 @@
     paintStatusLight(panel);
     applyTaskTitle();
     const brand = panel.querySelector(".xrc-title");
-    if (brand) brand.textContent = "X 大互动智能体";
+    if (brand) brand.textContent = "大互动智能体";
     const handle = String(currentAccountHandle() || lastKnownAccountHandle || "").replace(/^@/u, "");
     const pool = globalThis.XrcInteractionAgentPool;
     const inPool = Boolean(handle && pool?.findAgent?.(handle));

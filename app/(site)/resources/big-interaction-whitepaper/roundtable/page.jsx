@@ -28,13 +28,13 @@ const jsonLd = {
   inLanguage: 'zh-CN',
   isPartOf: {
     '@type': 'WebPage',
-    name: 'X大互动',
+    name: '大互动',
     url: 'https://x.2aran.com/',
   },
 }
 
 export const metadata = {
-  title: { absolute: `${title}｜X大互动` },
+  title: { absolute: `${title}｜大互动` },
   description,
   alternates: { canonical: canonicalUrl },
   openGraph: {

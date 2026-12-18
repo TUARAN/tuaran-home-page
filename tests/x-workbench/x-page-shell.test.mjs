@@ -30,7 +30,7 @@ test('五个入口页都用共用外壳，顶栏高亮指向自己，标题统�
     assert.match(source, new RegExp(`<XPage[\\s\\S]*?active="${active}"`), rel)
     assert.match(source, /intro=/, rel)
     assert.doesNotMatch(source, /<XSiteFrame|<ManualPaper|BookIdentity/, rel)
-    if (titleVar) assert.ok(source.includes(`title: { absolute: \`\${${titleVar}}｜X大互动\` }`), rel)
+    if (titleVar) assert.ok(source.includes(`title: { absolute: \`\${${titleVar}}｜大互动\` }`), rel)
   }
 })
 
@@ -39,7 +39,7 @@ test('插件页用共用外壳，标题统一后缀', async () => {
   assert.match(source, /<XPage[\s\S]*?active="\/extension"/)
   assert.match(source, /intro=/)
   assert.doesNotMatch(source, /<XSiteFrame|<PageContainer|font-mono text-\[10px\]/)
-  assert.match(source, /title: \{ absolute: 'X 大互动智能体插件｜X大互动' \}/)
+  assert.match(source, /title: \{ absolute: '大互动智能体插件｜大互动' \}/)
 })
 
 test('后台入口收进账号菜单，站长叫站长后台，普通用户叫账号与插件', async () => {
@@ -53,7 +53,7 @@ test('后台入口收进账号菜单，站长叫站长后台，普通用户叫�
   assert.doesNotMatch(`${frame}\n${menu}`, /开发中|className=\{s\.accountBar\}|className=\{s\.cta\}/)
 })
 
-test('站长后台有独立外框：回 X大互动、标题与分区，排班和动作明细只给站长', async () => {
+test('站长后台有独立外框：回大互动、标题与分区，排班和动作明细只给站长', async () => {
   const [opsFrame, operator] = await Promise.all([page('(x)/x-workbench/ops/OpsFrame.jsx'), page('(x)/x-workbench/OperatorClient.jsx')])
   assert.match(opsFrame, /href="\/x-workbench"/)
   assert.match(opsFrame, /role="tablist"/)

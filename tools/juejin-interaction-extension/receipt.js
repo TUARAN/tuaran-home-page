@@ -7,7 +7,7 @@
   const HEARTBEAT_MESSAGE = "jjia-community-heartbeat";
   const ALARM_NAME = "jjia-community-heartbeat";
   const REPORT_URL = "https://2aran.com/api/community-actions/report";
-  const TASKS = new Set(["daily-checkin", "pin-post", "article-post"]);
+  const TASKS = new Set(["daily-checkin", "checkin-makeup", "pin-post", "article-post"]);
   const RESULTS = new Set(["success", "failed", "skipped", "limited"]);
   const ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
   let chain = Promise.resolve();
@@ -55,11 +55,20 @@
     await chrome.storage.local.set({ [STORAGE_KEY]: config });
   }
 
+  async function readSharedSecret(stored) {
+    const chromeApi = root.chrome;
+    let secret = String(stored.secret || "").trim();
+    if (secret || !chromeApi?.storage?.local) return secret;
+  const xStored = await chromeApi.storage.local.get("xrcCommunityReport");
+    return String(xStored?.xrcCommunityReport?.secret || "").trim();
+  }
+
   async function ensureConfig() {
     const stored = await storageGet();
     const deviceId = ID_RE.test(String(stored.deviceId || "")) ? String(stored.deviceId) : createId();
+    const secret = await readSharedSecret(stored);
     const config = {
-      secret: String(stored.secret || "").trim(),
+      secret,
       deviceId,
       accountHandle: cleanHandle(stored.accountHandle),
       queue: Array.isArray(stored.queue) ? stored.queue.slice(-40) : []

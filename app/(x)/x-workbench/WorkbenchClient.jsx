@@ -47,10 +47,11 @@ function OutcomeCell({ ready, label, metricKey, metric }) {
   )
 }
 
-export default function WorkbenchClient({ roundtableDays = [] }) {
+export default function WorkbenchClient() {
   const [platform, setPlatform] = useWorkbenchPlatform()
   const platformMeta = workbenchPlatform(platform)
   const [observe, setObserve] = useState(null)
+  const [roundtableDays, setRoundtableDays] = useState(null)
 
   useEffect(() => {
     if (platform !== 'x') {
@@ -59,6 +60,17 @@ export default function WorkbenchClient({ roundtableDays = [] }) {
     }
     call('/observe').then((res) => setObserve(res.ok ? res.data : { agents: [], gaps: ['暂时读不到，请稍后再试。'] }))
   }, [platform])
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/interaction/daily-top?all=1')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled) setRoundtableDays(Array.isArray(data?.days) ? data.days : [])
+      })
+      .catch(() => { if (!cancelled) setRoundtableDays([]) })
+    return () => { cancelled = true }
+  }, [])
 
   const ready = Boolean(observe)
   const agents = observe?.agents?.length ? observe.agents : OBSERVED_AGENTS.map((agent) => ({ ...agent, actions: {} }))
@@ -149,7 +161,7 @@ export default function WorkbenchClient({ roundtableDays = [] }) {
             <p className={u.sectionQ}>每日互动前十上桌，切换日榜、周榜和月榜回看</p>
           </div>
           <div className={u.card}>
-            <RoundtableHall days={roundtableDays} />
+            {roundtableDays ? <RoundtableHall days={roundtableDays} /> : <p className={u.hint}>正在读取圆桌记录。</p>}
           </div>
         </section>
       ) : null}

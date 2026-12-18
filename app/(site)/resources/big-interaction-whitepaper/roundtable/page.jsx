@@ -34,6 +34,7 @@ const jsonLd = {
 }
 
 export const metadata = {
+  icons: { icon: '/x-brand.svg' },
   title: { absolute: `${title}｜大互动` },
   description,
   alternates: { canonical: canonicalUrl },

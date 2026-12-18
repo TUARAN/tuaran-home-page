@@ -55,6 +55,7 @@ const VIEW_HEAD = {
 
 export default function PluginConsole({ view = 'devices' }) {
   const [date, setDate] = useState(todayInShanghai)
+  const [platform, setPlatform] = useState('x')
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -68,7 +69,7 @@ export default function PluginConsole({ view = 'devices' }) {
   const load = useCallback(async ({ nextDate, quiet = false } = {}) => {
     const id = ++requestRef.current
     if (!quiet) setLoading(true)
-    const res = await call(`/monitor?date=${encodeURIComponent(nextDate || dateRef.current)}`)
+    const res = await call(`/monitor?platform=${encodeURIComponent(platform)}&date=${encodeURIComponent(nextDate || dateRef.current)}`)
     if (id !== requestRef.current) return
     if (res.ok) {
       setData(res.data)
@@ -77,9 +78,9 @@ export default function PluginConsole({ view = 'devices' }) {
       setError(res.data?.error === 'MIGRATION_REQUIRED' ? '插件数据表还没就绪' : '监控暂时读不到')
     }
     setLoading(false)
-  }, [])
+  }, [platform])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { setData(null); load() }, [load])
   useEffect(() => {
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') load({ quiet: true })
@@ -139,7 +140,7 @@ export default function PluginConsole({ view = 'devices' }) {
   const owner = Boolean(data?.owner)
   const events = data?.events || []
   const today = todayInShanghai()
-  const controls = owner && view === 'schedule'
+  const controls = owner && view === 'schedule' && platform === 'x'
   const [title, question] = VIEW_HEAD[view] || VIEW_HEAD.devices
 
   return (
@@ -150,6 +151,12 @@ export default function PluginConsole({ view = 'devices' }) {
         <p className={u.sectionQ}>{question}</p>
       </div>
 
+      <div className={s.opsPlatformTabs} role="tablist" aria-label="后台平台">
+        {[['x', 'X'], ['juejin', '掘金']].map(([value, label]) => (
+          <button key={value} type="button" role="tab" aria-selected={platform === value} className={platform === value ? s.opsPlatformOn : ''} onClick={() => setPlatform(value)}>{label}</button>
+        ))}
+        <span>{platform === 'x' ? 'X 账号日报、排班与动作明细' : '掘金签到、沸点与草稿回执'}</span>
+      </div>
       {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}
       {note ? <p className={u.hint} role="status">{note} · 更新于 {clock(Date.now())}</p> : null}
       <p className={u.hint}>远程启停、排班和动作明细在这里看。名录采集、推文转 PDF、共享雷达配对要读 X 页面，仍在插件「设置中心 › 低频工具」里运行。</p>

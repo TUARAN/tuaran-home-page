@@ -19,6 +19,13 @@ const TABS = [
   { id: 'events', label: '动作明细', owner: true },
 ]
 
+const TAB_COPY = {
+  accounts: '绑定账号并连接浏览器插件；X 与掘金共用同一套配对。',
+  roles: '维护公开首页展示的角色定位、目标与回复语气。',
+  schedule: '查看插件现场、远程启停与各项任务的排班状态。',
+  events: '按日期回看插件确认执行的每一条动作。',
+}
+
 const readTab = () => new URLSearchParams(window.location.search).get('tab') || 'accounts'
 
 export default function OperatorClient() {
@@ -89,32 +96,28 @@ export default function OperatorClient() {
           <a className={`${u.btn} ${u.primary}`} href={loginHref}>登录</a>
         </section>
       )}
+      {ready && signedIn ? (
+        <header className={s.opsHero}>
+          <div>
+            <p className={s.opsKicker}>{isOwner ? 'Owner Console' : 'Account & Plugin'}</p>
+            <h1 className={s.opsHeroTitle}>{title}</h1>
+            <p className={s.opsHeroDesc}>{TAB_COPY[current] || TAB_COPY.accounts}</p>
+          </div>
+          <div className={s.opsHeroChips} aria-label="后台范围">
+            <span>X</span><span>掘金</span><span>插件配对</span>
+          </div>
+        </header>
+      ) : null}
       {ready && signedIn && current === 'accounts' && (
         <>
-          <h1 className={u.srOnly}>{title} · 账号与插件</h1>
-          <p className={`${u.hint} ${s.opsLead}`}>绑定 X 账号、配对浏览器插件。六路角色可在「角色设定」维护，插件会同步站点人格。</p>
+          <p className={`${u.hint} ${s.opsLead}`}>绑定 X 账号、配对浏览器插件。六路角色可在「角色设定」维护，插件会同步站点人格；掘金任务同样由这套插件执行。</p>
           <AgentTab accounts={accounts} active={handle} onSelect={setHandle} onAccounts={loadAccounts} />
           <PluginConsole view="devices" />
         </>
       )}
-      {ready && signedIn && current === 'roles' && isOwner && (
-        <>
-          <h1 className={u.srOnly}>站长后台 · 角色设定</h1>
-          <PersonaRolesTab accounts={accounts} onAccounts={loadAccounts} />
-        </>
-      )}
-      {ready && signedIn && current === 'schedule' && (
-        <>
-          <h1 className={u.srOnly}>站长后台 · 排班</h1>
-          <PluginConsole view="schedule" />
-        </>
-      )}
-      {ready && signedIn && current === 'events' && (
-        <>
-          <h1 className={u.srOnly}>站长后台 · 动作明细</h1>
-          <PluginConsole view="events" />
-        </>
-      )}
+      {ready && signedIn && current === 'roles' && isOwner && <PersonaRolesTab accounts={accounts} onAccounts={loadAccounts} />}
+      {ready && signedIn && current === 'schedule' && <PluginConsole view="schedule" />}
+      {ready && signedIn && current === 'events' && <PluginConsole view="events" />}
     </OpsFrame>
   )
 }

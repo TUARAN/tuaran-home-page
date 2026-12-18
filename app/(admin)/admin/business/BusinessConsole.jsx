@@ -35,9 +35,9 @@ export default function BusinessConsole({ view = 'status' }) {
     { id: 'alliance', tone: 'warning', name: '博主联盟', state: '收费模式待验证', paid: '未接入', revenue: '未知', source: '经营规划', action: '查看研判', href: '/admin/business/strategy' },
     { id: 'community', tone: 'neutral', name: '免费社群', state: '保持免费', paid: '不适用', revenue: '不适用', source: '站长确认免费', action: '查看研判', href: '/admin/business/strategy' },
   ]
-  return <AdminPage title={view === 'strategy' ? '经营研判' : '业务现状'} description="经营中心 · 产品、收入与下一步" actions={view === 'status' ? <AdminButton onClick={load} disabled={loading}><IconRefresh size={16} />{loading ? '读取中' : '刷新现状'}</AdminButton> : undefined}>
+  return <AdminPage title={view === 'strategy' ? '经营研判' : '业务现状'} description="内容运营 · 产品、收入与下一步" actions={view === 'status' ? <AdminButton onClick={load} disabled={loading}><IconRefresh size={16} />{loading ? '读取中' : '刷新现状'}</AdminButton> : undefined}>
     <div className="space-y-5">
-      <AdminSubnav variant="underline" label="经营中心" items={tabs} activeId={view} />
+      <AdminSubnav variant="underline" label="内容运营" items={tabs} activeId={view} />
       {view === 'status' ? <>
         {(() => {
           const live = rows.filter(r => typeof r.paid === 'number')

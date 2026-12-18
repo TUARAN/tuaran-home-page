@@ -41,6 +41,12 @@
 .flow>div:not(:last-child):after { content: '→'; position: absolute; top: 8px; right: -8px; color: #bbd6ae; }
 .flow b { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #9bc494; border-radius: 50%; color: #d0efb8; font-size: 12px; }
 .flow span { font-size: 12px; font-weight: 700; }
+.contentFlow { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 24px 0 32px; padding: 18px 12px; background: #153e2d; color: #f4f7e9; }
+.contentFlow > div { display: grid; gap: 6px; padding: 0 4px; border-left: 1px solid #3c6b55; }
+.contentFlow > div:first-child { border-left: 0; }
+.contentFlow b { color: #b8dfaa; font: 700 11px ui-monospace, monospace; }
+.contentFlow strong { font-size: 14px; }
+.contentFlow span { color: #cfe2cf; font-size: 11px; line-height: 1.6; }
 .dimensionGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 26px 0 32px; }
 .dimension { padding: 20px; border: 1px solid #d6e2d2; background: #fbfcf8; }
 .dimension:first-child { grid-column: span 2; background: #edf4e8; }
@@ -60,6 +66,7 @@
 .splitGrid li { display: grid; gap: 2px; padding: 11px 0; border-top: 1px solid #dce6da; }
 .splitGrid strong { color: #1e5638; font-size: 14px; }
 .splitGrid span { color: #5e7464; font-size: 12px; line-height: 1.7; }
+.splitGrid p { margin: 8px 0 14px; color: #465b4e; font-size: 14px; line-height: 1.9; }
 
 .exhibition { scroll-margin-top: 90px; margin: 0 0 76px; padding: 0 0 65px; border-bottom: 1px solid #d8e2d5; }
 .exhibitionHeader { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 25px; }
@@ -90,7 +97,7 @@
 .footer a:hover { text-decoration: underline; }
 
 @media (max-width: 960px) { .readingLayout { display: block; } .chapterNav { position: static; max-width: 870px; margin: 0 auto 32px; } .paper, .masthead { margin-left: auto; margin-right: auto; } .footer { max-width: 870px; margin-inline: auto; } }
-@media (max-width: 900px) { .steps, .chipRow, .splitGrid { grid-template-columns: 1fr; } .steps>div { padding: 15px; } .signpost { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .steps, .chipRow, .splitGrid, .contentFlow { grid-template-columns: 1fr; } .contentFlow > div { border-left: 0; border-top: 1px solid #3c6b55; padding: 8px 2px; } .contentFlow > div:first-child { border-top: 0; } .steps>div { padding: 15px; } .signpost { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .page { padding-top: 14px; } .toolGuide { align-items: stretch; flex-direction: column; gap: 17px; padding: 19px; } .toolGuideLink { width: fit-content; max-width: 100%; white-space: normal; } .chapterNav { margin-bottom: 35px; } .flow { grid-template-columns: 1fr; gap: 10px; padding: 16px 18px; } .flow>div { grid-template-columns: 36px minmax(0, 1fr); justify-items: start; align-items: center; text-align: left; } .flow>div:not(:last-child):after { content: none; } .section { margin-bottom: 48px; padding-bottom: 43px; } .exhibition { margin-bottom: 49px; padding-bottom: 43px; } .exhibitionHeader { display: block; } .exhibitionControls { justify-content: flex-end; margin-top: 14px; } .exhibit { flex-basis: min(88%, 410px); } .dimensionGrid { grid-template-columns: 1fr; } .dimension:first-child { grid-column: auto; } .practiceList li { grid-template-columns: 1fr; gap: 0; } }
 @media (max-width: 440px) { .exhibit figcaption { min-height: 175px; } .flow { padding-inline: 5px; } .flow span { font-size: 10px; } .flow b { width: 31px; height: 31px; } .footer { align-items: flex-start; flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { .exhibitionProgress span { transition: none; } }

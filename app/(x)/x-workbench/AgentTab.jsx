@@ -64,7 +64,7 @@ export default function AgentTab({ accounts, active, onSelect, onAccounts }) {
           <input className={u.input} value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="X 账号名，不带 @" maxLength={16} aria-label="绑定 X 账号名" />
           <button type="submit" className={`${u.btn} ${u.primary}`} disabled={!handle.trim()}>绑定</button>
         </form>
-        <p className={`${u.note} ${s.panelNote}`}>绑定只记录账号名，不需要 X 的密码或授权。人格与记忆在插件本地设置。</p>
+        <p className={`${u.note} ${s.panelNote}`}>绑定只记录账号名，不需要 X 的密码或授权。站长在「角色设定」维护人格后，插件会同步；记忆仍在插件里补充。</p>
       </section>
 
       <section className={u.card}>

@@ -185,6 +185,7 @@ test('首页返回账号池全部智能体的日报动作', async () => {
           if (text.includes('x_extension_daily_reports')) {
             return { results: [{ handle: 'TuaranX', comments: 3, likes: 1, follows: 2, unfollows: 0, followBacks: 1, posts: 4, timelineComments: null, notificationComments: null, kolComments: null }] }
           }
+          if (text.includes('x_agent_profiles')) return { results: [] }
           if (text.includes('x_follower_snapshots')) throw new Error('D1_ERROR: no such table: x_follower_snapshots')
           throw new Error(`unexpected sql ${text}`)
         },
@@ -193,6 +194,7 @@ test('首页返回账号池全部智能体的日报动作', async () => {
           if (text.includes('MAX(uploaded_at)')) {
             return { uploaded_at: Date.UTC(2026, 10, 23, 2, 15) }
           }
+          if (text.includes('FROM x_accounts')) return null
           throw new Error(`unexpected sql ${text}`)
         },
       }
@@ -211,6 +213,7 @@ test('首页返回账号池全部智能体的日报动作', async () => {
     'mHCncHeboklldif',
   ])
   const reported = home.agents.find((agent) => agent.handle === 'TuaranX')
+  assert.ok(reported.persona?.role)
   assert.equal(reported.actions.posts, 4)
   assert.equal(reported.actions.follows, 2)
   assert.equal(home.agents[0].actions.posts, null)

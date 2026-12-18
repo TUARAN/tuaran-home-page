@@ -97,7 +97,7 @@
 | 雷达（爆发指数、筛选、监控备注、手动收录）、账号榜（今日/昨日/7 天 × 发帖/评论/曝光/互动，北京时间 8 点为界） | 已写并有测试 | `lib/x/workbench/radar*.js`、`app/api/x-workbench/{radar,leaderboard}` |
 | AI 改写、找角度（扣额度，失败退回；带账号人格与记忆） | 已写并有测试，需要 `DEEPSEEK_API_KEY` | `lib/x/workbench/rewrite*.js`、`llm.js` |
 | 海报（浏览器内 SVG 转 PNG，下载与复制） | ops 面板已下线，界面文件已删除 | `posterCore.js` |
-| 公开首页（账号池全部智能体的插件日报卡片 + slogan）；读本为大互动理论；账号与插件配对在 ops（只剩智能体） | 已写 | `app/(x)/x-workbench/` |
+| 公开首页（账号池全部智能体的插件日报卡片 + 角色设定展示 + slogan）；读本为大互动理论；账号与插件配对在 ops，站长在 ops「角色设定」维护人格 | 已写 | `app/(x)/x-workbench/` |
 | 插件桥模块（同步人格记忆、领取与回报排期、提交采集推文） | 已接入 `background.js`，使用 Bearer 配对令牌；有本地门禁与重启测试 | `tools/x-reply-clipboard-extension/workbenchBridge.js` |
 | 测试 | `tests/x-workbench/`、`tests/extensions/workbench-bridge.test.mjs` | |
 
@@ -116,7 +116,7 @@
 
 **需要站长决策**
 
-5. 付费：套餐档位、价格、收款方式。P5 之前全部走 `free`，额度数字（改写 30、配图 10、智能体对话 200，账号 3 个）是占位值。
+5. 付费：套餐档位、价格、收款方式。P5 之前全部走 `free`，额度数字（改写 30、配图 10、智能体对话 200；账号数与共享池一致，当前 6 个）是占位值。
 6. 已决定：雷达只走插件在用户登录态下采集，不做云端抓取，不接 xbangdan 或其付费 MCP。以下资料保留为历史调研背景。
 
    2026-11-22 调研：xbangdan 官方没有公开采集方式，页面只写「根据公开数据推算」「持续回访曝光」，收录账号走人工审核名单。其 MCP（`xbangdan.com/api/mcp`）是 ¥999/年的付费卡密，页面未写允许二次分发或商用，不能拿来当本站数据源。同名第三方开源项目 `xiongma0-at/x-bangdan` 的做法是 Apify 定时抓取（搜索语句 `lang:zh-cn min_faves:100 -filter:replies`，每小时一次，GitHub Actions 或 Cron 触发）。可选来源：A 插件在用户登录态下提交（已有配对码与「提交当前页面推文」按钮）；B 付费第三方抓取服务加 Cloudflare 定时入库，需要站长提供密钥并确认成本与合规。

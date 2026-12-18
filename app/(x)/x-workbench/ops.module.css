@@ -28,6 +28,9 @@
 .accountPick:focus-visible, .accountDrop:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .bindForm { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .bindForm input { flex: 1 1 10rem; }
+.personaForm { display: grid; gap: 12px; }
+.personaField { display: grid; gap: 6px; font-size: 13px; font-weight: 700; color: var(--sub); }
+.personaField textarea { min-height: 72px; resize: vertical; line-height: 1.5; }
 
 /* 配对 */
 .opsSteps { list-style: none; padding: 0; margin: 14px 0 16px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }

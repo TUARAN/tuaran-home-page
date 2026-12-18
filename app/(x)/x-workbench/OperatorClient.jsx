@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import AgentTab from './AgentTab'
+import PersonaRolesTab from './PersonaRolesTab'
 import OpsFrame from './ops/OpsFrame'
 import PluginConsole from './ops/PluginConsole'
 import { useSharedSession } from './sharedSession'
@@ -13,6 +14,7 @@ import s from './ops.module.css'
 // 后台分区。普通用户只有「账号与插件」；排班和动作明细只给站长，不留占位。
 const TABS = [
   { id: 'accounts', label: '账号与插件' },
+  { id: 'roles', label: '角色设定', owner: true },
   { id: 'schedule', label: '排班', owner: true },
   { id: 'events', label: '动作明细', owner: true },
 ]
@@ -90,9 +92,15 @@ export default function OperatorClient() {
       {ready && signedIn && current === 'accounts' && (
         <>
           <h1 className={u.srOnly}>{title} · 账号与插件</h1>
-          <p className={`${u.hint} ${s.opsLead}`}>绑定 X 账号、配对浏览器插件。人格与记忆直接在插件里设置。</p>
+          <p className={`${u.hint} ${s.opsLead}`}>绑定 X 账号、配对浏览器插件。六路角色可在「角色设定」维护，插件会同步站点人格。</p>
           <AgentTab accounts={accounts} active={handle} onSelect={setHandle} onAccounts={loadAccounts} />
           <PluginConsole view="devices" />
+        </>
+      )}
+      {ready && signedIn && current === 'roles' && isOwner && (
+        <>
+          <h1 className={u.srOnly}>站长后台 · 角色设定</h1>
+          <PersonaRolesTab accounts={accounts} onAccounts={loadAccounts} />
         </>
       )}
       {ready && signedIn && current === 'schedule' && (

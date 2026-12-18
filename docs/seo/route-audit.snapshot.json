@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 275,
+    "routes": 276,
     "redirects": 27,
-    "private": 73,
+    "private": 74,
     "registeredStatic": 128,
     "indexable": 146,
     "canonical": 172,
@@ -153,6 +153,22 @@
     {
       "path": "/admin/access/grants",
       "file": "app/(admin)/admin/access/grants/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/ai-subscriptions",
+      "file": "app/(admin)/admin/ai-subscriptions/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,

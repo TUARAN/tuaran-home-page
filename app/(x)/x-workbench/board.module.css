@@ -1,6 +1,12 @@
 /* 公开看板（/x-workbench 首页）：智能体账号卡、插件现场、日历。
    卡片外框、按钮、标签、分区标题一律用 ui.module.css，这里只写看板特有的内部排布。 */
 
+.platformPicker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.platformTab { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--sub); font-size: 13px; font-weight: 650; cursor: pointer; }
+.platformTab:hover { border-color: var(--accentLine); color: var(--ink); }
+.platformTabOn { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.platformTabOn:hover { color: var(--paper); }
+
 /* 智能体账号卡：头像 + 身份行，下方一条数据行 */
 .agentGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .agentCard:hover { border-color: var(--accentLine); }

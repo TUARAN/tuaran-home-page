@@ -52,3 +52,9 @@ test('菲律宾比索按原币种保留分位，与美元分开汇总', () => {
   assert.ok(validRows(rows))
   assert.deepEqual(monthlyTotals(rows, '2026-01-01'), ['USD 12.00', 'PHP 1234.56'])
 })
+
+test('历史快照无需推测停订日，金额不计入当前月费', () => {
+  const rows = [{ ...row, kind: 'history', checked: '2026-01-01' }]
+  assert.ok(validRows(rows))
+  assert.deepEqual(monthlyTotals(rows, '2026-02-01'), [])
+})

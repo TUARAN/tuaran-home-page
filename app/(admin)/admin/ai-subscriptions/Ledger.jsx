@@ -27,9 +27,10 @@ export default function Ledger() {
 
   const today = localDate()
   const rows = data?.rows || []
-  const subscriptions = rows.filter(r => r.kind !== 'balance')
+  const subscriptions = rows.filter(r => !['balance', 'history'].includes(r.kind))
     .sort((a, b) => (a.end || '9999').localeCompare(b.end || '9999'))
   const balances = rows.filter(r => r.kind === 'balance')
+  const history = rows.filter(r => r.kind === 'history').sort((a, b) => b.checked.localeCompare(a.checked))
   const pending = subscriptions.filter(r => !r.end || !r.amount || r.kind === 'unknown')
   const totals = monthlyTotals(rows, today)
 
@@ -71,12 +72,12 @@ export default function Ledger() {
         <article key={rows.indexOf(row)} className="grid gap-3 border-b border-[var(--admin-line)] py-4 last:border-0 md:grid-cols-[1fr_auto_auto] md:items-center">
           <div className="min-w-0 break-words">
             <h3 className="font-semibold">{row.name}</h3>
-            <p className="mt-1 text-sm">{row.kind === 'balance' ? '预付余额' : kinds[row.kind] + ' · ' + (row.start || '起日待核') + ' 至 ' + (row.end || '结束日待核')}</p>
+            <p className="mt-1 text-sm">{row.kind === 'history' ? '历史记录' : row.kind === 'balance' ? '预付余额' : kinds[row.kind] + ' · ' + (row.start || '起日待核') + ' 至 ' + (row.end || '结束日待核')}</p>
             <p className="mt-1 text-xs leading-5 opacity-75">{row.checked && row.checked + ' 记录 · '}{row.note}</p>
           </div>
           <div className="md:text-right">
             <strong className="tabular-nums">{row.amount ? row.currency + ' ' + row.amount : row.kind === 'balance' ? '准确余额待核' : '金额待核'}</strong>
-            {days <= 7 && <p className="text-sm text-amber-700 dark:text-amber-400">
+            {row.kind !== 'history' && days <= 7 && <p className="text-sm text-amber-700 dark:text-amber-400">
               {days < 0 ? '账期已过，请核对' : days === 0 ? '今天到期' : days + ' 天后到期'}
             </p>}
           </div>
@@ -110,8 +111,10 @@ export default function Ledger() {
               <label>类型<select {...field('kind')}>{Object.entries(kinds).map(([k,v]) => <option key={k} value={k}>{v}</option>)}</select></label>
               <label>币种<select {...field('currency')}>{currencies.map(c => <option key={c}>{c}</option>)}</select></label>
               <label>{draft.row.kind === 'balance' ? '准确余额' : '每期金额'}<input type="number" min="0" max="99999999.99" step="0.01" placeholder="未知留空" {...field('amount')} /></label>
+              {draft.row.kind !== 'history' && <>
               <label>账期开始<input type="date" {...field('start')} /></label>
               <label>续费或到期<input type="date" min={draft.row.start} {...field('end')} /></label>
+              </>}
               <label>记录日期<input type="date" {...field('checked')} /></label>
               <label className="col-span-full">来源与备注<textarea maxLength={600} placeholder="估算余额可写在这里，请勿填写密钥或密码。" {...field('note')} /></label>
               <div className="col-span-full flex gap-2">
@@ -126,6 +129,7 @@ export default function Ledger() {
         </Section>}
         <Section title="订阅账期" className="mb-5">{list(subscriptions)}</Section>
         <Section title="预付余额" description="充值记录不代表可用余额。">{list(balances)}</Section>
+        <Section title="历史记录" className="mt-5" description="按记录日期倒序排列，历史价格不计入当前月费。">{list(history)}</Section>
       </>}
     </AdminPage>
   )

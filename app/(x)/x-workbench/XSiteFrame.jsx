@@ -11,13 +11,8 @@ import u from './ui.module.css'
 
 export default function XSiteFrame({ active, children }) {
   const [returnTo, setReturnTo] = useState('https://x.2aran.com/')
-  const [hash, setHash] = useState('')
   useEffect(() => {
     setReturnTo(window.location.href)
-    const read = () => setHash(window.location.hash || '')
-    read()
-    window.addEventListener('hashchange', read)
-    return () => window.removeEventListener('hashchange', read)
   }, [])
   return (
     <div className={`${s.app} ${s.xFrame}`}>
@@ -38,10 +33,17 @@ export default function XSiteFrame({ active, children }) {
             {WORKBENCH_MENU_GROUPS.map((group) => (
               <div key={group.id} className={s.menuGroup} role="group" aria-label={group.label}>
                 <span className={s.groupLabel}>{group.label}</span>
-                {group.items.map((item) => {
+                {group.items.filter((item) => !item.nested).map((item) => {
                   const href = item.href || '/x-workbench'
-                  const section = href.includes('#')
-                  const on = href === active || (active === '/x-workbench' && section && href.endsWith(hash || '#agents'))
+                  const roundtablePage = active === '/roundtable' || active === '/calendar'
+                  const matches = (entry) => {
+                    const entryHref = entry.href || '/x-workbench'
+                    if (entryHref === active) return true
+                    if (entry.id === 'agents') return active === '/x-workbench' || roundtablePage
+                    return false
+                  }
+                  const visible = group.items.filter((entry) => !entry.nested)
+                  const on = visible.length === 1 ? group.items.some(matches) : matches(item)
                   const className = `${s.tab} ${on ? s.tabOn : ''}`
                   const label = <>{item.short || item.label}{item.beta ? <span className={`${u.chip} ${u.chipSm}`}>beta</span> : null}</>
                   return item.external

@@ -6,14 +6,18 @@ import { xPageNeighbors } from '../../app/(x)/x-workbench/tabs.js'
 
 const page = (rel) => readFile(new URL(`../../app/${rel}`, import.meta.url), 'utf8')
 
-test('上一页 / 下一页按顶栏顺序串起五个入口', () => {
+test('上一页 / 下一页按导航顺序串起智能体与读本入口，圆桌归入产品分组', () => {
   assert.equal(xPageNeighbors('/x-workbench').group.label, '产品')
   assert.equal(xPageNeighbors('/x-workbench').next.href, '/theory')
   assert.equal(xPageNeighbors('/docs').group.label, '读本')
-  assert.equal(xPageNeighbors('/docs').next.href, '/roundtable')
+  assert.equal(xPageNeighbors('/docs').next.href, '/grokbot')
   assert.equal(xPageNeighbors('/theory').group.label, '读本')
   assert.equal(xPageNeighbors('/theory').prev.href, '/x-workbench#agents')
-  assert.equal(xPageNeighbors('/calendar').next.href, '/grokbot')
+  assert.equal(xPageNeighbors('/theory').next.href, '/grokbot')
+  assert.equal(xPageNeighbors('/calendar').group.label, '产品')
+  assert.equal(xPageNeighbors('/calendar').next.href, '/theory')
+  assert.equal(xPageNeighbors('/roundtable').group.label, '产品')
+  assert.equal(xPageNeighbors('/grokbot').prev.href, '/theory')
   assert.equal(xPageNeighbors('/grokbot').next, null)
   assert.deepEqual(xPageNeighbors('/nope'), { group: null, prev: null, next: null })
 })

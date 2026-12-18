@@ -20,6 +20,8 @@ const dependencies = {
   './HomeFilm.module.css': { nodes: 'nodes', sweep: 'sweep' },
   './HomeRechargeCard.module.css': { card: 'card' },
   '../../../lib/shop/shopCatalog': shopCatalog,
+  '../../../lib/transit/transitSource': { TRANSIT_OVERVIEW_PATH: '/transit-overview' },
+  '../../../lib/transit/transitSource.js': { TRANSIT_OVERVIEW_PATH: '/transit-overview' },
   '../../../lib/site/contactChannels': contactChannels,
   '../../../lib/site/i18n': { pick: (_, zh) => zh },
   'next/navigation': { useRouter: () => ({ push() {} }) },
@@ -72,7 +74,11 @@ test('首页智充社在内容流单独展示，点击前不请求外站资源',
   assert.doesNotMatch(html, /<a\b[^>]*>(?:(?!<\/a>)[\s\S])*?<button/)
   assert.match(html, /站长力荐、价格更优、服务更稳/)
   assert.match(html, /rel="sponsored noopener noreferrer"/)
-  assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]), [shopCatalog.findShopItem(site.id).href])
+  assert.deepEqual(
+    [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]),
+    [shopCatalog.findShopItem(site.id).href, '/transit-overview'],
+  )
+  assert.match(html, /中转服务总览/)
   assert.doesNotMatch(html, /<(?:link|iframe|script|img|video|form)\b|[¥￥]/)
   assert.equal(renderToStaticMarkup(React.createElement(Card, { site: { id: 'unavailable' } })), '')
 })

@@ -26,6 +26,7 @@
     "desktop:build": "electron-builder --projectDir desktop --config ../electron-builder.desktop.json --mac dmg --x64 --arm64 --win nsis --x64 --publish=never && node scripts/verify-desktop-installers.mjs",
     "desktop:build:mac": "node scripts/build-desktop-mac.mjs",
     "desktop:build:win": "electron-builder --projectDir desktop --config ../electron-builder.desktop.json --win nsis --x64 --publish=never && node scripts/verify-desktop-installers.mjs",
+    "transit:snapshot": "node scripts/transit/build-snapshot.mjs",
     "gallery:sync": "node scripts/generate-nano-banana-gallery.mjs",
     "library:sync": "node scripts/generate-ai-learning-library.mjs",
     "pages:build": "npm run pages:build:admin",

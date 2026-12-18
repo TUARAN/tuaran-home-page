@@ -1,6 +1,8 @@
+import Link from 'next/link'
 import { IconArrowUpRight } from '@tabler/icons-react'
 
 import { findShopItem } from '../../../lib/shop/shopCatalog'
+import { TRANSIT_OVERVIEW_PATH } from '../../../lib/transit/transitSource'
 import { T } from './LocaleProvider'
 import styles from './HomeRechargeCard.module.css'
 import WeChatContact from './WeChatContact'
@@ -30,19 +32,25 @@ export default function HomeRechargeCard({ site }) {
           <path d="M116 12q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9Z" fill="currentColor" />
           <circle cx="17" cy="92" r="3" fill="currentColor" />
         </svg>
-        <a
-          className={`${styles.action} no-external-arrow`}
-          href={offer.href}
-          aria-label={site.label}
-          target="_blank"
-          rel="sponsored noopener noreferrer"
-          data-analytics-event="shop_item_click"
-          data-analytics-surface="home_recharge"
-          data-analytics-destination-id={site.id}
-        >
-          <T zh="站长力荐、价格更优、服务更稳" en="Recommended by the site owner · Better prices · More reliable service" />
-          <IconArrowUpRight aria-hidden="true" size={17} stroke={1.8} />
-        </a>
+        <div className={styles.actions}>
+          <a
+            className={`${styles.action} ${styles.actionPrimary} no-external-arrow`}
+            href={offer.href}
+            aria-label={site.label}
+            target="_blank"
+            rel="sponsored noopener noreferrer"
+            data-analytics-event="shop_item_click"
+            data-analytics-surface="home_recharge"
+            data-analytics-destination-id={site.id}
+          >
+            <T zh="站长力荐、价格更优、服务更稳" en="Recommended by the site owner · Better prices · More reliable service" />
+            <IconArrowUpRight aria-hidden="true" size={17} stroke={1.8} />
+          </a>
+          <Link className={`${styles.action} ${styles.actionSecondary}`} href={TRANSIT_OVERVIEW_PATH}>
+            <T zh="中转服务总览" en="Transit service overview" />
+            <IconArrowUpRight aria-hidden="true" size={17} stroke={1.8} />
+          </Link>
+        </div>
       </div>
     </aside>
   )

@@ -40,9 +40,9 @@ test('人格与记忆写入前过原则校验', () => {
 
 test('账号绑定上限、重复绑定与租户隔离', async () => {
   const db = makeDb()
-  for (const h of ['a', 'b', 'c']) assert.equal((await bindAccount(db, 'u1', h)).ok, true)
+  for (const h of ['a', 'b', 'c', 'd', 'e', 'f']) assert.equal((await bindAccount(db, 'u1', h)).ok, true)
   assert.equal((await bindAccount(db, 'u1', 'a')).existed, true)
-  assert.equal((await bindAccount(db, 'u1', 'd')).error, 'ACCOUNT_LIMIT')
+  assert.equal((await bindAccount(db, 'u1', 'g')).error, 'ACCOUNT_LIMIT')
   assert.equal((await bindAccount(db, 'u2', 'a')).ok, true)
   assert.equal((await getProfile(db, 'u2', 'b')).error, 'ACCOUNT_NOT_BOUND')
 })

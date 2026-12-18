@@ -205,7 +205,7 @@ export function PracticeChapters() {
 
           <Section id="multi-platform-strategy" index="五附" title="多平台大互动" summary="一个插件、按站点切换；X 保持高频任务，掘金先做日更维护">
             <p>大互动智能体从 X 专用助手演进为按平台切换的浏览器扩展：在 <code className="text-[12px]">x.com</code> 打开时运行现有评论、点赞、互关与发帖队列；在 <code className="text-[12px]">juejin.cn</code> 打开时运行掘金侧的签到、沸点与文章草稿。排班引擎、面板外壳、社区回执与模型设置共用一套，各平台任务清单和执行页 DOM 分开实现。</p>
-            <p><code className="text-[12px]">x.2aran.com</code> 品牌收束为「大互动」，域名不变。工作台与首页先选平台（X / 掘金），再查看该平台下的账号日报或插件现场。读本、日历与圆桌仍是跨平台的方法资产。</p>
+            <p><code className="text-[12px]">x.2aran.com</code> 品牌收束为「大互动」，域名不变。工作台与首页先选平台（X / 掘金），再查看该平台下的账号日报或插件现场。读本收录大互动理论与 Grokbot 秘籍；日历与圆桌收进智能体页，保留跨平台方法与互动记录。</p>
             <h3 className="text-[14px] font-semibold text-[var(--site-ink)]">频率分层</h3>
             <ul className="list-disc space-y-2 pl-5">
               <li><strong>X</strong>：多任务队列、日上限与冷却以本章「频率与设置」为准；六个智能体账号由 ego 分配置文件登录，站点汇总日报。</li>
@@ -747,7 +747,7 @@ export function PracticeChapters() {
 
 export function ReviewChapters() {
   return <>
-          <Section id="maintenance" index="十四" title="效果与自迭代" summary="先核对数据是否齐全，再比较结果与样本，最后决定保留、修改或继续观察">
+          <Section id="maintenance" index="二十" title="效果与自迭代" summary="先核对数据是否齐全，再比较结果与样本，最后决定保留、修改或继续观察">
 <div id="outcome-loop" className="scroll-mt-24 space-y-4">
               <h3 className="text-lg font-semibold">效果与自迭代：每周怎么看</h3>
               <p>效果采集从 v5.23 开始；低频回看、基线门槛、评论实验与规划器读取需要 v5.24.0 及配套站点接口。各机器先在 chrome://extensions 重新加载扩展，再刷新 X 页面。源码版本与公开下载包版本分开；仅刷新网页不会升级扩展。</p>

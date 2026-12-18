@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import XPage from './XPage'
 import MonitorSection from './MonitorSection'
 import AgentRobotAvatar from './AgentRobotAvatar'
+import RoundtableHall from '../../(site)/resources/big-interaction-whitepaper/roundtable/RoundtableHall'
 import { call, compact } from './api'
 import { interactionMarketLabel } from '../../../lib/interaction/marketProfile.js'
 import {
@@ -46,7 +47,7 @@ function OutcomeCell({ ready, label, metricKey, metric }) {
   )
 }
 
-export default function WorkbenchClient() {
+export default function WorkbenchClient({ roundtableDays = [] }) {
   const [platform, setPlatform] = useWorkbenchPlatform()
   const platformMeta = workbenchPlatform(platform)
   const [observe, setObserve] = useState(null)
@@ -140,6 +141,18 @@ export default function WorkbenchClient() {
         {(observe?.gaps || []).map((gap) => <p key={gap} className={u.hint}>{gap}</p>)}
       </section> : null}
       {platform === 'x' ? <MonitorSection platform="x" /> : null}
+      {platform === 'x' ? (
+        <section id="roundtable" className={u.section}>
+          <div className={u.sectionHead}>
+            <span className={u.sectionMark} aria-hidden="true" />
+            <h2 className={u.sectionTitle}>圆桌</h2>
+            <p className={u.sectionQ}>每日互动前十上桌，切换日榜、周榜和月榜回看</p>
+          </div>
+          <div className={u.card}>
+            <RoundtableHall days={roundtableDays} />
+          </div>
+        </section>
+      ) : null}
     </XPage>
   )
 }

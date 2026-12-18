@@ -7,19 +7,19 @@ import { RESOURCE_BOOKS } from '../lib/content/resourceBooks.mjs'
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const theory = read('app/(site)/resources/big-interaction-whitepaper/page.jsx')
 const manual = read('app/(site)/resources/x-reply-clipboard-extension/docs/ManualChapters.jsx')
-const components = ['PlateExhibition.jsx'].map(file => read(`app/(site)/resources/big-interaction-whitepaper/${file}`)).join('\n')
+const components = ['PlateExhibition.jsx', 'ProductionChapters.jsx'].map(file => read(`app/(site)/resources/big-interaction-whitepaper/${file}`)).join('\n')
   + ['TaskShelf.jsx', 'TaskWindowPlan.jsx', 'PostWaveTimeline.jsx', 'PromptVoteLedger.jsx'].map(file => read(`app/(site)/resources/x-reply-clipboard-extension/docs/${file}`)).join('\n')
 const content = `${theory}\n${manual}\n${components}`
 const ids = [...content.matchAll(/\bid="([^"]+)"/g)].map(match => match[1])
 
-test('one book owns all three parts and every navigation target', () => {
+test('one book owns all four parts and every navigation target', () => {
   assert.equal(new Set(ids).size, ids.length, 'book must not contain colliding section IDs')
   for (const group of BOOK_GROUPS) {
     for (const id of [group.id, ...group.items.map(item => item.id)].filter(Boolean)) {
       assert.ok(ids.includes(id), `missing section: ${id}`)
     }
   }
-  assert.deepEqual(BOOK_GROUPS.filter(group => ['method', 'practice', 'review'].includes(group.id)).map(group => group.heading), ['第一篇 · 方法', '第二篇 · 实践', '第三篇 · 复盘'])
+  assert.deepEqual(BOOK_GROUPS.filter(group => ['method', 'practice', 'production', 'review'].includes(group.id)).map(group => group.heading), ['第一篇 · 方法', '第二篇 · 实践', '第三篇 · 内容生产线', '第四篇 · 复盘'])
   assert.equal(RESOURCE_BOOKS.filter(book => /大互动/.test(book.title)).length, 1)
 })
 

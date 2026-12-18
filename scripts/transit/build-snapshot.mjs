@@ -260,13 +260,15 @@ function trimCrowdtest(payload) {
   }
 }
 
-function buildSummary({ coreSites, monitoring, bench, crowdtest }) {
+function buildSummary({ sites, coreSites, monitoring, bench, crowdtest, offers }) {
   const monItems = monitoring.items || []
   let total = 0
   let passed = 0
+  const monitoredSites = new Set()
   for (const item of monItems) {
     total += Number(item.total) || 0
     passed += Number(item.passed) || 0
+    if (item.siteSlug) monitoredSites.add(item.siteSlug)
   }
   const availability = total > 0 ? passed / total : null
   const benchAttempts = bench.attempts || []
@@ -275,12 +277,25 @@ function buildSummary({ coreSites, monitoring, bench, crowdtest }) {
     (sum, question) => sum + (question.entries?.length || 0),
     0,
   )
+  const offerRows = offers?.rows || []
+  const offerSites = new Set()
+  const offerModels = new Set()
+  for (const row of offerRows) {
+    if (row[0]) offerSites.add(row[0])
+    if (row[1]) offerModels.add(row[1])
+  }
   return {
+    siteTotal: sites.length,
+    siteSampled: sites.filter((site) => (Number(site.completionSamples) || 0) > 0).length,
     coreSiteCount: coreSites.length,
     monitoringChannels: monItems.length,
+    monitoredSites: monitoredSites.size,
     monitoringSamples: total,
     monitoringPassed: passed,
     monitoringAvailability: availability,
+    offerCount: offerRows.length,
+    offerSites: offerSites.size,
+    offerModels: offerModels.size,
     benchAttempts: benchAttempts.length,
     benchPassed,
     crowdQuestions: crowdtest.totalQuestions || (crowdtest.questions || []).length,
@@ -376,7 +391,14 @@ async function main() {
   const trimmedBench = trimBench(bench)
   const trimmedCrowd = trimCrowdtest(crowd)
   const summary = {
-  ...buildSummary({ coreSites, monitoring: trimmedMonitoring, bench: trimmedBench, crowdtest: trimmedCrowd }),
+  ...buildSummary({
+      sites: siteItems,
+      coreSites,
+      monitoring: trimmedMonitoring,
+      bench: trimmedBench,
+      crowdtest: trimmedCrowd,
+      offers: offersCompact,
+    }),
     observedAt: {
       monitoring: trimmedMonitoring.generatedAt,
       radar: radar?.vendors ? Object.values(radar.vendors)[0]?.observedAt : null,

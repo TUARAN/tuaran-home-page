@@ -75,15 +75,6 @@
   color: var(--sem-warn-line);
 }
 
-.actions {
-  display: flex;
-  flex-direction: column;
-  gap: .5rem;
-  grid-column: 1 / -1;
-  padding-top: .75rem;
-  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-}
-
 .action {
   position: relative;
   z-index: 2;
@@ -91,16 +82,13 @@
   align-items: center;
   justify-content: space-between;
   gap: .5rem;
+  grid-column: 1 / -1;
+  padding-top: .75rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   color: var(--sem-warn-ink);
   font-size: .875rem;
   font-weight: 600;
   text-decoration: none;
-}
-
-.actionSecondary {
-  color: color-mix(in srgb, var(--site-ink) 78%, var(--sem-warn-ink));
-  font-size: .8125rem;
-  font-weight: 600;
 }
 
 .action svg { flex: none; }
@@ -130,6 +118,34 @@
   gap: .35rem .5rem;
 }
 
+.overview {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  margin-inline-start: auto;
+  padding: .125rem .5rem;
+  border: 1px solid color-mix(in srgb, var(--sem-warn-line) 65%, var(--site-line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--site-panel-strong) 74%, transparent);
+  color: var(--sem-warn-ink);
+  font-size: .6875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.overview:hover {
+  border-color: var(--sem-warn-line);
+}
+
+.overview:focus-visible {
+  outline: 2px solid var(--sem-warn-ink);
+  outline-offset: 2px;
+}
+
 /* 手机端用轻边框收拢内容，保持紧凑且不产生悬浮感。 */
 @media (max-width: 767px) {
   .promo,
@@ -153,6 +169,10 @@
     font-family: inherit;
     font-size: 1.125rem;
     letter-spacing: 0;
+  }
+
+  .overview {
+    margin-inline-start: auto;
   }
 
   .copy p {

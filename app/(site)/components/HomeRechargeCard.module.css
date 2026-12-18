@@ -75,18 +75,32 @@
   color: var(--sem-warn-line);
 }
 
-.action {
+.actions {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: .5rem;
   grid-column: 1 / -1;
   padding-top: .75rem;
   border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.action {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
   color: var(--sem-warn-ink);
   font-size: .875rem;
   font-weight: 600;
   text-decoration: none;
+}
+
+.actionSecondary {
+  color: color-mix(in srgb, var(--site-ink) 78%, var(--sem-warn-ink));
+  font-size: .8125rem;
+  font-weight: 600;
 }
 
 .action svg { flex: none; }
@@ -156,8 +170,8 @@
   }
 }
 
-/* 扩展原生链接的点击范围，复制按钮在上层独立操作。 */
-.promo .action::after {
+/* 仅主推广链扩展点击范围到卡片空白区，复制按钮与站内入口保持独立可点。 */
+.promo .actionPrimary::after {
   content: '';
   position: absolute;
   inset: 0;

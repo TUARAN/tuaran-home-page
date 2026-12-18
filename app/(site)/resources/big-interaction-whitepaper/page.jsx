@@ -22,7 +22,7 @@ const title = '大互动理论'
 const bookTitle = '大互动理论'
 const description = '从真实交流到智能体运营：方法、实践、复盘三篇，涵盖互动质量、插件运行、效果观察与持续修正。'
 const published = '2026-10-20'
-const updated = '2026-12-15'
+const updated = '2026-12-18'
 const archiveImageCount = archive.posts.reduce((count, post) => count + (Array.isArray(post.images) ? post.images.length : 0), 0)
 const archivePostsWithoutImages = archive.posts.filter((post) => !post.images?.length).length
 
@@ -41,7 +41,7 @@ function ArchivePostImages({ images }) {
 }
 
 export const metadata = {
-  title: { absolute: `${bookTitle}｜X大互动` },
+  title: { absolute: `${bookTitle}｜大互动` },
   description,
   keywords: ['大互动理论', '真实互动', '反馈', '互动质量', '自我成长', '社交关系'],
   alternates: { canonical: url },
@@ -145,7 +145,7 @@ export default function BigInteractionWhitepaperPage() {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
 
         <DocsHashNavigation />
-        <nav aria-label="阅读起点" className={styles.readingStarts}><a href="#method">理解方法</a><a href="#quick-start">开始使用智能体</a><a href="#outcome-loop">查看效果与自迭代</a><Link href="/extension">获取插件 ↗</Link></nav>
+        <nav aria-label="阅读起点" className={styles.readingStarts}><a href="#method">理解方法</a><a href="#multi-platform-strategy">多平台策略</a><a href="#quick-start">开始使用智能体</a><a href="#outcome-loop">查看效果与自迭代</a><Link href="/extension">获取插件 ↗</Link></nav>
         <div className={styles.readingLayout}>
           <ChapterNav />
 

@@ -18,6 +18,8 @@ import {
   agentReportState,
   presentOutcome,
 } from '../../../lib/x/workbench/observeCore'
+import PlatformPicker, { useWorkbenchPlatform } from './PlatformPicker'
+import { workbenchPlatform } from '../../../lib/x/workbench/platforms.mjs'
 import u from './ui.module.css'
 import s from './board.module.css'
 
@@ -45,11 +47,17 @@ function OutcomeCell({ ready, label, metricKey, metric }) {
 }
 
 export default function WorkbenchClient() {
+  const [platform, setPlatform] = useWorkbenchPlatform()
+  const platformMeta = workbenchPlatform(platform)
   const [observe, setObserve] = useState(null)
 
   useEffect(() => {
+    if (platform !== 'x') {
+      setObserve(null)
+      return
+    }
     call('/observe').then((res) => setObserve(res.ok ? res.data : { agents: [], gaps: ['暂时读不到，请稍后再试。'] }))
-  }, [])
+  }, [platform])
 
   const ready = Boolean(observe)
   const agents = observe?.agents?.length ? observe.agents : OBSERVED_AGENTS.map((agent) => ({ ...agent, actions: {} }))
@@ -58,10 +66,17 @@ export default function WorkbenchClient() {
     <XPage
       active="/x-workbench"
       title="大互动智能体"
-      intro="插件形态本地运行，本站实时汇总状态与日报。"
-      meta="使用智能体插件的账号今天各自执行了哪些动作，数据来自插件日报，只统计自有账号。"
+      intro="先选平台，再看账号状态与日报；插件在本地浏览器运行，本站汇总回执。"
+      meta={platformMeta.intro}
     >
-      <section id="agents" className={u.section}>
+      <PlatformPicker platform={platform} onChange={setPlatform} />
+      {platform === 'juejin' ? (
+        <section className={u.section}>
+          <p className={u.hint}>掘金侧展示插件现场与任务回执。在已登录的掘金页面打开统一大互动插件，完成签到、沸点或草稿后，状态会出现在下方。</p>
+          <MonitorSection platform="juejin" />
+        </section>
+      ) : null}
+      {platform === 'x' ? <section id="agents" className={u.section}>
         <div className={s.agentGrid}>
           {agents.map((agent) => {
             const state = agentReportState(agent.actions, { ready })
@@ -123,8 +138,8 @@ export default function WorkbenchClient() {
           <p className={u.hint}>{OUTCOME_FOOTNOTE}</p>
         </div>
         {(observe?.gaps || []).map((gap) => <p key={gap} className={u.hint}>{gap}</p>)}
-      </section>
-      <MonitorSection />
+      </section> : null}
+      {platform === 'x' ? <MonitorSection platform="x" /> : null}
     </XPage>
   )
 }

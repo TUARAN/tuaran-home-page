@@ -3,11 +3,20 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
+import { IconBook2, IconDownload, IconRobot, IconSparkles } from '@tabler/icons-react'
+
 import AccountMenu, { MAIN_SITE } from './AccountMenu'
+import XBrandMark from './XBrandMark'
 import { WORKBENCH_MENU_GROUPS } from './tabs'
 import { X_SITE_BRAND, X_SITE_TAGLINE } from '../../../lib/x/workbench/siteBrand.mjs'
 import s from './frame.module.css'
 import u from './ui.module.css'
+
+const TAB_ICONS = {
+  agents: IconRobot,
+  theory: IconBook2,
+  grokbot: IconSparkles,
+}
 
 export default function XSiteFrame({ active, children }) {
   const [returnTo, setReturnTo] = useState('https://x.2aran.com/')
@@ -20,7 +29,7 @@ export default function XSiteFrame({ active, children }) {
       <header className={s.bar}>
         <div className={s.barInner}>
           <Link className={s.brand} href="/x-workbench">
-            <span className={s.logo} aria-hidden="true">⛏</span>
+            <XBrandMark className={s.logo} />
             <span className={s.brandCopy}>
               <span className={s.brandName}>{X_SITE_BRAND}</span>
               <p className={s.brandSlogan} role="doc-subtitle">
@@ -33,7 +42,7 @@ export default function XSiteFrame({ active, children }) {
             {WORKBENCH_MENU_GROUPS.map((group) => (
               <div key={group.id} className={s.menuGroup} role="group" aria-label={group.label}>
                 <span className={s.groupLabel}>{group.label}</span>
-                {group.items.filter((item) => !item.nested).map((item) => {
+                {group.items.map((item) => {
                   const href = item.href || '/x-workbench'
                   const roundtablePage = active === '/roundtable' || active === '/calendar'
                   const matches = (entry) => {
@@ -42,10 +51,16 @@ export default function XSiteFrame({ active, children }) {
                     if (entry.id === 'agents') return active === '/x-workbench' || roundtablePage
                     return false
                   }
-                  const visible = group.items.filter((entry) => !entry.nested)
-                  const on = visible.length === 1 ? group.items.some(matches) : matches(item)
+                  const on = matches(item)
+                  const Icon = TAB_ICONS[item.id]
                   const className = `${s.tab} ${on ? s.tabOn : ''}`
-                  const label = <>{item.short || item.label}{item.beta ? <span className={`${u.chip} ${u.chipSm}`}>beta</span> : null}</>
+                  const label = (
+                    <>
+                      {Icon ? <Icon size={15} stroke={1.9} aria-hidden="true" /> : null}
+                      <span>{item.short || item.label}</span>
+                      {item.beta ? <span className={`${u.chip} ${u.chipSm}`}>beta</span> : null}
+                    </>
+                  )
                   return item.external
                     ? <a key={item.id} className={className} href={href} target="_blank" rel="noopener noreferrer" title={item.label}>{label}</a>
                     : <Link key={item.id} className={className} href={href} title={item.label} aria-current={on ? 'page' : undefined}>{label}</Link>
@@ -58,7 +73,10 @@ export default function XSiteFrame({ active, children }) {
             <a className={s.hdrMain} href={MAIN_SITE}>
               阿燃主站<span className={s.hdrMainMark} aria-hidden="true">↗</span>
             </a>
-            <Link className={s.hdrPrimary} href="/extension">获取插件</Link>
+            <Link className={s.hdrPrimary} href="/extension">
+              <IconDownload size={15} stroke={2} aria-hidden="true" />
+              获取插件
+            </Link>
             <AccountMenu returnTo={returnTo} />
           </div>
         </div>

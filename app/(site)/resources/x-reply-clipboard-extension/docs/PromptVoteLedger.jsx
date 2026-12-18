@@ -31,7 +31,7 @@ export default function PromptVoteLedger() {
     return <p className="m-0 text-[13px] leading-6 text-[var(--site-muted)]">正在读取已发帖的赞和踩。</p>
   }
   if (!payload.ok) {
-    return <p className="m-0 text-[13px] leading-6 text-[var(--site-muted)]">赞和踩暂时读不出来。修改记录仍在下面。</p>
+    return <p className="m-0 text-[13px] leading-6 text-[var(--site-muted)]">赞和踩暂时读不出来。修改记录仍保留。</p>
   }
 
   const groups = payload.groups || {}

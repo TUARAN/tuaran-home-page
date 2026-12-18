@@ -80,7 +80,7 @@ test('every available shop item has a valid href; coming items stay placeholder'
   }
 })
 
-test('site header picks include 甄选小店 with shop icon badge next to 大互动理论', () => {
+test('site header picks include 甄选小店 with shop icon badge next to 大互动智能体', () => {
   assert.match(siteHeaderSource, /label: '甄选小店'/)
   assert.match(siteHeaderSource, /href: '\/shop'/)
   assert.match(siteHeaderSource, /tone: 'shop'/)
@@ -90,9 +90,9 @@ test('site header picks include 甄选小店 with shop icon badge next to 大互
   // 类名必须逐字出现在源码里，避免动态拼接导致样式丢失。
   assert.match(siteHeaderSource, /'site-header-pick-shop'/)
   const pickBlock = siteHeaderSource.match(/const HEADER_RECOMMENDATIONS = \[[\s\S]*?\]/)?.[0] ?? ''
-  const xIndex = pickBlock.indexOf('大互动理论')
+  const xIndex = pickBlock.indexOf('大互动智能体')
   const shopIndex = pickBlock.indexOf('甄选小店')
-  assert.ok(xIndex >= 0 && shopIndex > xIndex, '甄选小店应排在 大互动理论 旁边之后')
+  assert.ok(xIndex >= 0 && shopIndex > xIndex, '甄选小店应排在 大互动智能体 旁边之后')
 })
 
 test('globals.css styles the shop pick tone in light and dark themes', () => {

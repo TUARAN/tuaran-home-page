@@ -41,22 +41,36 @@ export function useWorkbenchPlatform() {
   return [platform, setPlatform]
 }
 
+const PLATFORM_COPY = {
+  x: { mark: 'X', detail: '评论 · 点赞 · 互关 · 发帖 · 社群' },
+  juejin: { mark: '掘', detail: '签到补签 · 沸点 · 文章草稿' },
+}
+
 export default function PlatformPicker({ platform, onChange }) {
   return (
     <div className={s.platformPicker} role="tablist" aria-label="平台">
       {WORKBENCH_PLATFORMS.map((item) => {
         const on = item.id === platform
+        const copy = PLATFORM_COPY[item.id] || { mark: item.label.slice(0, 1), detail: item.intro }
         return (
           <button
             key={item.id}
             type="button"
             role="tab"
             aria-selected={on}
+            data-platform={item.id}
             className={`${s.platformTab} ${on ? s.platformTabOn : ''}`}
             onClick={() => onChange(item.id)}
           >
-            {item.label}
-            {item.beta ? <span className={`${u.chip} ${u.chipSm}`}>beta</span> : null}
+            <span className={s.platformMark} aria-hidden="true">{copy.mark}</span>
+            <span className={s.platformCopy}>
+              <span className={s.platformName}>
+                {item.label}
+                {item.beta ? <span className={`${u.chip} ${u.chipSm}`}>beta</span> : null}
+              </span>
+              <span className={s.platformDetail}>{copy.detail}</span>
+            </span>
+            <span className={s.platformState} aria-hidden="true">{on ? '当前' : '切换'}</span>
           </button>
         )
       })}

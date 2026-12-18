@@ -13,8 +13,8 @@ export const WORKBENCH_MENU_GROUPS = [
     id: 'reading',
     label: '读本',
     items: [
-      { id: 'theory', label: '大互动理论', short: '读本', href: '/theory' },
-      { id: 'grokbot', label: 'Grokbot 秘籍', short: 'Grokbot', href: '/grokbot', nested: true },
+      { id: 'theory', label: '大互动理论', short: '大互动理论', href: '/theory' },
+      { id: 'grokbot', label: 'Grokbot 秘籍', short: 'Grokbot 秘籍', href: '/grokbot', nested: true },
     ],
   },
 ]

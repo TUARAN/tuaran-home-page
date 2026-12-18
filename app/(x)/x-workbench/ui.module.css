@@ -2,24 +2,22 @@
    颜色、圆角、高度只取 frame.module.css 里 .app 上的 token，这里不写死。
    新功能先组合这些类；确实需要新形态时在这里加变体，不在页面样式里另起一套。 */
 
-/* 按钮
-   .btn 默认是次按钮（白底描边）；.primary 主按钮（每屏最多一个）；.ghost 无框文字按钮；.on 选中态（筛选、账号切换）。
-   尺寸：默认 40，.sm 32，.square 等宽方钮；触屏由 token 统一抬到 44 / 36。 */
-.btn { --h: var(--hMd); display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--h); padding: 0 16px; border: 1px solid var(--line2); border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; }
-.btn:hover { border-color: var(--ink); background: var(--wash); }
+/* 按钮 */
+.btn { --h: var(--hMd); display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--h); padding: 0 17px; border: 1px solid var(--line2); border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
+.btn:hover { border-color: var(--accentLine); background: var(--accentSoft); color: var(--accentInk); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
-.btn:disabled:hover { border-color: var(--line2); background: var(--paper); }
-.btn.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
-.btn.primary:hover { border-color: var(--accentInk); background: var(--accentInk); }
-.btn.primary:disabled:hover { border-color: var(--accent); background: var(--accent); }
-.btn.ghost { border-color: transparent; background: transparent; color: var(--sub); }
+.btn:disabled:hover { border-color: var(--line2); background: var(--paper); color: var(--ink); }
+.btn.primary { border-color: transparent; background: linear-gradient(135deg, var(--accent), #4f46e5); color: #fff; box-shadow: 0 9px 20px -11px rgba(37, 99, 235, .65); }
+.btn.primary:hover { filter: brightness(1.05); color: #fff; }
+.btn.primary:disabled:hover { filter: none; background: linear-gradient(135deg, var(--accent), #4f46e5); color: #fff; }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--sub); box-shadow: none; }
 .btn.ghost:hover { background: var(--wash); color: var(--ink); }
 .btn.on { border-color: var(--accentLine); background: var(--accentSoft); color: var(--accentInk); }
 .sm { --h: var(--hSm); padding: 0 12px; font-size: 13px; }
 .square { min-width: var(--h); padding: 0; }
-.link { border: 0; background: none; padding: 0; color: var(--ink); cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line2); }
-.link:hover { text-decoration-color: var(--ink); }
-.btn:focus-visible, .link:focus-visible, .input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.link { border: 0; background: none; padding: 0; color: var(--accentInk); cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--accentLine); }
+.link:hover { text-decoration-color: var(--accent); }
+.btn:focus-visible, .link:focus-visible, .input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* 标签：只表达状态，不可点。语义色固定五种，别再按页面新增。 */
 .chip { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 999px; background: var(--wash); color: var(--sub); font-size: 11.5px; font-weight: 700; line-height: 1; white-space: nowrap; }
@@ -31,22 +29,22 @@
 .chipMuted { border-color: var(--line); background: var(--paper); color: var(--faint); }
 
 /* 卡片：唯一的边框色、圆角和内边距；.flush 去掉内边距，给内部自带分隔的卡片用。 */
-.card { min-width: 0; padding: var(--cardPad); border: 1px solid var(--edge); border-radius: var(--rCard); background: var(--paper); }
+.card { min-width: 0; padding: var(--cardPad); border: 1px solid var(--edge); border-radius: var(--rCard); background: var(--paper); box-shadow: 0 1px 2px rgba(15, 23, 42, .035), 0 18px 40px -32px rgba(15, 23, 42, .25); }
 .flush { padding: 0; overflow: hidden; }
 .cardHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
-.cardHead h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.cardHead h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
 .cardHead span { color: var(--sub); font-size: 13px; }
 
 /* 输入：与按钮同高；手机端字号 16 防止 iOS 自动放大。 */
 .input { min-width: 0; min-height: var(--hMd); padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--rCtl); background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; }
-.input:focus-visible { border-color: var(--ink); }
+.input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accentSoft); }
 .inputSm { min-height: var(--hSm); padding: 0 10px; font-size: 13px; }
 .area { width: 100%; min-height: 140px; padding: 10px 12px; resize: vertical; line-height: 1.6; }
 
 /* 排版 */
-.h2 { margin: 0 0 4px; font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
-.subHead { margin: 0 0 12px; font-size: 17px; font-weight: 800; }
-.hint { margin: 0 0 16px; color: var(--sub); font-size: 14px; line-height: 1.6; }
+.h2 { margin: 0 0 4px; font-size: 24px; font-weight: 800; letter-spacing: -.025em; }
+.subHead { margin: 0 0 12px; font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+.hint { margin: 0 0 16px; color: var(--sub); font-size: 14px; line-height: 1.65; }
 .note { color: var(--sub); font-size: 13px; }
 .error { color: var(--badInk); }
 .empty { padding: 36px 8px; color: var(--sub); line-height: 1.8; text-align: center; }
@@ -54,13 +52,13 @@
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
-/* 分区：标题左侧一条强调色竖线，板块间距固定 48 / 手机 28。 */
+/* 分区：标题左侧一条强调色竖条，板块间距固定 48 / 手机 28。 */
 .section { margin: 0 0 48px; scroll-margin-top: calc(var(--stickTop) + 16px); }
 .section:last-child { margin-bottom: 0; }
-.sectionHead { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; }
-.sectionMark { flex: none; width: 4px; height: 26px; border-radius: 2px; background: var(--accent); }
-.sectionTitle { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em; }
-.sectionQ { margin: 0; color: var(--sub); font-size: 15px; }
+.sectionHead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 20px; }
+.sectionMark { flex: none; width: 4px; height: 26px; border-radius: 2px; background: linear-gradient(180deg, var(--accent), #38bdf8); }
+.sectionTitle { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.2; letter-spacing: -.025em; }
+.sectionQ { margin: 0; color: var(--sub); font-size: 14.5px; }
 
 /* 表格 */
 .tableWrap { margin-top: 12px; overflow-x: auto; }
@@ -76,11 +74,11 @@
 @media (max-width: 640px) {
   .input { font-size: 16px; }
   .area { min-height: 120px; }
-  .h2 { font-size: 20px; }
+  .h2 { font-size: 21px; }
   .hint { margin-bottom: 14px; font-size: 13.5px; line-height: 1.65; }
   .row { gap: 10px; }
   .section { margin-bottom: 28px; }
-  .sectionHead { gap: 10px; margin-bottom: 14px; }
+  .sectionHead { gap: 8px 10px; margin-bottom: 14px; }
   .sectionMark { height: 22px; }
   .sectionTitle { font-size: 21px; }
   .table { min-width: 320px; }
@@ -88,10 +86,10 @@
 }
 @media (hover: none) {
   .btn:active { background: var(--line); }
-  .btn.primary:active { background: var(--accentInk); }
+  .btn.primary:active { filter: brightness(.94); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .btn { transition: background .15s, border-color .15s, color .15s; }
+  .btn { transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, filter .15s ease; }
   .skeleton { animation: skeletonShift 1.4s ease-in-out infinite; }
 }
 

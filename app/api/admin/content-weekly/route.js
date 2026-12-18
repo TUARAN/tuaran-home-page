@@ -7,6 +7,7 @@ import { readThroughEdgeCache } from '../../../../lib/db/edgeCache.mjs'
 import { CONTENT_TYPE_GROUP } from '../../../../lib/content/contentRegistry'
 import { cumulativeAnalyticsWindow, equalComparisonWindow, shanghaiDayStartMs } from '../../../../lib/site/analyticsSources.mjs'
 import { loadTodayQualifiedReadingSnapshot, mapReadingVisitor, visitorKeySql } from '../../../../lib/admin/readingTodayAnalytics.mjs'
+import { buildSiteWeeklyChangelogSnapshot } from '../../../../lib/admin/siteWeeklyChangelog.mjs'
 import { READER_USER_PREFIX } from '../../../../lib/automation/engagementBot'
 
 export const runtime = 'edge'
@@ -87,6 +88,7 @@ function unavailable(days, cumulative = false) {
     likes: { total: 0, previousTotal: 0, top: [] },
     comments: { recent: [], total: { all: 0, period: 0, articles: 0 } },
     newsletter: { active: 0, period: 0 },
+    siteWeekly: buildSiteWeeklyChangelogSnapshot(),
   })
 }
 
@@ -291,6 +293,7 @@ async function buildWeeklyAnalytics(db, { days, cumulative }) {
       total: { all: Number(commentTotal?.total_comments) || 0, period: Number(commentTotal?.period_comments) || 0, articles: Number(commentTotal?.article_count) || 0 },
     },
     newsletter: { active: Number(newsletterTotal?.active) || 0, period: Number(newsletterTotal?.period_total) || 0 },
+    siteWeekly: buildSiteWeeklyChangelogSnapshot(now),
   }
 }
 

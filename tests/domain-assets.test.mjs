@@ -240,8 +240,10 @@ test('domain management sits under personal private assets and is independently 
     ['/admin/nsfw', '私密媒体', 'nsfw'],
     ['/admin/bookmark-nav', '书签导航', 'bookmark'],
     ['/admin/domains', '域名管理', 'domain'],
+    ['/admin/ai-subscriptions', '模型订阅', 'aiSubscriptions'],
     ['/admin/wallpapers', '壁纸资源', 'wallpaper'],
   ])
+  assert.deepEqual(resolveAdminTrail('/admin/ai-subscriptions').map((item) => item.label), ['个人空间', '模型订阅'])
   assert.equal(isActiveAdminPath('/admin/domains', '/admin/personal', personal.activePaths), true)
   assert.deepEqual(resolveAdminTrail('/admin/domains').map((item) => item.label), ['个人空间', '域名管理'])
 

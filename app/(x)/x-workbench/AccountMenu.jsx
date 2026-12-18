@@ -44,7 +44,7 @@ export default function AccountMenu({ returnTo, inOps = false }) {
           <p className={s.menuWho}>已登录 · {label}</p>
           <a className={s.menuItem} role="menuitem" href="https://2aran.com/account">账号与订阅</a>
           {inOps
-            ? <Link className={s.menuItem} role="menuitem" href="/x-workbench">回到 X大互动</Link>
+            ? <Link className={s.menuItem} role="menuitem" href="/x-workbench">回到大互动</Link>
             : <Link className={s.menuItem} role="menuitem" href="/x-workbench/ops">{isOwner ? '站长后台' : '账号与插件'}</Link>}
           <a className={s.menuItem} role="menuitem" href={MAIN_SITE}>阿燃主站<span className={s.hdrMainMark} aria-hidden="true">↗</span></a>
           <a className={`${s.menuItem} ${s.menuExit}`} role="menuitem" href={logoutHref}>退出登录</a>

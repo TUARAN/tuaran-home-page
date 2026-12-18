@@ -11,7 +11,13 @@
   const STORAGE_KEY = "jjiaSettings";
   const STATE_KEY = "jjiaState";
   const DAILY_LIMIT = 3;
-  const TASK_NAMES = { checkin: "daily-checkin", pin: "pin-post", article: "article-post" };
+  const TASK_NAMES = {
+    checkin: "daily-checkin",
+    makeupCheckin: "checkin-makeup",
+    pin: "pin-post",
+    article: "article-post"
+  };
+  const MAKEUP_MISS_CLASS_RE = /(miss|unsigned|supp|absent|need.?sign|wait|补签)/i;
   function mode(settings) {
     return settings?.mode === "classic" ? "classic" : "daily";
   }
@@ -31,18 +37,262 @@
   function hasApiKey(settings) {
     return /^sk-\S{8,}$/.test(String(settings?.apiKey || "").trim());
   }
+  function makeupCheckinEnabled(settings) {
+    if (!settings?.enabled?.checkin) return false;
+    return settings.enabled.makeupCheckin !== false;
+  }
+  function shouldRunMakeup(settings, state, now = Date.now()) {
+    if (!makeupCheckinEnabled(settings)) return false;
+    return state?.makeupSweepDay !== dayKey(now);
+  }
   function dailyCount(task, state, now = Date.now()) {
     const daily = state?.[task + "Daily"];
     return daily?.day === dayKey(now) ? Math.max(0, Number(daily.count) || 0) : 0;
   }
   function shouldRun(task, settings, state, now = Date.now()) {
     if (!settings?.enabled?.[task]) return false;
-    if (task === "checkin") return state?.checkinDay !== dayKey(now) && now >= (state?.checkinRetryAt || 0);
-    if (!hasApiKey(settings)) return false;
+    if (task === "checkin") {
+      const inRetry = (state?.checkinRetryAt || 0) > now;
+      const todayDone = state?.checkinDay === dayKey(now);
+      const todayDue = !todayDone && !inRetry;
+      const makeupDue = shouldRunMakeup(settings, state, now) && (!inRetry || todayDone);
+      return todayDue || makeupDue;
+    }
     if (mode(settings) === "daily" && dailyCount(task, state, now) >= DAILY_LIMIT) return false;
     const pending = state?.[task + "Pending"];
     const claimExpired = pending?.phase === "claim" && now - pending.createdAt > 15 * 60000;
     return now >= (state?.[task + "NextAt"] || 0) && (!pending || claimExpired);
+  }
+  function isVisibleElement(element) {
+    if (!element || element.disabled) return false;
+    const style = element.ownerDocument?.defaultView?.getComputedStyle?.(element);
+    if (style && (style.display === "none" || style.visibility === "hidden" || style.opacity === "0")) return false;
+    return element.getClientRects?.().length > 0;
+  }
+  function elementText(element) {
+    return String(element?.textContent || "").replace(/\s+/g, " ").trim();
+  }
+  function signinDayContainer(doc) {
+    const root = doc?.body || doc;
+    if (!root?.querySelector) return null;
+    return root.querySelector(".day-container") || root.querySelector(".calendar-day.day")?.closest(".day-container") || null;
+  }
+  function byteModalIsOpen(modal) {
+    const wrapper = modal?.querySelector?.(".byte-modal__wrapper");
+    if (!wrapper) return isVisibleElement(modal);
+    const inline = wrapper.getAttribute("style") || "";
+    if (/display:\s*none/i.test(inline)) return false;
+    return isVisibleElement(wrapper);
+  }
+  function listOpenByteModals(doc) {
+    const root = doc?.body || doc;
+    if (!root?.querySelectorAll) return [];
+    return [...root.querySelectorAll(".message-modal.byte-modal, .byte-modal")].filter(byteModalIsOpen);
+  }
+  function makeupPendingOnPage(doc) {
+    return listMakeupDayElements(doc).length > 0;
+  }
+  function listMakeupDayElements(doc) {
+    const container = signinDayContainer(doc);
+    if (!container) return [];
+    return [...container.querySelectorAll(".calendar-day.day")]
+      .filter((day) => isVisibleElement(day) && day.querySelector(".pre-miss"));
+  }
+  function parseSigninMonth(doc) {
+    const root = doc?.body || doc;
+    const text = elementText(root?.querySelector?.(".calendar-panel, .check-in-calendar, .sign-page")) || String(root?.innerText || "");
+    const match = text.match(/(\d{4})\s*年\s*(\d{1,2})\s*月/) || String(root?.innerText || "").match(/(\d{4})\s*年\s*(\d{1,2})\s*月/);
+    if (!match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    if (!year || month < 1 || month > 12) return null;
+    return { year, month };
+  }
+  function makeupDayKeyFromElement(doc, dayCell) {
+    if (!dayCell) return "";
+    const figure = dayCell.querySelector?.(".pre-miss .figure.bold, .pre-miss .figure, .figure.bold, .figure");
+    const dayNum = Number(String(figure?.textContent || "").replace(/\s+/g, "").trim());
+    if (!dayNum || dayNum < 1 || dayNum > 31) return "";
+    const monthInfo = parseSigninMonth(doc);
+    if (!monthInfo) return "";
+    const mm = String(monthInfo.month).padStart(2, "0");
+    const dd = String(dayNum).padStart(2, "0");
+    return `${monthInfo.year}-${mm}-${dd}`;
+  }
+  function shanghaiDayUnixSeconds(dayKey) {
+    const parts = String(dayKey || "").split("-").map(Number);
+    if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return 0;
+    const iso = `${parts[0]}-${String(parts[1]).padStart(2, "0")}-${String(parts[2]).padStart(2, "0")}T00:00:00+08:00`;
+    const ms = Date.parse(iso);
+    return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
+  }
+  async function requestMakeupSupplement(dayKey) {
+    const date = shanghaiDayUnixSeconds(dayKey);
+    if (!date || typeof fetch !== "function") return { ok: false, msg: "invalid-date" };
+    const response = await fetch("https://api.juejin.cn/growth_api/v1/check_in_supp?aid=2608&spider=0", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ date })
+    });
+    const payload = await response.json().catch(() => ({}));
+    const errNo = Number(payload?.err_no);
+    const msg = String(payload?.err_msg || "");
+    if (errNo === 0) return { ok: true, payload };
+    if (/补签卡|makeup.?card|no.*card|supp.*card/i.test(msg) || /补签卡/.test(msg)) return { ok: false, noCard: true, msg };
+    if (/Duplicate|uniq_check_in|already|已签|重复/i.test(msg)) return { ok: false, alreadyDone: true, msg };
+    return { ok: false, msg };
+  }
+  function pickMakeupActivateTargets(dayCell) {
+    if (!dayCell) return [];
+    const miss = dayCell.matches?.(".pre-miss")
+      ? dayCell
+      : dayCell.querySelector?.(".pre-miss");
+    const resign = miss?.querySelector?.(".re-sign") || dayCell.querySelector?.(".re-sign");
+    const day = miss?.closest?.(".calendar-day.day") || dayCell.closest?.(".calendar-day.day") || dayCell;
+    return [resign, miss, day].filter((el, index, list) => el && list.indexOf(el) === index);
+  }
+  function pickMakeupDayElement(doc, skipKeys = new Set()) {
+    const days = listMakeupDayElements(doc);
+    for (const day of days) {
+      const key = makeupDayKeyFromElement(doc, day);
+      if (key && skipKeys.has(key)) continue;
+      return day;
+    }
+    if (days.length && !skipKeys.size) return days[0];
+    const root = doc?.body || doc;
+    if (!root?.querySelectorAll) return null;
+    const container = signinDayContainer(doc) || root;
+    const labels = [...container.querySelectorAll("span.re-sign, .re-sign.plain-text")].filter((el) => {
+      if (!isVisibleElement(el)) return false;
+      return /待补签/.test(elementText(el));
+    });
+    for (const label of labels) {
+      const cell = label.closest(".pre-miss") || label.closest(".calendar-day.day");
+      if (cell && isVisibleElement(cell)) return cell;
+    }
+    return null;
+  }
+  function makeupModalVisible(doc) {
+    return listOpenByteModals(doc).some((modal) => /使用\s*\d+\s*张补签卡/.test(elementText(modal.querySelector("h2"))));
+  }
+  function pickMakeupConfirmButton(doc) {
+    for (const modal of listOpenByteModals(doc)) {
+      const title = elementText(modal.querySelector("h2.header, h2"));
+      if (/补签卡不足/.test(title)) return null;
+      if (!/使用\s*\d+\s*张补签卡/.test(title)) continue;
+      const hit = [...modal.querySelectorAll("button.ui-btn.btn.primary, button.ui-btn.primary, button.btn.primary, button")].find((el) => {
+        if (!isVisibleElement(el)) return false;
+        return /确定补签|确认补签|立即补签/.test(elementText(el));
+      });
+      if (hit) return hit;
+    }
+    return null;
+  }
+  function pickMakeupSuccessDismiss(doc) {
+    for (const modal of listOpenByteModals(doc)) {
+      if (!/补签成功/.test(elementText(modal.querySelector("h2.header, h2")))) continue;
+      const hit = [...modal.querySelectorAll("button.ui-btn.btn.primary, button.ui-btn.primary, button.btn.primary, button")].find((el) => {
+        if (!isVisibleElement(el)) return false;
+        const text = elementText(el);
+        return text && !/再想|取消|关闭|兑换/.test(text);
+      });
+      if (hit) return hit;
+    }
+    return null;
+  }
+  function makeupStepDelayMs(random = Math.random) {
+    const [min, max] = [2800, 5200];
+    return min + Math.floor(Math.max(0, Math.min(0.999999, Number(random()) || 0)) * (max - min + 1));
+  }
+  function activateElement(element) {
+    if (!element) return false;
+    const doc = element.ownerDocument;
+    const view = doc?.defaultView;
+    if (!view) return false;
+    element.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+    try { element.focus?.({ preventScroll: true }); } catch { /* optional */ }
+    const rect = element.getBoundingClientRect?.();
+    const cx = rect ? rect.left + rect.width / 2 : 0;
+    const cy = rect ? rect.top + rect.height / 2 : 0;
+    const base = {
+      bubbles: true,
+      cancelable: true,
+      view,
+      clientX: cx,
+      clientY: cy,
+      screenX: cx,
+      screenY: cy,
+      button: 0,
+      buttons: 1
+    };
+    const PointerEventCtor = view.PointerEvent || view.MouseEvent;
+    try {
+      element.dispatchEvent(new PointerEventCtor("pointerdown", { ...base, pointerId: 1, pointerType: "mouse", isPrimary: true }));
+      element.dispatchEvent(new view.MouseEvent("mousedown", base));
+      element.dispatchEvent(new PointerEventCtor("pointerup", { ...base, pointerId: 1, pointerType: "mouse", isPrimary: true }));
+      element.dispatchEvent(new view.MouseEvent("mouseup", base));
+      element.dispatchEvent(new view.MouseEvent("click", base));
+    } catch {
+      for (const type of ["mousedown", "mouseup", "click"]) {
+        element.dispatchEvent(new view.MouseEvent(type, base));
+      }
+    }
+    if (typeof element.click === "function") element.click();
+    return true;
+  }
+  function activateElementInPage(element) {
+    if (!element || !element.ownerDocument) return Promise.resolve(false);
+    const doc = element.ownerDocument;
+    const view = doc.defaultView;
+    if (!view) return Promise.resolve(false);
+    const token = `jjia-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    element.setAttribute("data-jjia-click-token", token);
+    element.scrollIntoView?.({ block: "center", inline: "center", behavior: "smooth" });
+    return new Promise((resolve) => {
+      const timeout = view.setTimeout(() => {
+        view.removeEventListener("message", onMessage);
+        element.removeAttribute?.("data-jjia-click-token");
+        resolve(activateElement(element));
+      }, 2500);
+      function onMessage(event) {
+        if (event.source !== view || event.data?.type !== "jjia-page-click-result" || event.data.token !== token) return;
+        view.clearTimeout(timeout);
+        view.removeEventListener("message", onMessage);
+        element.removeAttribute?.("data-jjia-click-token");
+        resolve(Boolean(event.data.ok));
+      }
+      view.addEventListener("message", onMessage);
+      const script = doc.createElement("script");
+      script.textContent = `(function(){
+        var el = document.querySelector('[data-jjia-click-token="${token}"]');
+        var ok = false;
+        try {
+          if (el) { el.click(); ok = true; }
+        } catch (e) {}
+        window.postMessage({ type: "jjia-page-click-result", token: "${token}", ok: ok }, location.origin);
+      })();`;
+      (doc.head || doc.documentElement).appendChild(script);
+      script.remove();
+    });
+  }
+  function pickMakeupDismissButton(doc) {
+    const root = doc?.body || doc;
+    if (!root?.querySelectorAll) return null;
+    return [...root.querySelectorAll("button, [role='button'], [aria-label]")].find((el) => {
+      if (!isVisibleElement(el)) return false;
+      const text = elementText(el);
+      return text === "取消" || text === "关闭" || el.getAttribute("aria-label") === "close";
+    }) || null;
+  }
+  function makeupBlockedText(doc) {
+    for (const modal of listOpenByteModals(doc)) {
+      const title = elementText(modal.querySelector("h2.header, h2"));
+      if (/补签卡不足/.test(title)) return true;
+      const desc = elementText(modal.querySelector(".desc, .byte-modal__body"));
+      if (/没有补签卡|当前你还没有补签卡/.test(desc)) return true;
+    }
+    return false;
   }
   function completedState(task, state, pace, now = Date.now(), random = Math.random) {
     return {
@@ -87,7 +337,15 @@
     if (task === "article" && (!title || body.length < 400)) throw new Error("文章内容不完整");
     return { title, body: task === "pin" ? formatPinBody(body) : `${body}\n\n来源：${sourceUrl}`, sourceUrl };
   }
-  const api = { PATHS, PROFILES, STORAGE_KEY, STATE_KEY, DAILY_LIMIT, TASK_NAMES, mode, dayKey, intervalMs, taskFromPath, hasApiKey, dailyCount, shouldRun, completedState, draftSavedStatus, formatPinBody, cleanGenerated };
+  const api = {
+    PATHS, PROFILES, STORAGE_KEY, STATE_KEY, DAILY_LIMIT, TASK_NAMES, mode, dayKey, intervalMs, taskFromPath,
+    hasApiKey, makeupCheckinEnabled, shouldRunMakeup, dailyCount, shouldRun, isVisibleElement, elementText,
+    signinDayContainer, parseSigninMonth, makeupDayKeyFromElement, shanghaiDayUnixSeconds, requestMakeupSupplement,
+    listMakeupDayElements, makeupPendingOnPage, pickMakeupDayElement, pickMakeupActivateTargets, makeupModalVisible,
+    pickMakeupConfirmButton, pickMakeupSuccessDismiss, pickMakeupDismissButton, makeupBlockedText,
+    makeupStepDelayMs, activateElement, activateElementInPage,
+    completedState, draftSavedStatus, formatPinBody, cleanGenerated
+  };
   root.JuejinInteractionCore = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

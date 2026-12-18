@@ -103,7 +103,8 @@ test('公开监控路由允许匿名读取，并挂在 x-workbench 路由表上'
     source('app/api/x-workbench/[...path]/route.js'),
   ])
   assert.match(route, /allowAnonymousGet: true/)
-  assert.match(route, /platform: 'x'/)
+  assert.match(route, /platformParam|platform =/)
+  assert.match(route, /readExtensionMonitor\(db,\s*\{[\s\S]*platform/)
   assert.match(route, /isOwnerUser\(user\)/)
   assert.match(dispatch, /import \* as monitor from/)
   assert.match(dispatch, /leaderboard, monitor, observe/)
@@ -130,10 +131,13 @@ test('首页在智能体卡片之后渲染插件现场，日历默认展开并�
     source('app/(x)/x-workbench/WorkbenchClient.jsx'),
     source('app/(x)/x-workbench/MonitorSection.jsx'),
   ])
-  assert.match(home, /<MonitorSection \/>/)
-  assert.ok(home.indexOf('<MonitorSection />') > home.indexOf('id="agents"'))
+  assert.match(home, /<PlatformPicker/)
+  assert.match(home, /<MonitorSection platform="x" \/>/)
+  assert.ok(home.indexOf('<MonitorSection platform="x" />') > home.indexOf('id="agents"'))
+  assert.match(home, /<MonitorSection platform="juejin" \/>/)
   assert.match(section, /useState\(true\)/) // calendarOpen 默认展开
   assert.match(section, /OBSERVED_AGENTS/)
+  assert.match(section, /platform=\$\{encodeURIComponent\(platform\)\}/)
   assert.match(section, /account=\$\{encodeURIComponent\(queryAccount\)\}/)
   assert.match(section, /changeAccount/)
   assert.match(section, /aria-expanded=\{calendarOpen\}/)

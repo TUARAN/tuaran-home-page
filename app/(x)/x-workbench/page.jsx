@@ -4,7 +4,7 @@ export const dynamic = 'force-static'
 
 export const metadata = {
   metadataBase: new URL('https://x.2aran.com'),
-  title: { absolute: 'X大互动' },
+  title: { absolute: '大互动' },
   description: '浏览器插件执行任务，本站实时汇总动作与状态。',
   alternates: { canonical: '/' },
   robots: { index: false, follow: false },

@@ -34,16 +34,16 @@ const DOWNLOAD_URL = '/api/resources/deliver?resourceKey=resource%3Ax-reply-clip
 const SOURCE_VERSION = JSON.parse(readFileSync(join(process.cwd(), 'tools/x-reply-clipboard-extension/manifest.json'), 'utf8')).version
 const DOWNLOAD_VERSION = getResourceDelivery('resource:x-reply-clipboard-extension', 'extension-zip')?.fileName?.match(/-v([\d.]+)\.zip$/)?.[1] || ''
 
-const title = 'X 大互动智能体：评论、点赞、关注与定时发帖'
+const title = '大互动智能体：X 与掘金本地任务'
 const description =
-  'X 大互动智能体通过 Chrome 扩展在本地运行，按任务状态调度评论、点赞、关注管理和定时发帖。'
-const shareText = 'X 大互动智能体：在本地面板查看评论、点赞、关注和定时发帖的任务进度。'
+  '大互动智能体通过 Chrome 扩展在本地运行：X 侧排班评论、点赞、互关与发帖；掘金侧签到补签、沸点与文章草稿，按当前站点切换。'
+const shareText = '大互动智能体：X 与掘金任务在本地面板查看进度；模型与社区回执共用一套。'
 
 const VERSION_HISTORY = [
   {
     version: SOURCE_VERSION,
-    title: 'v5 本地测试：对话主界面与执行页签收敛',
-    description: '打开面板先看到对话框，可直接问排班、今日数据和报警；启动没被确认的任务自动修复，执行页签最多一个，过程中最多再多一个。尚未打包，下载包里没有。',
+    title: 'v5.26 本地测试：多平台单包 + 掘金对话式智能体',
+    description: '同一扩展在 x.com 与 juejin.cn 切换任务；掘金为对话面板（签到并补签、沸点、草稿），补签走页面点击与数秒间隔。X 侧对话 Harness 与排班不变。尚未打包，下载包里没有。',
     current: true,
   },
   {
@@ -364,7 +364,7 @@ const VERSION_HISTORY = [
 ]
 
 export const metadata = {
-  title: { absolute: 'X 大互动智能体插件｜X大互动' },
+  title: { absolute: '大互动智能体插件｜大互动' },
   description,
   keywords: [
     'X 评论回复',
@@ -453,8 +453,8 @@ export default function XReplyClipboardResourcePage() {
   return (
     <XPage
       active="/extension"
-      title="X 大互动智能体插件"
-      intro="评论、点赞、关注、发帖、社群和清理，在本地面板里按排班轮换。"
+      title="大互动智能体插件"
+      intro="X：评论、点赞、互关、发帖与社群，按排班轮换。掘金：签到与页面补签、沸点、草稿，对话面板驱动。"
       meta={<><span>本地源码 v{SOURCE_VERSION}</span><span>下载包 v{DOWNLOAD_VERSION || '待核对'}</span><span>Manifest V3 · 本地运行 · 多模型可选</span></>}
     >
       <ContentPvBeacon category="resource" slug={RESOURCE_SLUG} />

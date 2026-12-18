@@ -964,7 +964,7 @@ test('任务台区分待处理与排队中，并按计划时间排序', async ()
 
 // 全历史聚合与每日名额使用实际 SQLite 约束验证。
 const { distributionHistory, readCatchupDay, claimCatchupDay } = await import('../lib/distribution/catchup.js')
-test('catchup import order uniqueness, historical successes and daily continuation', async () => {
+test('catchup import order uniqueness, historical successes and daily allocation', async () => {
   const db = await createD1()
   const raw = { title: 'One', url: 'https://2aran.com/articles/one', contentKey: 'article:one', markdown: '# One\nBody', platformIds: ['juejin', 'csdn'] }
   const first = await createDistributionJob(db, raw, { catchupOrder: 1 })
@@ -987,7 +987,22 @@ test('catchup import order uniqueness, historical successes and daily continuati
   assert.equal((await readCatchupDay(db, history, now + 86400000)).jobId, second.id)
   assert.equal((await claimCatchupDay(db, now)).job.id, first.id)
   assert.equal((await claimCatchupDay(db, now + 86400000)).job.id, second.id)
-  assert.equal((await claimCatchupDay(db, now + 172800000)).job.id, second.id)
+  assert.equal((await claimCatchupDay(db, now + 172800000)).job, null)
+})
+
+test('catchup starts next unclaimed article next day instead of continuing unfinished', async () => {
+  const db = await createD1()
+  const raw = { title: 'One', url: 'https://2aran.com/articles/one', contentKey: 'article:one', markdown: '# One\nBody', platformIds: ['juejin', 'csdn'] }
+  const first = await createDistributionJob(db, raw, { catchupOrder: 1 })
+  const second = await createDistributionJob(db, { ...raw, contentKey: 'article:two', url: 'https://2aran.com/articles/two' }, { catchupOrder: 2 })
+  const now = Date.now() + 1000
+  assert.equal((await claimCatchupDay(db, now)).job.id, first.id)
+  await claimDistributionJob(db, first.id, first.token)
+  await reportDistributionResult(db, first.id, first.token, { platformId: 'juejin', status: 'published', articleUrl: 'https://example.com/one', agent: 'test', model: 'test' })
+  assert.equal((await claimCatchupDay(db, now + 1000)).job.id, first.id)
+  assert.equal((await claimCatchupDay(db, now + 86400000)).job.id, second.id)
+  const history = await distributionHistory(db)
+  assert.equal(history.backlog.find((job) => job.id === first.id).complete, false)
 })
 
 test('catchup requires daily allocation and filters reviewing/published from retries', async () => {

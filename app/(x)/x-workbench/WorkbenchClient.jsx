@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import XPage from './XPage'
 import MonitorSection from './MonitorSection'
 import AgentRobotAvatar from './AgentRobotAvatar'
+import RoundtableHall from '../../(site)/resources/big-interaction-whitepaper/roundtable/RoundtableHall'
 import { call, compact } from './api'
 import { interactionMarketLabel } from '../../../lib/interaction/marketProfile.js'
 import {
@@ -50,6 +51,7 @@ export default function WorkbenchClient() {
   const [platform, setPlatform] = useWorkbenchPlatform()
   const platformMeta = workbenchPlatform(platform)
   const [observe, setObserve] = useState(null)
+  const [roundtableDays, setRoundtableDays] = useState(null)
 
   useEffect(() => {
     if (platform !== 'x') {
@@ -58,6 +60,17 @@ export default function WorkbenchClient() {
     }
     call('/observe').then((res) => setObserve(res.ok ? res.data : { agents: [], gaps: ['暂时读不到，请稍后再试。'] }))
   }, [platform])
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/interaction/daily-top?all=1')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled) setRoundtableDays(Array.isArray(data?.days) ? data.days : [])
+      })
+      .catch(() => { if (!cancelled) setRoundtableDays([]) })
+    return () => { cancelled = true }
+  }, [])
 
   const ready = Boolean(observe)
   const agents = observe?.agents?.length ? observe.agents : OBSERVED_AGENTS.map((agent) => ({ ...agent, actions: {} }))
@@ -140,6 +153,18 @@ export default function WorkbenchClient() {
         {(observe?.gaps || []).map((gap) => <p key={gap} className={u.hint}>{gap}</p>)}
       </section> : null}
       {platform === 'x' ? <MonitorSection platform="x" /> : null}
+      {platform === 'x' ? (
+        <section id="roundtable" className={u.section}>
+          <div className={u.sectionHead}>
+            <span className={u.sectionMark} aria-hidden="true" />
+            <h2 className={u.sectionTitle}>圆桌</h2>
+            <p className={u.sectionQ}>每日互动前十上桌，切换日榜、周榜和月榜回看</p>
+          </div>
+          <div className={u.card}>
+            {roundtableDays ? <RoundtableHall days={roundtableDays} /> : <p className={u.hint}>正在读取圆桌记录。</p>}
+          </div>
+        </section>
+      ) : null}
     </XPage>
   )
 }

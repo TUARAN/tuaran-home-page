@@ -10,6 +10,7 @@ import ChapterNav from './ChapterNav'
 import { BOOK_GROUPS } from '../../../../lib/interaction/interactionBook.mjs'
 import { PracticeChapters, ReviewChapters, AppendixChapters } from '../x-reply-clipboard-extension/docs/ManualChapters'
 import DocsHashNavigation from '../x-reply-clipboard-extension/docs/DocsHashNavigation'
+import ProductionChapters from './ProductionChapters'
 import PlateExhibition from './PlateExhibition'
 import styles from './whitepaper.module.css'
 
@@ -20,7 +21,7 @@ const url = 'https://x.2aran.com/theory'
 const shareUrl = 'https://x.2aran.com/theory'
 const title = '大互动理论'
 const bookTitle = '大互动理论'
-const description = '从真实交流到智能体运营：方法、实践、复盘三篇，涵盖互动质量、插件运行、效果观察与持续修正。'
+const description = '从真实交流到内容生产线：方法、实践、内容生产线、复盘四篇，涵盖互动质量、插件运行、东尼分发、Grokbot、消费闭环与持续迭代。'
 const published = '2026-10-20'
 const updated = '2026-12-18'
 const archiveImageCount = archive.posts.reduce((count, post) => count + (Array.isArray(post.images) ? post.images.length : 0), 0)
@@ -43,7 +44,7 @@ function ArchivePostImages({ images }) {
 export const metadata = {
   title: { absolute: `${bookTitle}｜大互动` },
   description,
-  keywords: ['大互动理论', '真实互动', '反馈', '互动质量', '自我成长', '社交关系'],
+  keywords: ['大互动理论', '真实互动', '反馈', '互动质量', '内容生产线', '东尼分发', 'Grokbot', '自我成长', '社交关系'],
   alternates: { canonical: url },
   openGraph: { type: 'article', title: bookTitle, description, url, locale: 'zh_CN', images: ['/resources/big-interaction-whitepaper/03.jpg'] },
   twitter: { card: 'summary_large_image', title: bookTitle, description },
@@ -131,12 +132,12 @@ export default function BigInteractionWhitepaperPage() {
     <XPage
       active="/theory"
       title={title}
-      intro="从真实交流到智能体运营"
+      intro="从真实交流到内容生产线"
       meta={(
         <>
           <time dateTime={published}>{published}</time>
           <span>更新 {updated}</span>
-          <span>三篇 · 十五章 · 四则附录</span>
+          <span>四篇 · 二十一章 · 四则附录</span>
           <ContentPvBeacon category="resource" slug="big-interaction-whitepaper" display prefix="·" />
         </>
       )}
@@ -145,7 +146,7 @@ export default function BigInteractionWhitepaperPage() {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
 
         <DocsHashNavigation />
-        <nav aria-label="阅读起点" className={styles.readingStarts}><a href="#method">理解方法</a><a href="#multi-platform-strategy">多平台策略</a><a href="#quick-start">开始使用智能体</a><a href="#outcome-loop">查看效果与自迭代</a><Link href="/extension">获取插件 ↗</Link></nav>
+        <nav aria-label="阅读起点" className={styles.readingStarts}><a href="#method">理解方法</a><a href="#content-generation">内容生产线</a><a href="#content-distribution">东尼分发</a><a href="#multi-platform-strategy">多平台策略</a><a href="#quick-start">开始使用智能体</a><a href="#outcome-loop">查看效果与自迭代</a><Link href="/grokbot">Grokbot 秘籍 ↗</Link><Link href="/extension">获取插件 ↗</Link></nav>
         <div className={styles.readingLayout}>
           <ChapterNav />
 
@@ -156,7 +157,7 @@ export default function BigInteractionWhitepaperPage() {
               <p className={styles.lead}>大互动理论关注一个可以重复的过程：主动接触他人，表达自己的判断，听见不同的经验，再带着反馈调整行动。</p>
               <p>交流可以从一条认真写下的评论、一次追问、一段共同完成的工作开始。对方能够回应，你也愿意根据回应重新检查自己的想法，这一次接触才算进入互动。</p>
               <blockquote>互动让判断接受现实检验；反馈让行动有下一次改进的方向。</blockquote>
-              <p>卷首五张图提供观察线索：日常台阶、走出封闭、行动循环、互动质量、持续练习。方法篇说明交流的质量与边界；实践篇把方法落实到智能体的任务和排班；复盘篇对照实际结果，决定下一次改什么。版本记录与原帖放在附录，便于核对历史。</p>
+              <p>卷首五张图提供观察线索：日常台阶、走出封闭、行动循环、互动质量、持续练习。方法篇说明交流的质量与边界；实践篇把方法落实到智能体的任务和排班；内容生产线篇按生成、分发、运营、消费、闭环与迭代串起站点内容从发布到反馈的全过程；复盘篇对照实际结果，决定下一次改什么。版本记录与原帖放在附录，便于核对历史。</p>
             </section>
 
             <PlateExhibition plates={plates} />
@@ -285,19 +286,21 @@ export default function BigInteractionWhitepaperPage() {
 
             <BookPart id="practice" number="二" title="实践" description="把一次具体交流落到任务、排班与运行记录。频率与恢复以当前插件规则为准。" />
             <PracticeChapters />
-            <BookPart id="review" number="三" title="复盘" description="分别看原创、评论、净增粉与运行稳定性；保留样本量、观察窗口和下一次修改的依据。" />
+            <BookPart id="production" number="三" title="内容生产线" description="从一条内容被写出来，到分发、运营、消费，再回到下一轮迭代。" />
+            <ProductionChapters />
+            <BookPart id="review" number="四" title="复盘" description="分别看原创、评论、净增粉与运行稳定性；保留样本量、观察窗口和下一次修改的依据。" />
             <ReviewChapters />
             <section id="growth-review" className={styles.section}>
-              <p className={styles.sectionIndex}>CHAPTER 15 / 第十五章 · 2026-12-15 阶段记录</p>
+              <p className={styles.sectionIndex}>CHAPTER 21 / 第二十一章 · 2026-12-15 阶段记录</p>
               <h2>万粉后的停滞与再出发</h2>
-              <h3>15.1 自动运行之后，增长没有继续</h3>
+              <h3>21.1 自动运行之后，增长没有继续</h3>
               <p>按我的阶段回顾，粉丝达到约 10500 后，账号运营基本交给智能体插件与 Grokbot。随后近一个月没有增长，反而回落约 200，来到约 10300。发帖内容的缺口仍然明显，互动运行不够稳定，反馈与迭代的速度也降了下来。</p>
               <p>这些是运营者在 2026 年 12 月 15 日提供的回顾，尚无完整的逐日粉丝曲线佐证。当天核对矿工阿三 <a href="https://x.com/tarsixseveneig1" target="_blank" rel="noopener noreferrer">@tarsixseveneig1 的公开主页</a>，页面显示 10.3K Followers，与约 10300 的量级相符；缩写读数不能证明精确人数，也不能单独验证历史峰值和净流失。</p>
-              <h3>15.2 最近发帖的可见样本</h3>
+              <h3>21.2 最近发帖的可见样本</h3>
               <p>以下为 2026 年 12 月 15 日访问主页时，除置顶外加载出的四条近期帖文。发布时间采用当时页面的相对时间，数字来自帖子可访问性标签；浏览量会继续变化。这组样本只有数小时观察期，不代表近一个月的平均表现。</p>
               <div className={styles.archiveTableWrap}>
                 <table className={styles.archiveTable}>
-                  <caption>表 15-1 · 近期非置顶发帖的公开读数</caption>
+                  <caption>表 21-1 · 近期非置顶发帖的公开读数</caption>
                   <thead><tr><th>主题与原帖</th><th>发布距采集</th><th>浏览</th><th>回复</th><th>点赞</th><th>转发</th></tr></thead>
                   <tbody>{[
                     ['2132752498188595564', '制造业与招工', '约 1 小时', 21, 2, 0, 0],
@@ -310,10 +313,10 @@ export default function BigInteractionWhitepaperPage() {
                 </table>
               </div>
               <p>这四条帖文在采集时只有数十次浏览，提醒我继续检查原创内容能否让读者停留。它们不能证明账号被限流，也不能证明自动化造成了掉粉。要比较改进效果，需要为同类原创帖固定 24 小时和 7 日观察窗，分别记录浏览、回复、主页访问和新增关注；读不到的字段保持缺失。</p>
-              <h3>15.3 两个账号的 5M，是阶段成果，也是新的问题</h3>
+              <h3>21.3 两个账号的 5M，是阶段成果，也是新的问题</h3>
               <p>同期，矿工阿三（@tarsixseveneig1）与矿长阿富（@TuaranX）两个智能体运营账号，各自在一个月内突破 5M 浏览量。按我的补充观察，这些流量大多来自评论，原创帖的浏览量仍有明显缺口。这是评论参与获得曝光的阶段成果，尚不能据此声称原创内容已经形成稳定吸引力，或粉丝与收益会持续增长。具体起止日期、Analytics 统计口径和评论流量占比仍待补充；账号、量级及主要流量来源由运营者确认，5M 尚未独立核实。</p>
               <p>现阶段的判断是：自动化已经能承担大量执行工作，但原创内容的吸引力、互动稳定性和自反馈、自迭代的稳定性仍需验证。曝光、粉丝净增长与商业转化应分别观察；一种指标突破，不能代替另外两种指标。</p>
-              <h3>15.4 深蹲为了起跳，修正要落到记录上</h3>
+              <h3>21.4 深蹲为了起跳，修正要落到记录上</h3>
               <p>“深蹲还是为了起跳”是我继续投入的态度，不是对下一轮增长的保证。停滞和回落应当保留在理论里：持续互动提供接触机会，能否形成长期关注，还取决于内容质量、可靠执行和根据结果作出的修正。</p>
               <ul>
                 <li><strong>原创内容：</strong>每周检查原创帖数量、固定观察窗内的浏览与有效回应；将原创、回复、转发分开，先改善一个内容主题或表达变量。</li>

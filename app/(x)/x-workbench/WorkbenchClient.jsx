@@ -82,6 +82,22 @@ export default function WorkbenchClient() {
                     {AGENT_REPORT_STATE_LABELS[state]}
                   </span>
                 </div>
+                {agent.persona?.role || agent.persona?.goal || agent.persona?.tone ? (
+                  <dl className={s.personaBlock} aria-label="角色设定">
+                    {[
+                      ['role', '定位'],
+                      ['goal', '目标'],
+                      ['tone', '回复'],
+                    ].map(([field, label]) => (
+                      agent.persona[field] ? (
+                        <div key={field} className={s.personaLine}>
+                          <dt>{label}</dt>
+                          <dd>{agent.persona[field]}</dd>
+                        </div>
+                      ) : null
+                    ))}
+                  </dl>
+                ) : null}
                 <dl className={s.metricRow}>
                   {ACTION_LABELS.map(([key, label]) => (
                     <div key={key} className={s.metricCell}>

@@ -136,7 +136,7 @@ function CatchupTable({ backlog, today }) {
           </div>
         ) },
       ]} />
-      <p className="m-0 text-xs leading-5 text-[var(--admin-muted)]">未完成次日继续。已发布、跳过和取消均计入已处理，跳过需注明原因。</p>
+      <p className="m-0 text-xs leading-5 text-[var(--admin-muted)]">未完成不自动续跑；次日领取下一篇未领取的补稿，旧稿留在记录中。已发布、跳过和取消均计入已处理，跳过需注明原因。</p>
     </section>
   )
 }

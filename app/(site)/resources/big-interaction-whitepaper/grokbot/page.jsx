@@ -17,6 +17,7 @@ const description =
 const jsonLd = { '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url: canonicalUrl, inLanguage: 'zh-CN' }
 
 export const metadata = {
+  icons: { icon: '/x-brand.svg' },
   title: { absolute: `${title}｜大互动` },
   description,
   alternates: { canonical: canonicalUrl },

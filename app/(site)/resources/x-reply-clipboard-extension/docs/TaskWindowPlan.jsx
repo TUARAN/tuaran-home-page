@@ -145,7 +145,7 @@ export default function TaskWindowPlan() {
           面板长什么样
         </h4>
         <p className="mt-1 max-w-2xl text-[12px] leading-5 text-[var(--site-muted)]">
-          下面是本地面板实拍，按版本归档。大屏并排看全貌；小屏点选切换。默认看最新版，也可下拉对照旧版。规则以本页文字为准。
+          本地面板实拍按版本归档。大屏并排看全貌；小屏点选切换。默认看最新版，也可下拉对照旧版。规则以页面文字为准。
         </p>
       </div>
 

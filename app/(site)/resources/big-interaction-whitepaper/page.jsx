@@ -16,6 +16,8 @@ import styles from './whitepaper.module.css'
 
 export const dynamic = 'force-static'
 
+const chapters = BOOK_GROUPS
+
 const path = '/theory'
 const url = 'https://x.2aran.com/theory'
 const shareUrl = 'https://x.2aran.com/theory'
@@ -42,6 +44,7 @@ function ArchivePostImages({ images }) {
 }
 
 export const metadata = {
+  icons: { icon: '/x-brand.svg' },
   title: { absolute: `${bookTitle}｜大互动` },
   description,
   keywords: ['大互动理论', '真实互动', '反馈', '互动质量', '内容生产线', '东尼分发', 'Grokbot', '自我成长', '社交关系'],
@@ -99,10 +102,10 @@ const keepSources = [
 
 const plates = [
   { src: '/resources/big-interaction-whitepaper/04.jpg', width: 1122, height: 1402, title: '三层递进', viewpoint: '先照顾好身体，再走向更大的世界。', caption: '大睡、大水、大互动组成台阶。互动一层里的小循环是互相鼓励、观点碰撞、认识自我、调整行动。' },
-  { src: '/resources/big-interaction-whitepaper/02.jpg', width: 688, height: 1024, title: '走出封闭', viewpoint: '主动走出去，让陌生的观点进入生活。', caption: '独处可以保留。图版把下一步收成走出封闭、互动真诚、持续修正，并指向新朋友、新视角和新机会。' },
-  { src: '/resources/big-interaction-whitepaper/03.jpg', width: 941, height: 1656, title: '行动循环', viewpoint: '接近边界，接收反馈，再修正行动。', caption: '理解边界、逼近极限、获得反馈、修正行为、突破边界。原图下半部是图书推广，不属于这套方法。' },
+  { src: '/resources/big-interaction-whitepaper/02.jpg', width: 688, height: 1024, title: '走出封闭', viewpoint: '主动走出去，让陌生的观点进入生活。', caption: '独处可以保留。下一步收成走出封闭、互动真诚、持续修正，并指向新朋友、新视角和新机会。' },
+  { src: '/resources/big-interaction-whitepaper/03.jpg', width: 941, height: 1656, title: '行动循环', viewpoint: '接近边界，接收反馈，再修正行动。', caption: '理解边界、逼近极限、获得反馈、修正行为、突破边界。' },
   { src: '/resources/big-interaction-whitepaper/01.jpg', width: 1024, height: 1516, title: '互动质量', viewpoint: '每一次互动，都值得认真对待。', caption: '用次数、深度、对象、内容价值与持续性复盘。一边清理无效来源，一边留下能双向交流的人。' },
-  { src: '/resources/big-interaction-whitepaper/05.webp', width: 1024, height: 1529, title: '持续练习', viewpoint: '选择能持续的行动，认真交流并根据反馈调整。', caption: '每日挑战画成 1000 条评论、2000 个点赞、200 个关注和 200 条发帖。这些是画面设定，旁边的注释才是可执行的意图。' },
+  { src: '/resources/big-interaction-whitepaper/05.webp', width: 1024, height: 1529, title: '持续练习', viewpoint: '选择能持续的行动，认真交流并根据反馈调整。', caption: '每日练习画成 1000 条评论、2000 个点赞、200 个关注和 200 条发帖。这些是画面设定，具体执行以账号当前能承受的节奏为准。' },
 ]
 
 const jsonLd = {
@@ -146,9 +149,8 @@ export default function BigInteractionWhitepaperPage() {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
 
         <DocsHashNavigation />
-        <nav aria-label="阅读起点" className={styles.readingStarts}><a href="#method">理解方法</a><a href="#content-generation">内容生产线</a><a href="#content-distribution">东尼分发</a><a href="#multi-platform-strategy">多平台策略</a><a href="#quick-start">开始使用智能体</a><a href="#outcome-loop">查看效果与自迭代</a><Link href="/grokbot">Grokbot 秘籍 ↗</Link><Link href="/extension">获取插件 ↗</Link></nav>
         <div className={styles.readingLayout}>
-          <ChapterNav />
+          <ChapterNav chapters={chapters} />
 
           <article className={styles.paper}>
             <section id="foreword" className={styles.section}>
@@ -157,7 +159,7 @@ export default function BigInteractionWhitepaperPage() {
               <p className={styles.lead}>大互动理论关注一个可以重复的过程：主动接触他人，表达自己的判断，听见不同的经验，再带着反馈调整行动。</p>
               <p>交流可以从一条认真写下的评论、一次追问、一段共同完成的工作开始。对方能够回应，你也愿意根据回应重新检查自己的想法，这一次接触才算进入互动。</p>
               <blockquote>互动让判断接受现实检验；反馈让行动有下一次改进的方向。</blockquote>
-              <p>卷首五张图提供观察线索：日常台阶、走出封闭、行动循环、互动质量、持续练习。方法篇说明交流的质量与边界；实践篇把方法落实到智能体的任务和排班；内容生产线篇按生成、分发、运营、消费、闭环与迭代串起站点内容从发布到反馈的全过程；复盘篇对照实际结果，决定下一次改什么。版本记录与原帖放在附录，便于核对历史。</p>
+              <p>日常台阶、走出封闭、行动循环、互动质量与持续练习，是观察一次交流的五组线索。交流的质量与边界决定要不要继续投入；任务、排班与运行记录把方法落到智能体；生成、分发、运营、消费、闭环与迭代串起内容从发布到反馈的全过程，最后再用实际结果决定下一次改什么。</p>
             </section>
 
             <PlateExhibition plates={plates} />
@@ -168,7 +170,7 @@ export default function BigInteractionWhitepaperPage() {
               <h2>走向互动之前</h2>
               <p className={styles.lead}>留出精力，才能把注意力放到别人身上，也能在讨论之后继续思考。</p>
               <h3 id="care">1.1 三层台阶</h3>
-              <p>卷首第一张图把睡眠、饮水和互动画成向上的台阶，标题是「从好好照顾自己，到在互动中认识自己」。台阶下面还画着大吃大喝和长时间娱乐，注明那可能只是短暂补偿。三层名称来自图版，用来安排一天的顺序。</p>
+              <p>睡眠、饮水和互动可以排成一天的三个台阶：先恢复精力和情绪，再进入需要回应的交流。大吃大喝和长时间娱乐多半只是短暂补偿，不能替代休息和基本照顾。</p>
               <div className={styles.steps}>
                 {layers.map((item) => (
                   <div key={item.number}>
@@ -189,9 +191,9 @@ export default function BigInteractionWhitepaperPage() {
                   </div>
                 ))}
               </div>
-              <p className={styles.smallNote}>这些台阶是生活经验的表达，并不构成医学上的因果顺序。睡眠和饮水需求因人而异，这里不提供诊断或治疗建议。</p>
+              <p className={styles.smallNote}>这些台阶是生活经验的表达，并不构成医学上的因果顺序。睡眠和饮水需求因人而异，也不构成诊断或治疗建议。</p>
               <h3 id="opening">1.2 打开接触</h3>
-              <p>第二张图从洞穴里的独处画到洞口的人群。独处可以保留，它常常是整理想法的时间。长期只接收同一类信息，判断就缺少对照。图版把「关注之后看见的新世界」收成四样东西：新朋友、新视角、新机会，以及因此变得更具体的世界。</p>
+              <p>独处可以保留，它常常是整理想法的时间；长期只接收同一类信息，判断就缺少对照。走出封闭之后，新朋友、新视角、新机会，以及因此变得更具体的世界会一起出现。</p>
               <div className={styles.steps}>
                 {openingMoves.map((item) => (
                   <div key={item.number}>
@@ -201,7 +203,7 @@ export default function BigInteractionWhitepaperPage() {
                   </div>
                 ))}
               </div>
-              <p>图上写着「该吃吃、该喝喝」。这句话管的是情绪：把生活照常过下去，不让一两句话占满一整天。饮水仍按上一节的建议，少喝含糖饮料，喝水按自己的需要来。</p>
+              <p>「该吃吃、该喝喝」管的是情绪：把生活照常过下去，不让一两句话占满一整天。饮水仍以少喝含糖饮料、按需补水为准。</p>
             </section>
 
             <section id="mechanism" className={styles.section}>
@@ -220,7 +222,7 @@ export default function BigInteractionWhitepaperPage() {
               <p>先写清自己现在能参与的场合、时间和话题。逼近极限指的是比上次多走一小步：多问一个具体问题，多听完一段不同意见，多完成一次可以退出的合作。主动行动扩大的是接触面。身体不适、照护责任已经占满时间，或者对方不欢迎继续，这一步就停在「理解边界」。</p>
               <h3 id="express">2.2 真诚互动</h3>
               <p>说明自己观察到了什么、根据什么作出判断、还想知道什么。具体的问题比空泛的赞同或反对更容易让对方接上话。尊重不同观点，是把思想碰撞留在同一件事上：事实是否成立，条件是否相同，结论还能不能用。</p>
-              <p>图版鼓励「不怕冲突」。可以继续的冲突，是双方都还在讨论问题。侮辱、骚扰、威胁和权力明显不对等的施压，属于停止信号，放到第四章处理。</p>
+              <p>不怕冲突说的是把分歧留在问题本身：双方都还在讨论事实和条件，就可以继续。侮辱、骚扰、威胁和权力明显不对等的施压是停止信号，应直接结束接触。</p>
               <h3 id="revise">2.3 带走一次修正</h3>
               <p>交流结束后记下一个新信息、一处尚未解决的疑问，以及下一步能验证的小行动。反馈可能带来支持，也可能暴露表达问题。修正发生在后续的表达、判断和行动里，不发生在当时的情绪上。</p>
               <p>第三张图把这个过程画成五个路标，底下还有一句：「一个人的世界有多大，取决于他敢于与多大的世界互动。」敢于的前提是还能回来。原图下半部的购书信息是推广，不参与这套循环。</p>
@@ -242,7 +244,7 @@ export default function BigInteractionWhitepaperPage() {
                 ))}
               </div>
               <h3 id="sources">3.1 整理信息来源</h3>
-              <p>图版中间是一份「我的关注列表」，左边一箱写着清理无效关注，右边一箱写着保留同频伙伴。这是在整理自己的注意力，用来决定接下来把时间花在谁身上。</p>
+              <p>关注列表可以分成两栏：左边清理长期不更新、只发广告、重复搬运或从不回应的来源，右边留下能双向交流的同频伙伴。整理关注是为了决定把时间花在谁身上。</p>
               <div className={styles.splitGrid}>
                 <div>
                   <h3>可以清掉的来源</h3>
@@ -279,7 +281,7 @@ export default function BigInteractionWhitepaperPage() {
               <p>逼近极限以还能退出为前提。比上次多听完一段话、多问一个问题、多参加一次有时间上限的合作，都算逼近。生病、照护、睡眠不足，或者对方已经表示不想继续，停下来就是这次练习的完成。</p>
               <p>不怕冲突指的是把分歧留在事实和条件上。对方开始侮辱、骚扰、威胁，或者你因为身份、工作、年龄处在说不的代价很高的位置，退出是这套方法的一部分。</p>
               <h3 id="scope">4.3 方法的适用范围</h3>
-              <p>互动机会受到工作、照护责任、健康和资源条件影响。评论、点赞、关注和发帖不能衡量人的价值或关系质量。行动循环那张图的下半部是图书推广，不属于理论内容。</p>
+              <p>互动机会受到工作、照护责任、健康和资源条件影响。评论、点赞、关注和发帖不能衡量人的价值或关系质量。</p>
               <p>持续练习那张图里的 1000 条评论、2000 个点赞、200 个关注和 200 条发帖是画面设定，不作为每日目标。用 X 大互动智能体时，一个账号一天大约能做多少、各项上限和冷却怎么定，以<Link href="#daily-volume">实践篇「频率与设置」</Link>为准；X 页面提示限制时停下等待，不为凑数调高上限或缩短冷却。</p>
               <p>这套方法适合自我观察与小范围实践。目前没有足以证明它具有普遍因果效果的研究数据。睡好、喝够、多互动之间也不存在可照搬的医学顺序。</p>
             </section>
@@ -317,7 +319,7 @@ export default function BigInteractionWhitepaperPage() {
               <p>同期，矿工阿三（@tarsixseveneig1）与矿长阿富（@TuaranX）两个智能体运营账号，各自在一个月内突破 5M 浏览量。按我的补充观察，这些流量大多来自评论，原创帖的浏览量仍有明显缺口。这是评论参与获得曝光的阶段成果，尚不能据此声称原创内容已经形成稳定吸引力，或粉丝与收益会持续增长。具体起止日期、Analytics 统计口径和评论流量占比仍待补充；账号、量级及主要流量来源由运营者确认，5M 尚未独立核实。</p>
               <p>现阶段的判断是：自动化已经能承担大量执行工作，但原创内容的吸引力、互动稳定性和自反馈、自迭代的稳定性仍需验证。曝光、粉丝净增长与商业转化应分别观察；一种指标突破，不能代替另外两种指标。</p>
               <h3>21.4 深蹲为了起跳，修正要落到记录上</h3>
-              <p>“深蹲还是为了起跳”是我继续投入的态度，不是对下一轮增长的保证。停滞和回落应当保留在理论里：持续互动提供接触机会，能否形成长期关注，还取决于内容质量、可靠执行和根据结果作出的修正。</p>
+              <p>“深蹲还是为了起跳”是我继续投入的态度，不是对下一轮增长的保证。停滞和回落也要留在记录里：持续互动提供接触机会，能否形成长期关注，还取决于内容质量、可靠执行和根据结果作出的修正。</p>
               <ul>
                 <li><strong>原创内容：</strong>每周检查原创帖数量、固定观察窗内的浏览与有效回应；将原创、回复、转发分开，先改善一个内容主题或表达变量。</li>
                 <li><strong>运行稳定性：</strong>记录计划运行窗口、实际完成动作、异常中断和恢复时间。动作总数不能掩盖长时间停摆，也不能靠提高频率弥补故障。</li>
@@ -333,7 +335,7 @@ export default function BigInteractionWhitepaperPage() {
               <p className={styles.sectionIndex}>SOURCE ARCHIVE / 来源资料</p>
               <h2>X 原帖归档</h2>
               <p className={styles.lead}>@{archive.account} 的原帖归档共 {archive.posts.length} 条，时间从 2026-07-05 23:40 到 2026-11-05 14:24（Asia/Shanghai）。每条保留原帖链接、采集文字和配图。{archiveImageCount} 张配图使用本站文件。{archivePostsWithoutImages} 条原帖没有配图，这些帖子本身不带图片。</p>
-              <p>第一次收录从主页检查 319 条帖子，留下 15 条，最早到 2026-10-24。第二次按「大互动」「大互动理论」「关注突破」「破鼎」检索，命中 32 个不重复帖子，留下 30 条，最早到 2026-10-02。这次补上「互关」「交朋友」「交友」「互相关注」「浇友」，以及关注里程碑（N000关注、即将N、破鼎、破粉），再加入 45 条。checked 字段是 {archive.checked}，记下这次扩展关键词检索的唯一 ID 数量。主页扫描另行检查过 319 条。</p>
+              <p>第一次收录从主页检查 319 条帖子，留下 15 条，最早到 2026-10-24。第二次按「大互动」「大互动理论」「关注突破」「破鼎」检索，命中 32 个不重复帖子，留下 30 条，最早到 2026-10-02。这次补上「互关」「交朋友」「交友」「互相关注」「浇友」，以及关注里程碑（N000关注、即将N、破鼎、破粉），再加入 45 条。核对日期为 {archive.checked}，记下这次扩展关键词检索的唯一 ID 数量。主页扫描另行检查过 319 条。</p>
               <p>正文不含这些词的帖子不会出现在这几次检索结果里。这组关键词再往 2026-07-05 之前翻页，结果已经为空。该账号仍可能有尚未收录的帖子。「待复核」表示主题关联较弱。标有「文字可能截断」的条目，以 X 原帖为准。</p>
               <div className={styles.archiveTableWrap}>
                 <table className={styles.archiveTable}>

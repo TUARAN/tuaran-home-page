@@ -1,15 +1,45 @@
 /* 公开看板（/x-workbench 首页）：智能体账号卡、插件现场、日历。
    卡片外框、按钮、标签、分区标题一律用 ui.module.css，这里只写看板特有的内部排布。 */
 
-.platformPicker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
-.platformTab { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--sub); font-size: 13px; font-weight: 650; cursor: pointer; }
-.platformTab:hover { border-color: var(--accentLine); color: var(--ink); }
-.platformTabOn { border-color: var(--ink); background: var(--ink); color: var(--paper); }
-.platformTabOn:hover { color: var(--paper); }
+/* 平台切换：X / 掘金两张大分段卡片，当前平台用白底 + 蓝色高亮边框。 */
+.platformPicker {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 24px;
+  padding: 6px; border: 1px solid var(--edge); border-radius: 22px; background: color-mix(in srgb, var(--wash) 76%, var(--paper));
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, .03);
+}
+.platformTab {
+  display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 68px; padding: 12px 14px;
+  border: 1px solid transparent; border-radius: 17px; background: transparent; color: var(--sub);
+  font: inherit; text-align: left; cursor: pointer; transition: background .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.platformTab:hover { background: color-mix(in srgb, var(--paper) 78%, transparent); color: var(--ink); }
+.platformTabOn {
+  border-color: var(--accentLine); background: var(--paper); color: var(--ink);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 14px 30px -22px rgba(37, 99, 235, .55);
+}
+.platformTabOn:hover { background: var(--paper); transform: translateY(-1px); }
+.platformTab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.platformMark {
+  flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px;
+  background: var(--ink); color: #fff; font-size: 17px; font-weight: 800; letter-spacing: -.03em;
+  box-shadow: 0 8px 18px -10px rgba(15, 23, 42, .5);
+}
+.platformTab[data-platform="x"] .platformMark { background: #0f172a; }
+.platformTab[data-platform="juejin"] .platformMark { background: linear-gradient(135deg, #2563eb, #0891b2); }
+.platformTabOn .platformMark { box-shadow: 0 8px 20px -8px rgba(37, 99, 235, .55); }
+.platformCopy { min-width: 0; flex: 1; display: grid; gap: 3px; }
+.platformName { display: flex; align-items: center; gap: 6px; color: inherit; font-size: 15px; font-weight: 800; line-height: 1.25; }
+.platformDetail { overflow: hidden; color: var(--faint); font-size: 11.5px; font-weight: 500; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.platformTabOn .platformDetail { color: var(--sub); }
+.platformState {
+  flex: none; align-self: flex-start; padding: 3px 8px; border-radius: 999px; background: transparent;
+  color: var(--faint); font-size: 10px; font-weight: 700; letter-spacing: .02em;
+}
+.platformTabOn .platformState { background: var(--accentSoft); color: var(--accentInk); }
 
 /* 智能体账号卡：头像 + 身份行，下方一条数据行 */
 .agentGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.agentCard:hover { border-color: var(--accentLine); }
+.agentCard:hover { border-color: var(--accentLine); box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 22px 44px -30px rgba(37, 99, 235, .42); transform: translateY(-2px); }
 .agentCardHead { display: flex; align-items: center; gap: 12px; }
 .agentRobot { flex: none; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; display: block; }
 .agentRobot svg { width: 100%; height: 100%; display: block; }
@@ -86,6 +116,12 @@
   .agentGrid { grid-template-columns: 1fr; gap: 12px; }
 }
 @media (max-width: 640px) {
+  .platformPicker { gap: 6px; padding: 5px; border-radius: 18px; margin-bottom: 18px; }
+  .platformTab { gap: 9px; min-height: 62px; padding: 10px; border-radius: 14px; }
+  .platformMark { width: 34px; height: 34px; border-radius: 10px; font-size: 14px; }
+  .platformName { font-size: 14px; }
+  .platformDetail { display: none; }
+  .platformState { display: none; }
   .agentGrid { gap: 10px; }
   .agentCardHead { gap: 10px; }
   .agentRobot { width: 36px; height: 36px; }
@@ -107,5 +143,8 @@
   .metricCell dd { font-size: 15px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .agentCard { transition: border-color .15s; }
+  .agentCard { transition: border-color .15s, box-shadow .15s, transform .15s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agentCard:hover { transform: none; }
 }

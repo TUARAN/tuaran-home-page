@@ -364,6 +364,7 @@ const VERSION_HISTORY = [
 ]
 
 export const metadata = {
+  icons: { icon: '/x-brand.svg' },
   title: { absolute: '大互动智能体插件｜大互动' },
   description,
   keywords: [

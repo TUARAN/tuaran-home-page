@@ -77,7 +77,7 @@ test('公开首页展示账号池全部智能体，登录后台只留账号与�
   assert.match(whitepaper, /<XPage/)
   assert.match(yellowbook, /https:\/\/x\.2aran\.com\/theory/)
   assert.match(roundtable, /大互动圆桌/)
-  assert.match(header, /href: 'https:\/\/x\.2aran\.com\/theory', label: '大互动理论'/)
+  assert.match(header, /href: 'https:\/\/x\.2aran\.com\/', label: '大互动智能体'/)
   assert.match(shortRoute, /code === 'x'/)
   assert.doesNotMatch(calendar, /className={styles.back}/)
   assert.doesNotMatch(roundtable, /className={styles.back}/)

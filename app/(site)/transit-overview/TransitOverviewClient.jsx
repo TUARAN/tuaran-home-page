@@ -1,552 +1,275 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   IconActivity,
   IconArrowUpRight,
   IconChartBar,
-  IconExternalLink,
   IconFlask,
   IconRadar,
-  IconReceipt2,
-  IconSearch,
+  IconScale,
   IconUsers,
+  IconWorld,
 } from '@tabler/icons-react'
 
 import PageContainer from '../components/PageContainer'
 import SharePageButton from '../components/SharePageButton'
-import { unpackOffers } from '../../../lib/transit/offerCompact'
+import BenchPanel from './BenchPanel'
+import CorePanel from './CorePanel'
+import CrowdPanel from './CrowdPanel'
+import DirectoryPanel from './DirectoryPanel'
+import MonitoringPanel from './MonitoringPanel'
+import PricingPanel from './PricingPanel'
+import RadarPanel from './RadarPanel'
+import TransitChart from './TransitChart'
+import {
+  KpiTile,
+  PanelError,
+  PanelSkeleton,
+  useChartDark,
+} from './TransitShared'
 import { TRANSIT_DATA_BASE, TRANSIT_SOURCE } from '../../../lib/transit/transitSource'
-import { formatDateTime, formatLatencyMs, formatPercent, formatUsdPerMillion } from '../../../lib/transit/transitFormat'
+import { coreRankingOption } from '../../../lib/transit/transitCharts'
+import {
+  formatDateTime,
+  formatNumber,
+  formatPercent,
+} from '../../../lib/transit/transitFormat'
 
 const PAGE_URL = 'https://2aran.com/transit-overview'
 
 const TABS = [
-  { id: 'core', label: '核心档案', icon: IconReceipt2 },
-  { id: 'monitoring', label: '可用性', icon: IconActivity },
+  { id: 'core', label: '站点排行', icon: IconScale },
+  { id: 'monitoring', label: '可用性监测', icon: IconActivity },
   { id: 'pricing', label: '模型比价', icon: IconChartBar },
+  { id: 'radar', label: '官方雷达', icon: IconRadar },
   { id: 'crowd', label: '公开众测', icon: IconUsers },
   { id: 'bench', label: '编程 Bench', icon: IconFlask },
-  { id: 'radar', label: '官方雷达', icon: IconRadar },
-  { id: 'directory', label: '目录检索', icon: IconSearch },
+  { id: 'directory', label: '站点目录', icon: IconWorld },
 ]
 
-async function loadTransitFile(name) {
-  const response = await fetch(`${TRANSIT_DATA_BASE}/${name}`, { cache: 'force-cache' })
-  if (!response.ok) throw new Error(`加载 ${name} 失败 (${response.status})`)
-  return response.json()
-}
-
-function KpiCard({ label, value, hint }) {
-  return (
-    <div className="rounded-2xl border border-[#d8ddd5] bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.03]">
-      <p className="font-mono text-[10px] uppercase tracking-widest text-[#74807a] dark:text-[#8b978f]">{label}</p>
-      <p className="mt-2 text-2xl font-black tabular-nums text-[#15201c] dark:text-white">{value}</p>
-      {hint ? <p className="mt-1 text-[12px] leading-5 text-[#69756f] dark:text-[#9ca9a3]">{hint}</p> : null}
-    </div>
-  )
-}
-
-function CoreSitesPanel({ sites }) {
-  const rows = useMemo(
-    () => [...sites].sort((left, right) => (Number(right.rank) || 0) - (Number(left.rank) || 0)),
-    [sites],
-  )
-  return (
-    <div className="overflow-x-auto rounded-2xl border border-[#d8ddd5] bg-white/50 dark:border-white/10 dark:bg-white/[0.025]">
-      <table className="w-full min-w-[920px] border-collapse text-left text-xs">
-        <thead>
-          <tr className="border-b border-[#d8ddd5] dark:border-white/10">
-            {['站点', '72h 可用率', '延迟', '档案分', '退款/发票', '模型覆盖'].map((label) => (
-              <th key={label} className="px-3 py-3 font-mono text-[10px] uppercase tracking-widest text-[#74807a] dark:text-[#8b978f]">
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((site) => (
-            <tr key={site.slug} className="border-b border-[#e4e8e1] align-top last:border-0 hover:bg-black/[0.02] dark:border-white/[0.06] dark:hover:bg-white/[0.02]">
-              <td className="px-3 py-3">
-                <span className="block text-sm font-bold text-[#15201c] dark:text-white">{site.name}</span>
-                {site.url ? (
-                  <a href={site.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] text-[#216e61] no-underline hover:underline dark:text-[#6bcbbb]">
-                    {site.domain || site.url.replace(/^https?:\/\//, '')}
-                    <IconExternalLink size={11} aria-hidden="true" />
-                  </a>
-                ) : (
-                  <span className="mt-1 block font-mono text-[11px] text-[#8a948e]">{site.domain}</span>
-                )}
-                {site.priceText ? <p className="mt-1 max-w-xs text-[11px] leading-5 text-[#69756f] dark:text-[#9ca9a3]">{site.priceText}</p> : null}
-              </td>
-              <td className="whitespace-nowrap px-3 py-3 font-bold tabular-nums">{formatPercent(site.availability)}</td>
-              <td className="whitespace-nowrap px-3 py-3 tabular-nums">{formatLatencyMs(site.latency)}</td>
-              <td className="whitespace-nowrap px-3 py-3 tabular-nums">{site.score ?? '—'}</td>
-              <td className="px-3 py-3 text-[11px] text-[#4f5b56] dark:text-[#aab5b1]">
-                {site.supportsRefund ? '可退款' : '退款未标注'}
-                <span className="mx-1 opacity-40">·</span>
-                {site.supportsInvoice ? '可开票' : '发票未标注'}
-              </td>
-              <td className="px-3 py-3 text-[11px] leading-5 text-[#4f5b56] dark:text-[#aab5b1]">
-                {(site.models || []).slice(0, 4).join('、')}
-                {(site.models || []).length > 4 ? ` 等 ${site.models.length} 个` : ''}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
-function MonitoringPanel({ payload }) {
-  const rows = useMemo(() => {
-    if (!payload?.items) return []
-    return [...payload.items].sort(
-      (a, b) => (Number(b.availability) || 0) - (Number(a.availability) || 0),
-    )
-  }, [payload])
-  return (
-    <>
-      <p className="mb-3 text-[13px] text-[#4f5b56] dark:text-[#aab5b1]">
-        近 {payload?.hours ?? 72} 小时真实调用监测 · 更新 {formatDateTime(payload?.generatedAt)}
-      </p>
-      <div className="overflow-x-auto rounded-2xl border border-[#d8ddd5] bg-white/50 dark:border-white/10 dark:bg-white/[0.025]">
-        <table className="w-full min-w-[980px] border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-[#d8ddd5] dark:border-white/10">
-              {['站点', '渠道/分组', '模型', '样本', '通过', '可用率', '延迟', '首字', 'TPS'].map((label) => (
-                <th key={label} className="px-3 py-3 font-mono text-[10px] uppercase tracking-widest text-[#74807a] dark:text-[#8b978f]">{label}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={`${row.siteSlug}-${row.model}-${row.group}`} className="border-b border-[#e4e8e1] align-top last:border-0 hover:bg-black/[0.02] dark:border-white/[0.06] dark:hover:bg-white/[0.02]">
-                <td className="px-3 py-3 font-semibold text-[#15201c] dark:text-white">{row.siteName || row.siteSlug}</td>
-                <td className="px-3 py-3 text-[11px] leading-5 text-[#4f5b56] dark:text-[#aab5b1]">
-                  {row.group}
-                  {row.multiplier != null ? <span className="mt-1 block font-mono text-[10px]">×{row.multiplier}</span> : null}
-                </td>
-                <td className="px-3 py-3 font-mono text-[11px]">{row.model}</td>
-                <td className="px-3 py-3 tabular-nums">{row.total ?? '—'}</td>
-                <td className="px-3 py-3 tabular-nums">{row.passed ?? '—'}</td>
-                <td className="px-3 py-3 font-bold tabular-nums">{formatPercent(row.availability)}</td>
-                <td className="px-3 py-3 tabular-nums">{formatLatencyMs(row.latency)}</td>
-                <td className="px-3 py-3 tabular-nums">{formatLatencyMs(row.firstToken)}</td>
-                <td className="px-3 py-3 tabular-nums">{row.tps != null ? Number(row.tps).toFixed(2) : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
-  )
-}
-
-function PricingPanel({ dictionary }) {
-  const [query, setQuery] = useState('')
-  const [page, setPage] = useState(0)
-  const pageSize = 40
-  const offers = useMemo(() => unpackOffers(dictionary), [dictionary])
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    if (!needle) return offers
-    return offers.filter((row) =>
-      [row.siteSlug, row.model, row.vendor, row.group, row.channelNatureLabel]
-        .filter(Boolean)
-        .some((part) => String(part).toLowerCase().includes(needle)),
-    )
-  }, [offers, query])
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
-  const slice = filtered.slice(page * pageSize, page * pageSize + pageSize)
-
-  useEffect(() => {
-    setPage(0)
-  }, [query])
-
-  return (
-    <>
-      <form className="mb-3 flex flex-wrap items-center gap-2" onSubmit={(event) => event.preventDefault()}>
-        <label className="flex min-h-10 flex-1 items-center gap-2 rounded-full border border-[#d8ddd5] bg-white px-4 py-2 text-sm dark:border-white/10 dark:bg-[#111923]">
-          <IconSearch size={16} aria-hidden="true" className="text-[#74807a]" />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="按站点 slug、模型 ID 或分组筛选"
-            className="min-w-0 flex-1 border-0 bg-transparent text-[#15201c] outline-none dark:text-white"
-          />
-        </label>
-        <span className="text-[12px] text-[#69756f] dark:text-[#9ca9a3]">
-          共 {filtered.length.toLocaleString('zh-CN')} 条（快照分批渲染，避免卡顿）
-        </span>
-      </form>
-      <div className="overflow-x-auto rounded-2xl border border-[#d8ddd5] bg-white/50 dark:border-white/10 dark:bg-white/[0.025]">
-        <table className="w-full min-w-[1040px] border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-[#d8ddd5] dark:border-white/10">
-              {['站点', '模型', '分组', '渠道类型', '倍率', '输入/1M', '输出/1M', '观察时间'].map((label) => (
-                <th key={label} className="px-3 py-3 font-mono text-[10px] uppercase tracking-widest text-[#74807a] dark:text-[#8b978f]">{label}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {slice.map((row) => (
-              <tr key={`${row.siteSlug}-${row.model}-${row.group}-${row.observedAt}`} className="border-b border-[#e4e8e1] align-top last:border-0 hover:bg-black/[0.02] dark:border-white/[0.06] dark:hover:bg-white/[0.02]">
-                <td className="px-3 py-3 font-semibold text-[#15201c] dark:text-white">{row.siteSlug}</td>
-                <td className="px-3 py-3 font-mono text-[11px]">{row.model}</td>
-                <td className="px-3 py-3 text-[11px]">{row.group}</td>
-                <td className="px-3 py-3 text-[11px]">{row.channelNatureLabel || '—'}</td>
-                <td className="px-3 py-3 tabular-nums">×{row.multiplier ?? '—'}</td>
-                <td className="px-3 py-3 tabular-nums">{formatUsdPerMillion(row.input)}</td>
-                <td className="px-3 py-3 tabular-nums">{formatUsdPerMillion(row.output)}</td>
-                <td className="px-3 py-3 font-mono text-[10px] text-[#69756f]">{formatDateTime(row.observedAt)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {pageCount > 1 ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px]">
-          <button
-            type="button"
-            disabled={page <= 0}
-            onClick={() => setPage((value) => Math.max(0, value - 1))}
-            className="rounded-full border border-[#d8ddd5] px-3 py-1.5 font-semibold disabled:opacity-40 dark:border-white/15"
-          >
-            上一页
-          </button>
-          <span className="tabular-nums text-[#69756f] dark:text-[#9ca9a3]">
-            第 {page + 1} / {pageCount} 页
-          </span>
-          <button
-            type="button"
-            disabled={page >= pageCount - 1}
-            onClick={() => setPage((value) => Math.min(pageCount - 1, value + 1))}
-            className="rounded-full border border-[#d8ddd5] px-3 py-1.5 font-semibold disabled:opacity-40 dark:border-white/15"
-          >
-            下一页
-          </button>
-        </div>
-      ) : null}
-    </>
-  )
-}
-
-function CrowdPanel({ payload }) {
-  const questions = payload?.questions || []
-  const [questionId, setQuestionId] = useState(questions[0]?.questionId || '')
-  const question = questions.find((item) => item.questionId === questionId) || questions[0]
-  const entries = question?.entries || []
-
-  return (
-  <>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <label className="text-[12px] font-semibold text-[#4f5b56] dark:text-[#aab5b1]">题目</label>
-        <select
-          value={question?.questionId || ''}
-          onChange={(event) => setQuestionId(event.target.value)}
-          className="min-h-10 rounded-xl border border-[#d8ddd5] bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-[#111923] dark:text-white"
-        >
-          {questions.map((item) => (
-            <option key={item.questionId} value={item.questionId}>
-              {item.questionTitle || item.questionId}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="overflow-x-auto rounded-2xl border border-[#d8ddd5] bg-white/50 dark:border-white/10 dark:bg-white/[0.025]">
-        <table className="w-full min-w-[920px] border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-[#d8ddd5] dark:border-white/10">
-              {['目标', '分组', '提交模型', '判定', '耗时', 'TPS', '费用'].map((label) => (
-                <th key={label} className="px-3 py-3 font-mono text-[10px] uppercase tracking-widest text-[#74807a] dark:text-[#8b978f]">{label}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {entries.slice(0, 120).map((entry, index) => (
-              <tr key={`${entry.targetHost}-${index}`} className="border-b border-[#e4e8e1] align-top last:border-0">
-                <td className="px-3 py-3 font-mono text-[11px]">{entry.targetHost}</td>
-                <td className="px-3 py-3 text-[11px]">{entry.groupName}</td>
-                <td className="px-3 py-3 font-mono text-[11px]">{entry.submittedModel}</td>
-                <td className="px-3 py-3">{entry.verdict}</td>
-                <td className="px-3 py-3 tabular-nums">{formatLatencyMs(entry.totalMs)}</td>
-                <td className="px-3 py-3 tabular-nums">{entry.outputTps != null ? Number(entry.outputTps).toFixed(2) : '—'}</td>
-                <td className="px-3 py-3 tabular-nums">{entry.cost != null ? `$${Number(entry.cost).toFixed(4)}` : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {entries.length > 120 ? (
-        <p className="mt-2 text-[12px] text-[#69756f] dark:text-[#9ca9a3]">本题共 {entries.length} 条记录，首屏展示 120 条。</p>
-      ) : null}
-    </>
-  )
-}
-
-function BenchPanel({ payload }) {
-  const attempts = payload?.attempts || []
-  const bySite = useMemo(() => {
-    const map = new Map()
-    for (const row of attempts) {
-      const key = row.siteSlug || 'unknown'
-      const bucket = map.get(key) || { siteSlug: key, total: 0, passed: 0, cost: 0 }
-      bucket.total += 1
-      if (row.verdict === 'passed') bucket.passed += 1
-      bucket.cost += Number(row.cost) || 0
-      map.set(key, bucket)
-    }
-    return [...map.values()].sort(
-      (a, b) => b.passed / Math.max(b.total, 1) - a.passed / Math.max(a.total, 1),
-    )
-  }, [attempts])
-
-  return (
-    <div className="grid gap-3 md:grid-cols-2">
-      {bySite.map((row) => (
-        <div key={row.siteSlug} className="rounded-2xl border border-[#d8ddd5] bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.03]">
-          <p className="font-mono text-[11px] uppercase tracking-widest text-[#74807a]">{row.siteSlug}</p>
-          <p className="mt-2 text-xl font-black tabular-nums">
-            {row.passed}/{row.total}{' '}
-            <span className="text-sm font-semibold text-[#69756f]">通过</span>
-          </p>
-          <p className="mt-1 text-[12px] text-[#4f5b56] dark:text-[#aab5b1]">
-            通过率 {formatPercent(row.passed / Math.max(row.total, 1))} · 累计成本约 ${row.cost.toFixed(2)}
-          </p>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function RadarPanel({ payload }) {
-  const vendors = Object.values(payload?.vendors || {})
-  const [vendorKey, setVendorKey] = useState(vendors[0]?.vendor || '')
-  const vendor = vendors.find((item) => item.vendor === vendorKey) || vendors[0]
-  if (!vendor) return <p className="text-sm text-[#69756f]">暂无雷达快照。</p>
-
-  return (
-    <>
-      <div className="mb-3 flex flex-wrap gap-2">
-        {vendors.map((item) => (
-          <button
-            key={item.vendor}
-            type="button"
-            onClick={() => setVendorKey(item.vendor)}
-            className={`rounded-full border px-3 py-1.5 text-[12px] font-semibold ${
-              item.vendor === vendor.vendor
-                ? 'border-[#216e61] bg-[#216e61]/10 text-[#216e61] dark:border-[#6bcbbb] dark:text-[#6bcbbb]'
-                : 'border-[#d8ddd5] text-[#4f5b56] dark:border-white/15 dark:text-[#aab5b1]'
-            }`}
-          >
-            {item.sourceName || item.vendor}
-          </button>
-        ))}
-      </div>
-      <p className="mb-3 text-[13px] leading-6 text-[#4f5b56] dark:text-[#aab5b1]">
-        {vendor.headline || '官方外部雷达快照'}
-        <span className="ml-2 font-mono text-[11px] text-[#8a948e]">观察 {formatDateTime(vendor.observedAt)}</span>
-      </p>
-      <div className="overflow-x-auto rounded-2xl border border-[#d8ddd5] bg-white/50 dark:border-white/10 dark:bg-white/[0.025]">
-        <table className="w-full min-w-[720px] border-collapse text-left text-xs">
-          <thead>
-            <tr className="border-b border-[#d8ddd5] dark:border-white/10">
-              <th className="px-3 py-3 font-mono text-[10px] uppercase tracking-widest text-[#74807a]">模型</th>
-              {(vendor.matrixRows?.[0]?.cells || []).map((cell, index) => (
-                <th key={index} className="px-3 py-3 font-mono text-[10px] uppercase tracking-widest text-[#74807a]">
-                  {cell.interval || `档 ${index + 1}`}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {(vendor.matrixRows || []).map((row) => (
-              <tr key={row.modelId} className="border-b border-[#e4e8e1] last:border-0 dark:border-white/[0.06]">
-                <td className="px-3 py-3 font-semibold text-[#15201c] dark:text-white">{row.modelName || row.modelId}</td>
-                {(row.cells || []).map((cell, index) => (
-                  <td key={index} className="px-3 py-3 tabular-nums">
-                    {cell.score != null ? `${cell.score}${vendor.scoreUnit ? ` ${vendor.scoreUnit}` : ''}` : '—'}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-3 text-[12px] leading-5 text-[#8a948e]">
-        外部雷达仅作官方原版模型能力参照，不得与中转站实测榜单混排。
-        {vendor.sourceUrl ? (
-          <>
-            {' '}
-            <a href={vendor.sourceUrl} target="_blank" rel="noreferrer" className="text-[#216e61] no-underline hover:underline dark:text-[#6bcbbb]">
-              查看来源
-            </a>
-          </>
-        ) : null}
-      </p>
-    </>
-  )
-}
-
-function DirectoryPanel({ payload }) {
-  const [query, setQuery] = useState('')
-  const items = payload?.items || []
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    if (!needle) return items.slice(0, 80)
-    return items
-      .filter((row) => [row.slug, row.name, row.domain].filter(Boolean).some((part) => String(part).toLowerCase().includes(needle)))
-      .slice(0, 120)
-  }, [items, query])
-
-  return (
-    <>
-      <form className="mb-3 flex flex-wrap items-center gap-2" onSubmit={(event) => event.preventDefault()}>
-        <label className="flex min-h-10 flex-1 items-center gap-2 rounded-full border border-[#d8ddd5] bg-white px-4 py-2 text-sm dark:border-white/10 dark:bg-[#111923]">
-          <IconSearch size={16} aria-hidden="true" className="text-[#74807a]" />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜索收录目录（slug / 名称 / 域名）"
-            className="min-w-0 flex-1 border-0 bg-transparent outline-none dark:text-white"
-          />
-        </label>
-        <span className="text-[12px] text-[#69756f]">目录总量 {payload?.total ?? items.length}</span>
-      </form>
-      <ul className="grid gap-2 md:grid-cols-2">
-        {filtered.map((row) => (
-          <li key={row.slug} className="rounded-xl border border-[#e4e8e1] bg-white/50 px-3 py-2.5 text-[12px] dark:border-white/10 dark:bg-white/[0.03]">
-            <span className="font-bold text-[#15201c] dark:text-white">{row.name}</span>
-            <span className="mx-2 text-[#8a948e]">·</span>
-            <span className="font-mono text-[11px] text-[#69756f]">{row.domain || row.slug}</span>
-            <span className="mt-1 block text-[#74807a]">可用率 {formatPercent(row.availability)}</span>
-          </li>
-        ))}
-      </ul>
-    </>
-  )
-}
-
-function PanelFallback({ label, error }) {
-  return (
-    <p className="rounded-2xl border border-dashed border-rose-300/60 bg-rose-50/50 px-4 py-3 text-sm text-rose-900 dark:border-rose-900/40 dark:bg-rose-950/20 dark:text-rose-100">
-      {error ? `${label}加载失败：${error}` : `正在加载${label}…`}
-    </p>
-  )
+const TAB_FILES = {
+  monitoring: 'monitoring-72h.json',
+  pricing: 'offers.compact.json',
+  radar: 'radar.json',
+  crowd: 'crowdtest.json',
+  bench: 'bench.json',
+  directory: 'directory-index.json',
 }
 
 export default function TransitOverviewClient({ summary, coreSites, manifest }) {
   const [tab, setTab] = useState('core')
   const [cache, setCache] = useState({})
   const [errors, setErrors] = useState({})
+  const [retryTick, setRetryTick] = useState(0)
+  const panelRef = useRef(null)
+  const dark = useChartDark()
+
+  const selectTab = useCallback((id, scroll = false) => {
+    setTab(id)
+    if (scroll && panelRef.current) {
+      const reduceMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      panelRef.current.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+    }
+  }, [])
 
   useEffect(() => {
-    if (tab === 'core') return undefined
-    const fileMap = {
-      monitoring: manifest?.files?.monitoring72h,
-      pricing: manifest?.files?.offersCompact,
-      crowd: manifest?.files?.crowdtest,
-      bench: manifest?.files?.bench,
-      radar: manifest?.files?.radar,
-      directory: manifest?.files?.directory,
-    }
-    const file = fileMap[tab]
+    const file = TAB_FILES[tab]
     if (!file || cache[tab]) return undefined
     let cancelled = false
+    const controller = new AbortController()
     ;(async () => {
       try {
-        const payload = await loadTransitFile(file)
+        const response = await fetch(`${TRANSIT_DATA_BASE}/${file}`, { cache: 'force-cache', signal: controller.signal })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const payload = await response.json()
         if (!cancelled) {
           setCache((state) => ({ ...state, [tab]: payload }))
-          setErrors((state) => ({ ...state, [tab]: null }))
+          setErrors((state) => {
+            if (!state[tab]) return state
+            const next = { ...state }
+            delete next[tab]
+            return next
+          })
         }
       } catch (error) {
-        if (!cancelled) {
-          setErrors((state) => ({ ...state, [tab]: error.message }))
+        if (!cancelled && error?.name !== 'AbortError') {
+          setErrors((state) => ({ ...state, [tab]: error?.message || '加载失败' }))
         }
       }
     })()
     return () => {
       cancelled = true
+      controller.abort()
     }
-  }, [tab, manifest, cache])
+  }, [tab, cache, retryTick])
 
+  const retryTab = useCallback((id) => {
+    setErrors((state) => {
+      if (!state[id]) return state
+      const next = { ...state }
+      delete next[id]
+      return next
+    })
+    setRetryTick((value) => value + 1)
+  }, [])
+
+  const coreOption = useMemo(() => coreRankingOption(coreSites, dark), [coreSites, dark])
   const snapshotLabel = formatDateTime(manifest?.generatedAt)
+  const tabItem = TABS.find((item) => item.id === tab) || TABS[0]
 
   return (
-    <PageContainer className="codex-reset-post-card pb-16 pt-8 md:pt-10">
-      <header className="mb-8 flex flex-col gap-4 border-b border-[#d8ddd5] pb-6 dark:border-white/10 md:flex-row md:items-end md:justify-between">
-        <div className="min-w-0">
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-[#74807a]">Transit Observatory</p>
-          <h1 className="mt-2 text-3xl font-black tracking-tight text-[#15201c] dark:text-white md:text-4xl">中转服务总览</h1>
-          <p className="mt-3 max-w-3xl text-[14px] leading-7 text-[#4f5b56] dark:text-[#aab5b1]">
-            市场化观察面板：核心档案、真实调用可用性、模型报价比价、公开众测、隔离 Bench 与官方外部雷达。快照时间 {snapshotLabel}。
+    <div className="min-h-screen bg-[#f3f6f1] dark:bg-[#0b100d]">
+      <PageContainer width="wide" className="relative z-[1] py-6 md:py-10">
+        <header className="relative overflow-hidden rounded-[28px] border border-[#d3dbd2] bg-[#eef2e9]/90 p-5 shadow-[0_24px_80px_rgba(33,60,51,0.08)] dark:border-white/10 dark:bg-[#0d1512]/90 md:p-8 lg:p-10">
+          <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#216e61]/10 blur-3xl dark:bg-[#6bcbbb]/10" aria-hidden="true" />
+          <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-[#b07a2a]/10 blur-3xl dark:bg-[#d6a85a]/10" aria-hidden="true" />
+          <div className="relative z-[1] grid gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)] lg:items-stretch">
+            <div className="flex flex-col">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                <span className="rounded-full border border-[#216e61]/25 bg-[#216e61]/10 px-3 py-1.5 text-[#18594e] dark:border-[#6bcbbb]/25 dark:bg-[#6bcbbb]/10 dark:text-[#a8e0d4]">
+                  公开数据镜像
+                </span>
+                <a
+                  href={TRANSIT_SOURCE.siteUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#c5d0c6] bg-white/55 px-3 py-1.5 text-[#496058] no-underline hover:border-[#6a8b7f] dark:border-white/10 dark:bg-white/5 dark:text-[#a5b7b0]"
+                >
+                  来源：{TRANSIT_SOURCE.name}
+                  <IconArrowUpRight size={13} aria-hidden="true" />
+                </a>
+                <span className="font-mono text-[#77837d] dark:text-[#8f9d97]">SNAPSHOT {snapshotLabel}</span>
+              </div>
+              <p className="mt-6 font-mono text-[11px] font-bold uppercase tracking-[0.28em] text-[#1c7467] dark:text-[#64c7b6]">AI Relay &amp; Model Observatory</p>
+              <h1 className="mt-3 font-serif text-[40px] font-black leading-[1.02] tracking-[-0.045em] text-[#0e1814] dark:text-white sm:text-[54px] lg:text-[64px]">
+                中转站，<br />
+                <span className="text-[#216e61] dark:text-[#6bcbbb]">摊开看。</span>
+              </h1>
+              <p className="mt-5 max-w-2xl text-[14px] leading-7 text-[#4e6059] dark:text-[#aab9b3] md:text-[15px]">
+                收录 {formatNumber(summary?.siteTotal ?? 375)} 家站点，抽取 {formatNumber(summary?.coreSiteCount ?? coreSites.length)} 份核心档案，把近 72 小时真实调用、{formatNumber(summary?.offerCount ?? 5257)} 条模型报价、公开众测、隔离 Bench 与官方外部雷达放进同一张市场化观察面板。
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => selectTab('pricing', true)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#143f37] px-5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-[#0b302a] dark:bg-[#75d0bf] dark:text-[#07130f]"
+                >
+                  看模型报价
+                  <IconChartBar size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectTab('monitoring', true)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#bdc9be] bg-white/55 px-5 text-sm font-bold text-[#315e56] transition hover:-translate-y-0.5 dark:border-white/10 dark:bg-white/5 dark:text-[#a5b7b0]"
+                >
+                  看可用性监测
+                  <IconActivity size={16} aria-hidden="true" />
+                </button>
+                <SharePageButton title="中转服务总览" text="AI 中转站排行、72h 实测可用率、模型比价、公开众测、Bench 与官方雷达。" url={PAGE_URL} />
+              </div>
+              <p className="mt-5 max-w-2xl text-[11px] leading-5 text-[#77837d] dark:text-[#8f9d97]">
+                {TRANSIT_SOURCE.disclaimer} 缺测、未判定与未监测均保留为空，不补造数值。
+              </p>
+            </div>
+            <div className="flex min-h-[320px] flex-col rounded-3xl border border-[#d3dbd2] bg-white/70 p-4 dark:border-white/10 dark:bg-white/[0.03] md:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#1c7467] dark:text-[#64c7b6]">Scoreboard</p>
+                  <h2 className="mt-1 font-serif text-[1.2rem] font-bold text-[#15201c] dark:text-white">综合评分 · 前 12</h2>
+                </div>
+                <span className="rounded-full border border-[#d8ddd5] px-2.5 py-1 font-mono text-[10px] text-[#69756f] dark:border-white/10 dark:text-[#9ca9a3]">72h 实测口径</span>
+              </div>
+              <TransitChart
+                option={coreOption}
+                height={330}
+                className="mt-2 flex-1"
+                label="核心站点综合评分前十二名横向条形图"
+              />
+            </div>
+          </div>
+        </header>
+
+        <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="市场快照关键指标">
+          <KpiTile
+            label="收录站点"
+            value={formatNumber(summary?.siteTotal)}
+            hint={`核心档案 ${formatNumber(summary?.coreSiteCount ?? coreSites.length)} · 目录 ${formatNumber(manifest?.directoryTotal)}`}
+          />
+          <KpiTile
+            label="72h 实测通过率"
+            value={formatPercent(summary?.monitoringAvailability)}
+            hint={`${formatNumber(summary?.monitoringPassed)} / ${formatNumber(summary?.monitoringSamples)} 次真实调用`}
+            accent
+          />
+          <KpiTile
+            label="监测通道"
+            value={formatNumber(summary?.monitoringChannels)}
+            hint={`覆盖 ${formatNumber(summary?.monitoredSites)} 家站点`}
+          />
+          <KpiTile
+            label="模型报价"
+            value={formatNumber(summary?.offerCount)}
+            hint={`${formatNumber(summary?.offerModels)} 个模型 · ${formatNumber(summary?.offerSites)} 家站点`}
+          />
+          <KpiTile
+            label="Bench / 众测"
+            value={`${formatNumber(summary?.benchPassed)} / ${formatNumber(summary?.benchAttempts)}`}
+            hint={`众测 ${summary?.crowdQuestions ?? '—'} 题 · ${formatNumber(summary?.crowdEntries)} 条记录`}
+          />
+        </section>
+
+        <nav className="mt-8 flex gap-2 overflow-x-auto pb-1" aria-label="中转服务总览分区">
+          {TABS.map((item) => {
+            const Icon = item.icon
+            const active = tab === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => selectTab(item.id)}
+                className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[12px] font-bold transition ${
+                  active
+                    ? 'border-[#143f37] bg-[#143f37] text-white shadow-sm dark:border-[#6bcbbb] dark:bg-[#6bcbbb] dark:text-[#07130f]'
+                    : 'border-[#d3dbd2] bg-white/60 text-[#4f5b56] hover:border-[#9db5ab] dark:border-white/10 dark:bg-white/[0.03] dark:text-[#b7c4bf]'
+                }`}
+              >
+                <Icon size={15} aria-hidden="true" />
+                {item.label}
+              </button>
+            )
+          })}
+        </nav>
+
+        <section ref={panelRef} className="mt-2 scroll-mt-4" aria-live="polite" aria-label={`${tabItem.label}面板`}>
+          {tab === 'core' ? <CorePanel sites={coreSites} dark={dark} /> : null}
+          {tab === 'monitoring' && (cache.monitoring ? <MonitoringPanel payload={cache.monitoring} dark={dark} /> : errors.monitoring ? <PanelError label="可用性监测" message={errors.monitoring} onRetry={() => retryTab('monitoring')} /> : <PanelSkeleton label="可用性监测" />)}
+          {tab === 'pricing' && (cache.pricing ? <PricingPanel dictionary={cache.pricing} dark={dark} /> : errors.pricing ? <PanelError label="模型比价" message={errors.pricing} onRetry={() => retryTab('pricing')} /> : <PanelSkeleton label="模型比价" />)}
+          {tab === 'radar' && (cache.radar ? <RadarPanel payload={cache.radar} dark={dark} /> : errors.radar ? <PanelError label="官方雷达" message={errors.radar} onRetry={() => retryTab('radar')} /> : <PanelSkeleton label="官方雷达" />)}
+          {tab === 'crowd' && (cache.crowd ? <CrowdPanel payload={cache.crowd} dark={dark} /> : errors.crowd ? <PanelError label="公开众测" message={errors.crowd} onRetry={() => retryTab('crowd')} /> : <PanelSkeleton label="公开众测" />)}
+          {tab === 'bench' && (cache.bench ? <BenchPanel payload={cache.bench} dark={dark} /> : errors.bench ? <PanelError label="编程 Bench" message={errors.bench} onRetry={() => retryTab('bench')} /> : <PanelSkeleton label="编程 Bench" />)}
+          {tab === 'directory' && (cache.directory ? <DirectoryPanel payload={cache.directory} /> : errors.directory ? <PanelError label="站点目录" message={errors.directory} onRetry={() => retryTab('directory')} /> : <PanelSkeleton label="站点目录" />)}
+        </section>
+
+        <footer className="mt-10 flex flex-col gap-3 rounded-3xl border border-[#d8ddd5] bg-white/50 px-5 py-4 text-[12px] leading-6 text-[#5d6963] dark:border-white/10 dark:bg-white/[0.03] dark:text-[#9eaaa5] md:flex-row md:items-center md:justify-between">
+          <p className="m-0 max-w-3xl">
+            数据镜像自{' '}
+            <a href={TRANSIT_SOURCE.siteUrl} target="_blank" rel="noreferrer noopener" className="font-semibold text-[#216e61] no-underline hover:underline dark:text-[#6bcbbb]">
+              中转查
+            </a>{' '}
+            公开只读接口，快照生成于 {snapshotLabel}；仅作公开资料与监测观察，不构成资金安全或充值建议。站内另有{' '}
+            <Link href="/claude-relay-market" className="font-semibold text-[#216e61] no-underline hover:underline dark:text-[#6bcbbb]">
+              Claude 中转市场全景
+            </Link>
+            。
           </p>
-          <p className="mt-2 max-w-3xl text-[12px] leading-6 text-[#8a948e]">
-            {TRANSIT_SOURCE.disclaimer}{' '}
-            <a href={TRANSIT_SOURCE.siteUrl} target="_blank" rel="noreferrer" className="font-semibold text-[#216e61] no-underline hover:underline dark:text-[#6bcbbb]">
-              数据来源：{TRANSIT_SOURCE.name}
-              <IconArrowUpRight size={12} className="ml-0.5 inline" aria-hidden="true" />
-            </a>
+          <p className="m-0 shrink-0 font-mono text-[10px] text-[#8a948e] dark:text-[#7c8781]">
+            本机更新：npm run transit:snapshot
           </p>
-        </div>
-        <SharePageButton url={PAGE_URL} title="中转服务总览" className="shrink-0" />
-      </header>
-
-      <section className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard label="核心完整档案" value={summary.coreSiteCount} hint="含 72h 实测口径" />
-        <KpiCard
-          label="监测通道 × 样本"
-          value={`${summary.monitoringChannels} · ${summary.monitoringSamples}`}
-          hint={`通过率 ${formatPercent(summary.monitoringAvailability)}`}
-        />
-        <KpiCard label="Bench 尝试" value={`${summary.benchPassed}/${summary.benchAttempts}`} hint="隔离容器 CLI 评测" />
-        <KpiCard label="众测记录" value={summary.crowdEntries} hint={`${summary.crowdQuestions} 道题横向对比`} />
-      </section>
-
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
-        {TABS.map((item) => {
-          const Icon = item.icon
-          const active = tab === item.id
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-[12px] font-semibold transition ${
-                active
-                  ? 'border-[#216e61] bg-[#216e61]/10 text-[#216e61] dark:border-[#6bcbbb] dark:text-[#6bcbbb]'
-                  : 'border-[#d8ddd5] text-[#4f5b56] hover:border-[#216e61]/40 dark:border-white/15 dark:text-[#aab5b1]'
-              }`}
-            >
-              <Icon size={15} aria-hidden="true" />
-              {item.label}
-            </button>
-          )
-        })}
-      </div>
-
-      <section aria-live="polite">
-        {tab === 'core' ? <CoreSitesPanel sites={coreSites} /> : null}
-        {tab === 'monitoring' && (cache.monitoring ? <MonitoringPanel payload={cache.monitoring} /> : <PanelFallback label="可用性" error={errors.monitoring} />)}
-        {tab === 'pricing' && (cache.pricing ? <PricingPanel dictionary={cache.pricing} /> : <PanelFallback label="模型比价" error={errors.pricing} />)}
-        {tab === 'crowd' && (cache.crowd ? <CrowdPanel payload={cache.crowd} /> : <PanelFallback label="公开众测" error={errors.crowd} />)}
-        {tab === 'bench' && (cache.bench ? <BenchPanel payload={cache.bench} /> : <PanelFallback label="Bench" error={errors.bench} />)}
-        {tab === 'radar' && (cache.radar ? <RadarPanel payload={cache.radar} /> : <PanelFallback label="官方雷达" error={errors.radar} />)}
-        {tab === 'directory' && (cache.directory ? <DirectoryPanel payload={cache.directory} /> : <PanelFallback label="目录" error={errors.directory} />)}
-      </section>
-
-      <footer className="mt-10 rounded-2xl border border-[#d8ddd5] bg-[#f6f8f5] px-4 py-3 text-[12px] leading-6 text-[#4f5b56] dark:border-white/10 dark:bg-white/[0.03] dark:text-[#aab5b1]">
-        与站内的{' '}
-        <Link href="/claude-relay-market" className="font-semibold text-[#216e61] no-underline hover:underline dark:text-[#6bcbbb]">
-          Claude 中转市场全景
-        </Link>{' '}
-        互补：本页侧重第三方公开监测快照，不做充值导购。刷新快照请在本机运行{' '}
-        <code className="rounded bg-black/[0.04] px-1.5 py-0.5 font-mono text-[11px] dark:bg-white/10">npm run transit:snapshot</code>。
-      </footer>
-    </PageContainer>
+        </footer>
+      </PageContainer>
+    </div>
   )
 }

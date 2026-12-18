@@ -9,7 +9,7 @@ test('mature cohorts use Shanghai midnight and seven complete observation days',
   assert.equal(window.end - window.start, 30 * DAY)
   assert.throws(() => funnelWindow('all'))
   assert.equal(funnelMetrics().rate, null)
-  assert.deepEqual(resolveAdminTrail('/admin/business/funnel').map(x => x.label), ['经营中心', '转化漏斗'])
+  assert.deepEqual(resolveAdminTrail('/admin/business/funnel').map(x => x.label), ['内容运营', '转化漏斗'])
 })
 test('SQL excludes late and malformed payments and respects cohort boundaries', () => {
   const script = `import sqlite3,json,sys

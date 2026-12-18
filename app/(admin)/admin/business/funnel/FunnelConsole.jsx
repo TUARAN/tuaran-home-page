@@ -20,9 +20,9 @@ export default function FunnelConsole() {
     return () => controller.abort()
   }, [days, refresh])
   const summary = data?.summary
-  return <AdminPage title="转化漏斗" description="经营中心 · 从阅读到购买，先看有证据的转化">
+  return <AdminPage title="转化漏斗" description="内容运营 · 从阅读到购买，先看有证据的转化">
     <div className="space-y-5">
-      <AdminSubnav variant="underline" label="经营中心" items={BUSINESS_TABS} activeId="funnel" />
+      <AdminSubnav variant="underline" label="内容运营" items={BUSINESS_TABS} activeId="funnel" />
       <Toolbar left={<label className="text-sm">订单入组跨度 <select className="ml-2 rounded-lg border bg-[var(--admin-surface)] p-2" value={days} onChange={e => setDays(Number(e.target.value))}>{[7, 30, 90].map(d => <option key={d} value={d}>{d} 天</option>)}</select></label>} right={<AdminButton onClick={() => setRefresh(n => n + 1)}>刷新</AdminButton>} />
       <p className="text-xs leading-6 text-[var(--admin-muted)]">{data ? `创建日期：${date(data.window.start)} 至 ${date(data.window.end)}（不含结束日），北京时间。` : '正在读取订单群。'}每笔订单观察创建后 7 天，最近 7 天的新订单不参与，避免尚未观察完就判定未转化。</p>
       {error ? <p role="alert" className="text-red-600">{error}</p> : !data ? <EmptyState title="正在读取真实订单" /> : <>

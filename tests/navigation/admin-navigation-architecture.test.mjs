@@ -14,10 +14,10 @@ import {
   resolveAdminTrail,
 } from '../../lib/admin/adminRoutes.js'
 
-test('admin navigation exposes eight focused workspaces without duplicate dashboard entries', () => {
+test('admin navigation exposes seven focused workspaces without duplicate dashboard entries', () => {
   assert.deepEqual(
     ADMIN_CONSOLE_ITEMS.map((item) => item.label),
-    ['站点手册', '内容生产', '内容分发', '经营中心', '内容运营', '内容消费', '站点维护', '个人空间']
+    ['站点手册', '内容生产', '内容分发', '内容运营', '内容消费', '站点维护', '个人空间']
   )
   assert.equal(new Set(ADMIN_CONSOLE_ITEMS.map((item) => item.href)).size, ADMIN_CONSOLE_ITEMS.length)
 })
@@ -46,7 +46,8 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/x-replies').map((item) => item.label), ['内容消费', '社区动作'])
   assert.deepEqual(resolveAdminTrail('/admin/rss-feeds').map((item) => item.label), ['内容消费', '外部订阅'])
   assert.deepEqual(resolveAdminTrail('/admin/points').map((item) => item.label), ['内容运营', '燃币与权益'])
-  assert.deepEqual(resolveAdminTrail('/admin/pay').map((item) => item.label), ['经营中心', '支付与交付'])
+  assert.deepEqual(resolveAdminTrail('/admin/pay').map((item) => item.label), ['内容运营', '支付与交付'])
+  assert.deepEqual(resolveAdminTrail('/admin/business/status').map((item) => item.label), ['内容运营', '业务现状'])
   assert.deepEqual(resolveAdminTrail('/admin/access/grants').map((item) => item.label), ['内容运营', '授权管理'])
   assert.deepEqual(resolveAdminTrail('/admin/security-self-check').map((item) => item.label), ['站点维护', '安全自查'])
   assert.deepEqual(resolveAdminTrail('/admin/site-health').map((item) => item.label), ['站点维护', '异常监控'])
@@ -57,7 +58,7 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/site-health', 'tab=unknown').map((item) => item.label), ['站点维护', '异常监控'])
   assert.deepEqual(resolveAdminTrail('/admin/autopilot-scans').map((item) => item.label), ['站点维护', '巡检看板'])
   assert.deepEqual(resolveAdminTrail('/admin/settings').map((item) => item.label), ['站点维护', '配置中心'])
-  assert.deepEqual(resolveAdminTrail('/admin/seo').map((item) => item.label), ['内容分发', 'SEO 管理'])
+  assert.deepEqual(resolveAdminTrail('/admin/seo').map((item) => item.label), ['内容分发', 'SEO / GEO 管理'])
   assert.deepEqual(resolveAdminTrail('/admin/short-links').map((item) => item.label), ['内容分发', '短链管理'])
   assert.deepEqual(resolveAdminTrail('/admin/wallpapers').map((item) => item.label), ['个人空间', '壁纸资源'])
   assert.deepEqual(resolveAdminTrail('/admin/patents').map((item) => item.label), ['个人空间', '专利管理'])
@@ -255,7 +256,7 @@ test('distribution workspace holds the task desk and outbound channels', () => {
 
   assert.deepEqual(
     listWorkspaceChildren(distribution).map((item) => item.label),
-    ['分发任务台', 'SEO 管理', '短链管理']
+    ['分发任务台', 'SEO / GEO 管理', '短链管理']
   )
   assert.deepEqual(
     hub.sections.map((section) => [section.title, section.items.map((item) => item.title)]),
@@ -272,7 +273,7 @@ test('operations workspace groups users, data, governance and on-site interactio
   assert.match(source, /getWorkspaceHubProps\('\/admin\/operations'\)/)
   assert.deepEqual(
     listWorkspaceChildren(operations).map((item) => item.label),
-    ['账号与身份', '授权管理', '燃币与权益', '签到礼物', '菜单可见性', '数据统计', '数据库管理', '对象存储', 'Supabase', '分类管理', '推荐管理', '节日横幅', '存档管理', '内容下架', '站内互动']
+    ['账号与身份', '授权管理', '燃币与权益', '签到礼物', '菜单可见性', '数据统计', '业务现状', '转化漏斗', '经营研判', '支付与交付', '数据库管理', '对象存储', 'Supabase', '分类管理', '推荐管理', '节日横幅', '存档管理', '内容下架', '站内互动']
   )
   assert.deepEqual(
     hub.sections.map((section) => [section.title, section.items.map((item) => item.title)]),

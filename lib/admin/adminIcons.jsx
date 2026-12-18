@@ -171,6 +171,7 @@ const ICONS = {
   supabaseAdmin: IconBrandSupabase,
   patent: IconCertificate,
   domain: IconWorld,
+  aiSubscriptions: IconBrain,
 }
 
 export function AdminIcon({ name, size = 18, stroke = 1.6, className, ...rest }) {

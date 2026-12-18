@@ -164,6 +164,16 @@ test('GET returns the calendar default day, a requested day, and 404 for a missi
   assert.deepEqual(await otherAccount.json(), { error: 'NOT_FOUND', date: '2026-11-11', subject: 'TuaranX' })
 })
 
+test('GET all=1 returns every public day for the embedded roundtable', async () => {
+  const response = await handleDailyTopGet(new Request('https://2aran.com/api/interaction/daily-top?all=1'), {}, NOW)
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  assert.deepEqual(body.days.map((day) => day.date), ['2026-11-05', '2026-11-10', '2026-11-11'])
+  assert.equal(body.days[0].subject, 'tarsixseveneig1')
+  assert.ok(Array.isArray(body.days[0].top))
+  assert.match(response.headers.get('cache-control'), /no-store/)
+})
+
 test('public GET CORS allows the site and extension origins', async () => {
   const cases = [
     ['https://2aran.com', 'https://2aran.com'],

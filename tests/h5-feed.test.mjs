@@ -30,7 +30,7 @@ test('H5 feed hides search and batch buttons in favor of pull-to-refresh', async
   assert.doesNotMatch(pageSource, /HomeQuickNav|首页快捷入口/)
   assert.match(headerSource, /HEADER_RECOMMENDATIONS/)
   assert.match(headerSource, /href: '\/books\/llm-underlying-logic'/)
-  assert.match(headerSource, /href: 'https:\/\/x\.2aran\.com\/', label: 'X大互动'/)
+  assert.match(headerSource, /href: 'https:\/\/x\.2aran\.com\/theory', label: '大互动理论'/)
   assert.doesNotMatch(headerSource, /大互动理论绿皮书/)
   const drawerStart = headerSource.indexOf('site-mobile-drawer-stack')
   const drawerEnd = headerSource.indexOf('</div>\n      </div>\n    </>', drawerStart)

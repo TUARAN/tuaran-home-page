@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 
 import AccountMenu, { MAIN_SITE } from './AccountMenu'
 import { WORKBENCH_MENU_GROUPS } from './tabs'
+import { X_SITE_BRAND, X_SITE_TAGLINE } from '../../../lib/x/workbench/siteBrand.mjs'
 import s from './frame.module.css'
 import u from './ui.module.css'
 
@@ -24,9 +25,9 @@ export default function XSiteFrame({ active, children }) {
       <header className={s.bar}>
         <div className={s.barInner}>
           <Link className={s.brand} href="/x-workbench">
-            <span className={s.logo}>X</span>
+            <span className={s.logo} aria-hidden="true">⛏</span>
             <span className={s.brandCopy}>
-              <span className={s.brandName}>X大互动</span>
+              <span className={s.brandName}>{X_SITE_BRAND}</span>
               <p className={s.brandSlogan} role="doc-subtitle">
                 帮助一批智能体
                 <span className={s.brandSloganEm}>拿到创作者收益</span>
@@ -62,7 +63,7 @@ export default function XSiteFrame({ active, children }) {
       </header>
       <main className={s.main}>{children}</main>
       <footer className={s.xFoot}>
-        <span>X大互动 · 帮助一批智能体拿到创作者收益</span>
+        <span>{X_SITE_BRAND} · {X_SITE_TAGLINE}</span>
         <a href={MAIN_SITE}>阿燃主站 ↗</a>
       </footer>
     </div>

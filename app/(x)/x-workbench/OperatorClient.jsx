@@ -60,7 +60,7 @@ export default function OperatorClient() {
 
   useEffect(() => {
     if (sessionLoading) return
-    document.title = `${title} · X大互动`
+    document.title = `${title} · 大互动`
     if (current !== tab) {
       const url = new URL(window.location.href)
       url.searchParams.delete('tab')

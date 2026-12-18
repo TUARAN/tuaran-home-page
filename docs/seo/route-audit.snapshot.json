@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 274,
+    "routes": 276,
     "redirects": 27,
-    "private": 73,
+    "private": 74,
     "registeredStatic": 128,
-    "indexable": 145,
-    "canonical": 171,
-    "openGraph": 100,
-    "jsonLd": 70,
+    "indexable": 146,
+    "canonical": 172,
+    "openGraph": 101,
+    "jsonLd": 71,
     "errors": 8,
     "warnings": 139
   },
@@ -153,6 +153,22 @@
     {
       "path": "/admin/access/grants",
       "file": "app/(admin)/admin/access/grants/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/ai-subscriptions",
+      "file": "app/(admin)/admin/ai-subscriptions/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,
@@ -4414,6 +4430,22 @@
         "noindex": "explicit",
         "openGraph": false,
         "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/transit-overview",
+      "file": "app/(site)/transit-overview/page.jsx",
+      "kind": "rich-page",
+      "registered": false,
+      "indexable": true,
+      "sitemap": false,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": true,
+        "jsonLd": true,
         "ogUrls": []
       }
     },

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { IconArrowUpRight } from '@tabler/icons-react'
+import { IconArrowUpRight, IconChartDots } from '@tabler/icons-react'
 
 import { findShopItem } from '../../../lib/shop/shopCatalog'
 import { TRANSIT_OVERVIEW_PATH } from '../../../lib/transit/transitSource'
@@ -19,6 +19,15 @@ export default function HomeRechargeCard({ site }) {
             <T zh={site.label} en={site.labelEn} />
           </h2>
           <span className={styles.tag}><T zh="推广" en="Ad" /></span>
+          <Link
+            className={styles.overview}
+            href={TRANSIT_OVERVIEW_PATH}
+            aria-label="中转服务总览"
+            title="中转服务总览"
+          >
+            <IconChartDots size={13} aria-hidden="true" />
+            <T zh="中转总览" en="Overview" />
+          </Link>
         </div>
         <div className={styles.copy}>
           <p><T zh="ChatGPT 等直充，粉丝专享折上折。私聊领返现 🧧" en="ChatGPT top-ups and more. Extra fan discounts. Message us for cashback 🧧" />{' '}<WeChatContact className={styles.contact} /></p>
@@ -32,25 +41,19 @@ export default function HomeRechargeCard({ site }) {
           <path d="M116 12q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9Z" fill="currentColor" />
           <circle cx="17" cy="92" r="3" fill="currentColor" />
         </svg>
-        <div className={styles.actions}>
-          <a
-            className={`${styles.action} ${styles.actionPrimary} no-external-arrow`}
-            href={offer.href}
-            aria-label={site.label}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            data-analytics-event="shop_item_click"
-            data-analytics-surface="home_recharge"
-            data-analytics-destination-id={site.id}
-          >
-            <T zh="站长力荐、价格更优、服务更稳" en="Recommended by the site owner · Better prices · More reliable service" />
-            <IconArrowUpRight aria-hidden="true" size={17} stroke={1.8} />
-          </a>
-          <Link className={`${styles.action} ${styles.actionSecondary}`} href={TRANSIT_OVERVIEW_PATH}>
-            <T zh="中转服务总览" en="Transit service overview" />
-            <IconArrowUpRight aria-hidden="true" size={17} stroke={1.8} />
-          </Link>
-        </div>
+        <a
+          className={`${styles.action} no-external-arrow`}
+          href={offer.href}
+          aria-label={site.label}
+          target="_blank"
+          rel="sponsored noopener noreferrer"
+          data-analytics-event="shop_item_click"
+          data-analytics-surface="home_recharge"
+          data-analytics-destination-id={site.id}
+        >
+          <T zh="站长力荐、价格更优、服务更稳" en="Recommended by the site owner · Better prices · More reliable service" />
+          <IconArrowUpRight aria-hidden="true" size={17} stroke={1.8} />
+        </a>
       </div>
     </aside>
   )

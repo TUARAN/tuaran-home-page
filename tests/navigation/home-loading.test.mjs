@@ -76,9 +76,10 @@ test('首页智充社在内容流单独展示，点击前不请求外站资源',
   assert.match(html, /rel="sponsored noopener noreferrer"/)
   assert.deepEqual(
     [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]),
-    [shopCatalog.findShopItem(site.id).href, '/transit-overview'],
+    ['/transit-overview', shopCatalog.findShopItem(site.id).href],
   )
-  assert.match(html, /中转服务总览/)
+  assert.match(html, /aria-label="中转服务总览"/)
+  assert.match(html, /中转总览/)
   assert.doesNotMatch(html, /<(?:link|iframe|script|img|video|form)\b|[¥￥]/)
   assert.equal(renderToStaticMarkup(React.createElement(Card, { site: { id: 'unavailable' } })), '')
 })

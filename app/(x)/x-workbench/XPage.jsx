@@ -3,7 +3,7 @@ import Link from 'next/link'
 import ManualPaper from '../../(site)/components/book-reader/ManualPaper'
 import PageContainer from '../../(site)/components/PageContainer'
 import XSiteFrame from './XSiteFrame'
-import { xPageNeighbors } from './tabs'
+import { READING_SECTION_TABS, xPageNeighbors } from './tabs'
 import s from './xPage.module.css'
 
 // X大互动 各入口页共用的外壳：顶栏高亮、纸面、页头、上一页 / 下一页。
@@ -25,6 +25,23 @@ export default function XPage({ active, title, intro, meta, tone = 'green', afte
               </div>
             ) : null}
           </header>
+          {group?.id === 'reading' ? (
+            <nav className={s.subnav} aria-label="读本">
+              {READING_SECTION_TABS.map((item) => {
+                const on = active === item.href
+                return (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    className={`${s.subnavLink} ${on ? s.subnavOn : ''}`}
+                    aria-current={on ? 'page' : undefined}
+                  >
+                    {item.label}
+                  </Link>
+                )
+              })}
+            </nav>
+          ) : null}
           {children}
           {prev || next ? (
             <nav className={s.pager} aria-label="上一页与下一页">

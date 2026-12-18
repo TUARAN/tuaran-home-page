@@ -1,19 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { blank, monthlyTotals, validRows } from '../lib/admin/aiSubscriptions.js'
+import { blank, cnyOf, monthlyTotals, validRows } from '../lib/admin/aiSubscriptions.js'
 import { handleLedger } from '../lib/admin/aiSubscriptionStore.js'
 
 const row = { ...blank, name: '示例', amount: '12' }
-test('分币种折算，排除余额、过期、未知与未开始，保留零金额', () => {
-  assert.deepEqual(monthlyTotals([row, { ...row, kind: 'yearly', currency: 'HKD' },
-    { ...row, kind: 'balance' }, { ...row, amount: '' }, { ...row, kind: 'unknown' },
-    { ...row, start: '2027-01-01' }, { ...row, end: '2025-01-01' }, { ...row, amount: '0', currency: 'JPY' },
-  ], '2026-01-01'), ['USD 12.00', 'HKD 1.00', 'JPY 0.00'])
+test('核心月费折合人民币，外币原币只作记录并保留零金额', () => {
+  assert.deepEqual(monthlyTotals([row, { ...row, kind: 'yearly' }, { ...row, currency: 'USD', amount: '12', cny: '86.4' },
+    { ...row, currency: 'HKD', amount: '10' }, { ...row, kind: 'balance' }, { ...row, amount: '' }, { ...row, kind: 'unknown' },
+    { ...row, start: '2027-01-01' }, { ...row, end: '2025-01-01' }, { ...row, amount: '0' },
+  ], '2026-01-01'), { cny: 99.4, count: 4, missing: 1 })
 })
 test('未知日期可留空，拒绝无效字段', () => {
   assert.ok(validRows([row]))
-  for (const bad of [{ amount: '-1' }, { start: '2025-02-29' }, { key: 'secret' },
+  for (const bad of [{ amount: '-1' }, { cny: '-1' }, { start: '2025-02-29' }, { key: 'secret' },
     { name: ' ' }, { start: '2026-02-01', end: '2026-01-01' }, { kind: 'other' }]) {
     assert.equal(validRows([{ ...row, ...bad }]), false)
   }
@@ -47,14 +47,24 @@ test('站长鉴权、同源写入、读回与过期版本保护', async () => {
   db.close()
 })
 
-test('菲律宾比索按原币种保留分位，与美元分开汇总', () => {
-  const rows = [row, { ...row, currency: 'PHP', amount: '1234.56' }]
+test('菲律宾比索等外币按折合人民币汇总，原币保留分位记录', () => {
+  const rows = [row, { ...row, currency: 'PHP', amount: '1234.56', cny: '153.09' }]
   assert.ok(validRows(rows))
-  assert.deepEqual(monthlyTotals(rows, '2026-01-01'), ['USD 12.00', 'PHP 1234.56'])
+  assert.equal(cnyOf(rows[1]), '153.09')
+  assert.deepEqual(monthlyTotals(rows, '2026-01-01'), { cny: 165.09, count: 2, missing: 0 })
+})
+
+test('旧记录缺少折合人民币仍可读取，人民币旧记录自动回退原币金额', () => {
+  const legacyCny = { ...row, cny: undefined }
+  const legacyUsd = { ...row, currency: 'USD', cny: undefined }
+  assert.ok(validRows([legacyCny, legacyUsd]))
+  assert.equal(cnyOf(legacyCny), '12')
+  assert.equal(cnyOf(legacyUsd), '')
+  assert.deepEqual(monthlyTotals([legacyCny, legacyUsd], '2026-01-01'), { cny: 12, count: 1, missing: 1 })
 })
 
 test('历史快照无需推测停订日，金额不计入当前月费', () => {
   const rows = [{ ...row, kind: 'history', checked: '2026-01-01' }]
   assert.ok(validRows(rows))
-  assert.deepEqual(monthlyTotals(rows, '2026-02-01'), [])
+  assert.deepEqual(monthlyTotals(rows, '2026-02-01'), { cny: 0, count: 0, missing: 0 })
 })

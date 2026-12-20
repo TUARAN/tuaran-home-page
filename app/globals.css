@@ -1538,6 +1538,7 @@
 
   /* H5 首页顶部：独立资讯 App 结构，不压缩桌面横条 */
   @media (max-width: 767px) {
+    .home-main-grid .home-recharge-desktop,
     .home-alliance-banner {
       display: none;
     }
@@ -1565,15 +1566,41 @@
     .home-alliance-h5-head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
+      flex-wrap: wrap;
+      gap: 0.5rem;
     }
 
     .home-alliance-h5-title {
       display: flex;
+      flex: 1;
       min-width: 0;
       align-items: center;
-      gap: 0.45rem;
+      gap: 0.75rem;
+    }
+
+    .home-alliance-h5-title button {
+      padding-block: 0.35rem;
+      margin-block: -0.35rem;
+      border-bottom: 2px solid transparent;
+    }
+
+    .home-alliance-h5-title button[aria-pressed="true"] {
+      border-color: currentColor;
+    }
+
+    .home-alliance-h5-title button[aria-pressed="false"] {
+      opacity: 0.65;
+      font-weight: 500;
+    }
+
+    .home-alliance-h5-card .home-recharge-contact {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      min-height: calc(2.684rem + 2px);
+      padding-block: 0.2rem;
+      font-size: 0.85rem;
     }
 
     .home-alliance-h5-kicker {

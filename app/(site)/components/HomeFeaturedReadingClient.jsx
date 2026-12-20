@@ -14,7 +14,6 @@ import {
   HOME_ARTICLE_SCOPE_META,
   HOME_ARTICLE_SCOPE_TAB_KEYS,
   chooseHomeLatestInitialBatch,
-  orderHomeLatestCatalogWithPins,
   HOME_RECOMMENDATION_RELOAD_GUARD,
   homeArticleScopeSurface,
   listHomeArticleScopeCatalog,
@@ -79,7 +78,7 @@ function FeaturedLink({ item, isPinned, desktopOnly = false, position = 0, surfa
 }
 
 export default function HomeFeaturedReadingClient() {
-  const [aiPreview, setAiPreview] = useState(null)
+  const [latestPreview, setLatestPreview] = useState(null)
   const [catalogError, setCatalogError] = useState(false)
   const [catalog, setCatalog] = useState([])
   const firstBatchLockedRef = useRef(true)
@@ -157,31 +156,27 @@ export default function HomeFeaturedReadingClient() {
     () => listHomeArticleScopeCatalog(catalog, settings, scope),
     [catalog, settings, scope],
   )
-  const latestWithPins = useMemo(
-    () => orderHomeLatestCatalogWithPins(catalog, settings),
-    [catalog, settings],
-  )
   const displayedItems = useMemo(() => {
     if (scope === 'recommended') {
       return items.slice(0, HOME_DESKTOP_RECOMMENDED_COUNT)
     }
-    if (scope === 'ai_dev' && aiPreview) return aiPreview
-    if (scope === 'latest') {
-      return sliceHomeArticleScopeItems(latestWithPins, HOME_DESKTOP_RECOMMENDED_COUNT)
+    if (scope === 'latest' && latestPreview) return latestPreview
+    if (scope === 'more') {
+      return sliceHomeArticleScopeItems(scopeCatalog, HOME_DESKTOP_RECOMMENDED_COUNT)
     }
     return sliceHomeArticleScopeItems(scopeCatalog, HOME_PREVIEW_COUNT)
-  }, [items, aiPreview, latestWithPins, scope, scopeCatalog])
-  const listPending = !recommendationSynced && !(scope === 'ai_dev' && aiPreview)
+  }, [items, latestPreview, scope, scopeCatalog])
+  const listPending = !recommendationSynced && !(scope === 'latest' && latestPreview)
   const analyticsSurface = homeArticleScopeSurface(scope)
   const pinnedIds = useMemo(() => new Set(settings.pinnedIds), [settings.pinnedIds])
   useEffect(() => {
     let alive = true
-    fetch('/api/recommendations/home?view=ai-preview', { cache: 'no-store', signal: AbortSignal.timeout(15000) })
+    fetch('/api/recommendations/home?view=recent-preview', { cache: 'no-store', signal: AbortSignal.timeout(15000) })
       .then((response) => { if (!response.ok) throw new Error('preview failed'); return response.json() })
       .then((data) => {
         if (!alive) return
         if (!Array.isArray(data.catalog)) throw new Error('invalid preview')
-        setAiPreview(data.catalog)
+        setLatestPreview(data.catalog)
         if (data.settings) setSettings(mergeHomeRecommendationSettings(data.settings))
       })
       .catch(() => {})
@@ -193,7 +188,7 @@ export default function HomeFeaturedReadingClient() {
           setCatalogError(true)
           return
         }
-        setAiPreview(null)
+        setLatestPreview(null)
         const wasUnprimed = !recommendationPrimedRef.current
         if (wasUnprimed) {
           const nextCatalog = data.catalog
@@ -407,7 +402,7 @@ export default function HomeFeaturedReadingClient() {
             <FeaturedLink
               key={item.id}
               item={item}
-              isPinned={(scope === 'recommended' || scope === 'latest') && pinnedIds.has(item.id)}
+              isPinned={(scope === 'recommended' || scope === 'more') && pinnedIds.has(item.id)}
               desktopOnly={scope === 'recommended' && index >= HOME_PREVIEW_COUNT}
               position={index + 1}
               surface={analyticsSurface}

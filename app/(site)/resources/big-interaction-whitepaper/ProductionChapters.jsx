@@ -48,6 +48,7 @@ const harnessVersions = [
   ['1.20.0', 'X Articles 作者介绍移到文末'],
   ['1.21.0', 'Grok Bot 台账模型统一记 grok-bot-default'],
   ['1.22.0', '新增抖音文章；公众号、抖音文章排在 X 之后'],
+  ['1.22.1', '抖音文章作者介绍改放文末，参考 X 平台顺序'],
 ]
 
 export default function ProductionChapters() {

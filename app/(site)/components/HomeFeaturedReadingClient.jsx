@@ -79,9 +79,8 @@ function FeaturedLink({ item, isPinned, desktopOnly = false, position = 0, surfa
 }
 
 export default function HomeFeaturedReadingClient() {
-  const [latestPreview, setLatestPreview] = useState(null)
-  const [latestReady, setLatestReady] = useState(false)
-  const [latestError, setLatestError] = useState(false)
+  const [aiPreview, setAiPreview] = useState(null)
+  const [catalogError, setCatalogError] = useState(false)
   const [catalog, setCatalog] = useState([])
   const firstBatchLockedRef = useRef(true)
   const firstBatchItemsRef = useRef(
@@ -95,7 +94,7 @@ export default function HomeFeaturedReadingClient() {
   const [automaticBatchNumber, setAutomaticBatchNumber] = useState(0)
   const [batchOffset, setBatchOffset] = useState(0)
   const [changing, setChanging] = useState(false)
-  const [scope, setScope] = useState('latest')
+  const [scope, setScope] = useState(HOME_ARTICLE_SCOPE_TAB_KEYS[0])
   const [recommendationSynced, setRecommendationSynced] = useState(
     false,
   )
@@ -166,23 +165,23 @@ export default function HomeFeaturedReadingClient() {
     if (scope === 'recommended') {
       return items.slice(0, HOME_DESKTOP_RECOMMENDED_COUNT)
     }
+    if (scope === 'ai_dev' && aiPreview) return aiPreview
     if (scope === 'latest') {
-      return latestPreview || sliceHomeArticleScopeItems(latestWithPins, HOME_DESKTOP_RECOMMENDED_COUNT)
+      return sliceHomeArticleScopeItems(latestWithPins, HOME_DESKTOP_RECOMMENDED_COUNT)
     }
     return sliceHomeArticleScopeItems(scopeCatalog, HOME_PREVIEW_COUNT)
-  }, [items, latestPreview, latestWithPins, scope, scopeCatalog])
-  const listPending = scope === 'latest' ? !latestReady : !recommendationSynced
+  }, [items, aiPreview, latestWithPins, scope, scopeCatalog])
+  const listPending = !recommendationSynced && !(scope === 'ai_dev' && aiPreview)
   const analyticsSurface = homeArticleScopeSurface(scope)
   const pinnedIds = useMemo(() => new Set(settings.pinnedIds), [settings.pinnedIds])
   useEffect(() => {
     let alive = true
-    fetch('/api/recommendations/home?view=latest-preview', { cache: 'no-store', signal: AbortSignal.timeout(15000) })
+    fetch('/api/recommendations/home?view=ai-preview', { cache: 'no-store', signal: AbortSignal.timeout(15000) })
       .then((response) => { if (!response.ok) throw new Error('preview failed'); return response.json() })
       .then((data) => {
         if (!alive) return
         if (!Array.isArray(data.catalog)) throw new Error('invalid preview')
-        setLatestPreview(data.catalog)
-        setLatestReady(true)
+        setAiPreview(data.catalog)
         if (data.settings) setSettings(mergeHomeRecommendationSettings(data.settings))
       })
       .catch(() => {})
@@ -191,11 +190,10 @@ export default function HomeFeaturedReadingClient() {
       .then((data) => {
         if (!alive) return
         if (!data || !Array.isArray(data.catalog)) {
-          setLatestError(true)
+          setCatalogError(true)
           return
         }
-        setLatestPreview(null)
-        setLatestReady(true)
+        setAiPreview(null)
         const wasUnprimed = !recommendationPrimedRef.current
         if (wasUnprimed) {
           const nextCatalog = data.catalog
@@ -225,7 +223,7 @@ export default function HomeFeaturedReadingClient() {
       })
       .catch(() => {
         if (alive) {
-          setLatestError(true)
+          setCatalogError(true)
         }
       })
     return () => { alive = false }
@@ -400,10 +398,10 @@ export default function HomeFeaturedReadingClient() {
           aria-labelledby={`home-article-scope-${scope}`}
           className={`home-reading-list transition-opacity duration-200 ${changing && scope === 'recommended' ? 'opacity-55' : 'opacity-100'}`}
           aria-live="polite"
-          aria-busy={listPending && !latestError ? 'true' : undefined}
+          aria-busy={listPending && !catalogError ? 'true' : undefined}
         >
           {listPending ? (
-            latestError ? <p role="status">最新文章暂时加载失败，请刷新重试。</p> : <HomeReadingListSkeleton />
+            catalogError ? <p role="status">文章暂时加载失败，请刷新重试。</p> : <HomeReadingListSkeleton />
           ) : null}
           {(!listPending) ? displayedItems.map((item, index) => (
             <FeaturedLink

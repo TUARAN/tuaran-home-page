@@ -318,16 +318,16 @@ test('home article latest scope puts admin pins ahead of recency', () => {
   )
 })
 
-test('home article tabs hide the core batch scope for now', () => {
-  assert.deepEqual(HOME_ARTICLE_SCOPE_TAB_KEYS, [
-    'latest',
-    'ai_dev',
-    'web_cloud',
-    'workbuddy',
-    'resources',
-    'observation',
-  ])
-  assert.ok(!HOME_ARTICLE_SCOPE_TAB_KEYS.includes('recommended'))
+test('home tabs default to AI and separate people and companies by research category', () => {
+  assert.deepEqual(HOME_ARTICLE_SCOPE_TAB_KEYS.map(key => HOME_ARTICLE_SCOPE_META[key].label),
+    ['AI', '人物', '公司', '资源', '更多'])
+  const catalog = buildHomeRecommendationCatalog([], Object.values(RESEARCH_ENTRY_META))
+  for (const scope of ['people', 'companies']) {
+    const items = listHomeArticleScopeCatalog(catalog, {}, scope)
+    assert.ok(items.length > 0)
+    assert.ok(items.every(item => item.id.startsWith(`research:${scope}:`)))
+    assert.equal(homeArticleScopeSurface(scope), `home_${scope}`)
+  }
 })
 
 test('home article latest scope lists enabled items by recency, resources stay in their own tab', () => {
@@ -353,7 +353,7 @@ test('home article latest scope lists enabled items by recency, resources stay i
   assert.equal(homeArticleScopeSurface('recommended'), 'home_recommendation')
 })
 
-test('home article scopes lead with AI, engineering and WorkBuddy, and park side topics under observation', () => {
+test('home article scopes retain hidden topic filters', () => {
   const mixed = [
     { id: 'wb-old', section: 'research', sortKey: '2026-08-01T00:00:00', subjects: ['workbuddy'] },
     { id: 'wb-new', section: 'research', sortKey: '2026-09-18T00:00:00', subjects: ['workbuddy'] },
@@ -365,7 +365,7 @@ test('home article scopes lead with AI, engineering and WorkBuddy, and park side
   const workbuddy = listHomeArticleScopeCatalog(mixed, {}, 'workbuddy')
   const ai = listHomeArticleScopeCatalog(mixed, {}, 'ai_dev')
   const observation = listHomeArticleScopeCatalog(mixed, {}, 'observation')
-  assert.deepEqual(HOME_ARTICLE_SCOPE_KEYS, ['recommended', 'latest', 'ai_dev', 'web_cloud', 'workbuddy', 'resources', 'observation'])
+  assert.deepEqual(HOME_ARTICLE_SCOPE_KEYS, ['recommended', 'ai_dev', 'people', 'companies', 'web_cloud', 'workbuddy', 'resources', 'latest', 'observation'])
   assert.equal(HOME_ARTICLE_SCOPE_META.workbuddy.label, SUBJECT_META.workbuddy.label)
   assert.equal(HOME_ARTICLE_SCOPE_META.ai_dev.label, 'AI')
   assert.equal(HOME_ARTICLE_SCOPE_META.web_cloud.label, '工程')

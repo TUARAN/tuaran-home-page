@@ -5,16 +5,8 @@
   const SESSION_KEY = "xrcAgentSessionV1";
   const SHELL_KEY = "xrcAgentShellV1";
   const FRAME_KEY = "xrcAgentFrameV1";
-  const FRAME_DEFAULT = { width: 400, height: 480 };
-  const FRAME_MIN = { width: 320, height: 400 };
-  const THREAD_DOCK_WIDTH = 720;
-  const PANEL_LARGE = 920;
-  // Four window sizes behind the head zoom button. 最大 is the enlarged width the user last kept.
-  // v5.17.0：窗口只留两档——大（完整左栏，宽度可拖动记忆）和小（图标左栏）。
-  const PANEL_SIZES = Object.freeze([
-    Object.freeze({ key: "large", label: "大", width: PANEL_LARGE, rail: "full" }),
-    Object.freeze({ key: "small", label: "小", width: FRAME_DEFAULT.width, rail: "icons" })
-  ]);
+  const FRAME_DEFAULT = { width: 320, height: 400 };
+  const FRAME_MIN = { width: 280, height: 300 };
   const MAX_TURNS = 40;
   const MAX_THREADS = 30;
   const MAX_ACTIVITY = 60;
@@ -806,40 +798,13 @@
     return { width: root.innerWidth || 1280, height: root.innerHeight || 800 };
   }
 
-  function railPreference(panel, frame) {
-    const saved = frame?.rail === "full" || frame?.rail === "icons"
-      ? frame.rail
-      : panel?.dataset?.xrcAgentRail;
-    return saved === "full" ? "full" : "icons";
-  }
-
-  function sizeWidth(size, largeWidth) {
-    if (size.key !== "large") return size.width;
-    return Math.max(THREAD_DOCK_WIDTH + 1, Number(largeWidth) || PANEL_LARGE);
-  }
-
-  // The size level nearest to a width; a dragged width still lights the closest level.
-  function panelSizeFor(width, largeWidth) {
-    const value = Number(width) || FRAME_DEFAULT.width;
-    let best = PANEL_SIZES[0];
-    for (const size of PANEL_SIZES) {
-      if (Math.abs(sizeWidth(size, largeWidth) - value) < Math.abs(sizeWidth(best, largeWidth) - value)) best = size;
-    }
-    return best.key;
-  }
-
   function applyFrame(panel, frame) {
     const next = clampFrame(frame, viewportOf());
     if (!panel?.dataset || panel.dataset.view === "collapsed") return next;
     panel.dataset.xrcAgentWidth = String(next.width);
     panel.dataset.xrcAgentHeight = String(next.height);
-    panel.dataset.xrcAgentFrame = next.width >= THREAD_DOCK_WIDTH ? "dock" : "rail";
-    panel.dataset.xrcAgentRail = railPreference(panel, frame);
-    if (frame?.compactWidth) panel.dataset.xrcAgentCompact = String(Math.round(Number(frame.compactWidth)));
-    if (frame?.largeWidth) panel.dataset.xrcAgentLarge = String(Math.round(Number(frame.largeWidth)));
-    panel.dataset.xrcAgentSize = frame?.size && PANEL_SIZES.some((size) => size.key === frame.size)
-      ? frame.size
-      : panelSizeFor(next.width, panel.dataset.xrcAgentLarge);
+    panel.dataset.xrcAgentFrame = "rail";
+    panel.dataset.xrcAgentRail = "icons";
     if (panel.style) {
       panel.style.width = `${next.width}px`;
       panel.style.height = `${next.height}px`;
@@ -850,29 +815,19 @@
   }
 
   async function loadFrame(storage) {
-    if (!storage?.get) return { ...FRAME_DEFAULT, rail: "icons", compactWidth: FRAME_DEFAULT.width, largeWidth: PANEL_LARGE };
+    if (!storage?.get) return { ...FRAME_DEFAULT };
     const stored = await storage.get(FRAME_KEY);
     const record = stored?.[FRAME_KEY] || {};
-    const size = clampFrame(record, viewportOf());
-    return {
-      ...size,
-      rail: record.rail === "full" ? "full" : "icons",
-      compactWidth: Number(record.compactWidth) || FRAME_DEFAULT.width,
-      largeWidth: Number(record.largeWidth) || PANEL_LARGE
-    };
+    const width = Number(record.width) || FRAME_DEFAULT.width;
+    const legacyLarge = record.size === "large" || (record.rail === "full" && width >= 720);
+    if (legacyLarge) return { ...FRAME_DEFAULT };
+    return clampFrame({ width, height: Number(record.height) || FRAME_DEFAULT.height }, viewportOf());
   }
 
   async function saveFrame(storage, frame) {
     if (!storage?.set) return;
     const size = clampFrame(frame, viewportOf());
-    await storage.set({
-      [FRAME_KEY]: {
-        ...size,
-        rail: frame?.rail === "full" ? "full" : "icons",
-        compactWidth: Number(frame?.compactWidth) || FRAME_DEFAULT.width,
-        largeWidth: Number(frame?.largeWidth) || PANEL_LARGE
-      }
-    });
+    await storage.set({ [FRAME_KEY]: size });
   }
 
   function el(tag, className, text) {
@@ -1468,30 +1423,6 @@
     return button;
   }
 
-  // v5.16.0：窗口大小改成页头里的直选开关（小 → 大，从左到右变宽），
-  // 一眼看到当前档位，点一下就切，不再藏在放大镜下拉菜单里。
-  function sizeSwitch() {
-    const group = el("div", "xrc-agent-sizes");
-    group.setAttribute("role", "radiogroup");
-    group.setAttribute("aria-label", "窗口大小");
-    group.setAttribute("data-xrc-agent-sizes", "");
-    const steps = PANEL_SIZES.slice().reverse();
-    steps.forEach((size, index) => {
-      const item = el("button", "xrc-agent-size-step");
-      item.type = "button";
-      item.dataset.xrcAgentAction = "size";
-      item.dataset.xrcAgentSize = size.key;
-      item.dataset.xrcAgentStep = String(index + 1);
-      item.setAttribute("role", "radio");
-      item.setAttribute("aria-checked", "false");
-      item.setAttribute("aria-label", `窗口${size.label}`);
-      item.title = `窗口${size.label}`;
-      item.append(el("i", "xrc-agent-size-bar", ""));
-      group.append(item);
-    });
-    return group;
-  }
-
   function railGroup(name, buttons) {
     const group = el("div", "xrc-agent-rail-group");
     group.setAttribute("aria-label", name);
@@ -1534,8 +1465,8 @@
     bell.append(badge);
     const closeButton = actionButton("关闭插件", "close", "xrc-agent-tool xrc-agent-close", "close");
     closeButton.title = "关闭插件";
-    // v5.18.0：记忆、模型、外观、说明、重置与版本 / IP 收进底部「我的」页；页头只留铃铛、窗口大小和关闭。
-    tools.append(bell, sizeSwitch(), closeButton);
+    // 页头只留运行动态和关闭；窗口尺寸由边缘/角落拖拽。
+    tools.append(bell, closeButton);
     head.append(row, tools);
     return head;
   }
@@ -1943,63 +1874,6 @@
     return result.ok ? "memory-forgotten" : null;
   }
 
-  async function enlargePanel(rootNode, host) {
-    const panel = panelOf(rootNode);
-    if (panel.dataset?.xrcAgentRail === "full") return;
-    const current = Number(panel.dataset?.xrcAgentWidth) || FRAME_DEFAULT.width;
-    const largeWidth = Number(panel.dataset?.xrcAgentLarge) || PANEL_LARGE;
-    applyFrame(panel, {
-      width: largeWidth,
-      height: Number(panel.dataset?.xrcAgentHeight) || FRAME_DEFAULT.height,
-      rail: "full",
-      compactWidth: current,
-      largeWidth
-    });
-    paintRailToggle(rootNode);
-    await saveFrame(storageOf(host), {
-      width: panel.dataset.xrcAgentWidth,
-      height: panel.dataset.xrcAgentHeight,
-      rail: panel.dataset.xrcAgentRail,
-      compactWidth: panel.dataset.xrcAgentCompact,
-      largeWidth: panel.dataset.xrcAgentLarge
-    });
-  }
-
-  function openSizeMenu(rootNode, open) {
-    const menu = rootNode.querySelector?.("[data-xrc-agent-size-menu]");
-    if (!menu) return false;
-    const opening = open ?? menu.hidden === true;
-    if (opening) paintRailToggle(rootNode);
-    setHidden(menu, !opening);
-    for (const button of nodesOf(rootNode, "[data-xrc-agent-handle]")) button.setAttribute?.("aria-expanded", opening ? "true" : "false");
-    return opening;
-  }
-
-  async function setPanelSize(rootNode, host, key) {
-    const size = PANEL_SIZES.find((item) => item.key === key);
-    if (!size) return null;
-    const panel = panelOf(rootNode);
-    const largeWidth = Number(panel.dataset?.xrcAgentLarge) || PANEL_LARGE;
-    const width = sizeWidth(size, largeWidth);
-    applyFrame(panel, {
-      width,
-      height: Number(panel.dataset?.xrcAgentHeight) || FRAME_DEFAULT.height,
-      rail: size.rail,
-      size: size.key,
-      compactWidth: size.rail === "icons" ? width : (Number(panel.dataset?.xrcAgentCompact) || FRAME_DEFAULT.width),
-      largeWidth
-    });
-    paintRailToggle(rootNode);
-    await saveFrame(storageOf(host), {
-      width: panel.dataset.xrcAgentWidth,
-      height: panel.dataset.xrcAgentHeight,
-      rail: panel.dataset.xrcAgentRail,
-      compactWidth: panel.dataset.xrcAgentCompact,
-      largeWidth: panel.dataset.xrcAgentLarge
-    });
-    return size.key;
-  }
-
   async function turnAction(rootNode, host, button, action) {
     const store = sessions.get(rootNode);
     const thread = activeThread(store);
@@ -2033,13 +1907,6 @@
   async function runAction(rootNode, host, button) {
     const action = button.dataset.xrcAgentAction || "";
     const panel = panelOf(rootNode);
-    if (action === "rail") {
-      return openSizeMenu(rootNode) ? "size-menu" : "size-menu-closed";
-    }
-    if (action === "size") {
-      openSizeMenu(rootNode, false);
-      return setPanelSize(rootNode, host, button.dataset.xrcAgentSize);
-    }
     if (action === "mine" || action === "menu" || action === "more" || action === "palette") {
       return openMinePage(rootNode, host);
     }
@@ -2090,12 +1957,8 @@
     if (action === "model-page" || action === "model") {
       setMine(rootNode, false);
       paintRail(rootNode);
-      await enlargePanel(rootNode, host);
       await host.openSettings?.("model");
       return "model";
-    }
-    if (action === "schedule" || action === "report" || action === "monitor" || action === "toolbox") {
-      await enlargePanel(rootNode, host);
     }
     if (action === "schedule") {
       await host.openAdvanced?.();
@@ -2147,20 +2010,6 @@
 
   // The zoom control lives in the rail now; there is no floating edge handle.
   function ensureRailHandle() {}
-
-  function paintRailToggle(rootNode) {
-    const panel = panelOf(rootNode);
-    const largeWidth = panel.dataset?.xrcAgentLarge;
-    const current = panel.dataset?.xrcAgentSize || panelSizeFor(panel.dataset?.xrcAgentWidth, largeWidth);
-    const size = PANEL_SIZES.find((item) => item.key === current) || PANEL_SIZES[PANEL_SIZES.length - 1];
-    for (const item of nodesOf(panel, "[data-xrc-agent-size]")) {
-      const key = item.dataset?.xrcAgentSize;
-      const preset = PANEL_SIZES.find((entry) => entry.key === key);
-      if (!preset) continue;
-      item.setAttribute?.("aria-checked", key === size.key ? "true" : "false");
-      item.title = `窗口${preset.label} · ${Math.round(sizeWidth(preset, largeWidth))}px`;
-    }
-  }
 
   function paintRail(rootNode) {
     const page = mineOpen(rootNode) ? "mine" : currentPage(panelOf(rootNode));
@@ -2215,14 +2064,9 @@
       const up = () => {
         root.removeEventListener?.("pointermove", move);
         root.removeEventListener?.("pointerup", up);
-        const rail = panel.dataset?.xrcAgentRail === "full" ? "full" : "icons";
-        const width = Number(panel.dataset?.xrcAgentWidth) || FRAME_DEFAULT.width;
         void saveFrame(storageOf(host), {
-          width,
-          height: panel.dataset?.xrcAgentHeight,
-          rail,
-          compactWidth: rail === "icons" ? width : (Number(panel.dataset?.xrcAgentCompact) || FRAME_DEFAULT.width),
-          largeWidth: rail === "full" ? width : (Number(panel.dataset?.xrcAgentLarge) || PANEL_LARGE)
+          width: Number(panel.dataset?.xrcAgentWidth) || FRAME_DEFAULT.width,
+          height: panel.dataset?.xrcAgentHeight
         });
       };
       root.addEventListener?.("pointermove", move);
@@ -2306,7 +2150,6 @@
     paintAccountReadout(rootNode, account);
     mirrorChrome(rootNode);
     paintRail(rootNode);
-    paintRailToggle(rootNode);
     restoreFrame(panelOf(rootNode));
     noteMainStatus(rootNode, host);
     // Switching X accounts switches the memory card with it.
@@ -2387,8 +2230,7 @@
       paintClock(rootNode);
     }, 1000);
     ticker?.unref?.();
-    loadFrame(storage).then((frame) => applyFrame(panel, frame)).catch(() => applyFrame(panel, FRAME_DEFAULT))
-      .then(() => paintRailToggle(rootNode));
+    loadFrame(storage).then((frame) => applyFrame(panel, frame)).catch(() => applyFrame(panel, FRAME_DEFAULT));
     const loading = loadSession(storage).then((stored) => {
       const current = sessions.get(rootNode);
       if (hasTurns(current)) return current;
@@ -2424,7 +2266,6 @@
           setMine(rootNode, false);
           paintRail(rootNode);
         }
-        openSizeMenu(rootNode, false);
         if (activityOpen(rootNode)) {
           setHidden(rootNode.querySelector("[data-xrc-agent-activity]"), true);
           paintActivity(rootNode, sessions.get(rootNode));
@@ -2446,7 +2287,6 @@
       if (field) fitComposer(field);
     });
     rootNode.addEventListener("click", (event) => {
-      if (!event.target?.closest?.("[data-xrc-agent-size-menu], [data-xrc-agent-handle]")) openSizeMenu(rootNode, false);
       const action = event.target?.closest?.("[data-xrc-agent-action]");
       if (action && (typeof rootNode.contains !== "function" || rootNode.contains(action))) {
         event.stopPropagation?.();
@@ -2481,9 +2321,8 @@
     SUMMARY_MAX,
     SHELL_KEY,
     FRAME_KEY,
-    THREAD_DOCK_WIDTH,
-    PANEL_SIZES,
-    panelSizeFor,
+    FRAME_DEFAULT,
+    FRAME_MIN,
     routeCommand,
     describeRuntime,
     handleTurn,

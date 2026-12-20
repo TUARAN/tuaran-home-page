@@ -111,6 +111,7 @@ test('grokbot page uses category tabs and follow-first builders', async () => {
   assert.match(page, /GrokbotPlaybook/)
   assert.match(page, /loadGrokbotBotCodeSections/)
   assert.match(page, /关注类/)
+  assert.doesNotMatch(page, /GROKBOT_PLAYBOOK_VERSION/)
   assert.match(client, /复制指令/)
   assert.match(client, /categoryNav/)
   assert.match(client, /关注类/)
@@ -124,9 +125,23 @@ test('grokbot page uses category tabs and follow-first builders', async () => {
   assert.match(client, /archiveBlock/)
   assert.doesNotMatch(client, /x\.com\/grokbot/)
   assert.doesNotMatch(client, /打开 @grokbot/)
+  assert.doesNotMatch(client, /下方为|打开页面时|以下为截至|截至 2026/)
 })
 
-test('bot code legislative omits empty judicial and enforcement stubs', () => {
+test('grokbot mobile styles constrain overflow and stack controls', async () => {
+  const css = await readFile(
+    new URL('../../app/(site)/resources/big-interaction-whitepaper/grokbot/grokbot.module.css', import.meta.url),
+    'utf8',
+  )
+  assert.match(css, /\.syncShell\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s)
+  assert.match(css, /\.syncLeft,\s*\.syncRight/)
+  assert.match(css, /\.promptPreview\s*\{[^}]*overflow-wrap:\s*anywhere/s)
+  assert.match(css, /\.optionsBar\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s)
+  assert.match(css, /@media \(max-width: 640px\)/)
+  assert.match(css, /\.tableWrap\s*\{[^}]*max-width:\s*100%/s)
+})
+
+test('bot code uses current content points without iteration records or self-reference', () => {
   const sections = loadGrokbotBotCodeSections()
   assert.equal(sections.length, 3)
   assert.deepEqual(
@@ -134,16 +149,19 @@ test('bot code legislative omits empty judicial and enforcement stubs', () => {
     ['立法', '司法', '执法'],
   )
   const legislative = sections.find((s) => s.id === 'legislative')
-  assert.ok(legislative.html.includes('立法记录'))
-  assert.ok(!legislative.html.includes('第四十条'))
+  assert.ok(legislative.html.includes('bot 法典 · 立法'))
+  assert.ok(legislative.html.includes('PR合入与文稿审批助手'))
+  assert.ok(!legislative.html.includes('旧称'))
+  assert.ok(!legislative.html.includes('旧名'))
   const judicial = sections.find((s) => s.id === 'judicial')
-  assert.ok(judicial.html.includes('司法记录'))
+  assert.ok(judicial.html.includes('bot 法典 · 司法'))
+  assert.ok(judicial.html.includes('验收口径'))
+  assert.ok(!judicial.html.includes('已作出的判定'))
   const enforcement = sections.find((s) => s.id === 'enforcement')
-  assert.ok(enforcement.html.includes('执法记录'))
-  assert.ok(enforcement.html.includes('第四十条'))
-  assert.ok(!enforcement.html.includes('第五篇'))
-  assert.ok(!enforcement.html.includes('第六篇'))
-  assert.ok(!enforcement.html.includes('此编由司法记录'))
-  assert.ok(!enforcement.html.includes('此编由执法记录'))
-  assert.ok(!enforcement.html.includes('此编由立法记录'))
+  assert.ok(enforcement.html.includes('bot 法典 · 执法'))
+  assert.ok(enforcement.html.includes('转译、审批与分发'))
+  assert.ok(enforcement.html.includes('原创声明'))
+  for (const section of sections) {
+    assert.doesNotMatch(section.html, /2026-\d{2}|截至|更正（|本篇|这一编|本页|本编|(?<!上)下文|下面|旧称对照/)
+  }
 })

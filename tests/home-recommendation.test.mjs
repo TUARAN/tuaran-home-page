@@ -318,9 +318,9 @@ test('home article latest scope puts admin pins ahead of recency', () => {
   )
 })
 
-test('home tabs default to AI and separate people and companies by research category', () => {
+test('home tabs default to latest and separate people and companies by research category', () => {
   assert.deepEqual(HOME_ARTICLE_SCOPE_TAB_KEYS.map(key => HOME_ARTICLE_SCOPE_META[key].label),
-    ['AI', '人物', '公司', '资源', '更多'])
+    ['最新', 'AI', '人物', '公司', '资源', '更多'])
   const catalog = buildHomeRecommendationCatalog([], Object.values(RESEARCH_ENTRY_META))
   for (const scope of ['people', 'companies']) {
     const items = listHomeArticleScopeCatalog(catalog, {}, scope)
@@ -337,7 +337,9 @@ test('home article latest scope lists enabled items by recency, resources stay i
     { id: 'research-mid', section: 'research', sortKey: '2026-09-10T12:00:00' },
     { id: 'feed-skip', section: 'feed', sortKey: '2026-09-16T00:00:00' },
   ]
-  const latest = listHomeArticleScopeCatalog(mixed, {}, 'latest')
+  const settings = { pinnedIds: ['column-old'] }
+  const latest = listHomeArticleScopeCatalog(mixed, settings, 'latest')
+  assert.equal(listHomeArticleScopeCatalog(mixed, settings, 'more')[0].id, 'column-old')
   const resources = listHomeArticleScopeCatalog(mixed, {}, 'resources')
   const recommended = listHomeArticleScopeCatalog(mixed, {}, 'recommended')
 
@@ -365,7 +367,7 @@ test('home article scopes retain hidden topic filters', () => {
   const workbuddy = listHomeArticleScopeCatalog(mixed, {}, 'workbuddy')
   const ai = listHomeArticleScopeCatalog(mixed, {}, 'ai_dev')
   const observation = listHomeArticleScopeCatalog(mixed, {}, 'observation')
-  assert.deepEqual(HOME_ARTICLE_SCOPE_KEYS, ['recommended', 'ai_dev', 'people', 'companies', 'web_cloud', 'workbuddy', 'resources', 'latest', 'observation'])
+  assert.deepEqual(HOME_ARTICLE_SCOPE_KEYS, ['recommended', 'latest', 'ai_dev', 'people', 'companies', 'web_cloud', 'workbuddy', 'resources', 'more', 'observation'])
   assert.equal(HOME_ARTICLE_SCOPE_META.workbuddy.label, SUBJECT_META.workbuddy.label)
   assert.equal(HOME_ARTICLE_SCOPE_META.ai_dev.label, 'AI')
   assert.equal(HOME_ARTICLE_SCOPE_META.web_cloud.label, '工程')

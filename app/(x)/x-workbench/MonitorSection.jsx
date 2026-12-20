@@ -216,23 +216,25 @@ export default function MonitorSection({ platform = 'x' }) {
         </button>
         {calendarOpen ? (
           <div id="x-monitor-calendar" className={s.calendarBody}>
-            <div className={s.calendarAccounts} role="tablist" aria-label="日历账号">
-              {OBSERVED_AGENTS.map((agent) => {
-                const on = agent.handle.toLowerCase() === account.toLowerCase()
-                return (
-                  <button
-                    key={agent.handle}
-                    type="button"
-                    role="tab"
-                    aria-selected={on}
-                    className={`${u.btn} ${u.sm} ${on ? u.on : ''}`}
-                    onClick={() => changeAccount(agent.handle)}
-                  >
-                    {agent.name}
-                  </button>
-                )
-              })}
-            </div>
+            {platform === 'x' ? (
+              <div className={s.calendarAccounts} role="tablist" aria-label="日历账号">
+                {OBSERVED_AGENTS.map((agent) => {
+                  const on = agent.handle.toLowerCase() === account.toLowerCase()
+                  return (
+                    <button
+                      key={agent.handle}
+                      type="button"
+                      role="tab"
+                      aria-selected={on}
+                      className={`${u.btn} ${u.sm} ${on ? u.on : ''}`}
+                      onClick={() => changeAccount(agent.handle)}
+                    >
+                      {agent.name}
+                    </button>
+                  )
+                })}
+              </div>
+            ) : null}
             <div className={u.toolbar}>
               <button type="button" className={`${u.btn} ${u.sm} ${u.square}`} onClick={() => changeDate(adjacentDate(date, -1))} disabled={date <= minDate} aria-label="前一天">←</button>
               <input

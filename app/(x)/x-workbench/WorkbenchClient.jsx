@@ -85,7 +85,7 @@ export default function WorkbenchClient() {
       <PlatformPicker platform={platform} onChange={setPlatform} />
       {platform === 'juejin' ? (
         <section className={u.section}>
-          <p className={u.hint}>掘金侧展示插件现场与任务回执。在已登录的掘金页面打开统一大互动插件，完成签到、沸点或草稿后，状态会出现在下方。</p>
+          <p className={u.hint}>{platformMeta.intro}在已登录的掘金页面打开大互动插件，完成签到、沸点或草稿后，状态会出现在下方。</p>
           <MonitorSection platform="juejin" />
         </section>
       ) : null}

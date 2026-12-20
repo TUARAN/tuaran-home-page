@@ -1,16 +1,16 @@
 #x-reply-clipboard-panel,
 #x-reply-clipboard-panel[data-theme="light"] {
   color-scheme: light;
-  --xrc-accent: #4caf2a;
-  --xrc-accent-2: #3a9a1c;
+  --xrc-accent: #2563eb;
+  --xrc-accent-2: #1d4ed8;
   --xrc-danger: #f4212e;
   --xrc-text: #0f1419;
   --xrc-ink: #0f1419;
   --xrc-muted: #536471;
   --xrc-line: rgba(15, 20, 25, 0.1);
   --xrc-soft: rgba(15, 20, 25, 0.045);
-  --xrc-workspace: #4caf2a;
-  --xrc-workspace-soft: rgba(76, 175, 42, 0.1);
+  --xrc-workspace: #2563eb;
+  --xrc-workspace-soft: rgba(37, 99, 235, 0.1);
   --xrc-home-bg: rgba(255, 255, 255, 0.92);
   --xrc-subpage-bg: rgba(255, 255, 255, 0.96);
   --xrc-subpage-head-bg: rgba(255, 255, 255, 0.96);
@@ -31,8 +31,8 @@
     0 12px 28px rgba(15, 20, 25, 0.14),
     0 36px 80px rgba(15, 20, 25, 0.28),
     0 0 0 1px color-mix(in srgb, var(--xrc-accent) 16%, transparent);
-  --xrc-running-bg: linear-gradient(110deg, #e8f8ee, #f7fcf9);
-  --xrc-running-border: #86cfa6;
+  --xrc-running-bg: linear-gradient(110deg, #eff6ff, #f8fbff);
+  --xrc-running-border: #93c5fd;
   --xrc-mark-bg: transparent;
   --xrc-mark-fg: #fff;
 }
@@ -5388,7 +5388,7 @@
   --xrc-muted: #c5ced6;
   --xrc-line: rgba(239, 243, 244, 0.12);
   --xrc-soft: rgba(239, 243, 244, 0.07);
-  --xrc-workspace-soft: rgba(76, 175, 42, 0.18);
+  --xrc-workspace-soft: rgba(37, 99, 235, 0.18);
   --xrc-home-bg: rgba(8, 12, 18, 0.92);
   --xrc-subpage-bg: rgba(8, 12, 18, 0.96);
   --xrc-subpage-head-bg: rgba(8, 12, 18, 0.96);
@@ -5408,8 +5408,8 @@
     0 12px 28px rgba(0, 0, 0, 0.4),
     0 36px 80px rgba(0, 0, 0, 0.55),
     0 0 0 1px rgba(29, 155, 240, 0.16);
-  --xrc-running-bg: linear-gradient(110deg, rgba(21, 128, 61, 0.28), rgba(15, 20, 25, 0.92));
-  --xrc-running-border: #22c55e;
+  --xrc-running-bg: linear-gradient(110deg, rgba(37, 99, 235, 0.28), rgba(15, 20, 25, 0.92));
+  --xrc-running-border: #60a5fa;
   --xrc-mark-bg: transparent;
   --xrc-mark-fg: #eff3f4;
   border-color: rgba(239, 243, 244, 0.1);

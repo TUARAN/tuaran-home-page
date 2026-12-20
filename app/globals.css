@@ -1544,7 +1544,10 @@
     }
 
     .home-alliance-banner-h5 {
-      display: block;
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      overflow: hidden;
       margin: 0 0 0.65rem;
       padding: 0;
       border: 0;
@@ -1554,6 +1557,8 @@
     }
 
     .home-alliance-h5-card {
+      grid-area: 1 / 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 0.7rem;
@@ -1570,27 +1575,36 @@
       gap: 0.5rem;
     }
 
-    .home-alliance-h5-title {
-      display: flex;
-      flex: 1;
-      min-width: 0;
-      align-items: center;
-      gap: 0.75rem;
+    .home-promo-pause {
+      position: absolute;
+      z-index: 1;
+      top: 0.2rem;
+      right: 0.45rem;
+      min-height: 2.7rem;
+      padding-inline: 0.45rem;
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+      color: #4e5f8e;
     }
 
-    .home-alliance-h5-title button {
-      padding-block: 0.35rem;
-      margin-block: -0.35rem;
-      border-bottom: 2px solid transparent;
+    .dark .home-promo-pause { color: #dbe3ff; }
+
+    .home-promo-pause ~ .home-alliance-h5-card .home-alliance-h5-head {
+      padding-right: 4rem;
     }
 
-    .home-alliance-h5-title button[aria-pressed="true"] {
-      border-color: currentColor;
+    .home-alliance-h5-head .home-alliance-h5-link { margin-left: auto; }
+    .home-alliance-h5-card .home-alliance-h5-actions { margin-top: auto; }
+
+    .home-alliance-h5-card[aria-hidden="true"] {
+      visibility: hidden;
+      opacity: 0;
     }
 
-    .home-alliance-h5-title button[aria-pressed="false"] {
-      opacity: 0.65;
-      font-weight: 500;
+    @media (prefers-reduced-motion: no-preference) {
+      .home-alliance-h5-card {
+        transition: opacity 300ms ease, visibility 300ms;
+      }
     }
 
     .home-alliance-h5-card .home-recharge-contact {

@@ -43,6 +43,9 @@ export default function HomeAllianceBanner({ rechargeSite }) {
   const offer = rechargeSite && findShopItem(rechargeSite.id)
   const canRecharge = offer?.status === 'available' && Boolean(offer.href)
   const rechargeActive = canRecharge && showRecharge
+  const [paused, setPaused] = useState(false)
+  const [touching, setTouching] = useState(false)
+  const [focused, setFocused] = useState(false)
   const [open, setOpen] = useState(false)
   const [countProgress, setCountProgress] = useState(0)
   const [copyIndex, setCopyIndex] = useState(0)
@@ -53,6 +56,26 @@ export default function HomeAllianceBanner({ rechargeSite }) {
   const lastTriggerRef = useRef(null)
   const dialogRef = useRef(null)
   const closeRef = useRef(null)
+
+  useEffect(() => {
+    if (!canRecharge || open || paused || touching || focused) return
+    const mobile = window.matchMedia('(max-width: 767px)')
+    let timer
+    function syncRotation() {
+      window.clearInterval(timer)
+      if (mobile.matches && !document.hidden) {
+        timer = window.setInterval(() => setShowRecharge(current => !current), 6000)
+      }
+    }
+    syncRotation()
+    mobile.addEventListener('change', syncRotation)
+    document.addEventListener('visibilitychange', syncRotation)
+    return () => {
+      window.clearInterval(timer)
+      mobile.removeEventListener('change', syncRotation)
+      document.removeEventListener('visibilitychange', syncRotation)
+    }
+  }, [canRecharge, open, paused, touching, focused])
 
   useEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -200,73 +223,76 @@ export default function HomeAllianceBanner({ rechargeSite }) {
           </div>
         </section>
 
-        <section className="home-alliance-banner-h5" aria-label="合作与推广">
-          <div className="home-alliance-h5-card">
+        <section
+          className="home-alliance-banner-h5"
+          aria-label="合作与推广"
+          onTouchStart={() => setTouching(true)}
+          onTouchEnd={() => setTouching(false)}
+          onTouchCancel={() => setTouching(false)}
+          onFocus={event => setFocused(event.target.matches(':focus-visible') && !event.target.closest('.home-promo-pause'))}
+          onBlur={() => setFocused(false)}
+        >
+          {canRecharge && (
+            <button
+              type="button"
+              className="home-promo-pause"
+              onClick={() => setPaused(current => !current)}
+            >
+              <span aria-hidden="true">{rechargeActive ? '2' : '1'} / 2　{paused ? '▶' : 'Ⅱ'}</span>
+              <span className="sr-only">{paused ? <T zh="继续轮播" en="Play" /> : <T zh="暂停轮播" en="Pause" />}</span>
+            </button>
+          )}
+          <div className="home-alliance-h5-card" aria-hidden={rechargeActive} inert={rechargeActive}>
             <div className="home-alliance-h5-head">
-              <span className="home-alliance-h5-kicker">
-                {rechargeActive ? <T zh="推广" en="Ad" /> : <T zh="合作" en="Partner" />}
-              </span>
-              <div className="home-alliance-h5-title">
-                {canRecharge ? (
-                  <>
-                    <button type="button" className="home-alliance-h5-name" aria-pressed={!rechargeActive} onClick={() => setShowRecharge(false)}>
-                      <T zh="博主联盟" en="Blogger Alliance" />
-                    </button>
-                    <button type="button" className="home-alliance-h5-name" aria-pressed={rechargeActive} onClick={() => setShowRecharge(true)}>
-                      <T zh={rechargeSite.label} en={rechargeSite.labelEn} />
-                    </button>
-                  </>
-                ) : (
-                  <span className="home-alliance-h5-name"><T zh="博主联盟" en="Blogger Alliance" /></span>
-                )}
-              </div>
-              {!rechargeActive && (
-                <a href={ALLIANCE_URL} target="_blank" rel="noreferrer" className="home-alliance-h5-link no-external-arrow">
-                  <T zh="详情" en="More" />
-                  <span aria-hidden="true">›</span>
-                </a>
-              )}
+              <span className="home-alliance-h5-kicker"><T zh="合作" en="Partner" /></span>
+              <span className="home-alliance-h5-name"><T zh="博主联盟" en="Blogger Alliance" /></span>
+              <a href={ALLIANCE_URL} target="_blank" rel="noreferrer" className="home-alliance-h5-link no-external-arrow">
+                <T zh="详情" en="More" />
+                <span aria-hidden="true">›</span>
+              </a>
+            </div>
+            <p className="home-alliance-h5-desc">
+              {ALLIANCE_COPIES.map((copy, index) => (
+                <span key={copy.h5Zh} className={`home-alliance-copy ${copyClass(index)}`} aria-hidden={copyIndex !== index}>
+                  <T zh={copy.h5Zh} en={copy.h5En} />
+                </span>
+              ))}
+            </p>
+
+            <div className="home-alliance-h5-metrics" aria-label="博主联盟数据">
+              {ALLIANCE_STATS.map((stat) => (
+                <span key={stat.aria} className="home-alliance-h5-chip" aria-label={stat.aria}>
+                  <strong aria-hidden="true">{formatStat(stat.value, stat.suffix, countProgress)}</strong>
+                  <small><T zh={stat.label} en={stat.labelEn} /></small>
+                </span>
+              ))}
             </div>
 
-            {rechargeActive ? (
-              <HomeRechargeCard site={rechargeSite} mobile />
-            ) : (
-              <>
-                <p className="home-alliance-h5-desc">
-                  {ALLIANCE_COPIES.map((copy, index) => (
-                    <span key={copy.h5Zh} className={`home-alliance-copy ${copyClass(index)}`} aria-hidden={copyIndex !== index}>
-                      <T zh={copy.h5Zh} en={copy.h5En} />
-                    </span>
-                  ))}
-                </p>
-
-                <div className="home-alliance-h5-metrics" aria-label="博主联盟数据">
-                  {ALLIANCE_STATS.map((stat) => (
-                    <span key={stat.aria} className="home-alliance-h5-chip" aria-label={stat.aria}>
-                      <strong aria-hidden="true">{formatStat(stat.value, stat.suffix, countProgress)}</strong>
-                      <small><T zh={stat.label} en={stat.labelEn} /></small>
-                    </span>
-                  ))}
-                </div>
-
-                <div className="home-alliance-h5-actions">
-                  <a href={ALLIANCE_URL} target="_blank" rel="noreferrer" className="home-alliance-h5-site no-external-arrow">
-                    <T zh="官网" en="Website" />
-                    <span aria-hidden="true">→</span>
-                  </a>
-                  <button
-                    ref={mobileTriggerRef}
-                    type="button"
-                    className="home-alliance-h5-cta"
-                    onClick={() => openModal(mobileTriggerRef.current)}
-                  >
-                    <T zh="私人订制合作方案" en="Get a tailored plan" />
-                    <span aria-hidden="true">→</span>
-                  </button>
-                </div>
-              </>
-            )}
+            <div className="home-alliance-h5-actions">
+              <a href={ALLIANCE_URL} target="_blank" rel="noreferrer" className="home-alliance-h5-site no-external-arrow">
+                <T zh="官网" en="Website" />
+                <span aria-hidden="true">→</span>
+              </a>
+              <button
+                ref={mobileTriggerRef}
+                type="button"
+                className="home-alliance-h5-cta"
+                onClick={() => openModal(mobileTriggerRef.current)}
+              >
+                <T zh="私人订制合作方案" en="Get a tailored plan" />
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
           </div>
+          {canRecharge && (
+            <div className="home-alliance-h5-card" aria-hidden={!rechargeActive} inert={!rechargeActive}>
+              <div className="home-alliance-h5-head">
+                <span className="home-alliance-h5-kicker"><T zh="推广" en="Ad" /></span>
+                <span className="home-alliance-h5-name"><T zh={rechargeSite.label} en={rechargeSite.labelEn} /></span>
+              </div>
+              <HomeRechargeCard site={rechargeSite} mobile />
+            </div>
+          )}
         </section>
       </div>
 

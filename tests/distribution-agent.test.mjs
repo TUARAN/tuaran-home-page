@@ -43,13 +43,14 @@ test('每条手册字段完整', () => {
     'juejin',
     'zhihu',
     'twitter',
+    'wechat',
+    'douyin-article',
     'weibo',
     'csdn',
     'xiaohongshu',
     'toutiao',
     '51cto',
     'segmentfault',
-    'wechat',
   ])
   for (const [id, playbook] of Object.entries(DISTRIBUTION_PLAYBOOKS)) {
     assert.match(playbook.verifiedAt, /^\d{4}-\d{2}-\d{2}$/, id)
@@ -147,10 +148,14 @@ test('任务提示词默认覆盖全部有手册的平台', () => {
   assert.ok(prompt.includes('- 51CTO（`51cto`）'))
   assert.ok(prompt.includes('- 思否（`segmentfault`）'))
   assert.ok(prompt.includes('- 公众号（`wechat`）'))
+  assert.ok(prompt.includes('- 抖音（`douyin-article`）'))
   assert.ok(prompt.includes('- 微博（`weibo`）'))
-  const sf = prompt.indexOf('- 思否（`segmentfault`）')
+  const x = prompt.indexOf('- X（`twitter`）')
   const wx = prompt.indexOf('- 公众号（`wechat`）')
-  assert.ok(sf > prompt.indexOf('- 51CTO（`51cto`）') && wx > sf)
+  const dy = prompt.indexOf('- 抖音（`douyin-article`）')
+  assert.ok(x < wx && wx < dy && dy < prompt.indexOf('- 微博（`weibo`）'), '公众号、抖音文章应排在 X 之后')
+  const sf = prompt.indexOf('- 思否（`segmentfault`）')
+  assert.ok(sf > prompt.indexOf('- 51CTO（`51cto`）'))
   assert.match(prompt, /```markdown\n> ✨ 涂阿燃 ·[\s\S]*\nbody\n```/)
   assert.ok(prompt.includes('## 作者介绍 HTML（除 X 外，富文本平台先粘这段，再粘站内正文）'))
 })

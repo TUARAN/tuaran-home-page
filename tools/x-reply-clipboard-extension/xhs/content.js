@@ -475,6 +475,20 @@
     return plan.roundTargets[Math.min(state.completedRounds, plan.roundTargets.length - 1)] || plan.roundTargets[0];
   }
 
+  async function runtimeMessage(message) {
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage(message, (response) => resolve(response || { ok: false }));
+      } catch (error) {
+        resolve({ ok: false, error: error?.message || "扩展后台不可用" });
+      }
+    });
+  }
+
+  async function notifyTaskActivity(running) {
+    await runtimeMessage({ type: "xhsia-task-activity", task: "comment", running });
+  }
+
   async function finishCycle(summary) {
     const delay = noteApi.randomCycleDelayMs(Math.random, state.pace);
     state.nextCycleAt = Date.now() + delay;
@@ -486,20 +500,43 @@
     state.status = summary;
     writeSession();
     renderPanel();
-    const ready = await waitUntil(() => Date.now() >= state.nextCycleAt, delay + 1000);
-    if (!ready || state.stopping) return "stopped";
-    state.nextCycleAt = 0;
-    state.plan = noteApi.createRunPlan(Math.random, state.pace);
-    writeSession();
-    return "continue";
+    await runtimeMessage({
+      type: "xhsia-task-cycle-complete",
+      task: "comment",
+      nextAt: state.nextCycleAt,
+      result: summary
+    });
+    return "stopped";
   }
 
   async function runLoop() {
     if (state.loopPromise) return state.loopPromise;
     state.loopPromise = runLoopBody().finally(() => {
       state.loopPromise = null;
+      notifyTaskActivity(false).catch(() => {});
     });
     return state.loopPromise;
+  }
+
+  async function startCommentTask() {
+    if (state.running || state.loopPromise) return;
+    if (!noteApi.isExploreFeedPath(location.pathname) && !noteApi.noteIdFromPath(location.pathname)) return;
+    const stored = await storageGet("xhsiaTasks");
+    const settings = globalThis.XhsInteractionTasks?.normalizeSettings(stored?.xhsiaTasks) || { enabled: { comment: true }, pace: { comment: state.pace } };
+    if (!settings.enabled.comment) return;
+    state.pace = noteApi.scheduleProfile(settings.pace.comment).id;
+    state.running = true;
+    state.stopping = false;
+    state.nextCycleAt = 0;
+    state.plan = noteApi.createRunPlan(Math.random, state.pace);
+    state.pageCount = 0;
+    state.completedRounds = 0;
+    state.status = "按排班开始推荐评论";
+    state.statusKind = "";
+    writeSession();
+    renderPanel();
+    await notifyTaskActivity(true);
+    await runLoop();
   }
 
   async function runLoopBody() {
@@ -835,6 +872,15 @@
       document.documentElement.appendChild(panel);
       globalThis.XhsInteractionDocs?.mount(panel);
       bindPanel(panel);
+      globalThis.XhsStudio?.mount(panel, {
+        getFacts: () => ({
+          page: location.pathname,
+          running: state.running,
+          total: state.total,
+          errors: state.errors,
+          poster: state.poster
+        })
+      });
     }
 
     const plan = state.plan;
@@ -972,7 +1018,14 @@
       state.pageCount = 0;
       state.completedRounds = 0;
       state.status = "开始从推荐页往下评论";
-      runLoop();
+      const result = await runtimeMessage({ type: "xhsia-task-run-now", task: "comment" });
+      if (!result.ok) {
+        state.status = result.error || "任务启动失败";
+        state.statusKind = "error";
+        renderPanel();
+        return;
+      }
+      await startCommentTask();
     });
   }
 
@@ -1028,8 +1081,8 @@
       [posterApi.POSTER_SESSION_KEY]: session
     });
     state.poster = { ...state.poster, ...session, title: "" };
-    const opened = window.open(posterApi.PUBLISH_URL, "xhsia-poster");
-    if (!opened) state.poster.status = "浏览器拦截了创作服务平台窗口";
+    const result = await runtimeMessage({ type: "xhsia-task-run-now", task: "poster" });
+    if (!result.ok) state.poster.status = result.error || "浏览器未能打开创作服务平台";
     renderPanel();
   }
 
@@ -1075,6 +1128,14 @@
     renderPanel();
     globalThis.XhsCommunityReceipt?.heartbeat();
     if (restoreSession(saved)) runLoop();
+    chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
+      if (message?.type !== "xhsia-run-task" || message.task !== "comment") return undefined;
+      startCommentTask().then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));
+      return true;
+    });
+    chrome.runtime?.sendMessage?.({ type: "xhsia-task-state" }, (response) => {
+      if (response?.ok && response.scheduler?.activeTask === "comment") startCommentTask().catch(() => {});
+    });
     window.setInterval(() => {
       if (state.mode === "poster") refreshPoster().then(() => renderPanel());
       if (!document.getElementById(PANEL_ID) && state.running) renderPanel();

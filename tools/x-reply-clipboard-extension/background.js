@@ -1,6 +1,6 @@
 "use strict";
 
-if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "outcomeExperiment.js", "outcomeLookback.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js", "juejin/core.js", "juejin/receipt.js", "juejin/background.js", "xhs/poster.js", "xhs/receipt.js", "xhs/background.js");
+if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "outcomeExperiment.js", "outcomeLookback.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js", "juejin/core.js", "juejin/receipt.js", "juejin/background.js", "xhs/tasks.js", "xhs/poster.js", "xhs/receipt.js", "xhs/background.js");
 
 const leaderboard = globalThis.XrcLeaderboard || (typeof require === "function" ? require("./leaderboard.js") : null);
 const taskEngineApi = globalThis.XrcTaskEngine || (typeof require === "function" ? require("./taskEngine.js") : null);

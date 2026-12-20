@@ -145,8 +145,8 @@
     },
     {
       "matches": ["https://www.xiaohongshu.com/*"],
-      "js": ["xhs/receipt.js", "xhs/note.js", "xhs/poster.js", "xhs/docs.js", "xhs/content.js"],
-      "css": ["xhs/content.css"],
+      "js": ["xhs/tasks.js", "xhs/receipt.js", "xhs/note.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/content.js"],
+      "css": ["xhs/content.css", "xhs/studio.css"],
       "run_at": "document_idle"
     },
     {
@@ -157,8 +157,8 @@
     },
     {
       "matches": ["https://creator.xiaohongshu.com/*"],
-      "js": ["xhs/receipt.js", "xhs/poster.js", "xhs/docs.js", "xhs/creator.js", "xhs/manager-core.js", "xhs/manager.js"],
-      "css": ["xhs/content.css"],
+      "js": ["xhs/tasks.js", "xhs/receipt.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/creator.js", "xhs/manager-core.js", "xhs/manager.js"],
+      "css": ["xhs/content.css", "xhs/studio.css"],
       "run_at": "document_idle"
     }
   ],

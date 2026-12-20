@@ -511,94 +511,99 @@
   async function run() {
     resolveSubmitting();
     await persist();
-    while (state.running && !state.stopping) {
-      const owned = await claimLock();
-      if (!owned) {
-        emit("另一个创作页正在发笔记");
-        await sleep(3000);
-        continue;
-      }
-      if (!posterApi.isPublishPath(location.pathname)) {
-        emit("正在打开图文发布页");
-        await persist();
-        location.assign(posterApi.PUBLISH_URL);
-        return;
-      }
-      if (state.nextPostAt > Date.now()) {
-        const remaining = Math.max(1, Math.ceil((state.nextPostAt - Date.now()) / 60000));
-        emit(state.lastError ? `${state.lastError}；约 ${remaining} 分钟后继续` : `下一条约 ${remaining} 分钟后发布`);
-        await sleep(Math.min(5000, state.nextPostAt - Date.now()));
-        continue;
-      }
-      try {
-        if (!state.currentNote) {
-          emit("正在读取今天的 AI 资讯");
-          const response = await sendExtensionMessage({ type: "xhsia-note", usedKeys: state.usedKeys });
-          state.currentNote = response.note;
-          state.phase = "";
-          await persist();
-        } else {
-          emit("正在重试尚未发出的笔记");
+    await notifyTaskActivity(true);
+    try {
+      while (state.running && !state.stopping) {
+        const owned = await claimLock();
+        if (!owned) {
+          emit("另一个创作页正在发笔记");
+          await sleep(3000);
+          continue;
         }
-        const result = await publishNote(state.currentNote);
-        if (result === "stopped" || state.stopping) break;
-        if (result === "ok") {
-          reportCommunityAction({
-            task: "note-post",
-            result: "success",
-            targetId: state.currentNote?.sourceKey || ""
-          });
-          markPublished();
+        if (!posterApi.isPublishPath(location.pathname)) {
+          emit("正在打开图文发布页");
           await persist();
           location.assign(posterApi.PUBLISH_URL);
           return;
         }
-        if (result === "login" || result === "title-busy" || result === "rate-limit") {
-          reportCommunityAction({
-            task: "note-post",
-            result: result === "title-busy" ? "failed" : "limited",
-            targetId: state.currentNote?.sourceKey || "",
-            errorCode: result
-          });
-          state.stopping = true;
-          state.lastError = posterApi.failureLabel(result);
-          state.status = state.lastError;
-          state.statusKind = "error";
-          state.phase = "";
-          break;
+        if (state.nextPostAt > Date.now()) {
+          const remaining = Math.max(1, Math.ceil((state.nextPostAt - Date.now()) / 60000));
+          emit(state.lastError ? `${state.lastError}；约 ${remaining} 分钟后继续` : `下一条约 ${remaining} 分钟后发布`);
+          await finishPosterCycle(state.nextPostAt, state.lastError || "waiting");
+          return;
         }
-        state.errors += 1;
-        state.phase = "";
-        state.lastError = posterApi.failureLabel(result);
-        state.nextPostAt = Date.now() + posterApi.RETRY_INTERVAL_MS;
-        state.status = `${state.lastError}，1 分钟后从发布页重试同一条`;
-        state.statusKind = "error";
-        await persist();
-        location.assign(posterApi.PUBLISH_URL);
-        return;
-      } catch (error) {
-        const message = error?.message || "生成笔记失败";
-        state.lastError = message;
-        state.statusKind = "error";
-        if (/已经发过|没有读到/u.test(message)) {
-          state.nextPostAt = Date.now() + posterApi.randomIntervalMs(Math.random, state.pace);
-          state.status = `${message}。到点后再看有没有新资讯`;
-        } else {
+        try {
+          if (!state.currentNote) {
+            emit("正在读取今天的 AI 资讯");
+            const response = await sendExtensionMessage({ type: "xhsia-note", usedKeys: state.usedKeys });
+            state.currentNote = response.note;
+            state.phase = "";
+            await persist();
+          } else {
+            emit("正在重试尚未发出的笔记");
+          }
+          const result = await publishNote(state.currentNote);
+          if (result === "stopped" || state.stopping) break;
+          if (result === "ok") {
+            reportCommunityAction({
+              task: "note-post",
+              result: "success",
+              targetId: state.currentNote?.sourceKey || ""
+            });
+            markPublished();
+            await finishPosterCycle(state.nextPostAt, "published");
+            return;
+          }
+          if (result === "login" || result === "title-busy" || result === "rate-limit") {
+            reportCommunityAction({
+              task: "note-post",
+              result: result === "title-busy" ? "failed" : "limited",
+              targetId: state.currentNote?.sourceKey || "",
+              errorCode: result
+            });
+            state.lastError = posterApi.failureLabel(result);
+            state.status = state.lastError;
+            state.statusKind = "error";
+            state.phase = "";
+            state.nextPostAt = Date.now() + (result === "rate-limit" ? 60 * 60 * 1000 : 30 * 60 * 1000);
+            await finishPosterCycle(state.nextPostAt, result);
+            return;
+          }
           state.errors += 1;
+          state.phase = "";
+          state.lastError = posterApi.failureLabel(result);
           state.nextPostAt = Date.now() + posterApi.RETRY_INTERVAL_MS;
-          state.status = `${message}，1 分钟后重试`;
+          state.status = `${state.lastError}，1 分钟后从发布页重试同一条`;
+          state.statusKind = "error";
+          await finishPosterCycle(state.nextPostAt, result);
+          return;
+        } catch (error) {
+          const message = error?.message || "生成笔记失败";
+          state.lastError = message;
+          state.statusKind = "error";
+          if (/已经发过|没有读到/u.test(message)) {
+            state.nextPostAt = Date.now() + posterApi.randomIntervalMs(Math.random, state.pace);
+            state.status = `${message}。到点后再看有没有新资讯`;
+          } else {
+            state.errors += 1;
+            state.nextPostAt = Date.now() + posterApi.RETRY_INTERVAL_MS;
+            state.status = `${message}，1 分钟后重试`;
+          }
+          await finishPosterCycle(state.nextPostAt, "ai-error");
+          return;
         }
-        await persist();
-        await sleep(1000);
       }
+      state.running = false;
+      state.phase = state.phase === "submitting" ? state.phase : "";
+      if (!state.statusKind) state.status = state.stopping ? "笔记浇给已停止" : state.status;
+      state.stopping = false;
+      await storageSet({ [LOCK_KEY]: { id: "", at: 0 } });
+      await persist();
+      renderPanel();
+    } finally {
+      await storageSet({ [LOCK_KEY]: { id: "", at: 0 } });
+      await notifyTaskActivity(false);
     }
-    state.running = false;
-    state.phase = state.phase === "submitting" ? state.phase : "";
-    if (!state.statusKind) state.status = state.stopping ? "笔记浇给已停止" : state.status;
-    state.stopping = false;
-    await storageSet({ [LOCK_KEY]: { id: "", at: 0 } });
-    await persist();
-    renderPanel();
   }
 
   function startLoop() {
@@ -617,6 +622,48 @@
       state.apiKeySaved = false;
     }
     return state.apiKeySaved;
+  }
+
+  async function runtimeMessage(message) {
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage(message, (response) => resolve(response || { ok: false }));
+      } catch (error) {
+        resolve({ ok: false, error: error?.message || "扩展后台不可用" });
+      }
+    });
+  }
+
+  async function notifyTaskActivity(running) {
+    await runtimeMessage({ type: "xhsia-task-activity", task: "poster", running });
+  }
+
+  async function finishPosterCycle(nextAt, result) {
+    state.running = false;
+    state.stopping = false;
+    await persist();
+    await runtimeMessage({ type: "xhsia-task-cycle-complete", task: "poster", nextAt: Math.max(0, Number(nextAt) || 0), result: String(result || "") });
+    renderPanel();
+  }
+
+  async function startPosterTask() {
+    if (state.running || state.loopPromise) return;
+    if (!posterApi.isPublishPath(location.pathname)) return;
+    const stored = await storageGet("xhsiaTasks");
+    const settings = globalThis.XhsInteractionTasks?.normalizeSettings(stored?.xhsiaTasks) || { enabled: { poster: true }, pace: { poster: state.pace } };
+    if (!settings.enabled.poster) return;
+    state.pace = posterApi.postScheduleProfile(settings.pace.poster).id;
+    state.running = true;
+    state.stopping = false;
+    state.nextPostAt = 0;
+    state.currentNote = null;
+    state.phase = "";
+    state.lastError = "";
+    state.status = "按排班开始笔记浇给";
+    state.statusKind = "";
+    await persist();
+    await notifyTaskActivity(true);
+    startLoop();
   }
 
   async function loadSettings() {
@@ -704,6 +751,15 @@
       document.documentElement.appendChild(panel);
       globalThis.XhsInteractionDocs?.mount(panel);
       bindPanel(panel);
+      globalThis.XhsStudio?.mount(panel, {
+        getFacts: () => ({
+          page: location.pathname,
+          running: state.running,
+          count: state.count,
+          errors: state.errors,
+          currentNote: state.currentNote?.title || ""
+        })
+      });
     }
     const schedule = posterApi.formatPostSchedule(state.pace);
     panel.querySelector("[data-xhsia-post-status]").textContent = state.status;
@@ -800,7 +856,12 @@
       state.status = "开始写今天的 AI 资讯";
       await storageSet({ [posterApi.POSTER_PACE_KEY]: state.pace });
       await persist();
-      startLoop();
+      const result = await runtimeMessage({ type: "xhsia-task-run-now", task: "poster" });
+      if (!result.ok) {
+        emit(result.error || "任务启动失败", "error");
+        return;
+      }
+      await startPosterTask();
     });
   }
 
@@ -809,6 +870,14 @@
     renderPanel();
     globalThis.XhsCommunityReceipt?.heartbeat();
     if (state.running && !state.stopping) startLoop();
+    chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
+      if (message?.type !== "xhsia-run-task" || message.task !== "poster") return undefined;
+      startPosterTask().then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));
+      return true;
+    });
+    chrome.runtime?.sendMessage?.({ type: "xhsia-task-state" }, (response) => {
+      if (response?.ok && response.scheduler?.activeTask === "poster") startPosterTask().catch(() => {});
+    });
     chrome.storage?.onChanged?.addListener((changes, area) => {
       if (area !== "local" || !changes[posterApi.POSTER_SESSION_KEY]) return;
       const next = changes[posterApi.POSTER_SESSION_KEY].newValue;

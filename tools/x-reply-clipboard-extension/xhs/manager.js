@@ -11,6 +11,16 @@
   const BATCH_SIZE = 10;
   const RANGE_LABELS = { week: "最近 7 天", month: "最近 1 个月", "three-months": "最近 3 个月", all: "全部笔记" };
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function runtimeMessage(message) {
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage(message, (response) => resolve(response || { ok: false }));
+      } catch (error) {
+        resolve({ ok: false, error: error?.message || "扩展后台不可用" });
+      }
+    });
+  }
   const state = { running: false, scanning: false, stop: false, startRequested: false, autoScanStarted: false, range: "month", cutoff: core.cutoffForRange("month"), candidates: [], done: new Set(), skipped: new Map(), mode: "poster", onManagerRoute: null };
 
   class NoteSkipError extends Error {
@@ -268,6 +278,7 @@
     showSkipped();
     const changed = { "公开可见": 0, "仅自己可见": 0 };
     let processed = 0; let already = 0;
+    await runtimeMessage({ type: "xhsia-task-activity", task: "private", running: true });
     try {
       while (!state.stop) {
         if (!document.querySelector(".note-card[data-impression]")) {
@@ -312,7 +323,17 @@
       document.querySelector(".permission-modal .btn-cancel")?.click();
       status(error.message || String(error), "error");
     }
-    finally { state.running = false; updateRunButton(); }
+    finally {
+      state.running = false;
+      updateRunButton();
+      await runtimeMessage({
+        type: "xhsia-task-cycle-complete",
+        task: "private",
+        nextAt: Date.now() + 24 * 60 * 60 * 1000,
+        result: processed ? "ok" : "empty"
+      });
+      await runtimeMessage({ type: "xhsia-task-activity", task: "private", running: false });
+    }
   }
 
   function mount() {
@@ -378,4 +399,15 @@
 
   syncRoute();
   setInterval(syncRoute, 1000);
+  chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
+    if (message?.type !== "xhsia-run-task" || message.task !== "private") return undefined;
+    if (!/^\/new\/note-manager(?:\/|$)/u.test(location.pathname)) return undefined;
+    run().then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));
+    return true;
+  });
+  chrome.runtime?.sendMessage?.({ type: "xhsia-task-state" }, (response) => {
+    if (response?.ok && response.scheduler?.activeTask === "private" && /^\/new\/note-manager(?:\/|$)/u.test(location.pathname)) {
+      run().catch(() => {});
+    }
+  });
 })();

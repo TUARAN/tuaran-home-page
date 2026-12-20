@@ -34,17 +34,22 @@ const DOWNLOAD_URL = '/api/resources/deliver?resourceKey=resource%3Ax-reply-clip
 const SOURCE_VERSION = JSON.parse(readFileSync(join(process.cwd(), 'tools/x-reply-clipboard-extension/manifest.json'), 'utf8')).version
 const DOWNLOAD_VERSION = getResourceDelivery('resource:x-reply-clipboard-extension', 'extension-zip')?.fileName?.match(/-v([\d.]+)\.zip$/)?.[1] || ''
 
-const title = '大互动智能体：X 与掘金本地任务'
+const title = '大互动智能体：X、掘金与小红书本地任务'
 const description =
-  '大互动智能体通过 Chrome 扩展在本地运行：X 侧排班评论、点赞、互关与发帖；掘金侧签到补签、沸点与文章草稿，按当前站点切换。'
-const shareText = '大互动智能体：X 与掘金任务在本地面板查看进度；模型与社区回执共用一套。'
+  '大互动智能体通过 Chrome 扩展在本地运行：X 侧排班评论、点赞、互关与发帖；掘金侧签到补签、沸点与文章草稿；小红书侧推荐评论、笔记浇给与高质帖管理，按当前站点切换。'
+const shareText = '大互动智能体：X、掘金与小红书任务在本地面板查看进度；模型与社区回执共用一套。'
 
 const VERSION_HISTORY = [
   {
     version: SOURCE_VERSION,
-    title: 'v5.26 本地测试：多平台单包 + 掘金对话式智能体',
-    description: '同一扩展在 x.com 与 juejin.cn 切换任务；掘金为对话面板（签到并补签、沸点、草稿），补签走页面点击与数秒间隔。X 侧对话 Harness 与排班不变。尚未打包，下载包里没有。',
+    title: 'v5.27 本地测试：小红书并入 + 多平台任务卡排班',
+    description: '推荐评论、笔记浇给与高质帖管理并入大互动智能体；小红书沿用统一社区邀请码与默认模型。掘金与小红书改为任务卡 + 单执行页签排班，一次只跑一个任务，主界面保持 AI 对话；工作台新增小红书插件现场与回执。尚未打包，下载包里没有。',
     current: true,
+  },
+  {
+    version: '5.26.0',
+    title: '多平台单包 + 掘金对话式智能体',
+    description: '同一扩展在 x.com 与 juejin.cn 切换任务；掘金为对话面板（签到并补签、沸点、草稿），补签走页面点击与数秒间隔。X 侧对话 Harness 与排班不变。',
   },
   {
     version: DOWNLOAD_VERSION || '4.18.0',
@@ -434,7 +439,7 @@ const INSTALL_STEPS = [
   '扫码联系站长获取解密密码，输入密码下载并解压插件包。',
   '打开 Chrome 的 chrome://extensions/，开启「开发者模式」。',
   '点击「加载已解压的扩展程序」，选择解压后的目录。',
-  '登录 X，面板默认浮在页面右下角。关掉面板后，点浏览器工具栏里的扩展图标可以重新打开。使用 AI 回复或发帖前，先在模型设置中配置所需密钥。',
+  '登录 X、掘金或小红书，面板默认浮在页面右下角。关掉面板后，点浏览器工具栏里的扩展图标可以重新打开。使用 AI 回复、发帖或笔记生成前，先在模型设置或社区邀请码中完成配置。',
   '在排班台勾选要运行的任务，再点击「开始」。同一账号共用一个执行页签；能运行的任务按队列轮换。',
   '手动开启某项任务后，该项保持优先，直到你手动停止或暂停全部。任务子页可查看运行步骤和等待原因。',
   '清理未回关默认使用手动模式：先生成待核对清单，再逐个打开账号资料页决定是否取关。',
@@ -443,7 +448,9 @@ const INSTALL_STEPS = [
 ]
 
 const TECH_NOTES = [
-  '模型密钥保存在 Chrome 扩展本地存储中；AI 请求不会附带 X 登录 Cookie。',
+  '模型密钥与社区邀请码保存在 Chrome 扩展本地存储中；AI 请求不会附带 X、掘金或小红书登录 Cookie。',
+  '小红书推荐评论与笔记浇给沿用同一套社区邀请码和默认模型；高质帖管理在笔记管理页通过 Chrome debugger 发送权限下拉框点击事件，单次点击后解除附加。',
+  '掘金与小红书任务改为排班式任务卡：后台每个平台复用一个执行页签，一次只跑一个到期任务；主界面保持 AI 对话，任务卡中可勾选、改频率或立即执行。',
   '十九项任务按排班状态轮换；等待与冷却截止时间保存在扩展本地。手动选择的任务优先于自动轮换。',
   '插件会先核对评论框里的文字没有重复，再等待 Reply 可用；存在无法识别的手写内容时会暂停，避免覆盖。',
   '发送结果未确认时不会计数。评论首页只有确认发出的回复才计入轮次，评论通知只有确认回复成功后才写入去重历史。',
@@ -455,13 +462,13 @@ export default function XReplyClipboardResourcePage() {
     <XPage
       active="/extension"
       title="大互动智能体插件"
-      intro="X：评论、点赞、互关、发帖与社群，按排班轮换。掘金：签到与页面补签、沸点、草稿，对话面板驱动。"
+      intro="X：评论、点赞、互关、发帖与社群，按排班轮换。掘金：签到与页面补签、沸点、草稿，对话面板驱动。小红书：推荐评论、笔记浇给与高质帖管理。"
       meta={<><span>本地源码 v{SOURCE_VERSION}</span><span>下载包 v{DOWNLOAD_VERSION || '待核对'}</span><span>Manifest V3 · 本地运行 · 多模型可选</span></>}
     >
       <ContentPvBeacon category="resource" slug={RESOURCE_SLUG} />
       <section className="max-w-3xl">
         <p className="m-0 text-[15px] leading-8 text-slate-700 dark:text-slate-300">
-          同一账号共用一个执行页签，任务按排班状态轮换；手动开启的任务保持优先。取关默认先生成清单，由你核对后操作。标为本地测试的 v5 功能尚未打包，交付版本以实际文件为准。
+          同一扩展在 x.com、juejin.cn 与小红书页面按站点切换任务。X 侧同一账号共用一个执行页签，任务按排班状态轮换；手动开启的任务保持优先，取关默认先生成清单，由你核对后操作。掘金侧覆盖签到补签、沸点与文章草稿；小红书侧覆盖推荐评论、笔记浇给与高质帖管理。标为本地测试的 v5 功能尚未打包，交付版本以实际文件为准。
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <DownloadButton />

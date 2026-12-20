@@ -1,6 +1,6 @@
 # 大互动智能体版本与发版记录
 
-X、掘金等平台能力在同一 Chrome 扩展内交付，**只有一个** `manifest.json` 版本号；站内 `lib/community/xExtensionVersion.js` 的 `X_EXTENSION_LATEST_VERSION` 与该号对齐（常量名历史保留）。掘金面板只标注平台，不另起版本线。
+X、掘金、小红书等平台能力在同一 Chrome 扩展内交付，**只有一个** `manifest.json` 版本号；站内 `lib/community/xExtensionVersion.js` 的 `X_EXTENSION_LATEST_VERSION` 与该号对齐（常量名历史保留）。掘金与小红书面板只标注平台，不另起版本线。
 
 1. **版本号与发布分开。** `manifest.json` 的 `version` 是当前可安装代码的唯一版本号；公开下载页和 ZIP 只表示已发布版本。未打包也可以升版，打包本身不触发升版。只改文档不升版。
 2. **按交付节点升版。** 开发中的多次修改先归在同一批；准备交给人加载、测试或发布时，先验证，再升版并记录。交付过的版本内容冻结；之后改行为，即使未打包，也用新版本号。不得出现同号不同代码。

@@ -2,7 +2,9 @@
 /* core.js and receipt.js loaded by parent service worker importScripts */
 
 const NEWS_URL = "https://hn.algolia.com/api/v1/search_by_date?tags=story&query=AI&hitsPerPage=30";
+const SCHEDULER_KEY = "jjiaScheduler";
 let claimQueue = Promise.resolve();
+let schedulerQueue = Promise.resolve();
 
 function serializeClaim(work) {
   const result = claimQueue.then(work);
@@ -139,14 +141,19 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
   if (message?.type === "jjia-open-task" && JuejinInteractionCore.PATHS[message.task]) {
-    const path = new URL(JuejinInteractionCore.PATHS[message.task]).pathname;
-    chrome.tabs.query({ url: "https://juejin.cn/*" })
-      .then((tabs) => {
-        const existing = tabs.find((tab) => {
-          try { return new URL(tab.url).pathname === path; } catch { return false; }
-        });
-        return existing ? chrome.tabs.update(existing.id, { active: true }) : chrome.tabs.create({ url: JuejinInteractionCore.PATHS[message.task], active: true });
-      })
+    serializeScheduler(() => runJuejinTaskNow(message.task, { focus: true }))
+      .then(sendResponse)
+      .catch((error) => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+  if (message?.type === "jjia-scheduler-kick") {
+    serializeScheduler(() => kickJuejinScheduler({ prefer: message.prefer || "", adoptTabId: _sender?.tab?.id }))
+      .then(() => sendResponse({ ok: true }))
+      .catch((error) => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+  if (message?.type === "jjia-task-activity") {
+    serializeScheduler(() => updateJuejinActivity(message))
       .then(() => sendResponse({ ok: true }))
       .catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
@@ -192,22 +199,128 @@ async function isJuejinActiveTab() {
   });
 }
 
-async function openDuePages() {
-  if (!await isJuejinActiveTab()) return;
-  const stored = await chrome.storage.local.get(["jjiaSettings", "jjiaState"]);
-  const settings = stored.jjiaSettings || {};
-  const state = stored.jjiaState || {};
-  if (!settings.enabled) return;
-  const tabs = await chrome.tabs.query({ url: "https://juejin.cn/*" });
-  for (const task of ["checkin", "pin", "article"]) {
-    if (!JuejinInteractionCore.shouldRun(task, settings, state)) continue;
-    const url = JuejinInteractionCore.PATHS[task];
-    const path = new URL(url).pathname;
-    if (tabs.some((tab) => { try { return new URL(tab.url).pathname === path; } catch { return false; } })) continue;
-    await chrome.tabs.create({ url, active: false });
-  }
+function serializeScheduler(work) {
+  const result = schedulerQueue.then(work);
+  schedulerQueue = result.catch(() => {});
+  return result;
 }
-chrome.alarms.create("jjia-schedule", { periodInMinutes: 2 });
+
+async function readJuejinStorage() {
+  const stored = await chrome.storage.local.get([JuejinInteractionCore.STORAGE_KEY, JuejinInteractionCore.STATE_KEY, SCHEDULER_KEY]);
+  return {
+    settings: stored[JuejinInteractionCore.STORAGE_KEY] || {},
+    state: stored[JuejinInteractionCore.STATE_KEY] || {},
+    scheduler: stored[SCHEDULER_KEY] || {}
+  };
+}
+
+async function writeScheduler(patch) {
+  const stored = await chrome.storage.local.get(SCHEDULER_KEY);
+  const next = { ...(stored[SCHEDULER_KEY] || {}), ...patch };
+  await chrome.storage.local.set({ [SCHEDULER_KEY]: next });
+  return next;
+}
+
+async function existingSchedulerTab(scheduler) {
+  if (!Number.isInteger(scheduler?.tabId)) return null;
+  try { return await chrome.tabs.get(scheduler.tabId); } catch { return null; }
+}
+
+async function ensureSchedulerTab(task, { focus = false, adoptTabId = null } = {}) {
+  const url = JuejinInteractionCore.PATHS[task];
+  if (!url) throw new Error("未知掘金任务");
+  const { scheduler } = await readJuejinStorage();
+  let tab = await existingSchedulerTab(scheduler);
+  if (!tab && Number.isInteger(adoptTabId)) {
+    try {
+      const candidate = await chrome.tabs.get(adoptTabId);
+      if (candidate && (() => { try { return new URL(candidate.url || "").origin === "https://juejin.cn"; } catch { return false; } })()) tab = candidate;
+    } catch { tab = null; }
+  }
+  if (!tab) {
+    tab = await chrome.tabs.create({ url, active: focus });
+  } else {
+    let same = false;
+    try { same = new URL(tab.url || "").href === new URL(url).href; } catch { same = false; }
+    if (!same) tab = await chrome.tabs.update(tab.id, { url, active: focus });
+    else if (focus) tab = await chrome.tabs.update(tab.id, { active: true });
+  }
+  await writeScheduler({ tabId: tab.id, activeTask: task, dispatchedAt: Date.now() });
+  return tab;
+}
+
+async function kickJuejinScheduler({ prefer = "", adoptTabId = null } = {}) {
+  const { settings, state, scheduler } = await readJuejinStorage();
+  if (scheduler.running) return { ok: true, skipped: "running" };
+  const now = Date.now();
+  if (scheduler.activeTask && scheduler.dispatchedAt && now - scheduler.dispatchedAt < 120000) {
+    const tab = await existingSchedulerTab(scheduler);
+    if (tab) return { ok: true, skipped: "dispatched" };
+  }
+  const task = JuejinInteractionCore.nextDueTask(settings, state, { now, prefer });
+  if (!task) {
+    await writeScheduler({ activeTask: "", dispatchedAt: 0 });
+    return { ok: true, task: "" };
+  }
+  await ensureSchedulerTab(task, { adoptTabId });
+  return { ok: true, task };
+}
+
+async function runJuejinTaskNow(task, { focus = true } = {}) {
+  if (!JuejinInteractionCore.PATHS[task]) throw new Error("未知掘金任务");
+  const stored = await chrome.storage.local.get([JuejinInteractionCore.STORAGE_KEY, JuejinInteractionCore.STATE_KEY]);
+  const settings = stored[JuejinInteractionCore.STORAGE_KEY] || {};
+  const state = stored[JuejinInteractionCore.STATE_KEY] || {};
+  settings.enabled = { checkin: false, pin: false, article: false, makeupCheckin: true, ...(settings.enabled || {}) };
+  settings.enabled[task] = true;
+  if (!settings.enabled.makeupCheckin) settings.enabled.makeupCheckin = true;
+  if (task !== "checkin") state[task + "NextAt"] = 0;
+  await chrome.storage.local.set({ [JuejinInteractionCore.STORAGE_KEY]: settings, [JuejinInteractionCore.STATE_KEY]: state });
+  const tab = await ensureSchedulerTab(task, { focus });
+  return { ok: true, tabId: tab?.id || null, task };
+}
+
+async function updateJuejinActivity(message) {
+  const task = String(message?.task || "");
+  if (!["checkin", "pin", "article"].includes(task)) return;
+  if (message.running) {
+    await writeScheduler({ activeTask: task, running: true, activeAt: Date.now() });
+    return;
+  }
+  await writeScheduler({ running: false, activeTask: "", activeAt: 0 });
+  setTimeout(() => {
+    serializeScheduler(() => kickJuejinScheduler()).catch(() => {});
+  }, 1500);
+}
+
+async function openDuePage() {
+  await serializeScheduler(() => kickJuejinScheduler());
+}
+
+chrome.alarms.create("jjia-schedule", { periodInMinutes: 1 });
 chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === "jjia-schedule") openDuePages().catch(() => {});
+  if (alarm.name === "jjia-schedule") openDuePage().catch(() => {});
+});
+chrome.tabs.onRemoved.addListener((tabId) => {
+  serializeScheduler(async () => {
+    const { scheduler } = await readJuejinStorage();
+    if (scheduler.tabId === tabId) await writeScheduler({ tabId: null, activeTask: "", running: false, dispatchedAt: 0 });
+  }).catch(() => {});
+});
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status !== "complete") return;
+  serializeScheduler(async () => {
+    const { scheduler } = await readJuejinStorage();
+    if (scheduler.tabId !== tabId || !scheduler.activeTask || scheduler.running) return;
+    try {
+      await chrome.tabs.sendMessage(tabId, { type: "jjia-run-now", task: scheduler.activeTask });
+    } catch {
+      // 页面内容脚本还没就绪时，内容脚本启动后会主动请求调度。
+    }
+  }).catch(() => {});
+});
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type !== "jjia-scheduler-state") return undefined;
+  readJuejinStorage().then(({ scheduler }) => sendResponse({ ok: true, scheduler })).catch((error) => sendResponse({ ok: false, error: error.message }));
+  return true;
 });

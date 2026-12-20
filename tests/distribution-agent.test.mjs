@@ -60,6 +60,18 @@ test('每条手册字段完整', () => {
   }
 })
 
+test('抖音文章作者介绍放文末，正文在前', () => {
+  const steps = DISTRIBUTION_PLAYBOOKS['douyin-article'].steps.join('\n')
+  assert.match(steps, /richArticleBodyPaste\.html/)
+  assert.match(steps, /authorIntroHtml/)
+  assert.ok(steps.indexOf('richArticleBodyPaste.html') < steps.indexOf('authorIntroHtml'), '正文应在作者介绍之前')
+  assert.match(steps, /分隔线/)
+  assert.match(steps, /最末尾/)
+  const skill = buildDistributorSkill()
+  assert.match(skill, /抖音文章例外/)
+  assert.match(skill, /正文开头顺序（X、抖音文章除外）/)
+})
+
 test('skill 带版本、全部规则和手册', () => {
   const skill = buildDistributorSkill()
   assert.match(skill, new RegExp(`^---\\nname: ${DISTRIBUTOR_SKILL_NAME}\\n`))

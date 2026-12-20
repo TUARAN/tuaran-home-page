@@ -455,7 +455,7 @@ function FollowArchivePanel() {
         <section className={styles.experiment} aria-labelledby="grokbot-experiment-title">
           <h3 id="grokbot-experiment-title">实验记录</h3>
           <p className={styles.experimentLead}>
-            下方为 Grokbot 在 following 上的连续取关实验汇总（含 2026-11-25～12-03 与 2026-12-04）；不含账号明细。点击标题展开。
+            Grokbot 在 following 上的连续取关实验汇总，不含账号明细；点击标题查看明细。
           </p>
           <div className={styles.experimentList}>
             {grokbotExperimentRecords.map((record) => (
@@ -467,7 +467,7 @@ function FollowArchivePanel() {
         <section className={styles.section} aria-labelledby="grokbot-unfollow-archive">
           <h3 id="grokbot-unfollow-archive">following 取关指令生成器（归档）</h3>
           <p className={styles.lead}>
-            历史「没回关就取关」治理路径；打开页面时不再作为主推。需要时展开使用。
+            历史「没回关就取关」治理路径；需要时展开使用。
           </p>
           <UnfollowArchiveGenerator />
         </section>
@@ -636,7 +636,7 @@ function BotCodePanel({ sections }) {
     return (
       <section className={styles.section} aria-labelledby="grokbot-bot-code-missing">
         <h2 id="grokbot-bot-code-missing">Bot法典</h2>
-        <p className={styles.lead}>立法、司法、执法记录暂未加载。</p>
+        <p className={styles.lead}>立法、司法、执法内容暂未加载。</p>
       </section>
     )
   }
@@ -645,7 +645,7 @@ function BotCodePanel({ sections }) {
     <section className={styles.section} aria-labelledby="grokbot-bot-code-main">
       <h2 id="grokbot-bot-code-main">Bot法典</h2>
       <p className={styles.lead}>
-        立法记各 bot 实例状态，司法记判定，执法记规则。以下为截至 2026-12-17 的原文记录，未改写条文。
+        立法管实例与能力，司法管验收判定，执法管任务编排与现行规则。
       </p>
 
       <nav className={styles.botCodeNav} aria-label="Bot法典分卷">
@@ -669,7 +669,7 @@ function BotCodePanel({ sections }) {
         <article
           key={active.id}
           className={`prose-tuaran ${styles.botCodeArticle}`}
-          aria-label={`${active.label}记录`}
+          aria-label={active.label}
           dangerouslySetInnerHTML={{ __html: active.html }}
         />
       ) : null}

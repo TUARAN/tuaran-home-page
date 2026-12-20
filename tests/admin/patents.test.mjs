@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { isPatentPlan, readPatentPlan } from '../../lib/patents/patentPlan.js'
 
 import { ADMIN_CONSOLE_ITEMS, isActiveAdminPath, resolveAdminTrail } from '../../lib/admin/adminRoutes.js'
 import {
@@ -33,7 +34,10 @@ test('patent page is gated and only uses the owner-only API', () => {
   assert.match(pageSource, /<PatentWorkspace \/>/)
   assert.match(workspaceSource, /fetch\('\/api\/admin\/patents'/)
   assert.match(workspaceSource, /method: 'DELETE'/)
-  assert.match(editorSource, /method: isNew \? 'POST' : 'PATCH'/)
+  assert.match(editorSource, /method: 'PATCH'/)
+  assert.doesNotMatch(editorSource + workspaceSource, /openNew|新增记录|记一件专利|method: 'POST'/)
+  assert.match(workspaceSource, /<PatentTable rows=\{plans\} planning/)
+  assert.match(workspaceSource, /<details>/)
   assert.doesNotMatch(workspaceSource, /localStorage/)
 })
 
@@ -128,4 +132,18 @@ test('patch preserves omitted fields and DB rows round-trip', () => {
   assert.deepEqual(patched.value.inventors, existing.inventors)
   assert.equal(patched.value.notes, '更新参考角度')
   assert.equal(normalizeList('[bad json').length, 1)
+})
+
+test('unfiled plans expose their outline separately from the iteration log', () => {
+  const record = {
+    scope: 'mine', status: '讨论稿 · 未申报', tags: ['Codex', 'V1.0'],
+    notes: '执行智能体　Codex（T3 Code）\r\nV0.1　初稿\r\n问题　回调过期\r\n技术大纲\r\n\r\n1. 比对版本\r\n拟保护点　重判',
+  }
+  assert.ok(isPatentPlan(record))
+  assert.equal(isPatentPlan({ ...record, scope: 'reference' }), false)
+  assert.equal(isPatentPlan({ ...record, status: '通过评审' }), false)
+  assert.deepEqual(readPatentPlan(record), {
+    agent: 'Codex', version: 'V1.0', problem: '回调过期', outline: '1. 比对版本\n拟保护点　重判',
+  })
+  assert.equal(readPatentPlan({ notes: '旧格式' }).outline, '旧格式')
 })

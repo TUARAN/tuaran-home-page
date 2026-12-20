@@ -12,7 +12,7 @@ const stages = [
   { number: '06', title: '迭代', detail: '版本、手册与实验窗口' },
 ]
 
-const longPlatforms = '掘金、知乎、X、微博、CSDN、小红书、今日头条、51CTO、思否、微信公众号'
+const longPlatforms = '掘金、知乎、X、公众号、抖音文章、微博、CSDN、小红书、今日头条、51CTO、思否'
 const shortPlatforms = '掘金、X、知乎、微博、今日头条'
 
 // 2026-12-18 14:44（Asia/Shanghai）从线上 D1 分发任务台查询的快照。
@@ -47,6 +47,7 @@ const harnessVersions = [
   ['1.19.0', '平台收稿即算分发成功，审核中或未通过不重投'],
   ['1.20.0', 'X Articles 作者介绍移到文末'],
   ['1.21.0', 'Grok Bot 台账模型统一记 grok-bot-default'],
+  ['1.22.0', '新增抖音文章；公众号、抖音文章排在 X 之后'],
 ]
 
 export default function ProductionChapters() {

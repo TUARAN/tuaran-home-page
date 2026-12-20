@@ -44,7 +44,7 @@ test('电子书和开源项目不能建成任务', () => {
 
 test('skill 写出四种清单，待支持平台不探索发布', () => {
   const skill = buildDistributorSkill()
-  assert.match(skill, /分发文章（`article`）已支持 10\/31/)
+  assert.match(skill, /分发文章（`article`）已支持 11\/31/)
   assert.match(skill, /分发观点（`short`）已支持 5\/28/)
   assert.match(skill, /分发电子书（`ebook`）已支持 0\/14/)
   assert.match(skill, /分发开源项目（`opensource`）已支持 0\/26/)

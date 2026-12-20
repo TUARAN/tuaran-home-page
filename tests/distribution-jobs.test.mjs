@@ -726,6 +726,9 @@ test('成稿链校验：成功态拒绝编辑器、草稿和后台首页（#717�
   reject('wechat', 'https://mp.weixin.qq.com/s/abc?tempkey=1', /NON_FINAL_ARTICLE_URL/)
   reject('toutiao', 'https://mp.toutiao.com/profile_v4/graphic/publish?pgc_id=1', /NON_FINAL_ARTICLE_URL/)
   reject('weibo', 'https://card.weibo.com/article/v5/editor#/draft/4132260', /NON_FINAL_ARTICLE_URL/)
+  reject('douyin-article', 'https://creator.douyin.com/creator-micro/content/upload?default-tab=5', /NON_FINAL_ARTICLE_URL/)
+  reject('douyin-article', 'https://creator.douyin.com/creator-micro/content/post/article?type=new', /NON_FINAL_ARTICLE_URL/)
+  reject('douyin-article', 'https://creator.douyin.com/creator-micro/home', /NON_FINAL_ARTICLE_URL/)
   reject('zhihu', 'https://zhuanlan.zhihu.com/p/1/edit', /NON_FINAL_ARTICLE_URL/)
   reject('twitter', 'https://x.com/compose/articles/edit/1', /NON_FINAL_ARTICLE_URL/)
   reject('csdn', 'https://editor.csdn.net/md/?articleId=1', /NON_FINAL_ARTICLE_URL/)
@@ -742,6 +745,8 @@ test('成稿链校验：成功态拒绝编辑器、草稿和后台首页（#717�
     ['xiaohongshu', 'https://www.xiaohongshu.com/explore/abc'],
     ['segmentfault', 'https://segmentfault.com/a/1190000000000000'],
     ['wechat', 'https://mp.weixin.qq.com/s/AbCdEfGhIj'],
+    ['douyin-article', 'https://www.douyin.com/article/123456'],
+    ['douyin-article', 'https://creator.douyin.com/creator-micro/content/manage'],
   ]) {
     assert.equal(nonFinalUrlReason(platformId, url), '', `${platformId} ${url}`)
     assert.doesNotThrow(() => assertResultUrl({ platformId, status: 'published', articleUrl: url }))

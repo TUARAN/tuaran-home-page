@@ -12,7 +12,22 @@
   let settingsOpen = false;
   let pendingStart = "";
   let modelReady = false;
+  let activeView = "chat";
+  const PACE_OPTIONS = [["slow", "慢"], ["medium", "中"], ["fast", "快"], ["turbo", "超快"]];
+  const TASK_LABELS = { checkin: "签到与补签", pin: "沸点", article: "文章" };
   const ui = { tabs: {} };
+
+  async function notifyActivity(running) {
+    if (!task) return;
+    try {
+      await chrome.runtime.sendMessage({ type: "jjia-task-activity", task, running });
+    } catch (error) {}
+  }
+  async function kickScheduler(prefer = "") {
+    try {
+      await chrome.runtime.sendMessage({ type: "jjia-scheduler-kick", prefer });
+    } catch (error) {}
+  }
 
   async function load() {
     const stored = await chrome.storage.local.get([core.STORAGE_KEY, core.STATE_KEY]);
@@ -67,8 +82,7 @@
     return result.draft;
   }
   async function isSiteActive() {
-    const result = await chrome.runtime.sendMessage({ type: "jjia-is-site-active" });
-    return result?.active === true;
+    return location.origin === "https://juejin.cn";
   }
   async function setMarkdown(markdown) {
     const nonce = crypto.randomUUID();
@@ -122,6 +136,7 @@
       return;
     }
     running = true;
+    await notifyActivity(true);
     try {
       if (force) await clearMakeupSweepIfPending();
       appendAgentMessage("assistant", "开始执行今日签到与补签…");
@@ -131,6 +146,7 @@
       appendAgentMessage("assistant", error.message || "签到失败");
     } finally {
       running = false;
+      await notifyActivity(false);
       await refreshPanel();
     }
   }
@@ -183,6 +199,11 @@
     const value = String(text || "").trim();
     if (!value) return;
     appendAgentMessage("user", value);
+    if (/任务卡|任务|排班/.test(value)) {
+      showView("tasks");
+      appendAgentMessage("assistant", "已打开任务卡，可以勾选或立即执行单个掘金任务。");
+      return;
+    }
     if (/签到|补签/.test(value)) {
       await handleAgentChip("checkin");
       return;
@@ -448,12 +469,15 @@
     if (!core.shouldRun(task, settings, state)) return;
     running = true;
     let claimId = "";
+    let activitySent = false;
     try {
       if (task !== "checkin" && !await isSiteActive()) return;
       if (task !== "checkin") {
         const claim = await chrome.runtime.sendMessage({ type: "jjia-claim-task", task });
         if (!claim?.ok) return;
         claimId = claim.claimId;
+        await notifyActivity(true);
+        activitySent = true;
       }
       if (task === "checkin") await checkin();
       else if (task === "pin") await pinPost(claimId);
@@ -466,6 +490,7 @@
     } finally {
       if (claimId) await chrome.runtime.sendMessage({ type: "jjia-release-task", task, claimId }).catch(() => {});
       running = false;
+      if (activitySent) await notifyActivity(false);
     }
   }
   function element(tag, className = "", label = "") {
@@ -482,23 +507,99 @@
     return `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`;
   }
   async function openTask(name) {
-    if (name === task) {
-      if (name === "checkin") await runCheckinNow({ force: true });
-      else runDue();
-      return;
-    }
     try {
       const result = await chrome.runtime.sendMessage({ type: "jjia-open-task", task: name });
       if (!result?.ok) status(result?.error || "打开任务页失败");
+      else if (name === task) {
+        if (name === "checkin") await runCheckinNow({ force: false });
+        else runDue();
+      }
     } catch (error) { status(error.message || "打开任务页失败"); }
+  }
+  function showView(view) {
+    activeView = view === "tasks" ? "tasks" : "chat";
+    if (ui.workspace) ui.workspace.hidden = settingsOpen || activeView !== "chat";
+    if (ui.tasksView) ui.tasksView.hidden = settingsOpen || activeView !== "tasks";
+    ui.viewTabs?.querySelectorAll("[data-jjia-view]").forEach((button) => {
+      const on = button.dataset.jjiaView === activeView;
+      button.classList.toggle("is-active", on);
+      button.setAttribute("aria-selected", String(on));
+    });
+    if (activeView === "tasks") renderTaskCards();
   }
   function showSettings(open) {
     settingsOpen = open;
     if (!open) pendingStart = "";
-    ui.workspace.hidden = open;
-    ui.settingsPane.hidden = !open;
-    ui.gear.setAttribute("aria-expanded", String(open));
+    if (ui.workspace) ui.workspace.hidden = open || activeView !== "chat";
+    if (ui.tasksView) ui.tasksView.hidden = open || activeView !== "tasks";
+    if (ui.settingsPane) ui.settingsPane.hidden = !open;
+    if (ui.gear) ui.gear.setAttribute("aria-expanded", String(open));
     if (open) panel.dataset.collapsed = "false";
+  }
+  function taskStatusText(name, settings, state) {
+    if (!settings.enabled?.[name]) return "未加入排班";
+    if (name === "checkin") return state.checkinDay === core.dayKey() ? "今日已完成" : "待执行";
+    const nextAt = Number(state[name + "NextAt"]) || 0;
+    if (nextAt > Date.now()) return `下次 ${timeLeft(nextAt)}`;
+    return "待执行";
+  }
+  async function renderTaskCards() {
+    if (!ui.taskCards) return;
+    const { settings, state } = await load();
+    ui.taskCards.replaceChildren();
+    for (const item of core.TASKS) {
+      const card = element("article", "jjia-task-card");
+      card.dataset.taskCard = item.id;
+      const head = element("div", "jjia-task-card-head");
+      const titleWrap = element("div", "jjia-task-card-title");
+      titleWrap.append(element("strong", "", item.label), element("small", "", taskStatusText(item.id, settings, state)));
+      const toggle = document.createElement("label");
+      toggle.className = "jjia-task-switch";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = Boolean(settings.enabled?.[item.id]);
+      checkbox.setAttribute("aria-label", `${item.label} 加入排班`);
+      checkbox.onchange = async () => {
+        await setTaskEnabled(item.id, checkbox.checked);
+        renderTaskCards();
+      };
+      toggle.append(checkbox, element("span", "", "排班"));
+      head.append(titleWrap, toggle);
+      card.append(head, element("p", "jjia-task-desc", item.description));
+      const controls = element("div", "jjia-task-card-controls");
+      if (item.hasPace) {
+        const paceLabel = document.createElement("label");
+        paceLabel.className = "jjia-task-pace";
+        paceLabel.append(element("span", "", "频率"));
+        const select = document.createElement("select");
+        select.setAttribute("aria-label", `${item.label} 频率`);
+        for (const [value, label] of PACE_OPTIONS) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          option.selected = (settings.pace?.[item.id] || (item.id === "article" ? "slow" : "medium")) === value;
+          select.append(option);
+        }
+        select.onchange = async () => {
+          const current = (await load()).settings;
+          current.pace = { ...(current.pace || {}), [item.id]: select.value };
+          await saveSettings(current);
+          status(`${item.label}频率已改为${PACE_OPTIONS.find(([value]) => value === select.value)?.[1] || select.value}`);
+        };
+        paceLabel.append(select);
+        controls.append(paceLabel);
+      }
+      const run = element("button", "jjia-task-run", "立即执行");
+      run.type = "button";
+      run.dataset.taskRun = item.id;
+      run.onclick = async () => {
+        status(`准备执行：${item.label}`);
+        await openTask(item.id);
+      };
+      controls.append(run);
+      card.append(controls);
+      ui.taskCards.append(card);
+    }
   }
   async function refreshPanel() {
     if (!panel) return;
@@ -532,13 +633,14 @@
       pendingStart = name;
       showSettings(true);
       status("请先在设置中保存社区邀请码（与 X 插件共用）");
-      return;
+      return false;
     }
     settings.enabled[name] = enabled;
     await saveSettings(settings);
     await refreshPanel();
-    status(enabled ? `${{ checkin: "签到", pin: "沸点", article: "文章" }[name]}任务已启动` : "任务已暂停");
-    if (enabled) await openTask(name);
+    status(enabled ? `${TASK_LABELS[name] || name}已加入排班，按到期顺序一次执行一个` : `${TASK_LABELS[name] || name}已移出排班`);
+    if (enabled) await kickScheduler(name);
+    return true;
   }
   async function render() {
     if (panel) return;
@@ -577,14 +679,28 @@
     actions.append(stateBadge, ui.gear, ui.collapse, ui.expand);
     header.append(brand, actions); panel.append(header);
 
+    ui.viewTabs = element("nav", "jjia-view-tabs");
+    ui.viewTabs.setAttribute("role", "tablist");
+    ui.viewTabs.setAttribute("aria-label", "掘金工作区视图");
+    for (const [label, view] of [["对话", "chat"], ["任务卡", "tasks"]]) {
+      const button = element("button", "jjia-view-tab", label);
+      button.type = "button";
+      button.dataset.jjiaView = view;
+      button.setAttribute("role", "tab");
+      button.onclick = () => showView(view);
+      ui.viewTabs.append(button);
+    }
+    panel.append(ui.viewTabs);
+
     ui.workspace = element("div", "jjia-workspace jjia-agent-shell");
     ui.agentHint = element("p", "jjia-agent-hint");
     ui.agentThread = element("div", "jjia-agent-thread");
     ui.chips = element("div", "jjia-agent-chips");
-    for (const [label, action] of [["签到并补签", "checkin"], ["今日状态", "status"], ["发沸点", "pin"], ["写草稿", "article"]]) {
+    for (const [label, action] of [["签到并补签", "checkin"], ["今日状态", "status"], ["发沸点", "pin"], ["写草稿", "article"], ["任务卡", "tasks"]]) {
       const chip = element("button", "jjia-chip", label);
       chip.type = "button";
-      chip.onclick = () => handleAgentChip(action);
+      if (action === "tasks") chip.onclick = () => showView("tasks");
+      else chip.onclick = () => handleAgentChip(action);
       ui.chips.append(chip);
     }
     const composer = element("div", "jjia-agent-composer");
@@ -605,7 +721,13 @@
     composer.append(ui.agentInput, ui.agentSend);
     ui.workspace.append(ui.agentHint, ui.agentThread, ui.chips, composer);
     panel.append(ui.workspace);
-    appendAgentMessage("assistant", "我是掘金侧大互动智能体。在签到页会自动签到并补签；也可在下面说「签到并补签」。模型与 X 共用。");
+    ui.tasksView = element("div", "jjia-tasks-view");
+    ui.tasksView.append(element("p", "jjia-agent-hint", "掘金任务由后台排班，共用一个执行页签，一次只跑一个任务。勾选任务加入排班，或点「立即执行」。"));
+    ui.taskCards = element("div", "jjia-task-cards");
+    ui.tasksView.append(ui.taskCards);
+    panel.append(ui.tasksView);
+    showView("chat");
+    appendAgentMessage("assistant", "我是掘金侧大互动智能体。在签到页会自动签到并补签；也可在下面说「签到并补签」或打开任务卡。模型与 X 共用。");
 
     ui.settingsPane = element("div", "jjia-settings"); ui.settingsPane.hidden = true;
     const settingsHeader = element("div", "jjia-settings-head");
@@ -691,7 +813,9 @@
     setInterval(() => refreshPanel().catch(() => {}), 1000);
     setInterval(() => refreshModelReady().then(() => refreshPanel()).catch(() => {}), 30000);
     chrome.storage.onChanged?.addListener((_changes, area) => {
-      if (area === "local") refreshPanel().catch(() => {});
+      if (area !== "local") return;
+      refreshPanel().catch(() => {});
+      if (activeView === "tasks") renderTaskCards().catch(() => {});
     });
     if (task === "checkin") {
       await wait(600);
@@ -702,6 +826,15 @@
       runDue();
       setInterval(runDue, 30000);
     }
+    await kickScheduler(task || "");
+  }
+  if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
+    chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (message?.type !== "jjia-run-now" || message.task !== task) return undefined;
+      const work = task === "checkin" ? runCheckinNow({ force: false }) : runDue();
+      Promise.resolve(work).then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));
+      return true;
+    });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
   else start();

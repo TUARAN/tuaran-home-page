@@ -89,6 +89,12 @@ export default function WorkbenchClient() {
           <MonitorSection platform="juejin" />
         </section>
       ) : null}
+      {platform === 'xhs' ? (
+        <section className={u.section}>
+          <p className={u.hint}>小红书侧展示插件现场与任务回执。在已登录的小红书或创作服务平台页面打开统一大互动插件，完成推荐评论、笔记浇给或高质帖管理后，状态会出现在下方。</p>
+          <MonitorSection platform="xhs" />
+        </section>
+      ) : null}
       {platform === 'x' ? <section id="agents" className={u.section}>
         <div className={s.agentGrid}>
           {agents.map((agent) => {

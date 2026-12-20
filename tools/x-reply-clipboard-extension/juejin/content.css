@@ -103,7 +103,25 @@
 #jjia-panel .jjia-footer { padding: 8px 13px 10px; border-top: 1px solid var(--jjia-line); color: var(--jjia-muted); }
 #jjia-panel .jjia-footer small { font-size: 10px; }
 #jjia-panel .jjia-status { margin: 0 0 4px; color: #bd5b2b; font-size: 11px; white-space: pre-wrap; }
-#jjia-panel[data-collapsed="true"] .jjia-workspace, #jjia-panel[data-collapsed="true"] .jjia-settings, #jjia-panel[data-collapsed="true"] .jjia-footer { display: none !important; }
+#jjia-panel .jjia-view-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 12px; border-bottom: 1px solid var(--jjia-line); background: #fbfdff; }
+#jjia-panel .jjia-view-tab { min-height: 36px; margin-bottom: -1px; padding: 8px 4px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #65758b; font-size: 11px; font-weight: 750; }
+#jjia-panel .jjia-view-tab.is-active { border-bottom-color: var(--jjia-accent); color: #1364c8; font-weight: 850; }
+#jjia-panel .jjia-tasks-view { display: grid; gap: 10px; max-height: calc(100vh - 150px); overflow: auto; padding: 12px 13px 13px; }
+#jjia-panel .jjia-task-cards { display: grid; gap: 9px; }
+#jjia-panel .jjia-task-card { display: grid; gap: 8px; padding: 11px 12px; border: 1px solid #dbe6f3; border-radius: 12px; background: #fff; }
+#jjia-panel .jjia-task-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+#jjia-panel .jjia-task-card-title { display: grid; gap: 2px; min-width: 0; }
+#jjia-panel .jjia-task-card-title strong { font-size: 13px; font-weight: 820; }
+#jjia-panel .jjia-task-card-title small { color: var(--jjia-muted); font-size: 10px; }
+#jjia-panel .jjia-task-switch { display: inline-flex; align-items: center; gap: 5px; color: #52647d; font-size: 10px; font-weight: 750; white-space: nowrap; }
+#jjia-panel .jjia-task-switch input { accent-color: #1e80ff; }
+#jjia-panel .jjia-task-desc { margin: 0; color: var(--jjia-muted); font-size: 11px; line-height: 1.55; }
+#jjia-panel .jjia-task-card-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+#jjia-panel .jjia-task-pace { display: inline-flex; align-items: center; gap: 6px; color: var(--jjia-muted); font-size: 10px; }
+#jjia-panel .jjia-task-pace select { padding: 4px 6px; border: 1px solid #cbd9ea; border-radius: 7px; background: #fff; color: var(--jjia-text); font-size: 11px; }
+#jjia-panel .jjia-task-run { margin-left: auto; padding: 6px 10px; border: 1px solid #1e80ff; border-radius: 8px; background: #1e80ff; color: #fff; font-size: 11px; font-weight: 800; }
+#jjia-panel .jjia-task-run:hover { background: #1269d4; }
+#jjia-panel[data-collapsed="true"] .jjia-workspace, #jjia-panel[data-collapsed="true"] .jjia-tasks-view, #jjia-panel[data-collapsed="true"] .jjia-settings, #jjia-panel[data-collapsed="true"] .jjia-footer, #jjia-panel[data-collapsed="true"] .jjia-view-tabs { display: none !important; }
 #jjia-panel[data-collapsed="true"] .jjia-header { border-bottom: 0; }
 @media (max-width: 430px) {
   #jjia-panel { right: 12px; bottom: 12px; }

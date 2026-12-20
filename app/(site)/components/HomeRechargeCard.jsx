@@ -7,9 +7,45 @@ import { T } from './LocaleProvider'
 import styles from './HomeRechargeCard.module.css'
 import WeChatContact from './WeChatContact'
 
-export default function HomeRechargeCard({ site }) {
+export default function HomeRechargeCard({ site, mobile = false }) {
   const offer = findShopItem(site.id)
   if (offer?.status !== 'available' || !offer.href) return null
+
+  const action = (
+    <a
+      className={`${mobile ? 'home-alliance-h5-cta' : styles.action} no-external-arrow`}
+      href={offer.href}
+      aria-label={mobile ? undefined : site.label}
+      target="_blank"
+      rel="sponsored noopener noreferrer"
+      data-analytics-event="shop_item_click"
+      data-analytics-surface="home_recharge"
+      data-analytics-destination-id={site.id}
+    >
+      {mobile ? <T zh="查看套餐和价格" en="View plans" /> : <T zh="站长力荐、价格更优、服务更稳" en="Recommended by the site owner · Better prices · More reliable service" />}
+      <IconArrowUpRight aria-hidden="true" size={17} stroke={1.8} />
+    </a>
+  )
+
+  if (mobile) {
+    return (
+      <>
+        <p className="home-alliance-h5-desc">
+          <T zh="ChatGPT 等直充 · 粉丝专享折上折" en="ChatGPT top-ups · Fan discounts" />
+        </p>
+        <div className="home-alliance-h5-chip home-recharge-contact">
+          <T zh="私聊领返现 🧧" en="Cashback via chat" />
+          <WeChatContact />
+        </div>
+        <div className="home-alliance-h5-actions">
+          <Link href={TRANSIT_OVERVIEW_PATH} className="home-alliance-h5-site">
+            <T zh="中转总览" en="Overview" />
+          </Link>
+          {action}
+        </div>
+      </>
+    )
+  }
 
   return (
     <aside className={styles.promo} aria-labelledby="home-recharge-title">
@@ -41,19 +77,7 @@ export default function HomeRechargeCard({ site }) {
           <path d="M116 12q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9Z" fill="currentColor" />
           <circle cx="17" cy="92" r="3" fill="currentColor" />
         </svg>
-        <a
-          className={`${styles.action} no-external-arrow`}
-          href={offer.href}
-          aria-label={site.label}
-          target="_blank"
-          rel="sponsored noopener noreferrer"
-          data-analytics-event="shop_item_click"
-          data-analytics-surface="home_recharge"
-          data-analytics-destination-id={site.id}
-        >
-          <T zh="站长力荐、价格更优、服务更稳" en="Recommended by the site owner · Better prices · More reliable service" />
-          <IconArrowUpRight aria-hidden="true" size={17} stroke={1.8} />
-        </a>
+        {action}
       </div>
     </aside>
   )

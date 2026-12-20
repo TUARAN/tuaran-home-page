@@ -41,7 +41,6 @@ export default function PatentEditor({ record, onClose, onSaved }) {
   const [form, setForm] = useState(() => toForm(record))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const isNew = !record?.id
 
   useEffect(() => {
     function onKeyDown(event) {
@@ -65,7 +64,7 @@ export default function PatentEditor({ record, onClose, onSaved }) {
     setSaving(true)
     setError('')
     const payload = {
-      ...(record?.id ? { id: record.id } : {}),
+      id: record.id,
       scope: form.scope,
       code: form.code.trim(),
       title: form.title.trim(),
@@ -86,7 +85,7 @@ export default function PatentEditor({ record, onClose, onSaved }) {
     }
     try {
       const response = await fetch('/api/admin/patents', {
-        method: isNew ? 'POST' : 'PATCH',
+        method: 'PATCH',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -109,8 +108,8 @@ export default function PatentEditor({ record, onClose, onSaved }) {
       <form onSubmit={submit} className="relative z-10 flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-[#d5d8cc] bg-[#f8f8f3] shadow-2xl dark:border-[#2d3744] dark:bg-[#10161f] sm:rounded-2xl">
         <header className="flex items-start justify-between gap-3 border-b border-[#e0e2d9] px-5 py-4 dark:border-[#26313e]">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8b8d82]">{isNew ? '新增记录' : '编辑记录'}</p>
-            <h2 id="patent-editor-title" className="mt-1 font-serif text-xl font-semibold text-[#15140f] dark:text-gray-100">{isNew ? '记一件专利' : record.title}</h2>
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8b8d82]">编辑记录</p>
+            <h2 id="patent-editor-title" className="mt-1 font-serif text-xl font-semibold text-[#15140f] dark:text-gray-100">{record.title}</h2>
           </div>
           <button type="button" onClick={() => !saving && onClose()} className="rounded-lg p-1.5 text-[#6f7167] hover:bg-[#e9eae3] dark:text-gray-400 dark:hover:bg-[#1b2430]" aria-label="关闭">
             <IconX size={18} />

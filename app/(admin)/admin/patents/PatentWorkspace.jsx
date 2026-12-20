@@ -5,13 +5,13 @@ import {
   IconExternalLink,
   IconLock,
   IconPencil,
-  IconPlus,
   IconSearch,
   IconTrash,
   IconX,
 } from '@tabler/icons-react'
 
-import { AdminButton, AdminPage, EmptyState, Section, StatCard, StatusPill, Toolbar } from '../../components/ui'
+import { AdminButton, AdminPage, DataTable, EmptyState, Section, StatCard, StatusPill, Toolbar } from '../../components/ui'
+import { isPatentPlan, readPatentPlan } from '../../../../lib/patents/patentPlan'
 import PatentEditor from './PatentEditor'
 
 const OWNER_ROLE_LABEL = {
@@ -63,7 +63,7 @@ function dateText(value) {
 }
 
 function sourceHost(record) {
-  if (record.sourceUrl?.startsWith('/api/admin/private-documents/')) return '站内私有 PDF'
+  if (record.sourceUrl?.startsWith('/api/admin/private-documents/')) return record.level === '选题储备' ? '索引' : '交底书'
   if (record.sourceUrl) return '外部链接'
   if (record.source) return record.source
   return ''
@@ -96,45 +96,78 @@ function TagList({ record }) {
   )
 }
 
-function MineCard({ record, onOpen, onEdit }) {
-  return (
-    <article className="flex h-full flex-col rounded-2xl border border-[#d9dcd0] bg-white p-4 shadow-[0_1px_2px_rgba(28,33,25,0.03)] dark:border-[#2c3744] dark:bg-[#10161f]">
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusPill tone={record.ownerRole === 'first-inventor' ? 'success' : 'neutral'} size="sm">
-          {OWNER_ROLE_LABEL[record.ownerRole] || OWNER_ROLE_LABEL['']}
-        </StatusPill>
-        {record.code ? <span className="font-mono text-[11px] text-[#7d8074] dark:text-gray-500">{record.code}</span> : null}
-        {record.applyType ? <span className="text-[11px] text-[#8b8d82] dark:text-gray-500">{record.applyType}</span> : null}
-      </div>
-      <h3 className="mt-3 font-serif text-[1.02rem] font-semibold leading-7 text-[#191a15] dark:text-gray-100">{record.title}</h3>
-      <div className="mt-3">
-        <TagList record={record} />
-      </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-dashed border-[#e1e3da] pt-3 text-[12px] leading-5 dark:border-[#283340]">
-        <div>
-          <dt className="text-[#8b8d82] dark:text-gray-500">提案日</dt>
-          <dd className="font-mono text-[#45473f] dark:text-gray-300">{dateText(record.proposedAt)}</dd>
+function PatentTable({ rows, planning = false, onOpen }) {
+  const columns = [
+    {
+      key: 'title',
+      header: planning ? '专利选题与技术大纲' : '专利名称',
+      tdClassName: 'align-top',
+      render(record) {
+        const plan = planning ? readPatentPlan(record) : null
+        return (
+          <div className="space-y-1 break-words">
+            <div className="font-mono text-[11px] text-[#75776e] dark:text-gray-400">{record.code}</div>
+            <button type="button" onClick={() => onOpen(record.id)} className="text-left text-sm font-semibold leading-6 hover:underline">
+              {record.title}
+            </button>
+            <p className="text-xs text-[#67695d] sm:hidden dark:text-gray-400">
+              {[record.status, plan?.agent, plan?.version, !planning && OWNER_ROLE_LABEL[record.ownerRole]].filter(Boolean).join(' · ')}
+            </p>
+            {plan?.problem ? <p className="leading-5 text-[#67695d] dark:text-gray-400">{plan.problem}</p> : null}
+            {plan?.outline ? (
+              <details>
+                <summary className="cursor-pointer py-1 font-medium text-[#3f5f52] dark:text-[#9bc6b4]">
+                  技术大纲<span className="sr-only">，{record.title}</span>
+                </summary>
+                <div className="whitespace-pre-line border-l-2 border-[#d9dcd0] pl-3 leading-6 dark:border-gray-600">{plan.outline}</div>
+              </details>
+            ) : null}
+          </div>
+        )
+      },
+    },
+    {
+      key: 'status',
+      header: planning ? '进度 / 智能体' : '状态 / 角色',
+      width: '9rem',
+      hideSm: true,
+      render(record) {
+        const plan = planning ? readPatentPlan(record) : null
+        return (
+          <div className="space-y-1">
+            <StatusPill tone={toneFor(record)} size="sm" icon={false}>{record.status || record.level || '—'}</StatusPill>
+            <p className="text-xs text-[#67695d] dark:text-gray-400">
+              {plan ? [plan.agent, plan.version].filter(Boolean).join(' · ') : OWNER_ROLE_LABEL[record.ownerRole]}
+            </p>
+          </div>
+        )
+      },
+    },
+    ...(!planning ? [{
+      key: 'proposedAt',
+      header: '提案 / 评审完成',
+      width: '9rem',
+      hideSm: true,
+      render: (record) => <div className="text-xs tabular-nums">{dateText(record.proposedAt)}<br />{dateText(record.reviewedAt)}</div>,
+    }] : []),
+    {
+      key: 'actions',
+      header: '操作',
+      align: 'right',
+      thClassName: 'w-20 sm:w-28',
+      render: (record) => (
+        <div className="flex flex-col items-end gap-1 text-xs">
+          <button type="button" className="py-1 hover:underline" onClick={() => onOpen(record.id)} aria-label={`查看详情：${record.title}`}>详情</button>
+          {record.sourceUrl ? (
+            <a href={record.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 py-1 text-[#3f5f52] hover:underline dark:text-[#9bc6b4]">
+              {sourceHost(record)}<IconExternalLink size={12} />
+            </a>
+          ) : null}
         </div>
-        <div>
-          <dt className="text-[#8b8d82] dark:text-gray-500">评审完成</dt>
-          <dd className="font-mono text-[#45473f] dark:text-gray-300">{dateText(record.reviewedAt)}</dd>
-        </div>
-      </dl>
-      <p className="mt-3 line-clamp-2 text-[12px] leading-5 text-[#67695d] dark:text-gray-400">
-        发明人：{(record.inventors || []).join('、') || '—'}
-      </p>
-      {record.notes ? <p className="mt-2 line-clamp-3 text-[12px] leading-5 text-[#77796e] dark:text-gray-500">{record.notes}</p> : null}
-      <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-        <AdminButton size="sm" onClick={() => onOpen(record)}>查看详情</AdminButton>
-        <AdminButton size="sm" variant="ghost" onClick={() => onEdit(record)}><IconPencil size={14} />编辑</AdminButton>
-        {record.sourceUrl ? (
-          <a href={record.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] font-medium text-[#3f5f52] underline decoration-[#b9c9bf] underline-offset-4 dark:text-[#9bc6b4]">
-            <IconExternalLink size={13} />{sourceHost(record) || '打开来源'}
-          </a>
-        ) : null}
-      </div>
-    </article>
-  )
+      ),
+    },
+  ]
+  return <DataTable rows={rows} columns={columns} rowKey={(record) => record.id} tableClassName="table-fixed" />
 }
 
 function ReferenceRow({ record, active, onOpen }) {
@@ -218,17 +251,17 @@ function PatentDetail({ record, onClose, onEdit, onDelete, deleting }) {
             <DetailRow label="发明人">{(record.inventors || []).join('、') || '—'}</DetailRow>
             <DetailRow label="来源说明">{record.source}</DetailRow>
             <DetailRow label="来源路径">{record.sourcePath ? <span className="break-all font-mono text-[11.5px]">{record.sourcePath}</span> : null}</DetailRow>
-            <DetailRow label="私有文件">{record.sourceUrl ? <a href={record.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-[#3f5f52] underline decoration-[#b9c9bf] underline-offset-4 dark:text-[#9bc6b4]"><IconExternalLink size={14} />{isPdf ? '在新窗口打开交底书 PDF' : record.sourceUrl}</a> : null}</DetailRow>
+            <DetailRow label="私有文件">{record.sourceUrl ? <a href={record.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-[#3f5f52] underline decoration-[#b9c9bf] underline-offset-4 dark:text-[#9bc6b4]"><IconExternalLink size={14} />{isPdf ? `打开${sourceHost(record)} PDF` : record.sourceUrl}</a> : null}</DetailRow>
             <DetailRow label="备注与迭代线索">{record.notes ? <span className="whitespace-pre-wrap">{record.notes}</span> : null}</DetailRow>
           </dl>
 
           {isPdf ? (
             <div className="mt-4 overflow-hidden rounded-xl border border-[#d5d8cc] bg-white dark:border-[#2d3744] dark:bg-[#0d131b]">
               <div className="flex items-center justify-between border-b border-[#e5e7df] px-3 py-2 text-[11px] text-[#6f7167] dark:border-[#283340] dark:text-gray-400">
-                <span>交底书预览</span>
+                <span>{sourceHost(record)}预览</span>
                 <span className="font-mono">{record.code || 'PDF'}</span>
               </div>
-              <iframe title={`${record.title} 交底书`} src={record.sourceUrl} className="h-[26rem] w-full bg-white" referrerPolicy="no-referrer" />
+              <iframe title={`${record.title} ${sourceHost(record)}`} src={record.sourceUrl} className="h-[26rem] w-full bg-white" referrerPolicy="no-referrer" />
             </div>
           ) : null}
         </div>
@@ -289,6 +322,8 @@ export default function PatentWorkspace() {
     [items],
   )
 
+  const plans = mine.filter(isPatentPlan)
+  const existing = mine.filter((record) => !isPatentPlan(record))
   const firstInventorCount = mine.filter((item) => item.ownerRole === 'first-inventor').length
   const coInventorCount = mine.filter((item) => item.ownerRole === 'co-inventor').length
   const qualityCount = references.filter(hasQualityLabel).length
@@ -311,19 +346,12 @@ export default function PatentWorkspace() {
     })
   }, [query, referenceFilter, references])
 
-  function openNew() {
-    setEditing({ scope: tab === 'reference' ? 'reference' : 'mine' })
-  }
-
   function openEdit(record) {
     setEditing(record)
   }
 
   function handleSaved(record) {
-    setItems((current) => {
-      const exists = current.some((item) => item.id === record.id)
-      return exists ? current.map((item) => (item.id === record.id ? record : item)) : [...current, record]
-    })
+    setItems((current) => current.map((item) => (item.id === record.id ? record : item)))
     if (record.scope === 'mine' || record.scope === 'reference') setTab(record.scope)
     setSelectedId(record.id)
     setEditing(null)
@@ -352,13 +380,8 @@ export default function PatentWorkspace() {
   return (
     <AdminPage
       title="专利管理"
-      description="站长个人专利、技术交底书与优质专利参考库。结构化记录存入私有 D1，后续智能体可沿用同一套字段生成与迭代。"
-      actions={
-        <>
-          <StatusPill tone="neutral"><IconLock size={13} />仅站长可见</StatusPill>
-          <AdminButton variant="primary" onClick={openNew}><IconPlus size={16} />新增记录</AdminButton>
-        </>
-      }
+      description="查看专利规划、技术交底书和历史评审记录。"
+      actions={<StatusPill tone="neutral"><IconLock size={13} />仅站长可见</StatusPill>}
     >
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard label="第一发明人" value={firstInventorCount} sub="当前个人主专利" icon="patent" tone="success" />
@@ -393,22 +416,18 @@ export default function PatentWorkspace() {
       {status === 'loading' ? <p className="py-10 text-center text-[13px] text-[#77796d] dark:text-gray-400">正在读取专利台账…</p> : null}
 
       {status === 'ready' && tab === 'mine' ? (
-        <Section
-          className="mt-5"
-          title="我的专利"
-          description={`第一发明人 ${firstInventorCount} 件 · 参与发明 ${coInventorCount} 件。第一件来自 NAS 23 年专利统计，第二件附技术交底书 PDF。`}
-          actions={<AdminButton size="sm" onClick={openNew}><IconPlus size={15} />新增我的专利</AdminButton>}
-        >
-          {mine.length ? (
-            <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-              {mine.map((record) => (
-                <MineCard key={record.id} record={record} onOpen={(item) => setSelectedId(item.id)} onEdit={openEdit} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState title="还没有个人专利" description="可以先新增一件，把提案编号、名称与技术交底书路径记下来。" action={<AdminButton variant="primary" onClick={openNew}><IconPlus size={15} />新增记录</AdminButton>} />
-          )}
-        </Section>
+        <>
+          <Section
+            className="mt-5"
+            title="规划中的专利"
+            description={`共 ${plans.length} 项 · 已有交底书 ${plans.filter((item) => item.level === '技术交底书').length} 项`}
+          >
+            {plans.length ? <PatentTable rows={plans} planning onOpen={setSelectedId} /> : <EmptyState title="暂无规划中的专利" />}
+          </Section>
+          <Section className="mt-5" title="已有专利记录" description={`共 ${existing.length} 件`}>
+            {existing.length ? <PatentTable rows={existing} onOpen={setSelectedId} /> : <EmptyState title="暂无历史记录" />}
+          </Section>
+        </>
       ) : null}
 
       {status === 'ready' && tab === 'reference' ? (

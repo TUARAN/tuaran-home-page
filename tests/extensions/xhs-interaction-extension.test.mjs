@@ -440,6 +440,28 @@ test('extension manifest only runs on Xiaohongshu and DeepSeek', async () => {
   assert.equal(backgroundText.split('importScripts("poster.js")').length - 1, 1)
 })
 
+test('unified big-interaction extension loads the xhs workspace and shares community secret', async () => {
+  const unifiedDir = new URL('../../tools/x-reply-clipboard-extension/', import.meta.url)
+  const manifest = JSON.parse(await readFile(new URL('manifest.json', unifiedDir), 'utf8'))
+  const background = await readFile(new URL('background.js', unifiedDir), 'utf8')
+  const xhsBackground = await readFile(new URL('xhs/background.js', unifiedDir), 'utf8')
+  const xhsReceipt = await readFile(new URL('xhs/receipt.js', unifiedDir), 'utf8')
+  const xhsContent = await readFile(new URL('xhs/content.js', unifiedDir), 'utf8')
+  assert.ok(manifest.host_permissions.includes('https://www.xiaohongshu.com/*'))
+  assert.ok(manifest.host_permissions.includes('https://creator.xiaohongshu.com/*'))
+  assert.ok(manifest.permissions.includes('debugger'))
+  assert.deepEqual(manifest.content_scripts[6].js, ['xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/content.js'])
+  assert.deepEqual(manifest.content_scripts[7].js, ['xhs/creator-main.js'])
+  assert.equal(manifest.content_scripts[7].world, 'MAIN')
+  assert.deepEqual(manifest.content_scripts[8].js, ['xhs/receipt.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/creator.js', 'xhs/manager-core.js', 'xhs/manager.js'])
+  assert.match(background, /"xhs\/poster\.js", "xhs\/receipt\.js", "xhs\/background\.js"/)
+  assert.match(xhsBackground, /globalThis\.xrcChatCompletion/)
+  assert.match(xhsBackground, /xhsia-model-ready/)
+  assert.match(xhsReceipt, /xrcCommunityReport/)
+  assert.match(xhsContent, /xhsia-model-ready/)
+  assert.match(xhsContent, /saveSecret\(value\)/)
+})
+
 test('creator publish reaches the button inside the publish component shadow root', async () => {
   const source = await readFile(new URL('creator-main.js', extensionDir), 'utf8')
   let onMessage

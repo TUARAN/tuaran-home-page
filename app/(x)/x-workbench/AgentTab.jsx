@@ -74,7 +74,7 @@ export default function AgentTab({ accounts, active, onSelect, onAccounts }) {
         </div>
         <p className={u.note}>配对后，插件可以把你在 X 上看到的公开推文（正文和点赞、转发、评论、展示数）提交到推文榜，榜单对所有用户共享。受保护账号的推文不会提交。</p>
         <ol className={s.opsSteps}>
-          <li className={s.step}><b>1. 打开插件</b>在 X 或掘金页面打开大互动智能体面板；X 侧任务在排班台勾选。</li>
+          <li className={s.step}><b>1. 打开插件</b>在 X、掘金或小红书页面打开大互动智能体面板；X 侧任务在排班台勾选。</li>
           <li className={s.step}><b>2. 粘贴配对码</b>点下面的按钮生成配对码，粘贴到插件里点「配对」。</li>
           <li className={s.step}><b>3. 自动收录（可选）</b>勾选「浏览时自动提交高互动推文」。</li>
         </ol>

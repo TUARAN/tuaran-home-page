@@ -152,10 +152,10 @@ export default function PluginConsole({ view = 'devices' }) {
       </div>
 
       <div className={s.opsPlatformTabs} role="tablist" aria-label="后台平台">
-        {[['x', 'X'], ['juejin', '掘金']].map(([value, label]) => (
+        {[['x', 'X'], ['juejin', '掘金'], ['xhs', '小红书']].map(([value, label]) => (
           <button key={value} type="button" role="tab" aria-selected={platform === value} className={platform === value ? s.opsPlatformOn : ''} onClick={() => setPlatform(value)}>{label}</button>
         ))}
-        <span>{platform === 'x' ? 'X 账号日报、排班与动作明细' : '掘金签到、沸点与草稿回执'}</span>
+        <span>{platform === 'x' ? 'X 账号日报、排班与动作明细' : platform === 'juejin' ? '掘金签到、沸点与草稿回执' : '小红书推荐评论、笔记浇给与高质帖管理回执'}</span>
       </div>
       {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}
       {note ? <p className={u.hint} role="status">{note} · 更新于 {clock(Date.now())}</p> : null}

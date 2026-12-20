@@ -123,7 +123,7 @@ export default function MonitorSection({ platform = 'x' }) {
 
   const activeAgent = platform === 'x' ? OBSERVED_AGENTS.find((agent) => agent.handle.toLowerCase() === account.toLowerCase()) : null
   const calendarAccountLabel = activeAgent ? `${activeAgent.name} · @${activeAgent.handle}` : (account ? `@${account}` : '全部账号')
-  const platformLabel = platform === 'juejin' ? '掘金' : 'X'
+  const platformLabel = platform === 'juejin' ? '掘金' : platform === 'xhs' ? '小红书' : 'X'
 
   const devices = data?.devices || []
   const { current: currentDevices, stale: staleDevices } = splitStaleOfflineDevices(devices)

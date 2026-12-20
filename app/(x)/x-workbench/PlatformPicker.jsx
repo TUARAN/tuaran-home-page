@@ -44,6 +44,7 @@ export function useWorkbenchPlatform() {
 const PLATFORM_COPY = {
   x: { mark: 'X', detail: '评论 · 点赞 · 互关 · 发帖 · 社群' },
   juejin: { mark: '掘', detail: '签到补签 · 沸点 · 文章草稿' },
+  xhs: { mark: '红', detail: '推荐评论 · 笔记浇给 · 高质帖管理' },
 }
 
 export default function PlatformPicker({ platform, onChange }) {

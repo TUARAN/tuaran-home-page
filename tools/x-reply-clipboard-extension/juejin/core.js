@@ -5,6 +5,11 @@
     pin: "https://juejin.cn/pins/new",
     article: "https://juejin.cn/editor/drafts/new?v=2"
   };
+  const TASKS = [
+    { id: "checkin", label: "签到与补签", description: "打开签到页自动完成今日签到，并处理待补签。", hasPace: false },
+    { id: "pin", label: "发布沸点", description: "按频率用 AI 资讯写一条技术沸点并发布。", hasPace: true },
+    { id: "article", label: "写文章", description: "按频率写一篇技术文章；每日上限模式只保存草稿。", hasPace: true }
+  ];
   const PROFILES = {
     slow: [50, 70], medium: [25, 35], fast: [12, 18], turbo: [6, 10]
   };
@@ -62,6 +67,11 @@
     const pending = state?.[task + "Pending"];
     const claimExpired = pending?.phase === "claim" && now - pending.createdAt > 15 * 60000;
     return now >= (state?.[task + "NextAt"] || 0) && (!pending || claimExpired);
+  }
+  function nextDueTask(settings, state, { now = Date.now(), prefer = "" } = {}) {
+    const ids = TASKS.map((task) => task.id);
+    if (prefer && ids.includes(prefer) && shouldRun(prefer, settings, state, now)) return prefer;
+    return ids.find((task) => shouldRun(task, settings, state, now)) || "";
   }
   function isVisibleElement(element) {
     if (!element || element.disabled) return false;
@@ -338,8 +348,8 @@
     return { title, body: task === "pin" ? formatPinBody(body) : `${body}\n\n来源：${sourceUrl}`, sourceUrl };
   }
   const api = {
-    PATHS, PROFILES, STORAGE_KEY, STATE_KEY, DAILY_LIMIT, TASK_NAMES, mode, dayKey, intervalMs, taskFromPath,
-    hasApiKey, makeupCheckinEnabled, shouldRunMakeup, dailyCount, shouldRun, isVisibleElement, elementText,
+    PATHS, TASKS, PROFILES, STORAGE_KEY, STATE_KEY, DAILY_LIMIT, TASK_NAMES, mode, dayKey, intervalMs, taskFromPath,
+    hasApiKey, makeupCheckinEnabled, shouldRunMakeup, dailyCount, shouldRun, nextDueTask, isVisibleElement, elementText,
     signinDayContainer, parseSigninMonth, makeupDayKeyFromElement, shanghaiDayUnixSeconds, requestMakeupSupplement,
     listMakeupDayElements, makeupPendingOnPage, pickMakeupDayElement, pickMakeupActivateTargets, makeupModalVisible,
     pickMakeupConfirmButton, pickMakeupSuccessDismiss, pickMakeupDismissButton, makeupBlockedText,

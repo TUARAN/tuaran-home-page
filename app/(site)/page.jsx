@@ -470,10 +470,10 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
       />
       <div className="home-backdrop" aria-hidden="true" />
       <h1 className="sr-only"><T zh="涂阿燃的网络日志" en="TUARAN’s Weblog" /></h1>
-      <HomeAllianceBanner />
+      <HomeAllianceBanner rechargeSite={rechargeSite} />
       <FestivalBanner />
       <HomeMasonry>
-        <div className="home-masonry-item">
+        <div className="home-masonry-item home-recharge-desktop">
           <HomeRechargeCard site={rechargeSite} />
         </div>
         <div className="home-masonry-item">

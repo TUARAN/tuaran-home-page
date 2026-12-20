@@ -16,6 +16,7 @@ const dependencies = {
   react: React,
   'react/jsx-runtime': require('react/jsx-runtime'),
   'next/link': Link,
+  'next/image': () => null,
   'react-dom': require('react-dom'),
   './HomeFilm.module.css': { nodes: 'nodes', sweep: 'sweep' },
   './HomeRechargeCard.module.css': { card: 'card' },
@@ -60,9 +61,9 @@ async function loadComponent(name) {
   return loadedModule.exports
 }
 
-test('首页智充社在内容流单独展示，点击前不请求外站资源', async () => {
+test('桌面首页智充社在内容流单独展示，点击前不请求外站资源', async () => {
   const page = await readFile(new URL('../../app/(site)/page.jsx', import.meta.url), 'utf8')
-  assert.match(page, /<HomeMasonry>[\s\S]*?<div className="home-masonry-item">\s*<HomeRechargeCard site=\{rechargeSite\} \/>\s*<\/div>[\s\S]*?<\/HomeMasonry>/)
+  assert.match(page, /<HomeMasonry>[\s\S]*?<div className="home-masonry-item home-recharge-desktop">\s*<HomeRechargeCard site=\{rechargeSite\} \/>\s*<\/div>[\s\S]*?<\/HomeMasonry>/)
   assert.doesNotMatch(page, /低价 Codex 直充/)
   dependencies['./WeChatContact'] = (await loadComponent('WeChatContact')).default
   const Card = (await loadComponent('HomeRechargeCard')).default
@@ -82,6 +83,28 @@ test('首页智充社在内容流单独展示，点击前不请求外站资源',
   assert.match(html, /中转总览/)
   assert.doesNotMatch(html, /<(?:link|iframe|script|img|video|form)\b|[¥￥]/)
   assert.equal(renderToStaticMarkup(React.createElement(Card, { site: { id: 'unavailable' } })), '')
+})
+
+test('手机首页默认展示博主联盟，智充社共用卡片并保留推广入口', async () => {
+  const css = await readFile(new URL('../../app/globals.css', import.meta.url), 'utf8')
+  assert.match(css, /@media \(max-width: 767px\) \{\s*\.home-main-grid \.home-recharge-desktop,\s*\.home-alliance-banner \{\s*display: none/)
+  dependencies['./WeChatContact'] = (await loadComponent('WeChatContact')).default
+  const Card = (await loadComponent('HomeRechargeCard')).default
+  dependencies['./HomeRechargeCard'] = Card
+  const Banner = (await loadComponent('HomeAllianceBanner')).default
+  const site = SECONDARY_SITES.find((item) => item.id === 'gptplus')
+  const renderBanner = (rechargeSite) => renderToStaticMarkup(React.createElement(Banner, { rechargeSite }))
+  const initial = renderBanner(site)
+  assert.match(initial, /aria-pressed="true">博主联盟/)
+  assert.match(initial, /aria-pressed="false">东尼智充社/)
+  assert.doesNotMatch(initial, /home_recharge/)
+  assert.doesNotMatch(renderBanner({ id: 'unavailable' }), /aria-pressed/)
+  const mobile = renderToStaticMarkup(React.createElement(Card, { site, mobile: true }))
+  assert.match(mobile, /复制微信号 atar24/)
+  assert.match(mobile, /data-analytics-surface="home_recharge"/)
+  assert.match(mobile, /查看套餐和价格/)
+  assert.deepEqual([...mobile.matchAll(/href="([^"]+)"/g)].map((match) => match[1]),
+    ['/transit-overview', shopCatalog.findShopItem(site.id).href])
 })
 
 test('首页短片随第一组文章排版，刊头不占用媒体资源', async () => {

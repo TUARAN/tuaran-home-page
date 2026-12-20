@@ -1,5 +1,7 @@
 'use client'
 
+import HomeRechargeCard from './HomeRechargeCard'
+import { findShopItem } from '../../../lib/shop/shopCatalog'
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -36,7 +38,11 @@ function formatStat(value, suffix, progress) {
   return `${Math.round(value * progress)}${suffix}`
 }
 
-export default function HomeAllianceBanner() {
+export default function HomeAllianceBanner({ rechargeSite }) {
+  const [showRecharge, setShowRecharge] = useState(false)
+  const offer = rechargeSite && findShopItem(rechargeSite.id)
+  const canRecharge = offer?.status === 'available' && Boolean(offer.href)
+  const rechargeActive = canRecharge && showRecharge
   const [open, setOpen] = useState(false)
   const [countProgress, setCountProgress] = useState(0)
   const [copyIndex, setCopyIndex] = useState(0)
@@ -194,53 +200,72 @@ export default function HomeAllianceBanner() {
           </div>
         </section>
 
-        <section className="home-alliance-banner-h5" aria-label="博主联盟合作">
+        <section className="home-alliance-banner-h5" aria-label="合作与推广">
           <div className="home-alliance-h5-card">
             <div className="home-alliance-h5-head">
+              <span className="home-alliance-h5-kicker">
+                {rechargeActive ? <T zh="推广" en="Ad" /> : <T zh="合作" en="Partner" />}
+              </span>
               <div className="home-alliance-h5-title">
-                <span className="home-alliance-h5-kicker"><T zh="合作" en="Partner" /></span>
-                <a href={ALLIANCE_URL} target="_blank" rel="noreferrer" className="home-alliance-h5-name no-external-arrow">
-                  <T zh="博主联盟" en="Blogger Alliance" />
-                </a>
+                {canRecharge ? (
+                  <>
+                    <button type="button" className="home-alliance-h5-name" aria-pressed={!rechargeActive} onClick={() => setShowRecharge(false)}>
+                      <T zh="博主联盟" en="Blogger Alliance" />
+                    </button>
+                    <button type="button" className="home-alliance-h5-name" aria-pressed={rechargeActive} onClick={() => setShowRecharge(true)}>
+                      <T zh={rechargeSite.label} en={rechargeSite.labelEn} />
+                    </button>
+                  </>
+                ) : (
+                  <span className="home-alliance-h5-name"><T zh="博主联盟" en="Blogger Alliance" /></span>
+                )}
               </div>
-              <a href={ALLIANCE_URL} target="_blank" rel="noreferrer" className="home-alliance-h5-link no-external-arrow">
-                <T zh="详情" en="More" />
-                <span aria-hidden="true">›</span>
-              </a>
+              {!rechargeActive && (
+                <a href={ALLIANCE_URL} target="_blank" rel="noreferrer" className="home-alliance-h5-link no-external-arrow">
+                  <T zh="详情" en="More" />
+                  <span aria-hidden="true">›</span>
+                </a>
+              )}
             </div>
 
-            <p className="home-alliance-h5-desc">
-              {ALLIANCE_COPIES.map((copy, index) => (
-                <span key={copy.h5Zh} className={`home-alliance-copy ${copyClass(index)}`} aria-hidden={copyIndex !== index}>
-                  <T zh={copy.h5Zh} en={copy.h5En} />
-                </span>
-              ))}
-            </p>
+            {rechargeActive ? (
+              <HomeRechargeCard site={rechargeSite} mobile />
+            ) : (
+              <>
+                <p className="home-alliance-h5-desc">
+                  {ALLIANCE_COPIES.map((copy, index) => (
+                    <span key={copy.h5Zh} className={`home-alliance-copy ${copyClass(index)}`} aria-hidden={copyIndex !== index}>
+                      <T zh={copy.h5Zh} en={copy.h5En} />
+                    </span>
+                  ))}
+                </p>
 
-            <div className="home-alliance-h5-metrics" aria-label="博主联盟数据">
-              {ALLIANCE_STATS.map((stat) => (
-                <span key={stat.aria} className="home-alliance-h5-chip" aria-label={stat.aria}>
-                  <strong aria-hidden="true">{formatStat(stat.value, stat.suffix, countProgress)}</strong>
-                  <small><T zh={stat.label} en={stat.labelEn} /></small>
-                </span>
-              ))}
-            </div>
+                <div className="home-alliance-h5-metrics" aria-label="博主联盟数据">
+                  {ALLIANCE_STATS.map((stat) => (
+                    <span key={stat.aria} className="home-alliance-h5-chip" aria-label={stat.aria}>
+                      <strong aria-hidden="true">{formatStat(stat.value, stat.suffix, countProgress)}</strong>
+                      <small><T zh={stat.label} en={stat.labelEn} /></small>
+                    </span>
+                  ))}
+                </div>
 
-            <div className="home-alliance-h5-actions">
-              <a href={ALLIANCE_URL} target="_blank" rel="noreferrer" className="home-alliance-h5-site no-external-arrow">
-                <T zh="官网" en="Website" />
-                <span aria-hidden="true">→</span>
-              </a>
-              <button
-                ref={mobileTriggerRef}
-                type="button"
-                className="home-alliance-h5-cta"
-                onClick={() => openModal(mobileTriggerRef.current)}
-              >
-                <T zh="私人订制合作方案" en="Get a tailored plan" />
-                <span aria-hidden="true">→</span>
-              </button>
-            </div>
+                <div className="home-alliance-h5-actions">
+                  <a href={ALLIANCE_URL} target="_blank" rel="noreferrer" className="home-alliance-h5-site no-external-arrow">
+                    <T zh="官网" en="Website" />
+                    <span aria-hidden="true">→</span>
+                  </a>
+                  <button
+                    ref={mobileTriggerRef}
+                    type="button"
+                    className="home-alliance-h5-cta"
+                    onClick={() => openModal(mobileTriggerRef.current)}
+                  >
+                    <T zh="私人订制合作方案" en="Get a tailored plan" />
+                    <span aria-hidden="true">→</span>
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </section>
       </div>

@@ -3157,7 +3157,7 @@ test('main flow keeps only the start and details controls', async () => {
   assert.match(css, /\.xrc-task-subnav-title > b/)
   assert.match(css, /--xrc-home-bg:\s*rgba\(255, 255, 255, 0\.92\);/)
   assert.match(css, /--xrc-subpage-bg:\s*rgba\(255, 255, 255, 0\.96\);/)
-  assert.match(css, /--xrc-accent: #4caf2a;/)
+  assert.match(css, /--xrc-accent: #2563eb;/)
   assert.match(css, /\.xrc-flow-launch\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\);/)
   assert.match(source, /live\.dataset\.live/)
   assert.match(css, /\.xrc-task-live-row\s*\{[^}]*display: none;[^}]*background: var\(--xrc-plate-bg\);/)

@@ -64,7 +64,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
     function syncRotation() {
       window.clearInterval(timer)
       if (mobile.matches && !document.hidden) {
-        timer = window.setInterval(() => setShowRecharge(current => !current), 6000)
+        timer = window.setInterval(() => setShowRecharge(current => !current), 4000)
       }
     }
     syncRotation()

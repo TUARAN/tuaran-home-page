@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "大互动智能体",
-  "version": "5.30.0",
+  "version": "5.30.1",
 
   "description": "在 Chrome 本地运行：X 评论、点赞、互关与发帖；掘金签到、沸点与文章草稿；小红书推荐评论、笔记浇给与高质帖管理。按当前站点切换任务。",
   "icons": {
@@ -132,7 +132,7 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://juejin.cn/*"],
+      "matches": ["https://juejin.cn/*", "https://*.juejin.cn/*"],
       "js": ["receipt.js", "juejin/receipt.js", "juejin/core.js", "juejin/content.js"],
       "css": ["juejin/content.css"],
       "run_at": "document_idle"

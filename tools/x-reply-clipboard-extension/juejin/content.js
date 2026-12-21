@@ -16,11 +16,15 @@
   const TASK_LABELS = Object.fromEntries(core.TASKS.map(item => [item.id, item.label]));
   const ui = { tabs: {} };
 
+  let activityGranted = false;
   async function notifyActivity(running) {
     if (!task) return;
+    activityGranted = false;
     try {
-      await chrome.runtime.sendMessage({ type: "jjia-task-activity", task, running });
-    } catch (error) {}
+      const result = await chrome.runtime.sendMessage({ type: "jjia-task-activity", task, running });
+      activityGranted = running && result?.ok === true;
+      return result?.ok === true;
+    } catch { return false; }
   }
   async function kickScheduler(prefer = "") {
     try {
@@ -106,7 +110,10 @@
       if (/已签到|今日已签/.test(document.body.innerText) || q("button.signedin.btn")) {
         await updateBackground({ type: "jjia-checkin-state", result: "done" });
         status("今日已经签到");
-      } else status("签到按钮未出现，请确认已登录");
+      } else {
+        await updateBackground({ type: "jjia-checkin-state", result: "retry" });
+        status("签到按钮未出现，请确认已登录，15 分钟后重试");
+      }
       return;
     }
     await core.activateElementInPage(button);
@@ -136,7 +143,7 @@
       return;
     }
     running = true;
-    await notifyActivity(true);
+    if (!await notifyActivity(true)) { running = false; return; }
     try {
       if (force) await clearMakeupSweepIfPending();
       appendAgentMessage("assistant", "开始执行今日签到补签…");
@@ -337,7 +344,7 @@
     if ((state.checkinRetryAt || 0) > Date.now()) return;
     const pending = core.makeupPendingOnPage(document);
     const needToday = state.checkinDay !== core.dayKey();
-    if (!pending && !needToday) return;
+    if (!pending && !needToday && !(settings.enabled.checkin && core.shouldRunMakeup(settings, state))) return;
     if (!settings.enabled.checkin) {
       settings.enabled.checkin = true;
       await saveSettings(settings);
@@ -483,8 +490,8 @@
         const claim = await chrome.runtime.sendMessage({ type: "jjia-claim-task", task });
         if (!claim?.ok) return;
         claimId = claim.claimId;
-        await notifyActivity(true);
-        activitySent = true;
+        activitySent = await notifyActivity(true);
+        if (!activitySent) return;
       }
       if (task === "checkin") await checkin();
       else if (task === "pin") await pinPost(claimId);
@@ -516,11 +523,7 @@
   async function openTask(name) {
     try {
       const result = await chrome.runtime.sendMessage({ type: "jjia-open-task", task: name });
-      if (!result?.ok) status(result?.error || "打开任务页失败");
-      else if (name === task) {
-        if (name === "checkin") await runCheckinNow({ force: false });
-        else runDue();
-      }
+      status(result?.ok ? "" : result?.error || "打开任务页失败");
     } catch (error) { status(error.message || "打开任务页失败"); }
   }
   function showView(view) {
@@ -577,11 +580,12 @@
       const feedActive = feed && state.feedRun?.task === item.id;
       const expired = feedActive && Date.now() - state.feedRun.dispatch >= 120000;
       const active = (feedActive && !expired) || (scheduler?.running && scheduler.activeTask === item.id);
+      const waiting = scheduler?.activeTask === item.id && Date.now() - scheduler.dispatchedAt < 120000;
       return {
-        status: active ? "执行中" : taskStatusText(item.id, settings, state),
+        status: active ? "执行中" : waiting ? "等待页面响应" : taskStatusText(item.id, settings, state),
         running: active,
         pace: settings.pace?.[item.id] || (item.id === "article" ? "slow" : "medium"),
-        runDisabled: feed && !core.shouldRun(item.id, { enabled: { [item.id]: true } }, state),
+        runDisabled: waiting || feed && !core.shouldRun(item.id, { enabled: { [item.id]: true } }, state),
         note: expired ? "上次执行中断，请核对结果" : state[item.id + "Note"],
         async onToggle(enabled) {
           await setTaskEnabled(item.id, enabled);
@@ -634,7 +638,10 @@
     ui.collapse.setAttribute("aria-label", settings.panelCollapsed ? "展开面板" : "折叠面板");
     ui.expand.setAttribute("aria-label", settings.panelExpanded ? "恢复面板大小" : "放大面板");
     const statusLine = statusNode?.textContent?.trim();
-    if (ui.footerNote) ui.footerNote.textContent = statusLine || (state.checkinDay === core.dayKey() && !makeupCount ? "今日签到补签已完成" : "对话里可直接说「签到补签」");
+    if (ui.footerNote) {
+      ui.footerNote.hidden = Boolean(statusLine);
+      ui.footerNote.textContent = state.checkinDay === core.dayKey() && !makeupCount ? "今日签到补签已完成" : "对话里可直接说「签到补签」";
+    }
   }
   async function setTaskEnabled(name, enabled) {
     const { settings } = await load();
@@ -845,6 +852,10 @@
   });
   if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (message?.type === "jjia-activity-probe") {
+        sendResponse({ task, running: activityGranted });
+        return false;
+      }
       if (message?.type !== "jjia-run-now" || message.task !== task) return undefined;
       const work = task === "checkin" ? runCheckinNow({ force: false }) : runDue();
       Promise.resolve(work).then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));

@@ -2492,6 +2492,12 @@
     void Promise.resolve(refreshScheduleView()).then(() => {
       if (focusMode) focusScheduleDeskTask(panel, focusMode);
     });
+    if (panel) {
+      void refreshDailyReport(panel).catch((error) => {
+        const status = panel.querySelector("[data-xrc-daily-status]");
+        if (status) status.textContent = error?.message || "读取数据失败";
+      });
+    }
   }
 
   function closeScheduleBoard() {
@@ -4443,7 +4449,7 @@
       });
     }
     if (!cards.length) {
-      return [{ key: "placeholder", placeholder: true, title: "暂无任务", status: "去排班台", phase: "", pulse: "", warmth: "" }];
+      return [{ key: "placeholder", placeholder: true, title: "暂无任务", status: "去看板", phase: "", pulse: "", warmth: "" }];
     }
     return cards;
   }
@@ -9308,78 +9314,11 @@
   }
 
   function syncReportPage(panel) {
-    const page = panel.querySelector("[data-xrc-report-page]");
-    if (page) page.hidden = !reportOpen;
-    panel.querySelectorAll("[data-xrc-report-open]").forEach((button) => button.setAttribute("aria-expanded", reportOpen ? "true" : "false"));
+    panel.querySelectorAll("[data-xrc-report-open]").forEach((button) => button.setAttribute("aria-expanded", scheduleDeskOpen ? "true" : "false"));
   }
 
-  function syncMonitorMenu(panel) {
-    // v5.14.0：异常监控并入数据页（每日报告）末尾，随数据页一起显示。
-    const monitor = panel.querySelector("[data-xrc-monitor]");
-    const open = reportOpen || monitorOpen;
-    panel.querySelector("[data-xrc-monitor-open]")?.setAttribute("aria-expanded", open ? "true" : "false");
-    if (!open || !monitor) return;
-    const active = state.assistantMode;
-    const status = isPosterMode(active) ? state.poster?.status
-      : active === "mutual" ? state.mutual?.status
-      : active.startsWith("likes-") ? likeState.status : state.status;
-    const errors = isPosterMode(active) ? state.poster?.errors
-      : active === "mutual" ? state.mutual?.errors
-      : active.startsWith("likes-") ? null : state.errors;
-    const label = {
-      timeline: "评论管理 · 评论首页",
-      notifications: "评论管理 · 评论回复",
-      kol: "评论管理 · 评论大V",
-      "likes-posts": "点赞管理 · 点赞帖子",
-      "likes-replies": "点赞管理 · 点赞评论",
-      mutual: `关注管理 · ${{ unfollow: "清理未回关", followBack: "回关粉丝", targetFollow: "关注候选" }[state.mutualMode] || "当前任务"}`,
-      poster: "定时发帖 · 热点发帖",
-      "poster-premium": "定时发帖 · 文字图片发帖",
-      "poster-x": "定时发帖 · X主题发帖",
-      "poster-mutual": "定时发帖 · 互关发帖"
-    }[active] || "当前任务";
-    const current = monitor.querySelector("[data-xrc-monitor-current]");
-    const detail = monitor.querySelector("[data-xrc-monitor-detail]");
-    if (current) current.textContent = `${label} · ${errors == null ? "未单独统计次数" : `${Number(errors) || 0} 次异常/重试`}`;
-    if (detail) detail.textContent = status || "待命";
-  }
-
-  async function loadLimitMonitor(panel) {
-    const summary = panel.querySelector("[data-xrc-limit-summary]");
-    const entries = panel.querySelector("[data-xrc-limit-entries]");
-    if (!summary || !entries) return;
-    summary.textContent = "正在读取本地记录…";
-    let result;
-    try {
-      result = await sendExtensionMessage({ type: "xrc-limit-get", accountHandle: currentAccountHandle() });
-    } catch (error) {
-      if (panel.isConnected) summary.textContent = error?.message || "读取限制记录失败";
-      return;
-    }
-    if (!panel.isConnected || !(reportOpen || monitorOpen)) return;
-    if (!result?.ok) {
-      summary.textContent = result?.error || "读取限制记录失败";
-      return;
-    }
-    const analysis = result.analysis;
-    const samples = analysis.replySamples || [];
-    const values = samples.map((sample) => sample.in24h);
-    const observed = samples.length
-      ? `回复受限 ${samples.length} 次；受限前 24 小时内，插件确认成功 ${Math.min(...values)}～${Math.max(...values)} 条。最近一次：10 分钟 ${samples.at(-1).in10m}、30 分钟 ${samples.at(-1).in30m}、1 小时 ${samples.at(-1).in1h}、24 小时 ${samples.at(-1).in24h} 条；之前最多 10 次成功回复的间隔中位数 ${samples.at(-1).recentMedianGapMs == null ? "待积累" : `${Math.round(samples.at(-1).recentMedianGapMs / 1000)} 秒`}。`
-      : "还没有回复受限样本。继续记录成功操作和首次受限时间，出现样本后会显示对应时间窗口。";
-    summary.textContent = analysis.hypothesis?.text ? `${observed} 当前判断：${analysis.hypothesis.text}` : observed;
-    entries.replaceChildren();
-    const labels = { reply: "回复", like: "点赞", follow: "关注/回关", unfollow: "取关" };
-    for (const sample of (analysis.limits || []).slice(0, 12)) {
-      const row = document.createElement("div");
-      row.className = "xrc-limit-row";
-      const time = new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(sample.at);
-      const gap = sample.lastGapMs == null ? "无前次成功记录" : `距上次成功 ${Math.max(1, Math.round(sample.lastGapMs / 1000))} 秒`;
-      row.textContent = `${time} · ${labels[sample.group] || sample.group}受限 · 10分 ${sample.in10m} / 30分 ${sample.in30m} / 1时 ${sample.in1h} / 24时 ${sample.in24h} · ${gap}`;
-      entries.append(row);
-    }
-    if (!entries.childElementCount) entries.textContent = "暂无受限事件";
-  }
+  function syncMonitorMenu() {}
+  async function loadLimitMonitor() {}
 
   function syncToolboxMenu(panel) {
     const menu = panel.querySelector("[data-xrc-toolbox]");
@@ -9847,7 +9786,7 @@
             <header class="xrc-plate-head">
               <b>01</b>
               <span><strong>今日大互动</strong></span>
-              <button type="button" class="xrc-today-report" data-xrc-report-open aria-label="打开日历统计" aria-expanded="false" title="打开日历统计"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"></rect><path d="M5 2.5v3M11 2.5v3M2.5 7h11"></path></svg></button>
+              <button type="button" class="xrc-today-report" data-xrc-report-open aria-label="打开看板" aria-expanded="false" title="打开看板"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"></rect><path d="M5 2.5v3M11 2.5v3M2.5 7h11"></path></svg></button>
             </header>
             <div class="xrc-today-categories" role="tablist" aria-label="今日类别">
               ${TASK_CATEGORIES.map((category) => {
@@ -9870,10 +9809,9 @@
           </div>
           <div class="xrc-docs-content">
             <section class="xrc-docs-section">
-              <div class="xrc-docs-title"><b>01</b><span><strong>记录</strong><small>每日报告、异常与工具，首页只留对话</small></span></div>
+              <div class="xrc-docs-title"><b>01</b><span><strong>看板</strong><small>排班与数据，都在看板里</small></span></div>
               <div class="xrc-menu-grid">
-                <button type="button" data-xrc-report-open>每日报告</button>
-                <button type="button" data-xrc-monitor-open aria-expanded="false">异常记录</button>
+                <button type="button" data-xrc-report-open>打开看板</button>
                 <a class="xrc-menu-link" href="${ADMIN_TOOLS_URL}" target="_blank" rel="noopener" data-xrc-admin-tools>后台工具 ↗</a>
               </div>
             </section>
@@ -9882,7 +9820,8 @@
               <div class="xrc-menu-grid">
                 <button type="button" data-xrc-config-open="model" aria-expanded="false">模型与密钥</button>
                 <button type="button" data-xrc-config-open="other" aria-expanded="false">其他设置</button>
-                <button type="button" data-xrc-schedule-open>排班</button>
+                <button type="button" data-xrc-schedule-open>看板</button>
+                <button type="button" data-xrc-docs-target="xrc-docs-risk">风控与异常恢复 ↗</button>
               </div>
             </section>
             <section class="xrc-docs-section xrc-daily-plan" data-xrc-daily-plan>
@@ -9904,61 +9843,6 @@
                 <div class="xrc-docs-title"><b>03</b><span><strong>运营辅助功能</strong><small>采集、归档与盘点</small></span></div>
               </section>
             </details>
-          </div>
-        </section>
-        <section class="xrc-report-page" data-xrc-report-page hidden aria-label="每日报告">
-          <div class="xrc-docs-head xrc-page-head">
-            <div><small>DATA</small><strong>数据</strong><span>每日报告、当前异常与限制记录 · 只统计当前账号</span></div>
-            <button type="button" data-xrc-report-close aria-label="关闭数据页">×</button>
-          </div>
-          <div class="xrc-docs-content">
-            <section class="xrc-docs-section">
-              <div class="xrc-report-section-title">
-                <strong data-xrc-report-selected-date>今日</strong>
-                <div class="xrc-report-picker">
-                  <button type="button" class="xrc-report-picker-btn" data-xrc-report-picker-toggle aria-expanded="false" aria-label="选择日期">选日期 ▾</button>
-                  <div class="xrc-report-pop" data-xrc-report-pop hidden>
-                    <div class="xrc-report-month"><div><button type="button" data-xrc-report-prev aria-label="上个月">‹</button><span data-xrc-report-month></span><button type="button" data-xrc-report-next aria-label="下个月">›</button></div></div>
-                    <div class="xrc-report-weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
-                    <div class="xrc-report-calendar" data-xrc-report-calendar role="group" aria-label="选择报告日期"></div>
-                  </div>
-                </div>
-              </div>
-              <div class="xrc-daily-counts">
-                <span>评论 <b data-xrc-daily-comments>0</b></span><span>点赞 <b data-xrc-daily-likes>0</b></span>
-                <span>关注 <b data-xrc-daily-follows>0</b></span><span>取关 <b data-xrc-daily-unfollows>0</b></span>
-                <span>发帖 <b data-xrc-daily-posts>0</b></span><span>社群 <b data-xrc-daily-community-shares>0</b></span><span>删帖 <b data-xrc-daily-prunes>0</b></span><span>删评论 <b data-xrc-daily-reply-prunes>0</b></span>
-              </div>
-              <div class="xrc-daily-auto">
-                <small data-xrc-daily-uploaded>等待自动同步</small>
-                <small data-xrc-daily-schedule>次数统计约每小时同步；每天 09:00 补传前一天</small>
-              </div>
-              <p class="xrc-report-status" data-xrc-daily-status role="status">只统计插件确认成功的操作。本机保存，并按心跳和定时任务自动同步到站长后台。</p>
-            </section>
-            <section class="xrc-docs-section">
-              <div class="xrc-report-section-title"><strong>累计统计</strong><small data-xrc-report-coverage>本机已存记录 · 0 天有记录</small></div>
-              <div class="xrc-daily-counts">
-                <span>评论 <b data-xrc-report-total-comments>0</b></span><span>点赞 <b data-xrc-report-total-likes>0</b></span>
-                <span>关注 <b data-xrc-report-total-follows>0</b></span><span>取关 <b data-xrc-report-total-unfollows>0</b></span>
-                <span>发帖 <b data-xrc-report-total-posts>0</b></span><span>社群 <b data-xrc-report-total-community-shares>0</b></span><span>删帖 <b data-xrc-report-total-prunes>0</b></span><span>删评论 <b data-xrc-report-total-reply-prunes>0</b></span>
-              </div>
-            </section>
-            <section class="xrc-docs-section xrc-monitor-current" data-xrc-monitor aria-label="异常监控">
-              <div class="xrc-docs-title"><b>NOW</b><span><strong data-xrc-monitor-current>当前任务 · 0 次异常/重试</strong><small>仅统计当前 X 窗口；排班任务共用一个执行页签</small></span></div>
-              <p data-xrc-monitor-detail>待命</p>
-            </section>
-            <section class="xrc-docs-section xrc-limit-monitor">
-              <div class="xrc-docs-title"><b>01</b><span><strong>限制观察</strong><small>本机最多 6000 条、近 30 天 · 按当前账号统计</small></span></div>
-              <p data-xrc-limit-summary>正在读取本地记录…</p>
-              <div class="xrc-limit-entries" data-xrc-limit-entries>暂无受限事件</div>
-              <p class="xrc-docs-note">回复测试模型只观察已确认成功和明确受限的时间。窗口数量不是平台阈值：插件外操作、帖子差异和账号状态无法从本地记录确认。遇到限制时不会为测试提高频率。</p>
-              <button type="button" data-xrc-limit-refresh>刷新记录</button>
-            </section>
-            <section class="xrc-docs-section">
-              <div class="xrc-docs-title"><b>02</b><span><strong>如何处理异常</strong><small>统一说明在站点文档中心</small></span></div>
-              <p class="xrc-docs-note">当前窗口状态和限制记录在上方。任务状态、风控倒计时及各项恢复规则，以站点文档中心为准。</p>
-              <button type="button" class="xrc-flow-docs-link" data-xrc-docs-target="xrc-docs-risk">打开风控与异常恢复 ↗</button>
-            </section>
           </div>
         </section>
         <div class="xrc-config" data-xrc-config hidden>
@@ -10088,7 +9972,7 @@
               </div>
 
               <div class="xrc-home-schedule-actions xrc-home-actions">
-                <button type="button" class="xrc-home-action" data-xrc-schedule-open>打开排班台</button>
+                <button type="button" class="xrc-home-action" data-xrc-schedule-open>打开看板</button>
                 <button type="button" class="xrc-home-action" data-xrc-docs-target="xrc-docs-flow" title="打开文档中心 · 面板与排班">查看排班介绍</button>
 
               </div>
@@ -10126,17 +10010,51 @@
             <div class="xrc-alerts-groups" data-xrc-alerts-groups></div>
           </div>
         </div>
-        <div class="xrc-body xrc-schedule-desk" data-xrc-schedule-desk hidden aria-label="排班台。十九项任务由后台排班，共用一个执行页签">
+        <div class="xrc-body xrc-schedule-desk" data-xrc-schedule-desk hidden aria-label="看板：排班与数据。十九项任务由后台排班，共用一个执行页签">
           <header class="xrc-docs-head xrc-page-head xrc-subpage-head xrc-schedule-subnav" data-xrc-schedule-subnav>
             <div>
-              <small>SCHEDULE</small>
-              <strong>排班台</strong>
+              <small>BOARD</small>
+              <strong>看板</strong>
               <span data-xrc-workspace-feedback role="status">拖拽已排班卡片调整队列顺序，勾选任务加入排班。</span>
             </div>
-            <button type="button" data-xrc-schedule-close aria-label="关闭排班台">×</button>
+            <button type="button" data-xrc-schedule-close aria-label="关闭看板">×</button>
             <button type="button" class="xrc-desk-pause" data-xrc-schedule-toggle data-mode="pause">暂停全部</button>
           </header>
           <div class="xrc-subpage-body xrc-schedule-desk-body">
+            <section class="xrc-board-data" aria-label="数据统计">
+              <div class="xrc-board-data-head">
+                <div>
+                  <strong>数据</strong>
+                  <small data-xrc-report-selected-date>今日</small>
+                </div>
+                <div class="xrc-report-picker">
+                  <button type="button" class="xrc-report-picker-btn" data-xrc-report-picker-toggle aria-expanded="false" aria-label="选择日期">选日期 ▾</button>
+                  <div class="xrc-report-pop" data-xrc-report-pop hidden>
+                    <div class="xrc-report-month"><div><button type="button" data-xrc-report-prev aria-label="上个月">‹</button><span data-xrc-report-month></span><button type="button" data-xrc-report-next aria-label="下个月">›</button></div></div>
+                    <div class="xrc-report-weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+                    <div class="xrc-report-calendar" data-xrc-report-calendar role="group" aria-label="选择报告日期"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="xrc-daily-counts">
+                <span>评论 <b data-xrc-daily-comments>0</b></span><span>点赞 <b data-xrc-daily-likes>0</b></span>
+                <span>关注 <b data-xrc-daily-follows>0</b></span><span>取关 <b data-xrc-daily-unfollows>0</b></span>
+                <span>发帖 <b data-xrc-daily-posts>0</b></span><span>社群 <b data-xrc-daily-community-shares>0</b></span><span>删帖 <b data-xrc-daily-prunes>0</b></span><span>删评论 <b data-xrc-daily-reply-prunes>0</b></span>
+              </div>
+              <div class="xrc-daily-auto">
+                <small data-xrc-daily-uploaded>等待自动同步</small>
+                <small data-xrc-daily-schedule>次数统计约每小时同步；每天 09:00 补传前一天</small>
+              </div>
+              <p class="xrc-report-status" data-xrc-daily-status role="status">只统计插件确认成功的操作，按当前账号保存。</p>
+              <details class="xrc-board-data-total">
+                <summary>累计统计 <small data-xrc-report-coverage>本机已存记录 · 0 天有记录</small></summary>
+                <div class="xrc-daily-counts">
+                  <span>评论 <b data-xrc-report-total-comments>0</b></span><span>点赞 <b data-xrc-report-total-likes>0</b></span>
+                  <span>关注 <b data-xrc-report-total-follows>0</b></span><span>取关 <b data-xrc-report-total-unfollows>0</b></span>
+                  <span>发帖 <b data-xrc-report-total-posts>0</b></span><span>社群 <b data-xrc-report-total-community-shares>0</b></span><span>删帖 <b data-xrc-report-total-prunes>0</b></span><span>删评论 <b data-xrc-report-total-reply-prunes>0</b></span>
+                </div>
+              </details>
+            </section>
             <div class="xrc-task-workspace" data-xrc-task-workspace>
             <section class="xrc-queue-column" data-xrc-drop="queue" aria-label="已排班"><h3>已排班 <small data-xrc-queue-count></small></h3>
             <p data-xrc-task-empty hidden>还没有加入任务，从右侧勾选或拖入即可。</p>
@@ -10554,30 +10472,8 @@
         syncConfigMenu(panel);
         renderPanel();
       }));
-      panel.querySelector("[data-xrc-monitor-open]").addEventListener("click", () => {
-        if (state.panelView === "collapsed") {
-          state.panelView = "normal";
-          writeSaved({ running: state.running, total: state.total });
-        }
-        // 异常记录不再是独立页：打开数据页并滚到异常监控段。
-        monitorOpen = false;
-        reportOpen = true;
-        configOpen = false;
-        toolboxOpen = false;
-        hubOpen = false;
-        scheduleDeskOpen = false;
-        alertsDeskOpen = false;
-        syncConfigMenu(panel);
-        syncToolboxMenu(panel);
-        syncHubPage(panel);
-        syncReportPage(panel);
-        syncMonitorMenu(panel);
-        void loadLimitMonitor(panel);
-        refreshDailyReport(panel).catch((error) => {
-          panel.querySelector("[data-xrc-daily-status]").textContent = error?.message || "读取报告失败";
-        });
-        renderPanel();
-        panel.querySelector("[data-xrc-monitor]")?.scrollIntoView?.({ block: "start" });
+      panel.querySelector("[data-xrc-monitor-open]")?.addEventListener("click", () => {
+        openScheduleBoard();
       });
       panel.querySelector("[data-xrc-status-light]")?.addEventListener("click", (event) => {
         const detail = panel.querySelector("[data-xrc-status-detail]");
@@ -10599,33 +10495,8 @@
       });
       panel.querySelector("[data-xrc-limit-refresh]")?.addEventListener("click", () => { void loadLimitMonitor(panel); });
       panel.querySelectorAll("[data-xrc-report-open]").forEach((reportButton) => reportButton.addEventListener("click", () => {
-        if (state.panelView === "collapsed") {
-          state.panelView = "normal";
-          writeSaved({ running: state.running, total: state.total });
-        }
-        reportOpen = true;
-        configOpen = false;
-        monitorOpen = false;
-        toolboxOpen = false;
-        hubOpen = false;
-        scheduleDeskOpen = false;
-        alertsDeskOpen = false;
-        syncConfigMenu(panel);
-        syncMonitorMenu(panel);
-        syncToolboxMenu(panel);
-        syncHubPage(panel);
-        syncReportPage(panel);
-        void loadLimitMonitor(panel);
-        refreshDailyReport(panel).catch((error) => {
-          panel.querySelector("[data-xrc-daily-status]").textContent = error?.message || "读取报告失败";
-        });
-        renderPanel();
+        openScheduleBoard();
       }));
-      panel.querySelector("[data-xrc-report-close]").addEventListener("click", () => {
-        reportOpen = false;
-        syncReportPage(panel);
-        renderPanel();
-      });
       panel.querySelector("[data-xrc-toolbox-open]").addEventListener("click", () => {
         if (state.panelView === "collapsed") {
           state.panelView = "normal";
@@ -11848,6 +11719,7 @@
     taskLibraryOpen = true;
     syncTaskLibrary(panel, deskHome && scheduleDeskOpen);
     panel.dataset.xrcPage = reportOpen ? "report" : monitorOpen ? "monitor" : hubOpen ? "hub" : scheduleDeskOpen ? "schedule" : alertsDeskOpen ? "alerts" : "main";
+    syncReportPage(panel);
     const desk = panel.querySelector("[data-xrc-schedule-desk]");
     if (desk) desk.hidden = !scheduleDeskOpen;
     const alertsDesk = panel.querySelector("[data-xrc-alerts-desk]");

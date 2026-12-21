@@ -28,9 +28,9 @@
     timeline: "评论首页", notifications: "评论回复", kol: "评论大V",
     "likes-posts": "点赞帖子", "likes-replies": "点赞评论",
     "mutual-unfollow": "清理未回关", "mutual-unfollowNonSc": "清理非简中", "mutual-followBack": "回关粉丝",
-    "mutual-targetFollow": "关注候选", poster: "热点发帖", "poster-en": "EN发帖", "poster-premium": "文字图片发帖", "poster-x": "X主题发帖", "poster-mutual": "互关发帖", "poster-xhs": "文字图片发帖",
+    "mutual-targetFollow": "关注候选", poster: "发布热点帖", "poster-en": "发布英文帖", "poster-premium": "发布文字图片帖", "poster-x": "发布X主题帖", "poster-mutual": "发布互关帖", "poster-xhs": "发布文字图片帖",
 
-    article: "普通发文", "site-forward": "站长转发", "community-share": "社群分发", "community-copy": "社群问安",
+    article: "写文章", "site-forward": "转发站长帖", "community-share": "分发社群帖", "community-copy": "发送社群问候",
     "prune-posts": "清理低质帖", "prune-replies": "清理差评论"
 
   };
@@ -44,14 +44,14 @@
     "mutual-unfollowNonSc": ["xrc-docs-mutual-unfollow-non-sc", "查看清理非简中说明"],
     "mutual-followBack": ["xrc-docs-mutual-followback", "查看回关粉丝说明"],
     "mutual-targetFollow": ["xrc-docs-mutual-target", "查看关注候选说明"],
-    poster: ["xrc-docs-poster-normal", "查看热点发帖说明"],
-    "poster-en": ["xrc-docs-poster-en", "查看 EN发帖说明"],
-    "poster-premium": ["xrc-docs-poster-premium", "查看文字图片发帖说明"],
-    "poster-x": ["xrc-docs-poster-x", "查看 X 主题发帖说明"],
-    article: ["xrc-docs-article", "查看普通发文说明"],
-    "site-forward": ["xrc-docs-site-forward", "查看站长转发说明"],
-    "community-share": ["xrc-docs-community-share", "查看社群分发说明"],
-    "community-copy": ["xrc-docs-community-copy", "查看社群问安说明"],
+    poster: ["xrc-docs-poster-normal", "查看发布热点帖说明"],
+    "poster-en": ["xrc-docs-poster-en", "查看发布英文帖说明"],
+    "poster-premium": ["xrc-docs-poster-premium", "查看发布文字图片帖说明"],
+    "poster-x": ["xrc-docs-poster-x", "查看发布 X 主题帖说明"],
+    article: ["xrc-docs-article", "查看写文章说明"],
+    "site-forward": ["xrc-docs-site-forward", "查看转发站长帖说明"],
+    "community-share": ["xrc-docs-community-share", "查看分发社群帖说明"],
+    "community-copy": ["xrc-docs-community-copy", "查看发送社群问候说明"],
     "prune-posts": ["xrc-docs-prune-posts", "查看清理低质帖说明"],
     "prune-replies": ["xrc-docs-prune-replies", "查看清理差评论说明"]
   };
@@ -995,7 +995,7 @@
     if (scheduledStart) {
       const deadline = Date.now() + 15000;
       while (Date.now() < deadline && !articleState.running) await sleep(50);
-      if (!articleState.running) throw new Error(articleState.status || "普通发文未能启动");
+      if (!articleState.running) throw new Error(articleState.status || "写文章未能启动");
       return;
     }
     await runPromise;
@@ -1016,7 +1016,7 @@
     if (!scheduledStart && await keepSpectatorOnOwner()) return;
     if (!scheduledStart && await stopScheduledWaitingTask("site-forward", Boolean(forwardState.running))) return;
     if (forwardState.running) {
-      forwardState = { ...forwardState, stopping: true, status: "正在停止站长转发" };
+      forwardState = { ...forwardState, stopping: true, status: "正在停止转发站长帖" };
       renderPanel();
       await sendExtensionMessage({ type: "xrc-site-forward-stop" }).catch(() => {});
       if (!scheduledStart) sendExtensionMessage({ type: "xrc-task-manual-stop", mode: "site-forward" }).catch(() => {});
@@ -1047,7 +1047,7 @@
         renderPanel();
       })
       .catch((error) => {
-        forwardState = { ...forwardState, running: false, stopping: false, status: error?.message || "站长转发失败" };
+        forwardState = { ...forwardState, running: false, stopping: false, status: error?.message || "转发站长帖失败" };
         renderPanel();
       });
     if (!scheduledStart) await run;
@@ -1089,20 +1089,20 @@
     if (!scheduledStart && await stopScheduledWaitingTask("community-share", Boolean(communityState.running))) return;
     const controller = getCommunityController();
     if (!controller) {
-      communityState = { ...communityState, status: "社群分发模块没有加载，请刷新扩展后重试" };
+      communityState = { ...communityState, status: "社群帖分发模块没有加载，请刷新扩展后重试" };
       renderPanel();
       return;
     }
     if (communityState.running && !communityState.nextAt) {
       if (!scheduledStart) sendExtensionMessage({ type: "xrc-task-manual-stop", mode: "community-share" }).catch(() => {});
       controller.stop();
-      communityState = { ...communityState, running: false, stopping: true, status: "正在停止社群分发" };
+      communityState = { ...communityState, running: false, stopping: true, status: "正在停止分发社群帖" };
       renderPanel();
       return;
     }
     if (communityState.running && Number(communityState.nextAt) > Date.now() && !scheduledStart) {
       controller.stop();
-      communityState = { ...communityState, running: false, stopping: false, nextAt: 0, status: "已停止社群分发" };
+      communityState = { ...communityState, running: false, stopping: false, nextAt: 0, status: "已停止分发社群帖" };
       renderPanel();
       return;
     }
@@ -1115,7 +1115,7 @@
     if (scheduledStart) {
       const deadline = Date.now() + 15000;
       while (Date.now() < deadline && !communityState.running) await sleep(50);
-      if (!communityState.running) throw new Error(communityState.status || "社群分发未能启动");
+      if (!communityState.running) throw new Error(communityState.status || "分发社群帖未能启动");
       return;
     }
     await runPromise;
@@ -1174,20 +1174,20 @@
     if (!scheduledStart && await stopScheduledWaitingTask("community-copy", Boolean(communityCopyState.running))) return;
     const controller = getCommunityCopyController();
     if (!controller) {
-      communityCopyState = { ...communityCopyState, status: "社群问安模块没有加载，请刷新扩展后重试" };
+      communityCopyState = { ...communityCopyState, status: "社群问候模块没有加载，请刷新扩展后重试" };
       renderPanel();
       return;
     }
     if (communityCopyState.running && !communityCopyState.nextAt) {
       if (!scheduledStart) sendExtensionMessage({ type: "xrc-task-manual-stop", mode: "community-copy" }).catch(() => {});
       controller.stop();
-      communityCopyState = { ...communityCopyState, running: false, stopping: true, status: "正在停止社群问安" };
+      communityCopyState = { ...communityCopyState, running: false, stopping: true, status: "正在停止发送社群问候" };
       renderPanel();
       return;
     }
     if (communityCopyState.running && Number(communityCopyState.nextAt) > Date.now() && !scheduledStart) {
       controller.stop();
-      communityCopyState = { ...communityCopyState, running: false, stopping: false, nextAt: 0, status: "已停止社群问安" };
+      communityCopyState = { ...communityCopyState, running: false, stopping: false, nextAt: 0, status: "已停止发送社群问候" };
       renderPanel();
       return;
     }
@@ -1203,7 +1203,7 @@
     if (scheduledStart) {
       const deadline = Date.now() + 15000;
       while (Date.now() < deadline && !communityCopyState.running) await sleep(50);
-      if (!communityCopyState.running) throw new Error(communityCopyState.status || "社群问安未能启动");
+      if (!communityCopyState.running) throw new Error(communityCopyState.status || "发送社群问候未能启动");
       return;
     }
     await runPromise;
@@ -1522,10 +1522,10 @@
     ["likes-posts", "点赞帖子", "comment"], ["likes-replies", "点赞评论", "comment"],
     ["mutual-followBack", "回关粉丝", "follow", "followBacks"], ["mutual-targetFollow", "关注候选", "follow", "follows"],
     ["mutual-unfollow", "清理未回关", "follow", "unfollows"], ["mutual-unfollowNonSc", "清理非简中", "follow", "unfollows"],
-    ["poster-premium", "文字图片发帖", "post"], ["poster", "热点发帖", "post"], ["poster-en", "EN发帖", "post"], ["poster-x", "X主题发帖", "post"], ["poster-mutual", "互关发帖", "post"], ["article", "普通发文", "post", "articleDrafts"], ["site-forward", "站长转发", "post", "siteForwards"],
-    ["community-share", "社群分发", "post", "communityShares"],
+    ["poster-premium", "发布文字图片帖", "post"], ["poster", "发布热点帖", "post"], ["poster-en", "发布英文帖", "post"], ["poster-x", "发布X主题帖", "post"], ["poster-mutual", "发布互关帖", "post"], ["article", "写文章", "post", "articleDrafts"], ["site-forward", "转发站长帖", "post", "siteForwards"],
+    ["community-share", "分发社群帖", "post", "communityShares"],
 
-    ["community-copy", "社群问安", "post", "communityShares"],
+    ["community-copy", "发送社群问候", "post", "communityShares"],
     ["prune-posts", "清理低质帖", "clean", "prunes"], ["prune-replies", "清理差评论", "clean", "replyPrunes"]
 
   ];
@@ -2639,7 +2639,7 @@
   const FLOW_TASKS = Object.freeze([
     ["notifications", "评论回复"], ["timeline", "评论首页"], ["kol", "评论大V"],
 
-    ["poster-premium", "文字图片发帖"], ["poster", "热点发帖"], ["poster-en", "EN发帖"], ["poster-x", "X主题发帖"], ["poster-mutual", "互关发帖"], ["article", "普通发文"], ["site-forward", "站长转发"], ["community-share", "社群分发"], ["community-copy", "社群问安"], ["prune-posts", "清理低质帖"], ["prune-replies", "清理差评论"],
+    ["poster-premium", "发布文字图片帖"], ["poster", "发布热点帖"], ["poster-en", "发布英文帖"], ["poster-x", "发布X主题帖"], ["poster-mutual", "发布互关帖"], ["article", "写文章"], ["site-forward", "转发站长帖"], ["community-share", "分发社群帖"], ["community-copy", "发送社群问候"], ["prune-posts", "清理低质帖"], ["prune-replies", "清理差评论"],
 
     ["likes-posts", "点赞帖子"], ["likes-replies", "点赞评论"],
     ["mutual-followBack", "回关粉丝"], ["mutual-targetFollow", "关注候选"], ["mutual-unfollow", "清理未回关"], ["mutual-unfollowNonSc", "清理非简中"]
@@ -5293,7 +5293,7 @@
       times: (postApi?.cardSlotTimes?.(quota) || []).join("、")
     }));
     return paceTableHtml({
-      label: "文字图片发帖档位",
+      label: "发布文字图片帖档位",
       attr: "data-xrc-card-quota",
       profiles,
       defaultId: String(postApi?.DEFAULT_CARD_DAILY_QUOTA || 3),
@@ -8599,7 +8599,7 @@
       return;
     }
     if (state.poster.running && posterWaitCopy(state.poster) && kind === "premium") {
-      state.poster = { ...state.poster, status: "文字图片发帖等待下一个固定档位，到点后自动继续" };
+      state.poster = { ...state.poster, status: "发布文字图片帖等待下一个固定档位，到点后自动继续" };
       renderPanel();
       return;
     }
@@ -8764,25 +8764,25 @@
     if (launch.assistantMode === "article") {
       if (articleState.running) return;
       await onArticleToggle({ scheduledStart: true });
-      if (!articleState.running) throw new Error(articleState.status || "普通发文未能启动");
+      if (!articleState.running) throw new Error(articleState.status || "写文章未能启动");
       return;
     }
     if (launch.assistantMode === "site-forward") {
       if (forwardState.running) return;
       await onSiteForwardToggle({ scheduledStart: true });
-      if (!forwardState.running) throw new Error(forwardState.status || "站长转发未能启动");
+      if (!forwardState.running) throw new Error(forwardState.status || "转发站长帖未能启动");
       return;
     }
     if (launch.assistantMode === "community-share") {
       if (communityState.running && Number(communityState.nextAt) <= Date.now()) return;
       await onCommunityToggle({ scheduledStart: true });
-      if (!communityState.running) throw new Error(communityState.status || "社群分发未能启动");
+      if (!communityState.running) throw new Error(communityState.status || "分发社群帖未能启动");
       return;
     }
     if (launch.assistantMode === "community-copy") {
       if (communityCopyState.running && Number(communityCopyState.nextAt) <= Date.now()) return;
       await onCommunityCopyToggle({ scheduledStart: true });
-      if (!communityCopyState.running) throw new Error(communityCopyState.status || "社群问安未能启动");
+      if (!communityCopyState.running) throw new Error(communityCopyState.status || "发送社群问候未能启动");
       return;
     }
     if (state.running || state.loopPromise) return;
@@ -10252,11 +10252,11 @@
             <button type="button" data-xrc-debug-drafts>查看图文草稿</button>
           </div>
           <div class="xrc-post-tabs" role="tablist" aria-label="发帖功能">
-            <div class="xrc-subtask-slot" data-xrc-post-slot="zh-normal"><button type="button" role="tab" data-xrc-post-tab="normal"><b>01</b><span>热点发帖</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
-            <div class="xrc-subtask-slot" data-xrc-post-slot="en-normal" hidden><button type="button" role="tab" data-xrc-post-tab="en"><b>01</b><span>EN发帖</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
-            <div class="xrc-subtask-slot" data-xrc-zh-only-post><button type="button" role="tab" data-xrc-post-tab="premium"><b>02</b><span>文字图片发帖</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
-            <div class="xrc-subtask-slot" data-xrc-zh-only-post><button type="button" role="tab" data-xrc-post-tab="x"><b>03</b><span>X主题发帖</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
-            <div class="xrc-subtask-slot" data-xrc-zh-only-post><button type="button" role="tab" data-xrc-post-tab="mutual"><b>04</b><span>互关发帖</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
+            <div class="xrc-subtask-slot" data-xrc-post-slot="zh-normal"><button type="button" role="tab" data-xrc-post-tab="normal"><b>01</b><span>发布热点帖</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
+            <div class="xrc-subtask-slot" data-xrc-post-slot="en-normal" hidden><button type="button" role="tab" data-xrc-post-tab="en"><b>01</b><span>发布英文帖</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
+            <div class="xrc-subtask-slot" data-xrc-zh-only-post><button type="button" role="tab" data-xrc-post-tab="premium"><b>02</b><span>发布文字图片帖</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
+            <div class="xrc-subtask-slot" data-xrc-zh-only-post><button type="button" role="tab" data-xrc-post-tab="x"><b>03</b><span>发布X主题帖</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
+            <div class="xrc-subtask-slot" data-xrc-zh-only-post><button type="button" role="tab" data-xrc-post-tab="mutual"><b>04</b><span>发布互关帖</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
             <div class="xrc-subtask-slot"><button type="button" role="tab" data-xrc-post-tab="prune"><b>05</b><span>清理低质帖</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
             <div class="xrc-subtask-slot"><button type="button" role="tab" data-xrc-post-tab="prune-replies"><b>06</b><span>清理差评论</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
           </div>
@@ -10277,10 +10277,10 @@
                   <button class="xrc-inline-start" type="button" data-xrc-post-toggle>已停止 · 点击启动</button>
                 </div>
               </div>
-              ${taskScheduleConfigMarkup("poster", "热点发帖")}
-              ${taskScheduleConfigMarkup("poster-premium", "文字图片发帖")}
-              ${taskScheduleConfigMarkup("poster-x", "X主题发帖")}
-              ${taskScheduleConfigMarkup("poster-mutual", "互关发帖")}
+              ${taskScheduleConfigMarkup("poster", "发布热点帖")}
+              ${taskScheduleConfigMarkup("poster-premium", "发布文字图片帖")}
+              ${taskScheduleConfigMarkup("poster-x", "发布X主题帖")}
+              ${taskScheduleConfigMarkup("poster-mutual", "发布互关帖")}
             </section>
           </div>
           <div class="xrc-status" role="status" data-xrc-post-status hidden></div>
@@ -10289,7 +10289,7 @@
           </section>
         </div>
         <div class="xrc-body xrc-article-body">
-          <section class="xrc-post-flow" aria-label="普通发文">
+          <section class="xrc-post-flow" aria-label="写文章">
             <div class="xrc-task-section">
               ${taskSectionHead("运行", "速度与启停")}
               <div data-xrc-article-pace>${articlePaceTableHtml()}</div>
@@ -10300,12 +10300,12 @@
                 <button class="xrc-inline-start" type="button" data-xrc-article-toggle>已停止 · 点击启动</button>
               </div>
             </div>
-            ${taskScheduleConfigMarkup("article", "普通发文")}
+            ${taskScheduleConfigMarkup("article", "写文章")}
           </section>
           <div class="xrc-status" role="status" data-xrc-article-status hidden></div>
         </div>
         <div class="xrc-body xrc-forward-body">
-          <section class="xrc-post-flow" aria-label="站长转发">
+          <section class="xrc-post-flow" aria-label="转发站长帖">
             <div class="xrc-task-section">
               ${taskSectionHead("运行", "每天一篇长文")}
               <p class="xrc-pace-now">北京时间 14:00 后，领取一篇 2aran.com 文章，保留结构、链接、表格、Mermaid 和正文图片，发布为 X Article。每天成功一篇后等到次日。</p>
@@ -10320,12 +10320,12 @@
                 <button class="xrc-inline-start" type="button" data-xrc-site-forward-toggle>已停止 · 点击启动</button>
               </div>
             </div>
-            ${taskScheduleConfigMarkup("site-forward", "站长转发")}
+            ${taskScheduleConfigMarkup("site-forward", "转发站长帖")}
           </section>
           <div class="xrc-status" role="status" data-xrc-site-forward-status hidden></div>
         </div>
         <div class="xrc-body xrc-community-body">
-          <section class="xrc-post-flow" data-xrc-community-share-panel aria-label="社群分发">
+          <section class="xrc-post-flow" data-xrc-community-share-panel aria-label="分发社群帖">
             <div class="xrc-task-section">
               ${taskSectionHead("运行", "最新帖发送到可用群聊")}
               <p class="xrc-pace-now">选中所有可点击的群聊后，只点一次 Send；多选后页面显示 Send separately 时，同样只点这一次。选择窗关闭或出现新提示，且没有失败提示，就记成功。</p>
@@ -10335,9 +10335,9 @@
                 <button class="xrc-inline-start" type="button" data-xrc-community-toggle>已停止 · 点击启动</button>
               </div>
             </div>
-            ${taskScheduleConfigMarkup("community-share", "社群分发")}
+            ${taskScheduleConfigMarkup("community-share", "分发社群帖")}
           </section>
-          <section class="xrc-post-flow" data-xrc-community-copy-panel aria-label="社群问安" hidden>
+          <section class="xrc-post-flow" data-xrc-community-copy-panel aria-label="发送社群问候" hidden>
             <div class="xrc-task-section">
               ${taskSectionHead("运行", "定时问安")}
               <p class="xrc-pace-now">北京时间每档开放 15 分钟，错过不补。问候先发布为纯文字帖，再分享到可用群聊。</p>
@@ -10348,7 +10348,7 @@
                 <button class="xrc-inline-start" type="button" data-xrc-community-copy-toggle>已停止 · 点击启动</button>
               </div>
             </div>
-            ${taskScheduleConfigMarkup("community-copy", "社群问安")}
+            ${taskScheduleConfigMarkup("community-copy", "发送社群问候")}
           </section>
           <div class="xrc-status" role="status" data-xrc-community-status hidden></div>
           <div class="xrc-status" role="status" data-xrc-community-copy-status hidden></div>
@@ -11377,7 +11377,7 @@
       }
       if (isPosterMode(viewAssistantMode())) {
         const enMode = viewAssistantMode() === "poster-en";
-        const label = viewAssistantMode() === "poster-xhs" ? "小红书发帖 · 草稿" : viewAssistantMode() === "poster-mutual" ? "互关发帖" : premiumMode ? "文字图片发帖" : xThemeMode ? "X主题发帖" : enMode ? "EN发帖" : "热点发帖";
+        const label = viewAssistantMode() === "poster-xhs" ? "发布小红书帖 · 草稿" : viewAssistantMode() === "poster-mutual" ? "发布互关帖" : premiumMode ? "发布文字图片帖" : xThemeMode ? "发布X主题帖" : enMode ? "发布英文帖" : "发布热点帖";
         panel.querySelector("[data-xrc-mini-progress]").textContent = postWait
           ? postWait
           : poster.running ? `${label} · ${poster.count || 0} 条` : `${label} · 待命`;
@@ -12062,7 +12062,7 @@
   }
 
   const ACCOUNT_TITLE_RE = /^@[A-Za-z0-9_]{1,40} · /u;
-  const TASK_TITLE_RE = /^(?:评论首页|评论回复|回复评论|评论大V|评论通知|首页互动|通知互动|点赞帖子|点赞评论|首页帖子|帖子评论|自动点赞|时间线回复|通知回复|定时发帖|普通发帖|热点发帖|纯文字帖|卡片发帖|精品发帖|X主题发帖|普通发文|站长转发|社群分发|社群问安|社群文案|清理低质帖|清理低质评论|清理差评论|推文浇给|清理未回关|回关粉丝|关注候选) · /u;
+  const TASK_TITLE_RE = /^(?:评论首页|评论回复|回复评论|评论大V|评论通知|首页互动|通知互动|点赞帖子|点赞评论|首页帖子|帖子评论|自动点赞|时间线回复|通知回复|定时发帖|普通发帖|热点发帖|纯文字帖|卡片发帖|精品发帖|X主题发帖|普通发文|站长转发|社群分发|社群问安|社群文案|清理低质帖|清理低质评论|清理差评论|推文浇给|清理未回关|回关粉丝|关注候选|发布热点帖|发布英文帖|发布文字图片帖|发布X主题帖|发布互关帖|发布定时帖|写文章|转发站长帖|分发社群帖|发送社群问候) · /u;
 
 
   function taskWindowLabel() {
@@ -12075,15 +12075,15 @@
     if (state.assistantMode === "kol") return "评论大V";
     if (state.assistantMode === "likes-posts") return "点赞帖子";
     if (state.assistantMode === "likes-replies") return "点赞评论";
-    if (state.assistantMode === "poster-premium") return "文字图片发帖";
-    if (state.assistantMode === "poster-x") return "X主题发帖";
-    if (state.assistantMode === "poster-mutual") return "互关发帖";
-    if (state.assistantMode === "poster-en") return "EN发帖";
-    if (state.assistantMode === "poster") return "热点发帖";
-    if (state.assistantMode === "article") return "普通发文";
-    if (state.assistantMode === "site-forward") return "站长转发";
-    if (state.assistantMode === "community-share") return "社群分发";
-    if (state.assistantMode === "community-copy") return "社群问安";
+    if (state.assistantMode === "poster-premium") return "发布文字图片帖";
+    if (state.assistantMode === "poster-x") return "发布X主题帖";
+    if (state.assistantMode === "poster-mutual") return "发布互关帖";
+    if (state.assistantMode === "poster-en") return "发布英文帖";
+    if (state.assistantMode === "poster") return "发布热点帖";
+    if (state.assistantMode === "article") return "写文章";
+    if (state.assistantMode === "site-forward") return "转发站长帖";
+    if (state.assistantMode === "community-share") return "分发社群帖";
+    if (state.assistantMode === "community-copy") return "发送社群问候";
     if (state.assistantMode === "prune-posts") return "清理低质帖";
     if (state.assistantMode === "prune-replies") return "清理差评论";
     return "评论首页";
@@ -12247,18 +12247,18 @@
     }
     if (!saved.running) {
       if (state.assistantMode === "poster-premium") {
-        state.status = `文字图片发帖每天 ${postApi?.cardSlotTimes?.(state.cardDailyQuota)?.length || 3} 条，按北京时间 ${(postApi?.cardSlotTimes?.(state.cardDailyQuota) || ["08:00", "14:00", "20:00"]).join(" / ")} 发布，每条都是文字卡片。`;
+        state.status = `发布文字图片帖每天 ${postApi?.cardSlotTimes?.(state.cardDailyQuota)?.length || 3} 条，按北京时间 ${(postApi?.cardSlotTimes?.(state.cardDailyQuota) || ["08:00", "14:00", "20:00"]).join(" / ")} 发布，每条都是文字卡片。`;
       } else if (state.assistantMode === "poster-xhs") {
         state.status = "调试中：生成小红书 3:4 图文，保存本机草稿，不发布。";
       } else if (state.assistantMode === "poster-mutual") {
         const postSchedule = postApi?.formatPostSchedule?.(state.posterPace) || {};
-        state.status = `互关发帖沿用热点发帖节奏（「${postSchedule.label || "慢"}」挡 ${postSchedule.interval || "每次任务 1 条"}）。每条是 1～3 句纯文字，末尾带三个固定标签。`;
+        state.status = `发布互关帖沿用发布热点帖节奏（「${postSchedule.label || "慢"}」挡 ${postSchedule.interval || "每次任务 1 条"}）。每条是 1～3 句纯文字，末尾带三个固定标签。`;
       } else if (state.assistantMode === "poster-x") {
         const postSchedule = postApi?.formatPostSchedule?.(state.posterPace) || {};
-        state.status = `X 主题发帖沿用热点发帖节奏（「${postSchedule.label || "慢"}」挡 ${postSchedule.interval || "每次任务 1 条"}）。每条都是两行居中的文字卡片，题材围绕 X、Grok/xAI、Tesla、SpaceX、Neuralink 和 The Boring Company。`;
+        state.status = `发布 X 主题帖沿用发布热点帖节奏（「${postSchedule.label || "慢"}」挡 ${postSchedule.interval || "每次任务 1 条"}）。每条都是两行居中的文字卡片，题材围绕 X、Grok/xAI、Tesla、SpaceX、Neuralink 和 The Boring Company。`;
       } else if (state.assistantMode === "poster-en") {
         const postSchedule = postApi?.formatPostSchedule?.(state.posterPace) || {};
-        state.status = `EN发帖每次任务发 1 条纯英文短帖（「${postSchedule.label || "慢"}」挡）。素材来自 Hacker News、BBC 等英文源，不用知乎/头条。`;
+        state.status = `发布英文帖每次任务发 1 条纯英文短帖（「${postSchedule.label || "慢"}」挡）。素材来自 Hacker News、BBC 等英文源，不用知乎/头条。`;
       } else if (state.assistantMode === "poster") {
         const postSchedule = postApi?.formatPostSchedule?.(state.posterPace) || {};
         state.status = `每次任务准备并发送 1 条（「${postSchedule.label || "慢"}」挡）。90% 精炼纯文字、10% 原篇幅纯文字；每条用抓人的开头。早 7–10 / 午 12:30–13:30 / 晚 18–22 下次等待较短，其他时段较长。`;

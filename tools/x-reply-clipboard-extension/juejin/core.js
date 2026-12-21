@@ -6,7 +6,7 @@
     article: "https://juejin.cn/editor/drafts/new?v=2"
   };
   const TASKS = [
-    { id: "checkin", label: "签到与补签", description: "打开签到页自动完成今日签到，并处理待补签。", hasPace: false },
+    { id: "checkin", label: "签到补签", description: "打开签到页自动完成今日签到，并处理待补签。", hasPace: false },
     { id: "pin", label: "发布沸点", description: "按频率用 AI 资讯写一条技术沸点并发布。", hasPace: true },
     { id: "article", label: "写文章", description: "按频率写一篇技术文章；每日上限模式只保存草稿。", hasPace: true }
   ];

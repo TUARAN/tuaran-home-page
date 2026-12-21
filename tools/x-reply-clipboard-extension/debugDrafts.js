@@ -4,7 +4,7 @@
   const container = document.getElementById('drafts');
   for (const draft of result[key] || []) {
     const article = document.createElement('article');
-    const title = document.createElement('h2'); title.textContent = `${draft.kind === 'xhs' ? '小红书发帖' : 'X主题发帖'} · ${draft.createdAt}`;
+    const title = document.createElement('h2'); title.textContent = `${draft.kind === 'xhs' ? '发布小红书帖' : '发布X主题帖'} · ${draft.createdAt}`;
     const text = document.createElement('pre'); text.textContent = draft.text;
     article.append(title, text);
     for (const [index, src] of (draft.images || []).entries()) {

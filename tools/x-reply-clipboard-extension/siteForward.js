@@ -50,7 +50,7 @@
 
   function ensureActive() {
     if (cancelRequested && !submissionStarted) {
-      const error = new Error("已停止站长转发");
+      const error = new Error("已停止转发站长帖");
       error.code = "stopped";
       throw error;
     }
@@ -289,7 +289,7 @@
       return { ok: true, skipped: "post-daily-cap", detail, resumeAt: Number(postBudget.resumeAt) || Date.now() + 24 * 60 * 60 * 1000 };
     }
     if (!Number.isInteger(workTabId)) {
-      const detail = "请在 X 执行页签里启动站长转发";
+      const detail = "请在 X 执行页签里启动转发站长帖";
       await setForwardState({ running: false, status: "error", detail });
       return { ok: true, skipped: "missing-tab", detail };
     }
@@ -367,7 +367,7 @@
       };
     } catch (error) {
       if (error?.code === "stopped") {
-        const detail = "已停止站长转发";
+        const detail = "已停止转发站长帖";
         await setForwardState({ running: false, status: "stopped", detail, task, taskDate: date, attempt });
         return { ok: true, stopped: true, detail };
       }

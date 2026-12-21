@@ -595,7 +595,7 @@
       }
       state.running = false;
       state.phase = state.phase === "submitting" ? state.phase : "";
-      if (!state.statusKind) state.status = state.stopping ? "笔记浇给已停止" : state.status;
+      if (!state.statusKind) state.status = state.stopping ? "发布笔记已停止" : state.status;
       state.stopping = false;
       await storageSet({ [LOCK_KEY]: { id: "", at: 0 } });
       await persist();
@@ -659,7 +659,7 @@
     state.currentNote = null;
     state.phase = "";
     state.lastError = "";
-    state.status = "按排班开始笔记浇给";
+    state.status = "按排班开始发布笔记";
     state.statusKind = "";
     await persist();
     await notifyTaskActivity(true);
@@ -713,9 +713,9 @@
           </div>
         </div>
         <nav class="xhsia-page-nav" aria-label="功能页面">
-          <a data-xhsia-mode="comments" href="https://www.xiaohongshu.com/explore">推荐评论<small>推荐页</small></a>
-          <a data-xhsia-mode="poster" href="${posterApi.PUBLISH_URL}">笔记浇给<small>发文页</small></a>
-          <a data-xhsia-mode="private" href="https://creator.xiaohongshu.com/new/note-manager">高质帖管理<small>笔记管理页</small></a>
+          <a data-xhsia-mode="comments" href="https://www.xiaohongshu.com/explore">评论推荐页<small>推荐页</small></a>
+          <a data-xhsia-mode="poster" href="${posterApi.PUBLISH_URL}">发布笔记<small>发文页</small></a>
+          <a data-xhsia-mode="private" href="https://creator.xiaohongshu.com/new/note-manager">调整笔记可见<small>笔记管理页</small></a>
         </nav>
         <div class="xhsia-body xhsia-poster">
           <div class="xhsia-start">
@@ -724,7 +724,7 @@
           </div>
           <p class="xhsia-status" data-xhsia-post-status></p>
           <section class="xhsia-card" aria-label="发文进度">
-            <span class="xhsia-kicker">笔记浇给</span>
+            <span class="xhsia-kicker">发布笔记</span>
             <strong data-xhsia-post-title>等待今天的 AI 资讯</strong>
             <div class="xhsia-meta">
               <span><small>已发</small><strong data-xhsia-post-count>0</strong></span>
@@ -794,7 +794,7 @@
     panel.querySelector("[data-xhsia-close]").addEventListener("click", () => {
       if (state.running) {
         state.stopping = true;
-        emit("笔记浇给已停止", "");
+        emit("发布笔记已停止", "");
       }
       if (globalThis.XrcPanelShell) globalThis.XrcPanelShell.dismiss(panel);
       else panel.remove();
@@ -833,7 +833,7 @@
     panel.querySelector("[data-xhsia-post-toggle]").addEventListener("click", async () => {
       if (state.running) {
         state.stopping = true;
-        emit("笔记浇给已停止", "");
+        emit("发布笔记已停止", "");
         return;
       }
       if (!state.apiKeySaved) {

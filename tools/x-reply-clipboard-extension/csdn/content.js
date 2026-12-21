@@ -215,7 +215,7 @@
     const meta = element("p", "csdnia-task-meta", `群发对象：${audienceLabel()} · 文案 ${core.normalizeContent(settings.content).length}/${core.MAX_CONTENT_LENGTH} 字`);
     card.append(meta);
     const controls = element("div", "csdnia-task-card-controls");
-    const run = element("button", "csdnia-task-run", running ? "群发中…" : "立即群发");
+    const run = element("button", "csdnia-task-run", running ? "群发中…" : "群发粉丝私信");
     run.type = "button";
     run.dataset.taskRun = TASK_ID;
     run.disabled = running;
@@ -271,7 +271,7 @@
       : scheduler || {};
     const { model, frame } = light.siteFrame(snapshot, {
       scheduleEnabled: Boolean(settings.enabled.broadcast) || running,
-      labels: { [TASK_ID]: "粉丝私信群发" }
+      labels: { [TASK_ID]: "群发粉丝私信" }
     });
     light.paintFrame(panel, frame, model.reason);
   }
@@ -352,7 +352,7 @@
     panel.append(header);
 
     ui.chatView = element("div", "csdnia-view csdnia-chat-view");
-    ui.chatView.append(element("p", "csdnia-hint", "CSDN 任务由后台排班，只复用已打开的 CSDN 页面。可以先问状态，或打开看板立即群发。"));
+    ui.chatView.append(element("p", "csdnia-hint", "CSDN 任务由后台排班，只复用已打开的 CSDN 页面。可以先问状态，或打开看板群发粉丝私信。"));
     ui.thread = element("div", "csdnia-thread");
     ui.thread.append(element("div", "csdnia-msg csdnia-msg-bot", "我是 CSDN 侧大互动智能体。通过 CSDN 官方粉丝群发（私信通道）向粉丝推送新文章；文案和对象可在「我的」修改。"));
     ui.chips = element("div", "csdnia-chips");
@@ -455,7 +455,7 @@
       button.onclick = () => showView(view);
       ui.tabs.append(button);
     }
-    for (const [label, action] of [["今日状态", "status"], ["看板", "board"], ["立即群发", "run"], ["我的", "mine"]]) {
+    for (const [label, action] of [["今日状态", "status"], ["看板", "board"], ["群发粉丝私信", "run"], ["我的", "mine"]]) {
       const chip = element("button", "csdnia-chip", label);
       chip.type = "button";
       chip.onclick = () => {
@@ -523,7 +523,7 @@
       appendAgentMessage("assistant", statusSentence());
       return;
     }
-    appendAgentMessage("assistant", "可以问「状态」、打开「看板」，或直接说「立即群发」。文案和对象在「我的」修改。");
+    appendAgentMessage("assistant", "可以问「状态」、打开「看板」，或直接说「群发粉丝私信」。文案和对象在「我的」修改。");
   }
 
   async function notifyActivity(value) {

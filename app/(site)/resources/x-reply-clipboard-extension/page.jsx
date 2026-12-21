@@ -36,7 +36,7 @@ const DOWNLOAD_VERSION = getResourceDelivery('resource:x-reply-clipboard-extensi
 
 const title = '大互动智能体：X、掘金、小红书与 CSDN 本地任务'
 const description =
-  '大互动智能体通过 Chrome 扩展在本地运行：X 侧排班评论、点赞、互关与发帖；掘金侧签到补签、沸点与文章草稿；小红书侧推荐评论、笔记浇给与高质帖管理；CSDN 侧粉丝私信群发新文章，按当前站点切换。'
+  '大互动智能体通过 Chrome 扩展在本地运行：X 侧排班评论、点赞、互关与发帖；掘金侧签到补签、发布沸点与写文章；小红书侧评论推荐页、发布笔记与调整笔记可见；CSDN 侧群发粉丝私信推送新文章，按当前站点切换。'
 const shareText = '大互动智能体：X、掘金、小红书与 CSDN 任务在本地面板查看进度；模型与社区回执共用一套。'
 
 const VERSION_HISTORY = [
@@ -474,7 +474,7 @@ const INSTALL_STEPS = [
 
 const TECH_NOTES = [
   '模型密钥与社区邀请码保存在 Chrome 扩展本地存储中；AI 请求不会附带 X、掘金、小红书或 CSDN 登录 Cookie。',
-  '小红书推荐评论与笔记浇给沿用同一套社区邀请码和默认模型；高质帖管理在笔记管理页通过 Chrome debugger 发送权限下拉框点击事件，单次点击后解除附加。',
+  '小红书评论推荐页与发布笔记沿用同一套社区邀请码和默认模型；调整笔记可见在笔记管理页通过 Chrome debugger 发送权限下拉框点击事件，单次点击后解除附加。',
   '掘金、小红书与 CSDN 任务改为排班式任务卡：后台每个平台复用一个执行页签，一次只跑一个到期任务；主界面保持 AI 对话，任务卡中可勾选、改频率或立即执行。',
   'CSDN 通过官方「粉丝群发」的私信通道推送新文章，默认文案与文章链接已预置；发送成功后自动暂停排班，避免重复推送同一批文章。',
   'X 的十九项任务按排班状态轮换；掘金三项、小红书三项、CSDN 一项各自排班，互不占用对方的执行页签。等待与冷却截止时间保存在扩展本地，手动选择的任务优先于自动轮换。各平台的任务、运行界面与效果预期见大互动理论第四章。',
@@ -488,13 +488,13 @@ export default function XReplyClipboardResourcePage() {
     <XPage
       active="/extension"
       title="大互动智能体插件"
-      intro="X：评论、点赞、互关、发帖与社群，按排班轮换。掘金：签到与页面补签、沸点、草稿，对话面板驱动。小红书：推荐评论、笔记浇给与高质帖管理。CSDN：官方粉丝群发，私信推送新文章。"
+      intro="X：评论、点赞、互关、发帖与社群，按排班轮换。掘金：签到补签、发布沸点、写文章，对话面板驱动。小红书：评论推荐页、发布笔记与调整笔记可见。CSDN：群发粉丝私信，走官方粉丝群发通道推送新文章。"
       meta={<><span>本地源码 v{SOURCE_VERSION}</span><span>下载包 v{DOWNLOAD_VERSION || '待核对'}</span><span>Manifest V3 · 本地运行 · 多模型可选</span></>}
     >
       <ContentPvBeacon category="resource" slug={RESOURCE_SLUG} />
       <section className="max-w-3xl">
         <p className="m-0 text-[15px] leading-8 text-slate-700 dark:text-slate-300">
-          同一扩展在 x.com、juejin.cn、小红书与 CSDN 页面按站点切换任务。X 侧十九项任务由同一账号共用一个执行页签，按排班状态轮换；手动开启的任务保持优先，取关默认先生成清单，由你核对后操作。掘金侧覆盖签到补签、沸点与文章草稿；小红书侧覆盖推荐评论、笔记浇给与高质帖管理；CSDN 侧通过官方粉丝群发推送新文章。标为本地测试的 v5 功能尚未打包，交付版本以实际文件为准。
+          同一扩展在 x.com、juejin.cn、小红书与 CSDN 页面按站点切换任务。X 侧十九项任务由同一账号共用一个执行页签，按排班状态轮换；手动开启的任务保持优先，取关默认先生成清单，由你核对后操作。掘金侧覆盖签到补签、发布沸点与写文章；小红书侧覆盖评论推荐页、发布笔记与调整笔记可见；CSDN 侧群发粉丝私信，走官方粉丝群发通道推送新文章。标为本地测试的 v5 功能尚未打包，交付版本以实际文件为准。
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <DownloadButton />

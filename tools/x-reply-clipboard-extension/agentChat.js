@@ -2155,6 +2155,9 @@
         ? `${state === "paused" ? "已暂停" : "运行中"} · ${view.taskName}`
         : state === "paused" ? "排班已暂停" : view?.ok === false ? "状态未读到" : state === "running" ? "运行中 · 当前无任务" : "读取中";
     }
+    if (task && cockpit?.totalCount) {
+      task.textContent = `已排班 ${cockpit.scheduledCount}/${cockpit.totalCount} · ${task.textContent}`;
+    }
     const next = band.querySelector("[data-xrc-agent-next]");
     if (next) {
       next.textContent = cockpit?.nextLabel ? `下一项 ${cockpit.nextLabel}`

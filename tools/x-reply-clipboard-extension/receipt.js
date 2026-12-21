@@ -1015,7 +1015,7 @@
         if (!secret) return "";
         config.secret = secret;
         await storageSet(config);
-        await postCurrent();
+        enqueue(postCurrent).catch(() => {});
         return secret;
       } catch (error) {
         return "";
@@ -1027,7 +1027,7 @@
     const chrome = root.chrome;
     if (install.bound) return;
     install.bound = true;
-    loadBundledSecret().catch(() => {});
+    install.bundled = loadBundledSecret().catch(() => {}).finally(() => { install.bundled = null; });
     if (!chrome?.alarms?.create || !chrome.alarms.onAlarm) return;
     try {
       chrome.alarms.create(ALARM_NAME, { periodInMinutes: HEARTBEAT_ALARM_MINUTES });
@@ -1109,6 +1109,7 @@
     communityDailyBudget,
     saveSecret,
     readSecret,
+    bundledReady: () => install.bundled,
     queuePromptVote,
     flushPromptVotes,
     VOTE_URL,

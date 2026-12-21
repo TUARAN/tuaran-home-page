@@ -127,6 +127,11 @@ test('整框状态：paintFrame 写根节点属性，四个面板共用一份 CS
   light.paintFrame(panel, 'bogus');
   assert.equal(attrs['data-frame'], 'idle');
   const css = await readFile(new URL('panelFrame.css', extensionDir), 'utf8');
+  assert.ok(css.includes('border: 1px solid var(--iaf-ring)'));
+  const chat = await readFile(new URL('agentChat.css', extensionDir), 'utf8');
+  const dock = chat.split('/* Edge dock:')[1].split('}')[0];
+  assert.ok(dock.includes('[data-xrc-dock="float"]'));
+  assert.doesNotMatch(dock, /border-width:|box-shadow:/);
   for (const id of ['#x-reply-clipboard-panel', '#jjia-panel', '#xhs-interaction-panel', '#csdnia-panel']) assert.ok(css.includes(id));
   assert.match(css, /prefers-reduced-motion: reduce[\s\S]*animation: none !important/);
   const manifest = JSON.parse(await readFile(new URL('manifest.json', extensionDir), 'utf8'));
@@ -165,6 +170,11 @@ test('面板外壳：四个平台同一套头部图标，关闭只隐藏，工�
   assert.deepEqual(failed, { ok: false, error: 'boom' });
 
   const css = await readFile(new URL('panelFrame.css', extensionDir), 'utf8');
+  assert.ok(css.includes('border: 1px solid var(--iaf-ring)'));
+  const chat = await readFile(new URL('agentChat.css', extensionDir), 'utf8');
+  const dock = chat.split('/* Edge dock:')[1].split('}')[0];
+  assert.ok(dock.includes('[data-xrc-dock="float"]'));
+  assert.doesNotMatch(dock, /border-width:|box-shadow:/);
   assert.match(css, /\[data-dismissed="true"\] \{ display: none !important; \}/);
   for (const file of ['juejin/content.js', 'csdn/content.js', 'xhs/content.js', 'xhs/creator.js']) {
     const source = await readFile(new URL(file, extensionDir), 'utf8');
@@ -183,4 +193,30 @@ test('面板外壳：四个平台同一套头部图标，关闭只隐藏，工�
   const agentChat = await readFile(new URL('agentChat.js', extensionDir), 'utf8');
   assert.match(agentChat, /xrc-agent-head-mark/);
   assert.match(agentChat, /`v\$\{version\} · X`/);
+});
+
+test('三平台模型卡默认只显示脱敏摘要，编辑框在折叠区内', async () => {
+  const source = await readFile(new URL('panelShell.js', extensionDir), 'utf8');
+  const sandbox = {
+    document: { createElement: tag => ({
+      tag, dataset: {}, children: [], setAttribute() {}, classList: { toggle() {} },
+      append(...children) { this.children.push(...children); }
+    }) },
+    chrome: { runtime: { sendMessage(message, done) {
+      assert.equal(message.type, 'xrc-model-status');
+      done({ ready: true, mode: 'default', maskedKey: '••••1357' });
+    } } }
+  };
+  new Function('globalThis', 'module', source)(sandbox, undefined);
+  for (const platform of ['juejin', 'xhs', 'csdn']) {
+    const card = sandbox.XrcPanelShell.modelCard(platform);
+    await card.refresh();
+    const [details] = card.element.children;
+    assert.equal(card.element.children.length, 1);
+    assert.equal(details.tag, 'details');
+    assert.ok(!details.open);
+    assert.equal(details.children[0].tag, 'summary');
+    assert.equal(details.children[0].textContent, '内置模型 · Key ••••1357');
+    assert.equal(details.children.find(node => node.tag === 'input').type, 'password');
+  }
 });

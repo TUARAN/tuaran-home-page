@@ -59,8 +59,10 @@ export async function onRequest({ request, env, next }) {
   ])
   const sign = (s) => crypto.subtle.sign('HMAC', mac, bytes(s))
   const session = (t) => 'session:' + url.host + ':' + login + ':' + t
-  if (request.method === 'POST') {
-    if (request.headers.get('Origin') !== url.origin) return new Response(null, { status: 403, headers })
+  const visit = request.method === 'POST' && url.pathname === '/api/visit'
+  if (request.method === 'POST' && request.headers.get('Origin') !== url.origin)
+    return new Response(null, { status: 403, headers })
+  if (request.method === 'POST' && !visit) {
     if (url.pathname === '/logout') return redirect()
     if (
       url.pathname !== '/login' ||
@@ -88,7 +90,7 @@ export async function onRequest({ request, env, next }) {
       expires + '.' + btoa(String.fromCharCode(...new Uint8Array(await sign(session(expires))))),
     )
   }
-  if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers })
+  if (!visit && !['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers })
   const raw =
     request.headers
       .get('cookie')

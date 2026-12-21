@@ -12,4 +12,5 @@ cp -R "$project_dir/functions" "$stage_dir/functions"
 cp -R "$project_dir/lib" "$stage_dir/lib"
 
 cd "$stage_dir"
+"$repo_dir/node_modules/.bin/wrangler" d1 execute HEALTH --remote --file "$project_dir/monitor/schema.sql" --yes
 "$repo_dir/node_modules/.bin/wrangler" pages deploy --project-name oas-chatbot-dashboard --branch "${1:-main}"

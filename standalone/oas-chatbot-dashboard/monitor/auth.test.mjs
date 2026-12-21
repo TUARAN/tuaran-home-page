@@ -51,3 +51,11 @@ test('host-only session validates signature, expiry, logout and cache policy', a
   const logout = await page('/logout', { origin, cookie }, 'POST')
   assert.match(logout.headers.get('set-cookie'), /Max-Age=0/)
 })
+
+test('only same-origin authenticated POST can reach the visit handler', async () => {
+  const cookie = (await login('fixture')).headers.get('set-cookie').split(';')[0]
+  assert.equal((await page('/api/visit', { origin }, 'POST')).status, 401)
+  assert.equal((await page('/api/visit', { origin: 'https://other.test', cookie }, 'POST')).status, 403)
+  assert.equal((await page('/api/visit', { origin, cookie }, 'POST')).status, 200)
+  assert.equal((await page('/api/history', { origin, cookie }, 'POST')).status, 400)
+})

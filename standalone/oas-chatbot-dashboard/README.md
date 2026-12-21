@@ -56,3 +56,7 @@ node standalone/oas-chatbot-dashboard/check-data.mjs
 ## 访问控制
 
 Pages 的生产、预览环境都要单独设置加密变量 `DASH_AUTH`，JSON 包含 `login`（账号与密码以冒号分隔）及 `key`（随机 32 字节的十六进制字符串）。登录前仅提供登录表单，所有静态资源和历史接口均经 Pages 中间件鉴权。缺少密钥时关闭访问。会话最长 12 小时，仅在当前主机有效。变更密码时同时轮换签名密钥并重新部署，清理仍可访问的旧版本。运行 `node --test monitor/auth.test.mjs` 校验会话和资源访问。
+
+## 每日访问量
+
+登录后看板每次加载向同源 `POST /api/visit` 上报一次，页脚显示加载时的当日 PV、UV。按北京时间零点换日，按主机名隔离预览与生产数据。历史刷新、切换章节、登录页和 Mac 巡检不计入。UV 按每日随机 Cookie 识别浏览器，清除 Cookie 或更换浏览器会重新计数。D1 按天和浏览器累计次数，不记录 IP、账号或浏览器指纹。部署脚本会先幂等执行 monitor/schema.sql，已有巡检记录保留。

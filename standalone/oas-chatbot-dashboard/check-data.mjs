@@ -89,9 +89,18 @@ for (const id of ['meeting-1218', 'retest-1221']) {
       return { closest: () => chapter, scrollIntoView() { scrolled = true } }
     },
   }
-  vm.runInNewContext(app, { document, window: {
+  const requests = []
+  const fetch = async (url, options) => {
+    requests.push([url, options.method])
+    return { ok: true, json: async () => ({ pv: 5, uv: 2 }) }
+  }
+  vm.runInNewContext(app, { document, fetch, window: {
     OAS_DASHBOARD_DATA: data, location: { hash: '#' + id }, addEventListener() {},
   } })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(requests, [['/api/visit', 'POST']])
+  assert.match(nodes['#daily-visits'].textContent, /（PV）5 .*（UV）2/)
+  assert.equal(nodes['#daily-visits'].hidden, false)
   assert.ok(chapter.open && scrolled)
   assert.match(nodes['#timeline-list'].innerHTML, /接入端架构会议/)
   assert.match(nodes['#chapter-list'].innerHTML, /300 路并发/)

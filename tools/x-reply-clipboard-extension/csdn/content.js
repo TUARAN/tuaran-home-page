@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.35.0"; } catch { return "5.35.0"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.36.1"; } catch { return "5.36.1"; }
   })();
 
   let panel;
@@ -43,6 +43,10 @@
     if (!part) return "";
     const raw = part.slice(name.length + 1);
     try { return decodeURIComponent(raw); } catch { return raw; }
+  }
+
+  function loginName() {
+    return core.normalizeUsername(readCookie("UserName"));
   }
 
   function formatTime(value) {
@@ -133,10 +137,10 @@
   }
 
   function checkAccount(username) {
-    const account = core.normalizeUsername(readCookie("UserName"));
+    const account = loginName();
     if (!account) throw Object.assign(new Error("未识别登录账号，请打开 CSDN 粉丝服务确认登录后刷新"), { code: "auth" });
     if (account.toLowerCase() !== username.toLowerCase()) {
-      throw Object.assign(new Error("当前登录账号与「我的」用户名不一致，请核对后再排班"), { code: "account" });
+      throw Object.assign(new Error(`当前登录账号「${account}」与群发账号「${username}」不一致，请到「我的」核对并保存后再排班`), { code: "account" });
     }
   }
 
@@ -157,14 +161,19 @@
   }
 
   async function refreshQuota(force = false) {
-    if (quota.loading || (!force && Date.now() - quota.at < 60000)) return;
-    const username = settings.username;
-    quota = { ...quota, loading: true, error: "" };
+    const login = loginName();
+    const username = settings.username || login;
+    const key = JSON.stringify([login, username]);
+    if (quota.key === key && (quota.loading || (!force && Date.now() - quota.at < 60000))) return;
+    const request = { key, loading: true, error: "" };
+    quota = request;
     try {
       const data = await readAudience(username);
-      quota = { ...data, at: Date.now(), loading: false, error: "" };
+      if (quota !== request) return;
+      quota = { key, ...data, at: Date.now(), loading: false, error: "" };
     } catch (error) {
-      quota = { at: Date.now(), loading: false, counts: null, reminds: null, error: error.message };
+      if (quota !== request) return;
+      quota = { key, at: Date.now(), loading: false, counts: null, reminds: null, error: error.message };
     }
   }
 
@@ -215,7 +224,18 @@
     const { card, checkbox } = PlatformBoard.taskCard("csdnia", task, taskStatus(), settings.enabled.broadcast, running);
     checkbox.onchange = async () => {
       checkbox.disabled = true;
-      const result = await runtimeMessage({ type: "csdnia-task-set", task: TASK_ID, enabled: checkbox.checked });
+      const login = loginName();
+      if (checkbox.checked) {
+        try { checkAccount(settings.username || login); }
+        catch (error) {
+          checkbox.checked = false;
+          checkbox.disabled = false;
+          setStatus(error.message);
+          showView("mine");
+          return;
+        }
+      }
+      const result = await runtimeMessage({ type: "csdnia-task-set", task: TASK_ID, enabled: checkbox.checked, login });
       appendAgentMessage("assistant", result.ok ? `${task.label}${checkbox.checked ? "已加入排班" : "已移出排班"}。` : (result.error || "任务设置失败"));
       await refreshPanel();
     };
@@ -239,7 +259,15 @@
   function renderSettingsFields() {
     if (!ui.usernameInput) return;
     const focused = document.activeElement;
-    if (!settingsDirty && focused !== ui.usernameInput) ui.usernameInput.value = settings.username;
+    const login = loginName();
+    if (!settingsDirty && focused !== ui.usernameInput) ui.usernameInput.value = settings.username || login;
+    ui.accountHint.textContent = login
+      ? `当前登录：${login} · 已保存：${settings.username || "未绑定"}`
+      : "未识别登录账号，请先登录 CSDN 并刷新页面。";
+    ui.useLogin.hidden = !login || (login === settings.username && login === ui.usernameInput.value);
+    ui.useLogin.dataset.login = login;
+    ui.useLogin.disabled = running;
+    ui.useLogin.textContent = `使用当前登录账号 ${login} 并保存设置`;
     if (!settingsDirty && focused !== ui.audienceSelect) ui.audienceSelect.value = settings.audience;
     if (!settingsDirty && focused !== ui.contentInput) ui.contentInput.value = settings.content;
     if (ui.charCount) ui.charCount.textContent = `${core.normalizeContent(ui.contentInput.value).length}/${core.MAX_CONTENT_LENGTH}`;
@@ -402,9 +430,14 @@
     ui.usernameInput.type = "text";
     ui.usernameInput.autocomplete = "off";
     ui.usernameInput.spellcheck = false;
-    ui.usernameInput.placeholder = "例如：2503_91389547";
+    ui.usernameInput.placeholder = "登录 CSDN 后自动识别";
     ui.usernameInput.oninput = () => { settingsDirty = true; };
-    usernameField.append(ui.usernameInput, element("small", "", "用于查询粉丝数和本周剩余群发次数；默认使用站点 cookie 中的登录账号。"));
+    ui.accountHint = element("small");
+    ui.useLogin = element("button", "csdnia-save");
+    ui.useLogin.type = "button";
+    ui.useLogin.hidden = true;
+    ui.useLogin.onclick = useCurrentLogin;
+    usernameField.append(ui.usernameInput, ui.accountHint, element("small", "", "请使用登录用户名，勿填昵称。切换群发账号后需重新排班。"));
     const audienceField = element("label", "csdnia-field");
     audienceField.append(element("strong", "", "群发对象"));
     ui.audienceSelect = document.createElement("select");
@@ -439,7 +472,7 @@
     link.href = "https://mp.csdn.net/mp_others/tools/fanService/fanadd";
     link.target = "_blank";
     link.rel = "noreferrer noopener";
-    ui.mineView.append(usernameField, audienceField, contentField, save, link, element("p", "csdnia-mine-note", "发送成功后会自动暂停排班，避免重复推送同一批文章；修改新文案后可重新开启。"));
+    ui.mineView.append(usernameField, ui.useLogin, audienceField, contentField, save, link, element("p", "csdnia-mine-note", "发送成功后会自动暂停排班，避免重复推送同一批文章；修改新文案后可重新开启。"));
     ui.modelCard = globalThis.XrcPanelShell?.modelCard?.("csdn");
     if (ui.modelCard) ui.mineView.append(ui.modelCard.element);
 
@@ -467,21 +500,37 @@
     showView("chat");
   }
 
+  async function useCurrentLogin() {
+    const login = loginName();
+    if (!login || login !== ui.useLogin.dataset.login) {
+      renderSettingsFields();
+      setStatus("登录账号已变化，请重新核对。");
+      return;
+    }
+    ui.usernameInput.value = login;
+    await saveSettingsFromForm();
+  }
+
   async function saveSettingsFromForm() {
     const username = core.normalizeUsername(ui.usernameInput.value);
     const content = core.normalizeContent(ui.contentInput.value);
+    try { checkAccount(username || loginName()); }
+    catch (error) {
+      setStatus(error.message);
+      return;
+    }
     if (!username) {
-      appendAgentMessage("assistant", "请先填写 CSDN 用户名。");
-      showView("mine");
+      setStatus("请填写 CSDN 登录用户名或使用当前登录账号。");
       return;
     }
     if (!content) {
-      appendAgentMessage("assistant", "群发文案不能为空。");
-      showView("mine");
+      setStatus("群发文案不能为空。");
       return;
     }
+    const changed = settings.username.toLowerCase() !== username.toLowerCase();
     const next = core.normalizeSettings({
       ...settings,
+      enabled: { broadcast: !changed && settings.enabled.broadcast },
       username,
       audience: ui.audienceSelect.value,
       content
@@ -490,7 +539,9 @@
     settings = next;
     settingsDirty = false;
     quota = { at: 0, loading: false, counts: null, reminds: null, error: "" };
-    appendAgentMessage("assistant", "CSDN 群发设置已保存。");
+    const feedback = changed ? `已保存群发账号「${username}」，请核对文案后重新排班。` : "CSDN 群发设置已保存。";
+    setStatus(feedback);
+    appendAgentMessage("assistant", feedback);
     await refreshPanel();
     if (activeView === "board") refreshQuota(true).then(() => renderBoardSummary()).catch(() => {});
   }
@@ -527,7 +578,8 @@
     try {
       await loadState();
       if (!manual && (!settings.enabled.broadcast || (taskState.broadcast.lastResult === "failed" && taskState.broadcast.nextAt))) return { ok: false, error: "排班已关闭" };
-      return await executeBroadcast(settings, manual);
+      const username = settings.username || (manual ? loginName() : "");
+      return await executeBroadcast({ ...settings, username }, manual);
     } finally {
       running = false;
       await refreshPanel();
@@ -536,8 +588,16 @@
 
   async function executeBroadcast(plan, manual) {
     const { username, content, audience } = plan;
+    if (manual) {
+      try { checkAccount(username); }
+      catch (error) {
+        setStatus(error.message);
+        showView("mine");
+        return { ok: false, error: error.message };
+      }
+    }
     if (manual && typeof window.confirm === "function") {
-      const ok = window.confirm(`将向 CSDN ${audienceLabel()}发送私信，确认现在群发？`);
+      const ok = window.confirm(`将使用 CSDN 账号「${username}」向${audienceLabel()}发送私信，确认现在群发？`);
       if (!ok) return { ok: false, error: "已取消" };
     }
     const claim = await runtimeMessage({ type: "csdnia-task-activity", task: TASK_ID, running: true });
@@ -560,7 +620,7 @@
       fans = core.fansForAudience(counts, audience);
       if (!fans) throw new Error(fans === 0 ? "当前对象没有粉丝" : "未读到当前对象的粉丝数");
       await loadState();
-      if ((!manual && !settings.enabled.broadcast) || settings.username !== username || settings.content !== content || settings.audience !== audience) {
+      if ((!manual && !settings.enabled.broadcast) || (settings.username || (manual ? loginName() : "")) !== username || settings.content !== content || settings.audience !== audience) {
         throw new Error("排班或群发设置已变更，请重新确认");
       }
       // 先持久化暂停，即使提交后页面关闭也不会自动重复发送。
@@ -643,8 +703,8 @@
       if (result?.ok && result.task === TASK_ID && !running) runBroadcast({ manual: false }).catch(() => {});
     }).catch(() => {});
     if (receipt?.heartbeat) {
-      receipt.heartbeat(settings.username || readCookie("UserName") || "");
-      setInterval(() => receipt?.heartbeat?.(settings.username || readCookie("UserName") || ""), 120000);
+      receipt.heartbeat(loginName());
+      setInterval(() => receipt?.heartbeat?.(loginName()), 120000);
     }
     setInterval(() => { refreshPanel().catch(() => {}); }, 2000);
     setInterval(() => {

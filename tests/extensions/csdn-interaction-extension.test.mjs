@@ -12,7 +12,8 @@ const extensionDir = new URL('../../tools/x-reply-clipboard-extension/', import.
 
 test('CSDN defaults preload the reference message and article links', () => {
   const settings = core.defaultSettings()
-  assert.equal(settings.username, '2503_91389547')
+  assert.equal(settings.username, '')
+  assert.throws(() => core.fanBroadcastPayload(settings), /用户名/)
   assert.equal(settings.audience, 'all')
   assert.equal(settings.enabled.broadcast, false)
   assert.match(settings.content, /新文两篇，欢迎互三/)
@@ -20,8 +21,8 @@ test('CSDN defaults preload the reference message and article links', () => {
   assert.match(settings.content, /171943296/)
   assert.match(settings.content, /私聊发一个"13"/)
   assert.ok(settings.content.length <= core.MAX_CONTENT_LENGTH)
-  assert.deepEqual(core.fanBroadcastPayload(settings), {
-    username: '2503_91389547',
+  assert.deepEqual(core.fanBroadcastPayload({ ...settings, username: 'writer' }), {
+    username: 'writer',
     taskType: 0,
     channel: 0,
     content: settings.content,

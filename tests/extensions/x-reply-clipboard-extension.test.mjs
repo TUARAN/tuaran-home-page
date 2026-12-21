@@ -7899,6 +7899,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.ok(manifest.host_permissions.includes('https://x.com/*'))
   assert.ok(manifest.host_permissions.includes('https://twitter.com/*'))
   assert.ok(manifest.host_permissions.includes('https://juejin.cn/*'))
+  assert.ok(manifest.host_permissions.includes('https://*.juejin.cn/*'))
   assert.ok(manifest.host_permissions.includes('https://www.xiaohongshu.com/*'))
   assert.ok(manifest.host_permissions.includes('https://creator.xiaohongshu.com/*'))
   assert.ok(manifest.host_permissions.includes('https://blog.csdn.net/*'))

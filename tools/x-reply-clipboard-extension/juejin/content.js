@@ -82,7 +82,7 @@
     return result.draft;
   }
   async function isSiteActive() {
-    return location.origin === "https://juejin.cn";
+    return location.hostname === "juejin.cn" || location.hostname.endsWith(".juejin.cn");
   }
   async function setMarkdown(markdown) {
     const nonce = crypto.randomUUID();
@@ -132,7 +132,8 @@
   async function runCheckinNow({ force = false } = {}) {
     if (running) return;
     if (task !== "checkin") {
-      appendAgentMessage("assistant", "请先打开签到页：https://juejin.cn/user/center/signin");
+      appendAgentMessage("assistant", "正在切换到掘金签到页并执行签到与补签…");
+      await openTask("checkin");
       return;
     }
     running = true;
@@ -180,7 +181,12 @@
       const { settings } = await load();
       settings.enabled.checkin = true;
       await saveSettings(settings);
-      await runCheckinNow({ force: true });
+      if (task === "checkin") {
+        await runCheckinNow({ force: true });
+      } else {
+        appendAgentMessage("assistant", "正在复用已打开的掘金页签切换到签到页…");
+        await openTask("checkin");
+      }
       return;
     }
     if (action === "status") {
@@ -214,7 +220,7 @@
     }
     try {
       const result = await chrome.runtime.sendMessage({ type: "jjia-agent-harness", text: value, facts: await buildAgentFacts() });
-      if (result?.action === "run_checkin") await runCheckinNow({ force: true });
+      if (result?.action === "run_checkin") await handleAgentChip("checkin");
       else if (result?.action === "start_pin") await setTaskEnabled("pin", true);
       else if (result?.action === "start_article") await setTaskEnabled("article", true);
       else if (result?.action === "open_settings") showSettings(true);
@@ -759,7 +765,7 @@
     ui.taskCards = element("div", "jjia-task-cards");
     ui.tasksView.append(ui.boardHint, ui.boardSummary, ui.taskCards);
     panel.append(ui.tasksView);
-    appendAgentMessage("assistant", "我是掘金侧大互动智能体。在签到页会自动签到并补签；也可在下面说「签到并补签」或打开看板。模型与 X 共用。");
+    appendAgentMessage("assistant", "我是掘金侧大互动智能体。在掘金任意页面都会按看板排班自动执行；也可在下面说「签到并补签」或打开看板。模型与 X 共用。");
 
     ui.settingsPane = element("div", "jjia-settings"); ui.settingsPane.hidden = true;
     const settingsHeader = element("div", "jjia-settings-head");

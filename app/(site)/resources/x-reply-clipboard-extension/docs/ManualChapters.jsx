@@ -73,7 +73,7 @@ const VERSION_ERAS = [
     version: 'v4',
     title: '单页签排班',
     span: '4.0 起',
-    oneLiner: '一账号一个执行页签，十九项按到期串行轮班。',
+    oneLiner: 'X 侧一账号一个执行页签，十九项按到期串行轮班。',
     points: [
       '冷却、档期只卡住自己；到期项立刻接手，不再为无关等待干耗页签。',
       '排班台卡片可勾选参与；右侧「查看」进子页改速度并启停。',
@@ -95,6 +95,13 @@ const VERSION_ERAS = [
       '评论、发帖、关注上限与冷却不变，不绕开 X 的自动化检测。',
     ],
   },
+]
+
+const PLATFORM_ROWS = [
+  ['X', 'x.com 任意页面右侧', '评论 3、点赞 2、关注 4、发帖 6、社群 2、清理 2，共 19 项', '同账号一个共享执行页签，十九项按队列轮班', '高频：按任务分档，日上限与冷却见第六章', '时间线、通知和社群里持续有回应；每日报告按任务计数'],
+  ['掘金', 'juejin.cn 页面右侧', '签到与补签、发布沸点、写文章，共 3 项', '签到页、沸点发布页、文章编辑页', '沸点默认中档 25～35 分钟，文章默认慢档 50～70 分钟；每日上限模式下各 3 次', '签到天数不断档；每天最多 3 条沸点；文章进草稿箱等你审'],
+  ['小红书', 'xiaohongshu.com 推荐页与创作服务平台右侧', '推荐评论、笔记浇给、高质帖管理，共 3 项', '推荐页笔记详情、创作平台发文页、笔记管理页', '评论默认中档，每轮 12～20 条、轮间休息 90～150 分钟；笔记默认 25～35 分钟一篇', '别人的笔记下留 12～40 字评论；AI 资讯图文笔记；低互动旧笔记自动收为仅自己可见'],
+  ['CSDN', 'blog.csdn.net、mp.csdn.net 等页面右侧', '粉丝群发，共 1 项', 'CSDN 私信页的官方粉丝群发', '每周次数由 CSDN 决定；发送成功后自动暂停', '新文章链接经官方私信通道送到所选粉丝'],
 ]
 
 const STATE_ROWS = [
@@ -214,10 +221,22 @@ export function PracticeChapters() {
             <p>大互动智能体从 X 专用助手演进为按平台切换的浏览器扩展：在 <code className="text-[12px]">x.com</code> 打开时运行现有评论、点赞、互关与发帖队列；在 <code className="text-[12px]">juejin.cn</code> 打开时运行掘金侧的签到、沸点与文章草稿；在 <code className="text-[12px]">xiaohongshu.com</code> 与 <code className="text-[12px]">creator.xiaohongshu.com</code> 打开时运行推荐评论、笔记浇给与高质帖管理；在 <code className="text-[12px]">blog.csdn.net</code>、<code className="text-[12px]">mp.csdn.net</code> 等 CSDN 页面打开时运行粉丝私信群发。排班引擎、面板外壳、社区回执与模型设置共用一套，各平台任务清单和执行页 DOM 分开实现。</p>
             <p><code className="text-[12px]">x.2aran.com</code> 品牌收束为「大互动」，域名不变。工作台与首页先选平台（X / 掘金 / 小红书 / CSDN），再查看该平台下的账号日报或插件现场。读本收录大互动理论与 Grokbot 秘籍；日历与圆桌收进智能体页，保留跨平台方法与互动记录。</p>
             <p>掘金、小红书与 CSDN 同样按排班式任务卡运行：底部菜单保持「对话 / 看板 / 我的」三个入口；打开「看板」可以查看今日与累计数据、勾选任务加入排班或立即执行，社区邀请码、模型状态与群发设置放在「我的」。后台为每个平台只维护一个执行页签，按到期顺序一次只跑一个任务；一轮或一篇结束后让出页签，等下次到期再切换，不再同时打开多个标签或窗口。各平台都只在对应网站已有打开页签时运行，不自动开页；没有打开网站时只等待，手动立即执行也要求先打开对应网站。</p>
+            <div id="platform-overview" className={`scroll-mt-24 ${tableStyles.frame}`}>
+              <table data-table-style="custom" className={`${tableStyles.table} min-w-[860px]`}>
+                <caption className="px-4 py-3 text-left text-[14px] font-semibold text-[var(--site-ink)]">表 1.1 · 四个平台一览：任务、运行界面与效果预期</caption>
+                <thead className="bg-[var(--site-panel)] text-[var(--site-faint)]"><tr><th className="px-3 py-2">平台</th><th className="px-3 py-2">面板出现在</th><th className="px-3 py-2">任务</th><th className="px-3 py-2">执行页</th><th className="px-3 py-2">频率与上限</th><th className="px-3 py-2">效果预期</th></tr></thead>
+                <tbody>
+                  {PLATFORM_ROWS.map(([platform, panel, tasks, page, pace, effect]) => (
+                    <tr key={platform} className="border-t border-[var(--site-line)]"><td className="px-3 py-2 font-semibold text-[var(--site-ink)]">{platform}</td><td className="px-3 py-2">{panel}</td><td className="px-3 py-2">{tasks}</td><td className="px-3 py-2">{page}</td><td className="px-3 py-2">{pace}</td><td className="px-3 py-2">{effect}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">「十九项」「共享执行页签」「排班排序」只指 X。掘金、小红书、CSDN 各有自己的任务清单，规则、运行界面与效果预期分别写在第四章对应小节。效果预期是任务按默认设置跑满时能看到的结果，不代表涨粉或阅读量承诺。</p>
             <h3 className="text-[14px] font-semibold text-[var(--site-ink)]">频率分层</h3>
             <ul className="list-disc space-y-2 pl-5">
               <li><strong>X</strong>：多任务队列、日上限与冷却以本章「频率与设置」为准；六个智能体账号由 ego 分配置文件登录，站点汇总日报。</li>
-              <li><strong>掘金</strong>：签到页打开后自动尝试今日签到与待补签；补签只通过日历点击与弹窗确认（约 3～5 秒一步），不经公开签到 API。面板为对话式智能体（芯片「签到并补签」与自然语言），模型与 X 共用社区邀请码。沸点与草稿带每日上限（默认各 3 次），间隔用慢档（约 50～70 分钟）；到期任务只在当前活动标签页属于掘金时开页执行。</li>
+              <li><strong>掘金</strong>：签到页打开后自动尝试今日签到与待补签；补签只通过日历点击与弹窗确认（约 3～5 秒一步），不经公开签到 API。面板为对话式智能体（芯片「签到并补签」与自然语言），模型与 X 共用社区邀请码。沸点与文章默认用「每日上限」模式，各 3 次；沸点默认中档（约 25～35 分钟），文章默认慢档（约 50～70 分钟）。到期任务只在当前活动标签页属于掘金时开页执行。</li>
               <li><strong>小红书</strong>：推荐页按面板频率打开别人的笔记，读标题、正文和已有评论，由默认模型或自定义模型写 12～40 字评论；推荐评论默认中档（每轮 12～20 条，成功后等待 8～16 秒，轮间休息 90～150 分钟），已经评论过、没有文字或属于本人的笔记会跳过。笔记浇给在创作服务平台发文页用当天或最近 48 小时的 AI 资讯写图文笔记，默认中档（发布成功后等待 25～35 分钟），不自动填写话题。高质帖管理在创作平台笔记管理页按最近 7 天、1 个月、3 个月或全部笔记（默认 1 个月）扫描当前已加载卡片：评论数大于 10 设为公开可见，其余点赞低于 100 设为仅自己可见，每篇保存后重新打开权限弹窗核验。模型与社区邀请码与 X、掘金共用；高质帖管理的权限下拉框需要 Chrome debugger 发送真实鼠标事件，仅在该页使用、单次点击后解除附加。</li>
               <li><strong>CSDN</strong>：通过 CSDN 官方「粉丝群发」的私信通道推送新文章，默认预置参考文案与两篇文章链接，群发对象可选全部粉丝、活跃粉丝或已购买专栏粉丝；看板显示粉丝数与本周剩余群发次数，文案可在「我的」修改（最多 300 字）。发送成功后自动暂停排班，避免重复推送同一批文章；修改新文案后可重新开启。沿用统一扩展的社区回执密钥。</li>
               <li><strong>后续</strong>：掘金文章/帖子评论与点赞会单列任务，日次数明显低于 X，不复制评论首页 + 通知回复的高频组合；小红书评论与笔记维持低强度，日上限低于 X。</li>
@@ -240,7 +259,8 @@ export function PracticeChapters() {
             <p className="text-[12px] leading-6 text-[var(--site-faint)]">工程细则见仓库 <code className="text-[11px]">docs/specs/big-interaction-multi-platform.md</code>。</p>
           </Section>
 
-          <Section id="flow" index="六" title="运行与任务窗口" summary="共享执行页签、排班台与真实界面">
+          <Section id="flow" index="六" title="运行与任务窗口" summary="结构图与 X 的共享执行页签、排班台；其他平台的运行界面见第四章">
+            <p className="m-0 text-[13px] leading-6">四个平台共用同一套面板外壳、模型设置与回执链路。本章的执行页签、排班台和十九项队列以 X 为准；掘金、小红书、CSDN 每个平台只维护一个执行页签，一次跑一个任务，任务在哪个页面跑、面板上看什么，写在第四章各平台小节。</p>
             <div id="system-architecture" className="scroll-mt-24 space-y-5 rounded-2xl border border-[var(--site-line)] bg-[var(--site-panel)] p-4 md:p-5">
               <div id="system-architecture-v5" className="scroll-mt-24 space-y-3">
                 <h3 className="m-0 text-[15px] font-semibold text-[var(--site-ink)]">系统结构图 · v5 智能体 Harness</h3>
@@ -254,7 +274,7 @@ export function PracticeChapters() {
               </div>
               <div className="space-y-3 border-t border-[var(--site-line)] pt-4">
                 <h3 className="m-0 text-[15px] font-semibold text-[var(--site-ink)]">系统结构图 · v4 单页签底座</h3>
-                <p className="m-0 text-[13px] leading-6">使用者在 X 页面内操作面板；扩展后台保存 19 项任务的排班状态与闹钟，安排同一账号的共享执行页签。执行页签读取 X 页面内容并执行已启动的任务；任务侧 AI 按固定顺序尝试 DeepSeek、B.AI、NAS 或本地桥接 MobileOffice。动作结果先记在本地，再经 2aran.com 回执 API 写入 D1；站长后台可通过回执链路下发启动、暂停和更新等指令。</p>
+                <p className="m-0 text-[13px] leading-6">以 X 为例：使用者在 X 页面内操作面板；扩展后台保存 X 侧 19 项任务的排班状态与闹钟，安排同一账号的共享执行页签。执行页签读取 X 页面内容并执行已启动的任务；任务侧 AI 按固定顺序尝试 DeepSeek、B.AI、NAS 或本地桥接 MobileOffice。动作结果先记在本地，再经 2aran.com 回执 API 写入 D1；站长后台可通过回执链路下发启动、暂停和更新等指令。</p>
                 <figure className="m-0">
                   <a href="/images/x-reply-clipboard-extension/system-architecture-v4.png" target="_blank" rel="noopener noreferrer" className="block overflow-x-auto rounded-xl border border-[var(--site-line)] bg-white" aria-label="打开 v4 单页签底座结构图原图">
                     <Image src="/images/x-reply-clipboard-extension/system-architecture-v4.png" alt="X 大互动智能体的面板、扩展后台、任务排班、X 执行页签、模型服务、本地回执、站点 API、D1 与站长后台之间的数据流" width={2984} height={804} className="h-auto w-full min-w-[840px]" sizes="(min-width: 1024px) 900px, 100vw" />
@@ -264,7 +284,7 @@ export function PracticeChapters() {
                 <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">评论 3 项、点赞 2 项、关注 4 项、发帖 6 项、社群 2 项、清理 2 项，共 19 项。社群包含社群分发和社群问安。关注里包含回关、关注候选、清理未回关和清理非简中。它们按队列占用执行页签，不会同时在这一页签执行。</p>
               </div>
             </div>
-            <h3 className="pt-2 text-[15px] font-semibold text-[var(--site-ink)]">v4 怎么跑</h3>
+            <h3 className="pt-2 text-[15px] font-semibold text-[var(--site-ink)]">X 侧 v4 怎么跑</h3>
             <p className="text-[var(--site-ink)]">后台按队列安排十九项任务。能运行的就上，跑完一次回到队尾。没有可运行任务时保留共享页签，倒计时结束后在原页签继续。旧版若已清掉页签记录，会先核对并复用当前激活的同账号 X 页签；找不到可用页签时才新建。</p>
             <ul className="list-disc space-y-2 pl-5">
 
@@ -332,7 +352,7 @@ export function PracticeChapters() {
               等待中的任务会说明正在等什么：前一项任务完成、下一次运行时间、X 限制冷却或固定发帖档位。有截止时间时显示剩余倒计时；排班卡、详情和任务子页使用同一份后台状态。等待动效仅用于提示状态，系统开启“减少动态效果”后不播放。
             </p>
             <p className="rounded-xl border border-[color-mix(in_srgb,var(--site-green)_20%,var(--site-line))] bg-[color-mix(in_srgb,var(--site-green)_7%,var(--site-panel))] px-4 py-3 text-[13px] leading-6">
-              顶部“详情”汇总 19 项任务；概览显示已排班总数及其中运行、等待、需处理的数量，再显示未排班数量。全流程暂停时，仍按任务配置统计已排班。界面只显示上述四类；“启动中 / 停止中”是短暂过渡。状态只反映扩展记录；X 页面是否完成动作，以页面反馈和已确认的统计为准。
+              X 面板顶部“详情”汇总 19 项任务，掘金、小红书、CSDN 的看板只汇总本平台任务；概览显示已排班总数及其中运行、等待、需处理的数量，再显示未排班数量。全流程暂停时，仍按任务配置统计已排班。界面只显示上述四类；“启动中 / 停止中”是短暂过渡。状态只反映扩展记录；X 页面是否完成动作，以页面反馈和已确认的统计为准。
             </p>
             <p className="rounded-xl border border-[color-mix(in_srgb,#d97706_25%,var(--site-line))] bg-[color-mix(in_srgb,#f59e0b_7%,var(--site-panel))] px-4 py-3 text-[13px] leading-6">
               首页 04「执行报警」只显示最近一条摘要；点「查看详情」进入子页，按系统超限、重试耗尽、发送失败、结果未确认、记录失败归类，并给出简要分析与建议。记录保存在本机：X 明确限制、社群发送失败或结果未确认，以及评论任务连续启动失败。最多保留最近 30 天的 80 条，短时间重复报警合并计数。顶部圆点与整框状态边同色，规则见下方「整框状态」；未排班不会因历史报警变色，悬停可看原因。报警只用于复核，不会暂停其他任务、延长原定等待或阻止排班切换。
@@ -357,7 +377,10 @@ export function PracticeChapters() {
             </p>
           </Section>
 
-          <Section id="tasks" index="八" title="十九项任务规则" summary="评论 · 点赞 · 关注 · 发帖 · 社群 · 清理">
+          <Section id="tasks" index="八" title="各平台任务规则" summary="X 十九项 · 掘金三项 · 小红书三项 · CSDN 一项">
+            <p>每个平台的任务卡都放在面板「看板」里：勾选加入排班，或点「立即执行」。下面按平台分节，每节依次写任务、运行界面、频率与上限、效果预期和边界。X 任务最多，细则也最长；其他平台先打开对应网站，面板才会出现，任务才会跑。</p>
+            <h3 id="x-tasks" className="scroll-mt-24 m-0 pt-1 text-[16px] font-semibold text-[var(--site-ink)]">X · 十九项</h3>
+            <p className="m-0">面板在 x.com 任意页面右侧。十九项共用同一账号的一个执行页签，按第五章的队列轮班；频率与日上限见第六章，风控冷却见第八章。效果预期：时间线和通知里持续有回应，关注与回关按小批次推进，每日报告和站长后台按任务计数。</p>
             <div id="task-shelf" className="scroll-mt-24 space-y-3">
               <h3 className="m-0 text-[15px] font-semibold text-[var(--site-ink)]">任务货架</h3>
               <p>能运行的任务按队列上，跑完一次回到队尾。还没到时间的先跳过，跳过时不挪位置。这句只在任务货架说明，任务页底部不再重复。</p>
@@ -455,9 +478,41 @@ export function PracticeChapters() {
                 </ul>
               </TaskBlock>
             </div>
+
+            <h3 className="m-0 pt-4 text-[16px] font-semibold text-[var(--site-ink)]">掘金、小红书、CSDN</h3>
+            <p className="m-0">三个平台的面板长相、整框状态边和底部「对话 / 看板 / 我的」与 X 一致。后台每个平台只维护一个执行页签，按到期顺序一次只跑一个任务；跑完一轮或一篇就让出页签。各平台只在对应网站已有打开页签时运行，不自动开新窗口；没打开网站时只等待，手动「立即执行」也要先打开对应网站。</p>
+            <div className="space-y-3">
+              <TaskBlock id="juejin-tasks" badge="掘" title="掘金 · 三项" summary="签到与补签 · 发布沸点 · 写文章">
+                <ul className="list-disc space-y-2 pl-5">
+                  <li><strong className="text-[var(--site-ink)]">任务</strong>：签到与补签，打开签到页完成今日签到，再处理日历上待补签的日子；发布沸点，用 AI 资讯写一条技术沸点并发布；写文章，按 AI 资讯写一篇技术文章。</li>
+                  <li><strong className="text-[var(--site-ink)]">运行界面</strong>：面板在 juejin.cn 页面右侧。签到在 <code className="text-[12px]">/user/center/signin</code>，沸点在 <code className="text-[12px]">/pins/new</code>，文章在 <code className="text-[12px]">/editor/drafts/new</code>。对话页有「签到并补签」芯片，也可以直接说「发沸点」「写草稿」。看板显示今日与累计次数，我的里放模型、社区邀请码和模式。</li>
+                  <li><strong className="text-[var(--site-ink)]">频率与上限</strong>：签到每天一次，不设频率。沸点默认中档，约 25～35 分钟一条；文章默认慢档，约 50～70 分钟一篇；可改成快档 12～18 分钟或超快档 6～10 分钟。默认「每日上限」模式，沸点和文章每天各 3 次；切到「经典」模式才去掉日上限。补签只点日历和弹窗确认，每步约 3～5 秒，不调用签到接口。</li>
+                  <li><strong className="text-[var(--site-ink)]">效果预期</strong>：签到天数不断档，日历上待补签的日子按掘金给出的补签入口逐个补上。每天最多 3 条技术沸点。每日上限模式下文章只写进草稿箱，不发布，由你审过再发；经典模式会直接发布。每次成功都写入社区回执。</li>
+                  <li><strong className="text-[var(--site-ink)]">边界</strong>：发布按钮不可用、草稿保存未确认时停下并保留草稿，不自动重试。同一条资讯只写一次。掘金评论与点赞还没有做成任务。</li>
+                </ul>
+              </TaskBlock>
+              <TaskBlock id="xhs-tasks" badge="红" title="小红书 · 三项" summary="推荐评论 · 笔记浇给 · 高质帖管理">
+                <ul className="list-disc space-y-2 pl-5">
+                  <li><strong className="text-[var(--site-ink)]">任务</strong>：推荐评论，在推荐页打开别人的笔记，读标题、正文和已有评论后写 12～40 字评论；笔记浇给，用当天或最近 48 小时的 AI 资讯写图文笔记并发布；高质帖管理，按互动数据调整自己旧笔记的可见范围。</li>
+                  <li><strong className="text-[var(--site-ink)]">运行界面</strong>：推荐评论在 xiaohongshu.com 推荐页和笔记详情；笔记浇给在创作服务平台（creator.xiaohongshu.com）发文页；高质帖管理在创作服务平台笔记管理页。面板在这些页面右侧，看板里勾选任务、改频率、看今日次数。</li>
+                  <li><strong className="text-[var(--site-ink)]">频率与上限</strong>：推荐评论默认中档，每轮 12～20 条，每条成功后等 8～16 秒，轮间休息 90～150 分钟。笔记浇给默认中档，发布成功后等 25～35 分钟；慢档 50～70、快档 12～18、超快档 6～10 分钟。高质帖管理按最近 7 天、1 个月、3 个月或全部（默认 1 个月）扫描已加载的笔记卡片。</li>
+                  <li><strong className="text-[var(--site-ink)]">效果预期</strong>：推荐流里别人的笔记下出现具体、简短的评论，评论过的、没有文字的和自己的笔记跳过。每篇笔记标题不超过 20 字，不自动加话题。评论超过 10 条的笔记设为公开可见，其余点赞不足 100 的设为仅自己可见，每篇保存后重新打开权限弹窗核验一次。</li>
+                  <li><strong className="text-[var(--site-ink)]">边界</strong>：高质帖管理的权限下拉框需要 Chrome debugger 发真实鼠标事件，只在笔记管理页使用，点完即解除。遇到验证或限流就停下写回执，不调高频率。旧的独立小红书扩展不要和统一扩展同时加载。</li>
+                </ul>
+              </TaskBlock>
+              <TaskBlock id="csdn-tasks" badge="C" title="CSDN · 一项" summary="粉丝群发">
+                <ul className="list-disc space-y-2 pl-5">
+                  <li><strong className="text-[var(--site-ink)]">任务</strong>：粉丝群发，通过 CSDN 官方「粉丝群发」的私信通道推送新文章。</li>
+                  <li><strong className="text-[var(--site-ink)]">运行界面</strong>：面板在 blog.csdn.net、mp.csdn.net 等 CSDN 页面右侧，发送走 msg.csdn.net 的官方群发。看板显示全部、活跃、已购买专栏三类粉丝数和本周剩余群发次数；文案和群发对象在「我的」里改。</li>
+                  <li><strong className="text-[var(--site-ink)]">频率与上限</strong>：每周能发几次由 CSDN 决定，剩余次数为 0 时不发。文案最多 300 字，默认预置一段参考文案和两篇文章链接。</li>
+                  <li><strong className="text-[var(--site-ink)]">效果预期</strong>：所选粉丝在 CSDN 私信里收到新文章链接。发送成功后自动暂停排班，避免把同一批文章重复推给粉丝；换了新文案再重新开启。</li>
+                  <li><strong className="text-[var(--site-ink)]">边界</strong>：只用官方群发入口，不逐个私信粉丝，不绕开每周次数。</li>
+                </ul>
+              </TaskBlock>
+            </div>
           </Section>
 
-          <Section id="schedule-order" index="九" title="排序" summary="空档出现时，谁先拿到共享页签">
+          <Section id="schedule-order" index="九" title="排序（X）" summary="X 侧空档出现时，谁先拿到共享页签；其他平台按到期先后，一次一个">
             <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">空档出现时，只在已经可以跑的任务里按队列往后排。可以跑的条件：已参与排班，没有手动停止，自己的冷却和间隔已经到点。站长转发当天已经发过不再入队。卡片发帖只在所选每天条数对应的北京时间档位的 15 分钟内入队。社群问安只在 08:00 / 12:00 / 22:00 各 15 分钟内入队。点「立即开启」可以跳过普通等待；共享关注冷却和卡片发帖档位不能靠手动跳过。</p>
             <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">队列按三步走。</p>
             <ol className="list-decimal space-y-2 pl-5 text-[13px] leading-6 text-[var(--site-ink)]">
@@ -470,7 +525,7 @@ export function PracticeChapters() {
             <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">排班台右上角「开始」开启整条队列。正在进行的评论计划占住页签，直到本次计划做完并进入休息。进入任务子页点「立即开启当前任务」会安全停止当前操作，随后切换到手动选择的任务；启动确认中的旧任务也会让位。手动任务仍占用执行位或有有效启动请求时优先；进入冷却、启动重试等待或完成本轮并让出执行位后，其他已勾选且到期的任务可以运行。评论任务的风险冷却结束后可恢复有效的手动请求；已结束的手动任务不再锁住队列。手动停止这项任务后恢复自动排班；手动开启另一项会改以新任务为准。若要整条队列重新自动轮换，可先「暂停全部」，再点「启动已选任务」。共享关注冷却、风控和平台限制仍需遵守。</p>
           </Section>
 
-          <Section id="agent-frequency" index="十" title="频率与设置" summary="默认值、修改位置和一天大约能做多少">
+          <Section id="agent-frequency" index="十" title="频率与设置（X）" summary="X 的默认值、修改位置和一天大约能做多少；其他平台的频率写在第四章">
             <div id="daily-volume" className={`scroll-mt-24 ${tableStyles.frame}`}>
               <table data-table-style="custom" className={`${tableStyles.table} min-w-[520px]`}>
                 <caption className="px-4 py-3 text-left text-[14px] font-semibold text-[var(--site-ink)]">一个账号全天排班、没有碰到 X 限制时，一天大约能做多少</caption>
@@ -767,6 +822,7 @@ export function PracticeChapters() {
           </Section>
 
           <Section id="rules" index="十三" title="平台边界与官方来源" summary="技术上限不代表账号可用频率">
+            <p>掘金、小红书、CSDN 同样以各自页面给出的限制、验证和社区规范为准：碰到验证或限流就停下写回执，不调高频率，不绕开平台检测。下面三条链接是 X 的官方规则。</p>
             <p>X 的公开自动化、账户限制和真实性规则适用于这些操作。扩展的频率挡位与倒计时只是本地调度参数，不代表 X 认可的安全阈值。</p>
             <p>节奏按少而准安排：挑能接上话的对象，写具体的回应，看对方有没有回声。<Link href="/theory#quality" className="font-semibold text-[var(--site-ink)] underline-offset-2 hover:underline">大互动理论</Link>里的次数、深度、对象、内容价值和持续性，用来复盘这些动作留下了什么。各任务的上限与冷却不随版本调高或缩短，扩展也不绕开 X 的自动化检测。</p>
             <p>公开的每日数量、账户状态和更短时间窗口是不同约束；发生限制时，应以 X 页面给出的验证或限制提示为准。</p>
@@ -878,7 +934,7 @@ export function AppendixChapters() {
                 <div className="rounded-xl border border-[color-mix(in_srgb,var(--site-green)_35%,var(--site-line))] bg-[color-mix(in_srgb,var(--site-green)_8%,var(--site-panel))] p-3.5">
                   <strong className="text-[12px] text-[var(--site-green)]">v4 · 单页签串行</strong>
                   <ul className="mb-0 mt-2 list-disc space-y-1.5 pl-4 text-[13px] leading-6 text-[var(--site-muted)]">
-                    <li>一账号一个执行页签，十九项任务轮班占用</li>
+                    <li>X 侧一账号一个执行页签，十九项任务轮班占用</li>
                     <li>冷却中的任务让位，其他允许执行的到期项按队列轮到就跑</li>
                     <li>排班台卡片勾选参与；「查看」进子页，不改队列</li>
                   </ul>

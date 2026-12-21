@@ -55,7 +55,7 @@ async function postChat({ system, user, maxTokens, timeoutMs }) {
       { role: "user", content: content.slice(0, 5000) }
     ],
     max_tokens: maxTokens
-  }, { timeoutMs });
+  }, { timeoutMs, platform: "xhs" });
   return String(result?.content || "");
 }
 
@@ -289,7 +289,7 @@ async function completeXhsTaskCycle(message) {
 }
 async function runXhsAgentHarness(message) {
   const chat = globalThis.xrcChatCompletion;
-  if (typeof chat !== "function") throw new Error("模型未就绪，请重载扩展并配置社区邀请码");
+  if (typeof chat !== "function") throw new Error("模型接口未就绪，请重载扩展");
   const facts = message?.facts && typeof message.facts === "object" ? message.facts : {};
   const userText = String(message?.text || "").trim().slice(0, 500);
   const system = [
@@ -302,7 +302,7 @@ async function runXhsAgentHarness(message) {
     messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({ userText, facts }) }],
     max_tokens: 320,
     response_format: { type: "json_object" }
-  }, { timeoutMs: 30000 });
+  }, { timeoutMs: 30000, platform: "xhs" });
   const parsed = JSON.parse(String(result.content || "{}").replace(/^```(?:json)?\s*|\s*```$/g, ""));
   return { ok: true, say: String(parsed.say || "").trim() || "已收到。", action: String(parsed.action || "").trim() };
 }
@@ -343,15 +343,8 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
       return true;
     }
     if (message?.type === "xhsia-model-ready") {
-      (async () => {
-        const secret = String(await globalThis.XrcCommunityReceipt?.readSecret?.().catch(() => "") || "").trim();
-        if (secret) return true;
-        const stored = await chrome.storage.local.get("xrcAiSettings");
-        const settings = stored?.xrcAiSettings || {};
-        return settings.modelMode === "custom"
-          && Boolean(String(settings.customBaseUrl || "").trim() && String(settings.customModel || "").trim());
-      })()
-        .then((ok) => sendResponse({ ok: Boolean(ok) }))
+      Promise.resolve(typeof globalThis.xrcModelStatus === "function" ? globalThis.xrcModelStatus("xhs") : { ready: false, reason: "模型接口未就绪" })
+        .then((status) => sendResponse({ ...status, ok: status.ready === true }))
         .catch(() => sendResponse({ ok: false }));
       return true;
     }

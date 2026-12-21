@@ -919,6 +919,8 @@
 
   async function readSecret() {
     const config = await ensureConfig();
+    // 统一邀请码为空时，XrcModelAccess 会把旧版本留在其他平台的副本迁回来。
+    if (!config.secret && root.XrcModelAccess) return root.XrcModelAccess.readSharedSecret();
     return config.secret;
   }
 

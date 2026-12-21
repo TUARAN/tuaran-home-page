@@ -86,18 +86,12 @@
     const mineView = element("div", "xhsia-mine-view");
     const mineTitle = element("div", "xhsia-mine-title");
     mineTitle.append(element("small", "", "MINE"), element("strong", "", "我的"));
-    const invite = element("div", "xhsia-invite-row");
-    const inviteInput = element("input");
-    inviteInput.type = "text";
-    inviteInput.placeholder = "社区邀请码 / 回执密钥";
-    inviteInput.autocomplete = "off";
-    inviteInput.spellcheck = false;
-    inviteInput.dataset.xhsiaStudioSecret = "1";
-    const inviteSave = element("button", "", "保存邀请码");
-    inviteSave.type = "button";
-    const inviteState = element("span", "", "");
-    invite.append(inviteInput, inviteSave, inviteState);
-    mineView.append(mineTitle, element("p", "xhsia-chat-hint", "社区邀请码与模型状态沿用大互动智能体统一设置。"), invite);
+    // 模型与邀请码：默认跟随四个平台的统一设置，可切到小红书单独设置（panelShell.js）。
+    const modelCard = globalThis.XrcPanelShell?.modelCard?.("xhs", {
+      saveSecret: (value) => globalThis.XhsCommunityReceipt?.saveSecret(value)
+    });
+    mineView.append(mineTitle);
+    if (modelCard) mineView.append(modelCard.element);
 
     panel.append(chatView, tasksView, mineView, tabs);
 
@@ -119,6 +113,7 @@
         button.setAttribute("aria-selected", String(on));
       });
       if (activeView === "board" || activeView === "mine") refresh().catch(() => {});
+      if (activeView === "mine") modelCard?.refresh().catch(() => {});
     }
 
     function renderBoardSummary() {
@@ -197,15 +192,6 @@
         card.append(controls);
         cards.append(card);
       }
-    }
-
-    function renderInvite() {
-      globalThis.XhsCommunityReceipt?.readSecret?.().then((secret) => {
-        if (document.activeElement !== inviteInput) inviteInput.value = secret || "";
-      }).catch(() => {});
-      runtimeMessage({ type: "xhsia-model-ready" }).then((result) => {
-        inviteState.textContent = result?.ok ? "模型就绪" : "待配置邀请码";
-      }).catch(() => { inviteState.textContent = ""; });
     }
 
     // 整框状态边：与 X 共用 statusLight.js 的级别与颜色。
@@ -314,21 +300,7 @@
         submit();
       }
     });
-    inviteSave.addEventListener("click", async () => {
-      const value = inviteInput.value.trim();
-      if (!value) {
-        appendMessage("assistant", "请先填写社区邀请码。");
-        return;
-      }
-      const saved = await globalThis.XhsCommunityReceipt?.saveSecret(value);
-      inviteInput.value = "";
-      renderInvite();
-      appendMessage("assistant", saved ? "社区邀请码已保存，小红书评论和笔记沿用统一模型。" : "当前环境无法保存邀请码。");
-      await refresh();
-    });
-
     setView("chat");
-    renderInvite();
     refresh().catch(() => {});
     appendMessage("assistant", "我是小红书侧大互动智能体。主界面可以用对话查看状态；任务在「看板」里按排班一次执行一个。");
     const timer = window.setInterval(() => {

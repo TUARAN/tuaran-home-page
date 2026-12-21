@@ -545,6 +545,7 @@
     if (!open) pendingStart = "";
     if (open && panel) panel.dataset.collapsed = "false";
     showView(open ? "mine" : "chat");
+    if (open) ui.modelCard?.refresh().catch(() => {});
   }
   function taskStatusText(name, settings, state) {
     if (!settings.enabled?.[name]) return "未加入排班";
@@ -668,7 +669,6 @@
       ui.modeButtons.daily.dataset.active = classic ? "false" : "true";
       ui.modeButtons.classic.dataset.active = classic ? "true" : "false";
     }
-    if (ui.keyInputs?.secret) ui.keyInputs.secret.placeholder = settings.secret ? "已配置，输入新值可替换" : "从社区动作页复制";
     panel.dataset.collapsed = settings.panelCollapsed && !settingsOpen ? "true" : "false";
     panel.dataset.expanded = settings.panelExpanded ? "true" : "false";
     ui.collapse.setAttribute("aria-label", settings.panelCollapsed ? "展开面板" : "折叠面板");
@@ -681,7 +681,7 @@
     if (enabled && name !== "checkin" && !modelReady) {
       pendingStart = name;
       showSettings(true);
-      status("请先在设置中保存社区邀请码（与 X 插件共用）");
+      status("请先在「我的」配置模型与邀请码（四个平台共用一份）");
       return false;
     }
     settings.enabled[name] = enabled;
@@ -812,31 +812,29 @@
     }
     modeSection.append(modeChoices, element("small", "", "模式切换影响下一次任务；待确认内容仍需先核对。"));
     ui.settingsPane.append(modeSection);
-    ui.keyInputs = {};
-    for (const [name, label, note] of [
-      ["secret", "社区邀请码 / 回执密钥", "与 X 大互动共用；填写后可用默认 DeepSeek 生成内容并上报回执。"]
-    ]) {
-      const field = element("label", "jjia-field");
-      field.append(element("strong", "", label));
-      const input = element("input"); input.type = "text"; input.autocomplete = "off"; input.spellcheck = false; input.autocapitalize = "none";
-      input.setAttribute("data-1p-ignore", "true"); input.setAttribute("data-lpignore", "true"); input.setAttribute("data-form-type", "other");
-      input.dataset.setting = name; ui.keyInputs[name] = input;
-      field.append(input, element("small", "", note)); ui.settingsPane.append(field);
-    }
+    // 模型与邀请码：默认跟随四个平台的统一设置，也可以只给掘金单独设置（panelShell.js）。
+    ui.modelCard = globalThis.XrcPanelShell?.modelCard?.("juejin", {
+      saveSecret: (value) => receipt.saveSecret(value),
+      onStatus: (result) => {
+        modelReady = result?.ready === true;
+        const resume = pendingStart;
+        if (modelReady && resume) {
+          pendingStart = "";
+          setTaskEnabled(resume, true).catch(() => {});
+        }
+        else refreshPanel().catch(() => {});
+      }
+    });
+    if (ui.modelCard) ui.settingsPane.append(ui.modelCard.element);
     const save = element("button", "jjia-save", "保存设置"); save.type = "button";
     save.onclick = async () => {
       const current = (await load()).settings;
-      const secret = ui.keyInputs.secret;
-      if (secret.value.trim()) {
-        current.secret = secret.value.trim();
-        if (globalThis.XrcCommunityReceipt?.saveSecret) await globalThis.XrcCommunityReceipt.saveSecret(current.secret);
-        else await receipt.saveSecret(current.secret);
-      }
+      // 邀请码只存在统一设置（或掘金单独设置）里，掘金设置不再留副本。
+      delete current.secret;
       await saveSettings(current);
-      secret.value = "";
       const resume = pendingStart;
       await refreshModelReady();
-      if (resume && !modelReady) { status("请填写有效的社区邀请码后再启动"); return; }
+      if (resume && !modelReady) { status("模型还没就绪：先在上方「模型与邀请码」保存邀请码"); return; }
       await refreshPanel(); status("设置已保存"); showSettings(false);
       if (resume && modelReady) await setTaskEnabled(resume, true);
     };

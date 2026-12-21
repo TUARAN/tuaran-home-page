@@ -36,6 +36,7 @@ const COMMAND_LABEL = {
   'schedule-set': '排班',
 }
 
+const PLATFORM_LABELS = { x: 'X', juejin: '掘金', xhs: '小红书', csdn: 'CSDN' }
 const RESULT_LABEL = { success: '成功', failed: '失败', skipped: '跳过', limited: '受限' }
 const RESULT_CLASS = { success: u.chipOk, failed: u.chipBad, skipped: u.chipMuted, limited: u.chipWarn }
 
@@ -152,7 +153,7 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
 
       {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}
       {note ? <p className={u.hint} role="status">{note} · 更新于 {clock(Date.now())}</p> : null}
-      <p className={u.hint}>{platform === 'x' ? '远程启停、排班和动作明细在这里看。名录采集、推文转 PDF、共享雷达配对要读 X 页面，仍在插件「设置中心 › 低频工具」里运行。' : `${platform === 'juejin' ? '掘金' : '小红书'} 任务由已登录对应网站的浏览器插件执行，这里只读插件现场与回执；不绑定 X 账号。`}</p>
+      <p className={u.hint}>{platform === 'x' ? '远程启停、排班和动作明细在这里看。名录采集、推文转 PDF、共享雷达配对要读 X 页面，仍在插件「设置中心 › 低频工具」里运行。' : `${PLATFORM_LABELS[platform] || '平台'} 任务由已登录对应网站的浏览器插件执行，这里只读插件现场与回执；不绑定 X 账号。`}</p>
       {view !== 'events' ? (
       <div className={s.consoleGrid}>
         {devices.map((device) => {

@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "大互动智能体",
-  "version": "5.30.1",
+  "version": "5.31.0",
 
-  "description": "在 Chrome 本地运行：X 评论、点赞、互关与发帖；掘金签到、沸点与文章草稿；小红书推荐评论、笔记浇给与高质帖管理。按当前站点切换任务。",
+  "description": "在 Chrome 本地运行：X 评论、点赞、互关与发帖；掘金签到、沸点与文章草稿；小红书推荐评论、笔记浇给与高质帖管理；CSDN 粉丝私信群发。按当前站点切换任务。",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -31,9 +31,18 @@
     "https://x.com/*",
     "https://twitter.com/*",
     "https://juejin.cn/*",
+    "https://*.juejin.cn/*",
     "https://www.xiaohongshu.com/*",
     "https://xiaohongshu.com/*",
     "https://creator.xiaohongshu.com/*",
+    "https://blog.csdn.net/*",
+    "https://*.blog.csdn.net/*",
+    "https://www.csdn.net/*",
+    "https://mp.csdn.net/*",
+    "https://mp-others.csdn.net/*",
+    "https://msg.csdn.net/*",
+    "https://i.csdn.net/*",
+    "https://im.csdn.net/*",
     "https://api.deepseek.com/*",
     "https://www.qbitai.com/*",
     "https://2aran.com/*",
@@ -160,6 +169,21 @@
       "matches": ["https://creator.xiaohongshu.com/*"],
       "js": ["xhs/tasks.js", "xhs/receipt.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/creator.js", "xhs/manager-core.js", "xhs/manager.js"],
       "css": ["xhs/content.css", "xhs/studio.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://blog.csdn.net/*",
+        "https://*.blog.csdn.net/*",
+        "https://www.csdn.net/*",
+        "https://mp.csdn.net/*",
+        "https://mp-others.csdn.net/*",
+        "https://msg.csdn.net/*",
+        "https://i.csdn.net/*",
+        "https://im.csdn.net/*"
+      ],
+      "js": ["csdn/core.js", "csdn/receipt.js", "csdn/content.js"],
+      "css": ["csdn/content.css"],
       "run_at": "document_idle"
     }
   ],

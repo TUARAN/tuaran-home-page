@@ -181,17 +181,20 @@ async function writeXhsScheduler(patch) {
 }
 async function existingXhsSchedulerTab(scheduler) {
   if (!Number.isInteger(scheduler?.tabId)) return null;
-  try { return await chrome.tabs.get(scheduler.tabId); } catch { return null; }
+  try {
+    const tab = await chrome.tabs.get(scheduler.tabId);
+    return isXhsTaskTab(tab) ? tab : null;
+  } catch { return null; }
 }
 function isXhsTaskTab(tab) {
   try {
     const host = new URL(tab?.url || "").hostname;
-    return host === "www.xiaohongshu.com" || host === "creator.xiaohongshu.com";
+    return host === "www.xiaohongshu.com" || host === "xiaohongshu.com" || host === "creator.xiaohongshu.com";
   } catch { return false; }
 }
 async function openXhsTabs() {
   try {
-    const tabs = await chrome.tabs.query({ url: ["https://www.xiaohongshu.com/*", "https://creator.xiaohongshu.com/*"] });
+    const tabs = await chrome.tabs.query({ url: ["https://www.xiaohongshu.com/*", "https://xiaohongshu.com/*", "https://creator.xiaohongshu.com/*"] });
     return Array.isArray(tabs) ? tabs.filter(isXhsTaskTab) : [];
   } catch { return []; }
 }

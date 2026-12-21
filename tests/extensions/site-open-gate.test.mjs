@@ -59,6 +59,7 @@ test('X 排班在未打开 X 页面时等待，不创建新页签或窗口', asy
 test('掘金与小红书后台只在已有站点页签时运行，不再自动开页', async () => {
   const juejin = await readFile(new URL('juejin/background.js', extensionDir), 'utf8')
   const xhs = await readFile(new URL('xhs/background.js', extensionDir), 'utf8')
+  const csdn = await readFile(new URL('csdn/background.js', extensionDir), 'utf8')
   assert.match(juejin, /async function openJuejinTabs\(\)/)
   assert.match(juejin, /未打开掘金页面，打开后自动运行/)
   assert.match(juejin, /请先打开掘金页面/)
@@ -67,4 +68,8 @@ test('掘金与小红书后台只在已有站点页签时运行，不再自动�
   assert.match(xhs, /未打开小红书页面，打开后自动运行/)
   assert.match(xhs, /请先打开小红书页面/)
   assert.doesNotMatch(xhs, /chrome\.tabs\.create/)
+  assert.match(csdn, /async function openCsdnTabs\(\)/)
+  assert.match(csdn, /未打开 CSDN 页面，打开后自动运行/)
+  assert.match(csdn, /请先打开 CSDN 页面/)
+  assert.doesNotMatch(csdn, /chrome\.tabs\.create/)
 })

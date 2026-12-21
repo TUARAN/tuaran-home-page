@@ -26,6 +26,12 @@
 - **一个扩展 ID、一个版本号**：`manifest.json` 与 [VERSIONING.md](../../tools/x-reply-clipboard-extension/VERSIONING.md) 发版记录不以平台拆分；掘金和小红书面板只展示「vX.Y.Z · 平台」，数字与 X 相同
 - 按当前标签页 `hostname` 切换平台适配层；`x.com` / `twitter.com`、`juejin.cn`、`www.xiaohongshu.com` 与 `creator.xiaohongshu.com` 各自加载对应内容脚本
 - **共享**：排班引擎（X）、智能体面板壳、社区回执与邀请码、模型设置（v5 默认模型 + 自定义）
+- **模型与邀请码（v5.33.0 起）**：唯一入口 `modelAccess.js`（`XrcModelAccess`），后台与四个平台内容脚本都加载它。
+  - 默认共用：邀请码存 `xrcCommunityReport.secret`，模型存 `xrcAiSettings`；任一平台保存邀请码都写统一位置，并清掉旧版本留在 `jjia/xhsia/csdniaCommunityReport` 的副本；统一位置为空时把第一份旧副本迁回
+  - 按平台解耦：掘金、小红书、CSDN 可在 `xrcModelOverrides[platform]` 开「本平台单独设置」，邀请码、模型方式（跟随统一 / 默认模型 / 自定义）、接口地址、模型名、密钥中留空的项沿用统一设置；X 就是统一设置，不单独覆盖
+  - 就绪判断只有一个：后台 `xrcModelStatus(platform)`（消息 `xrc-model-status`），默认模型缺邀请码、自定义模型缺接口地址或模型名都判未就绪并给出原因；`jjia-model-ready`、`xhsia-model-ready` 转调它。状态里不回传任何密钥原文
+  - 调模型统一走 `xrcChatCompletion(body, { platform })`；面板 UI 用 `XrcPanelShell.modelCard(platform)`（「模型与邀请码」卡，样式在 `panelFrame.css`）
+  - 插件包自带的 `community-secret.local` 只补统一位置的空缺；源码目录和未注入的压缩包没有这份文件，需手动填一次邀请码
 - **面板共用规则**（读者向说明见实践篇「面板共用与平台差异」「整框状态」）：
   - 共用外壳：头部（标识、标题、`vX.Y.Z · 平台`、状态灯、提醒、关闭）、整框状态边、底部三栏「对话 / 看板 / 我的」、颜色变量与浅色 / 深色主题、面板宽度与停靠位置。以 X 的 `--xrc-*` 变量和 `panelTheme.js` 为基线收敛，掘金、小红书不再各写一份标签栏和硬编码色值
   - 关闭与重开：四个平台头部都有关闭按钮，关闭只隐藏面板、不停后台排班；点浏览器工具栏的扩展图标重新打开（`panelShell.js` 的 `xrc-panel-reopen`）。头部图标用同一套 SVG
@@ -34,7 +40,7 @@
   - 单一状态源：状态灯、整框状态边、看板计数共用一个 `compute`（由 `statusLight.js` 扩展），四级 `ok`（绿·呼吸）/ `warn`（黄）/ `stuck`（红）/ `idle`（灰），多条件同时成立取最严重
   - 卡死判定：排班开着且（到期任务 5 分钟未拉起执行页 ‖ 运行中任务 10 分钟无进度心跳 ‖ 启动重试耗尽仍未确认）；平台限制导致的整体暂停也归红
   - 动效遵守 `prefers-reduced-motion`，关闭呼吸与闪动只留静态色；整框用 `box-shadow` 画环（`panelFrame.css`），跟随圆角且不随面板内部滚动
-  - 收敛重复：三份 `receipt.js`、`xhs/studio.*` 与 `juejin/` 的平行看板 / 标签栏代码
+  - 收敛重复：邀请码读写已收到 `modelAccess.js`；三份 `receipt.js` 其余部分、`xhs/studio.*` 与 `juejin/` 的平行看板 / 标签栏代码
 - **X**：现有 `content.js` 与十九项任务，行为与上限以实践篇为准
 - **说明口径**：「十九项」只指 X。读本第四章「各平台任务规则」按平台分节，四个平台各写任务、运行界面、频率与上限、效果预期、边界；平台总览表在 1.1（`#platform-overview`）
 - **掘金**：移植签到、沸点、文章/草稿；消息前缀 `jjia-*`；仅当活动标签页为 `juejin.cn` 时调度开页（与独立版 v0.1.6 一致）

@@ -208,6 +208,19 @@
       }).catch(() => { inviteState.textContent = ""; });
     }
 
+    // 整框状态边：与 X 共用 statusLight.js 的级别与颜色。
+    function paintFrame() {
+      const light = globalThis.XrcStatusLight;
+      if (!light) return;
+      const labels = Object.fromEntries(taskApi.TASKS.map((task) => [task.id, task.label]));
+      const enabledCount = taskApi.TASKS.filter((task) => data.settings.enabled?.[task.id]).length;
+      const { model, frame } = light.siteFrame(data.scheduler, {
+        scheduleEnabled: enabledCount > 0,
+        labels
+      });
+      light.paintFrame(panel, frame, model.reason);
+    }
+
     async function refresh() {
       const response = await runtimeMessage({ type: "xhsia-task-state" });
       if (response?.ok) {
@@ -223,6 +236,7 @@
       const active = document.activeElement;
       if (!(active && cards.contains(active))) renderCards();
       renderBoardSummary();
+      paintFrame();
       return data;
     }
 

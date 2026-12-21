@@ -14,7 +14,7 @@ function serializeClaim(work) {
 
 async function claimTask(task) {
   const stored = await chrome.storage.local.get([JuejinInteractionCore.STORAGE_KEY, JuejinInteractionCore.STATE_KEY]);
-  const settings = stored[JuejinInteractionCore.STORAGE_KEY] || {};
+  const settings = JuejinInteractionCore.normalizeSettings(stored[JuejinInteractionCore.STORAGE_KEY]);
   const state = stored[JuejinInteractionCore.STATE_KEY] || {};
   if (!JuejinInteractionCore.shouldRun(task, settings, state)) return { ok: false, error: "not-due" };
   const claimId = crypto.randomUUID();
@@ -32,18 +32,18 @@ async function releaseTask(task, claimId) {
   return { ok: true };
 }
 
-async function markPending(task, claimId, sourceId, marker, mode) {
+async function markPending(task, claimId, sourceId, marker) {
   const stored = await chrome.storage.local.get(JuejinInteractionCore.STATE_KEY);
   const state = stored[JuejinInteractionCore.STATE_KEY] || {};
   if (state[task + "Pending"]?.phase !== "claim" || state[task + "Pending"]?.claimId !== claimId) return { ok: false, error: "claim-lost" };
-  state[task + "Pending"] = { claimId, sourceId, marker, mode: mode === "classic" ? "classic" : "daily" };
+  state[task + "Pending"] = { claimId, sourceId, marker, mode: "daily" };
   await chrome.storage.local.set({ [JuejinInteractionCore.STATE_KEY]: state });
   return { ok: true };
 }
 
 async function completeTask(task, claimId, account) {
   const stored = await chrome.storage.local.get([JuejinInteractionCore.STORAGE_KEY, JuejinInteractionCore.STATE_KEY]);
-  const settings = stored[JuejinInteractionCore.STORAGE_KEY] || {};
+  const settings = JuejinInteractionCore.normalizeSettings(stored[JuejinInteractionCore.STORAGE_KEY]);
   const state = stored[JuejinInteractionCore.STATE_KEY] || {};
   const pending = state[task + "Pending"];
   if (!pending?.sourceId || pending.claimId !== claimId) return { ok: false, error: "pending-not-found" };
@@ -91,7 +91,7 @@ async function runJuejinHarness(message) {
   const system = [
     "你是掘金侧大互动智能体规划器（Harness）。只根据 facts 说明状态，并返回 JSON：",
     '{"say":"给用户的一句话","action":"" | "run_checkin" | "start_pin" | "start_article" | "open_settings"}',
-    "用户明确要签到或补签时用 run_checkin；要发沸点/草稿时用 start_pin 或 start_article；要配密钥时用 open_settings。",
+    "用户明确要签到或补签时用 run_checkin；发布沸点用 start_pin，生成文章草稿用 start_article。文章只能存草稿，不能自动发布；要配密钥时用 open_settings。",
     "不编造数量；facts.makeupPending 为 false 时不要说还有待补签。"
   ].join("\n");
   const result = await chat({
@@ -235,7 +235,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
   if (message?.type === "jjia-mark-pending" && ["pin", "article"].includes(message.task)) {
-    serializeClaim(() => markPending(message.task, message.claimId, message.sourceId, message.marker, message.mode)).then(sendResponse).catch((error) => sendResponse({ ok: false, error: error.message }));
+    serializeClaim(() => markPending(message.task, message.claimId, message.sourceId, message.marker)).then(sendResponse).catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
   }
   if (message?.type === "jjia-complete-task" && ["pin", "article"].includes(message.task)) {
@@ -314,7 +314,7 @@ function serializeScheduler(work) {
 async function readJuejinStorage() {
   const stored = await chrome.storage.local.get([JuejinInteractionCore.STORAGE_KEY, JuejinInteractionCore.STATE_KEY, SCHEDULER_KEY]);
   return {
-    settings: stored[JuejinInteractionCore.STORAGE_KEY] || {},
+    settings: JuejinInteractionCore.normalizeSettings(stored[JuejinInteractionCore.STORAGE_KEY]),
     state: stored[JuejinInteractionCore.STATE_KEY] || {},
     scheduler: stored[SCHEDULER_KEY] || {}
   };
@@ -453,7 +453,6 @@ async function runJuejinTaskNow(task, { focus = true, adoptTabId = null } = {}) 
     await chrome.storage.local.set({ [JuejinInteractionCore.STORAGE_KEY]: settings });
     return kickJuejinScheduler({ prefer: task, adoptTabId });
   }
-  settings.enabled = { checkin: false, pin: false, article: false, makeupCheckin: true, ...(settings.enabled || {}) };
   settings.enabled[task] = true;
   if (!settings.enabled.makeupCheckin) settings.enabled.makeupCheckin = true;
   if (task !== "checkin") state[task + "NextAt"] = 0;

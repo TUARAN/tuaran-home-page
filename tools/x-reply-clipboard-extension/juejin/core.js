@@ -21,7 +21,7 @@
   const TASKS = [
     { id: "checkin", category: "签到", label: "签到补签", description: "打开签到页自动完成今日签到，并处理待补签。", hasPace: false },
     { id: "pin", category: "发帖", label: "发布沸点", description: "按频率用 AI 资讯写一条技术沸点并发布。", hasPace: true },
-    { id: "article", category: "发帖", label: "写文章", description: "按频率写一篇技术文章；每日上限模式只保存草稿。", hasPace: true },
+    { id: "article", category: "发帖", label: "写文章草稿", description: "按频率生成技术文章，只保存到掘金草稿箱，每天最多 3 篇。", hasPace: true },
     ...FEED_TASKS
   ];
   const PROFILES = {
@@ -38,8 +38,14 @@
     article: "article-post"
   };
   const MAKEUP_MISS_CLASS_RE = /(miss|unsigned|supp|absent|need.?sign|wait|补签)/i;
-  function mode(settings) {
-    return settings?.mode === "classic" ? "classic" : "daily";
+  function normalizeSettings(raw) {
+    const saved = { ...raw };
+    delete saved.mode;
+    return {
+      ...saved,
+      enabled: { ...Object.fromEntries(TASKS.map(({ id }) => [id, true])), makeupCheckin: true, ...saved.enabled },
+      pace: { pin: "medium", article: "slow", ...saved.pace }
+    };
   }
   function dayKey(now = Date.now()) {
     return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
@@ -81,7 +87,7 @@
     if (feedTask(task)) {
       return dailyCount(task, state, now) < FEED_LIMIT && now >= (state[task + "NextAt"] || 0);
     }
-    if (mode(settings) === "daily" && dailyCount(task, state, now) >= DAILY_LIMIT) return false;
+    if (dailyCount(task, state, now) >= DAILY_LIMIT) return false;
     const pending = state?.[task + "Pending"];
     const claimExpired = pending?.phase === "claim" && now - pending.createdAt > 15 * 60000;
     return now >= (state?.[task + "NextAt"] || 0) && (!pending || claimExpired);
@@ -408,7 +414,7 @@
   }
   const api = {
     FEED_TASKS, FEED_INTERVAL, FEED_LIMIT, feedTask, pickFeedTarget,
-    PATHS, TASKS, PROFILES, STORAGE_KEY, STATE_KEY, DAILY_LIMIT, TASK_NAMES, mode, dayKey, intervalMs, taskFromPath,
+    PATHS, TASKS, PROFILES, STORAGE_KEY, STATE_KEY, DAILY_LIMIT, TASK_NAMES, normalizeSettings, dayKey, intervalMs, taskFromPath,
     hasApiKey, makeupCheckinEnabled, shouldRunMakeup, dailyCount, shouldRun, nextDueTask, isVisibleElement, elementText,
     signinDayContainer, parseSigninMonth, makeupDayKeyFromElement, shanghaiDayUnixSeconds, requestMakeupSupplement,
     listMakeupDayElements, makeupPendingOnPage, pickMakeupDayElement, pickMakeupActivateTargets, makeupModalVisible,

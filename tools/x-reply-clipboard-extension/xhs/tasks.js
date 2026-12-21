@@ -32,7 +32,7 @@
 
   function defaultSettings() {
     return {
-      enabled: { comment: false, poster: false, private: false },
+      enabled: Object.fromEntries(TASKS.map(({ id }) => [id, true])),
       pace: { comment: "medium", poster: "medium" }
     };
   }
@@ -41,11 +41,7 @@
     const base = defaultSettings();
     const value = raw && typeof raw === "object" ? raw : {};
     return {
-      enabled: {
-        comment: Boolean(value.enabled?.comment),
-        poster: Boolean(value.enabled?.poster),
-        private: Boolean(value.enabled?.private)
-      },
+      enabled: { ...base.enabled, ...value.enabled },
       pace: {
         comment: String(value.pace?.comment || base.pace.comment),
         poster: String(value.pace?.poster || base.pace.poster)

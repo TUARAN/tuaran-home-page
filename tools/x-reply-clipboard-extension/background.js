@@ -6079,10 +6079,23 @@ function isXExtensionPage(url) {
   }
 }
 
+// 掘金、小红书、CSDN 面板也能关闭，工具栏图标在这些站点同样负责重新打开。
+function panelPlatformOf(url) {
+  if (isXExtensionPage(url)) return "x";
+  let parsed;
+  try { parsed = new URL(String(url || "")); } catch (error) { return ""; }
+  if (parsed.protocol !== "https:") return "";
+  const host = parsed.hostname;
+  if (host === "juejin.cn" || host.endsWith(".juejin.cn")) return "juejin";
+  if (host === "xiaohongshu.com" || host === "www.xiaohongshu.com" || host === "creator.xiaohongshu.com") return "xhs";
+  if (["www.csdn.net", "blog.csdn.net", "mp.csdn.net", "mp-others.csdn.net", "msg.csdn.net", "i.csdn.net", "im.csdn.net"].includes(host) || host.endsWith(".blog.csdn.net")) return "csdn";
+  return "";
+}
+
 async function reopenExtensionPanel(tab, deps = {}) {
   const tabId = Number(tab?.id);
-  if (!Number.isInteger(tabId) || tabId <= 0 || !isXExtensionPage(tab?.url)) {
-    return { ok: false, error: "not-x-tab" };
+  if (!Number.isInteger(tabId) || tabId <= 0 || !panelPlatformOf(tab?.url)) {
+    return { ok: false, error: "not-panel-tab" };
   }
   const sendMessage = deps.sendMessage || ((id, message) => chrome.tabs.sendMessage(id, message));
   try {
@@ -6933,6 +6946,7 @@ if (typeof module === "object" && module.exports) {
     readNotificationContext,
     XRC_PANEL_REOPEN,
     isXExtensionPage,
+    panelPlatformOf,
     reopenExtensionPanel,
     scheduleBackgroundTimer,
     deliverBackgroundTimer,

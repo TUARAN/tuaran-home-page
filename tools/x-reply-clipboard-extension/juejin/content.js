@@ -126,8 +126,7 @@
   async function clearMakeupSweepIfPending() {
     const { state } = await load();
     if (!core.makeupPendingOnPage(document) || state.makeupSweepDay !== core.dayKey()) return;
-    state.makeupSweepDay = "";
-    await chrome.storage.local.set({ [core.STATE_KEY]: state });
+    await updateBackground({ type: "jjia-reopen-makeup" });
   }
   async function runCheckinNow({ force = false } = {}) {
     if (running) return;
@@ -314,6 +313,7 @@
       applied += 1;
       missedClick = 0;
       if (dayKey) doneKeys.add(dayKey);
+      await updateBackground({ type: "jjia-makeup-success", day: dayKey === "待补签日" ? "" : dayKey });
       report("makeupCheckin", "success", dayKey || String(applied));
       appendAgentMessage("assistant", `${dayKey} 补签完成。`);
       await wait(core.makeupStepDelayMs());
@@ -554,34 +554,49 @@
     if (nextAt > Date.now()) return `下次 ${timeLeft(nextAt)}`;
     return "待执行";
   }
-  async function renderBoardData() {
+  function paintMetrics(container, row) {
+    const metrics = [["签到", "checkin"], ["补签", "makeup"], ["沸点", "pin"], ["文章发布", "article"], ["草稿保存", "draft"]];
+    if (row?.legacy) metrics.push(["旧版文章任务", "legacy"]);
+    container.replaceChildren(...metrics.map(([label, key]) => {
+      const item = element("div", "jjia-board-stat");
+      const value = !row || (row.legacy && ["article", "draft"].includes(key) && !row[key]) ? "—" : String(row[key] || 0);
+      item.append(element("small", "", label), element("strong", "", value));
+      return item;
+    }));
+  }
+  async function renderBoardData(snapshot) {
     if (!ui.boardSummary) return;
-    const { settings, state } = await load();
-    const makeupCount = task === "checkin" ? core.listMakeupDayElements(document).length : 0;
-    const todayDone = state.checkinDay === core.dayKey();
-    const enabledCount = ["checkin", "pin", "article"].filter((name) => settings.enabled?.[name]).length;
-    const classic = core.mode(settings) === "classic";
-    ui.boardSummary.replaceChildren(
-      ...[
-        ["今日签到", todayDone ? "已完成" : "待执行"],
-        ["待补签", `${makeupCount} 天`],
-        ["已排班", `${enabledCount} 项`],
-        ["文章模式", classic ? "自动发布" : "每日草稿"],
-      ].map(([label, value]) => {
-        const item = element("div", "jjia-board-stat");
-        item.append(element("small", "", label), element("strong", "", value));
-        return item;
-      }),
-    );
-    if (ui.boardHint) {
-      ui.boardHint.textContent = `${todayDone ? "今日已签到" : "今日尚未签到"} · 已排班 ${enabledCount} 项 · ${modelReady ? "模型就绪" : "模型未就绪"}`;
+    const { settings, state } = snapshot || await load();
+    const today = core.dayKey();
+    ui.date.max = today;
+    const date = ui.date.value || today;
+    const { day, total, coverage } = core.boardReport(state, date);
+    const signature = JSON.stringify([date, today, day, total, coverage]);
+    if (ui.reportSignature !== signature) {
+      ui.reportSignature = signature;
+      ui.today.disabled = date === today;
+      paintMetrics(ui.boardSummary, day);
+      paintMetrics(ui.totals, coverage ? total : null);
+      ui.coverage.textContent = `累计统计 · 本机 ${coverage} 天有记录`;
+      ui.reportNote.textContent = (day ? "本机已确认记录 · 北京时间" : "当日暂无本机记录")
+        + (total.legacy ? "。旧版文章任务未区分发布和草稿，单独列出。" : "");
     }
+    const count = core.TASKS.filter(item => settings.enabled[item.id]).length;
+    const pending = task === "checkin" ? ` · 待补签 ${core.listMakeupDayElements(document).length} 天` : "";
+    ui.boardHint.textContent = `已排班 ${count}/${core.TASKS.length} · ${core.mode(settings) === "classic" ? "自动发布" : "每日草稿"} · ${modelReady ? "模型就绪" : "模型未就绪"}${pending}`;
   }
   async function renderTaskCards() {
     if (!ui.taskCards) return;
     const { settings, state } = await load();
     ui.taskCards.replaceChildren();
-    for (const item of core.TASKS) {
+    const ordered = [...core.TASKS].sort((a, b) => Number(settings.enabled[b.id]) - Number(settings.enabled[a.id]));
+    let group;
+    for (const item of ordered) {
+      const enabled = Boolean(settings.enabled[item.id]);
+      if (group !== enabled) {
+        group = enabled;
+        ui.taskCards.append(element("strong", "jjia-group", enabled ? "已排班" : "未排班"));
+      }
       const card = element("article", "jjia-task-card");
       card.dataset.taskCard = item.id;
       const head = element("div", "jjia-task-card-head");
@@ -661,10 +676,7 @@
         ? `签到页 · 待补签 ${makeupCount} 天 · ${modelReady ? "模型就绪" : "发文需社区邀请码"}`
         : `${classic ? "高频发文" : "每日上限草稿"} · ${modelReady ? "模型就绪" : "模型未就绪"}`;
     }
-    if (ui.boardHint) {
-      ui.boardHint.textContent = `${state.checkinDay === core.dayKey() ? "今日已签到" : "今日尚未签到"} · 已排班 ${enabledCount} 项 · ${modelReady ? "模型就绪" : "模型未就绪"}`;
-    }
-    if (activeView === "board") renderBoardData().catch(() => {});
+    if (activeView === "board") renderBoardData({ settings, state }).catch(() => {});
     if (ui.modeButtons?.daily) {
       ui.modeButtons.daily.dataset.active = classic ? "false" : "true";
       ui.modeButtons.classic.dataset.active = classic ? "true" : "false";
@@ -784,7 +796,23 @@
     ui.boardHint = element("p", "jjia-agent-hint", "看板：排班与数据。任务由后台排班，共用一个执行页签，一次只跑一个任务。");
     ui.boardSummary = element("div", "jjia-board-summary");
     ui.taskCards = element("div", "jjia-task-cards");
-    ui.tasksView.append(ui.boardHint, ui.boardSummary, ui.taskCards);
+    const data = element("section", "jjia-report");
+    const head = element("div", "jjia-report-head");
+    ui.date = element("input", "jjia-date");
+    ui.date.type = "date";
+    ui.date.setAttribute("aria-label", "选择统计日期");
+    ui.date.onchange = () => { if (ui.date.value >= core.dayKey()) ui.date.value = ""; void renderBoardData(); };
+    ui.today = element("button", "jjia-chip", "今日");
+    ui.today.type = "button";
+    ui.today.onclick = () => { ui.date.value = ""; renderBoardData(); };
+    head.append(element("strong", "", "数据"), ui.today, ui.date);
+    ui.reportNote = element("small", "jjia-agent-hint");
+    const totals = element("details", "jjia-cumulative");
+    ui.coverage = element("summary");
+    ui.totals = element("div", "jjia-board-summary");
+    totals.append(ui.coverage, ui.totals);
+    data.append(head, ui.boardSummary, ui.reportNote, totals);
+    ui.tasksView.append(data, ui.boardHint, ui.taskCards);
     panel.append(ui.tasksView);
     appendAgentMessage("assistant", "我是掘金侧大互动智能体。在掘金任意页面都会按看板排班自动执行；也可在下面说「签到补签」或打开看板。模型与 X 共用。");
 

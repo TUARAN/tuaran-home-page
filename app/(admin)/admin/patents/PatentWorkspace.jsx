@@ -17,7 +17,7 @@ import PatentEditor from './PatentEditor'
 const OWNER_ROLE_LABEL = {
   'first-inventor': '第一发明人',
   'co-inventor': '参与发明',
-  '': '未标注角色',
+  '': '发明人待确认',
 }
 
 const REFERENCE_FILTERS = [
@@ -63,7 +63,7 @@ function dateText(value) {
 }
 
 function sourceHost(record) {
-  if (record.sourceUrl?.startsWith('/api/admin/private-documents/')) return record.level === '选题储备' ? '索引' : '交底书'
+  if (record.sourceUrl?.startsWith('/api/admin/private-documents/')) return record.level === '选题储备' ? '选题索引' : '交底书'
   if (record.sourceUrl) return '外部链接'
   if (record.source) return record.source
   return ''
@@ -111,7 +111,7 @@ function PatentTable({ rows, planning = false, onOpen }) {
               {record.title}
             </button>
             <p className="text-xs text-[#67695d] sm:hidden dark:text-gray-400">
-              {[record.status, plan?.agent, plan?.version, !planning && OWNER_ROLE_LABEL[record.ownerRole]].filter(Boolean).join(' · ')}
+              {[record.status, plan?.version, !planning && OWNER_ROLE_LABEL[record.ownerRole]].filter(Boolean).join(' · ')}
             </p>
             {plan?.problem ? <p className="leading-5 text-[#67695d] dark:text-gray-400">{plan.problem}</p> : null}
             {plan?.outline ? (
@@ -128,7 +128,7 @@ function PatentTable({ rows, planning = false, onOpen }) {
     },
     {
       key: 'status',
-      header: planning ? '进度 / 智能体' : '状态 / 角色',
+      header: planning ? '进度 / 版本' : '状态 / 角色',
       width: '9rem',
       hideSm: true,
       render(record) {
@@ -137,7 +137,7 @@ function PatentTable({ rows, planning = false, onOpen }) {
           <div className="space-y-1">
             <StatusPill tone={toneFor(record)} size="sm" icon={false}>{record.status || record.level || '—'}</StatusPill>
             <p className="text-xs text-[#67695d] dark:text-gray-400">
-              {plan ? [plan.agent, plan.version].filter(Boolean).join(' · ') : OWNER_ROLE_LABEL[record.ownerRole]}
+              {plan ? [plan.version, record.applyType].filter(Boolean).join(' · ') : OWNER_ROLE_LABEL[record.ownerRole]}
             </p>
           </div>
         )
@@ -384,10 +384,10 @@ export default function PatentWorkspace() {
       actions={<StatusPill tone="neutral"><IconLock size={13} />仅站长可见</StatusPill>}
     >
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard label="第一发明人" value={firstInventorCount} sub="当前个人主专利" icon="patent" tone="success" />
+        <StatCard label="第一发明人" value={firstInventorCount} sub="不含未申报选题" icon="patent" tone="success" />
         <StatCard label="参与发明" value={coInventorCount} sub="非第一发明人" icon="patent" tone="info" />
-        <StatCard label="参考专利库" value={references.length} sub="来自 NAS 优质 / 授权 / 评审记录" icon="patent" tone="neutral" />
-        <StatCard label="优质专利 A" value={qualityCount} sub="23 年与 24 年优质 A 级" icon="patent" tone="warning" />
+        <StatCard label="参考专利库" value={references.length} sub="优质、授权与评审记录" icon="patent" tone="neutral" />
+        <StatCard label="优质专利 A" value={qualityCount} sub="2023—2024 年评级" icon="patent" tone="warning" />
       </div>
 
       {notice ? <p role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[13px] text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">{notice}</p> : null}
@@ -420,7 +420,7 @@ export default function PatentWorkspace() {
           <Section
             className="mt-5"
             title="规划中的专利"
-            description={`共 ${plans.length} 项 · 已有交底书 ${plans.filter((item) => item.level === '技术交底书').length} 项`}
+            description={`共 ${plans.length} 项 · 交底书讨论稿 ${plans.filter((item) => item.level === '技术交底书').length} 项 · 其余为选题大纲`}
           >
             {plans.length ? <PatentTable rows={plans} planning onOpen={setSelectedId} /> : <EmptyState title="暂无规划中的专利" />}
           </Section>
@@ -434,7 +434,7 @@ export default function PatentWorkspace() {
         <Section
           className="mt-5"
           title="参考专利库"
-          description="从 NAS 的 23 年专利统计、24 优质专利、24 官方授权与 24 通过评审记录整理；用于对照标题、撰写角度和评审标签。"
+          description="整理自 2023 年专利统计与 2024 年优质、官方授权、通过评审记录，用于对照题名、撰写角度和评审标签。"
         >
           <Toolbar
             className="mb-3"

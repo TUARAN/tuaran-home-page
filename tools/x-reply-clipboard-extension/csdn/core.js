@@ -8,7 +8,6 @@
   const API_BASE = "https://msg.csdn.net";
   const TASK_ID = "broadcast";
   const TASK_NAME = "fan-broadcast";
-  const DEFAULT_USERNAME = "2503_91389547";
   const DEFAULT_CONTENT = `新文两篇，欢迎互三，各位大佬方便的话帮忙投投票
 1. https://blog.csdn.net/2503_91389547/article/details/171943252
 2. https://blog.csdn.net/2503_91389547/article/details/171943296
@@ -47,7 +46,7 @@
     return {
       enabled: { broadcast: false },
       audience: "all",
-      username: DEFAULT_USERNAME,
+      username: "",
       content: DEFAULT_CONTENT,
       panelCollapsed: false,
       panelExpanded: false
@@ -61,7 +60,7 @@
       ...value,
       enabled: { broadcast: Boolean(value.enabled?.broadcast) },
       audience: audienceById(value.audience).id,
-      username: normalizeUsername(value.username) || base.username,
+      username: normalizeUsername(value.username),
       content: value.content === undefined ? base.content : normalizeContent(value.content),
       panelCollapsed: Boolean(value.panelCollapsed),
       panelExpanded: Boolean(value.panelExpanded)
@@ -150,7 +149,6 @@
     API_BASE,
     TASK_ID,
     TASK_NAME,
-    DEFAULT_USERNAME,
     DEFAULT_CONTENT,
     MAX_CONTENT_LENGTH,
     TASKS,

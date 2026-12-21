@@ -41,13 +41,13 @@ async function markPending(task, claimId, sourceId, marker, mode) {
   return { ok: true };
 }
 
-async function completeTask(task, claimId) {
+async function completeTask(task, claimId, account) {
   const stored = await chrome.storage.local.get([JuejinInteractionCore.STORAGE_KEY, JuejinInteractionCore.STATE_KEY]);
   const settings = stored[JuejinInteractionCore.STORAGE_KEY] || {};
   const state = stored[JuejinInteractionCore.STATE_KEY] || {};
   const pending = state[task + "Pending"];
   if (!pending?.sourceId || pending.claimId !== claimId) return { ok: false, error: "pending-not-found" };
-  const next = JuejinInteractionCore.completedState(task, state, settings.pace?.[task]);
+  const next = JuejinInteractionCore.completedState(task, state, settings.pace?.[task], Date.now(), Math.random, account);
   settings.usedSources = [...new Set([...(settings.usedSources || []), pending.sourceId])].slice(-100);
   await chrome.storage.local.set({ [JuejinInteractionCore.STORAGE_KEY]: settings, [JuejinInteractionCore.STATE_KEY]: next });
   return { ok: true, count: JuejinInteractionCore.dailyCount(task, next) };
@@ -59,7 +59,7 @@ async function updateState(message) {
   if (message.type === "jjia-checkin-state") {
     if (message.result === "done") {
       const now = Date.now();
-      state.reportDays = JuejinInteractionCore.recordDay(state, "checkin", now);
+      state.reportDays = JuejinInteractionCore.recordDay(state, "checkin", now, "", message.account);
       state.checkinDay = JuejinInteractionCore.dayKey(now);
     }
     else if (message.result === "retry") state.checkinRetryAt = Date.now() + 15 * 60000;
@@ -67,7 +67,7 @@ async function updateState(message) {
   } else if (message.type === "jjia-reopen-makeup") {
     state.makeupSweepDay = "";
   } else if (message.type === "jjia-makeup-success") {
-    state.reportDays = JuejinInteractionCore.recordDay(state, "makeup", Date.now(), message.day);
+    state.reportDays = JuejinInteractionCore.recordDay(state, "makeup", Date.now(), message.day, message.account);
   } else if (message.type === "jjia-makeup-sweep") {
     state.makeupLastCount = Math.max(0, Number(message.applied) || 0);
     if (message.blocked) state.makeupBlockedDay = JuejinInteractionCore.dayKey();
@@ -141,7 +141,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
   if (message?.type === "jjia-complete-task" && ["pin", "article"].includes(message.task)) {
-    serializeClaim(() => completeTask(message.task, message.claimId)).then(sendResponse).catch((error) => sendResponse({ ok: false, error: error.message }));
+    serializeClaim(() => completeTask(message.task, message.claimId, message.account)).then(sendResponse).catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
   }
   if (["jjia-checkin-state", "jjia-reopen-makeup", "jjia-makeup-success", "jjia-makeup-sweep", "jjia-defer-task", "jjia-clear-pending"].includes(message?.type)) {

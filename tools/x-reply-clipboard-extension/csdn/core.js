@@ -78,6 +78,7 @@
         lastResult: String(task.lastResult || ""),
         lastError: String(task.lastError || ""),
         lastAudience: audienceById(task.lastAudience).id,
+        ...(task.history?.days ? { history: task.history } : {}),
         total: Math.max(0, Number(task.total) || 0),
         lastFans: Math.max(0, Number(task.lastFans) || 0),
         lastRemain: task.lastRemain === null || task.lastRemain === undefined || task.lastRemain === ""

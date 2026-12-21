@@ -317,34 +317,27 @@
     return days;
   }
 
-  function recordDay(state, metric, now = Date.now(), target = "") {
+  function recordDay(state, metric, now = Date.now(), target = "", account) {
     const days = reportDays(state);
     const date = dayKey(now);
     const row = { ...days[date] };
+    const id = root.PlatformBoard?.accountId(account);
+    const prior = row.accounts?.[id];
     if (metric === "makeup" && target) {
-      if (row.targets?.includes(target)) return days;
-      row.targets = [...(row.targets || []), target];
+      if (prior?.targets?.includes(target) || row.targets?.includes(target)) return days;
+      if (id) {
+        row.accounts = { ...row.accounts, [id]: { ...prior, targets: [...(prior?.targets || []), target] } };
+      } else row.targets = [...(row.targets || []), target];
     }
-    row[metric] = metric === "checkin" ? 1 : (row[metric] || 0) + 1;
-    return { ...days, [date]: row };
+    if (metric === "checkin" && (prior?.checkin || (row.checkin && !row.accounts))) return days;
+    row[metric] = (row[metric] || 0) + 1;
+    return { ...days, [date]: id ? root.PlatformBoard.addAccount(row, account, metric) : row };
   }
 
-  function boardReport(state, date) {
-    const days = reportDays(state);
-    const rows = Object.values(days);
-    const total = {};
-    for (const row of rows) {
-      for (const key of ["checkin", "makeup", "pin", "article", "draft", "legacy"]) {
-        total[key] = (total[key] || 0) + (row[key] || 0);
-      }
-    }
-    return { day: days[date] || null, total, coverage: rows.length };
-  }
-
-  function completedState(task, state, pace, now = Date.now(), random = Math.random) {
+  function completedState(task, state, pace, now = Date.now(), random = Math.random, account) {
     return {
       ...state,
-      reportDays: recordDay(state, task === "pin" ? "pin" : state.articlePending?.mode === "classic" ? "article" : "draft", now),
+      reportDays: recordDay(state, task === "pin" ? "pin" : state.articlePending?.mode === "classic" ? "article" : "draft", now, "", account),
       [task + "NextAt"]: now + intervalMs(pace, random),
       [task + "Pending"]: "",
       [task + "Daily"]: { day: dayKey(now), count: dailyCount(task, state, now) + 1 }
@@ -392,7 +385,7 @@
     listMakeupDayElements, makeupPendingOnPage, pickMakeupDayElement, pickMakeupActivateTargets, makeupModalVisible,
     pickMakeupConfirmButton, pickMakeupSuccessDismiss, pickMakeupDismissButton, makeupBlockedText,
     makeupStepDelayMs, activateElement, activateElementInPage,
-    boardReport, recordDay, completedState, draftSavedStatus, formatPinBody, cleanGenerated
+    reportDays, recordDay, completedState, draftSavedStatus, formatPinBody, cleanGenerated
   };
   root.JuejinInteractionCore = api;
   if (typeof module === "object" && module.exports) module.exports = api;

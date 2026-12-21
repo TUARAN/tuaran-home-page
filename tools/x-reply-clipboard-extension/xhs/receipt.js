@@ -114,11 +114,24 @@
     return { ok: true };
   }
 
+  // Separate local counts from the upload queue, which is cleared after delivery.
+  function recordLocal(metric, id = createId(), at = Date.now()) {
+    try {
+      const account = root.XhsInteractionNote?.currentUserId(root.document) || "";
+      root.chrome.runtime.sendMessage({ type: "xhsia-board-record", metric, account, id, at }, () => {
+        void root.chrome.runtime.lastError;
+      });
+    } catch (error) {}
+  }
+
   function report(event) {
     const payload = normalizeEvent(event);
     const chrome = root.chrome;
     if (!payload || !chrome?.runtime?.sendMessage) return;
     try {
+      const metric = payload.result === "success"
+        ? (payload.task === "note-post" ? "post" : "comment") : payload.result;
+      recordLocal(metric, payload.id, payload.occurredAt);
       chrome.runtime.sendMessage({ type: EVENT_MESSAGE, event: payload }, () => {
         void chrome.runtime.lastError;
       });
@@ -232,6 +245,7 @@
     EVENT_MESSAGE,
     HEARTBEAT_MESSAGE,
     normalizeEvent,
+    recordLocal,
     report,
     heartbeat,
     accept,

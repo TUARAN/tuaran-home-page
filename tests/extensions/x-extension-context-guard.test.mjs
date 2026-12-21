@@ -131,7 +131,7 @@ test('logged-in compose pages keep the floating panel', async () => {
   assert.equal(sandbox.loggedIn(), false)
 })
 
-test('toolbar click asks the active X tab to reopen the panel', async () => {
+test('toolbar click asks the active X, juejin, xhs or csdn tab to reopen the panel', async () => {
   const content = await readFile(new URL('content.js', extensionDir), 'utf8')
   const backgroundSource = await readFile(new URL('background.js', extensionDir), 'utf8')
   const calls = []
@@ -139,7 +139,7 @@ test('toolbar click asks the active X tab to reopen the panel', async () => {
     { id: 4, url: 'https://example.com/compose/post' },
     { sendMessage: async () => { throw new Error('should not send') } }
   )
-  assert.deepEqual(hidden, { ok: false, error: 'not-x-tab' })
+  assert.deepEqual(hidden, { ok: false, error: 'not-panel-tab' })
   const reopened = await background.reopenExtensionPanel(
     { id: 9, url: 'https://x.com/compose/post?text=hi' },
     { sendMessage: async (tabId, message) => { calls.push({ tabId, message }); return { ok: true, shown: true } } }
@@ -158,7 +158,23 @@ test('toolbar click asks the active X tab to reopen the panel', async () => {
   assert.equal(dead.ok, false)
   assert.match(dead.error, /Extension context invalidated/)
   const insecure = await background.reopenExtensionPanel({ id: 2, url: 'http://x.com/home' }, { sendMessage: async () => ({ ok: true }) })
-  assert.equal(insecure.error, 'not-x-tab')
+  assert.equal(insecure.error, 'not-panel-tab')
+  for (const [url, platform] of [
+    ['https://juejin.cn/', 'juejin'],
+    ['https://www.xiaohongshu.com/explore', 'xhs'],
+    ['https://creator.xiaohongshu.com/publish/publish', 'xhs'],
+    ['https://blog.csdn.net/foo/article/details/1', 'csdn'],
+    ['https://mp.csdn.net/mp_blog/manage', 'csdn'],
+    ['https://csdn.net.evil.com/', ''],
+    ['http://juejin.cn/', '']
+  ]) assert.equal(background.panelPlatformOf(url), platform, url)
+  const juejinCalls = []
+  const juejin = await background.reopenExtensionPanel(
+    { id: 11, url: 'https://juejin.cn/pins' },
+    { sendMessage: async (tabId, message) => { juejinCalls.push({ tabId, message }); return { ok: true, shown: true } } }
+  )
+  assert.deepEqual(juejin, { ok: true, shown: true })
+  assert.deepEqual(juejinCalls, [{ tabId: 11, message: { type: 'xrc-panel-reopen' } }])
   assert.match(backgroundSource, /chrome\.action\?\.onClicked\?\.addListener/)
   assert.match(backgroundSource, /reopenExtensionPanel\(tab\)/)
   const reopen = content.slice(content.indexOf('message?.type === "xrc-panel-reopen"'))
@@ -173,7 +189,7 @@ test('extension source version matches site latest and the context helper loads 
   const readme = await readFile(new URL('README.md', extensionDir), 'utf8')
   const { X_EXTENSION_LATEST_VERSION } = await import('../../lib/community/xExtensionVersion.js')
   const scripts = manifest.content_scripts[3].js
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.31.0')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.32.0')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
 
   assert.ok(scripts.indexOf('extensionContext.js') < scripts.indexOf('content.js'))

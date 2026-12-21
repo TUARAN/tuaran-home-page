@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.31.0"; } catch { return "5.31.0"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.32.0"; } catch { return "5.32.0"; }
   })();
 
   let panel;
@@ -261,6 +261,20 @@
     }
   }
 
+  // 整框状态边：与 X 共用 statusLight.js 的级别与颜色。
+  function paintFrame() {
+    const light = globalThis.XrcStatusLight;
+    if (!light || !panel) return;
+    const snapshot = running && !scheduler?.running
+      ? { ...scheduler, activeTask: TASK_ID, running: true, activeAt: Date.now() }
+      : scheduler || {};
+    const { model, frame } = light.siteFrame(snapshot, {
+      scheduleEnabled: Boolean(settings.enabled.broadcast) || running,
+      labels: { [TASK_ID]: "粉丝私信群发" }
+    });
+    light.paintFrame(panel, frame, model.reason);
+  }
+
   async function refreshPanel() {
     if (!panel) return;
     if (document.body && panel.parentNode !== document.body) document.body.append(panel);
@@ -278,6 +292,7 @@
     renderBoardSummary();
     renderTaskCard();
     renderSettingsFields();
+    paintFrame();
     const waiting = scheduler?.waiting || "";
     ui.footerNote.textContent = waiting || (settings.enabled.broadcast ? "排班开启后，只在已打开的 CSDN 页面执行。" : "在「我的」修改群发文案与对象；看板可立即群发。");
   }
@@ -300,13 +315,18 @@
     const stateBadge = element("span", "csdnia-state");
     ui.stateLabel = element("span", "", "待命");
     stateBadge.append(element("i", "csdnia-state-dot"), ui.stateLabel);
-    const gear = element("button", "csdnia-icon-button", "⚙");
-    gear.type = "button";
-    gear.title = "我的";
-    gear.setAttribute("aria-label", "打开我的");
+    const shell = globalThis.XrcPanelShell;
+    const headerButton = (name, label, glyph) => {
+      if (shell) return shell.iconButton("csdnia-icon-button", name, label);
+      const button = element("button", "csdnia-icon-button", glyph);
+      button.type = "button";
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      return button;
+    };
+    const gear = headerButton("settings", "我的", "⚙");
     gear.onclick = () => showView(activeView === "mine" ? "chat" : "mine");
-    ui.collapse = element("button", "csdnia-icon-button", "−");
-    ui.collapse.type = "button";
+    ui.collapse = headerButton("collapse", "折叠或展开", "−");
     ui.collapse.onclick = async () => {
       const current = (await chrome.storage.local.get(core.SETTINGS_KEY))[core.SETTINGS_KEY];
       const next = core.normalizeSettings(current);
@@ -314,8 +334,7 @@
       await chrome.storage.local.set({ [core.SETTINGS_KEY]: next });
       await refreshPanel();
     };
-    ui.expand = element("button", "csdnia-icon-button", "⤢");
-    ui.expand.type = "button";
+    ui.expand = headerButton("expand", "放大或恢复", "⤢");
     ui.expand.onclick = async () => {
       const current = (await chrome.storage.local.get(core.SETTINGS_KEY))[core.SETTINGS_KEY];
       const next = core.normalizeSettings(current);
@@ -323,7 +342,11 @@
       await chrome.storage.local.set({ [core.SETTINGS_KEY]: next });
       await refreshPanel();
     };
-    actions.append(stateBadge, gear, ui.collapse, ui.expand);
+    const close = headerButton("close", "关闭（点工具栏图标重新打开）", "×");
+    close.onclick = () => {
+      if (shell) shell.dismiss(panel); else panel.hidden = true;
+    };
+    actions.append(stateBadge, gear, ui.collapse, ui.expand, close);
     header.append(brand, actions);
     panel.append(header);
 
@@ -587,6 +610,15 @@
       if (activeView === "board") refreshQuota(true).then(() => renderBoardSummary()).catch(() => {});
     }
   }
+
+  globalThis.XrcPanelShell?.onReopen(async () => {
+    if (!panel) render();
+    if (!panel) return { ok: false, error: "panel-not-ready" };
+    const shown = globalThis.XrcPanelShell.restore(panel);
+    panel.hidden = false;
+    await refreshPanel();
+    return { ok: true, shown };
+  });
 
   async function start() {
     try { render(); } catch { /* 页面尚未就绪时由下一次刷新重试 */ }

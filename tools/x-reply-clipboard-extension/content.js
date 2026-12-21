@@ -9527,6 +9527,39 @@
     return done >= plan.target ? `今日目标 ${plan.target} 条已完成，排班暂停` : "";
   }
 
+  // 整框变红的依据：运行中的任务长时间没有进度、到期任务迟迟没拉起、启动重试耗尽、停止超时。
+  function stuckSignals(now = Date.now()) {
+    const signals = {};
+    if (!taskSchedule.enabled) return signals;
+    const flowStatus = typeof flowButtonModel === "function" ? flowButtonModel() : null;
+    if (flowStatus?.status === "stalled") signals.stalled = flowStatus.title || "停止超时";
+    const current = validTaskKey(taskSchedule.current);
+    if (current) {
+      const live = pluginRuntime.tasks?.[current] || {};
+      // 页内主动等待（冷却、轮间倒计时）不算卡住。
+      const waiting = Number(live.waitUntil) > now || live.phase === "paused";
+      if (!waiting) {
+        signals.running = {
+          label: TASK_MODE_LABELS[current] || current,
+          lastProgressAt: Math.max(Number(live.updatedAt) || 0, Number(taskSchedule.startedAt) || 0)
+        };
+      }
+    } else if (!dailyPlanGateText(now)) {
+      const due = (taskSchedule.dueModes || [])
+        .map((mode) => ({ mode, since: Number(taskSchedule.items?.[mode]?.resumeAt) || 0 }))
+        .filter((entry) => entry.since > 0 && entry.since <= now)
+        .sort((a, b) => a.since - b.since)[0];
+      if (due) signals.due = { label: TASK_MODE_LABELS[due.mode] || due.mode, since: due.since };
+    }
+    const account = String(currentAccountHandle() || taskSchedule.accountHandle || "").replace(/^@/u, "").toLowerCase();
+    const exhausted = Object.entries(taskSchedule.items || {}).find(([mode, item]) => item?.blocked
+      && Number(item.reloadAttempts) >= 3
+      && taskSchedule.rules?.[mode]?.enabled !== false
+      && (!item.blockedAccount || !account || String(item.blockedAccount).replace(/^@/u, "").toLowerCase() === account));
+    if (exhausted) signals.startFailed = `「${TASK_MODE_LABELS[exhausted[0]] || exhausted[0]}」重启 3 次仍未确认启动`;
+    return signals;
+  }
+
   // 顶部状态灯：首屏只留对话和这一盏灯，细节点开再看。
   function paintStatusLight(panel) {
     const api = globalThis.XrcStatusLight;
@@ -9541,8 +9574,10 @@
       idleAlerts: idleWindowAlerts,
       errors: state.errors,
       dailyGate: dailyPlanGateText(),
-      scheduleEnabled: Boolean(taskSchedule.enabled)
+      scheduleEnabled: Boolean(taskSchedule.enabled),
+      ...stuckSignals()
     });
+    api.paintFrame?.(panel, api.frameOf(model, Boolean(taskSchedule.enabled)), model.reason);
     host.dataset.level = model.level;
     host.querySelector("[data-xrc-status-label]").textContent = model.label;
     host.querySelector("[data-xrc-status-reason]").textContent = model.reason;

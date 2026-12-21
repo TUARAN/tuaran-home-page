@@ -87,36 +87,10 @@
   font-size: 12px;
   line-height: 1.5;
 }
-.iaf-model-card[hidden], .iaf-model-card [hidden] { display: none !important; }
-.iaf-model-summary { cursor: pointer; font-weight: 600; }
-.iaf-model-settings[open] > * + * { margin-top: 8px; }
-.iaf-model-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.iaf-model-head strong { font-size: 13px; }
-.iaf-model-pill {
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #8a5a00;
-  background: #fff4d6;
-}
-.iaf-model-pill[data-ready="true"] { color: #146c43; background: #e3f6ec; }
-.iaf-model-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border-radius: 8px; background: rgba(120, 130, 140, 0.12); }
-.iaf-model-modes button {
-  min-height: 30px;
-  padding: 4px 6px;
-  border: 0;
-  border-radius: 6px;
-  font: inherit;
-  font-weight: 650;
-  color: inherit;
-  background: transparent;
-  cursor: pointer;
-}
-.iaf-model-modes button.is-active { background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14); }
-.iaf-model-note { margin: 0; opacity: 0.75; }
-.iaf-model-own, .iaf-model-custom { display: grid; gap: 6px; }
-.iaf-model-card input, .iaf-model-card select {
+.iaf-model-label { font-size: 13px; }
+.iaf-model-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.iaf-model-card .iaf-model-key {
+  min-width: 0;
   box-sizing: border-box;
   width: 100%;
   min-height: 32px;
@@ -125,8 +99,10 @@
   border-radius: 7px;
   font: inherit;
   color: inherit;
-  background: #fff;
+  background: transparent;
 }
+.iaf-model-key:read-only { background: rgba(120, 130, 140, 0.08); }
+.iaf-model-message:empty { display: none; }
 .iaf-model-save {
   justify-self: start;
   min-height: 30px;

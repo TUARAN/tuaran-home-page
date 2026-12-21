@@ -446,7 +446,7 @@ function modelErrorText(config, status, data) {
 // 唯一的模型调用口。body 用标准 OpenAI chat 格式；返回 { content, finishReason, model, label }。
 // platform 决定用哪套设置：默认跟随统一设置，掘金、小红书、CSDN 开了单独设置时用各自的。
 // settings.model 是调用方已经算好的配置（X 写作链路、模型测试），这时只按平台补邀请码。
-const MISSING_SECRET_TEXT = "默认模型需要社区邀请码：在任一平台的「我的」填一次即可（四个平台共用），或在模型设置里改用自定义模型";
+const MISSING_SECRET_TEXT = "默认模型需要社区邀请码：在任一平台的「我的」填一次即可（平台共用），或在模型设置里改用自定义模型";
 
 async function readPlatformSecret(platform) {
   const access = globalThis.XrcModelAccess;
@@ -497,7 +497,7 @@ async function chatCompletion(body = {}, { signal, timeoutMs = 30000, settings, 
 }
 
 globalThis.xrcChatCompletion = chatCompletion;
-// 四个平台共用的就绪判断：默认模型要有邀请码，自定义模型要有接口地址和模型名。
+// 平台共用的就绪判断：默认模型要有邀请码，自定义模型要有接口地址和模型名。
 async function xrcModelStatus(platform = "x") {
   const access = globalThis.XrcModelAccess;
   if (access) return access.status(platform);

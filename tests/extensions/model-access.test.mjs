@@ -150,3 +150,21 @@ test('first status waits for the bundled code and only exposes its masked suffix
     delete globalThis.XrcCommunityReceipt
   }
 })
+
+test('editing a custom key preserves the invite and respects platform overrides', async () => {
+  const { access, storage } = load({
+    xrcCommunityReport: { secret: 'invite-code-1357' },
+    xrcAiSettings: { modelMode: 'custom', customBaseUrl: 'https://example.org', customModel: 'shared', customApiKey: 'shared-key-1234' }
+  })
+  const shared = await access.status('csdn')
+  await assert.rejects(access.saveModelKey('csdn', shared.maskedKey, shared))
+  await access.saveModelKey('csdn', 'changed-key-2345', shared)
+  assert.equal((await access.status('juejin')).maskedKey, '••••2345')
+  await access.saveOverride('csdn', { enabled: true, modelMode: 'custom', customModel: 'own' })
+  await assert.rejects(access.saveModelKey('csdn', 'stale-change', shared))
+  const own = await access.status('csdn')
+  await access.saveModelKey('csdn', 'csdn-only-3456', own)
+  assert.equal((await access.status('csdn')).maskedKey, '••••3456')
+  assert.equal(storage.data.xrcAiSettings.customApiKey, 'changed-key-2345')
+  assert.equal(storage.data.xrcCommunityReport.secret, 'invite-code-1357')
+})

@@ -86,10 +86,7 @@
     const mineView = element("div", "xhsia-mine-view");
     const mineTitle = element("div", "xhsia-mine-title");
     mineTitle.append(element("small", "", "MINE"), element("strong", "", "我的"));
-    // 模型与邀请码：默认跟随四个平台的统一设置，可切到小红书单独设置（panelShell.js）。
-    const modelCard = globalThis.XrcPanelShell?.modelCard?.("xhs", {
-      saveSecret: (value) => globalThis.XhsCommunityReceipt?.saveSecret(value)
-    });
+    const modelCard = globalThis.XrcPanelShell?.modelCard?.("xhs");
     mineView.append(mineTitle);
     if (modelCard) mineView.append(modelCard.element);
 

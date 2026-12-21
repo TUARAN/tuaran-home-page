@@ -64,7 +64,7 @@
       return { ...base, intent: "status", tool: "xrc-runtime-get" };
     }
     if (/(?:打开设置|设置中心|^设置$)/u.test(raw)) return { ...base, intent: "open-settings", page: "hub" };
-    if (/(?:排班台|^排班$|运行详情|^高级$|打开高级)/u.test(raw)) return { ...base, intent: "open-advanced" };
+    if (/(?:看板|排班台|^排班$|运行详情|^高级$|打开高级)/u.test(raw)) return { ...base, intent: "open-advanced" };
     return { ...base, intent: "unknown" };
   }
 
@@ -312,7 +312,7 @@
       } catch (error) {
         return assistantTurn(route, { text: `排班没有打开：${error?.message || "请再试一次"}`, showActions: true });
       }
-      return assistantTurn(route, { text: runtimePage ? "已打开运行详情。" : "已打开排班。", tool: { name: "open-advanced" } });
+      return assistantTurn(route, { text: runtimePage ? "已打开运行详情。" : "已打开看板。", tool: { name: "open-advanced" } });
     }
     if (route.intent === "retry-task") {
       const labels = host.labels?.() || {};
@@ -622,13 +622,21 @@
     };
   }
 
-  function copyProfile(value) {
+  function defaultPersona(account) {
+    const pool = root.XrcInteractionAgentPool;
+    if (typeof pool?.personaForHandle === "function") return pool.personaForHandle(account);
+    const persona = pool?.findAgent?.(account)?.persona;
+    return persona ? { role: persona.role || "", goal: persona.goal || "", tone: persona.tone || "" } : { role: "", goal: "", tone: "" };
+  }
+
+  function copyProfile(value, account = "") {
     const persona = value?.persona || {};
+    const fallback = defaultPersona(account);
     return {
       persona: {
-        role: clip(persona.role, PERSONA_LIMITS.role),
-        goal: clip(persona.goal, PERSONA_LIMITS.goal),
-        tone: clip(persona.tone, PERSONA_LIMITS.tone)
+        role: clip(persona.role, PERSONA_LIMITS.role) || clip(fallback.role, PERSONA_LIMITS.role),
+        goal: clip(persona.goal, PERSONA_LIMITS.goal) || clip(fallback.goal, PERSONA_LIMITS.goal),
+        tone: clip(persona.tone, PERSONA_LIMITS.tone) || clip(fallback.tone, PERSONA_LIMITS.tone)
       },
       memory: (Array.isArray(value?.memory) ? value.memory : []).map(copyMemory).filter(Boolean).slice(-MAX_MEMORY),
       updatedAt: Number(value?.updatedAt) || 0
@@ -639,7 +647,7 @@
     const accounts = {};
     for (const [handle, profile] of Object.entries(value?.accounts || {})) {
       const key = accountKey(handle);
-      if (key) accounts[key] = copyProfile(profile);
+      if (key) accounts[key] = copyProfile(profile, key);
     }
     return { accounts };
   }
@@ -647,7 +655,7 @@
   function profileOf(profiles, account) {
     const key = accountKey(account);
     if (!key) return copyProfile(null);
-    return profiles?.accounts?.[key] || copyProfile(null);
+    return copyProfile(profiles?.accounts?.[key], key);
   }
 
   function addMemory(profiles, account, entry, now = Date.now()) {
@@ -843,7 +851,7 @@
     "xrc-flow-pause": "暂停全部",
     "xrc-flow-start": "开始全部",
     "open-settings": "打开设置",
-    "open-advanced": "打开排班",
+    "open-advanced": "打开看板",
     "memory:remember": "写入记忆",
     "memory:forget": "删除记忆",
     "memory:memory-list": "读取记忆",
@@ -1297,6 +1305,7 @@
     pace: '<circle cx="8" cy="8" r="5.4"/><path d="M8 4.8v3.4l2 1.3"/>',
     lists: '<circle cx="6" cy="6" r="1.7"/><circle cx="10.6" cy="6.5" r="1.3"/><path d="M3.2 12.4c.5-1.7 1.6-2.6 2.8-2.6s2.3.9 2.8 2.6M9.2 10.2c.8.2 1.6.8 2 2.2"/>',
     report: '<path d="M3.2 12.6V8M8 12.6V3.4M12.8 12.6V6.2"/>',
+    board: '<rect x="2.4" y="2.4" width="4.6" height="4.6" rx="1"/><rect x="9" y="2.4" width="4.6" height="4.6" rx="1"/><rect x="2.4" y="9" width="4.6" height="4.6" rx="1"/><rect x="9" y="9" width="4.6" height="4.6" rx="1"/>',
     monitor: '<path d="M1.8 8s2.3-3.8 6.2-3.8S14.2 8 14.2 8s-2.3 3.8-6.2 3.8S1.8 8 1.8 8z"/><circle cx="8" cy="8" r="1.5"/>',
     toolbox: '<path d="M9.4 3.2a2.1 2.1 0 0 0-2.6 2.5L3.4 9.1l1.6 1.6 3.4-3.4a2.1 2.1 0 0 0 2.5-2.6L9.2 6.4 7.6 4.8l1.8-1.6z"/>',
     persona: '<circle cx="8" cy="5.6" r="2.4"/><path d="M3.4 13.4c.6-2.4 2.4-3.7 4.6-3.7s4 1.3 4.6 3.7"/>',
@@ -1529,7 +1538,7 @@
   }
 
   // Bottom tabs; low-frequency pages and settings live on the 我的 page (⌘K opens it too).
-  const COCKPIT_TABS = [["对话", "chat", "thread"], ["排班", "schedule", "advanced"], ["数据", "report", "report"], ["我的", "mine", "persona"]];
+  const COCKPIT_TABS = [["对话", "chat", "thread"], ["看板", "board", "board"], ["我的", "mine", "persona"]];
   const THEME_CHOICES = [["system", "跟随系统"], ["light", "浅色"], ["dark", "深色"]];
   // Actions that work inside the 我的 page and keep it open.
   const MINE_STAYS = new Set(["theme", "theme-set", "ip", "reset", "save-persona", "forget-memory", "profile", "model", "model-page"]);
@@ -1960,13 +1969,15 @@
       await host.openSettings?.("model");
       return "model";
     }
-    if (action === "schedule") {
+    if (action === "board" || action === "schedule") {
       await host.openAdvanced?.();
-      return "schedule";
+      paintRail(rootNode);
+      return "board";
     }
     if (action === "report") {
-      clickExisting(rootNode, "[data-xrc-report-open]");
-      return action;
+      await host.openAdvanced?.();
+      paintRail(rootNode);
+      return "board";
     }
     if (action === "monitor") {
       clickExisting(rootNode, "[data-xrc-monitor-open]");
@@ -2001,9 +2012,7 @@
 
   function currentPage(panel) {
     if (!panel?.dataset) return "chat";
-    if (panel.dataset.xrcPage === "schedule") return "schedule";
-    if (panel.dataset.xrcPage === "report") return "report";
-    if (panel.dataset.xrcPage === "monitor") return "report";
+    if (panel.dataset.xrcPage === "schedule" || panel.dataset.xrcPage === "report" || panel.dataset.xrcPage === "monitor") return "board";
     if (panel.dataset.xrcConfig === "open") return panel.dataset.xrcConfigPage || "model";
     return "chat";
   }
@@ -2228,6 +2237,7 @@
       if (rootNode.isConnected === false) { root.clearInterval?.(ticker); return; }
       if (root.document?.hidden) return;
       paintClock(rootNode);
+      paintRail(rootNode);
     }, 1000);
     ticker?.unref?.();
     loadFrame(storage).then((frame) => applyFrame(panel, frame)).catch(() => applyFrame(panel, FRAME_DEFAULT));

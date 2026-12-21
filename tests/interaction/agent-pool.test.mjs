@@ -14,6 +14,7 @@ import {
 const require = createRequire(import.meta.url)
 const extensionAgents = require('../../tools/x-reply-clipboard-extension/interactionAgentHandles.js')
 const extensionPool = require('../../tools/x-reply-clipboard-extension/interactionAgentPool.js')
+import { defaultPersonaForHandle } from '../../lib/x/workbench/poolPersonaDefaults.js'
 
 test('shared agent pool lists all handles and scales by editing one file', () => {
   assert.equal(X_INTERACTION_AGENT_POOL.length, 5)
@@ -47,4 +48,16 @@ test('extension agent pool file stays in sync with agentPool.js', () => {
   for (const agent of X_INTERACTION_AGENT_POOL) assert.equal(agent.market, INTERACTION_MARKET_ZH)
   assert.equal(findInteractionAgent('mHCncHeboklldif')?.market, 'en')
   assert.equal(findInteractionAgent('mHCncHeboklldif')?.name, 'Lantern Vale')
+})
+
+test('extension agent pool carries generated default personas for every handle', () => {
+  for (const agent of interactionAgentCatalog()) {
+    const expected = defaultPersonaForHandle(agent.handle)
+    const actual = extensionPool.personaForHandle(agent.handle)
+    assert.deepEqual(actual, expected)
+    assert.deepEqual(extensionPool.findAgent(agent.handle)?.persona, expected)
+  }
+  const main = extensionPool.personaForHandle('tarsixseveneig1')
+  assert.match(main.role, /^主号。技术作家\/个人站长/)
+  assert.doesNotMatch(main.role, /涂智岩|2aran\.com/)
 })

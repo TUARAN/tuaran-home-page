@@ -128,3 +128,59 @@
   #jjia-panel .jjia-state { padding: 4px; }
   #jjia-panel .jjia-state span { display: none; }
 }
+
+/* 统一底部菜单：对话 / 看板 / 我的；看板合并排班与数据。 */
+#jjia-panel { display: flex; flex-direction: column; }
+#jjia-panel .jjia-header, #jjia-panel .jjia-footer, #jjia-panel .jjia-bottom-nav { flex: 0 0 auto; }
+#jjia-panel .jjia-workspace, #jjia-panel .jjia-tasks-view, #jjia-panel .jjia-settings {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+#jjia-panel .jjia-bottom-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--jjia-line);
+  background: #fbfdff;
+}
+#jjia-panel .jjia-view-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  margin: 0;
+  padding: 8px 4px;
+  border: 0;
+  border-top: 2px solid transparent;
+  background: transparent;
+  color: #65758b;
+  font-size: 12px;
+  font-weight: 750;
+}
+#jjia-panel .jjia-view-tab.is-active {
+  border-top-color: var(--jjia-accent);
+  background: #f2f7ff;
+  color: #1364c8;
+  font-weight: 850;
+}
+#jjia-panel .jjia-board-view { align-content: start; }
+#jjia-panel .jjia-board-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+#jjia-panel .jjia-board-stat {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid #dbe6f3;
+  border-radius: 10px;
+  background: #f7fbff;
+}
+#jjia-panel .jjia-board-stat small { color: var(--jjia-muted); font-size: 10px; }
+#jjia-panel .jjia-board-stat strong { color: var(--jjia-text); font-size: 13px; font-weight: 800; }
+#jjia-panel .jjia-settings { padding-bottom: 18px; }
+#jjia-panel .jjia-settings-head strong { font-size: 16px; }
+#jjia-panel[data-collapsed="true"] .jjia-bottom-nav { display: none !important; }

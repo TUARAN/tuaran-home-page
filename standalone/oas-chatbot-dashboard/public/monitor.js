@@ -1,10 +1,11 @@
 ;(() => {
   const $ = (id) => document.getElementById(id)
-  const groups = {
+  const uat = {
     应用与模型: {
       image: ['镜像运行', '健康检查通过'],
       login: ['应用登录', '会话已建立'],
-      model: ['大模型调用', '模型返回有效内容'],
+      directModel: ['GLM-5.3 直连', '独立凭证验证通过'],
+      model: ['Chatbot 模型调试', '应用返回有效内容'],
       chat: ['对话查记忆', '命中项目代号'],
       knowledge: ['知识库', '命中发布前测试要求'],
     },
@@ -22,7 +23,14 @@
       fact: ['事实记忆覆盖', '原 ID 更新并清理'],
     },
   }
-  const items = Object.assign({}, ...Object.values(groups))
+  const production = {
+    正式站公开入口: {
+      portal: ['平台首页', '返回智能体平台 HTML'],
+      script: ['主脚本', '同源 JavaScript 文件可读取'],
+      style: ['样式表', '同源 CSS 文件可读取'],
+    },
+  }
+  let groups, items
   const reasons = {
     redirect: '已拒绝服务重定向',
     auth: '上游鉴权失败 · 401',
@@ -52,8 +60,23 @@
   let runs = [],
     slots = [],
     controller
-  for (const [key, [name]] of Object.entries(items)) $('metric').add(new Option(name, key))
-  $('metric').value = 'model'
+  function switchEnvironment() {
+    const prod = $('environment').value === 'production'
+    groups = prod ? production : uat
+    items = Object.assign({}, ...Object.values(groups))
+    $('scope').textContent = prod
+      ? '正式环境 · oas.139.com · 每两小时第 5 分钟检查入口资源。登录及业务能力未测。'
+      : '测试环境 UAT · 每两小时整点检查 Chatbot 和配套服务。'
+    $('metric').replaceChildren(...Object.entries(items).map(([key, [name]]) => new Option(name, key)))
+    $('metric').value = prod ? 'portal' : 'model'
+    runs = []
+    slots = []
+    $('round').replaceChildren()
+    $('freshness').textContent = '正在读取最近一轮…'
+    draw()
+    plot()
+    return load()
+  }
   function plot() {
     const key = $('metric').value
     const data = slots.map((r) => r?.report[key]?.ms ?? null)
@@ -173,7 +196,10 @@
     const selected = $('round').selectedIndex > 0 ? $('round').value : null
     try {
       const hours = Number($('hours').value)
-      const response = await fetch('/api/history?hours=' + hours, { cache: 'no-store', signal })
+      const environment = $('environment').value || 'uat'
+      const response = await fetch('/api/history?hours=' + hours + '&environment=' + environment, {
+        cache: 'no-store', signal,
+      })
       if (response.status === 401) {
         location.replace('/login')
         return
@@ -233,6 +259,7 @@
   $('metric').onchange = plot
   $('hours').onchange = $('reload').onclick = load
   window.addEventListener('resize', () => chart?.resize())
-  load()
+  $('environment').onchange = switchEnvironment
+  switchEnvironment()
   setInterval(load, 60000)
 })()

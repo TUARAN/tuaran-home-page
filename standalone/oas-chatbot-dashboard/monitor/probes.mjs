@@ -38,7 +38,7 @@ async function request(url, body, headers = {}, timeout = 18000) {
   return res
 }
 
-export async function collect(env, send = request) {
+function recorder() {
   const out = {}
   const check = async (key, fn) => {
     const t = Date.now()
@@ -50,6 +50,48 @@ export async function collect(env, send = request) {
       out[key] = { status: code === 'missing' ? 'skip' : 'fail', code, ms: Date.now() - t }
     }
   }
+  return { out, check }
+}
+
+// Production has no UAT credentials or mutation probes. Follow only the public
+// entrypoint's own, same-origin JS and CSS references, never redirects.
+export async function collectProduction(get = fetch) {
+  const { out, check } = recorder()
+  const root = 'https://oas.139.com/'
+  async function read(url, type) {
+    const res = await get(url, { redirect: 'manual', signal: AbortSignal.timeout(18000) })
+    if (res.status >= 300 && res.status < 400) throw Error('redirect')
+    if (!res.ok) throw Error('http' + res.status)
+    need(type.test(res.headers.get('content-type') || ''))
+    const content = await res.text()
+    need(content.trim().length > 0, 'empty')
+    return content
+  }
+  let html
+  await check('portal', async () => {
+    const page = await read(root, /^text\/html/i)
+    need(page.includes('智能体平台'))
+    html = page
+  })
+  if (html) {
+    for (const [key, pattern, type] of [
+      ['script', /<script\b[^>]*\bsrc=["']([^"']+\.js(?:\?[^"']*)?)["']/i, /^(text|application)\/javascript/i],
+      ['style', /<link\b[^>]*\bhref=["']([^"']+\.css(?:\?[^"']*)?)["']/i, /^text\/css/i],
+    ]) {
+      await check(key, async () => {
+        const path = html.match(pattern)?.[1]
+        need(path)
+        const url = new URL(path, root)
+        need(url.origin === new URL(root).origin && url.pathname.startsWith('/assets/'))
+        await read(url.href, type)
+      })
+    }
+  }
+  return out
+}
+
+export async function collect(env, send = request) {
+  const { out, check } = recorder()
   const json = async (...args) => (await send(...args)).json()
   const root = env.UAT_URL
   need(/^https:\/\/oasrt-test\.139\.com\/[\w/-]+\/$/.test(root), 'missing')
@@ -144,6 +186,16 @@ export async function collect(env, send = request) {
     check('image', async () => {
       const r = await json(root + 'healthz')
       need(r.ok && r.version)
+    }),
+    check('directModel', async () => {
+      need(env.UAT_MODEL_KEY, 'missing')
+      const result = await json(
+        'https://vctest.cmccsign.com/cmato-api/v1/chat/completions',
+        { model: 'GLM-5.3', messages: [{ role: 'user', content: '只回复 UAT-OK' }], stream: false },
+        { authorization: 'Bearer ' + env.UAT_MODEL_KEY },
+        35000,
+      )
+      need(result.choices?.[0]?.message?.content?.trim() === 'UAT-OK')
     }),
     application(),
     check('sandbox', sandbox),

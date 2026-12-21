@@ -1,3 +1,5 @@
+// importScripts 与 X 共用全局作用域，平台内部声明留在函数内。
+(function initXhsBackground() {
 "use strict";
 /* poster.js、receipt.js 与 xrcChatCompletion 由父 service worker importScripts 加载 */
 
@@ -440,3 +442,4 @@ if (typeof module === "object" && module.exports) {
     dispatchPermissionClick
   };
 }
+})();

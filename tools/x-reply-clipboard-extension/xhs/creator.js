@@ -865,11 +865,16 @@
     });
   }
 
-  async function boot() {
-    await loadSettings();
-    renderPanel();
+  function boot() {
+    // 先挂面板，再读后台状态；后台模型探测慢或失败也不影响面板出现。
+    try { renderPanel(); } catch (error) { /* 页面还未就绪 */ }
+    loadSettings().then(() => {
+      renderPanel();
+      if (state.running && !state.stopping) startLoop();
+    }).catch(() => {
+      try { renderPanel(); } catch (error) { /* 保留已有面板 */ }
+    });
     globalThis.XhsCommunityReceipt?.heartbeat();
-    if (state.running && !state.stopping) startLoop();
     chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
       if (message?.type !== "xhsia-run-task" || message.task !== "poster") return undefined;
       startPosterTask().then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));

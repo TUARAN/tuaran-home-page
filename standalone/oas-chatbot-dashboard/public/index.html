@@ -62,7 +62,7 @@
       <details class="pulse-panel panel"><summary>巡检口径与边界</summary>
         <p>仅在 Mac 本地双数整点执行，网站只展示同步后的结果。Mac 休眠或离线可能导致缺测或延迟同步。镜像健康检查验证服务响应，模型通过应用调试接口实际发起请求。沙箱使用 MCP 上传、执行、下载并释放临时实例，不经过模型。网络磁盘检查空间列表权限，本地持久卷未接入。</p>
         <p>记忆使用固定基准与随机无关问题，覆盖检查会短暂创建独立记录，按原 ID 更新并核对召回，随后删除。若发现残留会暂停该类写入。知识库检查发布说明中的预期内容。未执行项不计为通过，时长包含重试和异步等待。</p>
-        <p>下方为 2026 年 12 月 17 日的人工验收快照，与本地巡检分开统计。</p>
+        <p>下方为截至 2026 年 12 月 21 日的文档记录，与本地巡检分开统计。</p>
       </details>
     </section>
     <section class="hero" id="overview">
@@ -72,6 +72,10 @@
             <p class="eyebrow" id="hero-eyebrow">验证阶段 · UAT · 1.0.8</p>
             <h2 id="page-title">对接记录</h2>
             <p class="lede" id="page-lead"></p>
+            <nav class="hero-meta" aria-label="近期对接记录">
+              <a class="chip" href="#meeting-1218">12 月 18 日 · 接入端架构会议 ↗</a>
+              <a class="chip" href="#retest-1221">12 月 21 日 · UAT 追加测评 ↗</a>
+            </nav>
             <div class="hero-meta" id="hero-meta"></div>
           </div>
           <div class="hero-badge" aria-hidden="true">
@@ -186,12 +190,12 @@
           <article class="panel chart-panel timeline-panel">
             <div class="panel-head">
               <div>
-                <p class="eyebrow">有记录的验证事件</p>
+                <p class="eyebrow">有记录的对接事件</p>
                 <h2>按日期分布</h2>
               </div>
               <span class="panel-note">来源：时间线</span>
             </div>
-            <div class="timeline-chart" id="timeline-chart" role="img" aria-label="按日期分布的验证事件数量图"></div>
+            <div class="timeline-chart" id="timeline-chart" role="img" aria-label="按日期分布的对接事件数量图"></div>
           </article>
         </div>
         <ol class="timeline" id="timeline-list"></ol>

@@ -422,7 +422,7 @@ test('a manually opened X tab stays a spectator while the registered tab owns th
   assert.match(source, /if \(!spectatorTab && saved\.running && !launchedStart\)/)
   const backgroundSource = await readFile(new URL('background.js', extensionDir), 'utf8')
   assert.match(backgroundSource, /if \(!probe\?\.ok \|\| !probe\.scheduleEnabled\) continue/)
-  assert.match(backgroundSource, /waiting\.length === 1 \? waiting\[0\] : null/)
+  assert.match(backgroundSource, /return waiting\[0\] \|\| null;/)
   assert.match(backgroundSource, /manualStartTabId/)
   assert.match(backgroundSource, /preferSenderTab/)
 })
@@ -7891,7 +7891,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.equal(manifest.manifest_version, 3)
   assert.equal(manifest.name, '大互动智能体')
   const { X_EXTENSION_LATEST_VERSION } = await import('../../lib/community/xExtensionVersion.js')
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.29.0')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.30.0')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.match(content, /\$\{score\}分/)
   assert.match(backgroundSource, /SCHEDULE_PRIORITY_HINT = "按队列轮转；旧优先级分数不影响排班"/)
@@ -9807,7 +9807,7 @@ test('full flow starts one shared execution tab and keeps all eight tasks in one
       },
     },
     tabs: {
-      async query() { return [] },
+      async query() { return [...liveTabs.values()] },
       async get(id) {
         if (!liveTabs.has(id)) throw new Error('tab closed')
         return liveTabs.get(id)
@@ -10042,7 +10042,7 @@ test('a waiting comment saves its deadline before the shared tab switches tasks'
       local: { async get(key) { return { [key]: local[key] } }, async set(value) { Object.assign(local, value); if (value.xrcTaskSchedule) order.push('saved') } },
     },
     tabs: {
-      async query() { return [] },
+      async query() { return [...tabs.values()] },
       async get(id) { if (!tabs.has(id)) throw new Error('closed'); return tabs.get(id) },
       async sendMessage(id, message) { return message.type === 'xrc-task-suspend' ? { ok: true } : { ok: true, mode: 'timeline', phase: 'paused', waitUntil: Date.now() + 3600000 } },
       async update(id, options) {

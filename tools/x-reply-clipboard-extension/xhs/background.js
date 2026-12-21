@@ -189,6 +189,12 @@ function isXhsTaskTab(tab) {
     return host === "www.xiaohongshu.com" || host === "creator.xiaohongshu.com";
   } catch { return false; }
 }
+async function openXhsTabs() {
+  try {
+    const tabs = await chrome.tabs.query({ url: ["https://www.xiaohongshu.com/*", "https://creator.xiaohongshu.com/*"] });
+    return Array.isArray(tabs) ? tabs.filter(isXhsTaskTab) : [];
+  } catch { return []; }
+}
 async function ensureXhsSchedulerTab(task, { focus = false, adoptTabId = null } = {}) {
   const item = xhsTaskCore().taskById(task);
   if (!item) throw new Error("未知小红书任务");
@@ -201,14 +207,15 @@ async function ensureXhsSchedulerTab(task, { focus = false, adoptTabId = null } 
     } catch { tab = null; }
   }
   if (!tab) {
-    tab = await chrome.tabs.create({ url: item.page, active: focus });
-  } else {
-    let same = false;
-    try { same = new URL(tab.url || "").href === new URL(item.page).href; } catch { same = false; }
-    if (!same) tab = await chrome.tabs.update(tab.id, { url: item.page, active: focus });
-    else if (focus) tab = await chrome.tabs.update(tab.id, { active: true });
+    const openTabs = await openXhsTabs();
+    tab = openTabs.find((entry) => Number.isInteger(entry?.id) && entry.id > 0) || null;
   }
-  await writeXhsScheduler({ tabId: tab.id, activeTask: task, dispatchedAt: Date.now() });
+  if (!tab) throw new Error("请先打开小红书页面");
+  let same = false;
+  try { same = new URL(tab.url || "").href === new URL(item.page).href; } catch { same = false; }
+  if (!same) tab = await chrome.tabs.update(tab.id, { url: item.page, active: focus });
+  else if (focus) tab = await chrome.tabs.update(tab.id, { active: true });
+  await writeXhsScheduler({ tabId: tab.id, activeTask: task, dispatchedAt: Date.now(), waiting: "" });
   return tab;
 }
 async function kickXhsScheduler({ prefer = "", adoptTabId = null } = {}) {
@@ -221,11 +228,16 @@ async function kickXhsScheduler({ prefer = "", adoptTabId = null } = {}) {
   }
   const task = xhsTaskCore().nextDueTask({ settings, state, now, prefer });
   if (!task) {
-    await writeXhsScheduler({ activeTask: "", dispatchedAt: 0 });
+    await writeXhsScheduler({ activeTask: "", dispatchedAt: 0, waiting: "" });
     return { ok: true, task: "" };
   }
-  await ensureXhsSchedulerTab(task, { adoptTabId });
-  return { ok: true, task };
+  const openTabs = await openXhsTabs();
+  if (!openTabs.length) {
+    await writeXhsScheduler({ activeTask: "", dispatchedAt: 0, waiting: "未打开小红书页面，打开后自动运行" });
+    return { ok: true, task: "", waiting: "site-closed" };
+  }
+  await ensureXhsSchedulerTab(task, { adoptTabId: adoptTabId || openTabs[0]?.id });
+  return { ok: true, task, waiting: "" };
 }
 async function saveXhsTaskState(task, patch) {
   const core = xhsTaskCore();
@@ -238,13 +250,15 @@ async function saveXhsTaskState(task, patch) {
 async function runXhsTaskNow(task, { focus = true, adoptTabId = null } = {}) {
   const core = xhsTaskCore();
   if (!core.taskById(task)) throw new Error("未知小红书任务");
+  const openTabs = await openXhsTabs();
+  if (!openTabs.length) throw new Error("请先打开小红书页面");
   const stored = await chrome.storage.local.get([core.SETTINGS_KEY, core.STATE_KEY]);
   const settings = core.normalizeSettings(stored[core.SETTINGS_KEY]);
   settings.enabled[task] = true;
   const state = core.normalizeState(stored[core.STATE_KEY]);
   state[task].nextAt = 0;
   await chrome.storage.local.set({ [core.SETTINGS_KEY]: settings, [core.STATE_KEY]: state });
-  const tab = await ensureXhsSchedulerTab(task, { focus, adoptTabId });
+  const tab = await ensureXhsSchedulerTab(task, { focus, adoptTabId: Number.isInteger(adoptTabId) ? adoptTabId : openTabs[0]?.id });
   return { ok: true, tabId: tab?.id || null, task };
 }
 async function updateXhsTaskActivity(message) {

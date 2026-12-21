@@ -1,3 +1,4 @@
+import WeeklyReport from './WeeklyReport'
 import { parseContentWeeklyDays } from '../../../../lib/admin/contentWeeklyDays.mjs'
 import AdminPageGate from '../../components/AdminPageGate'
 import ContentWeeklyClient from './ContentWeeklyClient'
@@ -16,6 +17,13 @@ export const metadata = {
 
 export default async function AdminContentWeeklyPage({ searchParams }) {
   const params = await searchParams
+  if (typeof params?.week === 'string') {
+    return (
+      <AdminPageGate label="站点周报" returnTo={`/admin/content-weekly?week=${encodeURIComponent(params.week)}`}>
+        <WeeklyReport key={params.week} week={params.week} />
+      </AdminPageGate>
+    )
+  }
   const initialDays = parseContentWeeklyDays(params?.days)
 
   return (

@@ -140,3 +140,8 @@ test('presentNotification fills type label, href and destination together', () =
   assert.equal(isInteractionNotification('rss_update'), false)
   assert.equal(isInteractionNotification('automation_monitor'), false)
 })
+
+test('weekly notification carries its original Monday through the open link', () => {
+  const row = presentNotification({ type: 'weekly_summary', article_key: 'system:weekly:2026-12-14' }, {})
+  assert.equal(notificationOpenHref(row.href, 21), '/admin/content-weekly?week=2026-12-14&notification=21#notification-destination')
+})

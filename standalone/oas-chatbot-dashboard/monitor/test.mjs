@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { decode } from './mcp.mjs'
 import { overwrite, reason, collect } from './probes.mjs'
-import { run } from './worker.mjs'
 import { onRequestGet } from '../functions/api/history.js'
 
 test('MCP supports SSE without trailing newline, notifications and JSON', async () => {
@@ -59,11 +58,6 @@ test('stale markers stop writes and errors are never copied', async () => {
   assert.equal(report.image.status, 'fail')
   assert.equal(report.model, undefined)
   assert.ok(!JSON.stringify(report).includes('private'))
-})
-
-test('duplicate delivery does not repeat the probe', async () => {
-  const db = { prepare: () => ({ bind: () => ({ run: async () => ({ meta: { changes: 0 } }) }) }) }
-  await run(db, {}, 123, () => assert.fail())
 })
 
 test('history allows fixed ranges and represents incomplete runs', async () => {

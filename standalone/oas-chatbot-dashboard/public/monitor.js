@@ -24,6 +24,7 @@
   }
   const items = Object.assign({}, ...Object.values(groups))
   const reasons = {
+    redirect: '已拒绝服务重定向',
     auth: '上游鉴权失败 · 401',
     dns: '握手失败 · 域名解析',
     network: '网络或响应异常',
@@ -42,9 +43,9 @@
     empty: '没有有效内容',
   }
   const labels = { ok: '通过', partial: '异常', fail: '失败', skip: '未测' }
-  const hour = 3600000
-  const stamp = (t) => new Date(t + 8 * hour).toISOString().slice(5, 16).replace('T', ' ')
-  const origin = (r) => (r.source === 'local' ? '本地首测' : '云端')
+  const interval = 7200000
+  const stamp = (t) => new Date(t + 8 * 3600000).toISOString().slice(5, 16).replace('T', ' ')
+  const origin = (r) => r.source === 'local' ? '本地首测' : 'Mac 本地'
   const duration = (ms) => (ms == null ? '—' : ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + ' s')
   const state = (r) => (r?.code === 'duplicate' ? 'partial' : labels[r?.status] ? r.status : 'skip')
   const chart = window.echarts?.init($('latency'))
@@ -163,7 +164,7 @@
       runs.length +
       ' 次记录，' +
       slots.filter((r) => r.gap).length +
-      ' 个小时无记录（含启用前） · 灰色表示未测或无记录'
+      ' 个时段无记录（含启用前） · 灰色表示未测或无记录'
   }
   async function load() {
     controller?.abort()
@@ -184,7 +185,7 @@
       const now = Date.now(),
         latest = runs[0],
         last = runs.find((x) => x.finished)
-      $('freshness').className = !last || now - last.finished > 75 * 60000 ? 'warn' : ''
+      $('freshness').className = !last || now - last.finished > 135 * 60000 ? 'warn' : ''
       $('freshness').textContent = latest
         ? '最近启动 ' +
           stamp(latest.started) +
@@ -198,15 +199,15 @@
           ($('freshness').className ? ' · 尚无近期完整记录' : '')
         : '所选范围暂无巡检记录'
       slots = []
-      const byHour = new Map()
+      const bySlot = new Map()
       for (const row of runs.slice().reverse()) {
-        const h = Math.floor(row.started / hour)
-        if (!byHour.has(h)) byHour.set(h, [])
-        byHour.get(h).push(row)
+        const h = Math.floor(row.started / interval)
+        if (!bySlot.has(h)) bySlot.set(h, [])
+        bySlot.get(h).push(row)
       }
-      for (let i = hours - 1; i >= 0; i--) {
-        const h = Math.floor(now / hour) - i
-        slots.push(...(byHour.get(h) || [{ gap: true, started: h * hour, report: {} }]))
+      for (let i = hours / 2 - 1; i >= 0; i--) {
+        const h = Math.floor(now / interval) - i
+        slots.push(...(bySlot.get(h) || [{ gap: true, started: h * interval, report: {} }]))
       }
       $('round').replaceChildren(
         ...runs.map(

@@ -17,7 +17,7 @@
     <a class="side-brand" href="#top"><span class="brand-mark" aria-hidden="true">O</span><span><strong>OAS × Chatbot</strong><small>对接看板</small></span></a>
     <p class="side-label">看板导航</p>
     <nav>
-      <a href="#monitor"><span>●</span>小时巡检</a>
+      <a href="#monitor"><span>●</span>本地巡检</a>
       <a href="#overview"><span>01</span>历史总览</a>
       <a href="#risks"><span>02</span>优先风险</a>
       <a href="#checklist"><span>03</span>建设状态</a>
@@ -50,7 +50,7 @@
           <h2>服务状态与历史</h2>
           <label>查看轮次 <select id="round" aria-label="查看巡检轮次"></select></label>
         </div>
-        <div id="legend">每小时整点执行 · 北京时间 · 页面每分钟刷新</div>
+        <div id="legend">每 2 小时本地执行 · 北京时间 · 页面每分钟刷新</div>
         <div id="matrix"></div>
         <p id="coverage"></p>
       </article>
@@ -60,9 +60,9 @@
         <p id="timing"></p>
       </article>
       <details class="pulse-panel panel"><summary>巡检口径与边界</summary>
-        <p>每次从外部访问 UAT。镜像健康检查验证服务响应，模型通过应用调试接口实际发起请求。沙箱使用 MCP 上传、执行、下载并释放临时实例，不经过模型。网络磁盘检查空间列表权限，本地持久卷未接入。</p>
+        <p>仅在 Mac 本地双数整点执行，网站只展示同步后的结果。Mac 休眠或离线可能导致缺测或延迟同步。镜像健康检查验证服务响应，模型通过应用调试接口实际发起请求。沙箱使用 MCP 上传、执行、下载并释放临时实例，不经过模型。网络磁盘检查空间列表权限，本地持久卷未接入。</p>
         <p>记忆使用固定基准与随机无关问题，覆盖检查会短暂创建独立记录，按原 ID 更新并核对召回，随后删除。若发现残留会暂停该类写入。知识库检查发布说明中的预期内容。未执行项不计为通过，时长包含重试和异步等待。</p>
-        <p>下方为 2026 年 12 月 17 日的人工验收快照，与小时巡检分开统计。</p>
+        <p>下方为 2026 年 12 月 17 日的人工验收快照，与本地巡检分开统计。</p>
       </details>
     </section>
     <section class="hero" id="overview">

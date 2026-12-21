@@ -42,30 +42,16 @@ node standalone/oas-chatbot-dashboard/check-data.mjs
 ./standalone/oas-chatbot-dashboard/deploy.sh preview
 ```
 
-## 每小时巡检
+## 本地巡检与数据同步
 
-Cloudflare Worker 独立于 Pages，每小时整点执行一次，无需本地电脑在线。Worker 只有 scheduled 入口。页面刷新只读历史，不会触发模型调用或写入记忆。保持现有 Pages 项目与独立 D1 绑定，避免把主站数据库接入看板。
+仅在登录用户的 Mac 上按系统时区的双数整点运行，默认北京时间 00:00、02:00 … 22:00。Pages 只处理登录、静态资源和历史查询。页面每分钟读取 D1 快照，不调用 OAS。无云端定时器、无远程触发接口。
 
-- `monitor/probes.mjs` 检查应用、沙箱、两库和网络磁盘。模型走 UAT 的已登录调试接口。凭证失效时如实记录失败，不自动切换服务商。
-- 沙箱用临时文件校验上传、执行和下载，在 finally 中释放。网盘只读空间列表，不写业务文件。本地持久卷没有挂载探针，显示未测。
-- 召回检查依赖已有的测试基准。覆盖用例分别创建带随机标识的自定义、事实记忆，按新 ID 更新、召回后清理。发现上轮 OASPROBE 标记或首屏过满时暂停该类写入。若异步任务过晚完成，需在控制台核对记录和审计后清理。每小时会消耗模型、沙箱和记忆服务配额。
-- `checks` 按触发毫秒时间戳去重。先写启动记录，成功收集后写结束时间与脱敏状态。中断与无记录分别展示。D1 保留逐轮记录，公开接口只读最近 24、168、720 小时。每分钟重读，超过 75 分钟没有完整结果时提示。
-- 轮次来源区分本地首测和云端。浏览器不持有任何 UAT 凭证。不要将原始响应、用户内容、凭证、实例地址或资源标识写进公开报告。
-
-### 验证和部署
-
-在此目录执行。首次初始化独立数据库后，两个 Wrangler 配置须指向同一库。部署前通过 Worker secrets 设置 UAT_URL（实例根路径，带尾斜线）、UAT_LOGIN（账号和密码以冒号分隔）、MEM_KEY、TOOLS_KEY、TEMPLATE。凭证仅放在受保护的外部文件或密钥管理器中。更新 Worker 保留已有 secrets。
-
-```sh
-node check-data.mjs
-node --test monitor/test.mjs monitor/ui.test.mjs
-wrangler d1 execute HEALTH --remote --file monitor/schema.sql
-wrangler deploy -c monitor/wrangler.toml
-./deploy.sh preview
-./deploy.sh
-```
-
-检查 `/api/history?hours=24` 返回的最新云端记录及完成时间。停用时清空 Worker 配置的 crons 后重新部署，历史查询仍然可用。静态 HTTP 服务仅适合预览历史快照，巡检接口需用 Wrangler Pages 环境。
+- 首次准备独立数据库后，用 Wrangler 在此目录执行 `wrangler d1 execute HEALTH --remote --file monitor/schema.sql`。部署 Pages 用 `./deploy.sh`，不要把探测密钥配置到网站。
+- 安装或更新时执行 `./monitor/install-mac.sh <本机密钥 JSON 路径> <长期可用的 Wrangler 绝对路径>`。本机文件包含 UAT_URL（实例根路径，含尾斜线）、UAT_LOGIN（账号与密码以冒号分隔）、MEM_KEY、TOOLS_KEY、TEMPLATE。安装器复制运行文件与私有配置到 `~/Library/Application Support/oas-hourly/` 并注册 LaunchAgent。
+- 需用户已登录、电脑唤醒、网络可用且 Wrangler 授权有效。休眠时 launchd 可能在醒来后合并补跑。仅同步时间戳、来源、固定状态码和耗时。上传失败保留本地 pending 文件，下次重传。查看 runs.log、errors.log 或 `launchctl print gui/$(id -u)/com.tuaran.oas-hourly`。停止用 `launchctl bootout gui/$(id -u)/com.tuaran.oas-hourly`。
+- D1 按启动毫秒时间戳去重，页面仅查最近 24 小时、7 天或 30 天本地记录。135 分钟无完整结果会提示。登录只用于查看，不会发起测试。
+- 模型使用实例调试接口。沙箱用独立文件验证上传、执行、下载和销毁。网盘只读空间列表。本地持久卷未接入，显示未测。记忆用固定基准和无关问题，覆盖测试分别创建随机标记的自定义与事实记录，按原 ID 更新、召回后清理。检测到旧标记或首屏过满会暂停该类写入。服务延迟导致的残留需在控制台核对。各项实测会消耗对应配额。
+- 验证用 `node check-data.mjs` 和 `node --test monitor/test.mjs monitor/*.test.mjs`。
 
 ## 访问控制
 

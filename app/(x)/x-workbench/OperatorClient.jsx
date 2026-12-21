@@ -4,32 +4,44 @@ import { useCallback, useEffect, useState } from 'react'
 
 import AgentTab from './AgentTab'
 import PersonaRolesTab from './PersonaRolesTab'
+import PlatformPicker, { useWorkbenchPlatform } from './PlatformPicker'
 import OpsFrame from './ops/OpsFrame'
 import PluginConsole from './ops/PluginConsole'
 import { useSharedSession } from './sharedSession'
 import { call } from './api'
+import { workbenchPlatform } from '../../../lib/x/workbench/platforms.mjs'
 import u from './ui.module.css'
 import s from './ops.module.css'
 
-// 后台分区。普通用户只有「账号与插件」；排班和动作明细只给站长，不留占位。
+// 后台先按平台切换，再进入该平台的分区。X 有账号绑定与角色设定；掘金、小红书只有插件。
 const TABS = [
   { id: 'accounts', label: '账号与插件' },
-  { id: 'roles', label: '角色设定', owner: true },
+  { id: 'roles', label: '角色设定', owner: true, platforms: ['x'] },
   { id: 'schedule', label: '排班', owner: true },
   { id: 'events', label: '动作明细', owner: true },
 ]
 
-const TAB_COPY = {
-  accounts: '绑定账号并连接浏览器插件；X、掘金与小红书共用同一套配对。',
-  roles: '维护公开首页展示的角色定位、目标与回复语气。',
-  schedule: '查看插件现场、远程启停与各项任务的排班状态。',
-  events: '按日期回看插件确认执行的每一条动作。',
+const PLATFORM_LABELS = { x: 'X', juejin: '掘金', xhs: '小红书' }
+
+function tabCopy(platform, tab) {
+  const label = PLATFORM_LABELS[platform] || 'X'
+  if (tab === 'accounts') {
+    return platform === 'x'
+      ? '绑定 X 账号并连接浏览器插件；角色、排班与动作明细都在 X 平台下查看。'
+      : `查看${label}插件现场、心跳与当前任务；${label}任务在已登录${label}页面的插件里运行，不绑定 X 账号。`
+  }
+  if (tab === 'roles') return '维护 X 账号在公开首页展示的定位、目标与回复语气。'
+  if (tab === 'schedule') return `查看${label}插件现场与各项任务的排班状态。`
+  if (tab === 'events') return `按日期回看${label}插件确认执行的每一条动作。`
+  return ''
 }
 
 const readTab = () => new URLSearchParams(window.location.search).get('tab') || 'accounts'
 
 export default function OperatorClient() {
   const { isOwner, loading: sessionLoading } = useSharedSession()
+  const [platform, setPlatform] = useWorkbenchPlatform()
+  const platformMeta = workbenchPlatform(platform)
   const [signedIn, setSignedIn] = useState(false)
   const [ready, setReady] = useState(false)
   const [accounts, setAccounts] = useState([])
@@ -60,9 +72,10 @@ export default function OperatorClient() {
     return () => window.removeEventListener('popstate', onPop)
   }, [])
 
-  const tabs = TABS.filter((item) => !item.owner || isOwner)
-  const title = isOwner ? '站长后台' : '账号与插件'
-  // 会话读完前先停在默认分区，读完后非站长访问 ?tab=schedule 也落回账号与插件
+  const tabs = TABS
+    .filter((item) => (!item.owner || isOwner) && (!item.platforms || item.platforms.includes(platform)))
+    .map((item) => (item.id === 'accounts' && platform !== 'x' ? { ...item, label: '插件状态' } : item))
+  const title = isOwner ? '站长后台' : (platform === 'x' ? '账号与插件' : '插件状态')
   const current = !sessionLoading && tabs.some((item) => item.id === tab) ? tab : 'accounts'
 
   useEffect(() => {
@@ -101,23 +114,33 @@ export default function OperatorClient() {
           <div>
             <p className={s.opsKicker}>{isOwner ? 'Owner Console' : 'Account & Plugin'}</p>
             <h1 className={s.opsHeroTitle}>{title}</h1>
-            <p className={s.opsHeroDesc}>{TAB_COPY[current] || TAB_COPY.accounts}</p>
+            <p className={s.opsHeroDesc}>{tabCopy(platform, current)}</p>
           </div>
           <div className={s.opsHeroChips} aria-label="后台范围">
-            <span>X</span><span>掘金</span><span>小红书</span><span>插件配对</span>
+            <span>{platformMeta.label}</span>
+            {platform === 'x'
+              ? <><span>账号与角色</span><span>插件配对</span><span>排班</span></>
+              : <><span>插件状态</span><span>排班</span><span>动作明细</span></>}
           </div>
         </header>
       ) : null}
-      {ready && signedIn && current === 'accounts' && (
+      {ready && signedIn ? <PlatformPicker platform={platform} onChange={setPlatform} /> : null}
+      {ready && signedIn && current === 'accounts' && platform === 'x' && (
         <>
-          <p className={`${u.hint} ${s.opsLead}`}>绑定 X 账号、配对浏览器插件。六路角色可在「角色设定」维护，插件会同步站点人格；掘金与小红书任务同样由这套插件执行。</p>
+          <p className={`${u.hint} ${s.opsLead}`}>绑定 X 账号、配对浏览器插件。六路角色可在「角色设定」维护，插件会同步站点人格；掘金与小红书按各自平台查看插件现场。</p>
           <AgentTab accounts={accounts} active={handle} onSelect={setHandle} onAccounts={loadAccounts} />
-          <PluginConsole view="devices" />
+          <PluginConsole view="devices" platform="x" />
         </>
       )}
-      {ready && signedIn && current === 'roles' && isOwner && <PersonaRolesTab accounts={accounts} onAccounts={loadAccounts} />}
-      {ready && signedIn && current === 'schedule' && <PluginConsole view="schedule" />}
-      {ready && signedIn && current === 'events' && <PluginConsole view="events" />}
+      {ready && signedIn && current === 'accounts' && platform !== 'x' && (
+        <>
+          <p className={`${u.hint} ${s.opsLead}`}>{platformMeta.intro} 这里只查看插件现场与回执，不绑定 X 账号。</p>
+          <PluginConsole view="devices" platform={platform} />
+        </>
+      )}
+      {ready && signedIn && current === 'roles' && isOwner && platform === 'x' && <PersonaRolesTab accounts={accounts} onAccounts={loadAccounts} />}
+      {ready && signedIn && current === 'schedule' && <PluginConsole view="schedule" platform={platform} />}
+      {ready && signedIn && current === 'events' && <PluginConsole view="events" platform={platform} />}
     </OpsFrame>
   )
 }

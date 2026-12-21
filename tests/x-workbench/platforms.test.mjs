@@ -18,3 +18,19 @@ test('home workbench renders platform picker before account grid', async () => {
   assert.match(source, /platform === 'xhs'/)
   assert.match(source, /platform === 'x'/)
 })
+
+test('ops admin switches platform first: X binds accounts and roles, juejin/xhs only see plugin', async () => {
+  const [ops, plugin] = await Promise.all([
+    readFile(new URL('../../app/(x)/x-workbench/OperatorClient.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../app/(x)/x-workbench/ops/PluginConsole.jsx', import.meta.url), 'utf8'),
+  ])
+  assert.match(ops, /useWorkbenchPlatform/)
+  assert.match(ops, /<PlatformPicker platform=\{platform\} onChange=\{setPlatform\} \/>/)
+  assert.match(ops, /platform === 'x' && \([\s\S]*?<AgentTab accounts=\{accounts\}/)
+  assert.match(ops, /platform !== 'x'[\s\S]*?不绑定 X 账号/)
+  assert.match(ops, /platforms: \['x'\]/)
+  assert.match(ops, /current === 'roles'[\s\S]*?platform === 'x'/)
+  assert.match(ops, /<PluginConsole view="schedule" platform=\{platform\} \/>/)
+  assert.doesNotMatch(ops, /<PluginConsole view="devices" \/>/)
+  assert.doesNotMatch(plugin, /opsPlatformTabs|useState\('x'\)/)
+})

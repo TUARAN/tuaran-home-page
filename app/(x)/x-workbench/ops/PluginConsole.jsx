@@ -53,9 +53,8 @@ const VIEW_HEAD = {
   events: ['动作明细', '插件确认执行的每一条动作'],
 }
 
-export default function PluginConsole({ view = 'devices' }) {
+export default function PluginConsole({ view = 'devices', platform = 'x' }) {
   const [date, setDate] = useState(todayInShanghai)
-  const [platform, setPlatform] = useState('x')
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -151,15 +150,9 @@ export default function PluginConsole({ view = 'devices' }) {
         <p className={u.sectionQ}>{question}</p>
       </div>
 
-      <div className={s.opsPlatformTabs} role="tablist" aria-label="后台平台">
-        {[['x', 'X'], ['juejin', '掘金'], ['xhs', '小红书']].map(([value, label]) => (
-          <button key={value} type="button" role="tab" aria-selected={platform === value} className={platform === value ? s.opsPlatformOn : ''} onClick={() => setPlatform(value)}>{label}</button>
-        ))}
-        <span>{platform === 'x' ? 'X 账号日报、排班与动作明细' : platform === 'juejin' ? '掘金签到、沸点与草稿回执' : '小红书推荐评论、笔记浇给与高质帖管理回执'}</span>
-      </div>
       {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}
       {note ? <p className={u.hint} role="status">{note} · 更新于 {clock(Date.now())}</p> : null}
-      <p className={u.hint}>远程启停、排班和动作明细在这里看。名录采集、推文转 PDF、共享雷达配对要读 X 页面，仍在插件「设置中心 › 低频工具」里运行。</p>
+      <p className={u.hint}>{platform === 'x' ? '远程启停、排班和动作明细在这里看。名录采集、推文转 PDF、共享雷达配对要读 X 页面，仍在插件「设置中心 › 低频工具」里运行。' : `${platform === 'juejin' ? '掘金' : '小红书'} 任务由已登录对应网站的浏览器插件执行，这里只读插件现场与回执；不绑定 X 账号。`}</p>
       {view !== 'events' ? (
       <div className={s.consoleGrid}>
         {devices.map((device) => {

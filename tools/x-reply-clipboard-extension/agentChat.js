@@ -1212,6 +1212,11 @@
     }
     const message = rootNode.querySelector?.("[data-xrc-agent-profile-note]");
     if (message) message.textContent = note || (key ? "" : "读不到当前账号，打开 X 并登录后再设置。");
+    const personaState = rootNode.querySelector?.("[data-xrc-agent-persona-state]");
+    if (personaState) {
+      const filled = ["role", "goal", "tone"].filter((field) => String(profile.persona[field] || "").trim()).length;
+      personaState.textContent = filled ? `已填 ${filled}/3` : "未设置";
+    }
     const count = rootNode.querySelector?.("[data-xrc-agent-memory-count]");
     if (count) count.textContent = `${profile.memory.length}/${MAX_MEMORY}`;
     paintMemoryCard(rootNode, profiles, key);
@@ -1219,7 +1224,7 @@
     if (!list) return;
     while (list.firstChild) list.removeChild(list.firstChild);
     if (!profile.memory.length) {
-      list.append(el("li", "xrc-agent-activity-empty", "说「记住：……」，或确认智能体提议的记忆，会按账号保存在这里。"));
+      list.append(el("li", "xrc-agent-activity-empty", "还没有记忆。在对话里说「记住：……」即可。"));
       return;
     }
     for (const item of profile.memory) {
@@ -1597,6 +1602,14 @@
     return { section, head, small };
   }
 
+  // 「我的」里的表单默认收起，只在需要改的时候展开。
+  function mineFold(label, ...children) {
+    const fold = el("details", "xrc-agent-mine-fold");
+    fold.setAttribute("data-xrc-agent-mine-fold", "");
+    fold.append(el("summary", "", label), ...children);
+    return fold;
+  }
+
   function mineGroup(title, note, ...sections) {
     const group = el("div", "xrc-agent-mine-group");
     const label = el("div", "xrc-agent-mine-group-label");
@@ -1623,10 +1636,11 @@
     head.append(titles);
     const body = el("div", "xrc-agent-mine-body");
 
-    const who = mineSection("account", "当前账号", "社区、版本和出口 IP", "persona").section;
+    const who = mineSection("account", "当前账号", "", "persona").section;
     who.append(chromeReadout("xrc-agent-menu-meta"));
 
-    const persona = mineSection("profile", "人格", "只作用于当前账号，排在原则之后", "spark").section;
+    const personaBlock = mineSection("profile", "人格", "只作用于当前账号", "spark");
+    const persona = personaBlock.section;
     const fields = el("div", "xrc-agent-mine-fields");
     for (const [field, label, hint] of [
       ["role", "账号定位", "例如：中文 AI 工具圈，主做开发者互动"],
@@ -1646,7 +1660,11 @@
     note.setAttribute("data-xrc-agent-profile-note", "");
     const actions = el("div", "xrc-agent-mine-actions");
     actions.append(note, actionButton("保存人格", "save-persona", "xrc-agent-command is-confirm", "check"));
-    persona.append(fields, actions);
+    // 表单默认收起：一行显示填了几项，点「编辑」才展开三个输入框。
+    const personaState = el("span", "xrc-agent-mine-pill", "");
+    personaState.setAttribute("data-xrc-agent-persona-state", "");
+    personaBlock.head.append(personaState);
+    persona.append(mineFold("编辑人格", fields, actions));
 
     const memory = mineSection("memory", "记忆", "", "prompts");
     memory.small.textContent = "对话里让它记住的事";
@@ -1657,14 +1675,14 @@
     list.setAttribute("data-xrc-agent-memory-list", "");
     memory.section.append(list);
 
-    const model = mineSection("model", "模型", "默认开箱即用；也可以换成自己的 OpenAI 兼容模型", "model").section;
+    const model = mineSection("model", "模型", "默认开箱即用，可换成自己的接口", "model").section;
     const slot = el("div", "xrc-agent-mine-model");
     slot.setAttribute("data-xrc-agent-mine-model", "");
     // Replaced by the real model form once the host mounts it.
     slot.append(actionButton("打开模型设置", "model-page", "xrc-agent-command", "model"));
-    model.append(slot);
+    model.append(mineFold("更换模型", slot));
 
-    const theme = mineSection("theme", "外观", "浅色、深色，或跟随系统", "theme", true).section;
+    const theme = mineSection("theme", "外观", "", "theme", true).section;
     const choices = el("div", "xrc-agent-mine-choices");
     choices.setAttribute("role", "radiogroup");
     choices.setAttribute("aria-label", "外观");
@@ -1724,7 +1742,10 @@
     paintRail(rootNode);
     const store = sessions.get(rootNode);
     if (store?.threads) paintActivity(rootNode, store);
-    if (section) rootNode.querySelector?.(`[data-xrc-agent-mine-section="${section}"]`)?.scrollIntoView?.({ block: "start" });
+    const target = section ? rootNode.querySelector?.(`[data-xrc-agent-mine-section="${section}"]`) : null;
+    const fold = target?.querySelector?.("[data-xrc-agent-mine-fold]");
+    if (fold && (focus || section === "profile" || section === "model")) fold.open = true;
+    target?.scrollIntoView?.({ block: "start" });
     if (focus) rootNode.querySelector?.(focus)?.focus?.();
     return "mine";
   }

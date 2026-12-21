@@ -199,9 +199,9 @@
     const value = String(text || "").trim();
     if (!value) return;
     appendAgentMessage("user", value);
-    if (/任务卡|任务|排班/.test(value)) {
-      showView("tasks");
-      appendAgentMessage("assistant", "已打开任务卡，可以勾选或立即执行单个掘金任务。");
+    if (/看板|任务卡|任务|排班/.test(value)) {
+      showView("board");
+      appendAgentMessage("assistant", "已打开看板，可以看数据、勾选或立即执行单个掘金任务。");
       return;
     }
     if (/签到|补签/.test(value)) {
@@ -517,24 +517,28 @@
     } catch (error) { status(error.message || "打开任务页失败"); }
   }
   function showView(view) {
-    activeView = view === "tasks" ? "tasks" : "chat";
-    if (ui.workspace) ui.workspace.hidden = settingsOpen || activeView !== "chat";
-    if (ui.tasksView) ui.tasksView.hidden = settingsOpen || activeView !== "tasks";
+    const next = view === "board" || view === "tasks" ? "board" : view === "mine" || view === "settings" ? "mine" : "chat";
+    activeView = next;
+    settingsOpen = next === "mine";
+    if (ui.workspace) ui.workspace.hidden = next !== "chat";
+    if (ui.tasksView) ui.tasksView.hidden = next !== "board";
+    if (ui.settingsPane) ui.settingsPane.hidden = next !== "mine";
     ui.viewTabs?.querySelectorAll("[data-jjia-view]").forEach((button) => {
-      const on = button.dataset.jjiaView === activeView;
+      const on = button.dataset.jjiaView === next;
       button.classList.toggle("is-active", on);
       button.setAttribute("aria-selected", String(on));
     });
-    if (activeView === "tasks") renderTaskCards();
+    if (ui.gear) ui.gear.setAttribute("aria-expanded", String(settingsOpen));
+    if (next === "board") {
+      renderTaskCards();
+      renderBoardData();
+    }
+    if (next === "mine") refreshModelReady().then(() => refreshPanel()).catch(() => {});
   }
   function showSettings(open) {
-    settingsOpen = open;
     if (!open) pendingStart = "";
-    if (ui.workspace) ui.workspace.hidden = open || activeView !== "chat";
-    if (ui.tasksView) ui.tasksView.hidden = open || activeView !== "tasks";
-    if (ui.settingsPane) ui.settingsPane.hidden = !open;
-    if (ui.gear) ui.gear.setAttribute("aria-expanded", String(open));
-    if (open) panel.dataset.collapsed = "false";
+    if (open && panel) panel.dataset.collapsed = "false";
+    showView(open ? "mine" : "chat");
   }
   function taskStatusText(name, settings, state) {
     if (!settings.enabled?.[name]) return "未加入排班";
@@ -542,6 +546,29 @@
     const nextAt = Number(state[name + "NextAt"]) || 0;
     if (nextAt > Date.now()) return `下次 ${timeLeft(nextAt)}`;
     return "待执行";
+  }
+  async function renderBoardData() {
+    if (!ui.boardSummary) return;
+    const { settings, state } = await load();
+    const makeupCount = task === "checkin" ? core.listMakeupDayElements(document).length : 0;
+    const todayDone = state.checkinDay === core.dayKey();
+    const enabledCount = ["checkin", "pin", "article"].filter((name) => settings.enabled?.[name]).length;
+    const classic = core.mode(settings) === "classic";
+    ui.boardSummary.replaceChildren(
+      ...[
+        ["今日签到", todayDone ? "已完成" : "待执行"],
+        ["待补签", `${makeupCount} 天`],
+        ["已排班", `${enabledCount} 项`],
+        ["文章模式", classic ? "自动发布" : "每日草稿"],
+      ].map(([label, value]) => {
+        const item = element("div", "jjia-board-stat");
+        item.append(element("small", "", label), element("strong", "", value));
+        return item;
+      }),
+    );
+    if (ui.boardHint) {
+      ui.boardHint.textContent = `${todayDone ? "今日已签到" : "今日尚未签到"} · 已排班 ${enabledCount} 项 · ${modelReady ? "模型就绪" : "待配置邀请码"}`;
+    }
   }
   async function renderTaskCards() {
     if (!ui.taskCards) return;
@@ -615,6 +642,10 @@
         ? `签到页 · 待补签 ${makeupCount} 天 · ${modelReady ? "默认模型就绪" : "发文需社区邀请码"}`
         : `${classic ? "高频发文" : "每日上限草稿"} · ${modelReady ? "默认模型就绪" : "待配置邀请码"}`;
     }
+    if (ui.boardHint) {
+      ui.boardHint.textContent = `${state.checkinDay === core.dayKey() ? "今日已签到" : "今日尚未签到"} · 已排班 ${enabledCount} 项 · ${modelReady ? "模型就绪" : "待配置邀请码"}`;
+    }
+    if (activeView === "board") renderBoardData().catch(() => {});
     if (ui.modeButtons?.daily) {
       ui.modeButtons.daily.dataset.active = classic ? "false" : "true";
       ui.modeButtons.classic.dataset.active = classic ? "true" : "false";
@@ -659,7 +690,7 @@
     const stateBadge = element("span", "jjia-state");
     ui.stateLabel = element("span", "", "待命");
     stateBadge.append(element("i", "jjia-state-dot"), ui.stateLabel);
-    ui.gear = element("button", "jjia-icon-button", "⚙"); ui.gear.type = "button"; ui.gear.title = "设置"; ui.gear.setAttribute("aria-label", "打开设置");
+    ui.gear = element("button", "jjia-icon-button", "⚙"); ui.gear.type = "button"; ui.gear.title = "我的"; ui.gear.setAttribute("aria-label", "打开我的");
     ui.gear.onclick = () => showSettings(!settingsOpen);
     ui.collapse = element("button", "jjia-icon-button", "−"); ui.collapse.type = "button"; ui.collapse.title = "折叠或展开";
     ui.collapse.onclick = async () => {
@@ -679,10 +710,10 @@
     actions.append(stateBadge, ui.gear, ui.collapse, ui.expand);
     header.append(brand, actions); panel.append(header);
 
-    ui.viewTabs = element("nav", "jjia-view-tabs");
+    ui.viewTabs = element("nav", "jjia-bottom-nav");
     ui.viewTabs.setAttribute("role", "tablist");
     ui.viewTabs.setAttribute("aria-label", "掘金工作区视图");
-    for (const [label, view] of [["对话", "chat"], ["任务卡", "tasks"]]) {
+    for (const [label, view] of [["对话", "chat"], ["看板", "board"], ["我的", "mine"]]) {
       const button = element("button", "jjia-view-tab", label);
       button.type = "button";
       button.dataset.jjiaView = view;
@@ -690,16 +721,15 @@
       button.onclick = () => showView(view);
       ui.viewTabs.append(button);
     }
-    panel.append(ui.viewTabs);
 
     ui.workspace = element("div", "jjia-workspace jjia-agent-shell");
     ui.agentHint = element("p", "jjia-agent-hint");
     ui.agentThread = element("div", "jjia-agent-thread");
     ui.chips = element("div", "jjia-agent-chips");
-    for (const [label, action] of [["签到并补签", "checkin"], ["今日状态", "status"], ["发沸点", "pin"], ["写草稿", "article"], ["任务卡", "tasks"]]) {
+    for (const [label, action] of [["签到并补签", "checkin"], ["今日状态", "status"], ["发沸点", "pin"], ["写草稿", "article"], ["看板", "board"]]) {
       const chip = element("button", "jjia-chip", label);
       chip.type = "button";
-      if (action === "tasks") chip.onclick = () => showView("tasks");
+      if (action === "board") chip.onclick = () => showView("board");
       else chip.onclick = () => handleAgentChip(action);
       ui.chips.append(chip);
     }
@@ -721,18 +751,18 @@
     composer.append(ui.agentInput, ui.agentSend);
     ui.workspace.append(ui.agentHint, ui.agentThread, ui.chips, composer);
     panel.append(ui.workspace);
-    ui.tasksView = element("div", "jjia-tasks-view");
-    ui.tasksView.append(element("p", "jjia-agent-hint", "掘金任务由后台排班，共用一个执行页签，一次只跑一个任务。勾选任务加入排班，或点「立即执行」。"));
+    ui.tasksView = element("div", "jjia-tasks-view jjia-board-view");
+    ui.boardHint = element("p", "jjia-agent-hint", "看板：排班与数据。任务由后台排班，共用一个执行页签，一次只跑一个任务。");
+    ui.boardSummary = element("div", "jjia-board-summary");
     ui.taskCards = element("div", "jjia-task-cards");
-    ui.tasksView.append(ui.taskCards);
+    ui.tasksView.append(ui.boardHint, ui.boardSummary, ui.taskCards);
     panel.append(ui.tasksView);
-    showView("chat");
-    appendAgentMessage("assistant", "我是掘金侧大互动智能体。在签到页会自动签到并补签；也可在下面说「签到并补签」或打开任务卡。模型与 X 共用。");
+    appendAgentMessage("assistant", "我是掘金侧大互动智能体。在签到页会自动签到并补签；也可在下面说「签到并补签」或打开看板。模型与 X 共用。");
 
     ui.settingsPane = element("div", "jjia-settings"); ui.settingsPane.hidden = true;
     const settingsHeader = element("div", "jjia-settings-head");
-    const settingsTitle = element("div"); settingsTitle.append(element("small", "", "SETTINGS"), element("strong", "", "设置"));
-    const back = element("button", "jjia-icon-button", "×"); back.type = "button"; back.setAttribute("aria-label", "关闭设置"); back.onclick = () => showSettings(false);
+    const settingsTitle = element("div"); settingsTitle.append(element("small", "", "MINE"), element("strong", "", "我的"));
+    const back = element("button", "jjia-icon-button", "×"); back.type = "button"; back.setAttribute("aria-label", "返回对话"); back.onclick = () => showView("chat");
     settingsHeader.append(settingsTitle, back); ui.settingsPane.append(settingsHeader);
     const modeSection = element("div", "jjia-mode-section");
     modeSection.append(element("strong", "", "运行模式"));
@@ -794,8 +824,9 @@
     statusNode = element("p", "jjia-status"); statusNode.hidden = true;
     ui.footerNote = element("small");
     footer.append(statusNode, ui.footerNote);
-    panel.append(footer);
+    panel.append(footer, ui.viewTabs);
     document.body.append(panel);
+    showView("chat");
     await refreshPanel();
   }
   async function start() {
@@ -815,7 +846,10 @@
     chrome.storage.onChanged?.addListener((_changes, area) => {
       if (area !== "local") return;
       refreshPanel().catch(() => {});
-      if (activeView === "tasks") renderTaskCards().catch(() => {});
+      if (activeView === "board") {
+        renderTaskCards().catch(() => {});
+        renderBoardData().catch(() => {});
+      }
     });
     if (task === "checkin") {
       await wait(600);

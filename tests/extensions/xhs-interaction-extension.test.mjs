@@ -492,6 +492,42 @@ test('platform task cards pick one due task at a time and keep chat as the defau
   assert.doesNotMatch(await readFile(new URL('../../tools/x-reply-clipboard-extension/juejin/background.js', import.meta.url), 'utf8'), /for \(const task of \["checkin", "pin", "article"\]\)[\s\S]{0,120}chrome\.tabs\.create/)
 })
 
+test('three platforms share bottom tabs 对话 / 看板 / 我的 and merge schedule with data', async () => {
+  const root = new URL('../../tools/x-reply-clipboard-extension/', import.meta.url)
+  const chat = await readFile(new URL('agentChat.js', root), 'utf8')
+  const juejin = await readFile(new URL('juejin/content.js', root), 'utf8')
+  const juejinCss = await readFile(new URL('juejin/content.css', root), 'utf8')
+  const studio = await readFile(new URL('xhs/studio.js', root), 'utf8')
+  const studioCss = await readFile(new URL('xhs/studio.css', root), 'utf8')
+
+  assert.match(chat, /\[\["对话", "chat", "thread"\], \["看板", "board", "board"\], \["我的", "mine", "persona"\]\]/)
+  assert.doesNotMatch(chat, /\["排班", "schedule"|\["数据", "report"/)
+
+  for (const [label, view] of [['对话', 'chat'], ['看板', 'board'], ['我的', 'mine']]) {
+    assert.match(juejin, new RegExp(`\\["${label}", "${view}"\\]`))
+    assert.match(studio, new RegExp(`\\["${label}", "${view}"\\]`))
+  }
+  assert.match(juejin, /jjia-bottom-nav/)
+  assert.match(juejin, /jjia-board-summary/)
+  assert.match(juejin, /jjia-board-stat/)
+  assert.match(juejin, /renderBoardData/)
+  assert.match(juejin, /showView\("board"\)/)
+  assert.match(juejinCss, /\.jjia-bottom-nav[\s\S]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/)
+  assert.match(juejinCss, /\.jjia-board-summary[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/)
+
+  assert.match(studio, /panel\.dataset\.xhsiaStudio = "1"/)
+  assert.match(studio, /xhsia-bottom-nav/)
+  assert.match(studio, /xhsia-board-summary/)
+  assert.match(studio, /xhsia-board-stat/)
+  assert.match(studio, /renderBoardSummary/)
+  assert.match(studio, /xhsia-mine-view/)
+  assert.match(studio, /panel\.append\(chatView, tasksView, mineView, tabs\)/)
+  assert.match(studioCss, /\[data-xhsia-studio="1"\][\s\S]*display: flex/)
+  assert.match(studioCss, /\[data-xhsia-studio="1"\] > \.xhsia-page-nav/)
+  assert.match(studioCss, /\.xhsia-bottom-nav[\s\S]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/)
+  assert.match(studioCss, /\.xhsia-board-summary[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/)
+})
+
 test('creator publish reaches the button inside the publish component shadow root', async () => {
   const source = await readFile(new URL('creator-main.js', extensionDir), 'utf8')
   let onMessage

@@ -192,7 +192,7 @@
     if (action === "status") {
       appendAgentMessage("user", "今日状态");
       const facts = await buildAgentFacts();
-      appendAgentMessage("assistant", `签到页：${facts.onSigninPage ? "是" : "否"}；待补签：${facts.makeupCount} 天；今日已签：${facts.checkinDay === facts.today ? "是" : "否"}；模型：${facts.modelReady ? "就绪" : "待配置邀请码"}。`);
+      appendAgentMessage("assistant", `签到页：${facts.onSigninPage ? "是" : "否"}；待补签：${facts.makeupCount} 天；今日已签：${facts.checkinDay === facts.today ? "是" : "否"}；模型：${facts.modelReady ? "就绪" : "模型未就绪"}。`);
       return;
     }
     if (action === "pin" || action === "article") {
@@ -574,7 +574,7 @@
       }),
     );
     if (ui.boardHint) {
-      ui.boardHint.textContent = `${todayDone ? "今日已签到" : "今日尚未签到"} · 已排班 ${enabledCount} 项 · ${modelReady ? "模型就绪" : "待配置邀请码"}`;
+      ui.boardHint.textContent = `${todayDone ? "今日已签到" : "今日尚未签到"} · 已排班 ${enabledCount} 项 · ${modelReady ? "模型就绪" : "模型未就绪"}`;
     }
   }
   async function renderTaskCards() {
@@ -658,11 +658,11 @@
     paintFrame(enabledCount).catch(() => {});
     if (ui.agentHint) {
       ui.agentHint.textContent = task === "checkin"
-        ? `签到页 · 待补签 ${makeupCount} 天 · ${modelReady ? "默认模型就绪" : "发文需社区邀请码"}`
-        : `${classic ? "高频发文" : "每日上限草稿"} · ${modelReady ? "默认模型就绪" : "待配置邀请码"}`;
+        ? `签到页 · 待补签 ${makeupCount} 天 · ${modelReady ? "模型就绪" : "发文需社区邀请码"}`
+        : `${classic ? "高频发文" : "每日上限草稿"} · ${modelReady ? "模型就绪" : "模型未就绪"}`;
     }
     if (ui.boardHint) {
-      ui.boardHint.textContent = `${state.checkinDay === core.dayKey() ? "今日已签到" : "今日尚未签到"} · 已排班 ${enabledCount} 项 · ${modelReady ? "模型就绪" : "待配置邀请码"}`;
+      ui.boardHint.textContent = `${state.checkinDay === core.dayKey() ? "今日已签到" : "今日尚未签到"} · 已排班 ${enabledCount} 项 · ${modelReady ? "模型就绪" : "模型未就绪"}`;
     }
     if (activeView === "board") renderBoardData().catch(() => {});
     if (ui.modeButtons?.daily) {
@@ -681,7 +681,7 @@
     if (enabled && name !== "checkin" && !modelReady) {
       pendingStart = name;
       showSettings(true);
-      status("请先在「我的」配置模型与邀请码（四个平台共用一份）");
+      status("模型未就绪，请在「我的」展开模型状态查看原因");
       return false;
     }
     settings.enabled[name] = enabled;
@@ -834,7 +834,7 @@
       await saveSettings(current);
       const resume = pendingStart;
       await refreshModelReady();
-      if (resume && !modelReady) { status("模型还没就绪：先在上方「模型与邀请码」保存邀请码"); return; }
+      if (resume && !modelReady) { status("模型未就绪，请展开模型状态查看原因"); return; }
       await refreshPanel(); status("设置已保存"); showSettings(false);
       if (resume && modelReady) await setTaskEnabled(resume, true);
     };

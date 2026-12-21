@@ -128,3 +128,25 @@ test('the bundled code only fills an empty shared slot', async () => {
   assert.equal(await empty.access.adoptBundledSecret('bundled'), 'bundled')
   assert.deepEqual(empty.storage.data.xrcCommunityReport, { queue: [], secret: 'bundled' })
 })
+
+test('first status waits for the bundled code and only exposes its masked suffix', async () => {
+  const { access } = load({})
+  let release
+  const pending = new Promise(resolve => { release = resolve })
+  globalThis.XrcCommunityReceipt = { bundledReady: () => pending }
+  try {
+    const statuses = ['juejin', 'xhs', 'csdn'].map(platform => access.status(platform))
+    await new Promise(resolve => setImmediate(resolve))
+    await access.adoptBundledSecret('example-invite-3261')
+    release()
+    for (const status of await Promise.all(statuses)) {
+      assert.equal(status.ready, true)
+      assert.equal(status.maskedKey, '••••3261')
+      assert.doesNotMatch(JSON.stringify(status), /example-invite/)
+    }
+    await access.saveOverride('xhs', { enabled: true, modelMode: 'custom', customBaseUrl: 'https://example.org', customModel: 'm', customApiKey: 'short' })
+    assert.equal((await access.status('xhs')).maskedKey, '••••')
+  } finally {
+    delete globalThis.XrcCommunityReceipt
+  }
+})

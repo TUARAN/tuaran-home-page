@@ -94,6 +94,11 @@
   async function readSecret(platform) {
     const override = await readOverride(platform);
     if (override.enabled && override.secret) return override.secret;
+    // 首次启动时，后台可能还在从安装包初始化统一邀请码。
+    const pending = root.XrcCommunityReceipt?.bundledReady?.();
+    const shared = await readSharedSecret();
+    if (shared || !pending) return shared;
+    await pending;
     return readSharedSecret();
   }
 
@@ -197,6 +202,7 @@
   async function status(platform) {
     const config = await resolve(platform);
     const override = config.override;
+    const key = config.mode === "custom" ? config.apiKey : config.secret;
     return {
       ok: config.ready,
       platform: config.platform,
@@ -205,6 +211,7 @@
       reason: config.reason,
       label: config.label,
       source: config.source,
+      maskedKey: key ? (key.length >= 10 ? `••••${key.slice(-4)}` : "••••") : "",
       hasSecret: Boolean(config.secret),
       override: {
         enabled: override.enabled,

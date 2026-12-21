@@ -77,3 +77,63 @@ test('首屏只留对话和状态灯；低频工具折叠在设置中心并留�
   assert.match(content, /<details class="xrc-low-tools" data-xrc-low-tools>[\s\S]*data-xrc-toolbox-open[\s\S]*data-xrc-experiments[\s\S]*<\/details>/);
   assert.match(css, /data-view="collapsed"\]\) > \.xrc-tab-role \{ display: none !important; \}/);
 });
+
+test('状态灯：运行中的任务 10 分钟无进度、到期 5 分钟未开始、启动耗尽都算卡住', () => {
+  const now = at('2026-12-04T10:00:00+08:00');
+  const fresh = light.compute({ now, scheduleEnabled: true, running: { label: '评论回复', lastProgressAt: now - 9 * 60000 } });
+  assert.equal(fresh.level, 'ok');
+  const stale = light.compute({ now, scheduleEnabled: true, running: { label: '评论回复', lastProgressAt: now - 11 * 60000 } });
+  assert.equal(stale.level, 'stuck');
+  assert.match(stale.reason, /「评论回复」已 11 分钟没有进度/);
+  const due = light.compute({ now, scheduleEnabled: true, due: { label: '沸点', since: now - 6 * 60000 } });
+  assert.equal(due.level, 'stuck');
+  assert.match(due.reason, /到期 6 分钟仍未开始/);
+  assert.equal(light.compute({ now, scheduleEnabled: true, due: { label: '沸点', since: now - 4 * 60000 } }).level, 'ok');
+  assert.equal(light.compute({ now, scheduleEnabled: true, startFailed: '重启 3 次仍未确认' }).level, 'stuck');
+  assert.equal(light.compute({ now, stalled: '停止超时' }).level, 'stuck');
+  // 排班关着时不判卡住。
+  assert.equal(light.compute({ now, running: { label: 'x', lastProgressAt: now - 60 * 60000 } }).level, 'ok');
+});
+
+test('整框状态：红 > 黄 > 绿 > 灰，风控暂停也归红', () => {
+  const now = at('2026-12-04T10:00:00+08:00');
+  assert.equal(light.frameOf(light.compute({ now, scheduleEnabled: true }), true), 'running');
+  assert.equal(light.frameOf(light.compute({ now }), false), 'idle');
+  assert.equal(light.frameOf(light.compute({ now, scheduleEnabled: true, errors: 1 }), true), 'warn');
+  assert.equal(light.frameOf(light.compute({ now, riskPaused: true }), true), 'stuck');
+  const mixed = light.compute({ now, scheduleEnabled: true, errors: 2, due: { label: '签到', since: now - 10 * 60000 } });
+  assert.equal(mixed.level, 'stuck');
+  assert.equal(light.frameOf(mixed, true), 'stuck');
+});
+
+test('整框状态：掘金 / 小红书 / CSDN 后台排班快照共用一套判断', () => {
+  const now = at('2026-12-04T10:00:00+08:00');
+  const labels = { pin: '沸点' };
+  assert.equal(light.siteFrame({}, { now, scheduleEnabled: false }).frame, 'idle');
+  assert.equal(light.siteFrame({}, { now, scheduleEnabled: true }).frame, 'running');
+  assert.equal(light.siteFrame({ activeTask: 'pin', running: true, activeAt: now - 60000 }, { now, scheduleEnabled: true, labels }).frame, 'running');
+  const stuck = light.siteFrame({ activeTask: 'pin', dispatchedAt: now - 8 * 60000 }, { now, scheduleEnabled: true, labels });
+  assert.equal(stuck.frame, 'stuck');
+  assert.match(stuck.model.reason, /「沸点」到期 8 分钟仍未开始/);
+  assert.equal(light.siteFrame({ waiting: '未打开掘金页面，打开后自动运行' }, { now, scheduleEnabled: true }).frame, 'warn');
+});
+
+test('整框状态：paintFrame 写根节点属性，四个面板共用一份 CSS 并尊重减少动态效果', async () => {
+  const attrs = {};
+  const panel = { getAttribute: (k) => attrs[k] ?? null, setAttribute: (k, v) => { attrs[k] = v; } };
+  light.paintFrame(panel, 'running', '排班运行中');
+  assert.equal(attrs['data-frame'], 'running');
+  assert.equal(attrs['data-frame-reason'], '自动运行中：排班运行中');
+  light.paintFrame(panel, 'bogus');
+  assert.equal(attrs['data-frame'], 'idle');
+  const css = await readFile(new URL('panelFrame.css', extensionDir), 'utf8');
+  for (const id of ['#x-reply-clipboard-panel', '#jjia-panel', '#xhs-interaction-panel', '#csdnia-panel']) assert.ok(css.includes(id));
+  assert.match(css, /prefers-reduced-motion: reduce[\s\S]*animation: none !important/);
+  const manifest = JSON.parse(await readFile(new URL('manifest.json', extensionDir), 'utf8'));
+  const panels = manifest.content_scripts.filter((entry) => (entry.css || []).length);
+  assert.ok(panels.length >= 5);
+  for (const entry of panels) {
+    assert.equal(entry.css.at(-1), 'panelFrame.css');
+    assert.ok(entry.js.includes('statusLight.js'));
+  }
+});

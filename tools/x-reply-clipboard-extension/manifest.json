@@ -137,14 +137,15 @@
       ],
       "css": [
         "content.css",
-        "agentChat.css"
+        "agentChat.css",
+        "panelFrame.css"
       ],
       "run_at": "document_idle"
     },
     {
       "matches": ["https://juejin.cn/*", "https://*.juejin.cn/*"],
-      "js": ["receipt.js", "juejin/receipt.js", "juejin/core.js", "juejin/content.js"],
-      "css": ["juejin/content.css"],
+      "js": ["statusLight.js", "receipt.js", "juejin/receipt.js", "juejin/core.js", "juejin/content.js"],
+      "css": ["juejin/content.css", "panelFrame.css"],
       "run_at": "document_idle"
     },
     {
@@ -155,8 +156,8 @@
     },
     {
       "matches": ["https://www.xiaohongshu.com/*", "https://xiaohongshu.com/*"],
-      "js": ["xhs/tasks.js", "xhs/receipt.js", "xhs/note.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/content.js"],
-      "css": ["xhs/content.css", "xhs/studio.css"],
+      "js": ["statusLight.js", "xhs/tasks.js", "xhs/receipt.js", "xhs/note.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/content.js"],
+      "css": ["xhs/content.css", "xhs/studio.css", "panelFrame.css"],
       "run_at": "document_idle"
     },
     {
@@ -167,8 +168,8 @@
     },
     {
       "matches": ["https://creator.xiaohongshu.com/*"],
-      "js": ["xhs/tasks.js", "xhs/receipt.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/creator.js", "xhs/manager-core.js", "xhs/manager.js"],
-      "css": ["xhs/content.css", "xhs/studio.css"],
+      "js": ["statusLight.js", "xhs/tasks.js", "xhs/receipt.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/creator.js", "xhs/manager-core.js", "xhs/manager.js"],
+      "css": ["xhs/content.css", "xhs/studio.css", "panelFrame.css"],
       "run_at": "document_idle"
     },
     {
@@ -182,8 +183,8 @@
         "https://i.csdn.net/*",
         "https://im.csdn.net/*"
       ],
-      "js": ["csdn/core.js", "csdn/receipt.js", "csdn/content.js"],
-      "css": ["csdn/content.css"],
+      "js": ["statusLight.js", "csdn/core.js", "csdn/receipt.js", "csdn/content.js"],
+      "css": ["csdn/content.css", "panelFrame.css"],
       "run_at": "document_idle"
     }
   ],

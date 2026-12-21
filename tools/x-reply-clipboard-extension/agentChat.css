@@ -2569,7 +2569,8 @@
   background: #22a06b;
 }
 #x-reply-clipboard-panel .xrc-status[data-level="warn"] .xrc-status-light i { background: #e0a100; }
-#x-reply-clipboard-panel .xrc-status[data-level="pause"] .xrc-status-light i { background: #d8453b; }
+#x-reply-clipboard-panel .xrc-status[data-level="pause"] .xrc-status-light i,
+#x-reply-clipboard-panel .xrc-status[data-level="stuck"] .xrc-status-light i { background: #d8453b; }
 #x-reply-clipboard-panel .xrc-status-light span {
   min-width: 0;
   overflow: hidden;
@@ -2592,7 +2593,8 @@
 #x-reply-clipboard-panel .xrc-status-detail[hidden] { display: none; }
 #x-reply-clipboard-panel .xrc-status-detail ul { margin: 0 0 8px; padding-left: 16px; }
 #x-reply-clipboard-panel .xrc-status-detail li[data-level="warn"] { color: #b07d00; }
-#x-reply-clipboard-panel .xrc-status-detail li[data-level="pause"] { color: #c0392b; }
+#x-reply-clipboard-panel .xrc-status-detail li[data-level="pause"],
+#x-reply-clipboard-panel .xrc-status-detail li[data-level="stuck"] { color: #c0392b; }
 
 /* v5.13 极简层：状态只由顶部状态灯表达；顶栏只留标题和四个图标；运行带收成一行；去掉输入提示。
    DOM 钩子（data-xrc-agent-flow / account / ring / today）照常保留给 sync 与报告页使用，只在这里隐藏。 */
@@ -2857,6 +2859,7 @@
   font-weight: 400;
   z-index: auto;
 }
+#x-reply-clipboard-panel .xrc-agent-activity-status > .xrc-status[data-level="stuck"],
 #x-reply-clipboard-panel .xrc-agent-activity-status > .xrc-status[data-level="pause"] {
   border-color: color-mix(in srgb, #d8453b 35%, var(--xrc-line));
   background: color-mix(in srgb, #d8453b 7%, var(--xrc-elevated));
@@ -2886,6 +2889,7 @@
 #x-reply-clipboard-panel .xrc-agent-activity-status .xrc-menu-grid { display: flex; flex-wrap: wrap; gap: 6px; }
 #x-reply-clipboard-panel .xrc-agent-bell { position: relative; }
 #x-reply-clipboard-panel .xrc-agent:has(.xrc-status[data-level="warn"]) .xrc-agent-bell::after,
+#x-reply-clipboard-panel .xrc-agent:has(.xrc-status[data-level="stuck"]) .xrc-agent-bell::after,
 #x-reply-clipboard-panel .xrc-agent:has(.xrc-status[data-level="pause"]) .xrc-agent-bell::after {
   content: "";
   position: absolute;
@@ -2896,7 +2900,8 @@
   border-radius: 50%;
   background: #e0a100;
 }
-#x-reply-clipboard-panel .xrc-agent:has(.xrc-status[data-level="pause"]) .xrc-agent-bell::after { background: #d8453b; }
+#x-reply-clipboard-panel .xrc-agent:has(.xrc-status[data-level="pause"]) .xrc-agent-bell::after,
+#x-reply-clipboard-panel .xrc-agent:has(.xrc-status[data-level="stuck"]) .xrc-agent-bell::after { background: #d8453b; }
 
 /* 紧凑面板：整体缩小，排班、数据、我的三页压缩留白，不再依赖大小档位。 */
 #x-reply-clipboard-panel[data-xrc-home="agent"] { --xrc-band-h: 26px; --xrc-tabs-h: 36px; }

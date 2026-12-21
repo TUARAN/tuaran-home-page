@@ -634,6 +634,15 @@
       ui.taskCards.append(card);
     }
   }
+  // 整框状态边：与 X 共用 statusLight.js 的级别与颜色。
+  async function paintFrame(enabledCount) {
+    const light = globalThis.XrcStatusLight;
+    if (!light || !panel) return;
+    const stored = await chrome.storage.local.get("jjiaScheduler").catch(() => ({}));
+    const scheduler = stored?.jjiaScheduler || {};
+    const { model, frame } = light.siteFrame(scheduler, { scheduleEnabled: enabledCount > 0, labels: TASK_LABELS });
+    light.paintFrame(panel, frame, model.reason);
+  }
   async function refreshPanel() {
     if (!panel) return;
     // 掘金首页会在加载后重绘页面；面板被页面重绘移出 body 时重新挂回。
@@ -645,6 +654,7 @@
     ui.stateLabel.textContent = running ? "执行中" : enabledCount ? "智能体待命" : "未启动";
     panel.dataset.running = running || enabledCount ? "true" : "false";
     panel.dataset.needsApi = modelReady ? "false" : "true";
+    paintFrame(enabledCount).catch(() => {});
     if (ui.agentHint) {
       ui.agentHint.textContent = task === "checkin"
         ? `签到页 · 待补签 ${makeupCount} 天 · ${modelReady ? "默认模型就绪" : "发文需社区邀请码"}`

@@ -17,6 +17,7 @@
   const TASKS = [
     {
       id: TASK_ID,
+      category: "私信",
       label: "群发粉丝私信",
       description: "通过 CSDN 官方粉丝群发（私信通道）向粉丝推送新文章，每周名额以平台为准。",
       hasPace: false

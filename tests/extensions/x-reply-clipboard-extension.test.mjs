@@ -7891,7 +7891,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.equal(manifest.manifest_version, 3)
   assert.equal(manifest.name, '大互动智能体')
   const { X_EXTENSION_LATEST_VERSION } = await import('../../lib/community/xExtensionVersion.js')
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.36.2')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.36.3')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.match(content, /\$\{score\}分/)
   assert.match(backgroundSource, /SCHEDULE_PRIORITY_HINT = "按队列轮转；旧优先级分数不影响排班"/)

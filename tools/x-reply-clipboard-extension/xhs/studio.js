@@ -4,7 +4,6 @@
   const taskApi = globalThis.XhsInteractionTasks;
   if (!taskApi) return;
 
-  const PACE_OPTIONS = [["slow", "慢"], ["medium", "中"], ["fast", "快"], ["turbo", "超快"]];
 
   function element(tag, className = "", text = "") {
     const node = document.createElement(tag);
@@ -65,7 +64,7 @@
         ["failed", "失败回执"], ["limited", "受限回执"], ["skipped", "跳过回执"]]
     });
     const boardSummary = element("div", "xhsia-board-summary");
-    const cards = element("div", "xhsia-task-cards");
+    const cards = element("div");
     tasksView.append(board.element, tasksHint, element("strong", "ia-task-group", "当前页面 · 本次运行"), boardSummary, cards);
 
     const mineView = element("div", "xhsia-mine-view");
@@ -119,49 +118,27 @@
     }
 
     function renderCards() {
-      cards.replaceChildren();
-      for (const task of PlatformBoard.groupedTasks(cards, taskApi.TASKS, data.settings.enabled)) {
-        const { card, checkbox } = PlatformBoard.taskCard("xhsia", task, taskStatus(task, data.settings, data.state, data.scheduler), data.settings.enabled?.[task.id]);
-        checkbox.onchange = async () => {
-          checkbox.disabled = true;
-          const result = await runtimeMessage({ type: "xhsia-task-set", task: task.id, enabled: checkbox.checked });
-          appendMessage("assistant", result.ok ? `${task.label}${checkbox.checked ? "已加入排班" : "已移出排班"}。` : (result.error || "任务设置失败"));
+      PlatformBoard.taskCards(cards, taskApi.TASKS, data.settings.enabled, task => ({
+        status: taskStatus(task, data.settings, data.state, data.scheduler),
+        running: data.scheduler?.activeTask === task.id && data.scheduler.running,
+        pace: data.settings.pace?.[task.id] || task.defaultPace,
+        async onToggle(enabled) {
+          const result = await runtimeMessage({ type: "xhsia-task-set", task: task.id, enabled });
+          appendMessage("assistant", result.ok ? `${task.label}${enabled ? "已加入排班" : "已移出排班"}。` : (result.error || "任务设置失败"));
           await refresh();
-        };
-        const controls = element("div", "xhsia-task-card-controls");
-        if (task.hasPace) {
-          const paceLabel = element("label", "xhsia-task-pace");
-          paceLabel.append(element("span", "", "频率"));
-          const select = document.createElement("select");
-          select.setAttribute("aria-label", `${task.label} 频率`);
-          for (const [value, label] of PACE_OPTIONS) {
-            const option = document.createElement("option");
-            option.value = value;
-            option.textContent = label;
-            option.selected = (data.settings.pace?.[task.id] || task.defaultPace) === value;
-            select.append(option);
-          }
-          select.onchange = async () => {
-            const stored = await chrome.storage.local.get(taskApi.SETTINGS_KEY);
-            const next = taskApi.normalizeSettings(stored?.[taskApi.SETTINGS_KEY]);
-            next.pace[task.id] = select.value;
-            await chrome.storage.local.set({ [taskApi.SETTINGS_KEY]: next });
-            if (task.id === "comment") await chrome.storage.local.set({ xhsiaPace: select.value });
-            if (task.id === "poster") await chrome.storage.local.set({ xhsiaPosterPace: select.value });
-            appendMessage("assistant", `${task.label}频率已改为${PACE_OPTIONS.find(([value]) => value === select.value)?.[1] || select.value}。`);
-            await refresh();
-          };
-          paceLabel.append(select);
-          controls.append(paceLabel);
-        }
-        const run = element("button", "xhsia-task-run", "立即执行");
-        run.type = "button";
-        run.dataset.taskRun = task.id;
-        run.onclick = () => runTask(task.id);
-        controls.append(run);
-        card.append(controls);
-        cards.append(card);
-      }
+        },
+        async onPace(value, label) {
+          const stored = await chrome.storage.local.get(taskApi.SETTINGS_KEY);
+          const next = taskApi.normalizeSettings(stored?.[taskApi.SETTINGS_KEY]);
+          next.pace[task.id] = value;
+          await chrome.storage.local.set({ [taskApi.SETTINGS_KEY]: next });
+          if (task.id === "comment") await chrome.storage.local.set({ xhsiaPace: value });
+          if (task.id === "poster") await chrome.storage.local.set({ xhsiaPosterPace: value });
+          appendMessage("assistant", `${task.label}频率已改为${label}。`);
+          await refresh();
+        },
+        onRun: () => runTask(task.id)
+      }));
     }
 
     // 整框状态边：与 X 共用 statusLight.js 的级别与颜色。
@@ -189,8 +166,7 @@
       }
       const facts = typeof options.getFacts === "function" ? await options.getFacts() : {};
       data.facts = facts || {};
-      const active = document.activeElement;
-      if (!(active && cards.contains(active))) renderCards();
+      renderCards();
       renderBoardSummary();
       if (activeView === "board") {
         try {

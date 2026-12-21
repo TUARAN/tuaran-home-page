@@ -2205,21 +2205,7 @@
   width: 320px;
   height: 400px;
   padding-bottom: var(--xrc-tabs-h);
-  border-color: var(--xrc-line);
   background: var(--xrc-elevated);
-}
-
-/* 2px signal line on the top edge. */
-#x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"])::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: 70;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--xrc-signal) 18%, var(--xrc-signal) 82%, transparent);
-  pointer-events: none;
 }
 
 /* Edge dock: full height on the right edge; narrow windows keep the floating card. */
@@ -2231,9 +2217,7 @@
     left: auto !important;
     height: 100vh !important;
     max-height: 100vh !important;
-    border-width: 0 0 0 1px;
     border-radius: 0;
-    box-shadow: -18px 0 48px rgba(0, 0, 0, 0.12);
   }
   #x-reply-clipboard-panel[data-xrc-home="agent"][data-xrc-dock="float"]:not([data-view="collapsed"]) > .xrc-agent-resize:is(.is-top, .is-corner) {
     display: none;
@@ -2528,11 +2512,6 @@
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-agent-starter {
   min-width: 0;
   border-radius: 8px;
-}
-#x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"])::before {
-  border-radius: inherit;
-  border-bottom-right-radius: 0;
-  border-bottom-left-radius: 0;
 }
 
 /* 顶部状态灯：正常 / 注意 / 暂停。页签角色与零运行预警并入灯内，首屏只留对话和灯。 */

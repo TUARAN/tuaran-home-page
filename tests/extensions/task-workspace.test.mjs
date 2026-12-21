@@ -34,7 +34,7 @@ test('plugin confirmation waits for a choice, rejects concurrent requests, and r
 })
 
 test('task participation persists only enabled flag and preserves pace, priority and cooldown', async () => {
-  const definition = source.match(/      const setParticipation = async \(mode, enabled\) => \{[\s\S]*?\n      \};/)[0]
+  const definition = source.match(/      const saveParticipation = async \(mode, enabled\) => \{[\s\S]*?const setParticipation = [\s\S]*?\n      \};/)[0]
   const plan = { rules: { timeline: { enabled: false, pace: 'slow', priority: 7 } }, items: { timeline: { resumeAt: 12345 } }, sliceSeconds: 30 }
   let writes = 0, fail = false, occupant = '', feedback = ''
   const context = vm.createContext({
@@ -44,7 +44,7 @@ test('task participation persists only enabled flag and preserves pace, priority
     renderPanel() {}, feedback: value => { feedback = value },
     sendExtensionMessage: async message => { writes++; if (fail) throw Error('Failed'); return { rules: message.rules } },
   })
-  vm.runInContext(`let participationSaving = false; ${definition}; globalThis.set = setParticipation`, context)
+  vm.runInContext(`let participationSaving = false, participationQueue = Promise.resolve(); ${definition}; globalThis.set = setParticipation`, context)
   await context.set('timeline', true)
   assert.equal(context.taskSchedule.rules.timeline.enabled, true)
   assert.equal(context.taskSchedule.rules.timeline.pace, 'slow')
@@ -59,6 +59,13 @@ test('task participation persists only enabled flag and preserves pace, priority
   assert.equal(feedback, 'Failed')
   await context.set('unknown', false)
   assert.equal(writes, 2)
+  fail = false
+  context.FLOW_TASKS.push(['kol'], ['notifications'])
+  await Promise.all([context.set('kol', true), context.set('notifications', true), context.set('timeline', false)])
+  assert.equal(writes, 5)
+  assert.equal(context.taskSchedule.rules.kol.enabled, true)
+  assert.equal(context.taskSchedule.rules.notifications.enabled, true)
+  assert.equal(context.taskSchedule.rules.timeline.enabled, false)
 })
 
 test('library excludes selected and current tasks', () => {

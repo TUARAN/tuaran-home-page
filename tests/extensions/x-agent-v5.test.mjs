@@ -863,7 +863,7 @@ test('排班失败写进对话：需要人选择时给选项，自己会恢复�
   assert.equal(chat.routeCommand('模型设置').page, 'model')
 })
 
-test('互关发帖：固定三个标签、去掉模型自带标签、拒绝承诺话术，任务模式已注册', async () => {
+test('发布互关帖：固定三个标签、去掉模型自带标签、拒绝承诺话术，任务模式已注册', async () => {
   const { createRequire } = await import('node:module')
   const require = createRequire(import.meta.url)
   const poster = require('../../tools/x-reply-clipboard-extension/poster.js')
@@ -878,7 +878,7 @@ test('互关发帖：固定三个标签、去掉模型自带标签、拒绝承�
   assert.equal(marks.promptKeyForPublished({ postKind: 'mutual' }), 'postMutualPrompt')
   const bg = await readFile(new URL('../../tools/x-reply-clipboard-extension/background.js', import.meta.url), 'utf8')
   assert.match(bg, /const POST_MUTUAL_PROMPT = \[/)
-  assert.match(bg, /"poster-mutual": "互关发帖"/)
+  assert.match(bg, /"poster-mutual": "发布互关帖"/)
   assert.match(bg, /const POST_TASKS = \[[^\]]*"poster-mutual"/)
 })
 

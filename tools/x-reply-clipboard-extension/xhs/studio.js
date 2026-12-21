@@ -263,7 +263,7 @@
         appendMessage("assistant", statusSentence(data.settings, data.state));
         return;
       }
-      const direct = [["comment", /评论/], ["poster", /笔记|浇给/], ["private", /高质|管理/]].find(([, pattern]) => pattern.test(value));
+      const direct = [["private", /高质|管理|可见/], ["comment", /评论/], ["poster", /笔记|浇给|发布/]].find(([, pattern]) => pattern.test(value));
       if (direct) {
         await runTask(direct[0]);
         return;
@@ -282,7 +282,7 @@
       appendMessage("assistant", response?.say || response?.error || "暂时无法规划，请打开看板操作。");
     }
 
-    for (const [label, action] of [["今日状态", "status"], ["看板", "board"], ["推荐评论", "run_comment"], ["笔记浇给", "run_poster"], ["高质帖管理", "run_private"]]) {
+    for (const [label, action] of [["今日状态", "status"], ["看板", "board"], ["评论推荐页", "run_comment"], ["发布笔记", "run_poster"], ["调整笔记可见", "run_private"]]) {
       const chip = element("button", "xhsia-chip", label);
       chip.type = "button";
       chip.onclick = async () => {

@@ -971,7 +971,7 @@
     if (await flushConfigSave() === false) return;
     await loadAiSettings();
     if (!modelReady()) {
-      articleState = { ...articleState, status: "自定义模型缺少接口地址或模型名，请先在模型设置补全", errors: (articleState.errors || 0) + 1 };
+      articleState = { ...articleState, status: modelNotReadyText(), errors: (articleState.errors || 0) + 1 };
       openModelSettingsForKey(document.getElementById(PANEL_ID));
       renderPanel();
       return;
@@ -4875,9 +4875,33 @@
     return { modelMode, customBaseUrl, customModel, customApiKey };
   }
 
+  // 默认模型要有社区邀请码（四个平台共用一份）；没读到之前按已就绪处理，免得面板一打开就报错。
+  let communitySecretPresent = null;
+
+  async function refreshCommunitySecret() {
+    const read = globalThis.XrcCommunityReceipt?.readSecret;
+    if (typeof read !== "function") return communitySecretPresent;
+    const unknown = Symbol("unknown");
+    try {
+      const secret = await Promise.race([
+        read(),
+        new Promise((resolve) => setTimeout(() => resolve(unknown), 1500))
+      ]);
+      if (secret !== unknown) communitySecretPresent = Boolean(String(secret || "").trim());
+    } catch (error) {
+      communitySecretPresent = null;
+    }
+    return communitySecretPresent;
+  }
+
   function modelReady() {
-    if (state.modelMode !== "custom") return true;
+    if (state.modelMode !== "custom") return communitySecretPresent !== false;
     return Boolean(state.customBaseUrl && state.customModel);
+  }
+
+  function modelNotReadyText() {
+    if (state.modelMode !== "custom") return "默认模型需要社区邀请码：在设置「社区邀请码」填一次即可（四个平台共用），或改用自定义模型";
+    return "自定义模型缺少接口地址或模型名，请到模型设置补全，或切回默认模型";
   }
 
   function modelLabel() {
@@ -4885,7 +4909,7 @@
   }
 
   function modelStatusText() {
-    if (state.modelMode !== "custom") return "默认模型，可以直接开始";
+    if (state.modelMode !== "custom") return modelReady() ? "默认模型，可以直接开始" : "默认模型需要社区邀请码（四个平台共用）";
     return modelReady() ? `自定义模型 ${state.customModel}，可以直接开始` : "自定义模型缺少接口地址或模型名";
   }
 
@@ -4913,6 +4937,7 @@
   async function loadAiSettings() {
     const readId = ++aiSettingsReadId;
     state.aiSettingsStatus = "loading";
+    await refreshCommunitySecret();
     const failSafe = setTimeout(() => {
       if (readId !== aiSettingsReadId || state.aiSettingsStatus !== "loading") return;
       state.aiSettingsStatus = "deferred";
@@ -8591,7 +8616,7 @@
     if (await flushConfigSave() === false) return;
     await loadAiSettings();
     if (!modelReady()) {
-      state.poster = { ...state.poster, status: "自定义模型缺少接口地址或模型名，请先在模型设置补全", errors: state.poster.errors + 1 };
+      state.poster = { ...state.poster, status: modelNotReadyText(), errors: state.poster.errors + 1 };
       openModelSettingsForKey(document.getElementById(PANEL_ID));
       return;
     }
@@ -9924,9 +9949,9 @@
               <p class="xrc-config-note">只发送当前回复所需上下文，不会发送 X 登录 Cookie。自定义模型的密钥只保存在当前浏览器扩展里，不要填写 X 登录密码；接口需允许浏览器扩展跨域访问。</p>
             </section>
             <section class="xrc-docs-section" data-xrc-config-section="other">
-              <div class="xrc-docs-title"><b>02</b><span><strong>社区回执</strong><small>上报到站长后台，不上传正文</small></span></div>
+              <div class="xrc-docs-title"><b>02</b><span><strong>社区邀请码</strong><small>四个平台共用；默认模型和回执都用它</small></span></div>
               <label class="xrc-field">
-                <span>回执密钥</span>
+                <span>社区邀请码</span>
                 <input type="text" autocomplete="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-form-type="other" placeholder="从社区动作页复制" data-xrc-community-secret>
               </label>
               <p class="xrc-config-note">运行状态约每分钟同步一次，供站长监控；次数统计约每小时批量上传。动作成功后先记在本机，不立刻打满接口。</p>
@@ -11086,8 +11111,9 @@
         const status = panel.querySelector("[data-xrc-community-status]");
         try {
           const secret = await globalThis.XrcCommunityReceipt?.saveSecret(panel.querySelector("[data-xrc-community-secret]")?.value);
+          communitySecretPresent = Boolean(secret);
           renderPanel();
-          if (status) status.textContent = secret ? "回执密钥已保存" : "已清空回执密钥，之后不再上传";
+          if (status) status.textContent = secret ? "社区邀请码已保存，四个平台共用" : "已清空社区邀请码，之后不再上传，默认模型也不可用";
         } catch (error) {
           if (status) status.textContent = "当前环境无法保存回执密钥";
         }
@@ -11219,7 +11245,7 @@
         globalBar.querySelector("[data-xrc-key-loading]").hidden = !loading;
         const keyGuide = globalBar.querySelector("[data-xrc-key-guide]");
         keyGuide.hidden = !missingKey;
-        keyGuide.textContent = "自定义模型还没填完 · 点击前往模型设置 →";
+        keyGuide.textContent = state.modelMode === "custom" ? "自定义模型还没填完 · 点击前往模型设置 →" : "默认模型缺社区邀请码 · 点击前往设置 →";
         globalBar.querySelector("[data-xrc-key-retry]").hidden = !failed;
         }
       }
@@ -11984,7 +12010,7 @@
     await loadAiSettings();
     const panel = document.getElementById(PANEL_ID);
     if (!modelReady()) {
-      state.status = "自定义模型缺少接口地址或模型名，请到模型设置补全，或切回默认模型";
+      state.status = modelNotReadyText();
       if (panel) {
         panel.querySelector("[data-xrc-config-status]").textContent = state.status;
       }

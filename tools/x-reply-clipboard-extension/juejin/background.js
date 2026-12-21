@@ -77,7 +77,7 @@ async function updateState(message) {
 
 async function runJuejinHarness(message) {
   const chat = globalThis.xrcChatCompletion;
-  if (typeof chat !== "function") throw new Error("模型未就绪，请重载扩展并配置社区邀请码");
+  if (typeof chat !== "function") throw new Error("模型接口未就绪，请重载扩展");
   const facts = message?.facts && typeof message.facts === "object" ? message.facts : {};
   const userText = String(message?.text || "").trim().slice(0, 500);
   const system = [
@@ -90,7 +90,7 @@ async function runJuejinHarness(message) {
     messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({ userText, facts }) }],
     max_tokens: 320,
     response_format: { type: "json_object" }
-  }, { timeoutMs: 30000 });
+  }, { timeoutMs: 30000, platform: "juejin" });
   const parsed = JSON.parse(String(result.content || "{}").replace(/^```(?:json)?\s*|\s*```$/g, ""));
   return { ok: true, say: String(parsed.say || "").trim() || "已收到。", action: String(parsed.action || "").trim() };
 }
@@ -113,7 +113,7 @@ async function generate(task) {
   const result = await chat({
     messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({ title: item.title, sourceUrl: item.url }) }],
     max_tokens: task === "pin" ? 500 : 2200
-  }, { timeoutMs: task === "pin" ? 30000 : 60000 });
+  }, { timeoutMs: task === "pin" ? 30000 : 60000, platform: "juejin" });
   const draft = JuejinInteractionCore.cleanGenerated(result.content, task);
   if (draft.sourceUrl !== item.url) throw new Error("生成内容的来源链接发生变化");
   return { ...draft, sourceId: String(item.objectID) };
@@ -180,8 +180,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === "jjia-model-ready") {
   (async () => {
     try {
-      const ready = typeof globalThis.xrcModelReady === "function" ? await globalThis.xrcModelReady() : false;
-      sendResponse({ ok: ready });
+      const status = typeof globalThis.xrcModelStatus === "function" ? await globalThis.xrcModelStatus("juejin") : { ready: false, reason: "模型接口未就绪" };
+      sendResponse({ ...status, ok: status.ready === true });
     } catch (error) {
       sendResponse({ ok: false, error: error.message });
     }

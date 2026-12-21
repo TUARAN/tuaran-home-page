@@ -166,11 +166,11 @@
   };
 
   function idleStatusForKind(kind = state.postKind) {
-    if (kind === POST_KIND_PREMIUM) return `待命。卡片发帖每天 ${premiumDailyLimit()} 条，按 ${cardSlotTimes().join(" / ")}（北京时间）发布，每条都是文字卡片。`;
-    if (kind === POST_KIND_MUTUAL) return "待命。互关发帖每次任务发 1 条纯文字短帖，围绕交朋友、互相关注、互相问候和互相评论，末尾固定带三个标签。";
-    if (kind === POST_KIND_X) return "待命。X 主题发帖每次任务只发 1 张文字卡片。题材围绕 X、Grok/xAI、Tesla、SpaceX、Neuralink 和 The Boring Company。";
-    if (kind === POST_KIND_EN) return "待命。EN发帖从 Hacker News、BBC 等英文源取材，每次任务发 1 条纯英文短帖。";
-    return "待命。热点发帖每次任务只准备并发送 1 条；发完进入下一次排班倒计时，高峰等待较短。";
+    if (kind === POST_KIND_PREMIUM) return `待命。发布文字图片帖每天 ${premiumDailyLimit()} 条，按 ${cardSlotTimes().join(" / ")}（北京时间）发布，每条都是文字卡片。`;
+    if (kind === POST_KIND_MUTUAL) return "待命。发布互关帖每次任务发 1 条纯文字短帖，围绕交朋友、互相关注、互相问候和互相评论，末尾固定带三个标签。";
+    if (kind === POST_KIND_X) return "待命。发布 X 主题帖每次任务只发 1 张文字卡片。题材围绕 X、Grok/xAI、Tesla、SpaceX、Neuralink 和 The Boring Company。";
+    if (kind === POST_KIND_EN) return "待命。发布英文帖从 Hacker News、BBC 等英文源取材，每次任务发 1 条纯英文短帖。";
+    return "待命。发布热点帖每次任务只准备并发送 1 条；发完进入下一次排班倒计时，高峰等待较短。";
   }
 
   function setCardDailyQuota(value) {
@@ -1567,7 +1567,7 @@
     if (state.postKind === POST_KIND_PREMIUM) {
       state.nextPostAt = nextPremiumPostAt();
       const waitingForSlot = Number(state.nextPostAt) > Date.now();
-      emit(`卡片发帖今日 ${premiumDailyCount()}/${premiumDailyLimit()}${waitingForSlot ? "，等待下一档" : "，准备发布"}`);
+      emit(`发布文字图片帖今日 ${premiumDailyCount()}/${premiumDailyLimit()}${waitingForSlot ? "，等待下一档" : "，准备发布"}`);
     }
     filterPromotionalSources();
     while (state.running && !state.stopping) {
@@ -1586,7 +1586,7 @@
         continue;
       }
       if (state.riskCooldownUntil > Date.now()) {
-        emit(`X 提示疑似自动化，${Math.ceil((state.riskCooldownUntil - Date.now()) / 60000)} 分钟后自动重试定时发帖`);
+        emit(`X 提示疑似自动化，${Math.ceil((state.riskCooldownUntil - Date.now()) / 60000)} 分钟后自动重试发布定时帖`);
         await waitForPostSchedule(Math.min(5000, state.riskCooldownUntil - Date.now()));
         continue;
       }
@@ -1597,7 +1597,7 @@
           continue;
         }
         if (state.postKind === POST_KIND_PREMIUM) state.nextPostAt = nextPremiumPostAt();
-        emit("风控冷却结束，继续定时发帖");
+        emit("风控冷却结束，继续发布定时帖");
       }
       if (state.lastError.startsWith("发帖历史保存失败")) {
         if (!await saveHistory()) {

@@ -461,7 +461,7 @@ test('Xiaohongshu keeps paged receipts visible before all-platform count migrati
   } } }
   const result = await readExtensionMonitor(db, { platform: 'xhs', date: '2026-10-17', now: NOW })
   assert.equal(result.countsMigrationRequired, true)
-  assert.equal(result.events[0].taskLabel, '推荐评论')
+  assert.equal(result.events[0].taskLabel, '评论推荐页')
   assert.equal(result.eventTotal, 25)
   assert.equal(result.trend.at(-1).success, 0)
   assert.equal(calls.some((call) => call.sql.includes('community_action_daily_counts')), false)

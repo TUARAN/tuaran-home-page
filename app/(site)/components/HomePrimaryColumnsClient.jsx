@@ -65,7 +65,7 @@ export function HomeInspirations({ items, instance = 'desktop' }) {
 
 export default function HomePrimaryColumnsClient({ featuredReading }) {
   return (
-    <div className="min-w-0 self-start">
+    <div className="w-full min-w-0">
       {featuredReading}
     </div>
   )

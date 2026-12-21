@@ -41,7 +41,7 @@
 
   function statusSentence(settings, state) {
     const enabled = taskApi.TASKS.filter((task) => settings?.enabled?.[task.id]);
-    if (!enabled.length) return "当前没有加入排班的任务。打开任务卡勾选后，后台会共用一个执行页签依次运行。";
+    if (!enabled.length) return "当前没有加入排班的任务。打开看板勾选后，后台会共用一个执行页签依次运行。";
     return `已加入排班：${enabled.map((task) => `${task.label}（${taskStatus(task, settings, state)}）`).join("、")}。`;
   }
 
@@ -49,12 +49,13 @@
     if (!panel || panel.querySelector("[data-xhsia-studio]")) return null;
     const header = panel.querySelector(".xhsia-header");
     if (!header) return null;
+    panel.dataset.xhsiaStudio = "1";
 
-    const tabs = element("nav", "xhsia-view-tabs");
+    const tabs = element("nav", "xhsia-bottom-nav");
     tabs.dataset.xhsiaStudio = "1";
     tabs.setAttribute("role", "tablist");
     tabs.setAttribute("aria-label", "小红书工作区视图");
-    for (const [label, view] of [["对话", "chat"], ["任务卡", "tasks"]]) {
+    for (const [label, view] of [["对话", "chat"], ["看板", "board"], ["我的", "mine"]]) {
       const button = element("button", "xhsia-view-tab", label);
       button.type = "button";
       button.dataset.xhsiaView = view;
@@ -64,7 +65,7 @@
 
     const chatView = element("div", "xhsia-chat-view");
     chatView.dataset.xhsiaChatView = "";
-    const hint = element("p", "xhsia-chat-hint", "小红书任务由后台排班，共用一个执行页签，一次只跑一个任务。可以先问状态，或打开任务卡调整排班。");
+    const hint = element("p", "xhsia-chat-hint", "小红书任务由后台排班，共用一个执行页签，一次只跑一个任务。可以先问状态，或打开看板调整排班。");
     const thread = element("div", "xhsia-chat-thread");
     const chips = element("div", "xhsia-chat-chips");
     const composer = element("div", "xhsia-chat-composer");
@@ -76,9 +77,15 @@
     composer.append(input, send);
     chatView.append(hint, thread, chips, composer);
 
-    const tasksView = element("div", "xhsia-tasks-view");
-    const tasksHint = element("p", "xhsia-chat-hint", "排班式任务卡：勾选任务加入队列；后台只复用一个执行页签，完成后按到期顺序切换下一个任务。");
+    const tasksView = element("div", "xhsia-tasks-view xhsia-board-view");
+    const tasksHint = element("p", "xhsia-chat-hint", "看板：排班与数据。勾选任务加入队列；后台只复用一个执行页签，完成后按到期顺序切换下一个任务。");
+    const boardSummary = element("div", "xhsia-board-summary");
     const cards = element("div", "xhsia-task-cards");
+    tasksView.append(tasksHint, boardSummary, cards);
+
+    const mineView = element("div", "xhsia-mine-view");
+    const mineTitle = element("div", "xhsia-mine-title");
+    mineTitle.append(element("small", "", "MINE"), element("strong", "", "我的"));
     const invite = element("div", "xhsia-invite-row");
     const inviteInput = element("input");
     inviteInput.type = "text";
@@ -90,11 +97,11 @@
     inviteSave.type = "button";
     const inviteState = element("span", "", "");
     invite.append(inviteInput, inviteSave, inviteState);
-    tasksView.append(tasksHint, cards, invite);
+    mineView.append(mineTitle, element("p", "xhsia-chat-hint", "社区邀请码与模型状态沿用大互动智能体统一设置。"), invite);
 
-    header.after(tabs, chatView, tasksView);
+    panel.append(chatView, tasksView, mineView, tabs);
 
-    let data = { settings: taskApi.defaultSettings(), state: taskApi.normalizeState({}), scheduler: {} };
+    let data = { settings: taskApi.defaultSettings(), state: taskApi.normalizeState({}), scheduler: {}, facts: {} };
     let activeView = "chat";
 
     function appendMessage(role, text) {
@@ -104,14 +111,34 @@
     }
 
     function setView(view) {
-      activeView = view === "tasks" ? "tasks" : "chat";
+      activeView = view === "board" || view === "tasks" ? "board" : view === "mine" || view === "settings" ? "mine" : "chat";
       panel.dataset.xhsiaView = activeView;
       tabs.querySelectorAll("[data-xhsia-view]").forEach((button) => {
         const on = button.dataset.xhsiaView === activeView;
         button.classList.toggle("is-active", on);
         button.setAttribute("aria-selected", String(on));
       });
-      if (activeView === "tasks") refresh().catch(() => {});
+      if (activeView === "board" || activeView === "mine") refresh().catch(() => {});
+    }
+
+    function renderBoardSummary() {
+      const facts = data.facts || {};
+      const enabledCount = taskApi.TASKS.filter((task) => data.settings.enabled?.[task.id]).length;
+      const total = Number(facts.total ?? facts.count ?? facts.poster?.total) || 0;
+      const errors = Number(facts.errors) || 0;
+      const stateLabel = facts.running ? "运行中" : "待命";
+      boardSummary.replaceChildren(
+        ...[
+          ["累计", String(total)],
+          ["异常", String(errors)],
+          ["已排班", `${enabledCount} 项`],
+          ["状态", stateLabel],
+        ].map(([label, value]) => {
+          const item = element("div", "xhsia-board-stat");
+          item.append(element("small", "", label), element("strong", "", value));
+          return item;
+        }),
+      );
     }
 
     function renderCards() {
@@ -187,18 +214,22 @@
         data = {
           settings: taskApi.normalizeSettings(response.settings),
           state: taskApi.normalizeState(response.state),
-          scheduler: response.scheduler || {}
+          scheduler: response.scheduler || {},
+          facts: data.facts || {}
         };
       }
+      const facts = typeof options.getFacts === "function" ? await options.getFacts() : {};
+      data.facts = facts || {};
       const active = document.activeElement;
       if (!(active && cards.contains(active))) renderCards();
+      renderBoardSummary();
       return data;
     }
 
     async function runTask(taskId) {
       const task = taskApi.taskById(taskId);
       if (!task) return;
-      setView("tasks");
+      setView("board");
       appendMessage("user", `执行${task.label}`);
       const result = await runtimeMessage({ type: "xhsia-task-run-now", task: taskId });
       appendMessage("assistant", result.ok ? `已把${task.label}交给后台排班，将复用一个执行页签。` : (result.error || "任务启动失败"));
@@ -209,8 +240,8 @@
       const value = String(text || "").trim();
       if (!value) return;
       appendMessage("user", value);
-      if (/任务卡|任务|排班/.test(value)) {
-        setView("tasks");
+      if (/看板|任务卡|任务|排班/.test(value)) {
+        setView("board");
         appendMessage("assistant", statusSentence(data.settings, data.state));
         return;
       }
@@ -230,19 +261,19 @@
         facts: { ...facts, enabled: data.settings.enabled, scheduler: data.scheduler, tasks: data.state }
       });
       const action = response?.action || "";
-      if (action === "open_tasks") setView("tasks");
+      if (action === "open_tasks") setView("board");
       else if (action === "run_comment") await runTask("comment");
       else if (action === "run_poster") await runTask("poster");
       else if (action === "run_private") await runTask("private");
-      appendMessage("assistant", response?.say || response?.error || "暂时无法规划，请打开任务卡操作。");
+      appendMessage("assistant", response?.say || response?.error || "暂时无法规划，请打开看板操作。");
     }
 
-    for (const [label, action] of [["今日状态", "status"], ["任务卡", "tasks"], ["推荐评论", "run_comment"], ["笔记浇给", "run_poster"], ["高质帖管理", "run_private"]]) {
+    for (const [label, action] of [["今日状态", "status"], ["看板", "board"], ["推荐评论", "run_comment"], ["笔记浇给", "run_poster"], ["高质帖管理", "run_private"]]) {
       const chip = element("button", "xhsia-chip", label);
       chip.type = "button";
       chip.onclick = async () => {
         if (action === "status") appendMessage("assistant", statusSentence(data.settings, data.state));
-        else if (action === "tasks") setView("tasks");
+        else if (action === "board") setView("board");
         else if (action === "run_comment") await runTask("comment");
         else if (action === "run_poster") await runTask("poster");
         else if (action === "run_private") await runTask("private");
@@ -255,7 +286,7 @@
       if (view) setView(view);
     });
     panel.querySelector("[data-xhsia-settings]")?.addEventListener("click", () => {
-      if (activeView !== "tasks") setView("tasks");
+      setView("mine");
     });
     const submit = async () => {
       const value = input.value;
@@ -285,7 +316,7 @@
     setView("chat");
     renderInvite();
     refresh().catch(() => {});
-    appendMessage("assistant", "我是小红书侧大互动智能体。主界面可以用对话查看状态；任务在「任务卡」里按排班一次执行一个。");
+    appendMessage("assistant", "我是小红书侧大互动智能体。主界面可以用对话查看状态；任务在「看板」里按排班一次执行一个。");
     const timer = window.setInterval(() => {
       if (!panel.isConnected) { window.clearInterval(timer); return; }
       refresh().catch(() => {});

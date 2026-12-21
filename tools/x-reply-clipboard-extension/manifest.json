@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "大互动智能体",
-  "version": "5.31.0",
+  "version": "5.32.0",
 
   "description": "在 Chrome 本地运行：X 评论、点赞、互关与发帖；掘金签到、沸点与文章草稿；小红书推荐评论、笔记浇给与高质帖管理；CSDN 粉丝私信群发。按当前站点切换任务。",
   "icons": {
@@ -137,14 +137,15 @@
       ],
       "css": [
         "content.css",
-        "agentChat.css"
+        "agentChat.css",
+        "panelFrame.css"
       ],
       "run_at": "document_idle"
     },
     {
       "matches": ["https://juejin.cn/*", "https://*.juejin.cn/*"],
-      "js": ["receipt.js", "juejin/receipt.js", "juejin/core.js", "juejin/content.js"],
-      "css": ["juejin/content.css"],
+      "js": ["statusLight.js", "panelShell.js", "receipt.js", "juejin/receipt.js", "juejin/core.js", "juejin/content.js"],
+      "css": ["juejin/content.css", "panelFrame.css"],
       "run_at": "document_idle"
     },
     {
@@ -155,8 +156,8 @@
     },
     {
       "matches": ["https://www.xiaohongshu.com/*", "https://xiaohongshu.com/*"],
-      "js": ["xhs/tasks.js", "xhs/receipt.js", "xhs/note.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/content.js"],
-      "css": ["xhs/content.css", "xhs/studio.css"],
+      "js": ["statusLight.js", "panelShell.js", "xhs/tasks.js", "xhs/receipt.js", "xhs/note.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/content.js"],
+      "css": ["xhs/content.css", "xhs/studio.css", "panelFrame.css"],
       "run_at": "document_idle"
     },
     {
@@ -167,8 +168,8 @@
     },
     {
       "matches": ["https://creator.xiaohongshu.com/*"],
-      "js": ["xhs/tasks.js", "xhs/receipt.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/creator.js", "xhs/manager-core.js", "xhs/manager.js"],
-      "css": ["xhs/content.css", "xhs/studio.css"],
+      "js": ["statusLight.js", "panelShell.js", "xhs/tasks.js", "xhs/receipt.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/creator.js", "xhs/manager-core.js", "xhs/manager.js"],
+      "css": ["xhs/content.css", "xhs/studio.css", "panelFrame.css"],
       "run_at": "document_idle"
     },
     {
@@ -182,8 +183,8 @@
         "https://i.csdn.net/*",
         "https://im.csdn.net/*"
       ],
-      "js": ["csdn/core.js", "csdn/receipt.js", "csdn/content.js"],
-      "css": ["csdn/content.css"],
+      "js": ["statusLight.js", "panelShell.js", "csdn/core.js", "csdn/receipt.js", "csdn/content.js"],
+      "css": ["csdn/content.css", "panelFrame.css"],
       "run_at": "document_idle"
     }
   ],

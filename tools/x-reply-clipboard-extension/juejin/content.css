@@ -1,4 +1,5 @@
 #jjia-panel {
+  --ia-chat-accent: #145dbf;
   --jjia-accent: #1e80ff;
   --jjia-text: #17243b;
   --jjia-muted: #627087;
@@ -41,19 +42,7 @@
 #jjia-panel[data-needs-api="true"] .jjia-state-dot { background: #e2a13f; }
 #jjia-panel .jjia-icon-button { display: grid; width: 25px; height: 25px; place-items: center; padding: 0; border: 0; border-radius: 7px; background: transparent; color: #52647d; font-size: 17px; line-height: 1; }
 #jjia-panel .jjia-icon-button:hover { background: #edf4ff; color: #1269d4; }
-#jjia-panel .jjia-workspace { max-height: calc(100vh - 110px); overflow: auto; }
-#jjia-panel .jjia-agent-shell { display: grid; gap: 10px; padding: 12px 13px 13px; }
 #jjia-panel .jjia-agent-hint { margin: 0; color: var(--jjia-muted); font-size: 11px; line-height: 1.5; }
-#jjia-panel .jjia-agent-thread { display: grid; gap: 8px; max-height: min(360px, 48vh); overflow: auto; padding: 4px 2px; }
-#jjia-panel .jjia-msg { max-width: 92%; padding: 8px 10px; border-radius: 12px; font-size: 12px; line-height: 1.55; white-space: pre-wrap; }
-#jjia-panel .jjia-msg-bot { justify-self: start; background: #f1f6ff; color: #1b3558; border: 1px solid #dbe7fb; }
-#jjia-panel .jjia-msg-user { justify-self: end; background: #1e80ff; color: #fff; }
-#jjia-panel .jjia-agent-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-#jjia-panel .jjia-chip { padding: 6px 10px; border: 1px solid #cfe0fb; border-radius: 999px; background: #fff; color: #145dbf; font-size: 11px; font-weight: 750; }
-#jjia-panel .jjia-chip:hover { background: #edf4ff; }
-#jjia-panel .jjia-agent-composer { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
-#jjia-panel .jjia-agent-input { width: 100%; min-height: 56px; resize: vertical; padding: 8px 10px; border: 1px solid #d5e3f3; border-radius: 10px; background: #fff; color: var(--jjia-text); font-size: 12px; }
-#jjia-panel .jjia-agent-send { padding: 10px 14px; border: 0; border-radius: 10px; background: #1e80ff; color: #fff; font-size: 12px; font-weight: 800; }
 #jjia-panel .jjia-global { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 13px 11px; }
 #jjia-panel .jjia-global-copy { display: grid; min-width: 0; gap: 3px; }
 #jjia-panel .jjia-mode-current { color: #294467; font-size: 11px; line-height: 1.35; }

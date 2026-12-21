@@ -65,7 +65,7 @@ function ReaderIdentityLabel({ visitor, variant, returnTo }) {
   }
 
   const primaryLabel =
-    visitor.type === 'user' && visitor.name ? visitor.name : `${display.emoji} ${display.name}`
+    visitor.accountName || (visitor.type === 'user' && visitor.name ? visitor.name : `${display.emoji} ${display.name}`)
 
   return (
     <span className={`${titleCls} flex min-w-0 items-center gap-1.5`}>

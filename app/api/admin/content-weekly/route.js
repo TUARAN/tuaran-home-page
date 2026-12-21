@@ -1,3 +1,6 @@
+import { isOwnerUser } from '../../../../lib/auth/ownerAuth'
+import { activityNames, withReaderNames } from '../../../../lib/admin/readerNames.mjs'
+import { reportEnd, weeklyBreakdown } from '../../../../lib/admin/weeklySummary.mjs'
 import { readContentCatalog } from '../../../../lib/content/contentCatalogRuntime'
 import { loadContentKeyMeta } from '../../../../lib/content/contentKeyLite'
 import { getOwnerOrReject } from '../../../../lib/admin/adminAuth'
@@ -253,6 +256,10 @@ async function buildWeeklyAnalytics(db, { days, cumulative }) {
       message: row.message || '', createdAt: Number(row.created_at) || 0,
     }
   })
+  const names = await activityNames(db, comments, isOwnerUser)
+  comments.forEach((comment, i) => {
+    if (names[i].name) comment.userName = names[i].name
+  })
   const availableFrom = Number(coverageRow?.available_from) || 0
 
   return {
@@ -278,7 +285,7 @@ async function buildWeeklyAnalytics(db, { days, cumulative }) {
     sources: sourceRows.map(mapSource),
     audience: {
       breakdown: audienceRows.map((row) => ({ type: row.visitor_type || 'anonymous', pv: Number(row.pv) || 0, uv: Number(row.uv) || 0 })),
-      visitors: days === 1 && !cumulative ? todaySnapshot.visitors : visitorRows.map((row) => mapReadingVisitor(row)),
+      visitors: days === 1 && !cumulative ? todaySnapshot.visitors : await withReaderNames(db, visitorRows.map(row => mapReadingVisitor(row)), isOwnerUser),
     },
     today: {
       pv: todaySnapshot.pv,
@@ -297,11 +304,31 @@ async function buildWeeklyAnalytics(db, { days, cumulative }) {
   }
 }
 
+async function reportDetail(db, end) {
+  const { metrics, days, content, readers } = await weeklyBreakdown(db, end)
+  const keys = content.map(({ category, slug }) => ['companies', 'topics', 'people'].includes(category)
+    ? `research:${category}:${slug}` : `${category}:${slug}`)
+  const metadata = await loadContentKeyMeta(db, keys)
+  const visitors = await withReaderNames(db, readers.map(row => mapReadingVisitor(row)), isOwnerUser)
+  return {
+    metrics, days,
+    content: content.map(({ category, slug, pv, uv }) => {
+      const { title, href } = resolveContentKey(category, slug, metadata)
+      return { title, href, pv, uv }
+    }),
+    readers: visitors.map(({ name, pv, contentCount }) => ({ name, pv, contentCount })),
+  }
+}
+
 export async function GET(req) {
   const guard = await getOwnerOrReject(req)
   if (!guard.ok) return guard.response
 
-  const requestedRange = new URL(req.url).searchParams.get('days')
+  const params = new URL(req.url).searchParams
+  const week = params.get('week')
+  const end = reportEnd(week)
+  if (week !== null && !end) return Response.json({ error: 'INVALID_WEEK' }, { status: 400 })
+  const requestedRange = params.get('days')
   const requestedDays = Number(requestedRange)
   const cumulative = requestedRange === 'all'
   const days = cumulative ? 'all' : (ALLOWED_DAYS.has(requestedDays) ? requestedDays : 7)
@@ -314,6 +341,10 @@ export async function GET(req) {
   }
 
   try {
+    if (end) {
+      const detail = await readThroughEdgeCache(`admin:weekly-summary:${week}`, 300, () => reportDetail(db, end))
+      return Response.json(detail, { headers: { 'Cache-Control': 'private, no-store' } })
+    }
     // 周报是按周口径的统计，60 秒刷新没有意义；300 秒把 18 条聚合的重复扫描压到 1/5。
     const payload = await readThroughEdgeCache(
       `admin:content-weekly:${cumulative ? 'all' : days}`,

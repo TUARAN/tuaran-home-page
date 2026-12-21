@@ -3249,3 +3249,32 @@
   font-weight: 500;
   letter-spacing: 0;
 }
+
+/* 共用头部常驻（与掘金、小红书、CSDN 一致）：看板、我的、任务页也保留标志、标题、版本与关闭，
+   运行状态条排在头部下方，子页面从两者之下开始；底栏已能切页，看板不再另挂「看板 ×」标题行。 */
+#x-reply-clipboard-panel[data-xrc-home="agent"] { --xrc-head-h: 52px; --xrc-top-h: calc(var(--xrc-head-h) + var(--xrc-band-h)); }
+#x-reply-clipboard-panel[data-xrc-home="agent"]:is(:not([data-xrc-page="main"]), [data-desk="task"], [data-xrc-config="open"], [data-xrc-toolbox="open"]) .xrc-agent-page-head {
+  display: flex;
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 47;
+  box-sizing: border-box;
+  height: var(--xrc-head-h);
+  min-height: var(--xrc-head-h);
+  max-height: var(--xrc-head-h);
+  flex-wrap: nowrap;
+}
+#x-reply-clipboard-panel[data-xrc-home="agent"]:is(:not([data-xrc-page="main"]), [data-desk="task"], [data-xrc-config="open"], [data-xrc-toolbox="open"]) .xrc-agent-band {
+  top: var(--xrc-head-h);
+}
+#x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"]) > :is(.xrc-hub, .xrc-config, .xrc-monitor, .xrc-report-page, .xrc-docs, .xrc-toolbox) {
+  top: var(--xrc-top-h);
+}
+#x-reply-clipboard-panel[data-xrc-home="agent"][data-xrc-page="schedule"] > .xrc-schedule-desk,
+#x-reply-clipboard-panel[data-xrc-home="agent"][data-xrc-page="alerts"] > .xrc-alerts-desk,
+#x-reply-clipboard-panel[data-xrc-home="agent"][data-desk="task"] > .xrc-task-subnav {
+  margin-top: var(--xrc-top-h);
+}
+#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-desk > .xrc-schedule-subnav { display: none; }

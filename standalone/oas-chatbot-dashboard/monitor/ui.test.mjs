@@ -61,7 +61,7 @@ test('empty, incomplete and same-hour runs remain distinct', async () => {
   ui.round.onchange()
   assert.match(ui.matrix.innerHTML, /上游鉴权失败/)
   assert.match(ui.matrix.innerHTML, /145 ms/)
-  assert.equal((ui.matrix.innerHTML.match(/class="probe"/g) || []).length, 14)
+  assert.equal((ui.matrix.innerHTML.match(/class="probe"/g) || []).length, 15)
 })
 
 test('environment switch clears UAT results and changes the metric list', async () => {

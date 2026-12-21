@@ -187,6 +187,16 @@ export async function collect(env, send = request) {
       const r = await json(root + 'healthz')
       need(r.ok && r.version)
     }),
+    check('directModel', async () => {
+      need(env.UAT_MODEL_KEY, 'missing')
+      const result = await json(
+        'https://vctest.cmccsign.com/cmato-api/v1/chat/completions',
+        { model: 'GLM-5.3', messages: [{ role: 'user', content: '只回复 UAT-OK' }], stream: false },
+        { authorization: 'Bearer ' + env.UAT_MODEL_KEY },
+        35000,
+      )
+      need(result.choices?.[0]?.message?.content?.trim() === 'UAT-OK')
+    }),
     application(),
     check('sandbox', sandbox),
     check('disk', disk),

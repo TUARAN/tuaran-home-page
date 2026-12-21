@@ -110,3 +110,22 @@ test('history defaults to legacy UAT sources and isolates production', async () 
   assert.deepEqual(sources, ['mac-prod'])
   assert.equal((await call('?environment=other')).status, 400)
 })
+
+test('UAT direct model uses its own key even when the app login fails', async () => {
+  const env = { UAT_URL: 'https://oasrt-test.139.com/test/', UAT_MODEL_KEY: 'fixture-only' }
+  const targets = []
+  const report = await collect(env, async (url, body, headers) => {
+    if (JSON.stringify(headers || {}).includes(env.UAT_MODEL_KEY)) {
+      targets.push(url)
+      assert.equal(body.model, 'GLM-5.3')
+      assert.equal(headers.authorization, 'Bearer fixture-only')
+      return Response.json({ choices: [{ message: { content: 'UAT-OK' } }] })
+    }
+    throw Error('auth')
+  })
+  assert.deepEqual(targets, ['https://vctest.cmccsign.com/cmato-api/v1/chat/completions'])
+  assert.equal(report.directModel.status, 'ok')
+  assert.equal(report.login.status, 'fail')
+  assert.equal(report.model, undefined)
+  assert.doesNotMatch(JSON.stringify(report), /fixture-only|UAT-OK/)
+})

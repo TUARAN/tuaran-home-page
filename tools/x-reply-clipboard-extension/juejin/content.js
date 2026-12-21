@@ -630,6 +630,8 @@
   }
   async function refreshPanel() {
     if (!panel) return;
+    // 掘金首页会在加载后重绘页面；面板被页面重绘移出 body 时重新挂回。
+    if (document.body && panel.parentNode !== document.body) document.body.append(panel);
     const { settings, state } = await load();
     const classic = core.mode(settings) === "classic";
     const makeupCount = task === "checkin" ? core.listMakeupDayElements(document).length : 0;
@@ -830,17 +832,23 @@
     await refreshPanel();
   }
   async function start() {
-    await verifyPending();
-    const current = (await load()).settings;
-    await refreshModelReady();
-    if (!modelReady && (current.enabled.pin || current.enabled.article)) {
-      current.enabled.pin = false;
-      current.enabled.article = false;
-      await saveSettings(current);
+    // 先挂面板，再读后台状态；后台模型探测慢或失败也不影响面板出现。
+    try { await render(); } catch (error) { /* 下一次启动或刷新会重试 */ }
+    try { await verifyPending(); } catch (error) { /* 待确认任务稍后随刷新核对 */ }
+    try {
+      const current = (await load()).settings;
+      await refreshModelReady();
+      if (!modelReady && (current.enabled.pin || current.enabled.article)) {
+        current.enabled.pin = false;
+        current.enabled.article = false;
+        await saveSettings(current);
+      }
+    } catch (error) { /* 状态读取失败时保留默认面板 */ }
+    if (!panel && document.body) {
+      try { panel = null; await render(); } catch (error) { /* 页面还未就绪 */ }
     }
-    await render();
-    receipt.heartbeat(accountHandle());
-    setInterval(() => receipt.heartbeat(accountHandle()), 120000);
+    receipt?.heartbeat?.(accountHandle());
+    setInterval(() => receipt?.heartbeat?.(accountHandle()), 120000);
     setInterval(() => refreshPanel().catch(() => {}), 1000);
     setInterval(() => refreshModelReady().then(() => refreshPanel()).catch(() => {}), 30000);
     chrome.storage.onChanged?.addListener((_changes, area) => {

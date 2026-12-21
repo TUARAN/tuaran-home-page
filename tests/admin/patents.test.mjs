@@ -137,13 +137,15 @@ test('patch preserves omitted fields and DB rows round-trip', () => {
 test('unfiled plans expose their outline separately from the iteration log', () => {
   const record = {
     scope: 'mine', status: '讨论稿 · 未申报', tags: ['Codex', 'V1.0'],
-    notes: '执行智能体　Codex（T3 Code）\r\nV0.1　初稿\r\n问题　回调过期\r\n技术大纲\r\n\r\n1. 比对版本\r\n拟保护点　重判',
+    notes: '分工　Codex（T3 Code）协助拟稿\r\nV0.1　初稿\r\n技术问题　回调过期\r\n技术大纲\r\n\r\n1. 比对版本\r\n拟保护点　重判',
   }
   assert.ok(isPatentPlan(record))
   assert.equal(isPatentPlan({ ...record, scope: 'reference' }), false)
   assert.equal(isPatentPlan({ ...record, status: '通过评审' }), false)
   assert.deepEqual(readPatentPlan(record), {
-    agent: 'Codex', version: 'V1.0', problem: '回调过期', outline: '1. 比对版本\n拟保护点　重判',
+    version: 'V1.0', problem: '回调过期', outline: '1. 比对版本\n拟保护点　重判',
   })
+  assert.equal(readPatentPlan({ notes: '问题　旧行首\n技术大纲\n1. 步骤' }).problem, '旧行首')
+  assert.doesNotMatch(workspaceSource, /智能体/)
   assert.equal(readPatentPlan({ notes: '旧格式' }).outline, '旧格式')
 })

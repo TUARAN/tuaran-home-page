@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import test from 'node:test'
+import vm from 'node:vm'
+
+const root = new URL('../../tools/x-reply-clipboard-extension/', import.meta.url)
+const read = file => readFileSync(new URL(file, root), 'utf8')
+function fixture() {
+  const clock = { now: Date.parse('2026-12-21T02:00:00Z') }
+  const storage = { jjiaSettings: { enabled: {} }, jjiaState: {}, jjiaScheduler: {} }
+  const listeners = []
+  const event = { addListener() {} }
+  const chrome = {
+    runtime: { onMessage: { addListener: handler => listeners.push(handler) } },
+    storage: { local: {
+      get: async () => structuredClone(storage),
+      set: async patch => Object.assign(storage, structuredClone(patch))
+    } },
+    tabs: { onRemoved: event, onUpdated: event, query: async () => [{ id: 1, url: 'https://juejin.cn/' }] },
+    alarms: { create() {}, onAlarm: event }
+  }
+  const ctx = vm.createContext({ chrome, URL, clock, crypto: { randomUUID }, setTimeout() {}, JuejinCommunityReceipt: { install() {} } })
+  vm.runInContext('Date.now = () => clock.now', ctx)
+  for (const file of ['platformBoard.js', 'juejin/core.js', 'juejin/background.js']) vm.runInContext(read(file), ctx)
+  const core = ctx.JuejinInteractionCore
+  const sender = { tab: { id: 1 }, url: 'https://juejin.cn/' }
+  function dispatch(task) {
+    storage.jjiaSettings.enabled[task] = true
+    storage.jjiaScheduler = { activeTask: task, tabId: 1, dispatchedAt: clock.now }
+    sender.url = core.PATHS[task]
+  }
+  const step = (step, data) => new Promise(resolve => listeners[0]({ type: 'jjia-feed', step, ...data }, sender, resolve))
+  return { ctx, core, sender, storage, clock, step, dispatch }
+}
+
+test('掘金四张首页任务卡独立限频，发文模式及北京时间零点不会绕过冷却', () => {
+  const { core, clock, storage } = fixture()
+  const settings = storage.jjiaSettings
+  assert.deepEqual(Array.from(core.FEED_TASKS, t => t.label), ['首页文章点赞', '首页文章评论', '首页沸点点赞', '首页沸点评论'])
+  for (const { id } of core.FEED_TASKS) {
+    assert.equal(core.shouldRun(id, settings, {}), false)
+    settings.enabled[id] = true
+  }
+  for (const { id } of core.FEED_TASKS) {
+    const midnight = Date.parse('2026-12-21T16:00:00Z')
+    const state = { [id + 'Daily']: { day: core.dayKey(clock.now), count: 10 }, [id + 'NextAt']: midnight + 300000 }
+    for (const mode of ['classic', 'daily']) {
+      settings.mode = mode
+      assert.equal(core.shouldRun(id, settings, { ...state, [id + 'NextAt']: 0 }, clock.now), false)
+      assert.equal(core.shouldRun(id, settings, state, midnight + 299999), false)
+      assert.equal(core.shouldRun(id, settings, state, midnight + 300000), true)
+      assert.ok(core.nextDueTask(settings, state, { now: clock.now, prefer: id }) !== id)
+    }
+  }
+})
+
+test('选材排除广告、自己、已赞和重复动作，点赞评论可分开也可同条', () => {
+  const { core } = fixture()
+  const rows = ['1', '2', '3', '4', '5', '6'].map(id => ({ id, author: '22' }))
+  rows[0].ad = true
+  rows[1].author = '11'
+  rows[2].liked = true
+  const state = { feedSeen: { 11: { articleLike: ['4'], articleComment: ['5'] } } }
+  const pick = random => core.pickFeedTarget(core.feedTask('articleLike'), rows, state, '11', random)
+  assert.equal(pick(() => 0).id, '6')
+  const values = [0.95, 0]
+  assert.equal(pick(() => values.shift()).id, '5')
+  assert.equal(core.pickFeedTarget(core.feedTask('articleComment'), rows, state, '11', () => 0).id, '3')
+})
+
+test('后台串行占位，跨页核验账号和目标，只有确认成功才计入日报，手动执行不能清零', async () => {
+  const { ctx, core, sender, storage, clock, step, dispatch } = fixture()
+  for (const { id, action, kind } of core.FEED_TASKS) {
+    dispatch(id)
+    const starts = await Promise.all([step('start'), step('start')])
+    assert.equal(starts.filter(r => r.ok).length, 1)
+    const args = { token: starts[0].run.token, account: '12', target: '34' }
+    assert.equal((await step('select', { ...args, candidates: [{ id: '34', author: '56' }] })).target, '34')
+    if (action === 'comment') {
+      sender.url = 'https://juejin.cn/' + kind + '/35'
+      assert.equal((await step('start')).ok, false)
+      sender.url = 'https://juejin.cn/' + kind + '/34#comment'
+      assert.equal((await step('start')).run.phase, 'detail')
+      ctx.xrcChatCompletion = async () => ({ content: '{"comment":"这里如何避免并发写入？"}' })
+      assert.equal((await step('draft', args)).ok, true)
+    }
+    assert.equal((await step('reserve', { ...args, account: '99' })).ok, false)
+    storage.jjiaSettings.enabled[id] = false
+    assert.equal((await step('reserve', args)).ok, false)
+    storage.jjiaSettings.enabled[id] = true
+    assert.equal((await step('reserve', args)).ok, true)
+    assert.equal((await step('reserve', args)).ok, false)
+    const confirmed = id !== 'pinLike'
+    assert.equal((await step('finish', { ...args, confirmed })).ok, true)
+    assert.equal((await step('finish', { ...args, confirmed })).ok, false)
+    const state = storage.jjiaState
+    assert.equal(core.dailyCount(id, state), 1)
+    assert.equal(state[id + 'NextAt'], clock.now + 600000)
+    assert.equal(state.reportDays[core.dayKey()].accounts['@12'][id], confirmed ? 1 : undefined)
+    assert.equal((await ctx.runJuejinTaskNow(id)).ok, false)
+  }
+})
+
+test('评论跳过不扣次数，过期页面不能继续提交', async () => {
+  const { dispatch, step, storage, clock, core } = fixture()
+  dispatch('pinComment')
+  const { run } = await step('start')
+  await step('finish', { token: run.token, note: '本轮跳过' })
+  assert.equal(core.dailyCount('pinComment', storage.jjiaState), 0)
+  assert.equal(storage.jjiaState.pinCommentNote, '本轮跳过')
+  clock.now += 600000
+  dispatch('pinComment')
+  const next = await step('start')
+  clock.now += 120000
+  assert.equal((await step('select', { token: next.run.token, account: '12', candidates: [{ id: '99', author: '21' }] })).ok, false)
+})
+
+test('模拟掘金文章与沸点列表、详情页、评论预览和页面成功反馈', async () => {
+  for (const name of ['articleLike', 'pinLike', 'articleComment', 'pinComment']) {
+    const { ctx, step, dispatch, core, sender, storage } = fixture()
+    dispatch(name)
+    const spec = core.feedTask(name)
+    const pin = spec.kind === 'pin'
+    const receipts = []
+    const comments = []
+    let liked = false
+    let clicked = 0
+    let previews = 0
+    const shown = { getClientRects: () => [{}] }
+    const like = { ...shown, classList: { contains: () => liked }, click() { liked = true; clicked++ } }
+    const row = {
+      ...shown, dataset: pin ? { pinId: '77' } : { entryId: '77' }, closest: () => null,
+      querySelector(selector) {
+        if (selector.includes('/user/')) return { href: 'https://juejin.cn/user/33' }
+        if (selector.includes('like')) return like
+        return { textContent: '性能与并发', href: 'https://juejin.cn/post/77' }
+      }
+    }
+    const editor = { isConnected: true, textContent: '', focus() {}, dispatchEvent() {} }
+    const button = { ...shown, isConnected: true, click() {
+      clicked++
+      comments.push({ querySelector: selector => selector.includes('/user/')
+        ? { href: 'https://juejin.cn/user/88' } : { textContent: editor.textContent } })
+    } }
+    const document = {
+      querySelectorAll(selector) {
+        if (selector === '.comment-item') return comments
+        return selector.startsWith(pin ? '.pin-list' : '.entry-list') ? [row] : []
+      },
+      querySelector(selector) {
+        if (selector.startsWith('.comment-form')) return { querySelector: key => key.startsWith('button') ? button : editor }
+        if (selector.startsWith(pin ? '.pin-view-detail' : 'article ')) return { textContent: '如何在并发写入时保证数据的一致性，本文用事务实现。' }
+        return null
+      },
+      createElement() {
+        return { children: [], append(node) { this.children.push(node) }, remove() {}, close() { this.onclose() },
+          showModal() {
+            previews++
+            assert.equal(clicked, 0)
+            assert.equal(editor.textContent, '')
+            this.children.at(-1).onclick({ isTrusted: true })
+          } }
+      },
+      body: { append() {} }
+    }
+    ctx.xrcChatCompletion = async () => ({ content: '{"comment":"事务隔离级别会影响结果吗？"}' })
+    const location = new URL(sender.url)
+    location.assign = route => { location.href = new URL(route, location).href; sender.url = location.href }
+    const page = vm.createContext({
+      location, document, URL, AbortSignal, InputEvent: class {}, console,
+      JuejinInteractionCore: core, JuejinCommunityReceipt: { report: payload => receipts.push(payload) },
+      chrome: { runtime: { onMessage: { addListener() {} }, sendMessage: msg => step(msg.step, msg) } },
+      fetch: async () => ({ ok: true, json: async () => ({ err_no: 0, data: { user_id: '88' } }) }),
+      setTimeout(fn, ms) { if (ms < 45000) fn() }, clearTimeout() {}
+    })
+    vm.runInContext(read('juejin/feed.js'), page)
+    await page.JuejinFeed.resume()
+    if (spec.action === 'comment') {
+      assert.equal(location.pathname, '/' + spec.kind + '/77')
+      assert.equal(clicked, 0)
+      await page.JuejinFeed.resume()
+      assert.equal(previews, 1)
+    }
+    assert.equal(clicked, 1, name)
+    assert.equal(receipts[0].task, spec.receipt)
+    assert.equal(receipts[0].result, 'success')
+    assert.equal(storage.jjiaState.reportDays[core.dayKey()][name], 1)
+  }
+})

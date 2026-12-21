@@ -88,16 +88,16 @@
     const counts = countByStatus(items);
     $('#status-chart-note').textContent = `${data.meta.updatedAt} 快照`;
     $('#summary-passed').textContent =
-      `当前有 ${(counts.passed || 0) + (counts.partial || 0)} 项取得直接证据（其中 ${counts.partial || 0} 项仍为部分通过）。模型对话、记忆召回与沙箱服务直测已有通过记录，但知识库应用侧、网盘鉴权、删改同步和持久化尚未闭环。`;
+      '12 月 21 日，UAT 1.0.8 健康检查与登录通过。记忆按原 ID 更新成功，沙箱独立调用和文件往返通过。应用内沙箱调用仍待验证。';
     $('#summary-blocker').textContent =
-      `当前 ${counts.blocked || 0} 项阻塞，最硬的前置条件是实例份额为 0 与 oasrt 网关连接中断；因此端到端对话、模型围栏审计和知识库应用侧查询都无法在本轮完成复核。`;
+      `建设台账仍有 ${counts.blocked || 0} 项阻塞。模型请求上游返回 401，知识库域名解析失败。12 月 18 日会议提出的共享存储和多租户隔离方案仍需验证。`;
     $('#summary-tags').innerHTML = [
-      '无运行实例',
-      '网关中断',
+      '入口恢复',
+      '记忆误召回',
       '模型 401',
       '知识库 ENOTFOUND',
-      '网盘 401',
-      '持久化未配置',
+      '网盘 401（12 月 17 日）',
+      '持久化待验证',
     ]
       .map((tag) => `<span>${esc(tag)}</span>`)
       .join('');
@@ -281,7 +281,7 @@
           <div class="chapter-body">
             ${chapter.sections
               .map(
-                (section) => `<section class="chapter-section">
+                (section) => `<section class="chapter-section"${section.id ? ` id="${esc(section.id)}"` : ''}>
                   <h3>${esc(section.title)}</h3>
                   ${(section.paragraphs || []).map((text) => `<p>${esc(text)}</p>`).join('')}
                   ${(section.bullets || []).length ? `<ul>${section.bullets.map((text) => `<li>${esc(text)}</li>`).join('')}</ul>` : ''}
@@ -307,9 +307,11 @@
 
   function openChapterFromHash() {
     if (!window.location.hash) return;
-    const target = document.querySelector(window.location.hash);
-    if (target && target.tagName === 'DETAILS') {
-      target.open = true;
+    const target = document.getElementById(window.location.hash.slice(1));
+    const parent = target?.closest('details');
+    if (parent) {
+      parent.open = true;
+      target.scrollIntoView({ block: 'start' });
     }
   }
 

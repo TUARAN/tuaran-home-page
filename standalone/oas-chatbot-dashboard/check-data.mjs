@@ -15,7 +15,17 @@ vm.runInContext(dataSource, context)
 const data = context.window.OAS_DASHBOARD_DATA
 
 assert.ok(data && data.meta, 'missing dashboard data')
-assert.equal(data.meta.updatedAt, '2026-12-17')
+assert.equal(data.meta.updatedAt, data.timeline.at(-1).date)
+const sections = data.chapters.find(c => c.id === 'chapter-8').sections
+for (const [date, id] of [['2026-12-18', 'meeting-1218'], ['2026-12-21', 'retest-1221']]) {
+  assert.ok(data.timeline.some(item => item.date === date))
+  assert.ok(sections.some(section => section.id === id))
+  assert.ok(html.includes('href="#' + id + '"'))
+}
+assert.equal(sections.find(section => section.id === 'meeting-1218').bullets.length, 4)
+assert.ok(!data.versions.some(item => item.date === '2026-12-18'))
+assert.equal(data.tests.filter(item => item.group.startsWith('12 月 21 日')).length, 4)
+assert.equal(data.services.find(item => item.id === 'gateway').status, 'passed')
 assert.equal(data.checklist.length, 10)
 assert.equal(data.chapters.length, 9)
 assert.equal(data.risks.length, 2)
@@ -64,3 +74,26 @@ console.log('oas-chatbot-dashboard data check passed', {
   chapters: data.chapters.length,
   timeline: data.timeline.length,
 })
+
+// Follow both links into the collapsed chapter using the real rendering code.
+const app = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8')
+for (const id of ['meeting-1218', 'retest-1221']) {
+  const nodes = {}
+  const chapter = { open: false }
+  let scrolled = false
+  const document = {
+    querySelector: key => nodes[key] ??= { addEventListener() {} },
+    querySelectorAll: () => [],
+    getElementById(key) {
+      assert.ok(nodes['#chapter-list'].innerHTML.includes('id="' + key + '"'))
+      return { closest: () => chapter, scrollIntoView() { scrolled = true } }
+    },
+  }
+  vm.runInNewContext(app, { document, window: {
+    OAS_DASHBOARD_DATA: data, location: { hash: '#' + id }, addEventListener() {},
+  } })
+  assert.ok(chapter.open && scrolled)
+  assert.match(nodes['#timeline-list'].innerHTML, /接入端架构会议/)
+  assert.match(nodes['#chapter-list'].innerHTML, /300 路并发/)
+  assert.match(nodes['#test-groups'].innerHTML, /自定义与事实记忆覆盖/)
+}

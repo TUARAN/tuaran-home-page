@@ -754,6 +754,20 @@ test('the 我的 page edits persona per account, refuses conflicts and closes ac
   assert.equal(drawer.hidden, true)
 })
 
+test('主号未保存人格时显示内置账号画像，记忆仍按账号独立', async () => {
+  globalThis.XrcInteractionAgentPool = require('../../tools/x-reply-clipboard-extension/interactionAgentPool.js')
+  const host = runtimeHost({ accountHandle: () => 'tarsixseveneig1' })
+  const { chat, home } = await mountedHome(host)
+  await home.listeners.click[0]({ target: home.querySelector('[data-xrc-agent-action="mine"]') })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  const role = home.querySelector('[data-xrc-agent-persona="role"]').value
+  assert.match(role, /^主号。技术作家\/个人站长/)
+  assert.doesNotMatch(role, /涂智岩|2aran\.com/)
+  assert.match(home.querySelector('[data-xrc-agent-persona="goal"]').value, /评论与回关做稳/)
+  assert.equal(home.querySelector('[data-xrc-agent-memory-count]').textContent, '0/30')
+  assert.equal(host.storage.data[chat.PROFILE_KEY], undefined)
+})
+
 test('我的 is a bottom tab: it shows pages, settings and version, and the head has no palette button', async () => {
   const host = runtimeHost()
   const { home } = await mountedHome(host)

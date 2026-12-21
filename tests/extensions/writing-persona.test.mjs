@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const store = {};
+globalThis.XrcInteractionAgentPool = require('../../tools/x-reply-clipboard-extension/interactionAgentPool.js');
 globalThis.chrome = {
   runtime: { onMessage: { addListener() {} }, onInstalled: { addListener() {} }, onStartup: { addListener() {} } },
   alarms: { onAlarm: { addListener() {} }, create() {}, clear() {} },
@@ -33,4 +34,12 @@ test('readAiSettings 按当前账号带上人格', async () => {
   const settings = await bg.readAiSettings('zh');
   assert.match(settings.replyCommentPrompt, /定位：独立开发者/);
   assert.match(settings.replyTimelinePrompt, /说话方式：口语/);
+});
+
+test('本地未保存人格时使用账号池内置人格写入，且不写入主号姓名或域名', async () => {
+  store.xrcAccountHandle = '@tarsixseveneig1';
+  delete store.xrcAgentProfilesV1;
+  const settings = await bg.readAiSettings('zh');
+  assert.match(settings.replyCommentPrompt, /主号。技术作家\/个人站长/);
+  assert.doesNotMatch(settings.replyCommentPrompt, /涂智岩|2aran\.com/);
 });

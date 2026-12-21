@@ -622,13 +622,21 @@
     };
   }
 
-  function copyProfile(value) {
+  function defaultPersona(account) {
+    const pool = root.XrcInteractionAgentPool;
+    if (typeof pool?.personaForHandle === "function") return pool.personaForHandle(account);
+    const persona = pool?.findAgent?.(account)?.persona;
+    return persona ? { role: persona.role || "", goal: persona.goal || "", tone: persona.tone || "" } : { role: "", goal: "", tone: "" };
+  }
+
+  function copyProfile(value, account = "") {
     const persona = value?.persona || {};
+    const fallback = defaultPersona(account);
     return {
       persona: {
-        role: clip(persona.role, PERSONA_LIMITS.role),
-        goal: clip(persona.goal, PERSONA_LIMITS.goal),
-        tone: clip(persona.tone, PERSONA_LIMITS.tone)
+        role: clip(persona.role, PERSONA_LIMITS.role) || clip(fallback.role, PERSONA_LIMITS.role),
+        goal: clip(persona.goal, PERSONA_LIMITS.goal) || clip(fallback.goal, PERSONA_LIMITS.goal),
+        tone: clip(persona.tone, PERSONA_LIMITS.tone) || clip(fallback.tone, PERSONA_LIMITS.tone)
       },
       memory: (Array.isArray(value?.memory) ? value.memory : []).map(copyMemory).filter(Boolean).slice(-MAX_MEMORY),
       updatedAt: Number(value?.updatedAt) || 0
@@ -639,7 +647,7 @@
     const accounts = {};
     for (const [handle, profile] of Object.entries(value?.accounts || {})) {
       const key = accountKey(handle);
-      if (key) accounts[key] = copyProfile(profile);
+      if (key) accounts[key] = copyProfile(profile, key);
     }
     return { accounts };
   }
@@ -647,7 +655,7 @@
   function profileOf(profiles, account) {
     const key = accountKey(account);
     if (!key) return copyProfile(null);
-    return profiles?.accounts?.[key] || copyProfile(null);
+    return copyProfile(profiles?.accounts?.[key], key);
   }
 
   function addMemory(profiles, account, entry, now = Date.now()) {

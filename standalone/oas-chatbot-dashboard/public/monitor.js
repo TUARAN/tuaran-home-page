@@ -173,6 +173,10 @@
     try {
       const hours = Number($('hours').value)
       const response = await fetch('/api/history?hours=' + hours, { cache: 'no-store', signal })
+      if (response.status === 401) {
+        location.replace('/login')
+        return
+      }
       if (!response.ok) throw Error()
       const rows = await response.json()
       if (signal.aborted) return

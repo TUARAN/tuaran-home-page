@@ -66,3 +66,7 @@ wrangler deploy -c monitor/wrangler.toml
 ```
 
 检查 `/api/history?hours=24` 返回的最新云端记录及完成时间。停用时清空 Worker 配置的 crons 后重新部署，历史查询仍然可用。静态 HTTP 服务仅适合预览历史快照，巡检接口需用 Wrangler Pages 环境。
+
+## 访问控制
+
+Pages 的生产、预览环境都要单独设置加密变量 `DASH_AUTH`，JSON 包含 `login`（账号与密码以冒号分隔）及 `key`（随机 32 字节的十六进制字符串）。登录前仅提供登录表单，所有静态资源和历史接口均经 Pages 中间件鉴权。缺少密钥时关闭访问。会话最长 12 小时，仅在当前主机有效。变更密码时同时轮换签名密钥并重新部署，清理仍可访问的旧版本。运行 `node --test monitor/auth.test.mjs` 校验会话和资源访问。

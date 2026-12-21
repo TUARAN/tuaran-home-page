@@ -1,0 +1,118 @@
+const cookie = '__Host-oas-session'
+const seconds = 12 * 60 * 60
+const bytes = (s) => new TextEncoder().encode(s)
+const headers = {
+  'Cache-Control': 'private, no-store',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+}
+
+function form(failed = false) {
+  return new Response(
+    `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>登录 · OAS 服务巡检</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#dbedf2,#f4f7fa 70%);color:#172533;font:15px system-ui}
+form{padding:36px;width:min(400px,92vw);border:1px solid #d8e2ea;border-radius:18px;background:white;box-shadow:0 18px 48px #19384c12}
+small{font-weight:700;color:#17677e;letter-spacing:.13em}h1{margin:10px 0 26px;font-size:27px}
+input,button{display:block;font:inherit;padding:12px;width:100%;border:1px solid #bccbd8;border-radius:9px;margin:7px 0 18px}
+button{background:#17677e;color:white;font-weight:600;border:0;margin:25px 0 0;cursor:pointer}p{color:#a33a34}
+</style></head><body><form action="/login" method="post">
+<small>OAS × CHATBOT　/　UAT</small><h1>登录服务巡检看板</h1>
+<label>账号<input name="username" autocomplete="username" maxlength="100" required></label>
+<label>密码<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label>
+${failed ? '<p role="alert">账号或密码不正确</p>' : ''}<button>登录</button></form></body></html>`,
+    {
+      status: failed ? 401 : 200,
+      headers: {
+        ...headers,
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy':
+          "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+      },
+    },
+  )
+}
+
+function redirect(token = '') {
+  return new Response(null, {
+    status: 303,
+    headers: {
+      ...headers,
+      Location: '/',
+      'Set-Cookie':
+        cookie + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + (token ? seconds : 0),
+    },
+  })
+}
+
+export async function onRequest({ request, env, next }) {
+  const url = new URL(request.url)
+  if (!env.DASH_AUTH) return new Response('Login unavailable', { status: 503, headers })
+  const { login, key } = JSON.parse(env.DASH_AUTH)
+  if (!login?.includes(':') || !key || key.length < 32) return new Response(null, { status: 503, headers })
+  const mac = await crypto.subtle.importKey('raw', bytes(key), { name: 'HMAC', hash: 'SHA-256' }, false, [
+    'sign',
+    'verify',
+  ])
+  const sign = (s) => crypto.subtle.sign('HMAC', mac, bytes(s))
+  const session = (t) => 'session:' + url.host + ':' + login + ':' + t
+  if (request.method === 'POST') {
+    if (request.headers.get('Origin') !== url.origin) return new Response(null, { status: 403, headers })
+    if (url.pathname === '/logout') return redirect()
+    if (
+      url.pathname !== '/login' ||
+      !request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded') ||
+      Number(request.headers.get('content-length') || Infinity) > 4096
+    )
+      return new Response(null, { status: 400, headers })
+    const data = await request.formData()
+    const user = data.get('username'),
+      pass = data.get('password')
+    if (
+      !user ||
+      user.includes(':') ||
+      !pass ||
+      !(await crypto.subtle.verify(
+        'HMAC',
+        mac,
+        await sign('login:' + login),
+        bytes('login:' + user + ':' + pass),
+      ))
+    )
+      return form(true)
+    const expires = Date.now() + 1000 * seconds
+    return redirect(
+      expires + '.' + btoa(String.fromCharCode(...new Uint8Array(await sign(session(expires))))),
+    )
+  }
+  if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers })
+  const raw =
+    request.headers
+      .get('cookie')
+      ?.split(/;\s*/)
+      .find((x) => x.startsWith(cookie + '='))
+      ?.slice(cookie.length + 1) || ''
+  const parts = /^(\d{13})\.([A-Za-z0-9+/]{43}=)$/.exec(raw)
+  if (
+    !parts ||
+    Number(parts[1]) <= Date.now() ||
+    !(await crypto.subtle.verify(
+      'HMAC',
+      mac,
+      Uint8Array.from(atob(parts[2]), (c) => c.charCodeAt(0)),
+      bytes(session(parts[1])),
+    ))
+  ) {
+    if (['/', '/login', '/index.html'].includes(url.pathname)) return form()
+    return new Response(null, { status: 401, headers })
+  }
+  if (url.pathname === '/login')
+    return new Response(null, { status: 303, headers: { ...headers, Location: '/' } })
+  const res = await next()
+  const out = new Response(res.body, res)
+  for (const [k, v] of Object.entries(headers)) out.headers.set(k, v)
+  return out
+}

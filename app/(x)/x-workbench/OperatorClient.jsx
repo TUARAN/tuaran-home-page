@@ -21,7 +21,7 @@ const TABS = [
   { id: 'events', label: '动作明细', owner: true },
 ]
 
-const PLATFORM_LABELS = { x: 'X', juejin: '掘金', xhs: '小红书' }
+const PLATFORM_LABELS = { x: 'X', juejin: '掘金', xhs: '小红书', csdn: 'CSDN' }
 
 function tabCopy(platform, tab) {
   const label = PLATFORM_LABELS[platform] || 'X'

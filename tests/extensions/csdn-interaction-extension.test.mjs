@@ -10,24 +10,39 @@ const core = require('../../tools/x-reply-clipboard-extension/csdn/core.js')
 const receipt = require('../../tools/x-reply-clipboard-extension/csdn/receipt.js')
 const extensionDir = new URL('../../tools/x-reply-clipboard-extension/', import.meta.url)
 
-test('CSDN defaults preload the reference message and article links', () => {
-  const settings = core.defaultSettings()
-  assert.equal(settings.username, '')
-  assert.throws(() => core.fanBroadcastPayload(settings), /用户名/)
-  assert.equal(settings.audience, 'all')
-  assert.equal(settings.enabled.broadcast, false)
-  assert.match(settings.content, /新文两篇，欢迎互三/)
-  assert.match(settings.content, /171943252/)
-  assert.match(settings.content, /171943296/)
-  assert.match(settings.content, /私聊发一个"13"/)
-  assert.ok(settings.content.length <= core.MAX_CONTENT_LENGTH)
-  assert.deepEqual(core.fanBroadcastPayload({ ...settings, username: 'writer' }), {
-    username: 'writer',
-    taskType: 0,
-    channel: 0,
-    content: settings.content,
-    type: 0
+test('CSDN extracts only verified article rows and expands the account template', () => {
+  const username = 'aifs2025'
+  const owner = core.blogUrl(username)
+  const link = id => owner + '/article/details/' + id
+  const row = (id, href = link(id)) => `<div class="article-item-box csdn-tracking-statistics" data-articleid="${id}">
+    <h4 class=""><a href="${href}?spm=a">标题</a></h4></div>`
+  const html = row(9) + '<div class="article-list">' + row(1, link(1).replace(username, 'other')) +
+    row(2, link(3)) + row(4) + row(4) + row(5) + row(6) + '</div></main>' + row(7)
+  const articles = core.articleList(html, username)
+  assert.deepEqual(articles, [link(4), link(5), link(6)])
+  const settings = { ...core.defaultSettings(), username }
+  assert.doesNotMatch(settings.content, /https:/)
+  assert.throws(() => core.blogUrl('../another'), /用户名/)
+  assert.throws(() => core.fanBroadcastPayload(settings, []), /不足/)
+  assert.throws(() => core.fanBroadcastPayload(settings, [link(4)]), /不足/)
+  assert.throws(() => core.fanBroadcastPayload({ ...settings, username: 'other' }, articles), /作者/)
+  assert.throws(() => core.fanBroadcastPayload({ ...settings, content: 'x'.repeat(245) + core.ARTICLE_SLOT }, articles), /300/)
+  assert.deepEqual(core.fanBroadcastPayload(settings, articles), {
+    username, taskType: 0, channel: 0, type: 0,
+    content: settings.content.replace(core.ARTICLE_SLOT, '1. ' + link(4) + '\n2. ' + link(5))
   })
+  assert.equal(core.fanBroadcastPayload({ username, content: '近况' }).content, '近况')
+})
+
+test('CSDN migrates the exact old sample, pauses it and blocks stale custom links', () => {
+  const url = 'https://blog.csdn.net/2503_91389547/article/details/'
+  const old = core.DEFAULT_CONTENT.replace(core.ARTICLE_SLOT, '1. ' + url + '171943252\n2. ' + url + '171943296')
+  const settings = core.normalizeSettings({ username: 'aifs2025', enabled: { broadcast: true }, content: old })
+  assert.equal(settings.content, core.DEFAULT_CONTENT)
+  assert.equal(settings.enabled.broadcast, false)
+  const custom = { ...settings, content: '自定义 ' + old }
+  assert.equal(core.normalizeSettings(custom).content, custom.content)
+  assert.throws(() => core.fanBroadcastPayload(custom, []), /列表外/)
 })
 
 test('CSDN settings and state normalize safely', () => {

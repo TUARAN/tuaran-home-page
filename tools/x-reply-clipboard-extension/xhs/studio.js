@@ -56,17 +56,7 @@
 
     const chatView = element("div", "xhsia-chat-view");
     chatView.dataset.xhsiaChatView = "";
-    const hint = element("p", "xhsia-chat-hint", "小红书任务由后台排班，共用一个执行页签，一次只跑一个任务。可以先问状态，或打开看板调整排班。");
-    const thread = element("div", "xhsia-chat-thread");
-    const chips = element("div", "xhsia-chat-chips");
-    const composer = element("div", "xhsia-chat-composer");
-    const input = element("textarea", "xhsia-chat-input");
-    input.rows = 2;
-    input.placeholder = options.inputPlaceholder || "例如：现在有哪些任务在跑";
-    const send = element("button", "xhsia-chat-send", "发送");
-    send.type = "button";
-    composer.append(input, send);
-    chatView.append(hint, thread, chips, composer);
+    const { thread, chips } = XrcPanelShell.chat(chatView, options.inputPlaceholder || "例如：现在有哪些任务在跑", handleSubmit);
 
     const tasksView = element("div", "xhsia-tasks-view xhsia-board-view");
     const tasksHint = element("p", "xhsia-chat-hint", "看板：排班与数据。勾选任务加入队列；后台只复用一个执行页签，完成后按到期顺序切换下一个任务。");
@@ -272,21 +262,9 @@
     panel.querySelector("[data-xhsia-settings]")?.addEventListener("click", () => {
       setView("mine");
     });
-    const submit = async () => {
-      const value = input.value;
-      input.value = "";
-      await handleSubmit(value);
-    };
-    send.addEventListener("click", submit);
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-        event.preventDefault();
-        submit();
-      }
-    });
     setView("chat");
     refresh().catch(() => {});
-    appendMessage("assistant", "我是小红书侧大互动智能体。主界面可以用对话查看状态；任务在「看板」里按排班一次执行一个。");
+    appendMessage("assistant", "可以问我任务进度，或到「看板」调整小红书排班。");
     const timer = window.setInterval(() => {
       if (!panel.isConnected) { window.clearInterval(timer); return; }
       refresh().catch(() => {});

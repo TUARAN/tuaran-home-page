@@ -246,8 +246,39 @@ if (typeof chrome !== "undefined" && chrome.tabs?.onRemoved) {
   });
 }
 
+async function readCsdnArticles(username) {
+  const core = csdnTaskCore();
+  const home = core.blogUrl(username);
+  try {
+    const response = await fetch(home, {
+      credentials: "include", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(12000)
+    });
+    if (response.ok) {
+      const articles = core.articleList(await response.text(), username);
+      if (articles.length) return articles;
+    }
+  } catch { /* A verification page or network error can prevent background reads. */ }
+
+  // Reuse only an already open blog home. Never open a new tab or read another author's feed.
+  const tabs = await chrome.tabs.query({ url: "https://blog.csdn.net/*" });
+  for (const tab of tabs) {
+    if (tab.url?.split(/[?#]/)[0].replace(/\/$/, "").toLowerCase() !== home.toLowerCase()) continue;
+    try {
+      const page = await chrome.tabs.sendMessage(tab.id, { type: "csdnia-page-articles", username });
+      if (page?.articles?.length) return page.articles;
+    } catch { /* Tab navigated or was closed. */ }
+  }
+  throw new Error("请在当前浏览器打开 " + home + " 并确认文章列表可见后重试");
+}
+
 if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message?.type === "csdnia-articles") {
+      readCsdnArticles(message.username)
+        .then(articles => sendResponse({ ok: true, articles }))
+        .catch(error => sendResponse({ ok: false, error: "文章列表不可用，" + error.message }));
+      return true;
+    }
     if (message?.type === "csdnia-task-state") {
       readCsdnSchedulerStorage()
         .then(({ settings, state, scheduler }) => sendResponse({ ok: true, settings, state, scheduler }))

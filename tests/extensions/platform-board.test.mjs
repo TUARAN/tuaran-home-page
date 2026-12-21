@@ -32,7 +32,7 @@ test('掘金按北京时间跨日累计，保留旧数据，签到和同一天�
 
 async function broadcast({ cookie = 'UserName=writer', remain = 1, fans = 3, fail = '' } = {}) {
   const calls = []
-  const storage = { csdniaSettings: { username: 'writer', enabled: { broadcast: true }, content: 'test' } }
+  const storage = { csdniaSettings: { username: 'writer', enabled: { broadcast: true }, content: csdn.DEFAULT_CONTENT } }
   const ctx = {
     CsdnInteractionCore: csdn, AbortSignal,
     document: { cookie, readyState: 'loading', addEventListener() {} },
@@ -40,6 +40,10 @@ async function broadcast({ cookie = 'UserName=writer', remain = 1, fans = 3, fai
       storage: { local: { get: async () => structuredClone(storage) } },
       runtime: { sendMessage(message, done) {
         calls.push(message)
+        if (message.type === 'csdnia-articles') {
+          assert.equal(message.username, 'writer')
+          return done({ ok: true, articles: fail === 'list' ? [] : [1, 2].map(id => 'https://blog.csdn.net/writer/article/details/' + id) })
+        }
         if (message.type === 'csdnia-task-set') storage.csdniaSettings.enabled.broadcast = message.enabled
         done({ ok: true })
       } }
@@ -50,6 +54,10 @@ async function broadcast({ cookie = 'UserName=writer', remain = 1, fans = 3, fai
       assert.equal(opts.credentials, 'include')
       if (action === 'create') {
         assert.equal(storage.csdniaSettings.enabled.broadcast, false)
+        const payload = JSON.parse(opts.body)
+        assert.equal(payload.username, 'writer')
+        assert.match(payload.content, /writer\/article\/details\/2/)
+        assert.ok(!payload.content.includes(csdn.ARTICLE_SLOT))
         if (fail === action) throw Error('offline')
       }
       const data = action === 'reminds' ? { allFansRemain: remain } : { allFansCount: fans }
@@ -111,7 +119,7 @@ function fixture() {
       setAttribute(key, value) { this.attrs[key] = value },
       append(...items) { this.children.push(...items) },
       replaceChildren(...items) { this.children = items },
-      addEventListener() {}, focus() {}
+      addEventListener(type, fn) { this[type] = fn }, focus() {}
     }
   }
   const ctx = vm.createContext({ document: { createElement: node } })
@@ -277,7 +285,7 @@ test('CSDN 未配置时回显登录账号，旧账号须明确切换，保留文
     } } }
   }
   const source = read('csdn/content.js').replace('  if (document.readyState', `
-    Object.assign(globalThis, { ui, loadState, renderSettingsFields, useCurrentLogin, saveSettingsFromForm, checkAccount })
+    Object.assign(globalThis, { ui, loadState, renderSettingsFields, useCurrentLogin, saveSettingsFromForm, checkAccount, prepareBroadcast })
     if (document.readyState`)
   vm.runInNewContext(source, ctx)
   const ui = ctx.ui
@@ -307,6 +315,66 @@ test('CSDN 未配置时回显登录账号，旧账号须明确切换，保留文
   assert.equal(data.csdniaState.broadcast.total, 17)
   ctx.renderSettingsFields()
   assert.equal(ui.useLogin.hidden, true)
+  ctx.chrome.runtime = { sendMessage(message, respond) {
+    assert.equal(message.type, 'csdnia-articles')
+    assert.equal(message.username, 'aifs2025')
+    ctx.document.cookie = 'UserName=another'
+    respond({ ok: true, articles: [] })
+  } }
+  await assert.rejects(ctx.prepareBroadcast({ username: 'aifs2025', content: csdn.DEFAULT_CONTENT }), /不一致/)
   ctx.document.cookie = ''
   assert.throws(() => ctx.checkAccount('aifs2025'), /未识别登录账号/)
+})
+
+test('CSDN 排班读不到文章时暂停且不提交', async () => {
+  const { result, requests } = await broadcast({ fail: 'list' })
+  assert.match(result.error, /不足两篇/)
+  assert.deepEqual(requests, [])
+})
+
+test('平台共用对话组件，消息按内容排布，输入与发送等高', () => {
+  const { document, XrcPanelShell } = fixture()
+  const view = document.createElement('div')
+  const values = []
+  const { thread, chips, input, send } = XrcPanelShell.chat(view, '输入', value => values.push(value))
+  input.value = '你好'
+  input.keydown({ key: 'Enter', isComposing: true })
+  input.keydown({ key: 'Enter', shiftKey: true })
+  assert.deepEqual(values, [])
+  input.keydown({ key: 'Enter', preventDefault() {} })
+  assert.deepEqual(values, ['你好'])
+  assert.equal(input.value, '')
+  assert.ok(view.classList.contains('ia-chat'))
+  assert.equal(thread.attrs.role, 'log')
+  assert.equal(view.children[0], thread)
+  assert.equal(view.children[1], chips)
+  assert.deepEqual(view.children[2].children, [input, send])
+  assert.equal(send.type, 'button')
+  assert.equal(input.placeholder, '输入')
+  for (const path of ['xhs/studio.js', 'csdn/content.js', 'juejin/content.js']) assert.ok(read(path).includes('XrcPanelShell.chat('))
+  const css = read('panelFrame.css')
+  assert.match(css, /ia-chat-log \{[^}]*grid-auto-rows: max-content/)
+  assert.match(css, /ia-chat-compose > :is\(button, textarea\) \{ height: 52px/)
+  assert.match(css, /ia-chat-actions button \{[^}]*height: 28px/)
+  assert.doesNotMatch(read('xhs/studio.css'), /\n  height: min\(620px/)
+})
+
+test('CSDN 列表请求被拦截后只读取当前账号已打开的博客主页', async () => {
+  const sent = []
+  const home = csdn.blogUrl('writer')
+  const ctx = {
+    CsdnInteractionCore: csdn, AbortSignal,
+    fetch: async () => ({ ok: false, status: 521 }),
+    chrome: { tabs: {
+      query: async () => [{ id: 1, url: home + '2' }, { id: 2, url: home + '/article/details/1' }, { id: 3, url: home + '?spm=test' }],
+      sendMessage: async (id, message) => {
+        sent.push([id, message.username])
+        return { articles: [home + '/article/details/2'] }
+      }
+    } }
+  }
+  vm.runInNewContext(read('csdn/background.js'), ctx)
+  assert.deepEqual(await ctx.readCsdnArticles('writer'), [home + '/article/details/2'])
+  assert.deepEqual(sent, [[3, 'writer']])
+  await assert.rejects(ctx.readCsdnArticles('other'), /打开/)
 })

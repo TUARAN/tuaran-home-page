@@ -947,7 +947,8 @@
   function bindPanel(panel) {
     panel.querySelector("[data-xhsia-close]").addEventListener("click", () => {
       if (state.running) stopLoop(true);
-      panel.remove();
+      if (globalThis.XrcPanelShell) globalThis.XrcPanelShell.dismiss(panel);
+      else panel.remove();
     });
     panel.querySelector("[data-xhsia-settings]").addEventListener("click", () => {
       state.settingsOpen = !state.settingsOpen;
@@ -1131,6 +1132,12 @@
       if (restoreSession(saved)) runLoop();
     }).catch(() => {
       try { renderPanel(); } catch (error) { /* 保留已有面板 */ }
+    });
+    globalThis.XrcPanelShell?.onReopen(() => {
+      renderPanel();
+      const panel = document.getElementById(PANEL_ID);
+      if (!panel) return { ok: false, error: "panel-not-ready" };
+      return { ok: true, shown: globalThis.XrcPanelShell.restore(panel) };
     });
     globalThis.XhsCommunityReceipt?.heartbeat();
     chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {

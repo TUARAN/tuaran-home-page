@@ -513,7 +513,7 @@ test('three platforms share bottom tabs 对话 / 看板 / 我的 and merge sched
   assert.match(juejin, /renderBoardData/)
   assert.match(juejin, /showView\("board"\)/)
   assert.match(juejinCss, /\.jjia-bottom-nav[\s\S]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/)
-  assert.match(juejinCss, /\.jjia-board-summary[\s\S]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/)
+  assert.match(juejinCss, /\.jjia-board-summary[\s\S]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/)
 
   assert.match(studio, /panel\.dataset\.xhsiaStudio = "1"/)
   assert.match(studio, /xhsia-bottom-nav/)

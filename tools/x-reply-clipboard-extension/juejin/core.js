@@ -1,6 +1,19 @@
 (function (root) {
   "use strict";
+  const FEED_INTERVAL = 10 * 60000;
+  const FEED_LIMIT = 10;
+  const FEED_TASKS = [
+    ["articleLike", "首页文章点赞", "post", "like", "feed-article-like"],
+    ["articleComment", "首页文章评论", "post", "comment", "feed-article-comment"],
+    ["pinLike", "首页沸点点赞", "pin", "like", "feed-pin-like"],
+    ["pinComment", "首页沸点评论", "pin", "comment", "feed-pin-comment"]
+  ].map(([id, label, kind, action, receipt]) => ({
+    id, label, kind, action, receipt, hasPace: false,
+    description: "每 10 分钟最多 1 次，每天最多 10 次。" + (action === "comment" ? "确认草稿后发送。" : "跳过已赞内容。")
+  }));
+  const feedTask = id => FEED_TASKS.find(item => item.id === id);
   const PATHS = {
+    ...Object.fromEntries(FEED_TASKS.map(item => [item.id, item.kind === "post" ? "https://juejin.cn/" : "https://juejin.cn/pins"])),
     checkin: "https://juejin.cn/user/center/signin",
     pin: "https://juejin.cn/pins/new",
     article: "https://juejin.cn/editor/drafts/new?v=2"
@@ -8,7 +21,8 @@
   const TASKS = [
     { id: "checkin", label: "签到补签", description: "打开签到页自动完成今日签到，并处理待补签。", hasPace: false },
     { id: "pin", label: "发布沸点", description: "按频率用 AI 资讯写一条技术沸点并发布。", hasPace: true },
-    { id: "article", label: "写文章", description: "按频率写一篇技术文章；每日上限模式只保存草稿。", hasPace: true }
+    { id: "article", label: "写文章", description: "按频率写一篇技术文章；每日上限模式只保存草稿。", hasPace: true },
+    ...FEED_TASKS
   ];
   const PROFILES = {
     slow: [50, 70], medium: [25, 35], fast: [12, 18], turbo: [6, 10]
@@ -17,6 +31,7 @@
   const STATE_KEY = "jjiaState";
   const DAILY_LIMIT = 3;
   const TASK_NAMES = {
+    ...Object.fromEntries(FEED_TASKS.map(item => [item.id, item.receipt])),
     checkin: "daily-checkin",
     makeupCheckin: "checkin-makeup",
     pin: "pin-post",
@@ -63,6 +78,9 @@
       const makeupDue = shouldRunMakeup(settings, state, now) && (!inRetry || todayDone);
       return todayDue || makeupDue;
     }
+    if (feedTask(task)) {
+      return dailyCount(task, state, now) < FEED_LIMIT && now >= (state[task + "NextAt"] || 0);
+    }
     if (mode(settings) === "daily" && dailyCount(task, state, now) >= DAILY_LIMIT) return false;
     const pending = state?.[task + "Pending"];
     const claimExpired = pending?.phase === "claim" && now - pending.createdAt > 15 * 60000;
@@ -72,6 +90,16 @@
     const ids = TASKS.map((task) => task.id);
     if (prefer && ids.includes(prefer) && shouldRun(prefer, settings, state, now)) return prefer;
     return ids.find((task) => shouldRun(task, settings, state, now)) || "";
+  }
+  function pickFeedTarget(task, candidates, state, account, random = Math.random) {
+    const other = FEED_TASKS.find(item => item.kind === task.kind && item.action !== task.action);
+    const seen = new Set(state.feedSeen?.[account]?.[task.id] || []);
+    const previous = state.feedSeen?.[account]?.[other.id]?.at(-1);
+    const pool = candidates.filter(row => /^\d+$/.test(row.id) && row.author && row.author !== account
+      && !seen.has(row.id) && !row.ad && (task.action !== "like" || !row.liked));
+    const different = pool.filter(row => row.id !== previous);
+    const choices = different.length && random() < 0.8 ? different : pool;
+    return choices[Math.floor(random() * choices.length)];
   }
   function isVisibleElement(element) {
     if (!element || element.disabled) return false;
@@ -379,6 +407,7 @@
     return { title, body: task === "pin" ? formatPinBody(body) : `${body}\n\n来源：${sourceUrl}`, sourceUrl };
   }
   const api = {
+    FEED_TASKS, FEED_INTERVAL, FEED_LIMIT, feedTask, pickFeedTarget,
     PATHS, TASKS, PROFILES, STORAGE_KEY, STATE_KEY, DAILY_LIMIT, TASK_NAMES, mode, dayKey, intervalMs, taskFromPath,
     hasApiKey, makeupCheckinEnabled, shouldRunMakeup, dailyCount, shouldRun, nextDueTask, isVisibleElement, elementText,
     signinDayContainer, parseSigninMonth, makeupDayKeyFromElement, shanghaiDayUnixSeconds, requestMakeupSupplement,

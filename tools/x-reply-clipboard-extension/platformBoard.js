@@ -52,30 +52,104 @@
     return node;
   }
 
-  function taskCard(prefix, task, status, enabled, disabled = false) {
-    const card = el("article", prefix + "-task-card");
+  const paceNames = { slow: "慢", medium: "中", fast: "快", turbo: "超快" };
+  const taskLists = new WeakMap();
+
+  function taskCard(task) {
+    const card = el("article", "ia-task");
     card.dataset.taskCard = task.id;
-    const head = el("div", prefix + "-task-card-head");
-    const title = el("div", prefix + "-task-card-title");
-    title.append(el("strong", "", task.label), el("small", "", status));
-    const toggle = el("label", prefix + "-task-switch");
+    const toggle = el("label", "ia-task-toggle");
     const checkbox = el("input", "");
     checkbox.type = "checkbox";
-    checkbox.checked = Boolean(enabled);
-    checkbox.disabled = disabled;
     checkbox.setAttribute("aria-label", task.label + " 加入排班");
-    toggle.append(checkbox, el("span", "", "排班"));
-    head.append(title, toggle);
-    card.append(head, el("p", prefix + "-task-desc", task.description));
-    return { card, checkbox };
+    toggle.append(checkbox);
+    const details = el("details", "");
+    const summary = el("summary", "");
+    const head = el("span", "ia-task-head");
+    head.append(el("strong", "", task.label));
+    if (task.category) head.append(el("span", "ia-task-badge", task.category));
+    head.append(el("span", "ia-task-view"));
+    const status = el("small", "ia-task-status");
+    const note = el("small", "ia-task-note");
+    summary.append(head, status, note);
+    const controls = el("div", "ia-task-controls");
+    let select;
+    if (task.hasPace) {
+      const label = el("label", "", "频率");
+      select = el("select", "");
+      select.setAttribute("aria-label", task.label + " 频率");
+      for (const [value, text] of Object.entries(paceNames)) {
+        const option = el("option", "", text);
+        option.value = value;
+        select.append(option);
+      }
+      label.append(select);
+      controls.append(label);
+    }
+    const run = el("button", "ia-task-run");
+    run.type = "button";
+    run.dataset.taskRun = task.id;
+    controls.append(run);
+    details.append(summary, el("p", "", task.description), controls);
+    card.append(toggle, details);
+
+    let model, enabled, saving = false;
+    checkbox.onchange = async () => {
+      saving = checkbox.disabled = true;
+      try { await model.onToggle(checkbox.checked); }
+      finally {
+        saving = false;
+        checkbox.checked = enabled;
+        checkbox.disabled = Boolean(model.disabled);
+      }
+    };
+    if (select) select.onchange = () => model.onPace(select.value, paceNames[select.value]);
+    run.onclick = () => model.onRun();
+
+    function update(next, scheduled) {
+      model = next;
+      enabled = scheduled;
+      card.dataset.selected = String(scheduled);
+      card.dataset.running = String(Boolean(model.running));
+      if (!saving) {
+        checkbox.checked = scheduled;
+        checkbox.disabled = Boolean(model.disabled);
+      }
+      if (select && select.value !== model.pace) select.value = model.pace;
+      status.textContent = [model.status, select && paceNames[model.pace] && "频率 " + paceNames[model.pace], model.meta].filter(Boolean).join(" · ");
+      note.hidden = !model.note;
+      note.textContent = model.note || "";
+      run.disabled = Boolean(model.disabled || model.running || model.runDisabled);
+      run.textContent = model.runLabel || "立即执行";
+      run.setAttribute("aria-label", task.label + " " + run.textContent);
+    }
+    return { card, update };
   }
 
-  function* groupedTasks(container, tasks, enabled) {
+  // Keep details, focus and select nodes across the platform refresh timers.
+  function taskCards(container, tasks, enabled, describe) {
+    let list = taskLists.get(container);
+    if (!list) {
+      container.classList.add("ia-tasks");
+      list = { rows: new Map(), headings: [el("strong", "ia-task-group"), el("strong", "ia-task-group")] };
+      taskLists.set(container, list);
+    }
+    const children = [];
     for (const scheduled of [true, false]) {
       const group = tasks.filter(task => Boolean(enabled?.[task.id]) === scheduled);
       if (!group.length) continue;
-      container.append(el("strong", "ia-task-group", scheduled ? "已排班" : "未排班"));
-      yield* group;
+      const heading = list.headings[Number(scheduled)];
+      heading.textContent = (scheduled ? "已排班" : "未排班") + " · " + group.length;
+      children.push(heading);
+      for (const task of group) {
+        if (!list.rows.has(task.id)) list.rows.set(task.id, taskCard(task));
+        const row = list.rows.get(task.id);
+        row.update(describe(task), scheduled);
+        children.push(row.card);
+      }
+    }
+    if (children.length !== container.children.length || children.some((node, i) => container.children[i] !== node)) {
+      container.replaceChildren(...children);
     }
   }
 
@@ -208,7 +282,7 @@
     return { element, update, get date() { return selected || dayKey(); }, error(message) { signature = ""; hint.textContent = message; } };
   }
 
-  const api = { dayKey, accountId, addAccount, record, report, create, taskCard, groupedTasks };
+  const api = { dayKey, accountId, addAccount, record, report, create, taskCards };
   root.PlatformBoard = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

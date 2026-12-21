@@ -122,7 +122,7 @@ test('CSDN extension panel is wired with three views, quota and settings', async
   const content = await readFile(new URL('csdn/content.js', extensionDir), 'utf8')
   const css = await readFile(new URL('csdn/content.css', extensionDir), 'utf8')
   assert.match(content, /XrcPanelShell\.navigation\("csdnia"/)
-  assert.match(content, /PlatformBoard\.taskCard\("csdnia"/)
+  assert.match(content, /PlatformBoard\.taskCards\(ui.taskCards/)
   assert.match(content, /csdnia-board-summary/)
   assert.match(content, /csdnia-task-set/)
   assert.match(content, /csdnia-task-run-now|csdnia-task-resume/)

@@ -8,7 +8,7 @@
     ["pinLike", "首页沸点点赞", "pin", "like", "feed-pin-like"],
     ["pinComment", "首页沸点评论", "pin", "comment", "feed-pin-comment"]
   ].map(([id, label, kind, action, receipt]) => ({
-    id, label, kind, action, receipt, hasPace: false,
+    id, label, kind, action, receipt, category: "互动", hasPace: false,
     description: "每 10 分钟最多 1 次，每天最多 10 次。" + (action === "comment" ? "确认草稿后发送。" : "跳过已赞内容。")
   }));
   const feedTask = id => FEED_TASKS.find(item => item.id === id);
@@ -19,9 +19,9 @@
     article: "https://juejin.cn/editor/drafts/new?v=2"
   };
   const TASKS = [
-    { id: "checkin", label: "签到补签", description: "打开签到页自动完成今日签到，并处理待补签。", hasPace: false },
-    { id: "pin", label: "发布沸点", description: "按频率用 AI 资讯写一条技术沸点并发布。", hasPace: true },
-    { id: "article", label: "写文章", description: "按频率写一篇技术文章；每日上限模式只保存草稿。", hasPace: true },
+    { id: "checkin", category: "签到", label: "签到补签", description: "打开签到页自动完成今日签到，并处理待补签。", hasPace: false },
+    { id: "pin", category: "发帖", label: "发布沸点", description: "按频率用 AI 资讯写一条技术沸点并发布。", hasPace: true },
+    { id: "article", category: "发帖", label: "写文章", description: "按频率写一篇技术文章；每日上限模式只保存草稿。", hasPace: true },
     ...FEED_TASKS
   ];
   const PROFILES = {

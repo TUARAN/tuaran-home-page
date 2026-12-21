@@ -432,10 +432,7 @@
     link.target = "_blank";
     link.rel = "noreferrer noopener";
     ui.mineView.append(usernameField, audienceField, contentField, save, link, element("p", "csdnia-mine-note", "发送成功后会自动暂停排班，避免重复推送同一批文章；修改新文案后可重新开启。"));
-    // 社区邀请码默认跟随四个平台的统一设置，也可以只给 CSDN 单独设置（panelShell.js）。
-    ui.modelCard = globalThis.XrcPanelShell?.modelCard?.("csdn", {
-      saveSecret: (value) => globalThis.CsdnCommunityReceipt?.saveSecret(value)
-    });
+    ui.modelCard = globalThis.XrcPanelShell?.modelCard?.("csdn");
     if (ui.modelCard) ui.mineView.append(ui.modelCard.element);
 
     ui.footer = element("div", "csdnia-footer");

@@ -4883,7 +4883,7 @@
     return { modelMode, customBaseUrl, customModel, customApiKey };
   }
 
-  // 默认模型要有社区邀请码（四个平台共用一份）；没读到之前按已就绪处理，免得面板一打开就报错。
+  // 默认模型要有社区邀请码（平台共用）；没读到之前按已就绪处理，免得面板一打开就报错。
   let communitySecretPresent = null;
 
   async function refreshCommunitySecret() {
@@ -4908,7 +4908,7 @@
   }
 
   function modelNotReadyText() {
-    if (state.modelMode !== "custom") return "默认模型需要社区邀请码：在设置「社区邀请码」填一次即可（四个平台共用），或改用自定义模型";
+    if (state.modelMode !== "custom") return "默认模型需要社区邀请码：在设置「社区邀请码」填一次即可（平台共用），或改用自定义模型";
     return "自定义模型缺少接口地址或模型名，请到模型设置补全，或切回默认模型";
   }
 
@@ -4917,7 +4917,7 @@
   }
 
   function modelStatusText() {
-    if (state.modelMode !== "custom") return modelReady() ? "默认模型，可以直接开始" : "默认模型需要社区邀请码（四个平台共用）";
+    if (state.modelMode !== "custom") return modelReady() ? "默认模型，可以直接开始" : "默认模型需要社区邀请码（平台共用）";
     return modelReady() ? `自定义模型 ${state.customModel}，可以直接开始` : "自定义模型缺少接口地址或模型名";
   }
 
@@ -9961,11 +9961,8 @@
               <p class="xrc-config-note">只发送当前回复所需上下文，不会发送 X 登录 Cookie。自定义模型的密钥只保存在当前浏览器扩展里，不要填写 X 登录密码；接口需允许浏览器扩展跨域访问。</p>
             </section>
             <section class="xrc-docs-section" data-xrc-config-section="other">
-              <div class="xrc-docs-title"><b>02</b><span><strong>社区邀请码</strong><small>四个平台共用；默认模型和回执都用它</small></span></div>
-              <label class="xrc-field">
-                <span>社区邀请码</span>
-                <input type="text" autocomplete="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" data-form-type="other" placeholder="从社区动作页复制" data-xrc-community-secret>
-              </label>
+              <div class="xrc-docs-title"><b>02</b><span><strong>社区邀请码</strong><small>默认模型和回执都用它</small></span></div>
+              <div data-xrc-community-key></div>
               <p class="xrc-config-note">运行状态约每分钟同步一次，供站长监控；次数统计约每小时批量上传。动作成功后先记在本机，不立刻打满接口。</p>
               <div class="xrc-community-sync-actions">
                 <button type="button" class="xrc-config-save" data-xrc-community-heartbeat>立即更新监控状态</button>
@@ -11128,17 +11125,15 @@
           selectCardQuota(label.dataset.xrcCardQuota);
         });
       });
-      panel.querySelector("[data-xrc-community-secret]")?.addEventListener("change", async () => {
-        const status = panel.querySelector("[data-xrc-community-status]");
-        try {
-          const secret = await globalThis.XrcCommunityReceipt?.saveSecret(panel.querySelector("[data-xrc-community-secret]")?.value);
-          communitySecretPresent = Boolean(secret);
-          renderPanel();
-          if (status) status.textContent = secret ? "社区邀请码已保存，四个平台共用" : "已清空社区邀请码，之后不再上传，默认模型也不可用";
-        } catch (error) {
-          if (status) status.textContent = "当前环境无法保存回执密钥";
+      const invite = globalThis.XrcPanelShell?.modelCard("x", {
+        onStatus(result) {
+          if (result && communitySecretPresent !== result.hasSecret) {
+            communitySecretPresent = result.hasSecret;
+            renderPanel();
+          }
         }
       });
+      if (invite) panel.querySelector("[data-xrc-community-key]").append(invite.element);
       panel.querySelector("[data-xrc-community-heartbeat]")?.addEventListener("click", async () => {
         const status = panel.querySelector("[data-xrc-community-status]");
         const button = panel.querySelector("[data-xrc-community-heartbeat]");
@@ -11182,15 +11177,7 @@
           if (button) button.disabled = false;
         }
       });
-      globalThis.XrcCommunityReceipt?.readSecret?.().then((secret) => {
-        for (const selector of ["[data-xrc-community-secret]"]) {
-          const input = panel.querySelector(selector);
-          if (input && document.activeElement !== input) {
-            input.value = secret || "";
-            input.dataset.xrcEchoValue = input.value;
-          }
-        }
-      }).catch(() => {});
+
     }
 
     syncToolboxMenu(panel);

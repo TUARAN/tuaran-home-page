@@ -1,4 +1,4 @@
-// 四个平台共用的模型与邀请码入口。
+// 平台共用的模型与邀请码入口。
 // 默认全部跟随统一设置：邀请码存在 xrcCommunityReport.secret，模型存在 xrcAiSettings。
 // 掘金、小红书、CSDN 可在 xrcModelOverrides 里单独设置；留空的字段仍沿用统一设置。
 (function initModelAccess(root) {
@@ -198,6 +198,30 @@
     };
   }
 
+  function maskKey(key) {
+    if (!key) return "";
+    return key.length >= 10 ? `••••${key.slice(-4)}` : "••••";
+  }
+
+  async function saveModelKey(platform, raw, previous) {
+    const value = String(raw || "").trim();
+    const state = await status(platform);
+    if (state.source !== previous.source || state.mode !== previous.mode || state.override.modelMode !== previous.override.modelMode) {
+      throw new Error("模型设置已变更，请按 Esc 后重新修改");
+    }
+    const custom = platform !== "x" && state.mode === "custom";
+    if (!value || value.includes("••••") || value.length > (custom ? 400 : 200)) throw new Error("请输入有效的新 Key");
+    const local = storage();
+    if (!local) throw new Error("无法访问扩展存储");
+    if (!custom) await saveSecret(platform, value);
+    else if (state.source === "platform" && state.override.modelMode === "custom") {
+      await saveOverride(platform, { customApiKey: value });
+    } else {
+      const settings = await readGlobalSettings();
+      await local.set({ [AI_SETTINGS_KEY]: { ...settings, customApiKey: value } });
+    }
+  }
+
   // 给面板看的状态，不带任何密钥原文。
   async function status(platform) {
     const config = await resolve(platform);
@@ -211,7 +235,9 @@
       reason: config.reason,
       label: config.label,
       source: config.source,
-      maskedKey: key ? (key.length >= 10 ? `••••${key.slice(-4)}` : "••••") : "",
+      keyScope: config.mode === "custom" && override.modelMode === "inherit" ? "shared" : config.source,
+      maskedKey: maskKey(key),
+      maskedSecret: maskKey(config.secret),
       hasSecret: Boolean(config.secret),
       override: {
         enabled: override.enabled,
@@ -249,6 +275,7 @@
     readSharedSecret,
     readSecret,
     saveSecret,
+    saveModelKey,
     adoptBundledSecret,
     resolve,
     status,

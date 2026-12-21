@@ -32,14 +32,20 @@ test('unified worker boots, serves the schedule, preserves history and records n
   })
   function run(filename) { vm.runInContext(read(filename), context, { filename }) }
   run(JSON.parse(read('manifest.json')).background.service_worker)
-  function send(type) {
+  function send(type, payload = {}) {
     return new Promise((resolve, reject) => {
       for (const listener of listeners) {
-        if (listener({ type }, {}, resolve) === true) return
+        if (listener({ type, ...payload }, {}, resolve) === true) return
       }
       reject(new Error('Missing listener for ' + type))
     })
   }
+  data.xrcCommunityReport = { secret: 'test-invite-4321', queue: [] }
+  const csdn = await send('xrc-model-status', { platform: 'csdn' })
+  assert.equal(csdn.ready, true)
+  assert.equal(csdn.maskedKey, '••••4321')
+  assert.doesNotMatch(JSON.stringify(csdn), /test-invite/)
+  delete data.xrcCommunityReport
   const snapshot = await send('xrc-runtime-get')
   assert.equal(snapshot.ok, true, snapshot.error)
   assert.ok(snapshot.schedule.queue.length > 1)

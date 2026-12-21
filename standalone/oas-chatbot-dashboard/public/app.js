@@ -417,10 +417,25 @@
     renderServices();
     renderVersions();
     renderTimeline();
+    recordDashboardVisit();
     renderTests();
     renderChapters();
     initCharts();
     openChapterFromHash();
+  }
+
+  async function recordDashboardVisit() {
+    const footer = document.querySelector('#daily-visits');
+    if (!footer) return;
+    try {
+      const response = await fetch('/api/visit', { method: 'POST' });
+      if (!response.ok) return;
+      const { pv, uv } = await response.json();
+      footer.textContent = `今日浏览量（PV）${pv} · 独立访客（UV）${uv} · 北京时间`;
+      footer.hidden = false;
+    } catch {
+      // Keep the dashboard usable when analytics is unavailable.
+    }
   }
 
   if (document.readyState === 'loading') {

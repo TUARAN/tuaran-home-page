@@ -109,6 +109,12 @@ async function ensureCsdnSchedulerTab(task, { focus = false, adoptTabId = null }
 async function kickCsdnScheduler({ prefer = "", adoptTabId = null } = {}) {
   const { settings, state, scheduler } = await readCsdnSchedulerStorage();
   if (scheduler.running) return { ok: true, skipped: "running" };
+  // 旧版本失败时留下定时重试，升级后等用户核对发送记录再重新勾选。
+  if (settings.enabled.broadcast && state.broadcast.nextAt && state.broadcast.lastResult === "failed") {
+    await saveCsdnTaskSetting("broadcast", false);
+    await writeCsdnScheduler({ activeTask: "", dispatchedAt: 0, waiting: "上次群发失败，请核对群发记录后重新排班" });
+    return { ok: true, skipped: "previous-failure" };
+  }
   const now = Date.now();
   if (scheduler.activeTask && scheduler.dispatchedAt && now - scheduler.dispatchedAt < 120000) {
     const tab = await existingCsdnSchedulerTab(scheduler);
@@ -145,6 +151,8 @@ async function updateCsdnTaskActivity(message) {
   const task = String(message?.task || "");
   if (!csdnTaskCore().taskById(task)) return;
   if (message.running) {
+    const { scheduler } = await readCsdnSchedulerStorage();
+    if (scheduler.running) throw new Error("已有页面正在执行群发，请勿重复提交");
     await writeCsdnScheduler({ activeTask: task, running: true, activeAt: Date.now() });
     return;
   }
@@ -191,7 +199,13 @@ async function saveCsdnTaskSetting(task, enabled) {
   const stored = await chrome.storage.local.get(core.SETTINGS_KEY);
   const settings = core.normalizeSettings(stored[core.SETTINGS_KEY]);
   settings.enabled[task] = Boolean(enabled);
-  await chrome.storage.local.set({ [core.SETTINGS_KEY]: settings });
+  const patch = { [core.SETTINGS_KEY]: settings };
+  if (enabled) {
+    const state = core.normalizeState((await chrome.storage.local.get(core.STATE_KEY))[core.STATE_KEY]);
+    state[task].nextAt = 0;
+    patch[core.STATE_KEY] = state;
+  }
+  await chrome.storage.local.set(patch);
   return settings;
 }
 

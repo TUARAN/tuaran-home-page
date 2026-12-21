@@ -159,3 +159,49 @@
   & .ia-board details[open] summary { margin-bottom: 7px; }
   & .ia-task-group { display: block; margin: 6px 0; font-size: 12px; }
 }
+
+/* Standard chat. X keeps its rich composer and shares the scrolling safeguards. */
+#x-reply-clipboard-panel .xrc-agent-log,
+.ia-chat .ia-chat-log { min-width: 0; overflow-wrap: anywhere; overscroll-behavior: contain; }
+#x-reply-clipboard-panel .xrc-agent-quickbar,
+.ia-chat .ia-chat-actions { align-items: center; flex-shrink: 0; }
+
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, [data-frame]) .ia-chat {
+  --chat-accent: var(--ia-chat-accent, #145dbf);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
+  & > p { flex: none; margin: 0; }
+  & > p:empty { display: none; }
+  & .ia-chat-log {
+    display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;
+    grid-auto-rows: max-content; gap: 8px; min-height: 40px; max-height: min(320px, 42vh); overflow: auto;
+  }
+  & .ia-chat-log > div {
+    justify-self: start; max-width: 92%; padding: 8px 10px; border-radius: 12px;
+    color: inherit; background: color-mix(in srgb, var(--chat-accent) 6%, white);
+    font-size: 12px; line-height: 1.5; white-space: pre-wrap;
+  }
+  & .ia-chat-log > [class$="-msg-user"] { justify-self: end; color: white; background: var(--chat-accent); }
+  & .ia-chat-actions { display: flex; flex-wrap: wrap; align-content: start; gap: 6px; }
+  & .ia-chat-compose { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; flex: none; }
+  & :is(button, textarea) {
+    box-sizing: border-box; margin: 0; min-width: 0; min-height: 0; width: auto;
+    color: inherit; font: inherit; font-size: 12px; line-height: 18px;
+    border: 1px solid #d0d5dd; border-radius: 10px; background: white;
+  }
+  & button { cursor: pointer; font-weight: 600; }
+  & .ia-chat-actions button {
+    padding: 4px 9px; border-radius: 999px; height: 28px; font-size: 11px; white-space: nowrap;
+    color: var(--chat-accent); border-color: color-mix(in srgb, var(--chat-accent) 25%, white);
+  }
+  & .ia-chat-actions button:hover { background: color-mix(in srgb, var(--chat-accent) 7%, white); }
+  & .ia-chat-compose > :is(button, textarea) { height: 52px; padding: 7px 10px; }
+  & .ia-chat-compose textarea { width: 100%; resize: none; overflow-y: auto; }
+  & .ia-chat-compose button { background: var(--chat-accent); color: white; border: 0; }
+  & :is(button, textarea):focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 1px; }
+}

@@ -199,11 +199,19 @@ async function completeCsdnTaskCycle(message) {
   return { ok: true, state };
 }
 
-async function saveCsdnTaskSetting(task, enabled) {
+async function saveCsdnTaskSetting(task, enabled, login) {
   const core = csdnTaskCore();
   if (!core.taskById(task)) throw new Error("未知 CSDN 任务");
   const stored = await chrome.storage.local.get(core.SETTINGS_KEY);
   const settings = core.normalizeSettings(stored[core.SETTINGS_KEY]);
+  if (enabled) {
+    const username = core.normalizeUsername(login);
+    if (!username || (settings.username && settings.username.toLowerCase() !== username.toLowerCase())) {
+      throw new Error("请在「我的」核对当前登录账号后再排班");
+    }
+    // Pin the account at enrollment. Never resolve it again against a different session.
+    settings.username = username;
+  }
   settings.enabled[task] = Boolean(enabled);
   const patch = { [core.SETTINGS_KEY]: settings };
   if (enabled) {
@@ -249,7 +257,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     if (message?.type === "csdnia-task-set") {
       serializeCsdnScheduler(async () => {
         const task = String(message.task || "");
-        const settings = await saveCsdnTaskSetting(task, Boolean(message.enabled));
+        const settings = await saveCsdnTaskSetting(task, Boolean(message.enabled), message.login);
         if (message.enabled) await kickCsdnScheduler({ prefer: task, adoptTabId: sender?.tab?.id });
         else {
           const { scheduler } = await readCsdnSchedulerStorage();

@@ -93,7 +93,11 @@ test('CSDN 旧版失败重试升级后暂停，手动重新排班清除旧倒计
   vm.runInNewContext(read('csdn/background.js'), ctx)
   assert.equal((await ctx.kickCsdnScheduler()).skipped, 'previous-failure')
   assert.equal(data.csdniaSettings.enabled.broadcast, false)
-  await ctx.saveCsdnTaskSetting('broadcast', true)
+  await ctx.saveCsdnTaskSetting('broadcast', true, 'writer')
+  assert.equal(data.csdniaSettings.username, 'writer')
+  await assert.rejects(ctx.saveCsdnTaskSetting('broadcast', true, 'other'), /核对/)
+  await assert.rejects(ctx.saveCsdnTaskSetting('broadcast', true, ''), /核对/)
+  assert.equal(data.csdniaSettings.username, 'writer')
   assert.equal(data.csdniaState.broadcast.nextAt, 0)
   assert.equal(data.csdniaState.broadcast.total, 4)
 })
@@ -261,4 +265,48 @@ test('X 看板按当前账号显示，保留回关、紧凑累计和同步状态
   assert.equal(daily.children[0].children[1].textContent, '2')
   assert.equal(daily.children[2].children[1].textContent, '0')
   assert.match(status.textContent, /待自动同步/)
+})
+
+test('CSDN 未配置时回显登录账号，旧账号须明确切换，保留文案、对象和历史并取消排班', async () => {
+  const data = { csdniaState: { broadcast: { total: 17 } } }
+  const ctx = {
+    CsdnInteractionCore: csdn,
+    document: { cookie: 'UserName=aifs2025', readyState: 'loading', addEventListener() {} },
+    chrome: { storage: { local: {
+      get: async () => structuredClone(data), set: async patch => Object.assign(data, structuredClone(patch))
+    } } }
+  }
+  const source = read('csdn/content.js').replace('  if (document.readyState', `
+    Object.assign(globalThis, { ui, loadState, renderSettingsFields, useCurrentLogin, saveSettingsFromForm, checkAccount })
+    if (document.readyState`)
+  vm.runInNewContext(source, ctx)
+  const ui = ctx.ui
+  Object.assign(ui, { usernameInput: {}, accountHint: {}, useLogin: { dataset: {} }, audienceSelect: {}, contentInput: {}, statusLine: {} })
+  await ctx.loadState()
+  ctx.renderSettingsFields()
+  assert.equal(ui.usernameInput.value, 'aifs2025')
+  assert.equal(data.csdniaSettings, undefined)
+  data.csdniaSettings = { enabled: { broadcast: true }, username: '2503_91389547', audience: 'active', content: '原文案' }
+  await ctx.loadState()
+  ctx.renderSettingsFields()
+  assert.match(ui.accountHint.textContent, /aifs2025.*2503_91389547/)
+  assert.equal(ui.useLogin.hidden, false)
+  await ctx.saveSettingsFromForm()
+  assert.match(ui.statusLine.textContent, /aifs2025.*2503_91389547/)
+  assert.equal(data.csdniaSettings.username, '2503_91389547')
+  ctx.document.cookie = 'UserName=another'
+  await ctx.useCurrentLogin()
+  assert.equal(data.csdniaSettings.username, '2503_91389547')
+  ctx.document.cookie = 'UserName=aifs2025'
+  ctx.renderSettingsFields()
+  await ctx.useCurrentLogin()
+  assert.equal(data.csdniaSettings.username, 'aifs2025')
+  assert.equal(data.csdniaSettings.enabled.broadcast, false)
+  assert.equal(data.csdniaSettings.content, '原文案')
+  assert.equal(data.csdniaSettings.audience, 'active')
+  assert.equal(data.csdniaState.broadcast.total, 17)
+  ctx.renderSettingsFields()
+  assert.equal(ui.useLogin.hidden, true)
+  ctx.document.cookie = ''
+  assert.throws(() => ctx.checkAccount('aifs2025'), /未识别登录账号/)
 })

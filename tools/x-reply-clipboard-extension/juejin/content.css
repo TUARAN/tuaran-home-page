@@ -182,3 +182,11 @@
 #jjia-panel .jjia-settings { padding-bottom: 18px; }
 #jjia-panel .jjia-settings-head strong { font-size: 16px; }
 #jjia-panel[data-collapsed="true"] .jjia-bottom-nav { display: none !important; }
+
+dialog.jjia-comment-preview { margin: auto; width: min(350px, 90vw); padding: 20px; border: 0; border-radius: 14px; background: white; color: #17243b; font: 14px/1.6 system-ui; box-shadow: 0 12px 48px #14233c33; }
+dialog.jjia-comment-preview::backdrop { background: #101c304d; }
+dialog.jjia-comment-preview small { display: block; margin: 10px 0; color: #627087; overflow-wrap: anywhere; }
+dialog.jjia-comment-preview p { margin: 10px 0 16px; padding: 10px; background: #f1f6ff; overflow-wrap: anywhere; }
+dialog.jjia-comment-preview button { padding: 6px 14px; margin-right: 8px; border: 0; border-radius: 6px; cursor: pointer; }
+dialog.jjia-comment-preview button:last-child { background: #1565d5; color: white; }
+#jjia-panel .jjia-task-note { color: var(--jjia-muted); font-size: 11px; }

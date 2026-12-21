@@ -52,6 +52,7 @@ test('empty, incomplete and same-hour runs remain distinct', async () => {
     },
   ])
   await new Promise((resolve) => setImmediate(resolve))
+  assert.match(empty.coverage.textContent, /12 个时段/)
   assert.match(empty.freshness.textContent, /暂无/)
   assert.match(ui.freshness.textContent, /正在执行/)
   assert.equal(ui.round.options.length, 2)

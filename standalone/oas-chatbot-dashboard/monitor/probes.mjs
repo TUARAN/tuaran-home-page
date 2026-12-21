@@ -12,7 +12,7 @@ export function reason(e) {
   const code = e?.message
   if (e?.name === 'TimeoutError') return 'timeout'
   if (
-    /^(http[45]\d\d|auth|dns|unexpected|rpc|tool|pending|cleanup|stale|limit|missing|nohit|irrelevant|duplicate|empty)$/.test(
+    /^(http[45]\d\d|redirect|auth|dns|unexpected|rpc|tool|pending|cleanup|stale|limit|missing|nohit|irrelevant|duplicate|empty)$/.test(
       code,
     )
   )
@@ -22,13 +22,14 @@ export function reason(e) {
 
 async function request(url, body, headers = {}, timeout = 18000) {
   const res = await fetch(url, {
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(timeout),
     method: body ? 'POST' : 'GET',
     headers: { 'content-type': 'application/json', ...headers },
     body: body ? JSON.stringify(body) : undefined,
   })
   if (!res.ok) {
+    if (res.status >= 300 && res.status < 400) throw Error('redirect')
     const msg = await res.text()
     if (res.status === 502 && /ENOTFOUND/.test(msg)) throw Error('dns')
     if (res.status === 502 && /401/.test(msg)) throw Error('auth')

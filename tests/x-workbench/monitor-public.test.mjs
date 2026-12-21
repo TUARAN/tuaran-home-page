@@ -139,7 +139,8 @@ test('首页在智能体卡片之后渲染插件现场，日历默认展开并�
   assert.ok(home.indexOf('<MonitorSection platform="x" />') > home.indexOf('id="agents"'))
   assert.match(home, /<MonitorSection platform="juejin" \/>/)
   assert.match(home, /<MonitorSection platform="xhs" \/>/)
-  assert.match(section, /platform === 'xhs' \? '小红书'/)
+  assert.match(home, /<MonitorSection platform="csdn" \/>/)
+  assert.match(section, /platform === 'xhs' \? '小红书' : platform === 'csdn' \? 'CSDN' : 'X'/)
   assert.match(section, /useState\(true\)/) // calendarOpen 默认展开
   assert.match(section, /OBSERVED_AGENTS/)
   assert.match(section, /platform=\$\{encodeURIComponent\(platform\)\}/)

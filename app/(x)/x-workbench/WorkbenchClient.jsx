@@ -95,6 +95,12 @@ export default function WorkbenchClient() {
           <MonitorSection platform="xhs" />
         </section>
       ) : null}
+      {platform === 'csdn' ? (
+        <section className={u.section}>
+          <p className={u.hint}>CSDN 侧展示插件现场与任务回执。在已登录的 CSDN 页面打开统一大互动插件，完成粉丝私信群发后，状态会出现在下方。</p>
+          <MonitorSection platform="csdn" />
+        </section>
+      ) : null}
       {platform === 'x' ? <section id="agents" className={u.section}>
         <div className={s.agentGrid}>
           {agents.map((agent) => {

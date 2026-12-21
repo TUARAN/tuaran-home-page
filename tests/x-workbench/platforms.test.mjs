@@ -4,10 +4,11 @@ import test from 'node:test'
 
 import { WORKBENCH_PLATFORMS, isWorkbenchPlatform, workbenchPlatform } from '../../lib/x/workbench/platforms.mjs'
 
-test('workbench platforms list X, juejin and xhs with monitor binding', () => {
-  assert.equal(WORKBENCH_PLATFORMS.length, 3)
+test('workbench platforms list X, juejin, xhs and csdn with monitor binding', () => {
+  assert.equal(WORKBENCH_PLATFORMS.length, 4)
   assert.equal(workbenchPlatform('juejin').monitorPlatform, 'juejin')
   assert.equal(workbenchPlatform('xhs').monitorPlatform, 'xhs')
+  assert.equal(workbenchPlatform('csdn').monitorPlatform, 'csdn')
   assert.equal(isWorkbenchPlatform('nope'), false)
 })
 
@@ -16,6 +17,7 @@ test('home workbench renders platform picker before account grid', async () => {
   assert.match(source, /<PlatformPicker/)
   assert.match(source, /platform === 'juejin'/)
   assert.match(source, /platform === 'xhs'/)
+  assert.match(source, /platform === 'csdn'/)
   assert.match(source, /platform === 'x'/)
 })
 

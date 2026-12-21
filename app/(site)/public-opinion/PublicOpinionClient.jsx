@@ -17,6 +17,8 @@ import {
   IconShieldCheck,
   IconSparkles,
   IconTopologyStar3,
+  IconUsers,
+  IconWorld,
 } from '@tabler/icons-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { LoadingSpinner } from '../../components/loading/LoadingPrimitives'
@@ -37,12 +39,21 @@ const NAV_ITEMS = [
   { id: 'selected', label: '精选舆情', icon: IconBolt, target: 'feed' },
   { id: 'all', label: '全部动态', icon: IconListDetails, target: 'feed' },
   { id: 'hot', label: '热点榜', icon: IconFlame, target: 'hot' },
+  { id: 'boards', label: '平台热榜', icon: IconWorld, target: 'hot-boards' },
+  { id: 'people', label: '热度人物', icon: IconUsers, target: 'hot-people' },
   { id: 'trend', label: '趋势研判', icon: IconChartBar, target: 'trend' },
   { id: 'sources', label: '公开来源', icon: IconDatabaseSearch, target: 'sources' },
 ]
 
 function numberFormat(value) {
   return new Intl.NumberFormat('zh-CN').format(Number(value || 0))
+}
+
+function formatHeat(value) {
+  const num = Number(value || 0)
+  if (num >= 100000000) return `${(num / 100000000).toFixed(1)}亿`
+  if (num >= 10000) return `${(num / 10000).toFixed(1)}万`
+  return numberFormat(num)
 }
 
 function formatClock(value, fallback = '') {
@@ -67,7 +78,7 @@ function BrandMark() {
   )
 }
 
-function WorkspaceSidebar({ activeView, onViewChange, snapshot, connectors, dataStatus, lastUpdated }) {
+function WorkspaceSidebar({ activeView, onViewChange, snapshot, connectors, dataStatus, lastUpdated, hotItemCount, peopleCount }) {
   return (
     <aside className="border-b border-[#dfe4e1] bg-[#fbfcfa] px-3 py-4 dark:border-[#293640] dark:bg-[#0f171e] lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:border-b-0 lg:border-r lg:px-4 lg:py-5">
       <BrandMark />
@@ -91,6 +102,8 @@ function WorkspaceSidebar({ activeView, onViewChange, snapshot, connectors, data
             ['当前状态', dataStatus],
             ['聚合事件', snapshot.events.length],
             ['公开来源', connectors.length],
+            ['热榜条目', hotItemCount],
+            ['热度人物', peopleCount],
           ].map(([label, value]) => (
             <div key={label} className="flex items-center justify-between text-[12px]">
               <span className="text-[#75817d] dark:text-[#8999a3]">{label}</span>
@@ -195,6 +208,113 @@ function FeedCard({ post, event, connectorLabel }) {
   )
 }
 
+function BoardTrendStrip({ trends, boardId }) {
+  const points = (trends || []).map((point) => ({ time: point.time, heat: Number(point.boards?.[boardId]?.heat || 0) }))
+  if (!points.length) return null
+  const max = Math.max(...points.map((point) => point.heat), 1)
+  return (
+    <div className="mt-4 border-t border-[#eef1ef] pt-3 dark:border-[#26333d]" title="近 12 小时该平台在榜条目的排名分合计">
+      <div className="flex items-end gap-1.5">
+        <span className="mr-1 shrink-0 text-[10px] font-semibold text-[#89928e] dark:text-[#7f909a]">近 12 小时<br />平台热度</span>
+        {points.map((point) => (
+          <span key={point.time} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+            <span className="w-full max-w-[18px] rounded-t bg-[#8fb5b1] dark:bg-[#3d6669]" style={{ height: `${Math.max(3, Math.round((point.heat / max) * 30))}px` }} />
+            <span className="font-mono text-[9px] text-[#909997] dark:text-[#7f909a]">{point.time.slice(0, 2)}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function HotBoardsSection({ boards, trends, meta }) {
+  const [activeBoardId, setActiveBoardId] = useState('')
+  const available = boards || []
+  const activeBoard = available.find((board) => board.id === activeBoardId) || available[0]
+  const hotUpdated = meta?.lastHotCollectAt ? formatClock(new Date(meta.lastHotCollectAt * 1000).toISOString()) : ''
+  return (
+    <section id="hot-boards" className="scroll-mt-24 overflow-hidden rounded-2xl border border-[#dce3df] bg-white shadow-[0_1px_2px_rgba(30,55,48,0.04)] dark:border-[#2b3943] dark:bg-[#111b24]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef1ef] px-5 py-4 dark:border-[#26333d]">
+        <div className="flex items-center gap-2.5"><span className="h-2.5 w-2.5 rounded-full bg-[#2c7f83] shadow-[0_0_0_4px_rgba(44,127,131,0.12)]" /><h2 className="mb-0 border-0 p-0 text-[15px] font-bold text-[#263438] dark:text-gray-100">平台热榜</h2></div>
+        <span className="text-[12px] text-[#76817f] dark:text-[#91a0a9]">六平台公开榜 · 排名分 0–100 · {hotUpdated ? `${hotUpdated} 更新` : '等待首次采集'}</span>
+      </div>
+      {!activeBoard ? (
+        <p className="mb-0 px-5 py-8 text-center text-[13px] text-[#75817f] dark:text-[#91a0a9]">热榜采集尚未写入数据，等待下一次采集（每小时一次）。</p>
+      ) : (
+        <div className="px-5 py-4">
+          <div className="flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-[#e0e5e2] bg-[#f1f3f1] p-1 dark:border-[#2d3942] dark:bg-[#151f27]">
+            {available.map((board) => (
+              <button key={board.id} type="button" onClick={() => setActiveBoardId(board.id)} aria-pressed={activeBoard.id === board.id} className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[12px] font-semibold transition ${activeBoard.id === board.id ? 'bg-white text-[#1c2b2e] shadow-sm dark:bg-[#25323d] dark:text-gray-100' : 'text-[#657275] hover:text-[#26373a] dark:text-[#91a0a9]'}`}>
+                {board.label}
+                <span className="font-mono text-[10px] opacity-80">{board.onBoardCount}</span>
+              </button>
+            ))}
+          </div>
+          <ol className="mt-2 divide-y divide-[#f0f2f0] dark:divide-[#25313b]">
+            {activeBoard.items.slice(0, 15).map((item) => (
+              <li key={item.key} className="grid min-h-[46px] grid-cols-[26px_minmax(0,1fr)_auto] items-center gap-3 py-2">
+                <span className={`font-mono text-[14px] font-bold ${item.rank === 1 ? 'text-[#c34733]' : item.rank <= 3 ? 'text-[#a8702d]' : 'text-[#7d898b]'}`}>{item.rank}</span>
+                <div className="min-w-0">
+                  <a href={item.url} target="_blank" rel="noreferrer" className="no-external-arrow block truncate text-[14px] font-semibold text-[#29363a] no-underline hover:text-[#297a80] hover:underline dark:text-gray-100 dark:hover:text-[#8ac7bf]">{item.title}</a>
+                  <span className="flex flex-wrap items-center gap-x-2 text-[11px] text-[#909997] dark:text-[#7f909a]">
+                    {item.tag ? <span className="rounded bg-[#fdeeea] px-1.5 py-0.5 text-[10px] font-semibold text-[#b9523b] dark:bg-rose-950/50 dark:text-rose-300">{item.tag}</span> : null}
+                    {item.isNew ? <span>新进</span> : <span>在榜 {Math.max(1, Math.round((item.lastSeenAt - item.firstSeenAt) / 3600))} 小时</span>}
+                    {item.delta ? <span>{item.delta > 0 ? `↑${item.delta}` : `↓${Math.abs(item.delta)}`}</span> : null}
+                    {item.people?.length ? <span className="text-[#2b7379] dark:text-[#8ac7bf]">{item.people.join('、')}</span> : null}
+                  </span>
+                </div>
+                <div className="min-w-[74px] text-right">
+                  <span className="font-mono text-[13px] font-semibold text-[#39494c] dark:text-gray-100">{formatHeat(item.heatRaw)}</span>
+                  <span className="block text-[10px] text-[#909997] dark:text-[#7f909a]" title="榜内名次折算的 0–100 分位分">{item.heatNorm} 分</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <BoardTrendStrip trends={trends} boardId={activeBoard.id} />
+        </div>
+      )}
+    </section>
+  )
+}
+
+function HotPeopleSection({ people }) {
+  const list = (people || []).slice(0, 12)
+  return (
+    <section id="hot-people" className="scroll-mt-24 overflow-hidden rounded-2xl border border-[#dce3df] bg-white shadow-[0_1px_2px_rgba(30,55,48,0.04)] dark:border-[#2b3943] dark:bg-[#111b24]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef1ef] px-5 py-4 dark:border-[#26333d]">
+        <div className="flex items-center gap-2.5"><span className="h-2.5 w-2.5 rounded-full bg-[#b0633f] shadow-[0_0_0_4px_rgba(176,99,63,0.12)]" /><h2 className="mb-0 border-0 p-0 text-[15px] font-bold text-[#263438] dark:text-gray-100">今日热度人物</h2></div>
+        <span className="text-[12px] text-[#76817f] dark:text-[#91a0a9]" title="指数 0–100 = 各条榜内名次分之和 + 跨平台共振加分（每多一个平台 +20）">跨平台合并 · 指数 0–100</span>
+      </div>
+      {!list.length ? (
+        <p className="mb-0 px-5 py-8 text-center text-[13px] text-[#75817f] dark:text-[#91a0a9]">今日热榜条目里还没有识别人名。</p>
+      ) : (
+        <ol className="grid gap-x-6 px-5 py-1 sm:grid-cols-2">
+          {list.map((person, index) => (
+            <li key={person.name} className="flex items-start gap-3 border-b border-[#f0f2f0] py-3 dark:border-[#25313b]">
+              <span className={`w-5 shrink-0 pt-0.5 font-mono text-[14px] font-bold ${index === 0 ? 'text-[#c34733]' : index < 3 ? 'text-[#a8702d]' : 'text-[#7d898b]'}`}>{index + 1}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[14px] font-bold text-[#29363a] dark:text-gray-100">{person.name}</span>
+                  <span className="rounded-full bg-[#eaf2f1] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#2a7377] dark:bg-[#193138] dark:text-[#88c2bb]">{person.score}</span>
+                  <span className="ml-auto text-[11px] text-[#7c8987] dark:text-[#8b9aa4]">{person.boardCount} 个平台 · 最高第 {person.bestRank} 名</span>
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  {person.boards.map((board) => (
+                    <span key={board.id} className="rounded border border-[#dfe6e3] bg-[#f7f9f8] px-1.5 py-0.5 text-[10px] text-[#5c6f72] dark:border-[#2f3d47] dark:bg-[#16222b] dark:text-[#9fb0b6]">{board.label} #{board.bestRank}</span>
+                  ))}
+                </div>
+                {person.titles[0] ? (
+                  <a href={person.titles[0].url} target="_blank" rel="noreferrer" className="no-external-arrow mt-1.5 block truncate text-[12px] text-[#5f7172] no-underline hover:text-[#297a80] hover:underline dark:text-[#9fb0b6] dark:hover:text-[#8ac7bf]">{person.titles[0].title}</a>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  )
+}
+
 function TimelineFeed({ posts, events, connectors, referenceAt }) {
   const eventByPost = useMemo(() => {
     const map = {}
@@ -253,7 +373,7 @@ function TrendSection({ trendPoints, snapshot }) {
   )
 }
 
-function SourceSection({ connectors, sourceCounts }) {
+function SourceSection({ connectors, sourceCounts, hotConnectors = [] }) {
   return (
     <section id="sources" className="scroll-mt-24 rounded-2xl border border-[#dce3df] bg-white p-5 dark:border-[#2b3943] dark:bg-[#111b24]">
       <div className="mb-4 flex items-center gap-2"><IconShieldCheck className="h-5 w-5 text-[#2d7d82]" aria-hidden="true" /><h2 className="mb-0 border-0 p-0 text-[19px] font-bold text-[#253438] dark:text-gray-100">公开来源与采集边界</h2></div>
@@ -262,12 +382,22 @@ function SourceSection({ connectors, sourceCounts }) {
           <article key={connector.id} className="rounded-xl border border-[#e3e8e5] bg-[#fafbf9] p-4 dark:border-[#2d3a44] dark:bg-[#151f28]"><div className="flex items-start justify-between gap-3"><h3 className="mb-0 text-[14px] font-bold text-[#2a383b] dark:text-gray-100">{connector.label}</h3><span className="font-mono text-[13px] font-semibold text-[#2d7d82] dark:text-[#87c3bc]">{sourceCounts[connector.id] || 0}</span></div><p className="mb-0 mt-2 text-[11px] leading-5 text-[#72807e] dark:text-[#91a0a9]">{connector.scope}</p><p className="mb-0 mt-2 text-[10px] leading-4 text-[#987242] dark:text-[#ceb17a]">{connector.compliance}</p></article>
         ))}
       </div>
+      {hotConnectors.length ? (
+        <>
+          <div className="mb-4 mt-6 flex items-center gap-2"><IconWorld className="h-5 w-5 text-[#2d7d82]" aria-hidden="true" /><h2 className="mb-0 border-0 p-0 text-[19px] font-bold text-[#253438] dark:text-gray-100">平台热榜来源</h2><span className="text-[11px] text-[#7c8987] dark:text-[#8b9aa4]">与事件舆情分表存放，不参与事件聚类和风险分</span></div>
+          <div className="grid gap-3 md:grid-cols-3">
+            {hotConnectors.map((connector) => (
+              <article key={connector.id} className="rounded-xl border border-[#e3e8e5] bg-[#fafbf9] p-4 dark:border-[#2d3a44] dark:bg-[#151f28]"><div className="flex items-start justify-between gap-3"><h3 className="mb-0 text-[14px] font-bold text-[#2a383b] dark:text-gray-100">{connector.label}</h3><span className="font-mono text-[10px] font-semibold text-[#2d7d82] dark:text-[#87c3bc]">{connector.refresh}</span></div><p className="mb-0 mt-2 text-[11px] leading-5 text-[#72807e] dark:text-[#91a0a9]">{connector.scope}</p><p className="mb-0 mt-2 text-[10px] leading-4 text-[#987242] dark:text-[#ceb17a]">{connector.compliance}</p></article>
+            ))}
+          </div>
+        </>
+      ) : null}
     </section>
   )
 }
 
 export default function PublicOpinionClient({ topics, posts, connectors, stack, trendPoints, initialSnapshot, initialGeneratedAt }) {
-  const [data, setData] = useState({ source: 'fallback', generatedAt: initialGeneratedAt, meta: { lastCollectAt: 0, lastCollectStatus: 'loading', isStale: true, hasData: false }, topics, posts, connectors, stack, trendPoints, snapshot: initialSnapshot })
+  const [data, setData] = useState({ source: 'fallback', generatedAt: initialGeneratedAt, meta: { lastCollectAt: 0, lastCollectStatus: 'loading', isStale: true, hasData: false }, topics, posts, connectors, stack, trendPoints, snapshot: initialSnapshot, hotBoards: [], hotPeople: [], hotTrends: [], hotConnectors: [], hotMeta: null })
   const [activeView, setActiveView] = useState('selected')
   const [activeTopicId, setActiveTopicId] = useState('all')
   const [query, setQuery] = useState('')
@@ -339,11 +469,13 @@ export default function PublicOpinionClient({ topics, posts, connectors, stack, 
   const snapshot = useMemo(() => buildPublicOpinionSnapshot(filteredPosts, data.topics, data.connectors), [data.connectors, data.topics, filteredPosts])
   const lastUpdated = data.meta?.lastCollectAt ? new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(data.meta.lastCollectAt * 1000)) : '等待首次采集'
   const dataStatus = data.source === 'd1' ? (data.meta?.isStale ? '数据待更新' : data.meta?.lastCollectStatus === 'partial' ? '部分可用' : '实时运行') : '演示数据'
+  const hotItemCount = (data.hotBoards || []).reduce((sum, board) => sum + Number(board.onBoardCount || 0), 0)
+  const peopleCount = (data.hotPeople || []).length
 
   return (
     <main className="min-h-screen bg-[#f7f7f3] text-[#253236] dark:bg-[#0c141a]">
       <div className="mx-auto grid w-full max-w-[1680px] lg:grid-cols-[232px_minmax(0,1fr)]">
-        <WorkspaceSidebar activeView={activeView} onViewChange={setActiveView} snapshot={snapshot} connectors={data.connectors} dataStatus={dataStatus} lastUpdated={lastUpdated} />
+        <WorkspaceSidebar activeView={activeView} onViewChange={setActiveView} snapshot={snapshot} connectors={data.connectors} dataStatus={dataStatus} lastUpdated={lastUpdated} hotItemCount={hotItemCount} peopleCount={peopleCount} />
         <div className="min-w-0 px-4 py-7 sm:px-6 lg:px-8 lg:py-9 xl:px-10">
           <header>
             <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
@@ -368,9 +500,11 @@ export default function PublicOpinionClient({ topics, posts, connectors, stack, 
           </header>
           <div className="mt-6 space-y-8">
             <HotRanking events={snapshot.events} topics={data.topics} onSelectEvent={selectEvent} windowLabel={timeWindow === '6h' ? '6 小时' : timeWindow === '24h' ? '24 小时' : '48 小时'} />
+            <HotBoardsSection boards={data.hotBoards} trends={data.hotTrends} meta={data.hotMeta} />
+            <HotPeopleSection people={data.hotPeople} />
             <TimelineFeed posts={filteredPosts} events={snapshot.events} connectors={data.connectors} referenceAt={data.generatedAt} />
             <TrendSection trendPoints={data.trendPoints} snapshot={snapshot} />
-            <SourceSection connectors={data.connectors} sourceCounts={snapshot.sourceCounts} />
+            <SourceSection connectors={data.connectors} sourceCounts={snapshot.sourceCounts} hotConnectors={data.hotConnectors} />
             <section className="rounded-2xl border border-[#dce3df] bg-[#eef4f1] px-5 py-4 dark:border-[#2b3943] dark:bg-[#132229]">
               <div className="flex flex-wrap items-center gap-3"><IconBook2 className="h-5 w-5 text-[#2b7b80]" aria-hidden="true" /><p className="mb-0 flex-1 text-[12px] leading-6 text-[#5f7172] dark:text-[#9fb0b6]">热度是 0–100 综合指数，不是百分比。分数由公开互动、发布时间和独立来源数计算，并按 48 小时衰减；单一低热度负面内容不会直接升级为高风险。</p><span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#2a777c] dark:text-[#82beb8]"><IconFilter className="h-4 w-4" />事件级去重</span><span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#2a777c] dark:text-[#82beb8]"><IconClock className="h-4 w-4" />48 小时衰减</span><span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#2a777c] dark:text-[#82beb8]"><IconTopologyStar3 className="h-4 w-4" />独立来源计数</span></div>
             </section>

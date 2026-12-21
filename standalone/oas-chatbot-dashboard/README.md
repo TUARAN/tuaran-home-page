@@ -60,3 +60,9 @@ Pages 的生产、预览环境都要单独设置加密变量 `DASH_AUTH`，JSON 
 ## 每日访问量
 
 登录后看板每次加载向同源 `POST /api/visit` 上报一次，页脚显示加载时的当日 PV、UV。按北京时间零点换日，按主机名隔离预览与生产数据。历史刷新、切换章节、登录页和 Mac 巡检不计入。UV 按每日随机 Cookie 识别浏览器，清除 Cookie 或更换浏览器会重新计数。D1 按天和浏览器累计次数，不记录 IP、账号或浏览器指纹。部署脚本会先幂等执行 monitor/schema.sql，已有巡检记录保留。
+
+## 正式环境巡检
+
+在独立看板目录运行 `./monitor/install-mac.sh --production /绝对路径/wrangler`。Mac 按北京时间（系统时区为上海）双数小时第 5 分钟启动 com.tuaran.oas-hourly-prod。专用目录为 `~/Library/Application Support/oas-hourly-prod/`，无需 UAT 凭证。仅 GET 正式平台首页和同源 /assets/ 下的主脚本、样式表，检查 HTTP、内容类型与响应内容。登录和业务调用不计入这三项。上传失败保留本地待传文件。
+
+看板按环境查询同一个 D1 的 checks。默认 environment=uat 只查 local 和 mac，environment=production 只查 mac-prod。下方人工验收记录仍属于 UAT。停止正式任务可用 `launchctl bootout gui/$(id -u)/com.tuaran.oas-hourly-prod`。

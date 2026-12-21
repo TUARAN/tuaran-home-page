@@ -63,3 +63,19 @@ test('empty, incomplete and same-hour runs remain distinct', async () => {
   assert.match(ui.matrix.innerHTML, /145 ms/)
   assert.equal((ui.matrix.innerHTML.match(/class="probe"/g) || []).length, 14)
 })
+
+test('environment switch clears UAT results and changes the metric list', async () => {
+  const ui = render([{ started: Date.now(), report: { model: { status: 'fail', code: 'auth' } } }])
+  await new Promise((resolve) => setImmediate(resolve))
+  ui.environment.value = 'production'
+  const loading = ui.environment.onchange()
+  assert.doesNotMatch(ui.matrix.innerHTML, /上游鉴权失败/)
+  await loading
+  assert.equal(ui.metric.value, 'portal')
+  assert.equal(ui.metric.options.length, 3)
+  assert.match(ui.scope.textContent, /业务能力未测/)
+  assert.match(ui.matrix.innerHTML, /平台首页/)
+  ui.environment.value = 'uat'
+  await ui.environment.onchange()
+  assert.equal(ui.metric.value, 'model')
+})

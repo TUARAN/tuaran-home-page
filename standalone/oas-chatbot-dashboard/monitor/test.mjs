@@ -73,3 +73,40 @@ test('history allows fixed ranges and represents incomplete runs', async () => {
   assert.equal((await call(999)).status, 400)
   assert.deepEqual((await (await call(24)).json())[0].report, {})
 })
+
+test('production follows only same-origin public assets without credentials', async () => {
+  const { collectProduction } = await import('./probes.mjs')
+  const calls = []
+  const report = await collectProduction(async (url, options) => {
+    calls.push([url, options.redirect, options.headers])
+    if (url.endsWith('.css')) return new Response('body{}', { headers: { 'content-type': 'text/css' } })
+    return new Response('智能体平台<script src="https://other.test/assets/a.js"></script><link href="./assets/a.css">', {
+      headers: { 'content-type': 'text/html' },
+    })
+  })
+  assert.deepEqual(calls, [
+    ['https://oas.139.com/', 'manual', undefined],
+    ['https://oas.139.com/assets/a.css', 'manual', undefined],
+  ])
+  assert.equal(report.script.status, 'fail')
+  assert.equal(report.style.status, 'ok')
+  const failed = await collectProduction(async () => new Response('private', { status: 503 }))
+  assert.equal(failed.portal.code, 'http503')
+  assert.deepEqual(Object.keys(failed), ['portal'])
+})
+
+test('history defaults to legacy UAT sources and isolates production', async () => {
+  let sources
+  const env = { HEALTH: { prepare: () => ({
+    bind: (...args) => {
+      sources = args.slice(0, -1)
+      return { all: async () => ({ results: [] }) }
+    },
+  }) } }
+  const call = query => onRequestGet({ env, request: { url: 'https://example.com/api/history' + query } })
+  await call('')
+  assert.deepEqual(sources, ['local', 'mac'])
+  await call('?environment=production')
+  assert.deepEqual(sources, ['mac-prod'])
+  assert.equal((await call('?environment=other')).status, 400)
+})

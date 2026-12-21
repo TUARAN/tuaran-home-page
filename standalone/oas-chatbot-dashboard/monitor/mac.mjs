@@ -2,11 +2,13 @@
 // A local outbox survives lost connectivity or an expired Wrangler login.
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs'
-import { collect } from './probes.mjs'
+import { collect, collectProduction } from './probes.mjs'
 
 const config = JSON.parse(readFileSync('settings.json', 'utf8'))
 const started = Date.now()
-const report = await collect(config.env)
+const production = config.environment === 'production'
+const source = production ? 'mac-prod' : 'mac'
+const report = production ? await collectProduction() : await collect(config.env)
 const file = started + '.pending'
 writeFileSync(file, JSON.stringify({ started, finished: Date.now(), report }), { mode: 0o600, flag: 'wx' })
 for (const path of readdirSync('.')
@@ -22,7 +24,7 @@ for (const path of readdirSync('.')
     entry.started +
     ',' +
     entry.finished +
-    ",'mac','" +
+    `,'${source}','` +
     payload +
     "')"
   const result = execFileSync(

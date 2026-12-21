@@ -165,11 +165,24 @@ test('bot code uses current content points without iteration records or self-ref
   assert.ok(enforcement.html.includes('2026-12-21 16:56'))
   assert.ok(enforcement.html.includes('历史上关闭多余页签的次数为 0'))
   assert.ok(enforcement.html.includes('t3 deepseek'))
+  assert.ok(enforcement.html.includes('执行记录（16:48 汇总）'))
+  assert.ok(enforcement.html.includes('大约有 104 次'))
+  assert.ok(enforcement.html.includes('次数是下限，不是精确总数'))
+  const enforcementMetaLintHtml = (() => {
+    const execMarker = '<h3 id="执行记录'
+    const cut = enforcement.html.indexOf(execMarker)
+    const body = cut >= 0 ? enforcement.html.slice(0, cut) : enforcement.html
+    return body.replace(/2026-12-21/g, '')
+  })()
+  assert.doesNotMatch(
+    enforcementMetaLintHtml,
+    /2026-\d{2}|截至|更正（|本篇|这一编|本页|本编|(?<!上)下文|下面|旧称对照/,
+  )
   for (const section of sections) {
-    const html =
-      section.id === 'enforcement'
-        ? section.html.replace(/2026-12-21/g, '')
-        : section.html
-    assert.doesNotMatch(html, /2026-\d{2}|截至|更正（|本篇|这一编|本页|本编|(?<!上)下文|下面|旧称对照/)
+    if (section.id === 'enforcement') continue
+    assert.doesNotMatch(
+      section.html,
+      /2026-\d{2}|截至|更正（|本篇|这一编|本页|本编|(?<!上)下文|下面|旧称对照/,
+    )
   }
 })

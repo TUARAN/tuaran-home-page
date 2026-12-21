@@ -330,7 +330,7 @@ test('home tabs default to latest and separate people and companies by research 
   }
 })
 
-test('home article latest scope lists enabled items by recency, resources stay in their own tab', () => {
+test('latest prioritizes pins, more follows recency and resources stay in their own tab', () => {
   const mixed = [
     { id: 'column-old', section: 'column', sortKey: '2026-08-01T00:00:00' },
     { id: 'resource-new', section: 'resources', sortKey: '2026-09-15T00:00:00' },
@@ -339,14 +339,15 @@ test('home article latest scope lists enabled items by recency, resources stay i
   ]
   const settings = { pinnedIds: ['column-old'] }
   const latest = listHomeArticleScopeCatalog(mixed, settings, 'latest')
-  assert.equal(listHomeArticleScopeCatalog(mixed, settings, 'more')[0].id, 'column-old')
+  const more = listHomeArticleScopeCatalog(mixed, settings, 'more')
   const resources = listHomeArticleScopeCatalog(mixed, {}, 'resources')
   const recommended = listHomeArticleScopeCatalog(mixed, {}, 'recommended')
 
-  assert.deepEqual(latest.map((item) => item.id), ['resource-new', 'research-mid', 'column-old'])
+  assert.deepEqual(latest.map((item) => item.id), ['column-old', 'resource-new', 'research-mid'])
+  assert.deepEqual(more.map((item) => item.id), ['resource-new', 'research-mid', 'column-old'])
   assert.deepEqual(resources.map((item) => item.id), ['resource-new'])
   assert.deepEqual(recommended.map((item) => item.id).sort(), ['column-old', 'research-mid', 'resource-new'])
-  assert.deepEqual(sliceHomeArticleScopeItems(latest, 2).map((item) => item.id), ['resource-new', 'research-mid'])
+  assert.deepEqual(sliceHomeArticleScopeItems(latest, 2).map((item) => item.id), ['column-old', 'resource-new'])
   assert.equal(sliceHomeArticleScopeItems(latest).length, Math.min(latest.length, HOME_ARTICLE_SCOPE_PAGE_SIZE))
   assert.equal(isHomeArticleScope('latest'), true)
   assert.equal(isHomeArticleScope('hot'), false)

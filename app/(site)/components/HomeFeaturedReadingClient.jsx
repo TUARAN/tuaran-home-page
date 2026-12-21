@@ -402,7 +402,7 @@ export default function HomeFeaturedReadingClient() {
             <FeaturedLink
               key={item.id}
               item={item}
-              isPinned={(scope === 'recommended' || scope === 'more') && pinnedIds.has(item.id)}
+              isPinned={(scope === 'recommended' || scope === 'latest') && pinnedIds.has(item.id)}
               desktopOnly={scope === 'recommended' && index >= HOME_PREVIEW_COUNT}
               position={index + 1}
               surface={analyticsSurface}

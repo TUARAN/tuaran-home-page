@@ -58,20 +58,6 @@
 #xhs-interaction-panel .xhsia-board-stat { display: grid; gap: 2px; min-width: 0; padding: 9px 10px; border: 1px solid #efd8dc; border-radius: 10px; background: #fff7f8; }
 #xhs-interaction-panel .xhsia-board-stat small { color: var(--xhsia-muted); font-size: 10px; }
 #xhs-interaction-panel .xhsia-board-stat strong { color: var(--xhsia-text); font-size: 13px; font-weight: 800; }
-#xhs-interaction-panel .xhsia-task-cards { display: grid; gap: 8px; }
-#xhs-interaction-panel .xhsia-task-card { display: grid; gap: 7px; padding: 10px 11px; border: 1px solid #efd8dc; border-radius: 12px; background: #fff; }
-#xhs-interaction-panel .xhsia-task-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-#xhs-interaction-panel .xhsia-task-card-title { display: grid; gap: 2px; min-width: 0; }
-#xhs-interaction-panel .xhsia-task-card-title strong { font-size: 13px; font-weight: 820; color: var(--xhsia-text); }
-#xhs-interaction-panel .xhsia-task-card-title small { color: var(--xhsia-muted); font-size: 10px; }
-#xhs-interaction-panel .xhsia-task-switch { display: inline-flex; align-items: center; gap: 5px; color: var(--xhsia-muted); font-size: 10px; font-weight: 750; white-space: nowrap; }
-#xhs-interaction-panel .xhsia-task-switch input { accent-color: var(--xhsia-red); }
-#xhs-interaction-panel .xhsia-task-desc { margin: 0; color: var(--xhsia-muted); font-size: 11px; line-height: 1.55; }
-#xhs-interaction-panel .xhsia-task-card-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-#xhs-interaction-panel .xhsia-task-pace { display: inline-flex; align-items: center; gap: 6px; color: var(--xhsia-muted); font-size: 10px; }
-#xhs-interaction-panel .xhsia-task-pace select { padding: 4px 6px; border: 1px solid #e4c7cc; border-radius: 7px; background: #fff; color: var(--xhsia-text); font: inherit; font-size: 11px; }
-#xhs-interaction-panel .xhsia-task-run { margin-left: auto; padding: 5px 9px; border: 1px solid var(--xhsia-red); border-radius: 8px; background: var(--xhsia-red); color: #fff; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
-#xhs-interaction-panel .xhsia-task-run:hover { background: #d61b37; }
 #xhs-interaction-panel .xhsia-mine-view { display: grid; align-content: start; gap: 10px; padding: 12px 14px 16px; }
 #xhs-interaction-panel .xhsia-mine-title { display: grid; gap: 2px; }
 #xhs-interaction-panel .xhsia-mine-title small { color: var(--xhsia-red); font-size: 9px; font-weight: 850; letter-spacing: .14em; }

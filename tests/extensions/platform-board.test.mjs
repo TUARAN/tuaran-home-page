@@ -134,7 +134,7 @@ test('共用月历能跨年、切日、回到今天，自动刷新保留日期�
   const board = ctx.PlatformBoard.create({ metrics: [['pin', '沸点']] })
   Object.assign(ctx, { core: jj, ui: { board, boardHint: {} }, task: '', modelReady: true })
   const source = read('juejin/content.js')
-  vm.runInContext(source.slice(source.indexOf('  async function renderBoardData'), source.indexOf('  async function renderTaskCards')), ctx)
+  vm.runInContext(source.slice(source.indexOf('  async function renderBoardData'), source.indexOf('  function renderTaskCards')), ctx)
   const snapshot = { settings: { enabled: { checkin: true } }, state: { pinDaily: { day: '2026-12-19', count: 2 } } }
   await ctx.renderBoardData(snapshot)
   const [head, pop, , daily, hint, totals] = board.element.children
@@ -163,7 +163,7 @@ test('共用月历能跨年、切日、回到今天，自动刷新保留日期�
   assert.match(hint.textContent, /暂无本机记录/)
 })
 
-test('各平台共用看板入口，导航、任务分组与运行中禁用开关可用', () => {
+test('各平台共用看板入口和导航可用', () => {
   const { PlatformBoard, XrcPanelShell } = fixture()
   const entries = JSON.parse(read('manifest.json')).content_scripts.filter(entry => entry.js.includes('panelShell.js'))
   assert.equal(entries.length, 5)
@@ -177,11 +177,60 @@ test('各平台共用看板入口，导航、任务分组与运行中禁用开�
     assert.deepEqual(nav.children.map(tab => tab.textContent), ['对话', '看板', '我的'])
     nav.children[1].onclick()
     assert.equal(view, 'board')
-    const tasks = [...PlatformBoard.groupedTasks(nav, [{ id: 'a' }, { id: 'b' }], { b: true })]
-    assert.deepEqual(tasks.map(item => item.id), ['b', 'a'])
-    const { checkbox, card } = PlatformBoard.taskCard(prefix, tasks[0], '执行中', true, true)
-    assert.ok(checkbox.disabled && checkbox.checked)
-    assert.equal(card.dataset.taskCard, 'b')
+  }
+})
+
+test('共享任务卡按排班分组，保留展开、频率、执行限制和最新回调', async () => {
+  const { document, PlatformBoard } = fixture()
+  const list = document.createElement('div')
+  const tasks = [{ id: 'a', label: '签到' }, { id: 'b', label: '发布', category: '发帖', hasPace: true }]
+  const events = []
+  const enabled = { b: true }
+  function render(locked) {
+    PlatformBoard.taskCards(list, tasks, enabled, task => ({
+      status: locked ? '执行中' : '待执行', disabled: locked, pace: 'slow',
+      onRun: () => events.push([task.id, locked]),
+      onPace: (value, label) => events.push([value, label]),
+      onToggle(value) { enabled[task.id] = value; render(false) }
+    }))
+  }
+  render(true)
+  const [heading, card, other, plain] = list.children
+  assert.equal(heading.textContent, '已排班 · 1')
+  assert.equal(other.textContent, '未排班 · 1')
+  assert.equal(card.dataset.taskCard, 'b')
+  assert.equal(plain.children[1].children[2].children.length, 1)
+  const [toggle, details] = card.children
+  const checkbox = toggle.children[0]
+  const [pace, run] = details.children[2].children
+  assert.ok(checkbox.checked && checkbox.disabled && run.disabled)
+  assert.equal(details.children[0].children[0].children[1].textContent, '发帖')
+  details.open = true
+  render(false)
+  assert.equal(list.children[1], card)
+  assert.ok(details.open && !run.disabled && !checkbox.disabled)
+  const select = pace.children[0]
+  assert.equal(select.value, 'slow')
+  select.value = 'fast'
+  select.onchange()
+  run.onclick()
+  assert.deepEqual(events, [['fast', '快'], ['b', false]])
+  checkbox.checked = false
+  await checkbox.onchange()
+  assert.equal(list.children[0].textContent, '未排班 · 2')
+  assert.equal(list.children[2], card)
+  assert.ok(details.open && !checkbox.checked)
+})
+
+test('X 和标准任务卡共用尺寸，平台适配层不再组装独立操作栏', () => {
+  const frame = read('panelFrame.css')
+  for (const key of ['columns', 'gap', 'padding', 'radius', 'height']) {
+    const token = 'var(--ia-task-' + key + ')'
+    assert.ok(frame.includes(token) && read('content.css').includes(token))
+  }
+  for (const file of ['juejin/content', 'xhs/studio', 'csdn/content']) {
+    assert.match(read(file + '.js'), /PlatformBoard\.taskCards\(/)
+    assert.doesNotMatch(read(file + '.css'), /-task-(card|switch|run|pace)/)
   }
 })
 
@@ -377,4 +426,27 @@ test('CSDN 列表请求被拦截后只读取当前账号已打开的博客主页
   assert.deepEqual(await ctx.readCsdnArticles('writer'), [home + '/article/details/2'])
   assert.deepEqual(sent, [[3, 'writer']])
   await assert.rejects(ctx.readCsdnArticles('other'), /打开/)
+})
+
+test('掘金接入共享任务卡，运行中、每日上限和中断反馈随看板刷新', () => {
+  const ctx = fixture()
+  const list = ctx.document.createElement('div')
+  Object.assign(ctx, { core: jj, ui: { taskCards: list } })
+  const source = read('juejin/content.js')
+  vm.runInContext(source.slice(source.indexOf('  function taskStatusText'), source.indexOf('  // 整框状态边')), ctx)
+  const settings = { enabled: { articleLike: true } }
+  const state = { feedRun: { task: 'articleLike', dispatch: Date.now() } }
+  ctx.renderTaskCards({ settings, state })
+  const card = list.children[1]
+  const details = card.children[1]
+  const run = details.children[2].children[0]
+  assert.equal(card.dataset.running, 'true')
+  assert.equal(run.disabled, true)
+  state.feedRun.dispatch -= 121000
+  state.articleLikeDaily = { day: jj.dayKey(), count: 10 }
+  ctx.renderTaskCards({ settings, state })
+  assert.equal(card.dataset.running, 'false')
+  assert.match(details.children[0].children[1].textContent, /今日已达上限/)
+  assert.match(details.children[0].children[2].textContent, /中断/)
+  assert.equal(run.disabled, true)
 })

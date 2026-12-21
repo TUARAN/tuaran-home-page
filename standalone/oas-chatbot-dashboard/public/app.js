@@ -49,12 +49,12 @@
 
   function renderHero() {
     const { meta } = data;
-    document.title = meta.title;
+    document.title = '服务巡检 · OAS × Chatbot';
     $('#hero-eyebrow').textContent = `${meta.phase} · ${meta.environment}`;
-    $('#page-title').textContent = meta.title;
+    $('#page-title').textContent = '历史对接记录 · '+meta.updatedAt;
     $('#page-lead').textContent = meta.lead;
     const metaItems = [
-      { text: `最后核对 ${meta.updatedAt}`, live: true },
+      { text: `快照日期 ${meta.updatedAt}`, live: true },
       { text: meta.sourceLabel },
       { text: 'noindex · 不收录' },
       { text: '敏感标识已脱敏' },
@@ -147,7 +147,7 @@
           <p class="check-summary">${esc(item.summary)}</p>
           <ul class="evidence">${item.evidence.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
           <p class="next-step"><strong>下一步：</strong>${esc(item.nextAction)}</p>
-          <div class="check-meta"><span>最后核对 ${esc(item.lastChecked)}</span><span>${esc(item.id)}</span></div>
+          <div class="check-meta"><span>快照日期 ${esc(item.lastChecked)}</span><span>${esc(item.id)}</span></div>
         </article>`,
       )
       .join('');

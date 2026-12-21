@@ -8,6 +8,8 @@ trap 'rm -rf "$stage_dir"' EXIT
 
 cp "$project_dir/wrangler.toml" "$stage_dir/wrangler.toml"
 ln -s "$project_dir/public" "$stage_dir/public"
+cp -R "$project_dir/functions" "$stage_dir/functions"
+cp -R "$project_dir/lib" "$stage_dir/lib"
 
 cd "$stage_dir"
 "$repo_dir/node_modules/.bin/wrangler" pages deploy --project-name oas-chatbot-dashboard --branch "${1:-main}"

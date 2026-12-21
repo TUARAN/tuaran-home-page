@@ -31,6 +31,7 @@
     "https://x.com/*",
     "https://twitter.com/*",
     "https://juejin.cn/*",
+    "https://*.juejin.cn/*",
     "https://www.xiaohongshu.com/*",
     "https://xiaohongshu.com/*",
     "https://creator.xiaohongshu.com/*",

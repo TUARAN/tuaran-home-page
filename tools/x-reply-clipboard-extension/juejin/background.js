@@ -223,16 +223,22 @@ async function writeScheduler(patch) {
 
 async function existingSchedulerTab(scheduler) {
   if (!Number.isInteger(scheduler?.tabId)) return null;
-  try { return await chrome.tabs.get(scheduler.tabId); } catch { return null; }
+  try {
+    const tab = await chrome.tabs.get(scheduler.tabId);
+    return isJuejinTab(tab) ? tab : null;
+  } catch { return null; }
 }
 
 function isJuejinTab(tab) {
-  try { return new URL(tab?.url || "").origin === "https://juejin.cn"; } catch { return false; }
+  try {
+    const host = new URL(tab?.url || "").hostname;
+    return host === "juejin.cn" || host.endsWith(".juejin.cn");
+  } catch { return false; }
 }
 
 async function openJuejinTabs() {
   try {
-    const tabs = await chrome.tabs.query({ url: ["https://juejin.cn/*"] });
+    const tabs = await chrome.tabs.query({ url: ["https://juejin.cn/*", "https://*.juejin.cn/*"] });
     return Array.isArray(tabs) ? tabs.filter(isJuejinTab) : [];
   } catch { return []; }
 }

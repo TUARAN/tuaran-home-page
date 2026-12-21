@@ -13,7 +13,7 @@ test('latest preview returns five current entries; full request retains catalog'
   assert.deepEqual(preview.catalog, orderHomeLatestCatalogWithPins(catalog, { pinnedIds: ['article:0'] }).slice(0, 5))
   assert.equal(response.headers.get('Cache-Control'), 'no-store')
   const recent = await (await GET(new Request('https://2aran.com/api/recommendations/home?view=recent-preview'))).json()
-  assert.deepEqual(recent.catalog, catalog.slice(-6).reverse())
+  assert.deepEqual(recent.catalog, [catalog[0], ...catalog.slice(-5).reverse()])
   const ai = await (await GET(new Request('https://2aran.com/api/recommendations/home?view=ai-preview'))).json()
   assert.deepEqual(ai.catalog, catalog.slice(3, 9).reverse())
   const full = await (await GET(new Request('https://2aran.com/api/recommendations/home'))).json()

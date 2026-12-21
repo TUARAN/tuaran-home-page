@@ -40,6 +40,15 @@ test('unified worker boots, serves the schedule, preserves history and records n
       reject(new Error('Missing listener for ' + type))
     })
   }
+  const eventAt = Date.parse('2026-12-20T16:00:00Z')
+  const post = { id: 'note-001', at: eventAt, metric: 'post' }
+  await Promise.all([post, post, { id: 'comment-001', metric: 'comment', at: eventAt, account: 'writer' }]
+    .map(payload => send('xhsia-board-record', payload)))
+  const day = data.xhsiaHistory.days['2026-12-21']
+  assert.equal(day.post, 1)
+  assert.equal(day.accounts['@'].post, 1)
+  assert.equal(day.accounts['@writer'].comment, 1)
+  assert.equal(data.xhsiaCommunityReport, undefined)
   data.xrcCommunityReport = { secret: 'test-invite-4321', queue: [] }
   const csdn = await send('xrc-model-status', { platform: 'csdn' })
   assert.equal(csdn.ready, true)

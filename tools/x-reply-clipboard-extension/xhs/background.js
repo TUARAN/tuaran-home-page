@@ -350,6 +350,17 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
         .catch(() => sendResponse({ ok: false }));
       return true;
     }
+    if (message?.type === "xhsia-board-record") {
+      serializeXhsScheduler(async () => {
+        if (!["comment", "post", "visibility", "failed", "limited", "skipped"].includes(message.metric)
+          || !message.id || !Number.isFinite(message.at)) return { ok: false };
+        const { xhsiaHistory } = await chrome.storage.local.get("xhsiaHistory");
+        const history = PlatformBoard.record(xhsiaHistory, message);
+        if (history !== xhsiaHistory) await chrome.storage.local.set({ xhsiaHistory: history });
+        return { ok: true };
+      }).then(sendResponse).catch(() => sendResponse({ ok: false }));
+      return true;
+    }
     if (message?.type === "xhsia-task-state") {
       readXhsSchedulerStorage()
         .then(({ settings, state, scheduler }) => sendResponse({ ok: true, settings, state, scheduler }))

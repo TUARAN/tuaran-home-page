@@ -20,12 +20,14 @@ test('掘金按北京时间跨日累计，保留旧数据，签到和同一天�
   state = jj.completedState('pin', state, 'medium', before)
   state = jj.completedState('article', { ...state, articlePending: { mode: 'daily' } }, 'slow', before)
   state = jj.completedState('article', { ...state, articlePending: { mode: 'classic' } }, 'slow', after)
-  const report = jj.boardReport(state, '2026-12-21')
-  assert.equal(report.coverage, 3)
+  const { PlatformBoard } = fixture()
+  const lookup = date => PlatformBoard.report(jj.reportDays(state), date, ['checkin', 'makeup', 'pin', 'article', 'draft', 'legacy'].map(key => [key]))
+  const report = lookup('2026-12-21')
+  assert.equal(report.dates.length, 3)
   assert.deepEqual(report.day, { article: 1 })
-  assert.deepEqual(report.total, { checkin: 2, makeup: 1, pin: 3, article: 1, draft: 1, legacy: 3 })
-  assert.equal(jj.boardReport(state, '2026-12-20').day.draft, 1)
-  assert.equal(jj.boardReport(state, '2026-12-18').day, null)
+  assert.deepEqual({ ...report.total }, { checkin: 2, makeup: 1, pin: 3, article: 1, draft: 1, legacy: 3 })
+  assert.equal(lookup('2026-12-20').day.draft, 1)
+  assert.equal(lookup('2026-12-18').day, null)
 })
 
 async function broadcast({ cookie = 'UserName=writer', remain = 1, fans = 3, fail = '' } = {}) {
@@ -96,19 +98,167 @@ test('CSDN 旧版失败重试升级后暂停，手动重新排班清除旧倒计
   assert.equal(data.csdniaState.broadcast.total, 4)
 })
 
-test('掘金看板按所选日期取值，累计保留，缺失日期显示空状态', () => {
+function fixture() {
+  function node(tag) {
+    const classes = new Set()
+    return {
+      tag, value: '', children: [], dataset: {}, attrs: {},
+      classList: { add(name) { classes.add(name) }, toggle(name, on) { on ? classes.add(name) : classes.delete(name) }, contains: name => classes.has(name) },
+      setAttribute(key, value) { this.attrs[key] = value },
+      append(...items) { this.children.push(...items) },
+      replaceChildren(...items) { this.children = items },
+      addEventListener() {}, focus() {}
+    }
+  }
+  const ctx = vm.createContext({ document: { createElement: node } })
+  vm.runInContext(read('platformBoard.js'), ctx)
+  vm.runInContext(read('panelShell.js'), ctx)
+  return ctx
+}
+
+test('共用月历能跨年、切日、回到今天，自动刷新保留日期与累计展开状态', async () => {
+  const ctx = fixture()
+  vm.runInContext('Date.now = () => Date.parse("2027-01-01T05:00:00Z")', ctx)
+  const board = ctx.PlatformBoard.create({ metrics: [['pin', '沸点']] })
+  Object.assign(ctx, { core: jj, ui: { board, boardHint: {} }, task: '', modelReady: true })
   const source = read('juejin/content.js')
-  const node = () => ({ children: [], append(...items) { this.children.push(...items) }, replaceChildren(...items) { this.children = items } })
-  const ui = { boardSummary: node(), totals: node(), coverage: {}, date: { value: '2026-12-19' }, reportNote: {}, boardHint: {}, today: {} }
-  const ctx = { core: jj, ui, task: '', modelReady: true, element: (tag, cls, text) => ({ ...node(), text }) }
-  vm.runInNewContext(source.slice(source.indexOf('  function paintMetrics'), source.indexOf('  async function renderTaskCards')), ctx)
+  vm.runInContext(source.slice(source.indexOf('  async function renderBoardData'), source.indexOf('  async function renderTaskCards')), ctx)
   const snapshot = { settings: { enabled: { checkin: true } }, state: { pinDaily: { day: '2026-12-19', count: 2 } } }
-  return ctx.renderBoardData(snapshot).then(async () => {
-    assert.equal(ui.boardSummary.children[2].children[1].text, '2')
-    ui.date.value = '2026-12-18'
-    await ctx.renderBoardData(snapshot)
-    assert.equal(ui.boardSummary.children[2].children[1].text, '—')
-    assert.equal(ui.totals.children[2].children[1].text, '2')
-    assert.match(ui.reportNote.textContent, /暂无本机记录/)
+  await ctx.renderBoardData(snapshot)
+  const [head, pop, , daily, hint, totals] = board.element.children
+  const [, date, today, toggle] = head.children
+  const [month, grid] = pop.children
+  const value = target => target.children[0].children[1].textContent
+  assert.equal(date.textContent, '2027-01-01')
+  toggle.onclick()
+  assert.equal(month.children[2].disabled, true)
+  assert.equal(grid.children.at(-1).disabled, true)
+  month.children[0].onclick()
+  const cell = grid.children.find(item => item.textContent === '19')
+  assert.ok(cell.classList.contains('has-report'))
+  cell.onclick()
+  assert.ok(pop.hidden)
+  assert.equal(value(daily), '2')
+  totals.open = true
+  snapshot.state.pinDaily.count++
+  await ctx.renderBoardData(snapshot)
+  assert.equal(date.textContent, '2026-12-19')
+  assert.equal(value(daily), '3')
+  assert.ok(totals.open)
+  today.onclick()
+  assert.equal(value(daily), '—')
+  assert.equal(value(totals.children[1]), '3')
+  assert.match(hint.textContent, /暂无本机记录/)
+})
+
+test('各平台共用看板入口，导航、任务分组与运行中禁用开关可用', () => {
+  const { PlatformBoard, XrcPanelShell } = fixture()
+  const entries = JSON.parse(read('manifest.json')).content_scripts.filter(entry => entry.js.includes('panelShell.js'))
+  assert.equal(entries.length, 5)
+  for (const entry of entries) {
+    assert.ok(entry.js.includes('platformBoard.js'))
+    assert.ok(entry.js.some(file => read(file).includes('PlatformBoard.create(')))
+  }
+  for (const prefix of ['jjia', 'csdnia', 'xhsia']) {
+    let view
+    const nav = XrcPanelShell.navigation(prefix, '测试', next => { view = next })
+    assert.deepEqual(nav.children.map(tab => tab.textContent), ['对话', '看板', '我的'])
+    nav.children[1].onclick()
+    assert.equal(view, 'board')
+    const tasks = [...PlatformBoard.groupedTasks(nav, [{ id: 'a' }, { id: 'b' }], { b: true })]
+    assert.deepEqual(tasks.map(item => item.id), ['b', 'a'])
+    const { checkbox, card } = PlatformBoard.taskCard(prefix, tasks[0], '执行中', true, true)
+    assert.ok(checkbox.disabled && checkbox.checked)
+    assert.equal(card.dataset.taskCard, 'b')
+  }
+})
+
+test('CSDN 跨北京时间零点按账号记录提交和异常，重复完成不增加旧累计', async () => {
+  const ctx = fixture()
+  const data = { csdniaState: { broadcast: { total: 17 } } }
+  ctx.CsdnInteractionCore = csdn
+  ctx.setTimeout = () => {}
+  ctx.chrome = { storage: { local: {
+    get: async () => structuredClone(data), set: async patch => Object.assign(data, structuredClone(patch))
+  } } }
+  vm.runInContext(read('csdn/background.js'), ctx)
+  const event = { task: 'broadcast', result: 'success', username: 'a', eventId: 'a1', occurredAt: Date.parse('2026-12-20T15:59:00Z') }
+  await ctx.completeCsdnTaskCycle(event)
+  await ctx.completeCsdnTaskCycle(event)
+  await ctx.completeCsdnTaskCycle({ ...event, eventId: 'b1', username: 'b', result: 'failed', occurredAt: event.occurredAt + 120000 })
+  const { total, history } = csdn.normalizeState(data.csdniaState).broadcast
+  assert.equal(total, 18)
+  assert.equal(history.days['2026-12-20'].success, 1)
+  assert.equal(history.days['2026-12-21'].failed, 1)
+  const metrics = [['success'], ['failed']]
+  const row = ctx.PlatformBoard.report(history.days, '2026-12-21', metrics, '@a')
+  assert.equal(row.day, null)
+  assert.equal(row.total.success, 1)
+  assert.equal(row.total.failed, 0)
+})
+
+test('小红书回执与本地记账分离，可见性调整不发网络回执', () => {
+  const ctx = fixture()
+  const messages = []
+  ctx.chrome = { runtime: { sendMessage: message => messages.push(message) } }
+  ctx.XhsInteractionNote = { currentUserId: () => 'writer' }
+  vm.runInContext(read('xhs/receipt.js'), ctx)
+  ctx.XhsCommunityReceipt.report({ task: 'recommend-comment', result: 'success' })
+  ctx.XhsCommunityReceipt.recordLocal('visibility')
+  assert.deepEqual(messages.map(m => m.type), ['xhsia-board-record', 'xhsia-community-event', 'xhsia-board-record'])
+  assert.equal(messages[0].id, messages[1].event.id)
+  assert.equal(messages[0].account, 'writer')
+  assert.equal(messages[1].event.accountHandle, '')
+  assert.equal(messages[2].metric, 'visibility')
+})
+
+test('掘金旧数据只归本机，新签到和补签按账号去重', () => {
+  const ctx = fixture()
+  vm.runInContext(read('juejin/core.js'), ctx)
+  const core = ctx.JuejinInteractionCore
+  const state = { pinDaily: { day: '2026-12-18', count: 5 } }
+  const now = Date.parse('2026-12-19T04:00:00Z')
+  for (const user of ['alice', 'alice', 'bob']) {
+    state.reportDays = core.recordDay(state, 'checkin', now, '', user)
+    state.reportDays = core.recordDay(state, 'makeup', now, '2026-12-16', user)
+  }
+  const metrics = [['checkin'], ['pin'], ['makeup']]
+  const all = ctx.PlatformBoard.report(state.reportDays, '2026-12-19', metrics)
+  assert.equal(all.total.pin, 5)
+  assert.equal(all.day.checkin, 2)
+  assert.equal(all.day.makeup, 2)
+  const alice = ctx.PlatformBoard.report(state.reportDays, '2026-12-18', metrics, '@alice')
+  assert.equal(alice.day, null)
+  assert.equal(alice.total.checkin, 1)
+  assert.equal(alice.total.makeup, 1)
+})
+
+test('X 看板按当前账号显示，保留回关、紧凑累计和同步状态', () => {
+  const ctx = fixture()
+  const date = ctx.PlatformBoard.dayKey()
+  const source = read('content.js')
+  const metrics = source.match(/  const REPORT_METRICS = .*;/)[0]
+  const functions = ['sumDailyCounts', 'formatCompactCount', 'showDailyReport', 'showUploadState']
+    .map(name => source.match(new RegExp('  function ' + name + '\\([^]*?\\n  }'))[0]).join('\n')
+  const container = ctx.document.createElement('section')
+  const status = {}
+  const panel = { querySelector: selector => selector === '.xrc-board-data' ? container : status }
+  Object.assign(ctx, {
+    dailyReports: [
+      { accountHandle: 'first', date, counts: { follows: 10, followBacks: 2, comments: 1234 }, uploadedAt: 100 },
+      { accountHandle: 'second', date, counts: { comments: 2 } }
+    ],
+    currentAccountHandle: () => '@First', reportBoards: new WeakMap()
   })
+  vm.runInContext(metrics + '\n' + functions, ctx)
+  ctx.showDailyReport(panel)
+  const [, , , daily, , totals] = container.children
+  assert.equal(daily.children[2].children[1].textContent, '12')
+  assert.equal(totals.children[1].children[0].children[1].textContent, '1.2k')
+  assert.match(status.textContent, /已自动同步/)
+  ctx.currentAccountHandle = () => 'second'
+  ctx.showDailyReport(panel)
+  assert.equal(daily.children[0].children[1].textContent, '2')
+  assert.equal(daily.children[2].children[1].textContent, '0')
+  assert.match(status.textContent, /待自动同步/)
 })

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "大互动智能体",
-  "version": "5.34.0",
+  "version": "5.35.0",
 
   "description": "在 Chrome 本地运行：X 评论、点赞、互关与发帖；掘金签到补签、发布沸点与写文章；小红书评论推荐页、发布笔记与调整笔记可见；CSDN 群发粉丝私信。按当前站点切换任务。",
   "icons": {
@@ -103,6 +103,7 @@
         "vendor/x-article/format-core.js",
         "vendor/x-article/x-content.js",
         "panelShell.js",
+        "platformBoard.js",
         "modelAccess.js",
         "receipt.js",
         "phrases.js",
@@ -146,7 +147,7 @@
     },
     {
       "matches": ["https://juejin.cn/*", "https://*.juejin.cn/*"],
-      "js": ["statusLight.js", "panelShell.js", "modelAccess.js", "receipt.js", "juejin/receipt.js", "juejin/core.js", "juejin/content.js"],
+      "js": ["statusLight.js", "panelShell.js", "platformBoard.js", "modelAccess.js", "receipt.js", "juejin/receipt.js", "juejin/core.js", "juejin/content.js"],
       "css": ["juejin/content.css", "panelFrame.css"],
       "run_at": "document_idle"
     },
@@ -158,7 +159,7 @@
     },
     {
       "matches": ["https://www.xiaohongshu.com/*", "https://xiaohongshu.com/*"],
-      "js": ["statusLight.js", "panelShell.js", "modelAccess.js", "xhs/tasks.js", "xhs/receipt.js", "xhs/note.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/content.js"],
+      "js": ["statusLight.js", "panelShell.js", "platformBoard.js", "modelAccess.js", "xhs/tasks.js", "xhs/receipt.js", "xhs/note.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/content.js"],
       "css": ["xhs/content.css", "xhs/studio.css", "panelFrame.css"],
       "run_at": "document_idle"
     },
@@ -170,7 +171,7 @@
     },
     {
       "matches": ["https://creator.xiaohongshu.com/*"],
-      "js": ["statusLight.js", "panelShell.js", "modelAccess.js", "xhs/tasks.js", "xhs/receipt.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/creator.js", "xhs/manager-core.js", "xhs/manager.js"],
+      "js": ["statusLight.js", "panelShell.js", "platformBoard.js", "modelAccess.js", "xhs/tasks.js", "xhs/receipt.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/creator.js", "xhs/manager-core.js", "xhs/manager.js"],
       "css": ["xhs/content.css", "xhs/studio.css", "panelFrame.css"],
       "run_at": "document_idle"
     },
@@ -185,7 +186,7 @@
         "https://i.csdn.net/*",
         "https://im.csdn.net/*"
       ],
-      "js": ["statusLight.js", "panelShell.js", "modelAccess.js", "csdn/core.js", "csdn/receipt.js", "csdn/content.js"],
+      "js": ["statusLight.js", "panelShell.js", "platformBoard.js", "modelAccess.js", "csdn/core.js", "csdn/receipt.js", "csdn/content.js"],
       "css": ["csdn/content.css", "panelFrame.css"],
       "run_at": "document_idle"
     }

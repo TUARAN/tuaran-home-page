@@ -1,5 +1,5 @@
 // 多平台面板共用外壳：头部图标、关闭与工具栏重新打开。
-// 任务卡和平台专属内容各自实现；这里只放各平台都要一致的部分。
+// 看板与任务卡由 PlatformBoard 提供。
 (function initPanelShell(root) {
   "use strict";
 
@@ -184,7 +184,26 @@
     return { element: card, refresh };
   }
 
-  const api = { REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard };
+  const TABS = [["对话", "chat", "thread"], ["看板", "board", "board"], ["我的", "mine", "persona"]];
+  function navigation(prefix, label, onChange) {
+    const tabs = document.createElement("nav");
+    tabs.className = prefix + "-bottom-nav";
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", label + "工作区视图");
+    for (const [text, view] of TABS) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = prefix + "-view-tab";
+      button.textContent = text;
+      button.dataset[prefix + "View"] = view;
+      button.setAttribute("role", "tab");
+      button.onclick = () => onChange(view);
+      tabs.append(button);
+    }
+    return tabs;
+  }
+
+  const api = { TABS, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard };
   root.XrcPanelShell = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

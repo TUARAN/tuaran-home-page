@@ -1529,11 +1529,8 @@
     ["prune-posts", "清理低质帖", "clean", "prunes"], ["prune-replies", "清理差评论", "clean", "replyPrunes"]
 
   ];
-  const metricDataName = (metric) => metric.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
   const MUTUAL_ACTIVE_KEY = "xrcMutualActiveMode";
-  let dailyReportAccount = "";
-  let dailyReportDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(Date.now());
-  let dailyReportMonth = dailyReportDate.slice(0, 7);
+  const reportBoards = new WeakMap();
   let lastKnownAccountHandle = "";
 
   function sumDailyCounts(reports) {
@@ -1727,58 +1724,34 @@
 
   function showDailyReport(panel) {
     const handle = String(currentAccountHandle() || lastKnownAccountHandle || "").replace(/^@/u, "").trim().toLowerCase();
-    dailyReportAccount = handle;
     const filtered = handle
       ? dailyReports.filter((report) => String(report.accountHandle || "").replace(/^@/u, "").trim().toLowerCase() === handle)
       : [];
-    const total = sumDailyCounts(filtered);
-    for (const metric of REPORT_METRICS) {
-      const node = panel.querySelector(`[data-xrc-report-total-${metricDataName(metric)}]`);
-      if (node) {
-        node.textContent = formatCompactCount(total[metric]);
-        node.title = `${total[metric].toLocaleString("zh-CN")} 次`;
-        node.setAttribute("aria-label", `${total[metric]} 次`);
-      }
+    const days = {};
+    for (const row of filtered) {
+      const counts = sumDailyCounts([row]);
+      counts.follows += counts.followBacks;
+      const day = days[row.date] ||= {};
+      for (const metric of REPORT_METRICS) day[metric] = (day[metric] || 0) + counts[metric];
     }
-    const totalFollows = panel.querySelector("[data-xrc-report-total-follows]");
-    if (totalFollows) {
-      const value = total.follows + total.followBacks;
-      totalFollows.textContent = formatCompactCount(value);
-      totalFollows.title = `${value.toLocaleString("zh-CN")} 次`;
-      totalFollows.setAttribute("aria-label", `${value} 次`);
+    let board = reportBoards.get(panel);
+    if (!board) {
+      board = PlatformBoard.create({
+        element: panel.querySelector(".xrc-board-data"),
+        metrics: [["comments", "评论"], ["likes", "点赞"], ["follows", "关注"], ["unfollows", "取关"],
+          ["posts", "发帖"], ["communityShares", "社群"], ["prunes", "删帖"], ["replyPrunes", "删评论"]],
+        format: formatCompactCount,
+        onDate: date => showUploadState(panel, date)
+      });
+      reportBoards.set(panel, board);
     }
-    const coverage = panel.querySelector("[data-xrc-report-coverage]");
-    if (coverage) coverage.textContent = handle
-      ? `@${handle} · ${new Set(filtered.map((report) => report.date)).size} 天有记录`
-      : "还没有识别到当前账号";
-    panel.querySelector("[data-xrc-report-month]").textContent = dailyReportMonth.replace("-", " 年 ") + " 月";
-    const calendar = panel.querySelector("[data-xrc-report-calendar]");
-    calendar.replaceChildren();
-    const [year, month] = dailyReportMonth.split("-").map(Number);
-    const firstWeekday = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
-    const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    const recorded = new Set(filtered.map((report) => report.date));
-    for (let index = 0; index < firstWeekday; index += 1) calendar.appendChild(document.createElement("span"));
-    for (let day = 1; day <= days; day += 1) {
-      const date = `${dailyReportMonth}-${String(day).padStart(2, "0")}`;
-      const button = document.createElement("button");
-      button.type = "button";
-      button.dataset.xrcCalendarDay = date;
-      button.textContent = String(day);
-      button.classList.toggle("has-report", recorded.has(date));
-      button.classList.toggle("is-selected", date === dailyReportDate);
-      button.setAttribute("aria-label", `${date}${recorded.has(date) ? " 有记录" : " 无记录"}`);
-      calendar.appendChild(button);
-    }
-    const selected = filtered.filter((report) => report.date === dailyReportDate);
-    const dayCounts = sumDailyCounts(selected);
-    panel.querySelector("[data-xrc-report-selected-date]").textContent = dailyReportDate;
-    for (const metric of REPORT_METRICS) {
-      const node = panel.querySelector(`[data-xrc-daily-${metricDataName(metric)}]`);
-      if (node) node.textContent = String(dayCounts[metric]);
-    }
-    const dailyFollows = panel.querySelector("[data-xrc-daily-follows]");
-    if (dailyFollows) dailyFollows.textContent = String(dayCounts.follows + dayCounts.followBacks);
+    board.update(days, handle ? "@" + handle : "未识别账号");
+    showUploadState(panel, board.date);
+  }
+
+  function showUploadState(panel, date) {
+    const handle = String(currentAccountHandle() || lastKnownAccountHandle || "").replace(/^@/u, "").trim().toLowerCase();
+    const selected = dailyReports.filter(row => handle && row.date === date && String(row.accountHandle || "").replace(/^@/u, "").trim().toLowerCase() === handle);
     const uploaded = panel.querySelector("[data-xrc-daily-uploaded]");
     if (uploaded) {
       if (!selected.length) uploaded.textContent = "当日无记录";
@@ -10091,38 +10064,11 @@
           </header>
           <div class="xrc-subpage-body xrc-schedule-desk-body">
             <section class="xrc-board-data" aria-label="数据统计">
-              <div class="xrc-board-data-head">
-                <div>
-                  <strong>数据</strong>
-                  <small data-xrc-report-selected-date>今日</small>
-                </div>
-                <div class="xrc-report-picker">
-                  <button type="button" class="xrc-report-picker-btn" data-xrc-report-picker-toggle aria-expanded="false" aria-label="选择日期">选日期 ▾</button>
-                  <div class="xrc-report-pop" data-xrc-report-pop hidden>
-                    <div class="xrc-report-month"><div><button type="button" data-xrc-report-prev aria-label="上个月">‹</button><span data-xrc-report-month></span><button type="button" data-xrc-report-next aria-label="下个月">›</button></div></div>
-                    <div class="xrc-report-weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
-                    <div class="xrc-report-calendar" data-xrc-report-calendar role="group" aria-label="选择报告日期"></div>
-                  </div>
-                </div>
-              </div>
-              <div class="xrc-daily-counts">
-                <span>评论 <b data-xrc-daily-comments>—</b></span><span>点赞 <b data-xrc-daily-likes>—</b></span>
-                <span>关注 <b data-xrc-daily-follows>—</b></span><span>取关 <b data-xrc-daily-unfollows>—</b></span>
-                <span>发帖 <b data-xrc-daily-posts>—</b></span><span>社群 <b data-xrc-daily-community-shares>—</b></span><span>删帖 <b data-xrc-daily-prunes>—</b></span><span>删评论 <b data-xrc-daily-reply-prunes>—</b></span>
-              </div>
               <div class="xrc-daily-auto">
                 <small data-xrc-daily-uploaded>正在读取…</small>
                 <small data-xrc-daily-schedule>次数统计约每小时同步；每天 09:00 补传前一天</small>
               </div>
               <p class="xrc-report-status" data-xrc-daily-status role="status">只统计插件确认成功的操作，按当前账号保存。</p>
-              <details class="xrc-board-data-total">
-                <summary>累计统计 <small data-xrc-report-coverage>正在读取本机日报…</small></summary>
-                <div class="xrc-daily-counts">
-                  <span>评论 <b data-xrc-report-total-comments>—</b></span><span>点赞 <b data-xrc-report-total-likes>—</b></span>
-                  <span>关注 <b data-xrc-report-total-follows>—</b></span><span>取关 <b data-xrc-report-total-unfollows>—</b></span>
-                  <span>发帖 <b data-xrc-report-total-posts>—</b></span><span>社群 <b data-xrc-report-total-community-shares>—</b></span><span>删帖 <b data-xrc-report-total-prunes>—</b></span><span>删评论 <b data-xrc-report-total-reply-prunes>—</b></span>
-                </div>
-              </details>
             </section>
             <div class="xrc-task-workspace" data-xrc-task-workspace>
             <section class="xrc-queue-column" data-xrc-drop="queue" aria-label="已排班"><h3>已排班 <small data-xrc-queue-count></small></h3>
@@ -10914,35 +10860,6 @@
         if (target?.matches?.("[data-xrc-target-follow-handles]")) void saveTargetFollowHandlesFromField(panel);
         if (target?.matches?.("[data-xrc-kol-handles]")) void saveKolHandlesFromField(panel);
       });
-      panel.querySelector("[data-xrc-report-calendar]").addEventListener("click", (event) => {
-        const date = event.target.closest?.("[data-xrc-calendar-day]")?.dataset.xrcCalendarDay;
-        if (!date) return;
-        dailyReportDate = date;
-        dailyReportMonth = date.slice(0, 7);
-        const pop = panel.querySelector("[data-xrc-report-pop]");
-        if (pop) pop.hidden = true;
-        panel.querySelector("[data-xrc-report-picker-toggle]")?.setAttribute("aria-expanded", "false");
-        showDailyReport(panel);
-      });
-      panel.querySelector("[data-xrc-report-picker-toggle]").addEventListener("click", (event) => {
-        const pop = panel.querySelector("[data-xrc-report-pop]");
-        pop.hidden = !pop.hidden;
-        event.currentTarget.setAttribute("aria-expanded", pop.hidden ? "false" : "true");
-        if (!pop.hidden) { dailyReportMonth = dailyReportDate.slice(0, 7); showDailyReport(panel); }
-      });
-      panel.addEventListener("click", (event) => {
-        const pop = panel.querySelector("[data-xrc-report-pop]");
-        if (!pop || pop.hidden || event.target.closest?.(".xrc-report-picker")) return;
-        pop.hidden = true;
-        panel.querySelector("[data-xrc-report-picker-toggle]")?.setAttribute("aria-expanded", "false");
-      });
-      for (const [selector, offset] of [["[data-xrc-report-prev]", -1], ["[data-xrc-report-next]", 1]]) {
-        panel.querySelector(selector).addEventListener("click", () => {
-          const [year, month] = dailyReportMonth.split("-").map(Number);
-          dailyReportMonth = new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 7);
-          showDailyReport(panel);
-        });
-      }
       panel.querySelector("[data-xrc-toggle]").addEventListener("click", () => {
         const requestedMode = viewTaskKey();
         if (state.running && currentTaskKey() === requestedMode && canStartReplyNow()) startReplyNow();

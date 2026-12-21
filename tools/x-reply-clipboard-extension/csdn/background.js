@@ -171,6 +171,12 @@ async function completeCsdnTaskCycle(message) {
   const state = core.normalizeState(stored[core.STATE_KEY]);
   const result = String(message?.result || "");
   const success = result === "success";
+  if (message.eventId && state[task].history?.recent?.includes(message.eventId)) return { ok: true, state };
+  if (["success", "failed", "limited"].includes(result)) {
+    state[task].history = PlatformBoard.record(state[task].history, {
+      metric: result, id: message.eventId, at: message.occurredAt, account: message.username || settings.username
+    });
+  }
   state[task] = {
     ...state[task],
     nextAt: Math.max(0, Number(message?.nextAt) || 0),

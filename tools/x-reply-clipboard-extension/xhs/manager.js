@@ -305,7 +305,10 @@
           status(`正在处理第 ${processed + 1} 篇（${item.target}）：${item.title}`);
           try {
             const outcome = await setVisibility(item);
-            if (outcome === "changed") changed[item.target]++; else already++;
+            if (outcome === "changed") {
+              changed[item.target]++;
+              globalThis.XhsCommunityReceipt?.recordLocal?.("visibility");
+            } else already++;
             processed++;
             state.done.add(item.id);
           } catch (error) {

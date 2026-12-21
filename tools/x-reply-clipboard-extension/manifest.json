@@ -32,6 +32,7 @@
     "https://twitter.com/*",
     "https://juejin.cn/*",
     "https://www.xiaohongshu.com/*",
+    "https://xiaohongshu.com/*",
     "https://creator.xiaohongshu.com/*",
     "https://api.deepseek.com/*",
     "https://www.qbitai.com/*",
@@ -144,7 +145,7 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://www.xiaohongshu.com/*"],
+      "matches": ["https://www.xiaohongshu.com/*", "https://xiaohongshu.com/*"],
       "js": ["xhs/tasks.js", "xhs/receipt.js", "xhs/note.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/content.js"],
       "css": ["xhs/content.css", "xhs/studio.css"],
       "run_at": "document_idle"

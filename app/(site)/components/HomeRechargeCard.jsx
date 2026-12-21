@@ -31,10 +31,10 @@ export default function HomeRechargeCard({ site, mobile = false }) {
     return (
       <>
         <p className="home-alliance-h5-desc">
-          <T zh="ChatGPT 等直充 · 粉丝专享折上折" en="ChatGPT top-ups · Fan discounts" />
+          <T zh="ChatGPT 等直充，全网价格最优、不烧心，" en="ChatGPT top-ups and more at the best prices online, hassle-free." />
         </p>
         <div className="home-alliance-h5-chip home-recharge-contact">
-          <T zh="私聊领返现 🧧" en="Cashback via chat" />
+          <T zh="私聊领返现最高10%🧧" en="Message us for up to 10% cashback 🧧" />
           <WeChatContact />
         </div>
         <div className="home-alliance-h5-actions">
@@ -66,7 +66,7 @@ export default function HomeRechargeCard({ site, mobile = false }) {
           </Link>
         </div>
         <div className={styles.copy}>
-          <p><T zh="ChatGPT 等直充，粉丝专享折上折。私聊领返现 🧧" en="ChatGPT top-ups and more. Extra fan discounts. Message us for cashback 🧧" />{' '}<WeChatContact className={styles.contact} /></p>
+          <p><T zh="ChatGPT 等直充，全网价格最优、不烧心，私聊领返现最高10%🧧" en="ChatGPT top-ups and more at the best prices online, hassle-free. Message us for up to 10% cashback 🧧" />{' '}<WeChatContact className={styles.contact} /></p>
         </div>
         <svg className={styles.orbit} aria-hidden="true" viewBox="0 0 144 108" fill="none" stroke="currentColor">
           <circle cx="72" cy="54" r="49" strokeDasharray="1 5.41" strokeWidth="3" />

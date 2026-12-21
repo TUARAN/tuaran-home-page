@@ -25,6 +25,7 @@ function fixture() {
   vm.runInContext('Date.now = () => clock.now', ctx)
   for (const file of ['platformBoard.js', 'juejin/core.js', 'juejin/background.js']) vm.runInContext(read(file), ctx)
   const core = ctx.JuejinInteractionCore
+  storage.jjiaSettings.enabled = Object.fromEntries(core.TASKS.map(t => [t.id, false]))
   const sender = { tab: { id: 1 }, url: 'https://juejin.cn/' }
   function dispatch(task) {
     storage.jjiaSettings.enabled[task] = true
@@ -193,7 +194,7 @@ test('模拟掘金文章与沸点列表、详情页、评论预览和页面成�
 test('签到已完成但运行标记残留两小时，定时和手动调度都能恢复首页互动且不改历史', async () => {
   for (const manual of [true, false]) {
     const { ctx, core, storage, clock } = fixture()
-    storage.jjiaSettings.enabled = { checkin: true, articleLike: true }
+    Object.assign(storage.jjiaSettings.enabled, { checkin: true, articleLike: true })
     const day = core.dayKey(clock.now)
     storage.jjiaState = { checkinDay: day, makeupSweepDay: day, pinPending: { marker: '待确认' }, articleLikeDaily: { day, count: 3 } }
     const before = structuredClone(storage.jjiaState)
@@ -243,7 +244,7 @@ test('长任务仍有执行页确认时保护占用，失联超时才释放，�
   ctx.chrome.tabs.sendMessage = async () => { throw Error('no receiver') }
   clock.now += 130000
   assert.equal((await ctx.kickJuejinScheduler()).skipped, 'running')
-  storage.jjiaSettings.enabled = {}
+  storage.jjiaSettings.enabled.checkin = false
   clock.now += 480000
   await ctx.kickJuejinScheduler()
   assert.equal(storage.jjiaScheduler.running, false)

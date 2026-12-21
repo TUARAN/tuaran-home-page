@@ -13,7 +13,6 @@
   let pendingStart = "";
   let modelReady = false;
   let activeView = "chat";
-  const PACE_OPTIONS = [["slow", "慢"], ["medium", "中"], ["fast", "快"], ["turbo", "超快"]];
   const TASK_LABELS = Object.fromEntries(core.TASKS.map(item => [item.id, item.label]));
   const ui = { tabs: {} };
 
@@ -30,7 +29,7 @@
   }
 
   async function load() {
-    const stored = await chrome.storage.local.get([core.STORAGE_KEY, core.STATE_KEY]);
+    const stored = await chrome.storage.local.get([core.STORAGE_KEY, core.STATE_KEY, "jjiaScheduler"]);
     const saved = stored[core.STORAGE_KEY] || {};
     return {
       settings: {
@@ -39,6 +38,7 @@
         enabled: { checkin: false, pin: false, article: false, makeupCheckin: true, ...(saved.enabled || {}) },
         pace: { pin: "medium", article: "slow", ...(saved.pace || {}) }
       },
+      scheduler: stored.jjiaScheduler || {},
       state: stored[core.STATE_KEY] || {}
     };
   }
@@ -537,7 +537,6 @@
     });
     if (ui.gear) ui.gear.setAttribute("aria-expanded", String(settingsOpen));
     if (next === "board") {
-      renderTaskCards();
       renderBoardData().catch(() => ui.board.error("本机日报读取失败，请刷新页面。"));
     }
     if (next === "mine") refreshModelReady().then(() => refreshPanel()).catch(() => {});
@@ -564,76 +563,47 @@
   }
   async function renderBoardData(snapshot) {
     if (!ui.board) return;
-    const { settings, state } = snapshot || await load();
-    for (const item of core.FEED_TASKS) {
-      const card = ui.taskCards?.querySelector('[data-task-card="' + item.id + '"]');
-      if (!card) continue;
-      card.querySelector("small").textContent = taskStatusText(item.id, settings, state);
-      card.querySelector("button").disabled = !core.shouldRun(item.id, { enabled: { [item.id]: true } }, state);
-    }
+    const { settings, state, scheduler } = snapshot || await load();
+    if (ui.taskCards) renderTaskCards({ settings, state, scheduler });
     const days = core.reportDays(state);
     ui.board.update(days, "本机", Object.values(days).some(row => row.legacy) ? "。旧版文章任务未区分发布和草稿，单独列出。" : "");
     const count = core.TASKS.filter(item => settings.enabled[item.id]).length;
     const pending = task === "checkin" ? ` · 待补签 ${core.listMakeupDayElements(document).length} 天` : "";
     ui.boardHint.textContent = `已排班 ${count}/${core.TASKS.length} · ${core.mode(settings) === "classic" ? "自动发布" : "每日草稿"} · ${modelReady ? "模型就绪" : "模型未就绪"}${pending}`;
   }
-  async function renderTaskCards() {
-    if (!ui.taskCards) return;
-    const { settings, state } = await load();
-    ui.taskCards.replaceChildren();
-    for (const item of PlatformBoard.groupedTasks(ui.taskCards, core.TASKS, settings.enabled)) {
-      const { card, checkbox } = PlatformBoard.taskCard("jjia", item, taskStatusText(item.id, settings, state), settings.enabled?.[item.id]);
-      checkbox.onchange = async () => {
-        await setTaskEnabled(item.id, checkbox.checked);
-        renderTaskCards();
-      };
-      const controls = element("div", "jjia-task-card-controls");
-      if (item.hasPace) {
-        const paceLabel = document.createElement("label");
-        paceLabel.className = "jjia-task-pace";
-        paceLabel.append(element("span", "", "频率"));
-        const select = document.createElement("select");
-        select.setAttribute("aria-label", `${item.label} 频率`);
-        for (const [value, label] of PACE_OPTIONS) {
-          const option = document.createElement("option");
-          option.value = value;
-          option.textContent = label;
-          option.selected = (settings.pace?.[item.id] || (item.id === "article" ? "slow" : "medium")) === value;
-          select.append(option);
-        }
-        select.onchange = async () => {
+  function renderTaskCards({ settings, state, scheduler }) {
+    PlatformBoard.taskCards(ui.taskCards, core.TASKS, settings.enabled, item => {
+      const feed = core.feedTask(item.id);
+      const feedActive = feed && state.feedRun?.task === item.id;
+      const expired = feedActive && Date.now() - state.feedRun.dispatch >= 120000;
+      const active = (feedActive && !expired) || (scheduler?.running && scheduler.activeTask === item.id);
+      return {
+        status: active ? "执行中" : taskStatusText(item.id, settings, state),
+        running: active,
+        pace: settings.pace?.[item.id] || (item.id === "article" ? "slow" : "medium"),
+        runDisabled: feed && !core.shouldRun(item.id, { enabled: { [item.id]: true } }, state),
+        note: expired ? "上次执行中断，请核对结果" : state[item.id + "Note"],
+        async onToggle(enabled) {
+          await setTaskEnabled(item.id, enabled);
+          await renderBoardData();
+        },
+        async onPace(value, label) {
           const current = (await load()).settings;
-          current.pace = { ...(current.pace || {}), [item.id]: select.value };
+          current.pace = { ...(current.pace || {}), [item.id]: value };
           await saveSettings(current);
-          status(`${item.label}频率已改为${PACE_OPTIONS.find(([value]) => value === select.value)?.[1] || select.value}`);
-        };
-        paceLabel.append(select);
-        controls.append(paceLabel);
-      }
-      const run = element("button", "jjia-task-run", "立即执行");
-      run.type = "button";
-      run.dataset.taskRun = item.id;
-      if (core.feedTask(item.id)) {
-        run.disabled = !core.shouldRun(item.id, { enabled: { [item.id]: true } }, state);
-        const expired = state.feedRun?.task === item.id && Date.now() - state.feedRun.dispatch >= 120000;
-        const note = expired ? "上次执行中断，请核对结果" : state[item.id + "Note"];
-        if (note) card.append(element("small", "jjia-task-note", note));
-      }
-      run.onclick = async () => {
-        status(`准备执行：${item.label}`);
-        await openTask(item.id);
+          status(`${item.label}频率已改为${label}`);
+        },
+        onRun() {
+          status(`准备执行：${item.label}`);
+          return openTask(item.id);
+        }
       };
-      controls.append(run);
-      card.append(controls);
-      ui.taskCards.append(card);
-    }
+    });
   }
   // 整框状态边：与 X 共用 statusLight.js 的级别与颜色。
-  async function paintFrame(enabledCount) {
+  function paintFrame(enabledCount, scheduler) {
     const light = globalThis.XrcStatusLight;
     if (!light || !panel) return;
-    const stored = await chrome.storage.local.get("jjiaScheduler").catch(() => ({}));
-    const scheduler = stored?.jjiaScheduler || {};
     const { model, frame } = light.siteFrame(scheduler, { scheduleEnabled: enabledCount > 0, labels: TASK_LABELS });
     light.paintFrame(panel, frame, model.reason);
   }
@@ -641,20 +611,20 @@
     if (!panel) return;
     // 掘金首页会在加载后重绘页面；面板被页面重绘移出 body 时重新挂回。
     if (document.body && panel.parentNode !== document.body) document.body.append(panel);
-    const { settings, state } = await load();
+    const { settings, state, scheduler } = await load();
     const classic = core.mode(settings) === "classic";
     const makeupCount = task === "checkin" ? core.listMakeupDayElements(document).length : 0;
     const enabledCount = core.TASKS.filter(item => settings.enabled[item.id]).length;
     ui.stateLabel.textContent = running ? "执行中" : enabledCount ? "智能体待命" : "未启动";
     panel.dataset.running = running || enabledCount ? "true" : "false";
     panel.dataset.needsApi = modelReady ? "false" : "true";
-    paintFrame(enabledCount).catch(() => {});
+    paintFrame(enabledCount, scheduler);
     if (ui.agentHint) {
       ui.agentHint.textContent = task === "checkin"
         ? `签到页 · 待补签 ${makeupCount} 天 · ${modelReady ? "模型就绪" : "发文需社区邀请码"}`
         : `${classic ? "高频发文" : "每日上限草稿"} · ${modelReady ? "模型就绪" : "模型未就绪"}`;
     }
-    if (activeView === "board") renderBoardData({ settings, state }).catch(() => {});
+    if (activeView === "board") renderBoardData({ settings, state, scheduler }).catch(() => {});
     if (ui.modeButtons?.daily) {
       ui.modeButtons.daily.dataset.active = classic ? "false" : "true";
       ui.modeButtons.classic.dataset.active = classic ? "true" : "false";
@@ -751,7 +721,7 @@
     panel.append(ui.workspace);
     ui.tasksView = element("div", "jjia-tasks-view jjia-board-view");
     ui.boardHint = element("p", "jjia-agent-hint", "看板：排班与数据。任务由后台排班，共用一个执行页签，一次只跑一个任务。");
-    ui.taskCards = element("div", "jjia-task-cards");
+    ui.taskCards = element("div");
     ui.board = PlatformBoard.create({
       summaryClass: "jjia-board-summary", statClass: "jjia-board-stat",
       metrics: [["checkin", "签到"], ["makeup", "补签"], ["pin", "沸点"], ["article", "文章发布"], ["draft", "草稿保存"], ...core.FEED_TASKS.map(item => [item.id, item.label]), ["legacy", "旧版文章任务"]]
@@ -850,7 +820,6 @@
       if (area !== "local") return;
       refreshPanel().catch(() => {});
       if (activeView === "board") {
-        renderTaskCards().catch(() => {});
         renderBoardData().catch(() => {});
       }
     });

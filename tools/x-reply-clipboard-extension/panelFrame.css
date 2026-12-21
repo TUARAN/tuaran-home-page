@@ -205,3 +205,51 @@
   & .ia-chat-compose button { background: var(--chat-accent); color: white; border: 0; }
   & :is(button, textarea):focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 1px; }
 }
+
+/* X queue and library cards share their compact geometry with PlatformBoard. */
+:is(#x-reply-clipboard-panel, .ia-tasks) {
+  --ia-task-columns: 16px minmax(0, 1fr);
+  --ia-task-gap: 5px;
+  --ia-task-padding: 6px 7px;
+  --ia-task-radius: 7px;
+  --ia-task-height: 48px;
+  --ia-library-height: 44px;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, [data-frame]) .ia-tasks {
+  --task-accent: var(--ia-chat-accent, #145dbf);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0;
+  & .ia-task-group { margin: 5px 0 1px; font-size: 12px; }
+  & .ia-task {
+    display: grid; grid-template-columns: var(--ia-task-columns); column-gap: var(--ia-task-gap);
+    min-height: var(--ia-library-height); padding: var(--ia-task-padding); margin: 0;
+    border: 1px solid #dfe4eb; border-radius: var(--ia-task-radius);
+    background: #fff; color: #202936; text-align: left; overflow-wrap: anywhere;
+  }
+  & .ia-task[data-selected="true"] {
+    min-height: var(--ia-task-height);
+    border-color: color-mix(in srgb, var(--task-accent) 30%, white);
+    background: color-mix(in srgb, var(--task-accent) 3%, white);
+  }
+  & .ia-task[data-running="true"] { border-left: 3px solid #168453; }
+  & .ia-task-toggle { display: grid; justify-content: center; align-content: start; padding-top: 3px; cursor: pointer; }
+  & input[type="checkbox"] { appearance: auto; width: 12px; height: 12px; margin: 0; accent-color: var(--task-accent); cursor: pointer; }
+  & details, & summary { min-width: 0; padding: 0; margin: 0; border: 0; background: transparent; }
+  & summary { display: grid; gap: 3px; cursor: pointer; list-style: none; }
+  & summary::-webkit-details-marker { display: none; }
+  & .ia-task-head { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; font-size: 11.5px; line-height: 1.35; }
+  & .ia-task-badge { font-size: 10px; background: #eef2f7; color: #475569; padding: 1px 5px; border-radius: 5px; }
+  & .ia-task-view { margin-left: auto; color: var(--task-accent); font-size: 11px; }
+  & .ia-task-view::after { content: "查看"; }
+  & details[open] .ia-task-view::after { content: "收起"; }
+  & small { font-size: 10.5px; line-height: 1.55; color: #536275; font-variant-numeric: tabular-nums; }
+  & small[hidden] { display: none; }
+  & p { margin: 6px 0; border-top: 1px solid #e3e8ef; padding-top: 6px; font-size: 11px; line-height: 1.55; }
+  & .ia-task-controls, & .ia-task-controls label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11px; }
+  & .ia-task-controls :is(button, select) {
+    width: auto; min-width: 0; height: 28px; padding: 0 8px; margin: 0;
+    font: inherit; border: 1px solid #ced6e2; border-radius: 7px; background: white; color: inherit; cursor: pointer;
+  }
+  & .ia-task-controls button { background: var(--task-accent); border: 0; color: white; margin-left: auto; }
+  & :is(button, select, input):disabled { opacity: .5; cursor: not-allowed; }
+  & :is(summary, button, input, select):focus-visible { outline: 2px solid var(--task-accent); outline-offset: 1px; }
+}

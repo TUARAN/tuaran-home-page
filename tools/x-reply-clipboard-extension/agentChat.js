@@ -1467,9 +1467,21 @@
     const head = el("header", "xrc-docs-head xrc-page-head xrc-agent-page-head");
     const pageTitle = el("strong", "xrc-agent-page-title", title);
     pageTitle.setAttribute("data-xrc-agent-page-title", "");
-    const row = el("div");
-    // v5.13 minimal: the title stands alone; the status light is the only state readout.
-    row.append(pageTitle, statusStrip());
+    const row = el("div", "xrc-agent-head-brand");
+    // 与掘金、小红书、CSDN 同一套头部：标志、标题、「版本 · 平台」，状态灯紧随其后。
+    const runtime = globalThis.chrome?.runtime;
+    const logo = el("img", "xrc-agent-head-mark");
+    logo.alt = "";
+    logo.setAttribute("aria-hidden", "true");
+    logo.addEventListener("error", () => logo.remove(), { once: true });
+    try { if (runtime?.getURL) logo.src = runtime.getURL("icons/icon48.png"); } catch (error) { /* 扩展上下文失效时不显示标志 */ }
+    const identity = el("div", "xrc-agent-head-identity");
+    let version = "";
+    try { version = runtime?.getManifest?.().version || ""; } catch (error) { version = ""; }
+    const subtitle = el("small", "xrc-agent-head-version", version ? `v${version} · X` : "X");
+    identity.append(pageTitle, subtitle);
+    if (logo.src) row.append(logo);
+    row.append(identity, statusStrip());
     const tools = el("div", "xrc-agent-head-tools");
     const bell = actionButton("运行动态", "activity", "xrc-agent-tool xrc-agent-bell", "bell");
     bell.title = "运行动态";

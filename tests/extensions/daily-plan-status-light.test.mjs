@@ -137,3 +137,50 @@ test('整框状态：paintFrame 写根节点属性，四个面板共用一份 CS
     assert.ok(entry.js.includes('statusLight.js'));
   }
 });
+
+test('面板外壳：四个平台同一套头部图标，关闭只隐藏，工具栏消息可重新打开', async () => {
+  const shellSource = await readFile(new URL('panelShell.js', extensionDir), 'utf8');
+  const listeners = [];
+  const sandbox = { chrome: { runtime: { onMessage: { addListener: (fn) => listeners.push(fn) } } } };
+  sandbox.globalThis = sandbox;
+  new Function('globalThis', 'module', shellSource)(sandbox, undefined);
+  const shell = sandbox.XrcPanelShell;
+  for (const name of ['settings', 'collapse', 'expand', 'close']) assert.match(shell.ICONS[name], /^<svg [^>]*aria-hidden="true"/);
+  const panel = { dataset: {} };
+  shell.dismiss(panel);
+  assert.equal(panel.dataset.dismissed, 'true');
+  assert.equal(shell.isDismissed(panel), true);
+  assert.equal(shell.restore(panel), true);
+  assert.equal(shell.isDismissed(panel), false);
+  let reopened = 0;
+  assert.equal(shell.onReopen(() => { reopened += 1; return { ok: true, shown: true }; }), true);
+  assert.equal(listeners[0]({ type: 'other' }, {}, () => {}), undefined);
+  const reply = await new Promise((resolve) => { assert.equal(listeners[0]({ type: shell.REOPEN_TYPE }, {}, resolve), true); });
+  assert.deepEqual(reply, { ok: true, shown: true });
+  assert.equal(reopened, 1);
+  const failed = await new Promise((resolve) => {
+    shell.onReopen(() => { throw new Error('boom'); });
+    listeners[1]({ type: shell.REOPEN_TYPE }, {}, resolve);
+  });
+  assert.deepEqual(failed, { ok: false, error: 'boom' });
+
+  const css = await readFile(new URL('panelFrame.css', extensionDir), 'utf8');
+  assert.match(css, /\[data-dismissed="true"\] \{ display: none !important; \}/);
+  for (const file of ['juejin/content.js', 'csdn/content.js', 'xhs/content.js', 'xhs/creator.js']) {
+    const source = await readFile(new URL(file, extensionDir), 'utf8');
+    assert.match(source, /XrcPanelShell\?\.onReopen\(/, file);
+    assert.match(source, /XrcPanelShell\.dismiss\(panel\)|shell\.dismiss\(panel\)/, file);
+  }
+  for (const file of ['juejin/content.js', 'csdn/content.js']) {
+    const source = await readFile(new URL(file, extensionDir), 'utf8');
+    assert.match(source, /headerButton\("close", "关闭（点工具栏图标重新打开）"/, file);
+  }
+  const manifest = JSON.parse(await readFile(new URL('manifest.json', extensionDir), 'utf8'));
+  for (const entry of manifest.content_scripts.filter((item) => (item.js || []).includes('statusLight.js'))) {
+    if (entry.matches.some((url) => url.includes('x.com'))) continue;
+    assert.equal(entry.js[1], 'panelShell.js');
+  }
+  const agentChat = await readFile(new URL('agentChat.js', extensionDir), 'utf8');
+  assert.match(agentChat, /xrc-agent-head-mark/);
+  assert.match(agentChat, /`v\$\{version\} · X`/);
+});

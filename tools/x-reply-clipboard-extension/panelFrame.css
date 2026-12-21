@@ -49,3 +49,29 @@
 @media (prefers-reduced-motion: reduce) {
   :is(#x-reply-clipboard-panel, #jjia-panel, #xhs-interaction-panel, #csdnia-panel)[data-frame] { animation: none !important; transition: none; }
 }
+
+/* 关闭后隐藏；工具栏图标发 xrc-panel-reopen 让面板重新出现（panelShell.js）。 */
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel)[data-dismissed="true"] { display: none !important; }
+
+/* 头部图标按钮：四个平台同一套 SVG、同一尺寸。 */
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel) .iaf-icon-button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border-radius: 8px;
+  line-height: 0;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel) .iaf-icon-button svg { width: 15px; height: 15px; }
+:is(#jjia-panel, #csdnia-panel) .iaf-icon-button[data-iaf-icon="close"]:hover { color: #b42318; background: #fef0ee; }
+
+/* 底部视图栏（对话 / 看板 / 我的）：三个平台同高、同字号；颜色沿用各平台主色。 */
+:is(#jjia-panel .jjia-view-tab, #xhs-interaction-panel .xhsia-view-tab, #csdnia-panel .csdnia-view-tab) {
+  min-height: 44px;
+  padding: 8px 4px;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+:is(#jjia-panel .jjia-view-tab, #xhs-interaction-panel .xhsia-view-tab, #csdnia-panel .csdnia-view-tab).is-active { font-weight: 850; }

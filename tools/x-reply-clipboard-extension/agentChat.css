@@ -3200,3 +3200,52 @@
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-desk > .xrc-schedule-subnav { padding: 8px 12px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-desk-body { border: 0; border-radius: 0; background: transparent; padding: 2px 12px 12px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-agent-drawer.xrc-agent-mine > .xrc-docs-head { padding-left: 12px; padding-right: 12px; }
+
+/* 统一头部：标志 + 标题 + 「版本 · 平台」，与掘金、小红书、CSDN 一致。 */
+#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-page-head.xrc-agent-page-head {
+  height: 52px;
+  min-height: 52px;
+  max-height: 52px;
+}
+#x-reply-clipboard-panel .xrc-agent-head-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+#x-reply-clipboard-panel .xrc-agent-head-mark {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+#x-reply-clipboard-panel .xrc-agent-head-identity {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+#x-reply-clipboard-panel .xrc-agent-head-identity .xrc-agent-page-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#x-reply-clipboard-panel .xrc-agent-head-version {
+  overflow: hidden;
+  color: var(--xrc-muted, #8b98a5);
+  font-size: 10px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-docs-head.xrc-agent-page-head .xrc-agent-page-title {
+  font-size: 14px;
+  font-weight: 750;
+}
+/* 窄栏（图标模式）也保留版本行：其他平台头部同样常显。 */
+#x-reply-clipboard-panel[data-xrc-home] .xrc-agent-page-head .xrc-agent-head-version {
+  display: block;
+  color: var(--xrc-muted, #8b98a5);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+}

@@ -708,9 +708,15 @@
     const stateBadge = element("span", "jjia-state");
     ui.stateLabel = element("span", "", "待命");
     stateBadge.append(element("i", "jjia-state-dot"), ui.stateLabel);
-    ui.gear = element("button", "jjia-icon-button", "⚙"); ui.gear.type = "button"; ui.gear.title = "我的"; ui.gear.setAttribute("aria-label", "打开我的");
+    const shell = globalThis.XrcPanelShell;
+    const headerButton = (name, label, glyph) => {
+      if (shell) return shell.iconButton("jjia-icon-button", name, label);
+      const button = element("button", "jjia-icon-button", glyph); button.type = "button"; button.title = label; button.setAttribute("aria-label", label);
+      return button;
+    };
+    ui.gear = headerButton("settings", "我的", "⚙");
     ui.gear.onclick = () => showSettings(!settingsOpen);
-    ui.collapse = element("button", "jjia-icon-button", "−"); ui.collapse.type = "button"; ui.collapse.title = "折叠或展开";
+    ui.collapse = headerButton("collapse", "折叠或展开", "−");
     ui.collapse.onclick = async () => {
       if (settingsOpen) showSettings(false);
       const current = (await load()).settings;
@@ -718,14 +724,19 @@
       await saveSettings(current);
       await refreshPanel();
     };
-    ui.expand = element("button", "jjia-icon-button", "⤢"); ui.expand.type = "button"; ui.expand.title = "放大或恢复";
+    ui.expand = headerButton("expand", "放大或恢复", "⤢");
     ui.expand.onclick = async () => {
       const current = (await load()).settings;
       current.panelExpanded = !current.panelExpanded;
       await saveSettings(current);
       await refreshPanel();
     };
-    actions.append(stateBadge, ui.gear, ui.collapse, ui.expand);
+    ui.close = headerButton("close", "关闭（点工具栏图标重新打开）", "×");
+    ui.close.onclick = () => {
+      if (settingsOpen) showSettings(false);
+      if (shell) shell.dismiss(panel); else panel.hidden = true;
+    };
+    actions.append(stateBadge, ui.gear, ui.collapse, ui.expand, ui.close);
     header.append(brand, actions); panel.append(header);
 
     ui.viewTabs = element("nav", "jjia-bottom-nav");
@@ -886,6 +897,14 @@
     }
     await kickScheduler(task || "");
   }
+  globalThis.XrcPanelShell?.onReopen(async () => {
+    if (!panel) await render();
+    if (!panel) return { ok: false, error: "panel-not-ready" };
+    const shown = globalThis.XrcPanelShell.restore(panel);
+    panel.hidden = false;
+    await refreshPanel();
+    return { ok: true, shown };
+  });
   if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       if (message?.type !== "jjia-run-now" || message.task !== task) return undefined;

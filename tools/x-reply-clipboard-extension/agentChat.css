@@ -1378,23 +1378,6 @@
   background: var(--xrc-elevated);
 }
 
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-daily-counts {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-daily-counts span {
-  gap: 4px;
-  padding: 10px 8px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--xrc-text) 6%, var(--xrc-elevated));
-}
-
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-daily-counts b {
-  font-size: 16px;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Header: today's counts for the six task categories. */
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-docs-head.xrc-agent-page-head {
   flex-wrap: wrap;
@@ -1544,8 +1527,7 @@
 /* 分区标题：去 01/02 编号徽标 */
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-docs-title > b { display: none; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-docs-title strong,
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-section-title strong,
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-month strong {
+#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-section-title strong {
   font-size: var(--xrc-fs);
   font-weight: 650;
 }
@@ -1687,19 +1669,6 @@
   color: var(--xrc-category, var(--xrc-text));
   font-weight: 650;
 }
-
-/* 每日报告数字块 */
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-daily-counts span {
-  border-radius: var(--xrc-r);
-  background: var(--xrc-soft);
-  color: var(--xrc-muted);
-  font-size: var(--xrc-fs-xs);
-}
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-daily-counts b {
-  color: var(--xrc-text);
-  font-size: 18px;
-  font-weight: 650;
-}
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-daily-auto {
   border: 0;
   border-radius: var(--xrc-r);
@@ -1707,14 +1676,6 @@
 }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-daily-auto [data-xrc-daily-uploaded] { font-weight: 600; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-limit-row { border-radius: var(--xrc-r); }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-calendar button { border-radius: var(--xrc-r-sm); }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-calendar button:hover { background: var(--xrc-hover); }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-calendar button.is-selected {
-  border-color: var(--xrc-text);
-  background: transparent;
-  font-weight: 650;
-}
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-pop { border-radius: var(--xrc-r-lg); }
 
 /* 人格与记忆页：与其他子页同一标题栏 */
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-agent-profile > .xrc-agent-activity-head strong {
@@ -2915,20 +2876,12 @@
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-docs-content { padding: 2px 10px 12px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-docs-section { gap: 6px; padding: 9px 0; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-docs-title strong,
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-section-title strong,
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-month strong { font-size: 12px; }
+#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-section-title strong { font-size: 12px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-docs-title small,
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-section-title small { font-size: 10px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-docs-intro,
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-docs-note { padding: 5px 7px; font-size: 10px; line-height: 1.45; border-radius: 7px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-page .xrc-daily-counts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-page .xrc-daily-counts span { gap: 1px; padding: 5px 4px; border-radius: 7px; font-size: 10px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-page .xrc-daily-counts b { font-size: 13px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-page .xrc-daily-auto { padding: 5px 7px; border-radius: 7px; font-size: 10px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-page .xrc-report-month button { width: 22px; height: 22px; font-size: 15px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-page .xrc-report-calendar button { min-height: 25px; font-size: 10px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-page .xrc-report-pop { width: 204px; padding: 7px; gap: 5px; border-radius: 9px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-page .xrc-report-picker-btn { padding: 2px 7px; font-size: 10px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-page .xrc-limit-entries { max-height: 116px; gap: 3px; font-size: 9px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-page .xrc-limit-row { padding: 4px 6px; border-radius: 6px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-report-page .xrc-limit-monitor > button { padding: 4px 8px; font-size: 10px; }
@@ -2967,39 +2920,6 @@
   border-radius: 10px;
   background: var(--xrc-soft);
 }
-#x-reply-clipboard-panel .xrc-board-data-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-#x-reply-clipboard-panel .xrc-board-data-head > div:first-child {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  min-width: 0;
-}
-#x-reply-clipboard-panel .xrc-board-data-head strong {
-  color: var(--xrc-text);
-  font-size: 12px;
-  font-weight: 700;
-}
-#x-reply-clipboard-panel .xrc-board-data-head small {
-  color: var(--xrc-muted);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-}
-#x-reply-clipboard-panel .xrc-board-data .xrc-daily-counts {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-}
-#x-reply-clipboard-panel .xrc-board-data .xrc-daily-counts span {
-  gap: 1px;
-  padding: 5px 4px;
-  border-radius: 7px;
-  font-size: 10px;
-}
-#x-reply-clipboard-panel .xrc-board-data .xrc-daily-counts b { font-size: 13px; }
 #x-reply-clipboard-panel .xrc-board-data .xrc-daily-auto {
   gap: 2px;
   margin: 0;
@@ -3008,43 +2928,6 @@
   font-size: 10px;
 }
 #x-reply-clipboard-panel .xrc-board-data .xrc-report-status { font-size: 10px; line-height: 1.4; }
-#x-reply-clipboard-panel .xrc-board-data .xrc-report-picker-btn {
-  padding: 2px 7px;
-  font-size: 10px;
-}
-#x-reply-clipboard-panel .xrc-board-data .xrc-report-pop {
-  width: 204px;
-  gap: 5px;
-  padding: 7px;
-  border-radius: 9px;
-}
-#x-reply-clipboard-panel .xrc-board-data .xrc-report-calendar button {
-  min-height: 25px;
-  font-size: 10px;
-}
-#x-reply-clipboard-panel .xrc-board-data-total {
-  border-top: 1px solid var(--xrc-line);
-  padding-top: 5px;
-}
-#x-reply-clipboard-panel .xrc-board-data-total > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 24px;
-  color: var(--xrc-muted);
-  cursor: pointer;
-  font-size: 10px;
-  font-weight: 650;
-  list-style: none;
-}
-#x-reply-clipboard-panel .xrc-board-data-total > summary::-webkit-details-marker { display: none; }
-#x-reply-clipboard-panel .xrc-board-data-total > summary small {
-  color: var(--xrc-muted);
-  font-size: 9px;
-  font-weight: 400;
-}
-#x-reply-clipboard-panel .xrc-board-data-total > .xrc-daily-counts { margin-top: 4px; }
 
 /* 看板 / 我的统一体例：同一条 10px 边距、同一种卡片、同一种卡头；数字块去边框，表单默认收起。 */
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-desk-body { gap: 8px; padding: 2px 10px 12px; }
@@ -3061,7 +2944,7 @@
   background: var(--xrc-soft);
   box-shadow: none;
 }
-#x-reply-clipboard-panel[data-xrc-home="agent"] :is(.xrc-board-data-head, .xrc-task-workspace h3) {
+#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-task-workspace h3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3073,32 +2956,11 @@
   font-weight: 700;
   line-height: 1.3;
 }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-board-data-head strong { font-size: 12px; font-weight: 700; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] :is(.xrc-board-data-head, .xrc-task-workspace h3) small { color: var(--xrc-muted); font-size: 10px; font-weight: 400; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-board-data .xrc-daily-counts { gap: 6px; margin: 0; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-board-data .xrc-daily-counts span {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 2px;
-  min-height: 40px;
-  padding: 4px 2px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--xrc-elevated);
-  color: var(--xrc-muted);
-  font-size: 10px;
-  line-height: 1.2;
-}
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-board-data .xrc-daily-counts b { color: var(--xrc-text); font-size: 14px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-task-workspace h3 small { color: var(--xrc-muted); font-size: 10px; font-weight: 400; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-board-data .xrc-daily-auto { display: grid; gap: 1px; margin: 0; padding: 0; border: 0; background: none; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-board-data .xrc-daily-auto small,
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-board-data .xrc-report-status { margin: 0; color: var(--xrc-muted); font-size: 10px; font-weight: 400; line-height: 1.45; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-board-data .xrc-daily-auto small:first-child { color: var(--xrc-text); font-weight: 600; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-board-data-total { padding-top: 6px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-board-data-total > summary { min-height: 20px; color: var(--xrc-text); font-size: 11px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-board-data-total > summary small { font-size: 10px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-board-data-total > .xrc-daily-counts { margin-top: 6px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-board,
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-board [data-xrc-schedule-list],
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-desk-now-list { margin: 0; padding: 0; }

@@ -162,13 +162,6 @@
   font-weight: 850;
 }
 #jjia-panel .jjia-board-view { align-content: start; }
-#jjia-panel .jjia-report { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--jjia-line); border-radius: 12px; }
-#jjia-panel .jjia-report-head { display: flex; gap: 6px; align-items: center; }
-#jjia-panel .jjia-report-head strong { margin-right: auto; }
-#jjia-panel .jjia-date { min-width: 0; max-width: 130px; border: 1px solid var(--jjia-line); border-radius: 7px; padding: 3px; font-size: 11px; color: inherit; }
-#jjia-panel .jjia-cumulative { border-top: 1px solid var(--jjia-line); padding-top: 7px; }
-#jjia-panel .jjia-cumulative summary { font-size: 12px; font-weight: 650; cursor: pointer; }
-#jjia-panel .jjia-cumulative[open] summary { margin-bottom: 7px; }
 #jjia-panel .jjia-board-summary .jjia-board-stat { padding: 6px 2px; text-align: center; }
 #jjia-panel .jjia-board-summary {
   display: grid;

@@ -197,6 +197,7 @@
       nextPostAt: state.nextPostAt,
       currentNote: state.currentNote,
       usedKeys: state.usedKeys.slice(-200),
+      publishId: state.publishId,
       phase: state.phase,
       lastError: state.lastError
     };
@@ -437,6 +438,7 @@
       await sleep(500);
     } while (Date.now() < readyDeadline);
     if (!ready?.ok) return ready?.reason || "no-submit";
+    state.publishId = globalThis.crypto?.randomUUID?.() || "post-" + Date.now();
     state.phase = "submitting";
     await persist();
     emit("正在发布");
@@ -473,6 +475,7 @@
   function resolveSubmitting() {
     if (state.phase !== "submitting") return;
     if (readPublishSuccess()) {
+      globalThis.XhsCommunityReceipt?.recordLocal?.("post", state.publishId);
       markPublished();
       return;
     }
@@ -504,6 +507,7 @@
     state.nextPostAt = Number(saved.nextPostAt) || 0;
     state.currentNote = saved.currentNote || null;
     state.usedKeys = Array.isArray(saved.usedKeys) ? saved.usedKeys : [];
+    state.publishId = saved.publishId;
     state.phase = saved.phase || "";
     state.lastError = saved.lastError || "";
   }
@@ -548,6 +552,7 @@
             reportCommunityAction({
               task: "note-post",
               result: "success",
+              id: state.publishId,
               targetId: state.currentNote?.sourceKey || ""
             });
             markPublished();

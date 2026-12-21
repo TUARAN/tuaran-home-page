@@ -1790,25 +1790,33 @@
   }
 
   async function refreshDailyReport(panel) {
+    const status = panel.querySelector(".xrc-board-data [data-xrc-daily-status]");
     const recovery = await mergeLegacyAccountData();
+    // 日报在本机。后台连接失败时仍可读取，不改写历史或补零。
     const [result, scheduleResult] = await Promise.all([
-      sendExtensionMessage({ type: "xrc-daily-get" }),
-      sendExtensionMessage({ type: "xrc-daily-schedule-get" })
+      sendExtensionMessage({ type: "xrc-daily-get" }).catch(() => null),
+      sendExtensionMessage({ type: "xrc-daily-schedule-get" }).catch(() => null)
     ]);
-    if (!result?.ok) throw new Error(result?.error || "读取每日报告失败");
-    dailyReports = Array.isArray(result.reports) ? result.reports : [];
+    try {
+      dailyReports = Array.isArray(result?.reports)
+        ? result.reports : await globalThis.XrcCommunityReceipt.dailyReports();
+    } catch (error) {
+      if (status) status.textContent = "本机日报读取失败，请重新加载扩展并刷新 X 页面。";
+      throw error;
+    }
     dailyUploadSchedule = scheduleResult?.schedule || null;
     renderTodaySummary(panel);
     showDailyReport(panel);
     const scheduleLine = panel.querySelector("[data-xrc-daily-schedule]");
     if (scheduleLine) {
       const last = dailyUploadSchedule?.lastResult;
-      scheduleLine.textContent = last?.ok === false
+      scheduleLine.textContent = !scheduleResult?.ok || !result?.ok
+        ? "后台未连接，当前显示本机日报。请重新加载扩展并刷新 X 页面。"
+        : last?.ok === false
         ? `自动同步待重试：${last.error}；本地报告已保留`
         : `运行状态约每分钟上报；次数统计约每小时批量上传；每天北京时间 09:00 补传前一天。也可在设置里手动同步。${last?.uploaded ? `上次定时同步 ${last.uploaded} 份。` : ""}`;
     }
-    const status = panel.querySelector("[data-xrc-daily-status]");
-    if (recovery?.changed && status) status.textContent = "已把本机旧账号记录合并到当前账号；后续由自动同步写入后台。";
+    if (status) status.textContent = recovery?.changed ? "已合并本机旧账号记录。" : "只统计插件确认成功的操作，按当前账号保存。";
   }
   let configSaveTimer = 0;
   let configSavePromise = Promise.resolve();
@@ -2494,7 +2502,7 @@
     });
     if (panel) {
       void refreshDailyReport(panel).catch((error) => {
-        const status = panel.querySelector("[data-xrc-daily-status]");
+        const status = panel.querySelector(".xrc-board-data [data-xrc-daily-status]");
         if (status) status.textContent = error?.message || "读取数据失败";
       });
     }
@@ -3458,8 +3466,8 @@
         nowRow.dataset.pulse = "waiting";
       }
       if (nowTitle) nowTitle.textContent = scheduleLoadError ? "排班状态读取失败" : "正在读取…";
-      if (nowNote) nowNote.textContent = joinScheduleFields([["说明", "正在同步当前占用"]]);
-      if (nowStatus) nowStatus.textContent = "读取中";
+      if (nowNote) nowNote.textContent = scheduleLoadError ? "请重新加载扩展并刷新 X 页面" : joinScheduleFields([["说明", "正在同步当前占用"]]);
+      if (nowStatus) nowStatus.textContent = scheduleLoadError ? "未连接" : "读取中";
     } else {
       const preview = schedulePreview();
       const overview = flowTaskOverview(typeof deskPluginRuntime === "function" ? deskPluginRuntime() : pluginRuntime);
@@ -10101,21 +10109,21 @@
                 </div>
               </div>
               <div class="xrc-daily-counts">
-                <span>评论 <b data-xrc-daily-comments>0</b></span><span>点赞 <b data-xrc-daily-likes>0</b></span>
-                <span>关注 <b data-xrc-daily-follows>0</b></span><span>取关 <b data-xrc-daily-unfollows>0</b></span>
-                <span>发帖 <b data-xrc-daily-posts>0</b></span><span>社群 <b data-xrc-daily-community-shares>0</b></span><span>删帖 <b data-xrc-daily-prunes>0</b></span><span>删评论 <b data-xrc-daily-reply-prunes>0</b></span>
+                <span>评论 <b data-xrc-daily-comments>—</b></span><span>点赞 <b data-xrc-daily-likes>—</b></span>
+                <span>关注 <b data-xrc-daily-follows>—</b></span><span>取关 <b data-xrc-daily-unfollows>—</b></span>
+                <span>发帖 <b data-xrc-daily-posts>—</b></span><span>社群 <b data-xrc-daily-community-shares>—</b></span><span>删帖 <b data-xrc-daily-prunes>—</b></span><span>删评论 <b data-xrc-daily-reply-prunes>—</b></span>
               </div>
               <div class="xrc-daily-auto">
-                <small data-xrc-daily-uploaded>等待自动同步</small>
+                <small data-xrc-daily-uploaded>正在读取…</small>
                 <small data-xrc-daily-schedule>次数统计约每小时同步；每天 09:00 补传前一天</small>
               </div>
               <p class="xrc-report-status" data-xrc-daily-status role="status">只统计插件确认成功的操作，按当前账号保存。</p>
               <details class="xrc-board-data-total">
-                <summary>累计统计 <small data-xrc-report-coverage>本机已存记录 · 0 天有记录</small></summary>
+                <summary>累计统计 <small data-xrc-report-coverage>正在读取本机日报…</small></summary>
                 <div class="xrc-daily-counts">
-                  <span>评论 <b data-xrc-report-total-comments>0</b></span><span>点赞 <b data-xrc-report-total-likes>0</b></span>
-                  <span>关注 <b data-xrc-report-total-follows>0</b></span><span>取关 <b data-xrc-report-total-unfollows>0</b></span>
-                  <span>发帖 <b data-xrc-report-total-posts>0</b></span><span>社群 <b data-xrc-report-total-community-shares>0</b></span><span>删帖 <b data-xrc-report-total-prunes>0</b></span><span>删评论 <b data-xrc-report-total-reply-prunes>0</b></span>
+                  <span>评论 <b data-xrc-report-total-comments>—</b></span><span>点赞 <b data-xrc-report-total-likes>—</b></span>
+                  <span>关注 <b data-xrc-report-total-follows>—</b></span><span>取关 <b data-xrc-report-total-unfollows>—</b></span>
+                  <span>发帖 <b data-xrc-report-total-posts>—</b></span><span>社群 <b data-xrc-report-total-community-shares>—</b></span><span>删帖 <b data-xrc-report-total-prunes>—</b></span><span>删评论 <b data-xrc-report-total-reply-prunes>—</b></span>
                 </div>
               </details>
             </section>
@@ -12614,7 +12622,7 @@
       const panel = document.getElementById(PANEL_ID);
       if (panel) {
         renderTodaySummary(panel);
-        if (reportOpen) showDailyReport(panel);
+        if (reportOpen || scheduleDeskOpen) showDailyReport(panel);
       }
     }
     if (changes.xrcIdleTaskWindowDismiss) {

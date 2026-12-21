@@ -14,7 +14,7 @@
   let modelReady = false;
   let activeView = "chat";
   const PACE_OPTIONS = [["slow", "慢"], ["medium", "中"], ["fast", "快"], ["turbo", "超快"]];
-  const TASK_LABELS = { checkin: "签到与补签", pin: "沸点", article: "文章" };
+  const TASK_LABELS = { checkin: "签到补签", pin: "发布沸点", article: "写文章" };
   const ui = { tabs: {} };
 
   async function notifyActivity(running) {
@@ -132,7 +132,7 @@
   async function runCheckinNow({ force = false } = {}) {
     if (running) return;
     if (task !== "checkin") {
-      appendAgentMessage("assistant", "正在切换到掘金签到页并执行签到与补签…");
+      appendAgentMessage("assistant", "正在切换到掘金签到页并执行签到补签…");
       await openTask("checkin");
       return;
     }
@@ -140,7 +140,7 @@
     await notifyActivity(true);
     try {
       if (force) await clearMakeupSweepIfPending();
-      appendAgentMessage("assistant", "开始执行今日签到与补签…");
+      appendAgentMessage("assistant", "开始执行今日签到补签…");
       await checkin({ forceMakeup: force });
     } catch (error) {
       status(error.message || "签到失败");
@@ -177,7 +177,7 @@
   }
   async function handleAgentChip(action) {
     if (action === "checkin") {
-      appendAgentMessage("user", "签到并补签");
+      appendAgentMessage("user", "签到补签");
       const { settings } = await load();
       settings.enabled.checkin = true;
       await saveSettings(settings);
@@ -196,7 +196,7 @@
       return;
     }
     if (action === "pin" || action === "article") {
-      appendAgentMessage("user", action === "pin" ? "发沸点" : "写草稿");
+      appendAgentMessage("user", action === "pin" ? "发布沸点" : "写文章");
       await setTaskEnabled(action, true);
       appendAgentMessage("assistant", `已尝试启动${action === "pin" ? "沸点" : "草稿"}任务，请在对应编辑页查看进度。`);
     }
@@ -224,9 +224,9 @@
       else if (result?.action === "start_pin") await setTaskEnabled("pin", true);
       else if (result?.action === "start_article") await setTaskEnabled("article", true);
       else if (result?.action === "open_settings") showSettings(true);
-      appendAgentMessage("assistant", result?.say || result?.error || "暂时无法规划，请点下方「签到并补签」。");
+      appendAgentMessage("assistant", result?.say || result?.error || "暂时无法规划，请点下方「签到补签」。");
     } catch (error) {
-      appendAgentMessage("assistant", error.message || "规划失败，请直接点「签到并补签」。");
+      appendAgentMessage("assistant", error.message || "规划失败，请直接点「签到补签」。");
     }
   }
   async function makeupCheckins({ force = false } = {}) {
@@ -674,7 +674,7 @@
     ui.collapse.setAttribute("aria-label", settings.panelCollapsed ? "展开面板" : "折叠面板");
     ui.expand.setAttribute("aria-label", settings.panelExpanded ? "恢复面板大小" : "放大面板");
     const statusLine = statusNode?.textContent?.trim();
-    if (ui.footerNote) ui.footerNote.textContent = statusLine || (state.checkinDay === core.dayKey() && !makeupCount ? "今日签到与补签已完成" : "对话里可直接说「签到并补签」");
+    if (ui.footerNote) ui.footerNote.textContent = statusLine || (state.checkinDay === core.dayKey() && !makeupCount ? "今日签到补签已完成" : "对话里可直接说「签到补签」");
   }
   async function setTaskEnabled(name, enabled) {
     const { settings } = await load();
@@ -755,7 +755,7 @@
     ui.agentHint = element("p", "jjia-agent-hint");
     ui.agentThread = element("div", "jjia-agent-thread");
     ui.chips = element("div", "jjia-agent-chips");
-    for (const [label, action] of [["签到并补签", "checkin"], ["今日状态", "status"], ["发沸点", "pin"], ["写草稿", "article"], ["看板", "board"]]) {
+    for (const [label, action] of [["签到补签", "checkin"], ["今日状态", "status"], ["发布沸点", "pin"], ["写文章", "article"], ["看板", "board"]]) {
       const chip = element("button", "jjia-chip", label);
       chip.type = "button";
       if (action === "board") chip.onclick = () => showView("board");
@@ -765,7 +765,7 @@
     const composer = element("div", "jjia-agent-composer");
     ui.agentInput = element("textarea", "jjia-agent-input");
     ui.agentInput.rows = 2;
-    ui.agentInput.placeholder = "例如：帮我签到并补签";
+    ui.agentInput.placeholder = "例如：帮我签到补签";
     ui.agentSend = element("button", "jjia-agent-send", "发送");
     ui.agentSend.type = "button";
     const submitAgent = async () => {
@@ -786,7 +786,7 @@
     ui.taskCards = element("div", "jjia-task-cards");
     ui.tasksView.append(ui.boardHint, ui.boardSummary, ui.taskCards);
     panel.append(ui.tasksView);
-    appendAgentMessage("assistant", "我是掘金侧大互动智能体。在掘金任意页面都会按看板排班自动执行；也可在下面说「签到并补签」或打开看板。模型与 X 共用。");
+    appendAgentMessage("assistant", "我是掘金侧大互动智能体。在掘金任意页面都会按看板排班自动执行；也可在下面说「签到补签」或打开看板。模型与 X 共用。");
 
     ui.settingsPane = element("div", "jjia-settings"); ui.settingsPane.hidden = true;
     const settingsHeader = element("div", "jjia-settings-head");

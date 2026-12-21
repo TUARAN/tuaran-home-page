@@ -412,7 +412,7 @@
         if (state.stopping) {
           state.running = false;
           state.stopping = false;
-          state.status = "普通发文已停止";
+          state.status = "写文章已停止";
           await persist();
         }
         state.loopPromise = null;
@@ -437,7 +437,7 @@
     function stop() {
       if (!state.running) return;
       state.stopping = true;
-      state.status = "正在停止普通发文";
+      state.status = "正在停止写文章";
       void emit();
     }
 

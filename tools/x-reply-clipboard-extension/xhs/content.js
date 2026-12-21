@@ -531,7 +531,7 @@
     state.plan = noteApi.createRunPlan(Math.random, state.pace);
     state.pageCount = 0;
     state.completedRounds = 0;
-    state.status = "按排班开始推荐评论";
+    state.status = "按排班开始评论推荐页";
     state.statusKind = "";
     writeSession();
     renderPanel();
@@ -815,9 +815,9 @@
           </div>
         </div>
         <nav class="xhsia-page-nav" aria-label="功能页面">
-          <a data-xhsia-mode="comments" href="https://www.xiaohongshu.com/explore">推荐评论<small>推荐页</small></a>
-          <a data-xhsia-mode="poster" href="${posterApi.PUBLISH_URL}">笔记浇给<small>发文页</small></a>
-          <a data-xhsia-mode="private" href="https://creator.xiaohongshu.com/new/note-manager">高质帖管理<small>笔记管理页</small></a>
+          <a data-xhsia-mode="comments" href="https://www.xiaohongshu.com/explore">评论推荐页<small>推荐页</small></a>
+          <a data-xhsia-mode="poster" href="${posterApi.PUBLISH_URL}">发布笔记<small>发文页</small></a>
+          <a data-xhsia-mode="private" href="https://creator.xiaohongshu.com/new/note-manager">调整笔记可见<small>笔记管理页</small></a>
         </nav>
         <div class="xhsia-body" data-xhsia-comments>
           <div class="xhsia-start">
@@ -856,7 +856,7 @@
           </div>
           <p class="xhsia-status" data-xhsia-post-status></p>
           <section class="xhsia-card" aria-label="发文进度">
-            <span class="xhsia-kicker">笔记浇给</span>
+            <span class="xhsia-kicker">发布笔记</span>
             <strong data-xhsia-post-title>等待今天的 AI 资讯</strong>
             <p>创作服务平台会先打开上传图文，再用文字配图发布。模型优先写今天的 AI 资讯。</p>
             <label class="xhsia-pace">
@@ -1043,7 +1043,7 @@
       const session = stored?.[posterApi.POSTER_SESSION_KEY] || {};
       session.running = false;
       session.stopping = true;
-      session.status = "笔记浇给已停止";
+      session.status = "发布笔记已停止";
       await storageSet({ [posterApi.POSTER_SESSION_KEY]: session });
       state.poster.running = false;
       state.poster.stopping = true;

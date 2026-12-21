@@ -138,7 +138,7 @@
     }
     async function ledger() {
       const stored = await (env.loadLedger ? env.loadLedger() : root.chrome?.storage?.local?.get?.(LEDGER_KEY));
-      if (!stored) throw new Error("无法读取社群问安记录");
+      if (!stored) throw new Error("无法读取社群问候记录");
       return stored[LEDGER_KEY] || {};
     }
     async function rememberSlot(slotKey, payload) {
@@ -146,7 +146,7 @@
       const next = { ...data, [slotKey]: { ...(data[slotKey] || {}), ...payload, completedAt: Date.now() } };
       if (env.saveLedger) await env.saveLedger(next);
       else if (root.chrome?.storage?.local?.set) await root.chrome.storage.local.set({ [LEDGER_KEY]: next });
-      else throw new Error("无法保存社群问安标记");
+      else throw new Error("无法保存社群问候标记");
     }
     async function slotDone(slotKey) {
       const data = await ledger();
@@ -213,7 +213,7 @@
 
     async function shareLatestPost(handle) {
       const share = shareApi();
-      if (!share) throw new Error("社群分发模块没有加载");
+      if (!share) throw new Error("社群帖分发模块没有加载");
       const found = await share.waitForLatestPost(doc(), handle, wait, () => stopping);
       if (stopping) return { shared: 0, sourceId: "", status: "已停止" };
       const post = found.post;
@@ -382,7 +382,7 @@
           return;
         }
       } catch (_) {
-        halt("无法读取社群问安记录，已停止以免重复发送");
+        halt("无法读取社群问候记录，已停止以免重复发送");
         return;
       }
 
@@ -464,7 +464,7 @@
       state.running = false;
       state.stopped = true;
       state.nextAt = 0;
-      state.status = "已停止社群问安";
+      state.status = "已停止发送社群问候";
       save();
     }
 

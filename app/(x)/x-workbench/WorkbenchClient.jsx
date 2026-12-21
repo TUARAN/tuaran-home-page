@@ -91,13 +91,13 @@ export default function WorkbenchClient() {
       ) : null}
       {platform === 'xhs' ? (
         <section className={u.section}>
-          <p className={u.hint}>小红书侧展示插件现场与任务回执。在已登录的小红书或创作服务平台页面打开统一大互动插件，完成推荐评论、笔记浇给或高质帖管理后，状态会出现在下方。</p>
+          <p className={u.hint}>小红书侧展示插件现场与任务回执。在已登录的小红书或创作服务平台页面打开统一大互动插件，完成评论推荐页、发布笔记或调整笔记可见后，状态会出现在下方。</p>
           <MonitorSection platform="xhs" />
         </section>
       ) : null}
       {platform === 'csdn' ? (
         <section className={u.section}>
-          <p className={u.hint}>CSDN 侧展示插件现场与任务回执。在已登录的 CSDN 页面打开统一大互动插件，完成粉丝私信群发后，状态会出现在下方。</p>
+          <p className={u.hint}>CSDN 侧展示插件现场与任务回执。在已登录的 CSDN 页面打开统一大互动插件，完成群发粉丝私信后，状态会出现在下方。</p>
           <MonitorSection platform="csdn" />
         </section>
       ) : null}

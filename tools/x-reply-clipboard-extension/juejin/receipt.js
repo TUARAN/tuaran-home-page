@@ -7,7 +7,7 @@
   const HEARTBEAT_MESSAGE = "jjia-community-heartbeat";
   const ALARM_NAME = "jjia-community-heartbeat";
   const REPORT_URL = "https://2aran.com/api/community-actions/report";
-  const TASKS = new Set(["daily-checkin", "checkin-makeup", "pin-post", "article-post"]);
+  const TASKS = new Set(["daily-checkin", "checkin-makeup", "pin-post", "article-post", "feed-article-like", "feed-article-comment", "feed-pin-like", "feed-pin-comment"]);
   const RESULTS = new Set(["success", "failed", "skipped", "limited"]);
   const ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
   let chain = Promise.resolve();

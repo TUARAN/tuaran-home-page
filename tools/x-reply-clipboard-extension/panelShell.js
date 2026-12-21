@@ -97,7 +97,7 @@
     const ownButton = make("button", "", "本平台单独设置");
     for (const button of [shareButton, ownButton]) { button.type = "button"; button.setAttribute("role", "radio"); modes.append(button); }
     const note = make("p", "iaf-model-note");
-    const secretInput = input("text", "社区邀请码");
+    const secretInput = input("password", "社区邀请码");
     const own = make("div", "iaf-model-own");
     const modelSelect = make("select");
     for (const [value, label] of [["inherit", "模型跟随统一设置"], ["default", "默认模型（2aran 代理）"], ["custom", "自定义模型"]]) {
@@ -114,9 +114,12 @@
     const save = make("button", "iaf-model-save", "保存");
     save.type = "button";
     const message = make("small", "iaf-model-message");
-    card.append(head, modes, note);
-    if (options.secretField !== false) card.append(secretInput);
-    card.append(own, save, message);
+    const details = make("details", "iaf-model-settings");
+    const summary = make("summary", "iaf-model-summary", "模型读取中…");
+    details.append(summary, head, modes, note);
+    if (options.secretField !== false) details.append(secretInput);
+    details.append(own, save, message);
+    card.append(details);
 
     let state = null;
     let draftOwn = false;
@@ -129,6 +132,10 @@
       own.hidden = !ownMode;
       custom.hidden = modelSelect.value !== "custom";
       const ready = state?.ready === true;
+      const label = state?.mode === "custom" ? "自定义模型" : "内置模型";
+      summary.textContent = ready
+        ? `${label} · ${state.maskedKey ? "Key " + state.maskedKey : "无需 Key"}`
+        : state ? state.reason || "模型未就绪" : "模型读取中…";
       pill.textContent = state ? (ready ? "就绪" : "未就绪") : "读取中";
       pill.dataset.ready = String(ready);
       const override = state?.override || {};
@@ -143,7 +150,7 @@
 
     async function refresh() {
       const result = await send({ type: "xrc-model-status", platform });
-      state = result && "ready" in result ? result : null;
+      state = result && "ready" in result ? result : { ready: false, reason: "模型状态读取失败" };
       const override = state?.override || {};
       draftOwn = override.enabled === true;
       modelSelect.value = override.modelMode || "inherit";
@@ -178,6 +185,7 @@
         if (result?.error) throw new Error(result.error);
         secretInput.value = "";
         await refresh();
+        if (state?.ready) details.open = false;
         message.textContent = state?.ready ? "已保存，模型就绪" : `已保存；${state?.reason || "模型仍未就绪"}`;
       } catch (error) {
         message.textContent = error?.message || "保存失败";

@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.33.0"; } catch { return "5.33.0"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.34.0"; } catch { return "5.34.0"; }
   })();
 
   let panel;
@@ -104,9 +104,10 @@
 
   function readApiError(payload, response) {
     const status = response?.status || 0;
-    const message = String(payload?.msg || `CSDN 接口失败（${status || "网络"}）`);
+    const message = String(payload?.msg || payload?.message || `CSDN 接口失败（${status || "网络"}）`);
     const error = new Error(message);
-    if (status === 401 || status === 403) error.code = "auth";
+    error.apiCode = payload?.code ?? status;
+    if ([401, 403].includes(status) || [401, 403].includes(Number(payload?.code))) error.code = "auth";
     else if (/登录|token|鉴权|未授权/i.test(message)) error.code = "auth";
     else if (/次数|上限|用完|名额|限制/.test(message)) error.code = "quota";
     else error.code = status >= 500 ? "server" : "api-error";
@@ -119,6 +120,7 @@
     if (token) headers.Authorization = `token ${token}`;
     if (body) headers["Content-Type"] = "application/json";
     const response = await fetch(`${core.API_BASE}${path}`, {
+      signal: AbortSignal.timeout(20000),
       method,
       credentials: "include",
       headers,
@@ -130,29 +132,46 @@
     return payload.data;
   }
 
+  function checkAccount(username) {
+    const account = core.normalizeUsername(readCookie("UserName"));
+    if (!account) throw Object.assign(new Error("未识别登录账号，请打开 CSDN 粉丝服务确认登录后刷新"), { code: "auth" });
+    if (account.toLowerCase() !== username.toLowerCase()) {
+      throw Object.assign(new Error("当前登录账号与「我的」用户名不一致，请核对后再排班"), { code: "account" });
+    }
+  }
+
+  async function readAudience(username) {
+    checkAccount(username);
+    const query = `username=${encodeURIComponent(username)}`;
+    const get = async (path, label) => {
+      try {
+        return await csdnApi(`${path}?${query}`);
+      } catch (error) {
+        const hint = error.code === "auth" || !readCookie("UserToken") ? "，请到 CSDN 粉丝服务确认登录和权限" : "";
+        throw Object.assign(new Error(`${label}失败${error.apiCode ? "（" + error.apiCode + "）" : ""}：${error.message}${hint}`), { code: error.code });
+      }
+    };
+    const reminds = await get("/mp/notify-business/v1/task/reminds", "读取群发额度");
+    const counts = await get("/mp/notify-business/v1/task/fans/counts", "读取粉丝数");
+    return { counts, reminds };
+  }
+
   async function refreshQuota(force = false) {
-    if (!force && Date.now() - quota.at < 60000) return;
-    if (quota.loading) return;
-    const username = core.normalizeUsername(settings.username || readCookie("UserName"));
-    if (!username) {
-      quota = { ...quota, at: Date.now(), error: "请先在「我的」填写 CSDN 用户名" };
-      return;
-    }
-    if (!readCookie("UserToken")) {
-      quota = { ...quota, at: Date.now(), counts: null, reminds: null, error: "请先登录 CSDN" };
-      return;
-    }
+    if (quota.loading || (!force && Date.now() - quota.at < 60000)) return;
+    const username = settings.username;
     quota = { ...quota, loading: true, error: "" };
     try {
-      const query = `username=${encodeURIComponent(username)}`;
-      const [counts, reminds] = await Promise.all([
-        csdnApi(`/mp/notify-business/v1/task/fans/counts?${query}`),
-        csdnApi(`/mp/notify-business/v1/task/reminds?${query}`)
-      ]);
-      quota = { at: Date.now(), loading: false, counts: counts || {}, reminds: reminds || {}, error: "" };
+      const data = await readAudience(username);
+      quota = { ...data, at: Date.now(), loading: false, error: "" };
     } catch (error) {
-      quota = { ...quota, at: Date.now(), loading: false, error: error?.message || "读取粉丝数据失败" };
+      quota = { at: Date.now(), loading: false, counts: null, reminds: null, error: error.message };
     }
+  }
+
+  function boardStatus() {
+    if (running) return "执行中";
+    if (settings.enabled.broadcast) return "已排班";
+    return taskState.broadcast.lastError ? "已暂停" : "待命";
   }
 
   function renderBoardSummary() {
@@ -167,7 +186,7 @@
         ["累计群发", String(total)],
         ["剩余次数", quota.loading ? "…" : remainingText],
         [audienceLabel(), fansText],
-        ["状态", running ? "执行中" : settings.enabled.broadcast ? "已排班" : "待命"]
+        ["状态", boardStatus()]
       ].map(([label, value]) => {
         const item = element("div", "csdnia-board-stat");
         item.append(element("small", "", label), element("strong", "", value));
@@ -280,7 +299,7 @@
     if (!panel) return;
     if (document.body && panel.parentNode !== document.body) document.body.append(panel);
     try { await loadState(); } catch { return; }
-    const stateLabel = running ? "执行中" : settings.enabled.broadcast ? "已排班" : "待命";
+    const stateLabel = boardStatus();
     ui.stateLabel.textContent = stateLabel;
     panel.dataset.running = running || settings.enabled.broadcast ? "true" : "false";
     panel.dataset.collapsed = settings.panelCollapsed ? "true" : "false";
@@ -523,93 +542,102 @@
     appendAgentMessage("assistant", "可以问「状态」、打开「看板」，或直接说「群发粉丝私信」。文案和对象在「我的」修改。");
   }
 
-  async function notifyActivity(value) {
-    try {
-      await runtimeMessage({ type: "csdnia-task-activity", task: TASK_ID, running: value });
-    } catch {}
-  }
-
   async function runBroadcast({ manual = false } = {}) {
     if (running) return { ok: false, error: "正在执行群发，请稍候" };
-    await loadState();
-    const username = core.normalizeUsername(settings.username || readCookie("UserName"));
-    const content = core.normalizeContent(settings.content);
-    if (!username) {
-      setStatus("请先在「我的」填写 CSDN 用户名");
-      showView("mine");
-      return { ok: false, error: "缺少 CSDN 用户名" };
+    running = true;
+    try {
+      await loadState();
+      if (!manual && (!settings.enabled.broadcast || (taskState.broadcast.lastResult === "failed" && taskState.broadcast.nextAt))) return { ok: false, error: "排班已关闭" };
+      return await executeBroadcast(settings, manual);
+    } finally {
+      running = false;
+      await refreshPanel();
     }
-    if (!content) {
-      setStatus("请先在「我的」填写群发文案");
-      showView("mine");
-      return { ok: false, error: "缺少群发文案" };
-    }
+  }
+
+  async function executeBroadcast(plan, manual) {
+    const { username, content, audience } = plan;
     if (manual && typeof window.confirm === "function") {
       const ok = window.confirm(`将向 CSDN ${audienceLabel()}发送私信，确认现在群发？`);
       if (!ok) return { ok: false, error: "已取消" };
     }
-    running = true;
-    await notifyActivity(true);
-    setStatus("正在发送 CSDN 粉丝群发…");
-    appendAgentMessage("assistant", `开始向${audienceLabel()}发送群发私信…`);
-    await refreshPanel();
+    const claim = await runtimeMessage({ type: "csdnia-task-activity", task: TASK_ID, running: true });
+    if (!claim.ok) {
+      setStatus(claim.error || "无法确认排班状态，未提交");
+      return claim;
+    }
     let fans = 0;
     let remainAfter = null;
+    let submitting = false;
+    let completed = false;
     try {
-      const query = `username=${encodeURIComponent(username)}`;
-      const reminds = await csdnApi(`/mp/notify-business/v1/task/reminds?${query}`);
-      const remain = core.remainingForAudience(reminds, settings.audience);
-      if (remain !== null && remain < 1) {
-        const error = new Error(`本周「${audienceLabel()}」群发次数已用完`);
-        error.code = "quota";
-        throw error;
+      if (!username || !content) throw new Error("请在「我的」补全 CSDN 用户名和群发文案");
+      setStatus("正在核对 CSDN 账号、群发额度和粉丝数…");
+      const { counts, reminds } = await readAudience(username);
+      const remain = core.remainingForAudience(reminds, audience);
+      if (remain === null) throw new Error("未读到可用群发次数，请在 CSDN 粉丝服务核对");
+      if (remain < 1) throw Object.assign(new Error("本周群发次数已用完"), { code: "quota" });
+      fans = core.fansForAudience(counts, audience);
+      if (!fans) throw new Error(fans === 0 ? "当前对象没有粉丝" : "未读到当前对象的粉丝数");
+      await loadState();
+      if ((!manual && !settings.enabled.broadcast) || settings.username !== username || settings.content !== content || settings.audience !== audience) {
+        throw new Error("排班或群发设置已变更，请重新确认");
       }
-      const counts = quota.counts || await csdnApi(`/mp/notify-business/v1/task/fans/counts?${query}`).catch(() => null);
-      if (counts) quota.counts = counts;
-      fans = core.fansForAudience(counts, settings.audience) || 0;
-      remainAfter = remain === null ? null : Math.max(0, remain - 1);
-      const payload = core.fanBroadcastPayload({ ...settings, username, content });
+      // 先持久化暂停，即使提交后页面关闭也不会自动重复发送。
+      const paused = await runtimeMessage({ type: "csdnia-task-set", task: TASK_ID, enabled: false });
+      if (!paused.ok) throw new Error("无法暂停排班，未提交");
+      checkAccount(username);
+      const payload = core.fanBroadcastPayload(plan);
+      submitting = true;
       await csdnApi("/mp/notify-business/v1/task/create", { method: "POST", body: payload });
-      receipt?.report?.({ task: core.TASK_NAME, result: "success", targetId: settings.audience, accountHandle: username });
-      await runtimeMessage({
+      remainAfter = Math.max(0, remain - 1);
+      receipt?.report?.({ task: core.TASK_NAME, result: "success", targetId: audience, accountHandle: username });
+      const saved = await runtimeMessage({
         type: "csdnia-task-cycle-complete",
         task: TASK_ID,
         result: "success",
         disable: true,
         nextAt: 0,
-        audience: settings.audience,
+        audience,
         fans,
         remain: remainAfter
       });
-      quota = { ...quota, at: 0, reminds: { ...(quota.reminds || {}), [core.audienceById(settings.audience).remainKey]: remainAfter } };
+      completed = saved.ok;
+      if (!completed) {
+        setStatus("已提交，排班已暂停。本机记录保存失败，请在 CSDN 核对，勿重复发送。");
+        return { ok: true, recorded: false };
+      }
+      quota = { ...quota, at: 0, reminds: { ...(quota.reminds || {}), [core.audienceById(audience).remainKey]: remainAfter } };
       setStatus("CSDN 粉丝群发已提交，请留意私信送达情况");
       appendAgentMessage("assistant", `已向${audienceLabel()}提交群发私信（约 ${fans || "—"} 人）。排班已自动暂停，避免重复推送同一批文章。`);
       return { ok: true };
     } catch (error) {
       const code = error?.code || "api-error";
       const result = code === "quota" ? "limited" : "failed";
-      const message = error?.message || "群发失败";
-      receipt?.report?.({ task: core.TASK_NAME, result, targetId: settings.audience, accountHandle: username, errorCode: code });
-      await runtimeMessage({
+      const reason = error?.message || "请求失败";
+      const message = submitting
+        ? `提交未确认：${reason}。请先核对 CSDN 群发记录，避免重复发送`
+        : `未提交：${reason}`;
+      receipt?.report?.({ task: core.TASK_NAME, result, targetId: audience, accountHandle: username, errorCode: code });
+      const saved = await runtimeMessage({
         type: "csdnia-task-cycle-complete",
         task: TASK_ID,
         result,
         error: message,
         errorCode: code,
-        disable: false,
-        nextAt: result === "limited" ? Date.now() + 60 * 60000 : Date.now() + 15 * 60000,
-        audience: settings.audience,
+        disable: true,
+        nextAt: 0,
+        audience,
         fans,
         remain: remainAfter
       });
-      setStatus(`群发失败：${message}`);
-      appendAgentMessage("assistant", `群发失败：${message}`);
-      if (code === "auth" || /登录/.test(message)) showView("mine");
+      completed = saved.ok;
+      const feedback = completed ? `排班已暂停，${message}` : `${message}。排班状态保存失败，请手动检查`;
+      setStatus(feedback);
+      appendAgentMessage("assistant", feedback);
       return { ok: false, error: message };
     } finally {
-      running = false;
-      await notifyActivity(false);
-      await refreshPanel();
+      if (!completed) await runtimeMessage({ type: "csdnia-task-activity", task: TASK_ID, running: false });
       if (activeView === "board") refreshQuota(true).then(() => renderBoardSummary()).catch(() => {});
     }
   }

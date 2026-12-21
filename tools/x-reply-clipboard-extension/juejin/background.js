@@ -57,9 +57,17 @@ async function updateState(message) {
   const stored = await chrome.storage.local.get(JuejinInteractionCore.STATE_KEY);
   const state = stored[JuejinInteractionCore.STATE_KEY] || {};
   if (message.type === "jjia-checkin-state") {
-    if (message.result === "done") state.checkinDay = JuejinInteractionCore.dayKey();
+    if (message.result === "done") {
+      const now = Date.now();
+      state.reportDays = JuejinInteractionCore.recordDay(state, "checkin", now);
+      state.checkinDay = JuejinInteractionCore.dayKey(now);
+    }
     else if (message.result === "retry") state.checkinRetryAt = Date.now() + 15 * 60000;
     else return { ok: false };
+  } else if (message.type === "jjia-reopen-makeup") {
+    state.makeupSweepDay = "";
+  } else if (message.type === "jjia-makeup-success") {
+    state.reportDays = JuejinInteractionCore.recordDay(state, "makeup", Date.now(), message.day);
   } else if (message.type === "jjia-makeup-sweep") {
     state.makeupLastCount = Math.max(0, Number(message.applied) || 0);
     if (message.blocked) state.makeupBlockedDay = JuejinInteractionCore.dayKey();
@@ -136,7 +144,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     serializeClaim(() => completeTask(message.task, message.claimId)).then(sendResponse).catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
   }
-  if (["jjia-checkin-state", "jjia-makeup-sweep", "jjia-defer-task", "jjia-clear-pending"].includes(message?.type)) {
+  if (["jjia-checkin-state", "jjia-reopen-makeup", "jjia-makeup-success", "jjia-makeup-sweep", "jjia-defer-task", "jjia-clear-pending"].includes(message?.type)) {
     serializeClaim(() => updateState(message)).then(sendResponse).catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
   }

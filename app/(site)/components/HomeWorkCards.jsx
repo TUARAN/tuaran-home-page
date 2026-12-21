@@ -22,6 +22,10 @@ function CardLink({ href, children, className }) {
   return <Link href={href} className={className}>{children}</Link>
 }
 
+const homeBooks = [...PUBLISHED_WORKS].sort(
+  (a, b) => Number(b.href === '/books/llm-underlying-logic') - Number(a.href === '/books/llm-underlying-logic'),
+)
+
 export function HomeBookCards() {
   return (
     <section className="home-work-stack home-book-stack" aria-labelledby="home-books-title">
@@ -36,7 +40,7 @@ export function HomeBookCards() {
         </HomeSectionIconLink>
       </div>
       <div className="home-work-card-list">
-        {PUBLISHED_WORKS.map((book) => (
+        {homeBooks.map((book) => (
           <CardLink key={book.title} href={book.href} className="home-work-card home-book-card">
             <span className="home-book-cover">
               <Image src={book.image} alt={`${book.title}封面`} fill sizes="(max-width: 640px) 56px, 92px" className="object-contain" />

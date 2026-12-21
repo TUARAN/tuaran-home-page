@@ -1,3 +1,8 @@
 name = "oas-chatbot-dashboard"
 compatibility_date = "2026-12-17"
 pages_build_output_dir = "./public"
+
+[[d1_databases]]
+binding = "HEALTH"
+database_name = "oas-hourly-health"
+database_id = "6d839b5d-65b1-4b3a-ba14-4fdf2c0e248f"

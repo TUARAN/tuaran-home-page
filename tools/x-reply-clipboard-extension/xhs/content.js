@@ -844,8 +844,6 @@
           <div class="xhsia-config" data-xhsia-config hidden>
             <input type="text" autocomplete="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" placeholder="更换社区邀请码" data-xhsia-config-key>
             <button type="button" data-xhsia-config-save>保存密钥</button>
-            <input type="text" autocomplete="off" spellcheck="false" data-1p-ignore="true" data-lpignore="true" placeholder="社区回执密钥" data-xhsia-community-secret>
-            <button type="button" data-xhsia-community-save>保存回执密钥</button>
           </div>
           <div class="xhsia-footer"><span>只把笔记文字发给所选模型</span><span data-xhsia-errors>异常 0</span></div>
         </div>
@@ -966,21 +964,6 @@
       }
       renderPanel();
     });
-    panel.querySelector("[data-xhsia-community-save]")?.addEventListener("click", async () => {
-      try {
-        const secret = await globalThis.XhsCommunityReceipt?.saveSecret(panel.querySelector("[data-xhsia-community-secret]")?.value);
-        state.status = secret ? "回执密钥已保存" : "已清空回执密钥，之后不再上传";
-        state.statusKind = "";
-      } catch (error) {
-        state.status = "当前环境无法保存回执密钥";
-        state.statusKind = "error";
-      }
-      renderPanel();
-    });
-    globalThis.XhsCommunityReceipt?.readSecret?.().then((secret) => {
-      const input = panel.querySelector("[data-xhsia-community-secret]");
-      if (input && document.activeElement !== input) input.value = secret || "";
-    }).catch(() => {});
     panel.querySelector("[data-xhsia-pace]").addEventListener("input", (event) => {
       if (state.running) return;
       const profile = noteApi.SCHEDULE_PROFILES[Number(event.target.value)] || noteApi.scheduleProfile(state.pace);

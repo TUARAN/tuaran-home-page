@@ -1,3 +1,5 @@
+import { activityNames } from '../../../../lib/admin/readerNames.mjs'
+import { isOwnerUser } from '../../../../lib/auth/ownerAuth'
 import { getOwnerOrReject } from '../../../../lib/admin/adminAuth'
 import { getD1 } from '../../../../lib/db/d1'
 import { READER_USER_PREFIX } from '../../../../lib/automation/engagementBot'
@@ -70,6 +72,11 @@ export async function GET(req) {
         avatarSeed: who.avatarSeed || row.voter_key || '',
         createdAt: Number(row.created_at) || 0,
       }
+    })
+
+    const names = await activityNames(db, items, isOwnerUser)
+    items.forEach((item, i) => {
+      if (names[i].name) item.displayName = names[i].name
     })
 
     const totalRow = await db

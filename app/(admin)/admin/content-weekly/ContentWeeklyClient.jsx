@@ -740,7 +740,7 @@ export default function ContentWeeklyClient({ initialDays = 7 } = {}) {
         <Section title={`${label}内容排行`} description={cumulative ? '查看全部已保存记录中的 PV、独立读者和阅读占比。' : '同时看 PV、独立读者、阅读占比和与上一个等长周期的增减。'} className="min-w-0 overflow-hidden">
           <ContentTable rows={data?.topContent} loading={loading} showDelta={!cumulative} />
         </Section>
-        <Section title="读者结构" description="登录用户可识别账号；游客使用站内稳定昵称，不展示原始指纹。" className="min-w-0">
+        <Section title="读者结构" description="登录用户和已绑定游客显示账号名称，未绑定游客保留昵称。" className="min-w-0">
           <AudiencePanel data={data?.audience} loading={loading} days={days} returnTo={readerReturnTo} />
         </Section>
       </div>

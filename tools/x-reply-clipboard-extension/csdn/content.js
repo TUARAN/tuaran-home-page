@@ -261,6 +261,20 @@
     }
   }
 
+  // 整框状态边：与 X 共用 statusLight.js 的级别与颜色。
+  function paintFrame() {
+    const light = globalThis.XrcStatusLight;
+    if (!light || !panel) return;
+    const snapshot = running && !scheduler?.running
+      ? { ...scheduler, activeTask: TASK_ID, running: true, activeAt: Date.now() }
+      : scheduler || {};
+    const { model, frame } = light.siteFrame(snapshot, {
+      scheduleEnabled: Boolean(settings.enabled.broadcast) || running,
+      labels: { [TASK_ID]: "粉丝私信群发" }
+    });
+    light.paintFrame(panel, frame, model.reason);
+  }
+
   async function refreshPanel() {
     if (!panel) return;
     if (document.body && panel.parentNode !== document.body) document.body.append(panel);
@@ -278,6 +292,7 @@
     renderBoardSummary();
     renderTaskCard();
     renderSettingsFields();
+    paintFrame();
     const waiting = scheduler?.waiting || "";
     ui.footerNote.textContent = waiting || (settings.enabled.broadcast ? "排班开启后，只在已打开的 CSDN 页面执行。" : "在「我的」修改群发文案与对象；看板可立即群发。");
   }

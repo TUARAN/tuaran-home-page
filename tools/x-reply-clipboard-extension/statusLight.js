@@ -80,6 +80,23 @@
     };
   }
 
+  // 掘金、小红书、CSDN 的后台排班都写同一种快照：{ activeTask, running, activeAt, dispatchedAt, waiting }。
+  // 统一翻成 compute 的输入，三个平台不各写一份判断。
+  function siteFrame(scheduler = {}, options = {}) {
+    const scheduleEnabled = Boolean(options.scheduleEnabled);
+    const labels = options.labels || {};
+    const label = labels[scheduler.activeTask] || scheduler.activeTask || "当前任务";
+    const model = compute({
+      now: options.now,
+      scheduleEnabled,
+      running: scheduler.running && scheduler.activeTask ? { label, lastProgressAt: Number(scheduler.activeAt) || 0 } : null,
+      due: !scheduler.running && scheduler.activeTask && scheduler.dispatchedAt ? { label, since: Number(scheduler.dispatchedAt) } : null,
+      warnings: [scheduleEnabled ? scheduler.waiting : "", ...(options.warnings || [])],
+      errors: options.errors
+    });
+    return { model, frame: frameOf(model, scheduleEnabled) };
+  }
+
   // 由灯的级别推出整框颜色：多条件同时成立取最严重，红 > 黄 > 绿 > 灰。
   function frameOf(model, scheduleEnabled) {
     const level = model?.level || "ok";
@@ -97,7 +114,7 @@
     if (panel.getAttribute("data-frame-reason") !== title) panel.setAttribute("data-frame-reason", title);
   }
 
-  const api = { LEVELS, FRAMES, STUCK_DUE_MS, STUCK_PROGRESS_MS, compute, frameOf, paintFrame };
+  const api = { LEVELS, FRAMES, STUCK_DUE_MS, STUCK_PROGRESS_MS, compute, frameOf, paintFrame, siteFrame };
   root.XrcStatusLight = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

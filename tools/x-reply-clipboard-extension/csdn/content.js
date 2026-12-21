@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.34.0"; } catch { return "5.34.0"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.35.0"; } catch { return "5.35.0"; }
   })();
 
   let panel;
@@ -177,13 +177,14 @@
   function renderBoardSummary() {
     if (!ui.boardSummary) return;
     const total = taskState.broadcast.total;
+    ui.board.update(taskState.broadcast.history?.days || {});
     const selectedFans = core.fansForAudience(quota.counts, settings.audience);
     const remaining = core.remainingForAudience(quota.reminds, settings.audience);
     const remainingText = remaining === null ? "—" : String(remaining);
     const fansText = selectedFans === null ? "—" : String(selectedFans);
     ui.boardSummary.replaceChildren(
       ...[
-        ["累计群发", String(total)],
+        ["本机累计群发", String(total)],
         ["剩余次数", quota.loading ? "…" : remainingText],
         [audienceLabel(), fansText],
         ["状态", boardStatus()]
@@ -209,28 +210,15 @@
   function renderTaskCard() {
     if (!ui.taskCards) return;
     ui.taskCards.replaceChildren();
-    const task = core.taskById(TASK_ID);
+    const [task] = PlatformBoard.groupedTasks(ui.taskCards, core.TASKS, settings.enabled);
     if (!task) return;
-    const card = element("article", "csdnia-task-card");
-    card.dataset.taskCard = TASK_ID;
-    const head = element("div", "csdnia-task-card-head");
-    const title = element("div", "csdnia-task-card-title");
-    title.append(element("strong", "", task.label), element("small", "", taskStatus()));
-    const toggleLabel = element("label", "csdnia-task-switch");
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.checked = Boolean(settings.enabled.broadcast);
-    checkbox.disabled = running;
-    checkbox.setAttribute("aria-label", `${task.label}加入排班`);
+    const { card, checkbox } = PlatformBoard.taskCard("csdnia", task, taskStatus(), settings.enabled.broadcast, running);
     checkbox.onchange = async () => {
       checkbox.disabled = true;
       const result = await runtimeMessage({ type: "csdnia-task-set", task: TASK_ID, enabled: checkbox.checked });
       appendAgentMessage("assistant", result.ok ? `${task.label}${checkbox.checked ? "已加入排班" : "已移出排班"}。` : (result.error || "任务设置失败"));
       await refreshPanel();
     };
-    toggleLabel.append(checkbox, element("span", "", "排班"));
-    head.append(title, toggleLabel);
-    card.append(head, element("p", "csdnia-task-desc", task.description));
     const meta = element("p", "csdnia-task-meta", `群发对象：${audienceLabel()} · 文案 ${core.normalizeContent(settings.content).length}/${core.MAX_CONTENT_LENGTH} 字`);
     card.append(meta);
     const controls = element("div", "csdnia-task-card-controls");
@@ -298,7 +286,7 @@
   async function refreshPanel() {
     if (!panel) return;
     if (document.body && panel.parentNode !== document.body) document.body.append(panel);
-    try { await loadState(); } catch { return; }
+    try { await loadState(); } catch { ui.board?.error("本机日报读取失败，请刷新页面。"); return; }
     const stateLabel = boardStatus();
     ui.stateLabel.textContent = stateLabel;
     panel.dataset.running = running || settings.enabled.broadcast ? "true" : "false";
@@ -398,10 +386,11 @@
 
     ui.boardView = element("div", "csdnia-view csdnia-board-view");
     ui.boardHint = element("p", "csdnia-hint", "看板：排班与数据。发送前请确认群发对象与文案。");
+    ui.board = PlatformBoard.create({ metrics: [["success", "群发提交"], ["failed", "失败或未确认"], ["limited", "额度受限"]] });
     ui.boardSummary = element("div", "csdnia-board-summary");
     ui.quotaNote = element("p", "csdnia-quota-note", "");
     ui.taskCards = element("div", "csdnia-task-cards");
-    ui.boardView.append(ui.boardHint, ui.boardSummary, ui.quotaNote, ui.taskCards);
+    ui.boardView.append(ui.board.element, ui.boardHint, element("strong", "ia-task-group", "实时数据 · 本机累计含旧版"), ui.boardSummary, ui.quotaNote, ui.taskCards);
 
     ui.mineView = element("div", "csdnia-view csdnia-mine-view");
     const mineTitle = element("div", "csdnia-mine-title");
@@ -460,17 +449,7 @@
     ui.footerNote = element("small");
     ui.footer.append(ui.statusLine, ui.footerNote);
 
-    ui.tabs = element("nav", "csdnia-bottom-nav");
-    ui.tabs.setAttribute("role", "tablist");
-    ui.tabs.setAttribute("aria-label", "CSDN 工作区视图");
-    for (const [label, view] of [["对话", "chat"], ["看板", "board"], ["我的", "mine"]]) {
-      const button = element("button", "csdnia-view-tab", label);
-      button.type = "button";
-      button.dataset.csdniaView = view;
-      button.setAttribute("role", "tab");
-      button.onclick = () => showView(view);
-      ui.tabs.append(button);
-    }
+    ui.tabs = XrcPanelShell.navigation("csdnia", "CSDN ", showView);
     for (const [label, action] of [["今日状态", "status"], ["看板", "board"], ["群发粉丝私信", "run"], ["我的", "mine"]]) {
       const chip = element("button", "csdnia-chip", label);
       chip.type = "button";
@@ -568,6 +547,7 @@
     }
     let fans = 0;
     let remainAfter = null;
+    const eventId = globalThis.crypto?.randomUUID?.() || String(Date.now()) + Math.random();
     let submitting = false;
     let completed = false;
     try {
@@ -593,7 +573,7 @@
       remainAfter = Math.max(0, remain - 1);
       receipt?.report?.({ task: core.TASK_NAME, result: "success", targetId: audience, accountHandle: username });
       const saved = await runtimeMessage({
-        type: "csdnia-task-cycle-complete",
+        type: "csdnia-task-cycle-complete", eventId, username, occurredAt: Date.now(),
         task: TASK_ID,
         result: "success",
         disable: true,
@@ -620,7 +600,7 @@
         : `未提交：${reason}`;
       receipt?.report?.({ task: core.TASK_NAME, result, targetId: audience, accountHandle: username, errorCode: code });
       const saved = await runtimeMessage({
-        type: "csdnia-task-cycle-complete",
+        type: "csdnia-task-cycle-complete", eventId, username, occurredAt: Date.now(),
         task: TASK_ID,
         result,
         error: message,

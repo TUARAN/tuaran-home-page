@@ -117,3 +117,45 @@
 }
 .iaf-model-save:disabled { opacity: 0.5; cursor: progress; }
 .iaf-model-message { min-height: 1em; opacity: 0.8; }
+
+/* PlatformBoard — keep host styles out of the calendar and use the panel theme. */
+#x-reply-clipboard-panel .ia-board { --board-accent: var(--xrc-text, #182131); --board-line: var(--xrc-line); --board-muted: var(--xrc-muted); --board-columns: 4; }
+#jjia-panel .ia-board { --board-accent: var(--jjia-accent); --board-line: var(--jjia-line); }
+#xhs-interaction-panel .ia-board { --board-accent: var(--xhsia-red); --board-line: var(--xhsia-line); }
+#csdnia-panel .ia-board { --board-accent: #c63032; }
+:is(#x-reply-clipboard-panel, #jjia-panel, #xhs-interaction-panel, #csdnia-panel) {
+  & .ia-board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--board-line, #dee3eb);
+    border-radius: 12px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  & .ia-board [hidden] { display: none !important; }
+  & .ia-head, & .ia-month { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  & .ia-month { justify-content: space-between; margin-bottom: 6px; }
+  & .ia-head small { margin-right: auto; }
+  & .ia-board button, & .ia-board select {
+    appearance: auto; box-sizing: border-box; width: auto; min-width: 0; height: auto;
+    font: inherit; line-height: 1.4; padding: 4px 7px; color: inherit; background: transparent;
+    border: 1px solid var(--board-line, #dee3eb); border-radius: 7px; cursor: pointer;
+  }
+  & .ia-board button:disabled { opacity: .4; cursor: default; }
+  & .ia-board button:enabled:hover, & .ia-board button:focus-visible { outline: 1px solid var(--board-accent); }
+  & .ia-pop { padding: 6px; border: 1px solid var(--board-line, #dee3eb); border-radius: 10px; }
+  & .ia-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; }
+  & .ia-calendar button { position: relative; padding: 5px 0; border: 0; min-height: 29px; }
+  & .ia-calendar .has-report::after { content: ""; position: absolute; bottom: 2px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+  & .ia-calendar button[aria-pressed="true"] { color: var(--xrc-subpage-bg, #fff); background: var(--board-accent); }
+  & .ia-counts { display: grid; grid-template-columns: repeat(var(--board-columns, 3), minmax(0, 1fr)); gap: 5px; }
+  & .ia-stat { display: grid; gap: 2px; padding: 6px 1px; text-align: center; border-radius: 8px; background: var(--xrc-soft, #f5f7fa); }
+  & .ia-stat strong { font-size: 13px; overflow-wrap: anywhere; }
+  & .ia-board small, & .ia-calendar span { color: var(--board-muted, #667085); font-size: 11px; }
+  & .ia-board summary { cursor: pointer; overflow-wrap: anywhere; font-weight: 600; }
+  & .ia-board details { border-top: 1px solid var(--board-line, #dee3eb); padding-top: 7px; }
+  & .ia-board details[open] summary { margin-bottom: 7px; }
+  & .ia-task-group { display: block; margin: 6px 0; font-size: 12px; }
+}

@@ -105,10 +105,8 @@ test('CSDN background waits for an already-open CSDN tab and never creates one',
 test('CSDN extension panel is wired with three views, quota and settings', async () => {
   const content = await readFile(new URL('csdn/content.js', extensionDir), 'utf8')
   const css = await readFile(new URL('csdn/content.css', extensionDir), 'utf8')
-  for (const [label, view] of [['对话', 'chat'], ['看板', 'board'], ['我的', 'mine']]) {
-    assert.match(content, new RegExp(`\\["${label}", "${view}"\\]`))
-  }
-  assert.match(content, /csdnia-bottom-nav/)
+  assert.match(content, /XrcPanelShell\.navigation\("csdnia"/)
+  assert.match(content, /PlatformBoard\.taskCard\("csdnia"/)
   assert.match(content, /csdnia-board-summary/)
   assert.match(content, /csdnia-task-set/)
   assert.match(content, /csdnia-task-run-now|csdnia-task-resume/)

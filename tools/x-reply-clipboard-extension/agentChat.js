@@ -1555,7 +1555,7 @@
   }
 
   // Bottom tabs; low-frequency pages and settings live on the 我的 page (⌘K opens it too).
-  const COCKPIT_TABS = [["对话", "chat", "thread"], ["看板", "board", "board"], ["我的", "mine", "persona"]];
+  const COCKPIT_TABS = globalThis.XrcPanelShell?.TABS || require("./panelShell.js").TABS;
   const THEME_CHOICES = [["system", "跟随系统"], ["light", "浅色"], ["dark", "深色"]];
   // Actions that work inside the 我的 page and keep it open.
   const MINE_STAYS = new Set(["theme", "theme-set", "ip", "reset", "save-persona", "forget-memory", "profile", "model", "model-page"]);

@@ -450,10 +450,10 @@ test('unified big-interaction extension loads the xhs workspace and shares commu
   assert.ok(manifest.host_permissions.includes('https://www.xiaohongshu.com/*'))
   assert.ok(manifest.host_permissions.includes('https://creator.xiaohongshu.com/*'))
   assert.ok(manifest.permissions.includes('debugger'))
-  assert.deepEqual(manifest.content_scripts[6].js, ['statusLight.js', 'panelShell.js', 'modelAccess.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/content.js'])
+  assert.deepEqual(manifest.content_scripts[6].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/content.js'])
   assert.deepEqual(manifest.content_scripts[7].js, ['xhs/creator-main.js'])
   assert.equal(manifest.content_scripts[7].world, 'MAIN')
-  assert.deepEqual(manifest.content_scripts[8].js, ['statusLight.js', 'panelShell.js', 'modelAccess.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/creator.js', 'xhs/manager-core.js', 'xhs/manager.js'])
+  assert.deepEqual(manifest.content_scripts[8].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/creator.js', 'xhs/manager-core.js', 'xhs/manager.js'])
   assert.match(background, /"xhs\/tasks\.js", "xhs\/poster\.js", "xhs\/receipt\.js", "xhs\/background\.js"/)
   assert.match(xhsBackground, /globalThis\.xrcChatCompletion/)
   assert.match(xhsBackground, /xhsia-model-ready/)
@@ -484,15 +484,15 @@ test('platform task cards pick one due task at a time and keep chat as the defau
   const studio = await readFile(new URL('../../tools/x-reply-clipboard-extension/xhs/studio.js', import.meta.url), 'utf8')
   assert.match(studio, /xhsia-task-set/)
   assert.match(studio, /xhsia-task-run-now/)
-  assert.match(studio, /dataset\.taskCard/)
+  assert.match(studio, /PlatformBoard\.taskCard/)
   assert.match(juejinContent, /let activeView = "chat"/)
   assert.match(juejinContent, /showView\("chat"\)/)
-  assert.match(juejinContent, /dataset\.taskCard/)
+  assert.match(juejinContent, /PlatformBoard\.taskCard/)
   assert.match(juejinContent, /jjia-scheduler-kick/)
   assert.doesNotMatch(await readFile(new URL('../../tools/x-reply-clipboard-extension/juejin/background.js', import.meta.url), 'utf8'), /for \(const task of \["checkin", "pin", "article"\]\)[\s\S]{0,120}chrome\.tabs\.create/)
 })
 
-test('three platforms share bottom tabs 对话 / 看板 / 我的 and merge schedule with data', async () => {
+test('platforms share bottom tabs 对话 / 看板 / 我的 and merge schedule with data', async () => {
   const root = new URL('../../tools/x-reply-clipboard-extension/', import.meta.url)
   const chat = await readFile(new URL('agentChat.js', root), 'utf8')
   const juejin = await readFile(new URL('juejin/content.js', root), 'utf8')
@@ -500,14 +500,11 @@ test('three platforms share bottom tabs 对话 / 看板 / 我的 and merge sched
   const studio = await readFile(new URL('xhs/studio.js', root), 'utf8')
   const studioCss = await readFile(new URL('xhs/studio.css', root), 'utf8')
 
-  assert.match(chat, /\[\["对话", "chat", "thread"\], \["看板", "board", "board"\], \["我的", "mine", "persona"\]\]/)
+  const shell = await readFile(new URL('panelShell.js', root), 'utf8')
+  assert.match(chat, /XrcPanelShell\?\.TABS/)
+  assert.match(shell, /对话.*chat.*看板.*board.*我的.*mine/)
   assert.doesNotMatch(chat, /\["排班", "schedule"|\["数据", "report"/)
-
-  for (const [label, view] of [['对话', 'chat'], ['看板', 'board'], ['我的', 'mine']]) {
-    assert.match(juejin, new RegExp(`\\["${label}", "${view}"\\]`))
-    assert.match(studio, new RegExp(`\\["${label}", "${view}"\\]`))
-  }
-  assert.match(juejin, /jjia-bottom-nav/)
+  assert.match(juejin, /XrcPanelShell\.navigation\("jjia"/)
   assert.match(juejin, /jjia-board-summary/)
   assert.match(juejin, /jjia-board-stat/)
   assert.match(juejin, /renderBoardData/)
@@ -516,7 +513,7 @@ test('three platforms share bottom tabs 对话 / 看板 / 我的 and merge sched
   assert.match(juejinCss, /\.jjia-board-summary[\s\S]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/)
 
   assert.match(studio, /panel\.dataset\.xhsiaStudio = "1"/)
-  assert.match(studio, /xhsia-bottom-nav/)
+  assert.match(studio, /XrcPanelShell\.navigation\("xhsia"/)
   assert.match(studio, /xhsia-board-summary/)
   assert.match(studio, /xhsia-board-stat/)
   assert.match(studio, /renderBoardSummary/)

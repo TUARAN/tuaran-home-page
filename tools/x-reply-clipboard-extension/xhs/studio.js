@@ -51,17 +51,8 @@
     if (!header) return null;
     panel.dataset.xhsiaStudio = "1";
 
-    const tabs = element("nav", "xhsia-bottom-nav");
+    const tabs = XrcPanelShell.navigation("xhsia", "小红书", setView);
     tabs.dataset.xhsiaStudio = "1";
-    tabs.setAttribute("role", "tablist");
-    tabs.setAttribute("aria-label", "小红书工作区视图");
-    for (const [label, view] of [["对话", "chat"], ["看板", "board"], ["我的", "mine"]]) {
-      const button = element("button", "xhsia-view-tab", label);
-      button.type = "button";
-      button.dataset.xhsiaView = view;
-      button.setAttribute("role", "tab");
-      tabs.append(button);
-    }
 
     const chatView = element("div", "xhsia-chat-view");
     chatView.dataset.xhsiaChatView = "";
@@ -79,9 +70,13 @@
 
     const tasksView = element("div", "xhsia-tasks-view xhsia-board-view");
     const tasksHint = element("p", "xhsia-chat-hint", "看板：排班与数据。勾选任务加入队列；后台只复用一个执行页签，完成后按到期顺序切换下一个任务。");
+    const board = PlatformBoard.create({
+      metrics: [["comment", "评论"], ["post", "笔记发布"], ["visibility", "可见性调整"],
+        ["failed", "失败回执"], ["limited", "受限回执"], ["skipped", "跳过回执"]]
+    });
     const boardSummary = element("div", "xhsia-board-summary");
     const cards = element("div", "xhsia-task-cards");
-    tasksView.append(tasksHint, boardSummary, cards);
+    tasksView.append(board.element, tasksHint, element("strong", "ia-task-group", "当前页面 · 本次运行"), boardSummary, cards);
 
     const mineView = element("div", "xhsia-mine-view");
     const mineTitle = element("div", "xhsia-mine-title");
@@ -135,26 +130,14 @@
 
     function renderCards() {
       cards.replaceChildren();
-      for (const task of taskApi.TASKS) {
-        const card = element("article", "xhsia-task-card");
-        card.dataset.taskCard = task.id;
-        const head = element("div", "xhsia-task-card-head");
-        const title = element("div", "xhsia-task-card-title");
-        title.append(element("strong", "", task.label), element("small", "", taskStatus(task, data.settings, data.state, data.scheduler)));
-        const toggleLabel = element("label", "xhsia-task-switch");
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked = Boolean(data.settings.enabled?.[task.id]);
-        checkbox.setAttribute("aria-label", `${task.label} 加入排班`);
+      for (const task of PlatformBoard.groupedTasks(cards, taskApi.TASKS, data.settings.enabled)) {
+        const { card, checkbox } = PlatformBoard.taskCard("xhsia", task, taskStatus(task, data.settings, data.state, data.scheduler), data.settings.enabled?.[task.id]);
         checkbox.onchange = async () => {
           checkbox.disabled = true;
           const result = await runtimeMessage({ type: "xhsia-task-set", task: task.id, enabled: checkbox.checked });
           appendMessage("assistant", result.ok ? `${task.label}${checkbox.checked ? "已加入排班" : "已移出排班"}。` : (result.error || "任务设置失败"));
           await refresh();
         };
-        toggleLabel.append(checkbox, element("span", "", "排班"));
-        head.append(title, toggleLabel);
-        card.append(head, element("p", "xhsia-task-desc", task.description));
         const controls = element("div", "xhsia-task-card-controls");
         if (task.hasPace) {
           const paceLabel = element("label", "xhsia-task-pace");
@@ -219,6 +202,14 @@
       const active = document.activeElement;
       if (!(active && cards.contains(active))) renderCards();
       renderBoardSummary();
+      if (activeView === "board") {
+        try {
+          const { xhsiaHistory } = await chrome.storage.local.get("xhsiaHistory");
+          board.update(xhsiaHistory?.days || {});
+        } catch {
+          board.error("本机日报读取失败，请刷新页面。");
+        }
+      }
       paintFrame();
       return data;
     }
@@ -278,10 +269,6 @@
       chips.append(chip);
     }
 
-    tabs.addEventListener("click", (event) => {
-      const view = event.target.closest("[data-xhsia-view]")?.dataset.xhsiaView;
-      if (view) setView(view);
-    });
     panel.querySelector("[data-xhsia-settings]")?.addEventListener("click", () => {
       setView("mine");
     });

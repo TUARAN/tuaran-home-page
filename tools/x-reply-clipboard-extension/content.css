@@ -5162,32 +5162,18 @@
 #x-reply-clipboard-panel .xrc-flow-detail-row[data-state="blocked"] .xrc-flow-detail-status,
 #x-reply-clipboard-panel .xrc-flow-detail-row[data-state="unknown"] .xrc-flow-detail-status { color: #b4232d; }
 #x-reply-clipboard-panel .xrc-flow-detail-row[data-state="stopping"] .xrc-flow-detail-status { color: #a96409; }
-
-#x-reply-clipboard-panel .xrc-daily-counts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
-#x-reply-clipboard-panel .xrc-daily-counts span { display: grid; gap: 1px; padding: 3px 2px; border: 1px solid var(--xrc-line); border-radius: 6px; text-align: center; color: var(--xrc-muted); font-size: 10px; background: color-mix(in srgb, var(--xrc-soft) 40%, #fff); }
-#x-reply-clipboard-panel .xrc-daily-counts b { color: var(--xrc-text); font-size: 13px; }
 #x-reply-clipboard-panel .xrc-daily-auto { display: grid; gap: 4px; margin-top: 6px; padding: 6px 9px; border: 1px solid var(--xrc-line); border-radius: 8px; background: var(--xrc-soft); }
 #x-reply-clipboard-panel .xrc-daily-auto small { color: var(--xrc-muted); font-size: 10px; line-height: 1.45; }
 #x-reply-clipboard-panel .xrc-daily-auto [data-xrc-daily-uploaded] { color: var(--xrc-text); font-weight: 700; }
 #x-reply-clipboard-panel .xrc-report-section-title,
-#x-reply-clipboard-panel .xrc-report-month,
 #x-reply-clipboard-panel .xrc-report-filter { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-#x-reply-clipboard-panel .xrc-report-section-title strong,
-#x-reply-clipboard-panel .xrc-report-month strong { font-size: 12px; }
+#x-reply-clipboard-panel .xrc-report-section-title strong { font-size: 12px; }
 #x-reply-clipboard-panel .xrc-report-section-title small,
 #x-reply-clipboard-panel .xrc-report-filter,
 #x-reply-clipboard-panel .xrc-report-status { color: var(--xrc-muted); font-size: 10px; }
 #x-reply-clipboard-panel .xrc-report-status { margin: 0; }
 #x-reply-clipboard-panel .xrc-report-filter select,
 #x-reply-clipboard-panel .xrc-report-filter input { min-width: 0; max-width: 70%; padding: 5px 7px; border: 1px solid var(--xrc-line); border-radius: 7px; background: var(--xrc-soft); color: var(--xrc-text); font: inherit; }
-#x-reply-clipboard-panel .xrc-report-month > div { display: flex; align-items: center; gap: 9px; color: var(--xrc-muted); font-size: 11px; }
-#x-reply-clipboard-panel .xrc-report-month button { width: 26px; height: 26px; border: 1px solid var(--xrc-line); border-radius: 8px; background: var(--xrc-soft); color: var(--xrc-text); cursor: pointer; font-size: 18px; }
-#x-reply-clipboard-panel .xrc-report-weekdays,
-#x-reply-clipboard-panel .xrc-report-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
-#x-reply-clipboard-panel .xrc-report-weekdays { color: var(--xrc-muted); font-size: 10px; }
-#x-reply-clipboard-panel .xrc-report-calendar button { position: relative; min-height: 32px; border: 1px solid transparent; border-radius: 8px; background: var(--xrc-soft); color: var(--xrc-text); cursor: pointer; font: inherit; font-size: 11px; }
-#x-reply-clipboard-panel .xrc-report-calendar button.has-report::after { position: absolute; bottom: 3px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--xrc-accent); content: ""; }
-#x-reply-clipboard-panel .xrc-report-calendar button.is-selected { border-color: var(--xrc-accent); background: rgba(29, 155, 240, 0.13); font-weight: 800; }
 
 #x-reply-clipboard-panel .xrc-global-bar {
   display: grid;
@@ -6271,16 +6257,6 @@
 
 /* 智能体头像：纯色，去渐变 */
 #x-reply-clipboard-panel .xrc-agent-avatar { background: var(--xrc-accent); }
-
-/* 每日报告：日期入口收成今日标题右上角的小按钮，悬浮选择 */
-#x-reply-clipboard-panel .xrc-report-picker { position: relative; }
-#x-reply-clipboard-panel .xrc-report-picker-btn { padding: 3px 9px; border: 1px solid var(--xrc-line); border-radius: 999px; background: transparent; color: var(--xrc-muted); cursor: pointer; font: inherit; font-size: 11px; }
-#x-reply-clipboard-panel .xrc-report-picker-btn:hover,
-#x-reply-clipboard-panel .xrc-report-picker-btn[aria-expanded="true"] { color: var(--xrc-text); border-color: var(--xrc-text); }
-#x-reply-clipboard-panel .xrc-report-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; display: grid; gap: 8px; width: 232px; padding: 10px; border: 1px solid var(--xrc-line); border-radius: 12px; background: var(--xrc-elevated); box-shadow: var(--xrc-float-shadow); }
-#x-reply-clipboard-panel .xrc-report-pop[hidden] { display: none; }
-#x-reply-clipboard-panel .xrc-report-pop .xrc-report-month { justify-content: center; }
-#x-reply-clipboard-panel .xrc-report-pop .xrc-report-calendar button { min-height: 28px; }
 
 /* 每日计划 */
 #x-reply-clipboard-panel .xrc-daily-plan-form { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)) auto; gap: 8px; align-items: end; }

@@ -1,6 +1,6 @@
 "use strict";
 
-if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "outcomeExperiment.js", "outcomeLookback.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js", "juejin/core.js", "juejin/receipt.js", "juejin/background.js", "xhs/tasks.js", "xhs/poster.js", "xhs/receipt.js", "xhs/background.js", "csdn/core.js", "csdn/receipt.js", "csdn/background.js");
+if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "modelAccess.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "outcomeExperiment.js", "outcomeLookback.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js", "juejin/core.js", "juejin/receipt.js", "juejin/background.js", "xhs/tasks.js", "xhs/poster.js", "xhs/receipt.js", "xhs/background.js", "csdn/core.js", "csdn/receipt.js", "csdn/background.js");
 
 const leaderboard = globalThis.XrcLeaderboard || (typeof require === "function" ? require("./leaderboard.js") : null);
 const taskEngineApi = globalThis.XrcTaskEngine || (typeof require === "function" ? require("./taskEngine.js") : null);
@@ -323,11 +323,14 @@ function resolvePromptBundle(settings = {}, market = "zh") {
 // 模型只有两种：默认模型走 2aran 代理（密钥在站点服务端，插件包里没有）；
 // 自定义模型是任意 OpenAI 兼容接口（接口地址 + 可选密钥 + 模型名）。
 function normalizeModelBaseUrl(value) {
+  const access = globalThis.XrcModelAccess;
+  if (access) return access.normalizeBaseUrl(value);
   const raw = String(value || "").trim().replace(/\/+$/u, "").replace(/\/chat\/completions$/u, "");
   if (!/^https?:\/\/[^\s/]+/iu.test(raw)) return "";
   return raw;
 }
 
+// ready 只看模型表单是否填全；默认模型的邀请码在 chatCompletion / xrcModelStatus 里按平台核对。
 function resolveModelConfig(settings = {}) {
   if (settings?.modelMode === "custom") {
     const baseUrl = normalizeModelBaseUrl(settings.customBaseUrl);
@@ -441,9 +444,22 @@ function modelErrorText(config, status, data) {
 }
 
 // 唯一的模型调用口。body 用标准 OpenAI chat 格式；返回 { content, finishReason, model, label }。
-async function chatCompletion(body = {}, { signal, timeoutMs = 30000, settings } = {}) {
-  const config = settings?.model || resolveModelConfig(settings || await readStoredAiSettings());
-  if (!config.ready) throw modelNotReadyError();
+// platform 决定用哪套设置：默认跟随统一设置，掘金、小红书、CSDN 开了单独设置时用各自的。
+// settings.model 是调用方已经算好的配置（X 写作链路、模型测试），这时只按平台补邀请码。
+const MISSING_SECRET_TEXT = "默认模型需要社区邀请码：在任一平台的「我的」填一次即可（四个平台共用），或在模型设置里改用自定义模型";
+
+async function readPlatformSecret(platform) {
+  const access = globalThis.XrcModelAccess;
+  const read = access ? access.readSecret(platform) : globalThis.XrcCommunityReceipt?.readSecret?.();
+  return String(await Promise.resolve(read).catch(() => "") || "").trim();
+}
+
+async function chatCompletion(body = {}, { signal, timeoutMs = 30000, settings, platform = "x" } = {}) {
+  const access = globalThis.XrcModelAccess;
+  let config = settings?.model;
+  if (!config && access) config = await access.resolve(platform, settings ? { settings } : {});
+  if (!config) config = resolveModelConfig(settings || await readStoredAiSettings());
+  if (config.mode === "custom" && !(config.baseUrl && config.model)) throw modelNotReadyError();
   const payload = { ...body, stream: false };
   delete payload.thinking;
   let url;
@@ -453,8 +469,8 @@ async function chatCompletion(body = {}, { signal, timeoutMs = 30000, settings }
     payload.model = config.model;
     if (config.apiKey) headers.authorization = `Bearer ${config.apiKey}`;
   } else {
-    const secret = String(await globalThis.XrcCommunityReceipt?.readSecret?.().catch(() => "") || "").trim();
-    if (!secret) throw new Error("默认模型需要社区邀请码：请用站长发的插件包，或在模型设置里改用自定义模型");
+    const secret = String(config.secret || "").trim() || await readPlatformSecret(platform);
+    if (!secret) throw new Error(MISSING_SECRET_TEXT);
     url = DEFAULT_MODEL_ENDPOINT;
     delete payload.model;
     headers["x-community-action-secret"] = secret;
@@ -481,12 +497,49 @@ async function chatCompletion(body = {}, { signal, timeoutMs = 30000, settings }
 }
 
 globalThis.xrcChatCompletion = chatCompletion;
-globalThis.xrcModelReady = async function xrcModelReady() {
+// 四个平台共用的就绪判断：默认模型要有邀请码，自定义模型要有接口地址和模型名。
+async function xrcModelStatus(platform = "x") {
+  const access = globalThis.XrcModelAccess;
+  if (access) return access.status(platform);
   const config = resolveModelConfig(await readStoredAiSettings());
-  if (config.ready) return true;
-  const secret = String(await globalThis.XrcCommunityReceipt?.readSecret?.().catch(() => "") || "").trim();
-  return Boolean(secret);
+  const hasSecret = Boolean(await readPlatformSecret(platform));
+  const ready = config.mode === "custom" ? config.ready : hasSecret;
+  return { ok: ready, ready, mode: config.mode, label: config.label, source: "shared", hasSecret, reason: ready ? "" : (config.mode === "custom" ? "自定义模型缺少接口地址或模型名" : "默认模型需要社区邀请码") };
+}
+
+globalThis.xrcModelStatus = xrcModelStatus;
+globalThis.xrcModelReady = async function xrcModelReady(platform = "x") {
+  return (await xrcModelStatus(platform)).ready === true;
 };
+
+// 面板读模型状态、保存「本平台单独设置」都走这两条消息，不回传任何密钥原文。
+if (globalThis.chrome?.runtime?.onMessage?.addListener) {
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message?.type !== "xrc-model-status" && message?.type !== "xrc-model-override") return undefined;
+    if (sender?.id && sender.id !== chrome.runtime.id) { sendResponse({ ok: false, error: "INVALID_SENDER" }); return false; }
+    (async () => {
+      const platform = String(message.platform || "x");
+      if (message.type === "xrc-model-override") {
+        const access = globalThis.XrcModelAccess;
+        if (!access) throw new Error("模型设置模块没有加载");
+        const patch = message.patch && typeof message.patch === "object" ? message.patch : {};
+        const allowed = ["enabled", "secret", "modelMode", "customBaseUrl", "customModel", "customApiKey"];
+        // 留空的密钥类字段表示「不改」，要清空请传 clear 列表。
+        const next = {};
+        for (const field of allowed) {
+          if (!(field in patch)) continue;
+          if ((field === "secret" || field === "customApiKey") && !String(patch[field] || "").trim()) continue;
+          next[field] = patch[field];
+        }
+        for (const field of Array.isArray(message.clear) ? message.clear : []) if (allowed.includes(field)) next[field] = "";
+        await access.saveOverride(platform, next);
+      }
+      const result = await xrcModelStatus(platform);
+      return { ...result, text: globalThis.XrcModelAccess?.statusText?.(result) || "" };
+    })().then(sendResponse).catch((error) => sendResponse({ ok: false, ready: false, error: error?.message || "模型状态读取失败" }));
+    return true;
+  });
+}
 
 // 旧调用口保留形状：按 body 调 chatCompletion，返回带 json() 的结果。
 async function fetchConfiguredModel(_url, options = {}) {

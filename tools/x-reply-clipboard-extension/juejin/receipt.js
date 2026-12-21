@@ -52,14 +52,17 @@
   async function storageSet(config) {
     const chrome = root.chrome;
     if (!chrome?.storage?.local) return;
-    await chrome.storage.local.set({ [STORAGE_KEY]: config });
+    // 邀请码统一存在 XrcModelAccess；平台副本不再写，避免旧值和统一设置分叉。
+    const toStore = root.XrcModelAccess ? { ...config, secret: "" } : config;
+    await chrome.storage.local.set({ [STORAGE_KEY]: toStore });
   }
 
   async function readSharedSecret(stored) {
+    if (root.XrcModelAccess) return root.XrcModelAccess.readSecret(PLATFORM);
     const chromeApi = root.chrome;
-    let secret = String(stored.secret || "").trim();
-    if (secret || !chromeApi?.storage?.local) return secret;
-  const xStored = await chromeApi.storage.local.get("xrcCommunityReport");
+    const own = String(stored.secret || "").trim();
+    if (own || !chromeApi?.storage?.local) return own;
+    const xStored = await chromeApi.storage.local.get("xrcCommunityReport");
     return String(xStored?.xrcCommunityReport?.secret || "").trim();
   }
 
@@ -159,9 +162,20 @@
   }
 
   async function saveSecret(secret) {
+    const value = String(secret || "").trim();
+    const access = root.XrcModelAccess;
+    if (access) await access.saveSecret(PLATFORM, value);
     const config = await ensureConfig();
-    config.secret = String(secret || "").trim();
-    await storageSet(config);
+    if (!access) {
+      config.secret = value;
+      await storageSet(config);
+      const chrome = root.chrome;
+      if (chrome?.storage?.local) {
+        const stored = await chrome.storage.local.get("xrcCommunityReport");
+        const shared = stored?.xrcCommunityReport && typeof stored.xrcCommunityReport === "object" ? stored.xrcCommunityReport : {};
+        await chrome.storage.local.set({ xrcCommunityReport: { ...shared, secret: value } });
+      }
+    }
     if (config.secret) await enqueue(() => postCurrent());
     return config.secret;
   }
@@ -183,10 +197,13 @@
         const data = await response.json();
         const secret = String(data?.secret || "").trim();
         if (!secret) return "";
-        config.secret = secret;
-        await storageSet(config);
+        if (root.XrcModelAccess) config.secret = await root.XrcModelAccess.adoptBundledSecret(secret) || secret;
+        else {
+          config.secret = secret;
+          await storageSet(config);
+        }
         await postCurrent();
-        return secret;
+        return config.secret;
       } catch (error) {
         return "";
       }

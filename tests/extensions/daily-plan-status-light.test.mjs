@@ -195,28 +195,41 @@ test('面板外壳：四个平台同一套头部图标，关闭只隐藏，工�
   assert.match(agentChat, /`v\$\{version\} · X`/);
 });
 
-test('三平台模型卡默认只显示脱敏摘要，编辑框在折叠区内', async () => {
-  const source = await readFile(new URL('panelShell.js', extensionDir), 'utf8');
+test('模型卡在后台不响应时读取本机 Key，修改后保存并恢复只读脱敏', async () => {
+  const data = { xrcCommunityReport: { secret: 'sample-invite-1357', queue: [1] } };
   const sandbox = {
     document: { createElement: tag => ({
-      tag, dataset: {}, children: [], setAttribute() {}, classList: { toggle() {} },
-      append(...children) { this.children.push(...children); }
+      tag, children: [], setAttribute() {}, focus() {},
+      append(...nodes) { this.children.push(...nodes); }
     }) },
-    chrome: { runtime: { sendMessage(message, done) {
-      assert.equal(message.type, 'xrc-model-status');
-      done({ ready: true, mode: 'default', maskedKey: '••••1357' });
+    chrome: { runtime: { sendMessage() {} }, storage: { local: {
+      async get() { return structuredClone(data); },
+      async set(patch) { Object.assign(data, patch); }
     } } }
   };
-  new Function('globalThis', 'module', source)(sandbox, undefined);
-  for (const platform of ['juejin', 'xhs', 'csdn']) {
+  for (const file of ['panelShell.js', 'modelAccess.js']) {
+    new Function('globalThis', 'module', await readFile(new URL(file, extensionDir), 'utf8'))(sandbox, undefined);
+  }
+  for (const platform of ['x', 'juejin', 'xhs', 'csdn']) {
     const card = sandbox.XrcPanelShell.modelCard(platform);
     await card.refresh();
-    const [details] = card.element.children;
-    assert.equal(card.element.children.length, 1);
-    assert.equal(details.tag, 'details');
-    assert.ok(!details.open);
-    assert.equal(details.children[0].tag, 'summary');
-    assert.equal(details.children[0].textContent, '内置模型 · Key ••••1357');
-    assert.equal(details.children.find(node => node.tag === 'input').type, 'password');
+    const [label, row] = card.element.children;
+    const [input, button] = row.children;
+    assert.match(label.textContent, /（平台共用）/);
+    assert.equal(input.value, '••••1357');
+    assert.equal(input.readOnly, true);
+    assert.equal(button.textContent, '修改');
+    await button.onclick();
+    assert.equal(input.value, '');
+    assert.equal(input.type, 'password');
+    assert.equal(input.readOnly, false);
+    assert.equal(button.textContent, '保存');
+    if (platform === 'csdn') input.value = 'new-invite-4321';
+    await card.refresh();
+    await button.onclick();
+    assert.equal(input.readOnly, true);
+    assert.equal(input.value, platform === 'csdn' ? '••••4321' : '••••1357');
+    assert.equal(button.textContent, '修改');
   }
+  assert.deepEqual(data.xrcCommunityReport, { secret: 'new-invite-4321', queue: [1] });
 });

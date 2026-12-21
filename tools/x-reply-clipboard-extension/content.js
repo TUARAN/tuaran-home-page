@@ -4093,7 +4093,7 @@
         if (!inOrder) for (const card of cards) list.append(card);
         section.hidden = !cards.some((card) => !card.hidden);
       }
-      desk.querySelector("[data-xrc-queue-count]").textContent = `${count} 项已排班`;
+      desk.querySelector("[data-xrc-queue-count]").textContent = `共 ${ordered.length} 项 · 已排班 ${count} · 未排班 ${ordered.length - count}`;
       desk.querySelector("[data-xrc-library-empty]").hidden = [...library.querySelectorAll(".xrc-library-card")].some((card) => !card.hidden);
     }
     const empty = desk?.querySelector("[data-xrc-task-empty]");
@@ -9642,9 +9642,13 @@
         if (!scheduleLoaded) return null;
         const now = Date.now();
         const { nextMode } = homeLiveModes(now);
+        const modes = flowTasksForAccount();
+        const scheduledCount = modes.filter(([mode]) => scheduleRuleEnabled(mode, taskSchedule.rules?.[mode])
+          || taskSchedule.manualFocusMode === mode || taskSchedule.current === mode).length;
         const wait = nextMode ? scheduledWaitInfo(nextMode, now) : null;
         return {
           enabled: taskSchedule.enabled === true,
+          scheduledCount, totalCount: modes.length,
           nextLabel: nextMode ? (TASK_MODE_LABELS[nextMode] || nextMode) : "",
           nextAt: wait?.remaining > 0 ? now + wait.remaining : 0,
           sliceStartedAt: Number(taskSchedule.startedAt) || 0,
@@ -10117,7 +10121,7 @@
             </section>
             <div class="xrc-task-workspace" data-xrc-task-workspace>
             <section class="xrc-queue-column" data-xrc-drop="queue" aria-label="已排班"><h3>已排班 <small data-xrc-queue-count></small></h3>
-            <p data-xrc-task-empty hidden>还没有加入任务，从右侧勾选或拖入即可。</p>
+            <p data-xrc-task-empty hidden>从未排班列表勾选或拖入任务。</p>
             <section class="xrc-schedule-board" data-xrc-schedule-board aria-label="实时排班情况">
               <ul class="xrc-desk-now-list" aria-label="当前任务">
                 <li class="xrc-schedule-item" data-phase="now" data-pulse="waiting" data-xrc-desk-now-row role="status" hidden>
@@ -10707,9 +10711,10 @@
       panel.querySelector("[data-xrc-schedule-toggle]")?.addEventListener("click", onScheduleToggle);
       const desk = panel.querySelector("[data-xrc-schedule-desk]");
       let participationSaving = false;
+      let participationQueue = Promise.resolve();
       const feedback = (text) => { desk.querySelector("[data-xrc-workspace-feedback]").textContent = text; };
-      const setParticipation = async (mode, enabled) => {
-        if (!FLOW_TASKS.some(([key]) => key === mode) || participationSaving) return;
+      const saveParticipation = async (mode, enabled) => {
+        if (!FLOW_TASKS.some(([key]) => key === mode)) return;
         if (mode === liveScheduleOccupant()) { feedback("当前执行中的任务请先在详情页暂停。"); renderPanel(); return; }
         participationSaving = true;
         try {
@@ -10720,8 +10725,16 @@
         } catch (error) { feedback(error?.message || "保存失败，请重试"); }
         finally { participationSaving = false; renderPanel(); }
       };
+      // 每次在上一笔写回之后再合并规则，连续勾选不会丢掉第二项。
+      const setParticipation = (mode, enabled) => {
+        const save = () => saveParticipation(mode, enabled);
+        participationQueue = participationQueue.then(save, save);
+        return participationQueue;
+      };
       desk.addEventListener("change", (event) => {
-        if (event.target.matches("[data-xrc-library-enable]")) void setParticipation(event.target.closest("[data-mode]").dataset.mode, event.target.checked);
+        if (!event.target.matches("[data-xrc-library-enable], [data-xrc-schedule-enabled]")) return;
+        event.stopPropagation();
+        void setParticipation(event.target.closest("[data-mode]").dataset.mode, event.target.checked);
       });
       let draggingRow = null;
       let dropRow = null;

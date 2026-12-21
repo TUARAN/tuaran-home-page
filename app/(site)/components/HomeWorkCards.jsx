@@ -22,8 +22,9 @@ function CardLink({ href, children, className }) {
   return <Link href={href} className={className}>{children}</Link>
 }
 
+const llmBookHref = '/books/llm-underlying-logic'
 const homeBooks = [...PUBLISHED_WORKS].sort(
-  (a, b) => Number(b.href === '/books/llm-underlying-logic') - Number(a.href === '/books/llm-underlying-logic'),
+  (a, b) => Number(b.href === llmBookHref) - Number(a.href === llmBookHref),
 )
 
 export function HomeBookCards() {
@@ -43,7 +44,13 @@ export function HomeBookCards() {
         {homeBooks.map((book) => (
           <CardLink key={book.title} href={book.href} className="home-work-card home-book-card">
             <span className="home-book-cover">
-              <Image src={book.image} alt={`${book.title}封面`} fill sizes="(max-width: 640px) 56px, 92px" className="object-contain" />
+              <Image
+                src={book.image}
+                alt={`${book.title}封面`}
+                fill
+                sizes="(max-width: 640px) 56px, 92px"
+                className={book.href === llmBookHref ? 'object-cover' : 'object-contain'}
+              />
             </span>
             <span className="home-work-copy">
               <span className="home-work-meta">{book.year} · {book.type}{book.publisher ? ` · ${book.publisher}` : ''} · {book.status}</span>

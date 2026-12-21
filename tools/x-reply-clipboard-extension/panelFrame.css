@@ -11,7 +11,7 @@
   --iaf-grey: rgba(120, 130, 140, 0.32);
   --iaf-ring: var(--iaf-grey);
   --iaf-base-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
-  border-color: var(--iaf-ring);
+  border: 1px solid var(--iaf-ring);
   box-shadow: 0 0 0 1px var(--iaf-ring), var(--iaf-base-shadow);
   transition: border-color 0.4s ease, box-shadow 0.4s ease;
 }
@@ -88,6 +88,8 @@
   line-height: 1.5;
 }
 .iaf-model-card[hidden], .iaf-model-card [hidden] { display: none !important; }
+.iaf-model-summary { cursor: pointer; font-weight: 600; }
+.iaf-model-settings[open] > * + * { margin-top: 8px; }
 .iaf-model-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .iaf-model-head strong { font-size: 13px; }
 .iaf-model-pill {

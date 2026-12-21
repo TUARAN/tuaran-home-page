@@ -175,3 +175,11 @@ test('section line style stays on the homepage palette', () => {
     /:root\[data-ui='classic'\] \.home-section-title,\s*:root\[data-ui='classic'\] \.home-contact-panel h2,\s*:root\[data-ui='classic'\] \.home-section-couplet \{\s*font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;/,
   )
 })
+
+test('mobile trending heading links directly to the responsive opinion workspace', () => {
+  const signals = read('app/(site)/components/HomeOpinionSignals.jsx')
+  assert.match(signals, /home-opinion-mobile-heading md:hidden">\s*<Link href="\/public-opinion"[^>]*>\s*<T zh="热点观察"/)
+  const workspace = read('app/(site)/public-opinion/PublicOpinionClient.jsx')
+  assert.match(workspace, /grid-cols-1 lg:grid-cols-\[232px_minmax\(0,1fr\)\]/)
+  assert.match(workspace, /<nav className="[^"]*overflow-x-auto[^"]*" aria-label="舆情分析栏目"/)
+})

@@ -812,9 +812,7 @@
     }
     modeSection.append(modeChoices, element("small", "", "模式切换影响下一次任务；待确认内容仍需先核对。"));
     ui.settingsPane.append(modeSection);
-    // 模型与邀请码：默认跟随四个平台的统一设置，也可以只给掘金单独设置（panelShell.js）。
     ui.modelCard = globalThis.XrcPanelShell?.modelCard?.("juejin", {
-      saveSecret: (value) => receipt.saveSecret(value),
       onStatus: (result) => {
         modelReady = result?.ready === true;
         const resume = pendingStart;

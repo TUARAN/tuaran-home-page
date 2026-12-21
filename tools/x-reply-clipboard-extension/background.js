@@ -1889,6 +1889,9 @@ async function focusTaskTab(mode, sender, { start = false, accountHandle = "", a
       await writeTaskTabs(tabs);
     }
   }
+  if (!sender?.tab?.id && !await hasOpenXSiteTab()) {
+    return { ok: false, skipped: true, mode: selected, reason: "未打开 X 页面，打开后自动运行" };
+  }
   const destination = await launchTaskTabUrl(selected, sender?.tab?.url, { start, accountHandle: handle, pruneSearchStart });
   const url = destination || `${pageOrigin(sender?.tab?.url)}/home?xrcAssistant=${encodeURIComponent(selected)}`;
   if (await taskWindowCount(tabs) >= MAX_TASK_WINDOWS) {
@@ -1923,6 +1926,21 @@ async function activateTabIfNeeded(tabId, windowId, activate) {
   if (Number.isInteger(windowId)) await chrome.windows?.update?.(windowId, { focused: true });
 }
 
+async function openXSiteTabs() {
+  try {
+    if (!chrome.tabs?.query) return null;
+    const tabs = await chrome.tabs.query({ url: ["https://x.com/*", "https://twitter.com/*"] });
+    return Array.isArray(tabs) ? tabs : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+async function hasOpenXSiteTab() {
+  const tabs = await openXSiteTabs();
+  return tabs === null ? true : tabs.length > 0;
+}
+
 async function findReusableScheduledXTab(accountHandle = "") {
   if (!chrome.tabs?.query || !chrome.tabs?.sendMessage) return null;
   let candidates;
@@ -1948,7 +1966,7 @@ async function findReusableScheduledXTab(accountHandle = "") {
       // This X tab has not loaded the extension or belongs to another profile.
     }
   }
-  return waiting.length === 1 ? waiting[0] : null;
+  return waiting[0] || null;
 }
 
 // `note.cause` says why no start came back, so a later reload or skip can name it.
@@ -2083,6 +2101,9 @@ async function focusScheduledTask(mode, sender, { start = true, accountHandle = 
   const shouldActivate = start && mode === "notifications"
     ? false
     : (activate == null ? !start : Boolean(activate));
+  if (start && !sender?.tab?.id && !await hasOpenXSiteTab()) {
+    return { ok: false, skipped: true, mode, reason: "未打开 X 页面，打开后自动运行" };
+  }
   let plan = await readTaskSchedule();
   const tabs = await readTaskTabs();
   let tabId = Number(plan.workTabId);
@@ -4360,6 +4381,17 @@ async function dispatchNextTask(plan, now) {
   // Keep the one shared execution tab while every task is waiting. The next
   // alarm can reuse it instead of opening a fresh X tab after each cooldown.
   if (!mode) return plan;
+  if (!await hasOpenXSiteTab()) {
+    const item = plan.items?.[mode] || {};
+    const reason = "未打开 X 页面，打开后自动运行";
+    if (item.reason !== reason) {
+      plan.items = plan.items || {};
+      plan.items[mode] = { ...item, reason };
+      await saveTaskSchedule(plan);
+    }
+    noteEngine(mode, "waiting-site", reason);
+    return plan;
+  }
   const item = plan.items[mode] || {};
   plan.current = mode;
   plan.startedAt = now;

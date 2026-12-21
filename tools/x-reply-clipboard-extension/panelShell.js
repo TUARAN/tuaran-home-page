@@ -203,7 +203,42 @@
     return tabs;
   }
 
-  const api = { TABS, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard };
+  function chat(view, placeholder, onSubmit, hint) {
+    view.classList.add("ia-chat");
+    const thread = document.createElement("div");
+    thread.className = "ia-chat-log";
+    thread.setAttribute("role", "log");
+    thread.setAttribute("aria-label", "对话记录");
+    const chips = document.createElement("div");
+    chips.className = "ia-chat-actions";
+    const composer = document.createElement("div");
+    composer.className = "ia-chat-compose";
+    const input = document.createElement("textarea");
+    input.rows = 2;
+    input.placeholder = placeholder;
+    input.setAttribute("aria-label", "输入消息");
+    const send = document.createElement("button");
+    send.type = "button";
+    send.textContent = "发送";
+    const submit = () => {
+      const value = input.value;
+      if (!value.trim()) return;
+      input.value = "";
+      return onSubmit(value);
+    };
+    send.onclick = submit;
+    input.addEventListener("keydown", event => {
+      if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+      event.preventDefault();
+      submit();
+    });
+    composer.append(input, send);
+    if (hint) view.append(hint);
+    view.append(thread, chips, composer);
+    return { thread, chips, input, send };
+  }
+
+  const api = { TABS, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard };
   root.XrcPanelShell = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

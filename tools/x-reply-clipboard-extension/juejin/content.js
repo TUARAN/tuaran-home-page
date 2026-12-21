@@ -738,8 +738,9 @@
 
     ui.workspace = element("div", "jjia-workspace jjia-agent-shell");
     ui.agentHint = element("p", "jjia-agent-hint");
-    ui.agentThread = element("div", "jjia-agent-thread");
-    ui.chips = element("div", "jjia-agent-chips");
+    const chat = XrcPanelShell.chat(ui.workspace, "例如：帮我签到补签", handleAgentSubmit, ui.agentHint);
+    ui.agentThread = chat.thread;
+    ui.chips = chat.chips;
     for (const [label, action] of [["签到补签", "checkin"], ["今日状态", "status"], ["发布沸点", "pin"], ["写文章", "article"], ["看板", "board"]]) {
       const chip = element("button", "jjia-chip", label);
       chip.type = "button";
@@ -747,23 +748,6 @@
       else chip.onclick = () => handleAgentChip(action);
       ui.chips.append(chip);
     }
-    const composer = element("div", "jjia-agent-composer");
-    ui.agentInput = element("textarea", "jjia-agent-input");
-    ui.agentInput.rows = 2;
-    ui.agentInput.placeholder = "例如：帮我签到补签";
-    ui.agentSend = element("button", "jjia-agent-send", "发送");
-    ui.agentSend.type = "button";
-    const submitAgent = async () => {
-      const value = ui.agentInput.value;
-      ui.agentInput.value = "";
-      await handleAgentSubmit(value);
-    };
-    ui.agentSend.onclick = submitAgent;
-    ui.agentInput.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); submitAgent(); }
-    });
-    composer.append(ui.agentInput, ui.agentSend);
-    ui.workspace.append(ui.agentHint, ui.agentThread, ui.chips, composer);
     panel.append(ui.workspace);
     ui.tasksView = element("div", "jjia-tasks-view jjia-board-view");
     ui.boardHint = element("p", "jjia-agent-hint", "看板：排班与数据。任务由后台排班，共用一个执行页签，一次只跑一个任务。");
@@ -774,7 +758,7 @@
     });
     ui.tasksView.append(ui.board.element, ui.boardHint, ui.taskCards);
     panel.append(ui.tasksView);
-    appendAgentMessage("assistant", "我是掘金侧大互动智能体。在掘金任意页面都会按看板排班自动执行；也可在下面说「签到补签」或打开看板。模型与 X 共用。");
+    appendAgentMessage("assistant", "在掘金任意页面都会按看板排班自动执行。");
 
     ui.settingsPane = element("div", "jjia-settings"); ui.settingsPane.hidden = true;
     const settingsHeader = element("div", "jjia-settings-head");

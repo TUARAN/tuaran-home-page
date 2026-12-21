@@ -9,8 +9,7 @@
   const TASK_ID = "broadcast";
   const TASK_NAME = "fan-broadcast";
   const DEFAULT_CONTENT = `新文两篇，欢迎互三，各位大佬方便的话帮忙投投票
-1. https://blog.csdn.net/2503_91389547/article/details/171943252
-2. https://blog.csdn.net/2503_91389547/article/details/171943296
+{{文章列表}}
 
 消息是群发的，如有打扰，请各位大佬多见谅。三完之后可以私聊发一个"13" 以免看掉了，这段时间比较忙，之前没回完的后续都会一起回的`;
   const MAX_CONTENT_LENGTH = 300;
@@ -38,6 +37,43 @@
     return String(value ?? "").replace(/\r\n?/g, "\n").trim().slice(0, MAX_CONTENT_LENGTH);
   }
 
+  const ARTICLE_SLOT = "{{文章列表}}";
+
+  function blogUrl(username) {
+    if (typeof username !== "string" || !/^[a-z0-9_-]{1,80}$/i.test(username)) throw new Error("无法识别 CSDN 登录用户名");
+    return "https://blog.csdn.net/" + username;
+  }
+
+  // Only title links in owner list rows. Ignore recommendations, comments and sidebar links.
+  function articleList(html, username) {
+    const owner = blogUrl(username);
+    const list = html.split(/<div\s+class=["']article-list["'][^>]*>/i)[1]?.split(/<\/main>/i)[0] || "";
+    const links = new Set();
+    for (const row of list.split(/<div\s+class=["']article-item-box\b/i).slice(1)) {
+      const id = row.split(">")[0].match(/\bdata-articleid=["'](\d+)["']/i)?.[1];
+      const href = row.match(/<h4\b[^>]*>\s*<a\s+[^>]*?\bhref=["']([^"'?#]+)/i)?.[1];
+      const url = owner + "/article/details/" + id;
+      if (id && href?.toLowerCase() === url.toLowerCase()) links.add(url);
+    }
+    return [...links];
+  }
+
+  function resolveContent(template, articles, username) {
+    const prefix = blogUrl(username).toLowerCase() + "/article/details/";
+    if (articles.some(url => !url.toLowerCase().startsWith(prefix) || !/^\d+$/.test(url.slice(prefix.length)))) {
+      throw new Error("文章作者与绑定账号不一致");
+    }
+    const direct = template.match(/(?:[\w-]+\.)*blog\.csdn\.net\/[^\s]*?article\/details\/\d+/gi) || [];
+    if (direct.some(link => !articles.some(url => url.toLowerCase() === "https://" + link.toLowerCase()))) {
+      throw new Error("文案含当前账号列表外的文章，请改用 {{文章列表}}");
+    }
+    if (!template.includes(ARTICLE_SLOT)) return template;
+    if (articles.length < 2) throw new Error("当前账号列表不足两篇可核验文章，未生成群发文案");
+    const content = template.replaceAll(ARTICLE_SLOT, articles.slice(0, 2).map((url, i) => (i + 1) + ". " + url).join("\n"));
+    if (content.length > MAX_CONTENT_LENGTH) throw new Error("填入文章后超过 300 字，请缩短文案");
+    return content;
+  }
+
   function audienceById(id) {
     return AUDIENCES.find((item) => item.id === id) || AUDIENCES[0];
   }
@@ -56,12 +92,15 @@
   function normalizeSettings(raw) {
     const base = defaultSettings();
     const value = raw && typeof raw === "object" ? raw : {};
+    const saved = value.content === undefined ? base.content : normalizeContent(value.content);
+    // Only migrate the unchanged legacy sample. Never activate new copy on an old schedule.
+    const legacy = saved !== base.content && saved.replace(/^1\. https:\/\/blog\.csdn\.net\/[\w-]+\/article\/details\/171943252\n2\. https:\/\/blog\.csdn\.net\/[\w-]+\/article\/details\/171943296$/m, ARTICLE_SLOT) === base.content;
     return {
       ...value,
-      enabled: { broadcast: Boolean(value.enabled?.broadcast) },
+      enabled: { broadcast: !legacy && Boolean(value.enabled?.broadcast) },
       audience: audienceById(value.audience).id,
       username: normalizeUsername(value.username),
-      content: value.content === undefined ? base.content : normalizeContent(value.content),
+      content: legacy ? base.content : saved,
       panelCollapsed: Boolean(value.panelCollapsed),
       panelExpanded: Boolean(value.panelExpanded)
     };
@@ -100,18 +139,18 @@
     return ids.find(isDue) || "";
   }
 
-  function fanBroadcastPayload(input) {
+  function fanBroadcastPayload(input, articles = []) {
     const settings = normalizeSettings(input);
     const audience = audienceById(settings.audience);
     const username = normalizeUsername(input?.username ?? settings.username);
-    const content = normalizeContent(input?.content ?? settings.content);
+    const content = settings.content;
     if (!username) throw new Error("请先填写 CSDN 用户名");
     if (!content) throw new Error("请先填写群发文案");
     return {
       username,
       taskType: audience.taskType,
       channel: 0,
-      content,
+      content: resolveContent(content, articles, username),
       type: 0
     };
   }
@@ -150,6 +189,9 @@
     TASK_ID,
     TASK_NAME,
     DEFAULT_CONTENT,
+    ARTICLE_SLOT,
+    blogUrl,
+    articleList,
     MAX_CONTENT_LENGTH,
     TASKS,
     AUDIENCES,

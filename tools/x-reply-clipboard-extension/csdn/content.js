@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.36.1"; } catch { return "5.36.1"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.36.2"; } catch { return "5.36.2"; }
   })();
 
   let panel;
@@ -142,6 +142,18 @@
     if (account.toLowerCase() !== username.toLowerCase()) {
       throw Object.assign(new Error(`当前登录账号「${account}」与群发账号「${username}」不一致，请到「我的」核对并保存后再排班`), { code: "account" });
     }
+  }
+
+  async function prepareBroadcast(plan) {
+    checkAccount(plan.username);
+    let articles = [];
+    if (plan.content.includes(core.ARTICLE_SLOT) || /blog\.csdn\.net/i.test(plan.content)) {
+      const result = await runtimeMessage({ type: "csdnia-articles", username: plan.username });
+      checkAccount(plan.username);
+      if (!result.ok) throw new Error(result.error || "无法读取当前账号文章列表");
+      articles = result.articles;
+    }
+    return core.fanBroadcastPayload(plan, articles);
   }
 
   async function readAudience(username) {
@@ -387,31 +399,10 @@
     panel.append(header);
 
     ui.chatView = element("div", "csdnia-view csdnia-chat-view");
-    ui.chatView.append(element("p", "csdnia-hint", "CSDN 任务由后台排班，只复用已打开的 CSDN 页面。可以先问状态，或打开看板群发粉丝私信。"));
-    ui.thread = element("div", "csdnia-thread");
-    ui.thread.append(element("div", "csdnia-msg csdnia-msg-bot", "我是 CSDN 侧大互动智能体。通过 CSDN 官方粉丝群发（私信通道）向粉丝推送新文章；文案和对象可在「我的」修改。"));
-    ui.chips = element("div", "csdnia-chips");
-    const composer = element("div", "csdnia-composer");
-    const input = element("textarea", "csdnia-input");
-    input.rows = 2;
-    input.placeholder = "例如：现在状态怎么样";
-    const send = element("button", "csdnia-send", "发送");
-    send.type = "button";
-    composer.append(input, send);
-    ui.chatView.append(ui.thread, ui.chips, composer);
-    const submit = async () => {
-      const value = input.value;
-      input.value = "";
-      await handleSubmit(value);
-    };
-    send.onclick = submit;
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-        event.preventDefault();
-        submit();
-      }
-    });
-
+    const { thread, chips } = XrcPanelShell.chat(ui.chatView, "例如：现在状态怎么样", handleSubmit);
+    ui.thread = thread;
+    ui.chips = chips;
+    appendAgentMessage("assistant", "在「我的」核对账号并预览文章，再到「看板」安排粉丝群发。");
     ui.boardView = element("div", "csdnia-view csdnia-board-view");
     ui.boardHint = element("p", "csdnia-hint", "看板：排班与数据。发送前请确认群发对象与文案。");
     ui.board = PlatformBoard.create({ metrics: [["success", "群发提交"], ["failed", "失败或未确认"], ["limited", "额度受限"]] });
@@ -431,13 +422,13 @@
     ui.usernameInput.autocomplete = "off";
     ui.usernameInput.spellcheck = false;
     ui.usernameInput.placeholder = "登录 CSDN 后自动识别";
-    ui.usernameInput.oninput = () => { settingsDirty = true; };
+    ui.usernameInput.readOnly = true;
     ui.accountHint = element("small");
     ui.useLogin = element("button", "csdnia-save");
     ui.useLogin.type = "button";
     ui.useLogin.hidden = true;
     ui.useLogin.onclick = useCurrentLogin;
-    usernameField.append(ui.usernameInput, ui.accountHint, element("small", "", "请使用登录用户名，勿填昵称。切换群发账号后需重新排班。"));
+    usernameField.append(ui.usernameInput, ui.accountHint, element("small", "", "账号来自当前登录会话。切换群发账号后需重新排班。"));
     const audienceField = element("label", "csdnia-field");
     audienceField.append(element("strong", "", "群发对象"));
     ui.audienceSelect = document.createElement("select");
@@ -464,7 +455,18 @@
       settingsDirty = true;
       if (ui.charCount) ui.charCount.textContent = `${core.normalizeContent(ui.contentInput.value).length}/${core.MAX_CONTENT_LENGTH}`;
     };
-    contentField.append(contentHead, ui.contentInput, element("small", "", "已预置参考文案和两篇文章链接；修改后点击保存。"));
+    contentField.append(contentHead, ui.contentInput, element("small", "", "{{文章列表}} 会在执行时填入绑定账号公开列表的前两篇文章。修改后请保存。"));
+    const preview = element("button", "csdnia-save", "读取文章并预览");
+    preview.type = "button";
+    preview.onclick = async () => {
+      preview.disabled = true;
+      const username = ui.usernameInput.value;
+      try {
+        const payload = await prepareBroadcast({ username, content: ui.contentInput.value });
+        window.alert("预览 · " + username + "\n\n" + payload.content);
+      } catch (error) { setStatus(error.message); }
+      finally { preview.disabled = false; }
+    };
     const save = element("button", "csdnia-save", "保存设置");
     save.type = "button";
     save.onclick = saveSettingsFromForm;
@@ -472,7 +474,7 @@
     link.href = "https://mp.csdn.net/mp_others/tools/fanService/fanadd";
     link.target = "_blank";
     link.rel = "noreferrer noopener";
-    ui.mineView.append(usernameField, ui.useLogin, audienceField, contentField, save, link, element("p", "csdnia-mine-note", "发送成功后会自动暂停排班，避免重复推送同一批文章；修改新文案后可重新开启。"));
+    ui.mineView.append(usernameField, ui.useLogin, audienceField, contentField, preview, save, link, element("p", "csdnia-mine-note", "发送成功后会自动暂停排班，避免重复推送同一批文章；修改新文案后可重新开启。"));
     ui.modelCard = globalThis.XrcPanelShell?.modelCard?.("csdn");
     if (ui.modelCard) ui.mineView.append(ui.modelCard.element);
 
@@ -520,7 +522,7 @@
       return;
     }
     if (!username) {
-      setStatus("请填写 CSDN 登录用户名或使用当前登录账号。");
+      setStatus("请先登录 CSDN 并绑定当前账号。");
       return;
     }
     if (!content) {
@@ -557,7 +559,7 @@
     }
     if (/我的|设置|文案|配置/.test(value)) {
       showView("mine");
-      appendAgentMessage("assistant", "已打开「我的」，可以修改 CSDN 用户名、群发对象和群发文案。");
+      appendAgentMessage("assistant", "已打开「我的」，可以绑定当前登录账号、预览文章和修改群发设置。");
       return;
     }
     if (/群发|私信|推送|发文章|新文章/.test(value)) {
@@ -588,8 +590,9 @@
 
   async function executeBroadcast(plan, manual) {
     const { username, content, audience } = plan;
+    let payload;
     if (manual) {
-      try { checkAccount(username); }
+      try { payload = await prepareBroadcast(plan); }
       catch (error) {
         setStatus(error.message);
         showView("mine");
@@ -597,7 +600,7 @@
       }
     }
     if (manual && typeof window.confirm === "function") {
-      const ok = window.confirm(`将使用 CSDN 账号「${username}」向${audienceLabel()}发送私信，确认现在群发？`);
+      const ok = window.confirm(`将使用 CSDN 账号「${username}」向${audienceLabel()}发送私信，确认现在群发？\n\n${payload.content}`);
       if (!ok) return { ok: false, error: "已取消" };
     }
     const claim = await runtimeMessage({ type: "csdnia-task-activity", task: TASK_ID, running: true });
@@ -612,6 +615,7 @@
     let completed = false;
     try {
       if (!username || !content) throw new Error("请在「我的」补全 CSDN 用户名和群发文案");
+      payload ??= await prepareBroadcast(plan);
       setStatus("正在核对 CSDN 账号、群发额度和粉丝数…");
       const { counts, reminds } = await readAudience(username);
       const remain = core.remainingForAudience(reminds, audience);
@@ -627,7 +631,6 @@
       const paused = await runtimeMessage({ type: "csdnia-task-set", task: TASK_ID, enabled: false });
       if (!paused.ok) throw new Error("无法暂停排班，未提交");
       checkAccount(username);
-      const payload = core.fanBroadcastPayload(plan);
       submitting = true;
       await csdnApi("/mp/notify-business/v1/task/create", { method: "POST", body: payload });
       remainAfter = Math.max(0, remain - 1);
@@ -718,6 +721,14 @@
 
   if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (message?.type === "csdnia-page-articles") {
+        const username = loginName();
+        const matches = username && username.toLowerCase() === message.username.toLowerCase()
+          && (location.origin + location.pathname.replace(/\/$/, "")).toLowerCase() === core.blogUrl(username).toLowerCase();
+        const list = matches && document.querySelector(".article-list");
+        sendResponse({ articles: list ? core.articleList(list.outerHTML, username) : [] });
+        return undefined;
+      }
       if (message?.type !== "csdnia-run-task" || message.task !== TASK_ID) return undefined;
       if (!running) runBroadcast({ manual: false }).catch(() => {});
       sendResponse?.({ ok: true });

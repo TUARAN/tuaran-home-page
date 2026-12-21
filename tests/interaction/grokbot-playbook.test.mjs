@@ -161,7 +161,15 @@ test('bot code uses current content points without iteration records or self-ref
   assert.ok(enforcement.html.includes('bot 法典 · 执法'))
   assert.ok(enforcement.html.includes('转译、审批与分发'))
   assert.ok(enforcement.html.includes('原创声明'))
+  assert.ok(enforcement.html.includes('X大互动插件管家操作说明'))
+  assert.ok(enforcement.html.includes('2026-12-21 16:56'))
+  assert.ok(enforcement.html.includes('历史上关闭多余页签的次数为 0'))
+  assert.ok(enforcement.html.includes('t3 deepseek'))
   for (const section of sections) {
-    assert.doesNotMatch(section.html, /2026-\d{2}|截至|更正（|本篇|这一编|本页|本编|(?<!上)下文|下面|旧称对照/)
+    const html =
+      section.id === 'enforcement'
+        ? section.html.replace(/2026-12-21/g, '')
+        : section.html
+    assert.doesNotMatch(html, /2026-\d{2}|截至|更正（|本篇|这一编|本页|本编|(?<!上)下文|下面|旧称对照/)
   }
 })

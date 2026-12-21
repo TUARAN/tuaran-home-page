@@ -2973,3 +2973,91 @@
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-agent-mine-section > .xrc-agent-menu-meta > :is(.xrc-agent-pool-account, .xrc-agent-version, .xrc-agent-ip) { min-height: 20px; font-size: 11px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-agent-profile-body { gap: 7px; padding: 8px 10px 10px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-agent-command { min-height: 26px; padding: 3px 9px; font-size: 11px; }
+
+/* 看板：排班与数据合并；数据只保留计数与同步状态，不塞策略说明。 */
+#x-reply-clipboard-panel .xrc-board-data {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--xrc-line);
+  border-radius: 10px;
+  background: var(--xrc-soft);
+}
+#x-reply-clipboard-panel .xrc-board-data-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#x-reply-clipboard-panel .xrc-board-data-head > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+#x-reply-clipboard-panel .xrc-board-data-head strong {
+  color: var(--xrc-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+#x-reply-clipboard-panel .xrc-board-data-head small {
+  color: var(--xrc-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+#x-reply-clipboard-panel .xrc-board-data .xrc-daily-counts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+#x-reply-clipboard-panel .xrc-board-data .xrc-daily-counts span {
+  gap: 1px;
+  padding: 5px 4px;
+  border-radius: 7px;
+  font-size: 10px;
+}
+#x-reply-clipboard-panel .xrc-board-data .xrc-daily-counts b { font-size: 13px; }
+#x-reply-clipboard-panel .xrc-board-data .xrc-daily-auto {
+  gap: 2px;
+  margin: 0;
+  padding: 5px 7px;
+  border-radius: 7px;
+  font-size: 10px;
+}
+#x-reply-clipboard-panel .xrc-board-data .xrc-report-status { font-size: 10px; line-height: 1.4; }
+#x-reply-clipboard-panel .xrc-board-data .xrc-report-picker-btn {
+  padding: 2px 7px;
+  font-size: 10px;
+}
+#x-reply-clipboard-panel .xrc-board-data .xrc-report-pop {
+  width: 204px;
+  gap: 5px;
+  padding: 7px;
+  border-radius: 9px;
+}
+#x-reply-clipboard-panel .xrc-board-data .xrc-report-calendar button {
+  min-height: 25px;
+  font-size: 10px;
+}
+#x-reply-clipboard-panel .xrc-board-data-total {
+  border-top: 1px solid var(--xrc-line);
+  padding-top: 5px;
+}
+#x-reply-clipboard-panel .xrc-board-data-total > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--xrc-muted);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 650;
+  list-style: none;
+}
+#x-reply-clipboard-panel .xrc-board-data-total > summary::-webkit-details-marker { display: none; }
+#x-reply-clipboard-panel .xrc-board-data-total > summary small {
+  color: var(--xrc-muted);
+  font-size: 9px;
+  font-weight: 400;
+}
+#x-reply-clipboard-panel .xrc-board-data-total > .xrc-daily-counts { margin-top: 4px; }

@@ -372,7 +372,15 @@ async function readWritingPersona(english = false) {
     const [stored, handle] = await Promise.all([chrome.storage.local.get(AGENT_PROFILE_KEY), savedAccountHandle()]);
     const key = String(handle || "").replace(/^@/u, "").toLowerCase();
     if (!key) return "";
-    return personaWritingLine(stored?.[AGENT_PROFILE_KEY]?.accounts?.[key]?.persona, english);
+    const local = stored?.[AGENT_PROFILE_KEY]?.accounts?.[key]?.persona || {};
+    const fallback = globalThis.XrcInteractionAgentPool?.personaForHandle?.(key) || {};
+    const cleaned = (value, limit) => String(value || "").replace(/\s+/gu, " ").trim().slice(0, limit);
+    const persona = {
+      role: cleaned(local.role, 120) || cleaned(fallback.role, 120),
+      goal: cleaned(local.goal, 120) || cleaned(fallback.goal, 120),
+      tone: cleaned(local.tone, 80) || cleaned(fallback.tone, 80)
+    };
+    return personaWritingLine(persona, english);
   } catch (error) {
     return "";
   }

@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.36.2"; } catch { return "5.36.2"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.36.3"; } catch { return "5.36.3"; }
   })();
 
   let panel;
@@ -230,42 +230,31 @@
 
   function renderTaskCard() {
     if (!ui.taskCards) return;
-    ui.taskCards.replaceChildren();
-    const [task] = PlatformBoard.groupedTasks(ui.taskCards, core.TASKS, settings.enabled);
-    if (!task) return;
-    const { card, checkbox } = PlatformBoard.taskCard("csdnia", task, taskStatus(), settings.enabled.broadcast, running);
-    checkbox.onchange = async () => {
-      checkbox.disabled = true;
-      const login = loginName();
-      if (checkbox.checked) {
-        try { checkAccount(settings.username || login); }
-        catch (error) {
-          checkbox.checked = false;
-          checkbox.disabled = false;
-          setStatus(error.message);
-          showView("mine");
-          return;
+    PlatformBoard.taskCards(ui.taskCards, core.TASKS, settings.enabled, task => ({
+      status: taskStatus(),
+      running: running || scheduler?.activeTask === TASK_ID && scheduler.running,
+      disabled: running,
+      meta: `群发对象：${audienceLabel()} · 文案 ${core.normalizeContent(settings.content).length}/${core.MAX_CONTENT_LENGTH} 字`,
+      note: taskState.broadcast.lastRunAt
+        ? `上次 ${formatTime(taskState.broadcast.lastRunAt)} · ${taskState.broadcast.lastResult === "success" ? "成功" : (taskState.broadcast.lastError || "未完成")}`
+        : "还没有群发记录。发送成功后会暂停排班。",
+      runLabel: running ? "群发中…" : "群发粉丝私信",
+      onRun: () => runBroadcast({ manual: true }),
+      async onToggle(enabled) {
+        const login = loginName();
+        if (enabled) {
+          try { checkAccount(settings.username || login); }
+          catch (error) {
+            setStatus(error.message);
+            showView("mine");
+            return;
+          }
         }
+        const result = await runtimeMessage({ type: "csdnia-task-set", task: TASK_ID, enabled, login });
+        appendAgentMessage("assistant", result.ok ? `${task.label}${enabled ? "已加入排班" : "已移出排班"}。` : (result.error || "任务设置失败"));
+        await refreshPanel();
       }
-      const result = await runtimeMessage({ type: "csdnia-task-set", task: TASK_ID, enabled: checkbox.checked, login });
-      appendAgentMessage("assistant", result.ok ? `${task.label}${checkbox.checked ? "已加入排班" : "已移出排班"}。` : (result.error || "任务设置失败"));
-      await refreshPanel();
-    };
-    const meta = element("p", "csdnia-task-meta", `群发对象：${audienceLabel()} · 文案 ${core.normalizeContent(settings.content).length}/${core.MAX_CONTENT_LENGTH} 字`);
-    card.append(meta);
-    const controls = element("div", "csdnia-task-card-controls");
-    const run = element("button", "csdnia-task-run", running ? "群发中…" : "群发粉丝私信");
-    run.type = "button";
-    run.dataset.taskRun = TASK_ID;
-    run.disabled = running;
-    run.onclick = () => runBroadcast({ manual: true });
-    controls.append(run);
-    card.append(controls);
-    const last = taskState.broadcast.lastRunAt
-      ? `上次 ${formatTime(taskState.broadcast.lastRunAt)} · ${taskState.broadcast.lastResult === "success" ? "成功" : (taskState.broadcast.lastError || "未完成")}`
-      : "还没有群发记录。发送成功后会暂停排班，避免重复推送同一批文章。";
-    card.append(element("p", "csdnia-task-note", last));
-    ui.taskCards.append(card);
+    }));
   }
 
   function renderSettingsFields() {
@@ -408,7 +397,7 @@
     ui.board = PlatformBoard.create({ metrics: [["success", "群发提交"], ["failed", "失败或未确认"], ["limited", "额度受限"]] });
     ui.boardSummary = element("div", "csdnia-board-summary");
     ui.quotaNote = element("p", "csdnia-quota-note", "");
-    ui.taskCards = element("div", "csdnia-task-cards");
+    ui.taskCards = element("div");
     ui.boardView.append(ui.board.element, ui.boardHint, element("strong", "ia-task-group", "实时数据 · 本机累计含旧版"), ui.boardSummary, ui.quotaNote, ui.taskCards);
 
     ui.mineView = element("div", "csdnia-view csdnia-mine-view");

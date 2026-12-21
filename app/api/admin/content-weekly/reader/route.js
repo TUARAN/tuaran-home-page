@@ -1,3 +1,5 @@
+import { isOwnerUser } from '../../../../../lib/auth/ownerAuth'
+import { withReaderNames } from '../../../../../lib/admin/readerNames.mjs'
 import { readContentCatalog } from '../../../../../lib/content/contentCatalogRuntime'
 import { loadContentKeyMeta } from '../../../../../lib/content/contentKeyLite'
 import { getOwnerOrReject } from '../../../../../lib/admin/adminAuth'
@@ -61,6 +63,8 @@ async function buildReaderDetail(db, { key, days, cumulative }) {
   }
 
   const type = readerRow.visitor_type || 'anonymous'
+  const name = readingVisitorName({ visitorType: type, visitorKey: key, userName: readerRow.user_name || '' })
+  const [identity] = await withReaderNames(db, [{ key, type, name }], isOwnerUser)
   const accountUserId = readerAccountUserId({ key, type })
   let unlockCount = 0
   let lastUnlockAt = null
@@ -80,7 +84,7 @@ async function buildReaderDetail(db, { key, days, cumulative }) {
       key,
       type,
       provider: readerRow.user_provider || '',
-      name: readingVisitorName({ visitorType: type, visitorKey: key, userName: readerRow.user_name || '' }),
+      name: identity.name,
       pv: Number(readerRow.pv) || 0,
       contentCount: Number(readerRow.content_count) || 0,
       firstSeen: Number(readerRow.first_seen) || 0,

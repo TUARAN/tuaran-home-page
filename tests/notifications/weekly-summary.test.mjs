@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { READER_USER_PREFIX } from '../../lib/automation/engagementBot.js'
 
 const routeSource = await readFile(
-  new URL('../../app/api/notifications/weekly-summary/route.js', import.meta.url),
+  new URL('../../lib/admin/weeklySummary.mjs', import.meta.url),
   'utf8',
 )
 

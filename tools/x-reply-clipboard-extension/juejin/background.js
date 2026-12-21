@@ -141,7 +141,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
   if (message?.type === "jjia-open-task" && JuejinInteractionCore.PATHS[message.task]) {
-    serializeScheduler(() => runJuejinTaskNow(message.task, { focus: true }))
+    serializeScheduler(() => runJuejinTaskNow(message.task, { focus: true, adoptTabId: _sender?.tab?.id }))
       .then(sendResponse)
       .catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
@@ -226,6 +226,17 @@ async function existingSchedulerTab(scheduler) {
   try { return await chrome.tabs.get(scheduler.tabId); } catch { return null; }
 }
 
+function isJuejinTab(tab) {
+  try { return new URL(tab?.url || "").origin === "https://juejin.cn"; } catch { return false; }
+}
+
+async function openJuejinTabs() {
+  try {
+    const tabs = await chrome.tabs.query({ url: ["https://juejin.cn/*"] });
+    return Array.isArray(tabs) ? tabs.filter(isJuejinTab) : [];
+  } catch { return []; }
+}
+
 async function ensureSchedulerTab(task, { focus = false, adoptTabId = null } = {}) {
   const url = JuejinInteractionCore.PATHS[task];
   if (!url) throw new Error("未知掘金任务");
@@ -234,18 +245,19 @@ async function ensureSchedulerTab(task, { focus = false, adoptTabId = null } = {
   if (!tab && Number.isInteger(adoptTabId)) {
     try {
       const candidate = await chrome.tabs.get(adoptTabId);
-      if (candidate && (() => { try { return new URL(candidate.url || "").origin === "https://juejin.cn"; } catch { return false; } })()) tab = candidate;
+      if (candidate && isJuejinTab(candidate)) tab = candidate;
     } catch { tab = null; }
   }
   if (!tab) {
-    tab = await chrome.tabs.create({ url, active: focus });
-  } else {
-    let same = false;
-    try { same = new URL(tab.url || "").href === new URL(url).href; } catch { same = false; }
-    if (!same) tab = await chrome.tabs.update(tab.id, { url, active: focus });
-    else if (focus) tab = await chrome.tabs.update(tab.id, { active: true });
+    const openTabs = await openJuejinTabs();
+    tab = openTabs.find((item) => Number.isInteger(item?.id) && item.id > 0) || null;
   }
-  await writeScheduler({ tabId: tab.id, activeTask: task, dispatchedAt: Date.now() });
+  if (!tab) throw new Error("请先打开掘金页面");
+  let same = false;
+  try { same = new URL(tab.url || "").href === new URL(url).href; } catch { same = false; }
+  if (!same) tab = await chrome.tabs.update(tab.id, { url, active: focus });
+  else if (focus) tab = await chrome.tabs.update(tab.id, { active: true });
+  await writeScheduler({ tabId: tab.id, activeTask: task, dispatchedAt: Date.now(), waiting: "" });
   return tab;
 }
 
@@ -259,15 +271,22 @@ async function kickJuejinScheduler({ prefer = "", adoptTabId = null } = {}) {
   }
   const task = JuejinInteractionCore.nextDueTask(settings, state, { now, prefer });
   if (!task) {
-    await writeScheduler({ activeTask: "", dispatchedAt: 0 });
+    await writeScheduler({ activeTask: "", dispatchedAt: 0, waiting: "" });
     return { ok: true, task: "" };
   }
-  await ensureSchedulerTab(task, { adoptTabId });
-  return { ok: true, task };
+  const openTabs = await openJuejinTabs();
+  if (!openTabs.length) {
+    await writeScheduler({ activeTask: "", dispatchedAt: 0, waiting: "未打开掘金页面，打开后自动运行" });
+    return { ok: true, task: "", waiting: "site-closed" };
+  }
+  await ensureSchedulerTab(task, { adoptTabId: adoptTabId || openTabs[0]?.id });
+  return { ok: true, task, waiting: "" };
 }
 
-async function runJuejinTaskNow(task, { focus = true } = {}) {
+async function runJuejinTaskNow(task, { focus = true, adoptTabId = null } = {}) {
   if (!JuejinInteractionCore.PATHS[task]) throw new Error("未知掘金任务");
+  const openTabs = await openJuejinTabs();
+  if (!openTabs.length) throw new Error("请先打开掘金页面");
   const stored = await chrome.storage.local.get([JuejinInteractionCore.STORAGE_KEY, JuejinInteractionCore.STATE_KEY]);
   const settings = stored[JuejinInteractionCore.STORAGE_KEY] || {};
   const state = stored[JuejinInteractionCore.STATE_KEY] || {};
@@ -276,7 +295,7 @@ async function runJuejinTaskNow(task, { focus = true } = {}) {
   if (!settings.enabled.makeupCheckin) settings.enabled.makeupCheckin = true;
   if (task !== "checkin") state[task + "NextAt"] = 0;
   await chrome.storage.local.set({ [JuejinInteractionCore.STORAGE_KEY]: settings, [JuejinInteractionCore.STATE_KEY]: state });
-  const tab = await ensureSchedulerTab(task, { focus });
+  const tab = await ensureSchedulerTab(task, { focus, adoptTabId: Number.isInteger(adoptTabId) ? adoptTabId : openTabs[0]?.id });
   return { ok: true, tabId: tab?.id || null, task };
 }
 

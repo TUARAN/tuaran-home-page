@@ -66,14 +66,17 @@ test('站长后台有独立外框：回大互动、标题与分区，排班和�
   assert.doesNotMatch(operator, /XSiteFrame|只对站长开放/)
   assert.match(operator, /\{ id: 'schedule', label: '排班', owner: true \}/)
   assert.match(operator, /\{ id: 'events', label: '动作明细', owner: true \}/)
-  assert.match(operator, /isOwner \? '站长后台' : '账号与插件'/)
+  assert.match(operator, /isOwner \? '站长后台' : \(platform === 'x' \? '账号与插件' : '插件状态'\)/)
 })
 
-test('首页账号卡用机器人头像，五个账号各有专属造型', async () => {
+test('首页账号卡按账号使用真实头像，加载失败恢复对应机器人', async () => {
   const avatar = await page('(x)/x-workbench/AgentRobotAvatar.jsx')
   const client = await page('(x)/x-workbench/WorkbenchClient.jsx')
   assert.match(client, /<AgentRobotAvatar handle=\{agent\.handle\}/)
-  assert.doesNotMatch(client, /s\.agentAvatar/)
+  assert.ok(avatar.includes('/images/x-agents/${key}.jpg'))
+  assert.match(avatar, /onError=\{\(\) => setFailed\(key\)\}/)
+  assert.match(client, /<Audience data=\{agent.audience\}/)
+  assert.match(client, /正在关注.*粉丝/)
   for (const [constName, palette] of [
     ['BLUE_MINER', '#2563eb'],
     ['AMBER_CAPTAIN', '#d97706'],
@@ -87,8 +90,8 @@ test('首页账号卡用机器人头像，五个账号各有专属造型', async
     ['tarsixseveneig1', 'BLUE_MINER'],
     ['tuaranx', 'AMBER_CAPTAIN'],
     ['tuaran003', 'GREEN_THIRTEEN'],
-    ['drbenjamin81269', 'VIOLET_SCANNER'],
-    ['drbenjamin5102', 'NIGHT_DIGGER'],
+    ['drbenjamin81269', 'NIGHT_DIGGER'],
+    ['drbenjamin5102', 'VIOLET_SCANNER'],
   ]) {
     assert.match(avatar, new RegExp(`${handle}: ${constName}`), handle)
   }

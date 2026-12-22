@@ -1,14 +1,36 @@
 import Link from 'next/link'
+import JsonLd from '../../components/JsonLd'
 import CopyIntroButton from '../../components/CopyIntroButton'
 
 const repo = 'https://github.com/TUARAN/t3-smart-router'
 const install = 'npx skills add TUARAN/t3-smart-router'
 const example = '@DDDD 给登录模块补上多账号切换测试，再请另一个模型审查边界情况。'
 
+const title = 'DDDD「懂得都懂」智能路由 · T3 Code'
+const description = '在 T3 Code 里发送 @DDDD，让主线程按任务选择模型，分配实现、测试与审查。查看安装命令、调用示例和路由规则。'
+
 export const metadata = {
-  title: 'DDDD「懂得都懂」智能路由 · T3 Code',
-  description: '在 T3 Code 里发送 @DDDD，让主线程按任务选择模型，分配实现、测试与审查。查看安装命令、调用示例和路由规则。',
+  title,
+  description,
+  openGraph: {
+    title,
+    description,
+    url: '/tools/dddd',
+    type: 'website',
+  },
   alternates: { canonical: '/tools/dddd' },
+}
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareSourceCode',
+  name: 'DDDD「懂得都懂」智能路由',
+  description,
+  url: 'https://2aran.com/tools/dddd',
+  codeRepository: repo,
+  license: repo + '/blob/main/LICENSE',
+  runtimePlatform: 'T3 Code',
+  inLanguage: 'zh-CN',
 }
 
 const steps = [
@@ -29,6 +51,7 @@ function Snippet({ text, label }) {
 export default function DdddPage() {
   return (
     <article className="mx-auto max-w-5xl px-5 py-10 text-slate-900 dark:text-slate-100 sm:px-8 sm:py-16">
+      <JsonLd data={jsonLd} />
       <Link href="/tools" className="text-sm underline underline-offset-4">← 工具与下载</Link>
       <header className="mt-6 overflow-hidden rounded-3xl bg-[#102032] text-white">
         <div className="grid items-center gap-4 px-6 pt-9 sm:px-10 lg:grid-cols-2">

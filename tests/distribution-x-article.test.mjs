@@ -105,3 +105,53 @@ test('X 手册：banner 必填，正文只用 xArticlePaste，作者介绍在文
   assert.doesNotMatch(steps, /封面（可选）/)
   assert.doesNotMatch(steps, /先 `keyboard\.paste\(\{ text, html: authorIntroHtml \}\)`/)
 })
+
+test('X 将转译稿的 SVG 源码块原位转图，不保留转换说明，也不改普通代码', () => {
+  const svg = '<svg viewBox="0 0 560 448" role="img" aria-label="规则演变" style="max-width:560px;width:100%"><text x="12" y="24">Day 1</text></svg>'
+  const x = paste(['原页该段为页面渲染的 SVG 示意图（无独立图片 URL）；结构如下。', '', '```html', svg, '```', '', '正文首段', '', '```js', 'const raw = 1', '```'].join('\n'))
+  assert.equal(x.images[0].kind, 'inline-svg')
+  assert.equal(x.images[0].caption, '规则演变')
+  assert.doesNotMatch(x.images[0].svg, /style=/)
+  assert.equal(x.coverImageUrl, X_ARTICLE_FALLBACK_COVER_URL)
+  assert.equal(x.cardSummary, '正文首段')
+  for (const field of [x.text, x.html]) {
+    assert.match(field, /\[\[IMG1\]\][\s\S]*正文首段[\s\S]*const raw = 1/)
+    assert.doesNotMatch(field, /示意图|svg|viewBox|Day 1/i)
+  }
+})
+
+test('X 不把不安全或截断的图形送进粘贴包', () => {
+  for (const bodyHtml of ['<svg viewBox="0 0 1 1"><script>bad()</script></svg>', '&lt;svg viewBox="0 0 1 1"&gt;', '<svg><image href="https://example.org"></image></svg>']) {
+    const result = buildXArticlePaste({ bodyHtml })
+    assert.ok(result.blockedReason)
+    assert.equal(result.html, '')
+    assert.equal(result.text, '')
+  }
+})
+
+test('规则腐化原稿的两张示意图按图序生成 PNG，首图仍为原图', async () => {
+  const { readFileSync, rmSync } = await import('node:fs')
+  const { dirname } = await import('node:path')
+  const { execFileSync } = await import('node:child_process')
+  const markdown = readFileSync(new URL('../research/topics/2026-12-03-oskar-groth-rule-rot.md', import.meta.url), 'utf8')
+  const xArticlePaste = paste(markdown)
+  assert.equal(xArticlePaste.images.length, 3)
+  assert.match(xArticlePaste.text, /\[\[IMG1\]\][\s\S]*一句随口话如何层层固化成硬规则[\s\S]*\[\[IMG2\]\][\s\S]*\[\[IMG3\]\]/)
+  assert.doesNotMatch(xArticlePaste.html, /<svg|viewBox|<marker|<figcaption/i)
+  const result = JSON.parse(execFileSync(process.execPath, ['scripts/distributor-x-paste.mjs', '--paste-json'], {
+    input: JSON.stringify({ xArticlePaste }), env: { ...process.env, NODE_NO_WARNINGS: '1' },
+  }))
+  assert.deepEqual(result.images[0], xArticlePaste.images[0])
+  try {
+    for (const [index, image] of result.images.slice(1).entries()) {
+      assert.match(image.caption, new RegExp('^图 ' + (index + 1)))
+      const bytes = readFileSync(image.localPath)
+      assert.equal(bytes.subarray(1, 4).toString(), 'PNG')
+      assert.ok(bytes.readUInt32BE(16) > 1000)
+      assert.equal(image.svg, undefined)
+    }
+  } finally {
+    const dir = dirname(result.images[1].localPath)
+    if (/[/\\]x-article-[\w-]+$/.test(dir)) rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -210,6 +210,7 @@ async function prepareImages(article) {
     const image = article.images[index];
     const result = await prepareImage(image, index);
     if (result) prepared.push(result);
+    else if (image.kind === "diagram") throw new Error("SVG 示意图未能准备为 PNG，已停止分发");
     else skippedImages.push({ marker: image.marker, alt: image.alt || "", reason: "SOURCE_UNAVAILABLE" });
   }
   const skippedMarkers = new Set(skippedImages.map((image) => image.marker));

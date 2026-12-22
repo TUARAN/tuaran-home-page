@@ -40,6 +40,6 @@ test('unpacked extension version can move ahead of the site source constant', as
   const { readFile } = await import('node:fs/promises')
   const manifest = JSON.parse(await readFile(new URL('../../tools/x-reply-clipboard-extension/manifest.json', import.meta.url), 'utf8'))
   const { X_EXTENSION_LATEST_VERSION } = await import('../../lib/community/xExtensionVersion.js')
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.36.5')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.37.0')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
 })

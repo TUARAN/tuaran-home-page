@@ -4,8 +4,9 @@ import test from 'node:test'
 
 import { WORKBENCH_PLATFORMS, isWorkbenchPlatform, workbenchPlatform } from '../../lib/x/workbench/platforms.mjs'
 
-test('workbench platforms list X, juejin, xhs and csdn with monitor binding', () => {
-  assert.equal(WORKBENCH_PLATFORMS.length, 4)
+test('workbench platforms list X, juejin, xhs, csdn and github with monitor binding', () => {
+  assert.equal(WORKBENCH_PLATFORMS.length, 5)
+  assert.equal(workbenchPlatform('github').monitorPlatform, 'github')
   assert.equal(workbenchPlatform('juejin').monitorPlatform, 'juejin')
   assert.equal(workbenchPlatform('xhs').monitorPlatform, 'xhs')
   assert.equal(workbenchPlatform('csdn').monitorPlatform, 'csdn')

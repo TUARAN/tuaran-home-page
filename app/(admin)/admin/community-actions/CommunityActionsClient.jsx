@@ -13,6 +13,7 @@ const PLATFORM_LABEL = {
   x: 'X',
   xhs: '小红书',
   juejin: '掘金',
+  github: 'GitHub',
   csdn: 'CSDN',
   multi: '多平台',
 }

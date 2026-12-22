@@ -1,13 +1,13 @@
 (function (root) {
   "use strict";
 
-  const PLATFORM = "csdn";
-  const STORAGE_KEY = "csdniaCommunityReport";
-  const EVENT_MESSAGE = "csdnia-community-event";
-  const HEARTBEAT_MESSAGE = "csdnia-community-heartbeat";
-  const ALARM_NAME = "csdnia-community-heartbeat";
+  function createReceipt(PLATFORM, prefix, tasks) {
+  const STORAGE_KEY = prefix + "CommunityReport";
+  const EVENT_MESSAGE = prefix + "-community-event";
+  const HEARTBEAT_MESSAGE = prefix + "-community-heartbeat";
+  const ALARM_NAME = HEARTBEAT_MESSAGE;
   const REPORT_URL = "https://2aran.com/api/community-actions/report";
-  const TASKS = new Set(["fan-broadcast"]);
+  const TASKS = new Set(tasks);
   const RESULTS = new Set(["success", "failed", "skipped", "limited"]);
   const ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
   let chain = Promise.resolve();
@@ -228,6 +228,11 @@
     readSecret,
     install
   };
+  return api;
+  }
+
+  root.createPlatformReceipt = createReceipt;
+  const api = createReceipt("csdn", "csdnia", ["fan-broadcast"]);
   root.CsdnCommunityReceipt = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

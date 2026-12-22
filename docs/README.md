@@ -30,6 +30,7 @@
 | [issue-first-workflow.md](runbooks/issue-first-workflow.md)                   | 聊天需求先 Issue、再分诊、再开 PR |
 | [site-autopilot.md](runbooks/site-autopilot.md)                               | 站点自迭代扫描协议          |
 | [site-status-automation.md](runbooks/site-status-automation.md)               | 故障公告自动化            |
+| [visual-regression.md](runbooks/visual-regression.md)                       | 公开页截图回归与基准更新       |
 | [cloudflare-usage-monitor.md](runbooks/cloudflare-usage-monitor.md)           | Cloudflare Workers 与 D1 每日用量监控 |
 | [cloudflare-split-plan.md](runbooks/cloudflare-split-plan.md)                 | 公开站与后台站拆分          |
 | [frontend-weekly-data-pipeline.md](runbooks/frontend-weekly-data-pipeline.md) | 前端周看数据流水线          |

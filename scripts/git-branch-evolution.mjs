@@ -49,7 +49,9 @@ for (const c of main) {
   const name = (merged && /(^|\/)main$/.test(merged) ? '同步 origin/main' : merged)
     || (c.s.match(/Merge pull request #\d+ from [^/]+\/(\S+)/) || [])[1]
     || c.s.replace(/^merge:\s*/i, '').replace(/（[^）]*）$/, '')
-  branches.push({ name, forkT: base ? base.t : times[0], endT: c.t, commits: times, status: 'merged' })
+  // 同步主线后，merge-base 可能比该分支的首个独有提交更晚。
+  const forkT = Math.min(base?.t ?? times[0], times[0])
+  branches.push({ name, forkT, endT: c.t, commits: times, status: 'merged' })
 }
 
 // 3. 其余引用：PR 引用 refs/pull/N/head、归档 refs/archive/*、旧版 archive/* 标签、本地与远端分支

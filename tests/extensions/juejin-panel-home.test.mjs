@@ -32,7 +32,7 @@ test('掘金任意页面按排班执行，手动签到复用已有页签切到�
   assert.match(content, /正在复用已打开的掘金页签切换到签到页/)
   assert.match(background, /async function existingSchedulerTab\(scheduler\) \{[\s\S]*?return isJuejinTab\(tab\) \? tab : null;/)
   assert.match(xhsBackground, /async function existingXhsSchedulerTab\(scheduler\) \{[\s\S]*?return isXhsTaskTab\(tab\) \? tab : null;/)
-  assert.match(content, /在掘金任意页面都会按看板排班自动执行/)
+  assert.match(content, /XrcPanelShell\.liveMessage\(ui\.agentThread/)
   assert.match(content, /location\.hostname === "juejin\.cn" \|\| location\.hostname\.endsWith\("\.juejin\.cn"\)/)
   assert.match(background, /host === "juejin\.cn" \|\| host\.endsWith\("\.juejin\.cn"\)/)
   assert.match(background, /"https:\/\/juejin\.cn\/\*", "https:\/\/\*\.juejin\.cn\/\*"/)

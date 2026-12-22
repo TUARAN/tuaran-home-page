@@ -1514,7 +1514,7 @@
     { id: "clean", label: "清理", icon: "✧" }
   ]);
   const TASK_CATEGORY_BY_MODE = Object.freeze({
-    timeline: "comment", notifications: "comment", kol: "comment",
+    timeline: "comment", notifications: "comment", "reply-dm": "comment", kol: "comment",
     "likes-posts": "comment", "likes-replies": "comment",
     "mutual-followBack": "follow", "mutual-targetFollow": "follow", "mutual-unfollow": "follow", "mutual-unfollowNonSc": "follow",
     poster: "post", "poster-en": "post", "poster-premium": "post", "poster-x": "post", "poster-mutual": "post", "poster-xhs": "post", article: "post", "site-forward": "post",
@@ -4034,8 +4034,9 @@
         library.append(section);
       }
       let count = 0;
-      for (const task of ordered) {
-        const enabled = scheduleRuleEnabled(task.mode, task.rule) || taskSchedule.manualFocusMode === task.mode;
+      const libraryTasks = [...ordered, { mode: "reply-dm", label: "回复私信", manualOnly: true }];
+      for (const task of libraryTasks) {
+        const enabled = !task.manualOnly && (scheduleRuleEnabled(task.mode, task.rule) || taskSchedule.manualFocusMode === task.mode);
         if (enabled || task.mode === nowMode) count++;
         const category = taskCategory(task.mode);
         const groupList = category ? library.querySelector(`[data-xrc-library-group="${category.id}"] ul`) : library;
@@ -4064,17 +4065,22 @@
           card.querySelector("button").dataset.xrcInspectTask = task.mode;
           groupList.append(card);
         }
-        card.draggable = task.mode !== nowMode;
+        card.draggable = !task.manualOnly && task.mode !== nowMode;
         card.querySelector("[data-xrc-library-name]").textContent = task.label;
         const checkbox = card.querySelector("input");
-        checkbox.checked = enabled; checkbox.disabled = task.mode === nowMode;
+        checkbox.checked = enabled; checkbox.disabled = task.manualOnly || task.mode === nowMode;
         checkbox.setAttribute("aria-label", `${task.label}参与排班`);
-        card.querySelector("small").textContent = formatScheduleCardNote(task, null);
+        if (task.manualOnly) {
+          checkbox.setAttribute("aria-label", "回复私信须在个人会话页单独启动");
+          card.querySelector(".xrc-schedule-item-status").textContent = "手动启动";
+        }
+        card.querySelector("small").textContent = task.manualOnly ? "仅个人会话 · 可每 10 分钟检查" : formatScheduleCardNote(task, null);
         card.querySelector("button").title = `查看${task.label}详情`;
         card.dataset.selected = String(enabled);
         card.hidden = Boolean(enabled || task.mode === nowMode);
       }
       const modeOrder = todayTasksForAccount().map(([mode]) => mode);
+      modeOrder.splice(modeOrder.indexOf("notifications") + 1, 0, "reply-dm");
       for (const section of library.querySelectorAll("[data-xrc-library-group]")) {
         const list = section.querySelector("ul");
         const cards = [...section.querySelectorAll(".xrc-library-card")]
@@ -4083,7 +4089,7 @@
         if (!inOrder) for (const card of cards) list.append(card);
         section.hidden = !cards.some((card) => !card.hidden);
       }
-      desk.querySelector("[data-xrc-queue-count]").textContent = `共 ${ordered.length} 项 · 已排班 ${count} · 未排班 ${ordered.length - count}`;
+      desk.querySelector("[data-xrc-queue-count]").textContent = `共 ${libraryTasks.length} 项 · 已排班 ${count} · 未排班 ${libraryTasks.length - count}`;
       desk.querySelector("[data-xrc-library-empty]").hidden = [...library.querySelectorAll(".xrc-library-card")].some((card) => !card.hidden);
     }
     const empty = desk?.querySelector("[data-xrc-task-empty]");
@@ -10104,18 +10110,6 @@
             </section>
             <section id="xrc-task-library" class="xrc-library-column" data-xrc-drop="library" aria-label="未排班">
             <h3>未排班 <small>勾选加入排班</small></h3>
-            <div class="xrc-library-group">
-              <h4>单独启动</h4>
-              <ul class="xrc-library-list"><li class="xrc-schedule-item xrc-library-card">
-                <span aria-hidden="true">✉</span>
-                <div class="xrc-schedule-item-main"><div class="xrc-schedule-item-body">
-                  <div class="xrc-schedule-item-head"><strong>回复私信</strong>
-                    <div class="xrc-schedule-item-side"><button type="button" class="xrc-schedule-card-go" data-xrc-inspect-task="reply-dm">查看</button></div>
-                  </div>
-                  <small>仅个人会话 · 可每 10 分钟检查</small>
-                </div></div>
-              </li></ul>
-            </div>
             <div data-xrc-library-list></div><p data-xrc-library-empty hidden>全部任务已加入排班。</p></section></div>
           </div>
         </div>

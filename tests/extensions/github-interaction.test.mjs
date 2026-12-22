@@ -18,6 +18,7 @@ test('GitHub uses one managed tab, binds the session and never resubmits an unce
   const ctx = vm.createContext({ chrome, URL, crypto, Date: class extends Date { static now() { return now } },
     createPlatformReceipt: () => ({ heartbeatFromBackground: async () => {}, accept: async () => {} }) })
   vm.runInContext(read('platformBoard.js'), ctx)
+  vm.runInContext(read('github/discovery.js'), ctx)
   vm.runInContext(read('github/background.js'), ctx)
   const send = (type, data = {}, id = 5) => new Promise(resolve => onMessage({ type: 'ghia-' + type, ...data }, { url: url || 'https://github.com/', frameId: 0, tab: { id } }, resolve))
   assert.ok((await send('add', { ...info, repo: 'bad/..' })).error)
@@ -87,4 +88,86 @@ test('Issue uses the browser form, verifies the issue page and leaves existing d
   assert.deepEqual(clicks, ['Repro', 'Steps'])
   assert.equal(done.status, '已创建 #12')
   assert.deepEqual((await page('issue-create', { draft: 'template' })).clicks, [])
+})
+
+function discoveryFixture(rows, { duplicate = false, found = false, limited = false } = {}) {
+  const calls = [], store = {}
+  const local = {
+    async get(key) { return { [key]: structuredClone(store[key]) } },
+    async set(data) { Object.assign(store, structuredClone(data)) }
+  }
+  const ctx = vm.createContext({ TextDecoder, atob, AbortSignal, chrome: { storage: { local } },
+    async fetch(url, options) {
+      assert.equal(options.credentials, 'omit')
+      assert.equal(options.method, undefined)
+      const { origin, pathname, searchParams } = new URL(url)
+      assert.equal(origin, 'https://api.github.com')
+      calls.push(pathname)
+      const ok = data => ({ status: 200, ok: true, json: async () => data })
+      if (limited) return { status: 403, headers: { get() { return '0' } } }
+      if (pathname === '/search/repositories') {
+        assert.match(searchParams.get('q'), /stars:0\.\.100/)
+        return ok({ items: rows })
+      }
+      if (pathname.endsWith('/readme')) return ok({ path: 'README.md', encoding: 'base64',
+        content: Buffer.from('[Guide](./docs/setup.md#config)').toString('base64') })
+      if (pathname.endsWith('/contents/docs/setup.md')) return found ? ok({ type: 'file' }) : { status: 404 }
+      assert.equal(pathname, '/search/issues')
+      assert.match(searchParams.get('q'), /repo:other\/demo is:issue in:title,body "docs\/setup.md"/)
+      return ok({ total_count: duplicate ? 1 : 0, incomplete_results: false })
+    } })
+  vm.runInContext(read('github/discovery.js'), ctx)
+  return { ...ctx.GhiaDiscovery, calls, store }
+}
+
+const sample = { full_name: 'other/demo', private: false, language: 'JS', description: 'Demo', stargazers_count: 0, has_issues: true }
+test('GitHub 双任务按账号独立发现，含 0 和 100，排除本人、私有、归档、禁用、Fork、超限和关闭 Issue 的仓库', async () => {
+  const { eligible, discover, calls, store, keyFor } = discoveryFixture([sample, { ...sample, full_name: 'other/next', stargazers_count: 100 }])
+  for (const changes of [{ private: true }, { archived: true }, { disabled: true }, { fork: true }, { stargazers_count: 101 },
+    { stargazers_count: -1 }, { full_name: 'Alice/demo' }, { has_issues: false }]) {
+    assert.equal(eligible({ ...sample, ...changes }, 'alice', 'issue-create'), false)
+  }
+  const request = { login: 'alice', task: 'repo-star' }
+  const key = keyFor('alice', request.task)
+  await Promise.all([discover(request), discover(request)])
+  const first = store[key].candidate
+  await discover(request)
+  await discover({ ...request, force: true })
+  assert.notEqual(store[key].candidate.repo, first.repo)
+  assert.equal(store[key].candidate.stars + first.stars, 100)
+  assert.equal(calls.length, 1)
+  await discover({ ...request, login: 'bob', enabled: false })
+  await discover({ ...request, login: 'bob' })
+  assert.equal(calls.length, 1)
+  assert.equal(store[keyFor('bob', request.task)].enabled, false)
+  assert.equal(store[key].enabled, true)
+})
+
+test('GitHub Issue 只对本仓 README 失效文档链接生成草稿，跳过有效、重复和限流结果', async () => {
+  const request = { login: 'alice', task: 'issue-create' }
+  for (const options of [{}, { found: true }, { duplicate: true }, { limited: true }]) {
+    const { discover, store, keyFor, documentLink } = discoveryFixture([sample], options)
+    assert.equal(documentLink('[x](https://example.org/a.md) ![x](a.md) [x](../foo.md)'), undefined)
+    await discover(request)
+    const result = store[keyFor(request.login, request.task)]
+    if (options.limited) assert.match(result.error, /限流/)
+    if (Object.keys(options).length) assert.ok(!result.candidate)
+    else {
+      assert.match(result.candidate.title, /docs\/setup.md/)
+      assert.match(result.candidate.body, /404/)
+      assert.equal(result.candidate.repo, 'other/demo')
+    }
+  }
+})
+
+test('GitHub 同时查找两类候选只搜索一次，暂停和查重记录互相独立', async () => {
+  const { discover, store, keyFor, calls } = discoveryFixture([sample])
+  const login = 'alice'
+  await Promise.all(['repo-star', 'issue-create'].map(task => discover({ login, task })))
+  assert.equal(calls.filter(path => path === '/search/repositories').length, 1)
+  await discover({ login, task: 'repo-star', enabled: false })
+  assert.equal(store[keyFor(login, 'repo-star')].enabled, false)
+  assert.equal(store[keyFor(login, 'issue-create')].enabled, true)
+  assert.equal(store[keyFor(login, 'repo-star')].candidate.title, undefined)
+  assert.match(store[keyFor(login, 'issue-create')].candidate.title, /setup.md/)
 })

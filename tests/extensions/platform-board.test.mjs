@@ -860,16 +860,20 @@ test('X、掘金、小红书与 CSDN 独立保存面板尺寸，宽窄屏均可�
   assert.match(css, /touch-action: none/)
 })
 
-test('GitHub mounts inside the unified panel and opens the current repository in Issue scheduling', async () => {
+test('GitHub 自动发现候选，公共面板展示可编辑的 Issue，不要求手填仓库', async () => {
   const ctx = fixture()
   const { document } = ctx
   document.body = document.createElement('body')
   document.querySelector = key => ({ content: key.includes('user-login') ? 'alice' : 'other/demo' })
   document.addEventListener = () => {}
   ctx.window = { addEventListener() {} }
+  ctx.setInterval = () => {}
+  const requests = []
   ctx.chrome = {
-    runtime: { getManifest: () => ({ version: '5.40.0' }), sendMessage: async () => ({ jobs: [] }) },
-    storage: { onChanged: { addListener() {} }, local: { get: async () => ({}) } }
+    runtime: { getManifest: () => ({ version: '5.41.0' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
+    storage: { onChanged: { addListener() {} }, local: { get: async () => ({
+      'ghiaDiscover:alice:issue-create': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
+    }) } }
   }
   ctx.XrcStatusLight = { paintFrame() {} }
   Object.assign(ctx.XrcPanelShell, {
@@ -882,6 +886,13 @@ test('GitHub mounts inside the unified panel and opens the current repository in
   chat.children[1].children[1].onclick()
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(panel.dataset.view, 'board')
-  assert.equal(board.children[0].children[0].value, 'other/demo')
-  assert.equal(board.children[0].children[1].required, true)
+  const form = board.children.find(el => el.tag === 'form')
+  assert.equal(form.children[0].href, 'https://github.com/someone/project')
+  assert.equal(form.children[3].value, 'Broken link')
+  assert.equal(form.children[4].value, 'Steps')
+  assert.equal(form.children[4].required, true)
+  assert.deepEqual(requests.filter(r => r.type === 'ghia-discover').map(r => r.task), ['repo-star', 'issue-create'])
+  assert.ok(!requests.some(r => r.type === 'ghia-add'))
+  assert.match(read('github/content.css'), /\.ia-chat, \.ghia-scroll\) \{ flex: 1 1 0/)
+  assert.doesNotMatch(read('github/content.css'), /> div:not\(\.ia-chat\)/)
 })

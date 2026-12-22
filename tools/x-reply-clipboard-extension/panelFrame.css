@@ -457,3 +457,209 @@
   font-size: 11px;
   cursor: pointer;
 }
+
+/* 各平台共用运行动态：顶部铃铛、未读标记与对话上方的动态列表。 */
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) {
+  position: relative;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-bell {
+  position: relative;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-badge {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  display: block;
+  min-width: 15px;
+  height: 15px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  overflow: visible;
+  border-radius: 999px;
+  background: #d8453b;
+  box-shadow: 0 0 0 2px #fff;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-badge[hidden] { display: none !important; }
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-bell[aria-expanded="true"] {
+  background: rgba(20, 93, 191, 0.1);
+  color: #145dbf;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-drawer {
+  position: absolute;
+  top: 58px;
+  right: 10px;
+  left: 10px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  max-height: min(70%, 420px);
+  border: 1px solid rgba(120, 130, 140, 0.34);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.2);
+  color: #1f2328;
+  font-size: 12px;
+  text-align: left;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-drawer[hidden] { display: none !important; }
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px 8px 12px;
+  border-bottom: 1px solid rgba(120, 130, 140, 0.22);
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-title {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-count { color: #667085; font-size: 11px; }
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-button {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #475467;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-button:hover { background: #f2f4f7; color: #101828; }
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-list {
+  display: grid;
+  gap: 2px;
+  min-height: 0;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-item {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 8px;
+  border-radius: 10px;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-item.is-unread { background: rgba(20, 93, 191, 0.07); }
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #98a2b3;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-item.is-running .ia-activity-dot,
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-item.is-ok .ia-activity-dot { background: #16a34a; }
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-item.is-waiting .ia-activity-dot { background: #d97706; }
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-item.is-paused .ia-activity-dot,
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-item.is-failed .ia-activity-dot { background: #d8453b; }
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-copy { display: grid; gap: 2px; min-width: 0; }
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-text {
+  margin: 0;
+  color: #1f2328;
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-meta {
+  color: #667085;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-activity-empty {
+  margin: 0;
+  padding: 18px 12px;
+  color: #667085;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* 人工确认请求统一显示在对话记录中，样式参考 X 的待确认卡片。 */
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-chat-confirm {
+  display: grid;
+  gap: 8px;
+  justify-self: stretch;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #d7dfeb;
+  border-radius: 12px;
+  background: #f8fbff;
+  color: #1f2328;
+  font-size: 12px;
+  line-height: 1.5;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-chat-confirm.is-resolved {
+  background: #f8fafc;
+  border-color: #e4e9f0;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-chat-confirm-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #1d4f91;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-chat-confirm-head strong { font-size: 12px; font-weight: 800; }
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-chat-confirm-text {
+  margin: 0;
+  color: #475467;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-chat-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-chat-confirm-actions[hidden] { display: none !important; }
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-chat-confirm-actions button {
+  min-height: 30px;
+  padding: 5px 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+  color: #344054;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-chat-confirm-ok {
+  border-color: transparent !important;
+  background: #1f7a3b !important;
+  color: #fff !important;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-chat-confirm-actions button:disabled { cursor: default; opacity: 0.55; }
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-chat-confirm-state {
+  margin: 0;
+  color: #667085;
+  font-size: 11px;
+}
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-chat-confirm-state[hidden] { display: none !important; }
+
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel, #ghia-panel) .ia-chat-confirm-timer {
+  margin: 0;
+  color: #667085;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}

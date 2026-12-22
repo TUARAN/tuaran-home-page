@@ -121,7 +121,9 @@ function fixture() {
       classList: { add(name) { classes.add(name) }, toggle(name, on) { on ? classes.add(name) : classes.delete(name) }, contains: name => classes.has(name) },
       setAttribute(key, value) { this.attrs[key] = value },
       append(...items) { this.children.push(...items) },
+      removeChild(child) { const index = this.children.indexOf(child); if (index >= 0) this.children.splice(index, 1); return child },
       replaceChildren(...items) { this.children = items },
+      get firstChild() { return this.children[0] || null },
       addEventListener(type, fn) { this[type] = fn }, focus() {}
     }
   }
@@ -870,7 +872,7 @@ test('GitHub 自动发现候选，公共面板展示可编辑的 Issue，不要�
   ctx.setInterval = () => {}
   const requests = []
   ctx.chrome = {
-    runtime: { getManifest: () => ({ version: '5.42.3' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
+    runtime: { getManifest: () => ({ version: '5.43.0' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
     storage: { onChanged: { addListener() {} }, local: { get: async () => ({
       'ghiaDiscover:alice:issue-create': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
     }) } }
@@ -885,10 +887,11 @@ test('GitHub 自动发现候选，公共面板展示可编辑的 Issue，不要�
   const [, chat, board] = panel.children
   chat.children[1].children[1].onclick()
   await new Promise(resolve => setImmediate(resolve))
-  assert.equal(panel.dataset.view, 'board')
+  assert.equal(panel.dataset.view, 'chat')
   assert.equal(board.children[0].attrs['aria-label'], '数据统计')
-  const form = board.children.find(el => el.tag === 'form')
-  assert.equal(form.children[0].href, 'https://github.com/someone/project')
+  assert.ok(!board.children.some(el => el.tag === 'form'))
+  const form = chat.children[0].children.find(el => el.tag === 'form')
+  assert.equal(form.children[1].href, 'https://github.com/someone/project')
   const byLabel = label => form.children.find(el => el.attrs?.['aria-label'] === label)
   const issueTitle = byLabel('Issue 标题')
   const issueBody = byLabel('Issue 正文')
@@ -914,7 +917,7 @@ test('GitHub 确认失败保留候选，后台刷新不会误报成功或重新�
   ctx.clearTimeout = fn => timers.delete(fn)
   let changed
   ctx.chrome = {
-    runtime: { getManifest: () => ({ version: '5.42.3' }), sendMessage: async msg => { requests.push(msg); return msg.type === 'ghia-star' ? { error: '账号不一致' } : { jobs: [] } } },
+    runtime: { getManifest: () => ({ version: '5.43.0' }), sendMessage: async msg => { requests.push(msg); return msg.type === 'ghia-star' ? { error: '账号不一致' } : { jobs: [] } } },
     storage: { onChanged: { addListener(fn) { changed = fn } }, local: { get: async () => ({
       'ghiaDiscover:alice:repo-star': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
     }) } }
@@ -930,11 +933,9 @@ test('GitHub 确认失败保留候选，后台刷新不会误报成功或重新�
   const [, chat, board] = panel.children
   const flush = () => new Promise(resolve => setImmediate(resolve))
   await flush()
-  assert.equal(timers.size, 0)
+  assert.equal(timers.size, 1)
   assert.equal(board.children[0].attrs['aria-label'], '数据统计')
-  chat.children[1].children[2].onclick()
-  await flush()
-  const form = board.children[1]
+  const form = chat.children[0].children.find(el => el.tag === 'form')
   const [confirm, pause] = form.children.at(-1).children
   assert.equal(timers.size, 1)
   pause.onclick({ isTrusted: true })
@@ -950,4 +951,99 @@ test('GitHub 确认失败保留候选，后台刷新不会误报成功或重新�
   assert.equal(form.hidden, false)
   assert.equal(confirm.disabled, false)
   assert.equal(timers.size, 0)
+})
+
+test('共用运行动态持久化、合并更新、未读和清空，对话确认卡完成确认和取消', async () => {
+  const ctx = fixture()
+  const { document, XrcPanelShell: shell } = ctx
+  document.body = document.createElement('body')
+  const saved = {}
+  let listener
+  let clock = 1000
+  ctx.chrome = {
+    storage: {
+      local: {
+        get: async key => ({ [key]: saved[key] === undefined ? undefined : structuredClone(saved[key]) }),
+        set: async patch => {
+          Object.assign(saved, structuredClone(patch))
+          listener?.(Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, { newValue: structuredClone(value) }])), 'local')
+        }
+      },
+      onChanged: { addListener(fn) { listener = fn } }
+    }
+  }
+  const panel = document.createElement('section')
+  const feed = shell.createActivity(panel, 'juejin', { now: () => clock })
+  await feed.ready
+  assert.ok(panel.children.includes(feed.element))
+  assert.equal(feed.button.attrs['aria-label'], '运行动态')
+  assert.equal(await feed.note({ key: 'run:pin', state: 'running', task: 'pin', text: '正在执行「发布沸点」' }), true)
+  assert.equal(feed.entries.length, 1)
+  assert.equal(feed.button.children[0].hidden, false)
+  assert.equal(feed.button.children[0].textContent, '1')
+  assert.equal(await feed.note({ key: 'run:pin', state: 'running', task: 'pin', text: '正在执行「发布沸点」' }), false)
+  clock = 2000
+  await feed.note({ key: 'run:pin', state: 'running', task: 'pin', text: '正在执行「发布沸点」· 第 2 轮' })
+  assert.equal(feed.entries.length, 1)
+  assert.equal(feed.entries[0].updates, 2)
+  assert.equal(feed.button.children[0].textContent, '1')
+  await feed.open(true)
+  assert.equal(feed.element.hidden, false)
+  assert.equal(saved['iaActivityV1:juejin'].seenAt, 2000)
+  assert.equal(feed.button.children[0].hidden, true)
+  clock = 3000
+  await feed.note({ key: 'run:comment', state: 'running', task: 'comment', text: '正在执行「评论推荐页」' })
+  assert.equal(feed.entries.length, 2)
+  assert.equal(feed.button.children[0].textContent, '1')
+  const latest = feed.element.children[1].children[0]
+  assert.match(latest.children[1].children[0].textContent, /评论推荐页/)
+  await feed.clear()
+  assert.equal(feed.entries.length, 0)
+  assert.equal(saved['iaActivityV1:juejin'].entries.length, 0)
+  assert.match(feed.element.children[1].children[0].textContent, /任务开始、暂停/)
+
+  const thread = document.createElement('div')
+  const events = []
+  const card = shell.chatConfirm(thread, {
+    title: '需要你确认', text: '向全部粉丝发送私信？', confirmLabel: '确认群发', cancelLabel: '先不',
+    onConfirm: async () => { events.push('ok'); return { message: '已提交群发。' } },
+    onCancel: async () => events.push('cancel')
+  })
+  assert.ok(thread.children.includes(card.element))
+  const [actions, stateLine] = card.element.children.slice(-2)
+  assert.equal(actions.children[0].textContent, '确认群发')
+  assert.equal(actions.children[1].textContent, '先不')
+  await actions.children[0].onclick({ isTrusted: true })
+  assert.deepEqual(events, ['ok'])
+  assert.equal(actions.hidden, true)
+  assert.equal(stateLine.textContent, '已提交群发。')
+  assert.ok(card.element.classList.contains('is-resolved'))
+
+  const thread2 = document.createElement('div')
+  const events2 = []
+  const card2 = shell.chatConfirm(thread2, { text: '确认？', onCancel: async () => events2.push('cancel') })
+  const actions2 = card2.element.children.at(-2)
+  await actions2.children[1].onclick({ isTrusted: true })
+  assert.deepEqual(events2, ['cancel'])
+  assert.equal(actions2.hidden, true)
+  assert.equal(card2.element.children.at(-1).textContent, '已取消。')
+})
+
+test('四个平台接入共用运行动态，确认请求进入对话而不使用原生确认框', () => {
+  const shell = read('panelShell.js')
+  assert.match(shell, /function createActivity/)
+  assert.match(shell, /function chatConfirm/)
+  for (const file of ['github/content.js', 'juejin/content.js', 'csdn/content.js', 'xhs/studio.js']) {
+    assert.match(read(file), /createActivity\(/, file)
+  }
+  for (const file of ['github/content.js', 'juejin/content.js', 'csdn/content.js']) {
+    assert.doesNotMatch(read(file), /window\.confirm/, file)
+  }
+  assert.match(read('csdn/content.js'), /chatConfirm/)
+  assert.match(read('juejin/content.js'), /chatConfirm/)
+  assert.match(read('github/content.js'), /thread\.append\(form\)/)
+  assert.match(read('github/content.js'), /views\.board\.append\(board\.element, more, jobs, cards\)/)
+  const css = read('panelFrame.css')
+  assert.match(css, /\.ia-activity-drawer/)
+  assert.match(css, /\.ia-chat-confirm/)
 })

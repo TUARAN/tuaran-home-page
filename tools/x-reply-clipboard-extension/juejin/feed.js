@@ -46,47 +46,14 @@
     return items;
   }
 
-  function preview(body, comment) {
-    return new Promise(resolve => {
-      const dialog = document.createElement("dialog");
-      dialog.className = "jjia-comment-preview";
-      const append = (tag, label) => {
-        const node = document.createElement(tag);
-        node.textContent = label;
-        dialog.append(node);
-        return node;
-      };
-      append("strong", "确认掘金评论");
-      append("small", body.slice(0, 110));
-      append("p", comment);
-      const countdown = append("small", "10 秒后自动发送");
-      const cancel = append("button", "跳过");
-      const submit = append("button", "确认发送");
-      let timer, settled = false;
-      function finish(accepted) {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (dialog.open) dialog.close();
-        dialog.remove();
-        resolve(accepted);
-      }
-      dialog.onclose = dialog.oncancel = () => finish(false);
-      cancel.onclick = () => finish(false);
-      submit.onclick = event => { if (event.isTrusted) finish(true); };
-      document.body.append(dialog);
-      dialog.showModal();
-      const deadline = Date.now() + 10000;
-      function tick() {
-        if (settled) return;
-        if (!dialog.open || !dialog.isConnected) return finish(false);
-        const remaining = deadline - Date.now();
-        if (remaining <= 0) return finish(true);
-        countdown.textContent = Math.ceil(remaining / 1000) + " 秒后自动发送";
-        timer = setTimeout(tick, Math.min(1000, remaining));
-      }
-      tick();
-    });
+  async function preview(body, comment) {
+    let confirm = globalThis.JuejinAgentConfirmComment;
+    for (let attempt = 0; !confirm && attempt < 20; attempt += 1) {
+      await wait(150);
+      confirm = globalThis.JuejinAgentConfirmComment;
+    }
+    if (typeof confirm !== "function") throw new Error("请先打开大互动面板确认评论");
+    return Boolean(await confirm({ body, comment, wait: 10000 }));
   }
 
   function hasComment(account, expected) {

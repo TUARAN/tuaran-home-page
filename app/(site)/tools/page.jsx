@@ -87,6 +87,7 @@ const DELIVERY_FILTER = {
     { value: 'online', label: '网页' },
     { value: 'browser-extension', label: '浏览器扩展' },
     { value: 'desktop-app', label: '桌面应用' },
+    { value: 'skill', label: '智能体技能' },
     { value: 'external', label: '外部网站' },
   ],
 }
@@ -109,11 +110,13 @@ export default function ToolsPage() {
       badgeTone: statusTone(item.status),
       vipLabel: item.vip ? 'VIP 工具' : null,
       footerLabel: item.tags.slice(0, 2).join(' · '),
-      metricLabel: item.downloadType === 'extension'
-        ? '浏览器扩展'
-        : item.downloadType === 'desktop'
-          ? '桌面应用'
-          : /^https?:\/\//.test(item.href) ? '站外服务' : '网页使用',
+      metricLabel: {
+        skill: '智能体技能',
+        'browser-extension': '浏览器扩展',
+        'desktop-app': '桌面应用',
+        external: '站外服务',
+        online: '网页使用',
+      }[getToolDeliveryGroup(item)],
     }))
 
   return (

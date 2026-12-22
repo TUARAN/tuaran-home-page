@@ -106,3 +106,13 @@ test('tools catalog separates purpose categories from delivery filters and syncs
   assert.doesNotMatch(page, /<select/)
   assert.match(directory, /window\.addEventListener\('hashchange', syncHashFilter\)/)
 })
+
+test('DDDD links to a public skill guide without claiming a desktop download', async () => {
+  const item = TOOL_ITEMS.find((tool) => tool.id === 'dddd')
+  assert.equal(item.href, '/tools/dddd')
+  assert.equal(getToolDeliveryGroup(item), 'skill')
+  assert.ok(!DOWNLOAD_ITEMS.some((download) => download.id === item.id))
+  const page = await readFile(new URL('app/(site)/tools/dddd/page.jsx', root), 'utf8')
+  assert.match(page, /@DDDD /)
+  assert.ok(page.includes('npx skills add TUARAN/t3-smart-router'))
+})

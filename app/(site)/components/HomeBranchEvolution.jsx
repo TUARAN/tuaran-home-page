@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useTheme } from 'next-themes'
 import { useEffect, useRef, useState } from 'react'
 
@@ -135,6 +136,9 @@ export default function HomeBranchEvolution() {
             <T zh="本站分支演进" en="How this site branched" />
           </h2>
         </div>
+        <Link href="/branch-evolution" className="home-section-more no-underline">
+          <T zh="查看迭代速度 →" en="View velocity →" />
+        </Link>
       </div>
       <div className="overflow-hidden text-[var(--site-ink)]">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-2 text-[11px] tabular-nums text-[var(--site-muted)]">

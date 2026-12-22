@@ -108,17 +108,20 @@ test('后台串行占位，跨页核验账号和目标，只有确认成功才�
       assert.equal((await step('start')).ok, false)
       sender.url = 'https://juejin.cn/' + kind + '/34#comment'
       assert.equal((await step('start')).run.phase, 'detail')
+      args.text = '两个请求同时检查到数据库里没有记录，然后都插入了同一行。'
       let prompt
       for (const comment of ['这里如何避免并发写入？', '这难道不会重复写入吗', '大家怎么看。', '写得不错。欢迎交流。', '写'.repeat(31), '第一句。第二句。', '']) {
         ctx.xrcChatCompletion = async () => ({ content: JSON.stringify({ comment }) })
         assert.match((await step('draft', args)).error, /本轮跳过/)
       }
       ctx.xrcChatCompletion = async ({ messages }) => {
+        if (JSON.parse(messages[1].content).comment) return { content: '{"approve":true}' }
         prompt = messages[0].content
         return { content: '{"comment":"唯一索引能防止并发重复写入。"}' }
       }
       assert.equal((await step('draft', args)).comment, '唯一索引能防止并发重复写入。')
       assert.match(prompt, /不提问、不反问/)
+      assert.match(prompt, kind === 'pin' ? /掘金沸点/ : /掘金文章/)
     }
     assert.equal((await step('reserve', { ...args, account: '99' })).ok, false)
     storage.jjiaSettings.enabled[id] = false
@@ -135,6 +138,47 @@ test('后台串行占位，跨页核验账号和目标，只有确认成功才�
     assert.equal(state.reportDays[core.dayKey()].accounts['@12'][id], confirmed ? 1 : undefined)
     assert.equal((await ctx.runJuejinTaskNow(id)).ok, false)
   }
+})
+
+test('沸点拦截原帖摘要，独立审核语境，只有明确通过才进入预览', async () => {
+  const { ctx, dispatch, sender, step, storage, core } = fixture()
+  dispatch('pinComment')
+  const { run } = await step('start')
+  const text = '回顾了几篇我之前写的技术贴，发现我是个内心有着文人情怀的技术人'
+  const args = { token: run.token, account: '12', target: '34', text }
+  await step('select', { ...args, candidates: [{ id: '34', author: '56' }] })
+  sender.url = 'https://juejin.cn/pin/34'
+  await step('start')
+  let reviews = 0, approve, comment
+  ctx.xrcChatCompletion = async ({ messages }) => {
+    const input = JSON.parse(messages[1].content)
+    assert.equal(input.text, text)
+    if (!input.comment) return { content: JSON.stringify({ comment }) }
+    assert.equal(input.comment, comment)
+    reviews++
+    return { content: JSON.stringify({ approve }) }
+  }
+  for (comment of ['作者自认是内心有文人情怀的技术人。', '内心有文人情怀的技术人。', '感谢分享！', '文人情怀的技术人']) {
+    assert.match((await step('draft', args)).error, /本轮跳过/)
+  }
+  assert.equal(reviews, 0)
+  comment = '搞技术的人也有一颗文艺的心。'
+  for (approve of [false, 'true', undefined]) assert.match((await step('draft', args)).error, /本轮跳过/)
+  assert.equal(reviews, 3)
+  assert.equal(core.dailyCount('pinComment', storage.jjiaState), 0)
+  approve = true
+  comment = '下次试试给报错信息写首诗。'
+  assert.equal((await step('draft', args)).comment, comment)
+  assert.equal(reviews, 4)
+  ctx.xrcChatCompletion = async ({ messages }) => ({
+    content: JSON.parse(messages[1].content).comment ? 'invalid' : JSON.stringify({ comment })
+  })
+  const rejected = await step('draft', args)
+  assert.equal(rejected.ok, false)
+  assert.match(rejected.error, /本轮跳过/)
+  await step('finish', { token: run.token, note: rejected.error })
+  assert.equal(core.dailyCount('pinComment', storage.jjiaState), 0)
+  assert.equal(storage.jjiaState.feedRun, undefined)
 })
 
 test('评论跳过不扣次数，过期页面不能继续提交', async () => {
@@ -201,7 +245,9 @@ test('模拟掘金文章与沸点列表、详情页、评论预览和页面成�
       },
       body: { append() {} }
     }
-    ctx.xrcChatCompletion = async () => ({ content: '{"comment":"事务隔离级别会影响读取结果。"}' })
+    ctx.xrcChatCompletion = async ({ messages }) => ({
+      content: JSON.parse(messages[1].content).comment ? '{"approve":true}' : '{"comment":"事务隔离级别会影响读取结果。"}'
+    })
     const location = new URL(sender.url)
     location.assign = route => { location.href = new URL(route, location).href; sender.url = location.href }
     const page = vm.createContext({

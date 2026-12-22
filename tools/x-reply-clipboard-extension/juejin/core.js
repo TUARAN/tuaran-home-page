@@ -9,7 +9,7 @@
     ["pinComment", "首页沸点评论", "pin", "comment", "feed-pin-comment"]
   ].map(([id, label, kind, action, receipt]) => ({
     id, label, kind, action, receipt, category: "互动", hasPace: false,
-    description: "每 10 分钟最多 1 次，每天最多 10 次。" + (action === "comment" ? "确认草稿后发送。" : "跳过已赞内容。")
+    description: "每 10 分钟最多 1 次，每天最多 10 次。" + (action === "comment" ? "预览 10 秒后自动发送，可提前确认或跳过。" : "跳过已赞内容。")
   }));
   const feedTask = id => FEED_TASKS.find(item => item.id === id);
   const PATHS = {

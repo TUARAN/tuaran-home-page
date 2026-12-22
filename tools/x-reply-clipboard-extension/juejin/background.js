@@ -48,6 +48,8 @@ async function completeTask(task, claimId, account) {
   const pending = state[task + "Pending"];
   if (!pending?.sourceId || pending.claimId !== claimId) return { ok: false, error: "pending-not-found" };
   const next = JuejinInteractionCore.completedState(task, state, settings.pace?.[task], Date.now(), Math.random, account);
+  next[task + "Failed"] = false;
+  next[task + "Note"] = task === "pin" ? "上次沸点已发布" : pending.mode === "classic" ? "上次文章已发布" : "上次草稿已保存";
   settings.usedSources = [...new Set([...(settings.usedSources || []), pending.sourceId])].slice(-100);
   await chrome.storage.local.set({ [JuejinInteractionCore.STORAGE_KEY]: settings, [JuejinInteractionCore.STATE_KEY]: next });
   return { ok: true, count: JuejinInteractionCore.dailyCount(task, next) };
@@ -76,6 +78,8 @@ async function updateState(message) {
   } else if (message.type === "jjia-defer-task" && ["pin", "article"].includes(message.task)) {
     if (state[message.task + "Pending"]) return { ok: false };
     state[message.task + "NextAt"] = Date.now() + 15 * 60000;
+    state[message.task + "Failed"] = true;
+    state[message.task + "Note"] = "上次未完成，稍后重试";
   } else if (message.type === "jjia-clear-pending") {
     state.pinPending = "";
     state.articlePending = "";
@@ -151,6 +155,7 @@ async function advanceJuejinFeed(message, sender) {
       if (!onList || !core.shouldRun(task, settings, state, now)) return { ok: false };
       run = state.feedRun = { task, dispatch: scheduler.dispatchedAt, token: crypto.randomUUID(), phase: "list" };
       state[task + "NextAt"] = now + core.FEED_INTERVAL;
+      state[task + "NeedsReview"] = false;
       state[task + "Note"] = "正在读取信息流";
     }
     await save();
@@ -162,6 +167,7 @@ async function advanceJuejinFeed(message, sender) {
     if (confirmed) {
       state.reportDays = core.recordDay(state, task, run.at, "", run.account);
     }
+    state[task + "NeedsReview"] = !confirmed && run.phase === "submitted";
     state[task + "Note"] = confirmed ? "上次已确认成功" : run.phase === "submitted"
       ? "已尝试提交，结果未确认，请核对" : String(message.note || "本轮跳过").slice(0, 100);
     delete state.feedRun;

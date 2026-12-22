@@ -872,6 +872,7 @@
       bindPanel(panel);
       globalThis.XhsStudio?.mount(panel, {
         getFacts: () => ({
+          task: "comment", status: state.status,
           page: location.pathname,
           running: state.running,
           total: state.total,

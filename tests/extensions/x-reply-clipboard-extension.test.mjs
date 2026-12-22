@@ -979,7 +979,7 @@ test('flow overview counts configured tasks as scheduled even while the whole fl
 test('flow detail dialog lists all seven tasks using the overview statuses', async () => {
   const source = await readFile(new URL('content.js', extensionDir), 'utf8')
   const backgroundSource = await readFile(new URL('background.js', extensionDir), 'utf8')
-  const css = await readFile(new URL('content.css', extensionDir), 'utf8')
+  const css = await readFile(new URL('content.css', extensionDir), 'utf8') + await readFile(new URL('panelFrame.css', extensionDir), 'utf8')
   const overview = source.match(/  function flowTaskOverview\(runtime, now = Date\.now\(\)\) \{[\s\S]*?\n  \}/)?.[0]
   const readable = source.match(/  function readableTaskLimitReason\(reason\) \{[\s\S]*?\n  \}/)?.[0]
   const cardNoteHelpers = [
@@ -7891,7 +7891,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.equal(manifest.manifest_version, 3)
   assert.equal(manifest.name, '大互动智能体')
   const { X_EXTENSION_LATEST_VERSION } = await import('../../lib/community/xExtensionVersion.js')
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.37.1')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.37.2')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.match(content, /\$\{score\}分/)
   assert.match(backgroundSource, /SCHEDULE_PRIORITY_HINT = "按队列轮转；旧优先级分数不影响排班"/)

@@ -55,6 +55,28 @@
   const paceNames = { slow: "慢", medium: "中", fast: "快", turbo: "超快" };
   const taskLists = new WeakMap();
 
+  // Apply the scheduler's two-minute dispatch lease only to the task it owns.
+  function taskActivity(id, model, scheduled, now = Date.now()) {
+    const scheduler = model.scheduler || {};
+    const owned = scheduler.activeTask === id;
+    const running = Boolean(model.running || (owned && scheduler.running));
+    const dispatch = owned && scheduler.dispatchedAt && !running;
+    const opening = Boolean(dispatch && now - scheduler.dispatchedAt < 120000);
+    const expired = dispatch && !opening;
+    const stopped = model.review || (scheduled && (model.failed || expired));
+    const pulse = running ? "running" : opening ? "waiting" : stopped ? "stopped"
+      : scheduled && !model.completed ? "waiting" : "idle";
+    let status = model.status;
+    if (running) status = "执行中";
+    else if (opening) status = "等待页面响应";
+    else if (expired && scheduled) status = "页面响应超时 · " + status;
+    else if (scheduled && !model.completed && !stopped && !(model.nextAt > now)) {
+      if (!scheduler.activeTask && scheduler.waiting) status += " · " + scheduler.waiting;
+      else if (!owned && scheduler.activeTask) status += " · 排队中";
+    }
+    return { running, opening, pulse, status };
+  }
+
   function taskCard(task) {
     const card = el("article", "ia-task");
     card.dataset.taskCard = task.id;
@@ -91,7 +113,11 @@
     run.dataset.taskRun = task.id;
     controls.append(run);
     details.append(summary, el("p", "", task.description), controls);
-    card.append(toggle, details);
+    const orbit = el("span", "xrc-schedule-orbit-dot");
+    const dots = el("span", "xrc-schedule-wait-dots");
+    for (let i = 0; i < 6; i++) dots.append(el("i", ""));
+    for (const decoration of [orbit, dots]) decoration.setAttribute("aria-hidden", "true");
+    card.append(toggle, details, orbit, dots);
 
     let model, enabled, saving = false;
     checkbox.onchange = async () => {
@@ -110,16 +136,18 @@
       model = next;
       enabled = scheduled;
       card.dataset.selected = String(scheduled);
-      card.dataset.running = String(Boolean(model.running));
+      const activity = taskActivity(task.id, model, scheduled);
+      card.dataset.running = String(activity.running);
+      card.dataset.pulse = activity.pulse;
       if (!saving) {
         checkbox.checked = scheduled;
         checkbox.disabled = Boolean(model.disabled);
       }
       if (select && select.value !== model.pace) select.value = model.pace;
-      status.textContent = [model.status, select && paceNames[model.pace] && "频率 " + paceNames[model.pace], model.meta].filter(Boolean).join(" · ");
+      status.textContent = [activity.status, select && paceNames[model.pace] && "频率 " + paceNames[model.pace], model.meta].filter(Boolean).join(" · ");
       note.hidden = !model.note;
       note.textContent = model.note || "";
-      run.disabled = Boolean(model.disabled || model.running || model.runDisabled);
+      run.disabled = Boolean(model.disabled || activity.running || activity.opening || model.runDisabled);
       run.textContent = model.runLabel || "立即执行";
       run.setAttribute("aria-label", task.label + " " + run.textContent);
     }

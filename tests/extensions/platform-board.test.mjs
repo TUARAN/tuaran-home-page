@@ -434,7 +434,7 @@ test('CSDN 列表请求被拦截后只读取当前账号已打开的博客主页
 test('掘金接入共享任务卡，运行中、每日上限和中断反馈随看板刷新', () => {
   const ctx = fixture()
   const list = ctx.document.createElement('div')
-  Object.assign(ctx, { core: jj, ui: { taskCards: list } })
+  Object.assign(ctx, { core: jj, running: false, ui: { taskCards: list } })
   const source = read('juejin/content.js')
   vm.runInContext(source.slice(source.indexOf('  function taskStatusText'), source.indexOf('  // 整框状态边')), ctx)
   const settings = { enabled: { articleLike: true } }
@@ -642,4 +642,85 @@ test('回复私信使用互动分类的任务卡，禁用全局排班和拖拽',
   assert.match(src, /card.draggable = !task.manualOnly/)
   assert.match(src, /checkbox.disabled = task.manualOnly/)
   assert.doesNotMatch(src, /<h4>单独启动|✉/)
+})
+
+test('任务边框只跟随所属任务，派发、排队、运行、超时、冷却、完成切换保留节点', () => {
+  const { document, PlatformBoard } = fixture()
+  const list = document.createElement('div')
+  const scheduler = { activeTask: 'a', dispatchedAt: Date.now() }
+  const model = { scheduler, status: '待执行' }
+  const render = () => PlatformBoard.taskCards(list, [{ id: 'a' }, { id: 'b' }], { a: true, b: true }, () => model)
+  render()
+  const [, a, b] = list.children
+  const [, details, orbit, dots] = a.children
+  const status = card => card.children[1].children[0].children[1].textContent
+  const run = details.children[2].children[0]
+  assert.equal(dots.children.length, 6)
+  assert.equal(a.dataset.pulse, 'waiting')
+  assert.equal(status(a), '等待页面响应')
+  assert.equal(run.disabled, true)
+  assert.match(status(b), /排队中/)
+  scheduler.running = true
+  render()
+  assert.equal(a.dataset.pulse, 'running')
+  assert.equal(b.dataset.pulse, 'waiting')
+  scheduler.running = false
+  scheduler.dispatchedAt -= 121000
+  render()
+  assert.equal(a.dataset.pulse, 'stopped')
+  assert.match(status(a), /超时/)
+  assert.equal(run.disabled, false)
+  scheduler.activeTask = ''
+  scheduler.waiting = '未打开页面'
+  render()
+  assert.match(status(a), /未打开页面/)
+  model.nextAt = Date.now() + 60000
+  model.status = '下次 1 分钟'
+  render()
+  assert.equal(status(a), '下次 1 分钟')
+  model.completed = true
+  render()
+  assert.equal(a.dataset.pulse, 'idle')
+  assert.equal(list.children[1].children[2], orbit)
+  assert.equal(list.children[1].children[3], dots)
+})
+
+test('小红书发布失败、限流和成功分别显示，评论进度不串到其他卡', () => {
+  const ctx = fixture()
+  for (const file of ['xhs/tasks.js', 'xhs/poster.js']) vm.runInContext(read(file), ctx)
+  const source = read('xhs/studio.js')
+  vm.runInContext(source.slice(source.indexOf('  function timeLeft'), source.indexOf('  function statusSentence')), ctx)
+  const api = ctx.XhsInteractionTasks
+  const list = ctx.document.createElement('div')
+  const data = { settings: api.defaultSettings(), state: api.normalizeState({}), scheduler: {}, facts: { task: 'comment', running: true, status: '正在读取正文' } }
+  for (const [result, pulse, label] of [['login', 'stopped', '登录'], ['rate-limit', 'waiting', '频繁'], ['published', 'waiting', '已发布']]) {
+    Object.assign(data.state.poster, { lastRunAt: Date.now(), lastResult: result, nextAt: Date.now() + 60000 })
+    ctx.PlatformBoard.taskCards(list, api.TASKS, data.settings.enabled, task => ctx.cardState(task, data))
+    const [, comment, poster] = list.children
+    assert.equal(comment.dataset.pulse, 'running')
+    assert.equal(comment.children[1].children[0].children[2].textContent, '正在读取正文')
+    assert.equal(poster.dataset.pulse, pulse)
+    assert.ok(poster.children[1].children[0].children[2].textContent.includes(label))
+  }
+})
+
+test('CSDN 失败保留勾选，额度冷却等待，待核对不能重发，成功暂停静止', () => {
+  const ctx = fixture()
+  const list = ctx.document.createElement('div')
+  const settings = csdn.normalizeSettings({ username: 'writer', enabled: { broadcast: true } })
+  const broadcast = { lastRunAt: Date.now(), nextAt: Date.now() + 60000 }
+  Object.assign(ctx, { core: csdn, TASK_ID: csdn.TASK_ID, ui: { taskCards: list }, settings, running: false, scheduler: {}, taskState: { broadcast } })
+  const source = read('csdn/content.js')
+  for (const [start, end] of [['formatTime', 'statusSentence'], ['renderTaskCard', 'renderSettingsFields']]) {
+    vm.runInContext(source.slice(source.indexOf('  function ' + start), source.indexOf('  function ' + end)), ctx)
+  }
+  for (const [lastResult, needsReview, pulse] of [['failed', false, 'stopped'], ['limited', false, 'waiting'], ['failed', true, 'stopped'], ['success', false, 'idle']]) {
+    Object.assign(broadcast, { lastResult, needsReview })
+    settings.enabled.broadcast = lastResult !== 'success'
+    ctx.renderTaskCard()
+    const card = list.children[1]
+    assert.equal(card.dataset.pulse, pulse)
+    assert.equal(card.children[0].children[0].checked, settings.enabled.broadcast)
+    assert.equal(card.children[1].children[2].children[0].disabled, needsReview)
+  }
 })

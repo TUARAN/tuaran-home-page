@@ -137,10 +137,10 @@ test('共用月历能跨年、切日、回到今天，自动刷新保留日期�
   const ctx = fixture()
   vm.runInContext('Date.now = () => Date.parse("2027-01-01T05:00:00Z")', ctx)
   const board = ctx.PlatformBoard.create({ metrics: [['pin', '沸点']] })
-  Object.assign(ctx, { core: jj, ui: { board, boardHint: {} }, task: '', modelReady: true })
+  Object.assign(ctx, { core: jj, accountHandle: () => "123", ui: { board, boardHint: {} }, task: '', modelReady: true })
   const source = read('juejin/content.js')
   vm.runInContext(source.slice(source.indexOf('  async function renderBoardData'), source.indexOf('  function renderTaskCards')), ctx)
-  const snapshot = { settings: { enabled: { checkin: true } }, state: { pinDaily: { day: '2026-12-19', count: 2 } } }
+  const snapshot = { settings: { enabled: { checkin: true } }, state: { reportDays: { '2026-12-19': { accounts: { '@123': { pin: 2 }, '@456': { pin: 7 } } } } } }
   await ctx.renderBoardData(snapshot)
   const [head, pop, , daily, hint, totals] = board.element.children
   const [, date, today, toggle] = head.children
@@ -157,15 +157,23 @@ test('共用月历能跨年、切日、回到今天，自动刷新保留日期�
   assert.ok(pop.hidden)
   assert.equal(value(daily), '2')
   totals.open = true
-  snapshot.state.pinDaily.count++
+  snapshot.state.reportDays['2026-12-19'].accounts['@123'].pin++
   await ctx.renderBoardData(snapshot)
   assert.equal(date.textContent, '2026-12-19')
   assert.equal(value(daily), '3')
   assert.ok(totals.open)
+  assert.equal(board.total.pin, 3)
   today.onclick()
   assert.equal(value(daily), '—')
   assert.equal(value(totals.children[1]), '3')
   assert.match(hint.textContent, /暂无本机记录/)
+  toggle.onclick()
+  board.update(snapshot.state.reportDays, '@456')
+  assert.equal(board.total.pin, 7)
+  assert.ok(pop.hidden)
+  board.update(snapshot.state.reportDays, '')
+  assert.equal(board.total, null)
+  assert.equal(snapshot.state.reportDays['2026-12-19'].accounts['@123'].pin, 3)
 })
 
 test('各平台共用看板入口和导航可用', () => {
@@ -327,9 +335,14 @@ test('X 看板按当前账号显示，保留回关、紧凑累计和同步状态
   assert.equal(daily.children[0].children[1].textContent, '2')
   assert.equal(daily.children[2].children[1].textContent, '0')
   assert.match(status.textContent, /待自动同步/)
+  ctx.currentAccountHandle = () => ''
+  ctx.showDailyReport(panel)
+  assert.equal(daily.children[0].children[1].textContent, '—')
+  assert.equal(ctx.dailyReports.length, 2)
+  assert.doesNotMatch(read('platformBoard.js'), /统计账号|本机全部账号/)
 })
 
-test('CSDN 未配置时回显登录账号，旧账号须明确切换，保留文案、对象和历史并取消排班', async () => {
+test('CSDN 未配置时回显登录账号，切号后仅显示当前会话，保留文案、对象和历史并取消排班', async () => {
   const data = { csdniaState: { broadcast: { total: 17 } } }
   const ctx = {
     CsdnInteractionCore: csdn,
@@ -339,36 +352,38 @@ test('CSDN 未配置时回显登录账号，旧账号须明确切换，保留文
     } } }
   }
   const source = read('csdn/content.js').replace('  if (document.readyState', `
-    Object.assign(globalThis, { ui, loadState, renderSettingsFields, useCurrentLogin, saveSettingsFromForm, checkAccount, prepareBroadcast })
+    Object.assign(globalThis, { ui, loadState, pausePreviousSchedule, renderSettingsFields, saveSettingsFromForm, checkAccount, prepareBroadcast })
     if (document.readyState`)
   vm.runInNewContext(source, ctx)
   const ui = ctx.ui
-  Object.assign(ui, { usernameInput: {}, accountHint: {}, useLogin: { dataset: {} }, audienceSelect: {}, contentInput: {}, statusLine: {} })
+  Object.assign(ui, { accountHint: {}, audienceSelect: {}, contentInput: {}, statusLine: {} })
   await ctx.loadState()
   ctx.renderSettingsFields()
-  assert.equal(ui.usernameInput.value, 'aifs2025')
+  assert.equal(ui.accountHint.textContent, '当前登录：aifs2025')
   assert.equal(data.csdniaSettings, undefined)
   data.csdniaSettings = { enabled: { broadcast: true }, username: '2503_91389547', audience: 'active', content: '原文案' }
   await ctx.loadState()
   ctx.renderSettingsFields()
-  assert.match(ui.accountHint.textContent, /aifs2025.*2503_91389547/)
-  assert.equal(ui.useLogin.hidden, false)
+  assert.match(ui.accountHint.textContent, /aifs2025.*重新排班/)
+  assert.doesNotMatch(ui.accountHint.textContent, /2503_91389547/)
+  assert.doesNotMatch(source, /usernameInput|useCurrentLogin/)
+  ctx.chrome.runtime = { sendMessage(message, respond) {
+    assert.equal(message.type, 'csdnia-pause-previous')
+    assert.equal(message.previous, '2503_91389547')
+    data.csdniaSettings.enabled.broadcast = false
+    respond({ ok: true })
+  } }
+  await ctx.pausePreviousSchedule()
+  assert.equal(data.csdniaSettings.enabled.broadcast, false)
+  assert.equal(data.csdniaSettings.username, '2503_91389547')
   await ctx.saveSettingsFromForm()
-  assert.match(ui.statusLine.textContent, /aifs2025.*2503_91389547/)
-  assert.equal(data.csdniaSettings.username, '2503_91389547')
-  ctx.document.cookie = 'UserName=another'
-  await ctx.useCurrentLogin()
-  assert.equal(data.csdniaSettings.username, '2503_91389547')
-  ctx.document.cookie = 'UserName=aifs2025'
-  ctx.renderSettingsFields()
-  await ctx.useCurrentLogin()
   assert.equal(data.csdniaSettings.username, 'aifs2025')
   assert.equal(data.csdniaSettings.enabled.broadcast, false)
   assert.equal(data.csdniaSettings.content, '原文案')
   assert.equal(data.csdniaSettings.audience, 'active')
   assert.equal(data.csdniaState.broadcast.total, 17)
   ctx.renderSettingsFields()
-  assert.equal(ui.useLogin.hidden, true)
+  assert.equal(ui.accountHint.textContent, '当前登录：aifs2025')
   ctx.chrome.runtime = { sendMessage(message, respond) {
     assert.equal(message.type, 'csdnia-articles')
     assert.equal(message.username, 'aifs2025')
@@ -719,7 +734,7 @@ test('CSDN 失败保留勾选，额度冷却等待，待核对不能重发，成
   const list = ctx.document.createElement('div')
   const settings = csdn.normalizeSettings({ username: 'writer', enabled: { broadcast: true } })
   const broadcast = { lastRunAt: Date.now(), nextAt: Date.now() + 60000 }
-  Object.assign(ctx, { core: csdn, TASK_ID: csdn.TASK_ID, ui: { taskCards: list }, settings, running: false, scheduler: {}, taskState: { broadcast } })
+  Object.assign(ctx, { core: csdn, loginName: () => 'writer', TASK_ID: csdn.TASK_ID, ui: { taskCards: list }, settings, running: false, scheduler: {}, taskState: { broadcast } })
   const source = read('csdn/content.js')
   for (const [start, end] of [['formatTime', 'statusSentence'], ['renderTaskCard', 'renderSettingsFields']]) {
     vm.runInContext(source.slice(source.indexOf('  function ' + start), source.indexOf('  function ' + end)), ctx)
@@ -872,7 +887,7 @@ test('GitHub 自动发现候选，公共面板展示可编辑的 Issue，不要�
   ctx.setInterval = () => {}
   const requests = []
   ctx.chrome = {
-    runtime: { getManifest: () => ({ version: '5.43.0' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
+    runtime: { getManifest: () => ({ version: '5.43.1' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
     storage: { onChanged: { addListener() {} }, local: { get: async () => ({
       'ghiaDiscover:alice:issue-create': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
     }) } }
@@ -917,7 +932,7 @@ test('GitHub 确认失败保留候选，后台刷新不会误报成功或重新�
   ctx.clearTimeout = fn => timers.delete(fn)
   let changed
   ctx.chrome = {
-    runtime: { getManifest: () => ({ version: '5.43.0' }), sendMessage: async msg => { requests.push(msg); return msg.type === 'ghia-star' ? { error: '账号不一致' } : { jobs: [] } } },
+    runtime: { getManifest: () => ({ version: '5.43.1' }), sendMessage: async msg => { requests.push(msg); return msg.type === 'ghia-star' ? { error: '账号不一致' } : { jobs: [] } } },
     storage: { onChanged: { addListener(fn) { changed = fn } }, local: { get: async () => ({
       'ghiaDiscover:alice:repo-star': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
     }) } }

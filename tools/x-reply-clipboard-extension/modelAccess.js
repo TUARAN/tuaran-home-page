@@ -7,9 +7,9 @@
   const SHARED_KEY = "xrcCommunityReport";
   const AI_SETTINGS_KEY = "xrcAiSettings";
   const OVERRIDES_KEY = "xrcModelOverrides";
-  const PLATFORM_KEYS = Object.freeze({ juejin: "jjiaCommunityReport", xhs: "xhsiaCommunityReport", csdn: "csdniaCommunityReport" });
+  const PLATFORM_KEYS = Object.freeze({ juejin: "jjiaCommunityReport", xhs: "xhsiaCommunityReport", csdn: "csdniaCommunityReport", github: "ghiaCommunityReport" });
   const OVERRIDABLE = Object.freeze(Object.keys(PLATFORM_KEYS));
-  const PLATFORM_LABELS = Object.freeze({ x: "X", juejin: "掘金", xhs: "小红书", csdn: "CSDN" });
+  const PLATFORM_LABELS = Object.freeze({ x: "X", juejin: "掘金", xhs: "小红书", csdn: "CSDN", github: "GitHub" });
   const STATUS_MESSAGE = "xrc-model-status";
   const OVERRIDE_MESSAGE = "xrc-model-override";
 

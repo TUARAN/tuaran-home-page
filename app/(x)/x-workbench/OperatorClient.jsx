@@ -21,10 +21,9 @@ const TABS = [
   { id: 'events', label: '动作明细', owner: true },
 ]
 
-const PLATFORM_LABELS = { x: 'X', juejin: '掘金', xhs: '小红书', csdn: 'CSDN' }
 
 function tabCopy(platform, tab) {
-  const label = PLATFORM_LABELS[platform] || 'X'
+  const label = workbenchPlatform(platform).label
   if (tab === 'accounts') {
     return platform === 'x'
       ? '绑定 X 账号并连接浏览器插件；角色、排班与动作明细都在 X 平台下查看。'

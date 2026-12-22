@@ -1,5 +1,7 @@
 'use client'
 
+import { workbenchPlatform } from '../../../lib/x/workbench/platforms.mjs'
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ACTION_LABELS, OBSERVED_AGENTS } from '../../../lib/x/workbench/observeCore'
@@ -129,7 +131,7 @@ export default function MonitorSection({ platform = 'x' }) {
 
   const activeAgent = platform === 'x' ? OBSERVED_AGENTS.find((agent) => agent.handle.toLowerCase() === account.toLowerCase()) : null
   const calendarAccountLabel = activeAgent ? `${activeAgent.name} · @${activeAgent.handle}` : (account ? `@${account}` : '全部账号')
-  const platformLabel = platform === 'juejin' ? '掘金' : platform === 'xhs' ? '小红书' : platform === 'csdn' ? 'CSDN' : 'X'
+  const platformLabel = workbenchPlatform(platform).label
 
   const devices = monitorAccountRows(platform, data)
   const { current: currentDevices, stale: staleDevices } = splitStaleOfflineDevices(devices)

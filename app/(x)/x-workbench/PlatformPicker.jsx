@@ -45,6 +45,7 @@ const PLATFORM_COPY = {
   x: { mark: 'X', detail: '评论 · 点赞 · 互关 · 发帖 · 社群' },
   juejin: { mark: '掘', detail: '签到补签 · 沸点 · 文章草稿' },
   xhs: { mark: '红', detail: '评论推荐页 · 发布笔记 · 调整笔记可见' },
+  github: { mark: 'GH', detail: 'Star 仓库 · 创建 Issue' },
   csdn: { mark: 'C', detail: '群发粉丝私信' },
 }
 

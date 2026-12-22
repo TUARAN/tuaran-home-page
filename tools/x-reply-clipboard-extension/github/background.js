@@ -1,4 +1,4 @@
-// One managed GitHub tab. The worker never reads cookies or sends GitHub API requests.
+// One managed GitHub tab. Public discovery is separate from the confirmed action queue.
 (function () {
   "use strict";
   const KEY = "ghiaQueueV1", ALARM = "ghia-run";
@@ -102,6 +102,9 @@
     }
     if (msg.type === "ghia-add") {
       await schedule(state, msg);
+      const key = GhiaDiscovery.keyFor(msg.login, msg.task);
+      const saved = (await chrome.storage.local.get(key))[key];
+      if (saved?.candidate?.repo === msg.repo) await chrome.storage.local.set({ [key]: { ...saved, candidate: null } });
       void receipt.heartbeatFromBackground(msg.login).catch(() => {});
     }
     if (msg.type === "ghia-remove") {
@@ -122,6 +125,10 @@
   });
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (!msg?.type?.startsWith("ghia-")) return false;
+    if (msg.type === "ghia-discover" && sender.url?.startsWith("https://github.com/") && sender.frameId === 0) {
+      GhiaDiscovery.discover(msg).then(() => reply({ ok: true }), error => reply({ error: error.message }));
+      return true;
+    }
     serial(() => handle(msg, sender)).then(reply, error => reply({ error: error.message }));
     return true;
   });

@@ -202,3 +202,48 @@ test('hub pages surface the newest research instead of only the curated list', a
     assert.doesNotMatch(page, /force-static/, slug)
   }
 })
+
+test('ai-agents hub reads as chapters with one pick each', () => {
+  const hub = getTopicHub('ai-agents')
+  assert.ok(hub.chapters.length >= 4)
+  const hrefs = new Set(hub.leads.map((lead) => lead.href))
+  for (const chapter of hub.chapters) {
+    assert.ok(chapter.title.includes('：'), chapter.id)
+    assert.ok(chapter.conclusion.length >= 20, chapter.id)
+    assert.equal(/不是.{1,20}而是/.test(chapter.conclusion), false, chapter.id)
+    assert.ok(hrefs.has(chapter.pick), chapter.pick)
+    const pick = hub.leads.find((lead) => lead.href === chapter.pick)
+    assert.equal(pick.chapter, chapter.id, chapter.pick)
+  }
+  const chapterIds = new Set(hub.chapters.map((chapter) => chapter.id))
+  for (const lead of hub.leads) {
+    if (lead.chapter) assert.ok(chapterIds.has(lead.chapter), lead.href)
+  }
+  // 兄弟主线由侧栏「主线目录」负责，不在条目里重复。
+  assert.equal(hrefs.has('/topics/architecture-cloud'), false)
+  assert.equal(hrefs.has('/topics/books'), false)
+  assert.match(viewSource, /ChapterSection/)
+  assert.match(viewSource, /先读/)
+  assert.match(viewSource, /本页章节/)
+})
+
+test('recent updates keep full translations out of the author strip', async () => {
+  const { selectHubExternal, selectHubRecent, isExternalHubEntry } = await import('../../lib/content/topicHubRecentMatch.js')
+  const entries = [
+    { title: '认识新的 Gemini 智能体', tags: ['AI 智能体'], date: '2026-12-22', contentType: 'archive', href: '/articles/research/topics/translated-agent' },
+    { title: '另一篇智能体转译', tags: ['Agent'], date: '2026-12-21', assistance: '译文和分发助手', href: '/articles/research/topics/translated-agent-2' },
+    { title: '编码智能体的记忆机制', tags: ['智能体'], date: '2026-12-20', contentType: 'analysis', href: '/articles/research/topics/own-agent' },
+  ]
+  assert.equal(isExternalHubEntry(entries[0]), true)
+  assert.equal(isExternalHubEntry(entries[1]), true)
+  assert.equal(isExternalHubEntry(entries[2]), false)
+  assert.deepEqual(selectHubRecent('ai-agents', entries).map((item) => item.href), ['/articles/research/topics/own-agent'])
+  assert.deepEqual(selectHubExternal('ai-agents', entries).map((item) => item.href), [
+    '/articles/research/topics/translated-agent',
+    '/articles/research/topics/translated-agent-2',
+  ])
+  assert.match(viewSource, /ExternalStrip/)
+  assert.match(viewSource, /外部动态/)
+  const runtimeSource = await readFile(new URL('../../lib/content/topicHubRecentRuntime.js', import.meta.url), 'utf8')
+  assert.match(runtimeSource, /contentType: entry\.contentType/)
+})

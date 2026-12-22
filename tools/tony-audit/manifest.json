@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "东尼SEO · 东尼GEO",
+  "version": "1.0.0",
+  "description": "点击图标，在本机检查当前页面的搜索基础和引用就绪度。",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_popup": "popup.html" }
+}

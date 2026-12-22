@@ -14,7 +14,7 @@ jobs:
   notify:
     name: Create weekly site summary notification
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: POST /api/notifications/weekly-summary
         env:
@@ -36,6 +36,22 @@ jobs:
           cat /tmp/weekly-summary-response.json
           echo
           test "$code" = "200"
+
+      # 经营研判（#1172）：只在 Actions 里调 DeepSeek，网站运行时不调用大模型。
+      # 未配置 key、空样本或调用失败时跳过，不影响周报通知。
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: DeepSeek business insight
+        continue-on-error: true
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: node scripts/weekly-summary-insight.mjs /tmp/weekly-summary-response.json
 
       - name: Notify owner of failure
         if: failure()

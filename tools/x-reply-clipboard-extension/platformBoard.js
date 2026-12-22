@@ -77,6 +77,16 @@
     return { running, opening, pulse, status };
   }
 
+  function ruleLink(anchor, label) {
+    const link = el("a", "ia-task-rule", "查看规则 ↗");
+    link.href = "https://x.2aran.com/theory#" + encodeURIComponent(anchor || "tasks");
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.draggable = false;
+    link.setAttribute("aria-label", "查看" + label + "规则（新标签页）");
+    return link;
+  }
+
   function taskCard(task) {
     const card = el("article", "ia-task");
     card.dataset.taskCard = task.id;
@@ -112,7 +122,7 @@
     run.type = "button";
     run.dataset.taskRun = task.id;
     controls.append(run);
-    details.append(summary, el("p", "", task.description), controls);
+    details.append(summary, ruleLink(task.ruleId, task.label), controls);
     const orbit = el("span", "xrc-schedule-orbit-dot");
     const dots = el("span", "xrc-schedule-wait-dots");
     for (let i = 0; i < 6; i++) dots.append(el("i", ""));
@@ -310,7 +320,7 @@
     return { element, update, get date() { return selected || dayKey(); }, error(message) { signature = ""; hint.textContent = message; } };
   }
 
-  const api = { dayKey, accountId, addAccount, record, report, create, taskCards };
+  const api = { dayKey, accountId, addAccount, record, report, create, taskCards, ruleLink };
   root.PlatformBoard = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

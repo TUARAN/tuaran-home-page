@@ -362,3 +362,35 @@
 :is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel)[data-expanded="true"] .ia-chat-log {
   max-height: min(480px, 55vh);
 }
+
+/* The site owns task rules. Keep runtime controls in the card. */
+:is(#x-reply-clipboard-panel, .ia-tasks) .ia-task-rule {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--xrc-accent, var(--task-accent, #145dbf));
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#x-reply-clipboard-panel .xrc-schedule-item .ia-task-actions:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin: 5px 0 3px;
+  padding-top: 4px;
+  border-top: 1px solid var(--xrc-line);
+}
+#x-reply-clipboard-panel .xrc-schedule-item .ia-task-actions button {
+  min-height: 24px;
+  padding: 2px 6px;
+  border: 1px solid var(--xrc-line);
+  border-radius: 6px;
+  background: var(--xrc-soft);
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}

@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.37.1"; } catch { return "5.37.1"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.37.2"; } catch { return "5.37.2"; }
   })();
 
   let panel;
@@ -236,13 +236,17 @@
     if (!ui.taskCards) return;
     PlatformBoard.taskCards(ui.taskCards, core.TASKS, settings.enabled, task => ({
       status: taskStatus(),
-      running: running || scheduler?.activeTask === TASK_ID && scheduler.running,
+      scheduler,
+      running,
+      nextAt: taskState.broadcast.nextAt,
+      review: taskState.broadcast.needsReview,
+      failed: !settings.username || taskState.broadcast.lastResult === "failed",
       disabled: running,
       runDisabled: taskState.broadcast.needsReview,
       meta: `群发对象：${audienceLabel()} · 文案 ${core.normalizeContent(settings.content).length}/${core.MAX_CONTENT_LENGTH} 字`,
-      note: taskState.broadcast.lastRunAt
+      note: running && ui.statusLine?.textContent || (taskState.broadcast.lastRunAt
         ? `上次 ${formatTime(taskState.broadcast.lastRunAt)} · ${taskState.broadcast.lastResult === "success" ? "成功" : (taskState.broadcast.lastError || "未完成")}`
-        : "还没有群发记录。发送成功后会暂停排班。",
+        : "还没有群发记录。发送成功后会暂停排班。"),
       runLabel: running ? "群发中…" : "群发粉丝私信",
       onRun: () => runBroadcast({ manual: true }),
       async onToggle(enabled) {

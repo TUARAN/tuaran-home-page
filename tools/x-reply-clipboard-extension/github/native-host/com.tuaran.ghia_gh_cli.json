@@ -1,0 +1,9 @@
+{
+  "name": "com.tuaran.ghia_gh_cli",
+  "description": "Run GitHub CLI for 大互动智能体 GitHub 面板 Star",
+  "path": "INSTALL_PATH_TO/ghia_gh_host.py",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://EXTENSION_ID_HERE/"
+  ]
+}

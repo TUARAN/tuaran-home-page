@@ -17,6 +17,7 @@ import {
   actionCount,
   agentFootnote,
   agentReportState,
+  formatShanghaiMinute,
   presentOutcome,
 } from '../../../lib/x/workbench/observeCore'
 import PlatformPicker, { useWorkbenchPlatform } from './PlatformPicker'
@@ -31,6 +32,21 @@ function Metric({ ready, value }) {
 }
 
 const STATE_CHIP = { active: u.chipOk, idle: u.chipMuted }
+
+function Audience({ data, ready }) {
+  const stamp = formatShanghaiMinute(data?.observedAt)
+  return (
+    <div className={s.audience} role="group" aria-label="关注和粉丝总数">
+      {[['following', '正在关注'], ['followers', '粉丝']].map(([key, label]) => (
+        <span key={key}>
+          <strong>{!ready ? <span className={u.skeleton} /> : data?.[key]?.toLocaleString('zh-CN') ?? '—'}</strong> {label}
+        </span>
+      ))}
+      {stamp ? <time dateTime={new Date(Number(data.observedAt)).toISOString()} title={stamp + ' 北京时间'}>{stamp} 采集</time>
+        : ready && <span>未采集</span>}
+    </div>
+  )
+}
 
 function OutcomeCell({ ready, label, metricKey, metric }) {
   const shown = presentOutcome(metricKey, metric)
@@ -122,6 +138,7 @@ export default function WorkbenchClient() {
                     {AGENT_REPORT_STATE_LABELS[state]}
                   </span>
                 </div>
+                <Audience data={agent.audience} ready={ready} />
                 {agent.persona?.role || agent.persona?.goal || agent.persona?.tone ? (
                   <dl className={s.personaBlock} aria-label="角色设定">
                     {[
@@ -138,7 +155,7 @@ export default function WorkbenchClient() {
                     ))}
                   </dl>
                 ) : null}
-                <dl className={s.metricRow}>
+                <dl className={s.metricRow} aria-label="今日操作次数">
                   {ACTION_LABELS.map(([key, label]) => (
                     <div key={key} className={s.metricCell}>
                       <dd><Metric ready={ready} value={actionCount(agent.actions, key)} /></dd>

@@ -1,6 +1,9 @@
-// 首页账号卡机器人头像：按 handle 选定造型，五个账号各有独立配色与头盔元素，
-// 参考 Grokbot 的机器感。未识别的账号用灰壳兜底。全部内联 SVG，不引图片资产。
+'use client'
 
+import { useState } from 'react'
+import Image from 'next/image'
+
+// 头像按公开 X 账号保存，加载失败时保留原有机器人图标。
 const BLUE_MINER = (
   <svg viewBox="0 0 48 48" aria-hidden="true">
     <circle cx="24" cy="24" r="24" fill="#dbeafe" />
@@ -103,12 +106,20 @@ const ROBOTS = {
   tarsixseveneig1: BLUE_MINER,
   tuaranx: AMBER_CAPTAIN,
   tuaran003: GREEN_THIRTEEN,
-  drbenjamin81269: VIOLET_SCANNER,
-  drbenjamin5102: NIGHT_DIGGER,
+  drbenjamin81269: NIGHT_DIGGER,
+  drbenjamin5102: VIOLET_SCANNER,
   mhcncheboklldif: ROSE_LANTERN,
 }
 
 export default function AgentRobotAvatar({ handle, className }) {
-  const robot = ROBOTS[String(handle || '').replace(/^@+/, '').trim().toLowerCase()] || GENERIC
-  return <span className={className} aria-hidden="true">{robot}</span>
+  const key = String(handle || '').replace(/^@+/, '').trim().toLowerCase()
+  const [failed, setFailed] = useState('')
+  const known = Object.hasOwn(ROBOTS, key)
+  return (
+    <span className={className} aria-hidden="true">
+      {known && failed !== key ? (
+        <Image src={`/images/x-agents/${key}.jpg`} width={42} height={42} alt="" unoptimized onError={() => setFailed(key)} />
+      ) : known ? ROBOTS[key] : GENERIC}
+    </span>
+  )
 }

@@ -25,8 +25,8 @@ test('公开站观察账号池全部智能体，理论结论对得到卡片指�
     ['矿工阿三', 'tarsixseveneig1', 'zh'],
     ['矿长阿富', 'TuaranX', 'zh'],
     ['矿工小十三', 'tuaran003', 'zh'],
-    ['矿工阿柒', 'DrBenjamin81269', 'zh'],
-    ['灯下掘行者', 'DrBenjamin5102', 'zh'],
+    ['灯下掘行者', 'DrBenjamin81269', 'zh'],
+    ['矿工阿柒', 'DrBenjamin5102', 'zh'],
     ['Lantern Vale', 'mHCncHeboklldif', 'en'],
   ])
   const metricKeys = new Set([...ACTION_LABELS.map(([key]) => key), 'views', 'interactions'])

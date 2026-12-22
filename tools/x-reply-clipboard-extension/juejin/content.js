@@ -770,7 +770,7 @@
     footer.append(statusNode, ui.footerNote);
     panel.append(footer, ui.viewTabs);
     document.body.append(panel);
-    shell.bindFrame(panel);
+    shell.bindFrame(panel, "juejin");
     showView("chat");
     await refreshPanel();
   }

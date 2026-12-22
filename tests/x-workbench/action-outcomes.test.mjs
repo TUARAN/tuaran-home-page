@@ -168,7 +168,11 @@ test('读取指标：按账号算三项', async () => {
       return {
         bind(...values) { this.values = values; return this },
         async all() {
-          if (text.includes('x_follower_snapshots')) return { results: [{ date: '2026-12-15', followers: 30 }, { date: '2026-12-08', followers: 25 }] }
+          if (text.includes('x_follower_snapshots')) {
+            assert.match(text, /followers, following, observed_at AS observedAt/)
+            assert.match(text, /ORDER BY snapshot_date DESC/)
+            return { results: [{ date: '2026-12-15', followers: 30, following: 0, observedAt: NOW }, { date: '2026-12-08', followers: 25 }] }
+          }
           if (text.includes('mutual-target-follow')) return { results: [{ followedAt: NOW - 10 * DAY, firstSeenAt: NOW - 9 * DAY }, { followedAt: NOW - 10 * DAY, firstSeenAt: null }] }
           if (text.includes('x_post_observations')) {
             assert.deepEqual(this.values.slice(0, 3), ['timeline-reply', 'kol-reply', 'tuaranx'])
@@ -182,6 +186,7 @@ test('读取指标：按账号算三项', async () => {
   }
   const result = await loadXOutcomeMetrics(db, { handles: ['TuaranX'], now: NOW })
   const metrics = result.metrics.get('tuaranx')
+  assert.deepEqual(result.audiences.get('tuaranx'), { followers: 30, following: 0, observedAt: NOW })
   assert.equal(metrics.netFollowers.value, 5)
   assert.deepEqual(metrics.followBackRate, { value: 0.5, back: 1, total: 2 })
   assert.deepEqual(metrics.replyRate, { value: 1, replied: 1, total: 1 })

@@ -2175,7 +2175,7 @@
       event.stopPropagation?.();
       return runAction(rootNode, host, handle);
     });
-    shell.bindFrame(panel, storage);
+    shell.bindFrame(panel, "x", storage);
     const ticker = root.setInterval?.(() => {
       if (rootNode.isConnected === false) { root.clearInterval?.(ticker); return; }
       if (root.document?.hidden) return;

@@ -98,7 +98,7 @@ function memoryStorage(seed = {}) {
   return {
     data,
     writes,
-    async get(key) { return { [key]: data[key] } },
+    async get(key) { return Array.isArray(key) ? Object.fromEntries(key.map(k => [k, data[k]])) : { [key]: data[key] } },
     async set(values) {
       writes.push(values)
       Object.assign(data, values)

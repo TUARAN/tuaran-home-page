@@ -123,7 +123,7 @@
   }
   panel.append(head, ...Object.values(views), tabs);
   document.body.append(panel);
-  shell.bindFrame(panel);
+  shell.bindFrame(panel, "github");
   shell.onReopen(() => { shell.restore(panel); refresh(); return panel; });
   show("chat");
   chrome.storage.onChanged.addListener(changes => { if (changes.ghiaHistory) refresh(); });

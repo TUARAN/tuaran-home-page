@@ -668,10 +668,10 @@
     return enqueue(async () => {
       const config = await ensureConfig();
       if (payload.accountHandle) config.accountHandle = payload.accountHandle;
-      await recordDailySuccess(payload, payload.accountHandle || config.accountHandle);
-      await recordLimitObservation(payload, payload.accountHandle || config.accountHandle);
+      await recordDailySuccess(payload, payload.accountHandle);
+      await recordLimitObservation(payload, payload.accountHandle);
       if (payload.resultId) {
-        await outcomeStore()?.rememberResult({ ...payload, accountHandle: payload.accountHandle || config.accountHandle }).catch(() => {});
+        await outcomeStore()?.rememberResult(payload).catch(() => {});
       }
       config.queue = [...config.queue, payload].slice(-1000);
       await storageSet(config);
@@ -774,8 +774,6 @@
   }
 
   async function installDailyUploadSchedule() {
-    const config = await ensureConfig();
-    if (config.accountHandle && config.accountHandle !== "default") await mergeAccountData("default", config.accountHandle);
     const schedule = await dailyUploadSchedule();
     if (!Number.isFinite(Number(schedule?.nextRunAt))) {
       const nextRunAt = tomorrowShanghaiNine();
@@ -859,8 +857,26 @@
     });
   }
 
-  function heartbeatFromBackground(accountHandle, options = {}) {
-    const handle = cleanHandle(accountHandle);
+  // A stored handle identifies past reports, not a live browser session.
+  // null means no page answered (the scheduler may need to reopen it).
+  // An empty string means the page answered without a signed-in identity.
+  async function sessionHandle(accountHandle) {
+    if (accountHandle !== undefined) return cleanHandle(accountHandle);
+    const tabs = root.chrome?.tabs;
+    if (!tabs?.query || !tabs.sendMessage) return null;
+    try {
+      const pages = await tabs.query({ url: ["https://x.com/*", "https://twitter.com/*"] });
+      const page = pages.filter(tab => !tab.discarded && tab.id)
+        .sort((a, b) => Number(b.active) - Number(a.active) || (b.lastAccessed || 0) - (a.lastAccessed || 0))[0];
+      if (!page) return null;
+      const live = await tabs.sendMessage(page.id, { type: "xrc-session-account" });
+      return typeof live?.accountHandle === "string" ? cleanHandle(live.accountHandle) : null;
+    } catch { return null; }
+  }
+
+  async function heartbeatFromBackground(accountHandle, options = {}) {
+    const handle = await sessionHandle(accountHandle);
+    if (!handle) return { ok: true, skipped: true, mode: "monitor" };
     const force = Boolean(options?.force);
     const now = Date.now();
     if (!force && now - lastHeartbeatAt < HEARTBEAT_MIN_INTERVAL_MS && (!handle || handle === lastHeartbeatHandle)) {
@@ -882,14 +898,12 @@
         await ensureObservedDailyReport(observedHandle, now);
       }
       return postMonitorOnly();
-    }).then(async (result) => {
-      if (handle) await mergeAccountData("default", handle).catch(() => null);
-      return result;
     });
   }
 
-  function syncStatsFromBackground(accountHandle, options = {}) {
-    const handle = cleanHandle(accountHandle);
+  async function syncStatsFromBackground(accountHandle, options = {}) {
+    const handle = await sessionHandle(accountHandle);
+    if (!handle) return { ok: true, skipped: true, mode: "stats" };
     const force = Boolean(options?.force);
     const now = Date.now();
     if (!force && now - lastStatsSyncAt < STATS_MIN_INTERVAL_MS) {
@@ -1063,6 +1077,7 @@
     report,
     heartbeat,
     accept,
+    sessionHandle,
     heartbeatFromBackground,
     postMonitorOnly,
     pendingExecutionAlerts,

@@ -236,7 +236,7 @@
         try {
           const { xhsiaHistory } = await chrome.storage.local.get("xhsiaHistory");
           if (current !== revision) return data;
-          board.update(xhsiaHistory?.days || {});
+          board.update(xhsiaHistory?.days || {}, globalThis.XhsInteractionNote?.currentUserId(document));
         } catch {
           if (current !== revision) return data;
           board.error("本机日报读取失败，请刷新页面。");

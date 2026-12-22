@@ -4121,8 +4121,9 @@ async function schedulePass() {
     plan.manualFocusMode = "";
     await saveTaskSchedule(plan);
   }
-  const observedHandle = await savedAccountHandle();
-  if (plan.accountHandle && observedHandle && plan.accountHandle !== observedHandle) {
+  const observedHandle = await globalThis.XrcCommunityReceipt?.sessionHandle?.();
+  if (observedHandle === "") return plan;
+  if (plan.accountHandle && observedHandle && !sameAccount(plan.accountHandle, observedHandle)) {
     releaseAccountRuntime(plan);
     plan.enabled = false;
     plan.reason = "X 账号已切换，请确认后重新启动排班";
@@ -6608,6 +6609,10 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
       return true;
     }
     if (message?.type === "xrc-flow-start") {
+      if (!accountHandleFrom(message.accountHandle)) {
+        sendResponse({ ok: false, error: "请先登录 X，确认账号后再启动排班" });
+        return false;
+      }
       openAllTasks(sender, message.accountHandle, message.sourceMode)
         .then(sendResponse)
         .catch((error) => sendResponse({ ok: false, error: error?.message || "全流程启动失败" }));

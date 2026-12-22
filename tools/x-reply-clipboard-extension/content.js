@@ -1586,15 +1586,15 @@
 
   function renderTodaySummary(panel) {
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(Date.now());
-    const handle = String(currentAccountHandle() || lastKnownAccountHandle || "").replace(/^@/u, "").toLowerCase();
+    const handle = String(currentAccountHandle() || "").replace(/^@/u, "").toLowerCase();
     const todayRows = dailyReports.filter((report) => report.date === today);
     const scoped = handle
       ? todayRows.filter((report) => String(report.accountHandle || "").toLowerCase() === handle)
-      : todayRows;
+      : [];
     const counts = sumDailyCounts(scoped);
     const strip = panel.querySelector("[data-xrc-today-summary]");
     if (!strip) return;
-    const scopeLabel = handle ? `@${handle}` : "本机全部账号";
+    const scopeLabel = handle ? `@${handle}` : "未识别登录账号";
     const timeline = counts.timelineComments || 0;
     const notifications = counts.notificationComments || 0;
     const kol = counts.kolComments || 0;
@@ -1731,7 +1731,7 @@
   }
 
   function showDailyReport(panel) {
-    const handle = String(currentAccountHandle() || lastKnownAccountHandle || "").replace(/^@/u, "").trim().toLowerCase();
+    const handle = String(currentAccountHandle() || "").replace(/^@/u, "").trim().toLowerCase();
     const filtered = handle
       ? dailyReports.filter((report) => String(report.accountHandle || "").replace(/^@/u, "").trim().toLowerCase() === handle)
       : [];
@@ -1739,7 +1739,7 @@
     for (const row of filtered) {
       const counts = sumDailyCounts([row]);
       counts.follows += counts.followBacks;
-      const day = days[row.date] ||= {};
+      const day = (days[row.date] ||= { accounts: { ["@" + handle]: {} } }).accounts["@" + handle];
       for (const metric of REPORT_METRICS) day[metric] = (day[metric] || 0) + counts[metric];
     }
     let board = reportBoards.get(panel);
@@ -1753,12 +1753,12 @@
       });
       reportBoards.set(panel, board);
     }
-    board.update(days, handle ? "@" + handle : "未识别账号");
+    board.update(days, handle);
     showUploadState(panel, board.date);
   }
 
   function showUploadState(panel, date) {
-    const handle = String(currentAccountHandle() || lastKnownAccountHandle || "").replace(/^@/u, "").trim().toLowerCase();
+    const handle = String(currentAccountHandle() || "").replace(/^@/u, "").trim().toLowerCase();
     const selected = dailyReports.filter(row => handle && row.date === date && String(row.accountHandle || "").replace(/^@/u, "").trim().toLowerCase() === handle);
     const uploaded = panel.querySelector("[data-xrc-daily-uploaded]");
     if (uploaded) {
@@ -1772,7 +1772,6 @@
 
   async function refreshDailyReport(panel) {
     const status = panel.querySelector(".xrc-board-data [data-xrc-daily-status]");
-    const recovery = await mergeLegacyAccountData();
     // 日报在本机。后台连接失败时仍可读取，不改写历史或补零。
     const [result, scheduleResult] = await Promise.all([
       sendExtensionMessage({ type: "xrc-daily-get" }).catch(() => null),
@@ -1797,7 +1796,7 @@
         ? `自动同步待重试：${last.error}；本地报告已保留`
         : `运行状态约每分钟上报；次数统计约每小时批量上传；每天北京时间 09:00 补传前一天。也可在设置里手动同步。${last?.uploaded ? `上次定时同步 ${last.uploaded} 份。` : ""}`;
     }
-    if (status) status.textContent = recovery?.changed ? "已合并本机旧账号记录。" : "只统计插件确认成功的操作，按当前账号保存。";
+    if (status) status.textContent = "只统计插件确认成功的操作，按当前账号保存。";
   }
   let configSaveTimer = 0;
   let configSavePromise = Promise.resolve();
@@ -3353,7 +3352,7 @@
       return {
         status: "stopped",
         title: USER_STATE_LABELS.stopped,
-        detail: `排班记在 @${scheduledHandle}。当前登录的是另一个账号，不沿用那边的受限和重启次数。`
+        detail: "登录账号已切换，请按当前账号重新确认排班。"
       };
     }
     const task = flowTaskOverview(pluginRuntime, now).tasks.find((item) => item.key === mode);
@@ -6427,7 +6426,7 @@
     return Boolean(
       document.querySelector('[data-testid="primaryColumn"]')
       || document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]')
-      || document.querySelector('[data-testid="AppTabBar_Profile_Link"], a[aria-label="Profile"], a[aria-label="个人资料"]')
+      || document.querySelector('[data-testid="AppTabBar_Profile_Link"], nav a[aria-label="Profile"], nav a[aria-label="个人资料"]')
       || document.querySelector('[data-testid="SideNav_NewTweet_Button"]')
       || document.querySelector('[data-testid^="tweetTextarea_"]')
     );
@@ -6653,13 +6652,14 @@
       lastKnownAccountHandle = loopApi.normalizeHandle(accountMatch[1]);
       return lastKnownAccountHandle;
     }
-    const profileHref = document.querySelector('[data-testid="AppTabBar_Profile_Link"], a[aria-label="Profile"], a[aria-label="个人资料"]')?.getAttribute("href") || "";
+    const profileHref = document.querySelector('[data-testid="AppTabBar_Profile_Link"], nav a[aria-label="Profile"], nav a[aria-label="个人资料"]')?.getAttribute("href") || "";
     const profileMatch = profileHref.match(/^\/([A-Za-z0-9_]{1,15})(?:\/|$)/);
     if (profileMatch) {
       lastKnownAccountHandle = loopApi.normalizeHandle(profileMatch[1]);
       return lastKnownAccountHandle;
     }
-    return lastKnownAccountHandle;
+    lastKnownAccountHandle = "";
+    return "";
   }
 
   if (typeof window !== "undefined") {
@@ -6687,7 +6687,10 @@
 
   function rememberAccountHandle(handle = currentAccountHandle()) {
     const selected = String(handle || "").replace(/^@/u, "");
-    if (selected) lastKnownAccountHandle = selected;
+    if (selected) {
+      lastKnownAccountHandle = selected;
+      if (taskSnapshotAccount === "default") taskSnapshotAccount = loopApi.normalizeHandle(selected);
+    }
     if (!/^[A-Za-z0-9_]{1,15}$/u.test(selected) || !ensureExtensionContext()) return selected;
     try {
       const market = currentInteractionMarket(selected);
@@ -6700,18 +6703,6 @@
       noteExtensionContextFailure(error);
     }
     return selected;
-  }
-
-  async function mergeLegacyAccountData() {
-    let handle = currentAccountHandle();
-    if (!handle && globalThis.chrome?.storage?.local?.get) {
-      try {
-        const stored = await chrome.storage.local.get("xrcAccountHandle");
-        handle = String(stored?.xrcAccountHandle || "").replace(/^@/u, "");
-      } catch (error) {}
-    }
-    if (!handle || handle.toLowerCase() === "default") return null;
-    return sendExtensionMessage({ type: "xrc-account-merge", from: "default", to: handle }).catch(() => null);
   }
 
   function reportCommunityAction(event) {
@@ -12134,14 +12125,7 @@
   async function boot() {
     await clearStaleSessionAfterReset();
     const knownHandle = rememberAccountHandle();
-    let storedAccount = "";
-    if (!knownHandle) {
-      try { storedAccount = (await chrome.storage.local.get("xrcAccountHandle"))?.xrcAccountHandle || ""; }
-      catch (error) { /* Keep a separate anonymous snapshot until the account is known. */ }
-    }
-    if (!knownHandle && storedAccount) lastKnownAccountHandle = loopApi.normalizeHandle(storedAccount) || "";
-    taskSnapshotAccount = loopApi.normalizeHandle(knownHandle || storedAccount) || "default";
-    await mergeLegacyAccountData();
+    taskSnapshotAccount = loopApi.normalizeHandle(knownHandle) || "default";
     const requested = requestedLaunch();
     const pending = await consumePendingLaunch();
     await loadTabRole({ paint: false });
@@ -12158,7 +12142,7 @@
     }
     const assignedMode = launch?.taskKey || sessionStorage.getItem("xrcAssignedTaskMode") || "timeline";
     await hydrateTaskSnapshot(assignedMode);
-    const saved = readSaved(assignedMode);
+    const saved = knownHandle ? readSaved(assignedMode) : savedDefaults();
     if (launch?.taskKey) sessionStorage.setItem("xrcAssignedTaskMode", launch.taskKey);
     state.total = saved.total;
     state.pageCount = saved.pageCount;
@@ -12417,6 +12401,12 @@
 
   function onExtensionRuntimeMessage(message, sender, sendResponse) {
     if (!ensureExtensionContext()) return false;
+    if (message?.type === "xrc-session-account") {
+      const handle = currentAccountHandle();
+      if (handle && taskSnapshotAccount === "default") rememberAccountHandle(handle);
+      sendResponse({ accountHandle: handle });
+      return false;
+    }
     if (message?.type === "xrc-panel-reopen") {
       panelDismissed = false;
       globalThis.XrcPanelShell?.restore(document.getElementById(PANEL_ID));
@@ -12458,6 +12448,9 @@
     }
     if (message?.type === "xrc-task-start") {
       (async () => {
+        const login = String(currentAccountHandle() || "").replace(/^@/, "").toLowerCase();
+        const expected = String(message.accountHandle || "").replace(/^@/, "").toLowerCase();
+        if (!login || (expected && login !== expected)) return { ok: false, error: "请核对当前 X 登录账号后再排班" };
         const mode = validTaskKey(message.mode);
         if (!mode) return { ok: false, error: "无法识别目标任务" };
         if (mode === "kol" && (kolHandoff || noteUnreachableKol())) return { ok: true, phase: "running" };

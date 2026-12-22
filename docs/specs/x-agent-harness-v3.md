@@ -1,5 +1,7 @@
 # X 大互动智能体 Harness v3：原则、账号人格、记忆与上下文
 
+> 六层结构、与通用 harness 的对照及之后的修订见 [x-agent-harness-v4.md](x-agent-harness-v4.md)。
+
 2026-11-20 · 分支 `feat/x-agent-v5-453` · 扩展版本 v5.4.0 起，v5.5.0 及后续小版本修订 · 协议 `xrc-harness/v3`
 
 面向读者的说明在黄皮书「系统结构 · Harness 结构」（`https://x.2aran.com/docs#system-architecture-v5`）与第七章「智能体规则」（`https://x.2aran.com/docs#agent-rules`）。结构图见 `public/images/x-reply-clipboard-extension/system-architecture-v5-harness.svg`（导出 PNG 同目录）。规则以代码为准，对应位置见文末。

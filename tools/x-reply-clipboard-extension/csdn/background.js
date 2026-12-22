@@ -19,7 +19,7 @@ async function readCsdnSchedulerStorage() {
   const core = csdnTaskCore();
   const stored = await chrome.storage.local.get([core.SETTINGS_KEY, core.STATE_KEY, core.SCHEDULER_KEY]);
   return {
-    settings: core.normalizeSettings(stored[core.SETTINGS_KEY]),
+    settings: core.normalizeSettings(stored[core.SETTINGS_KEY], stored[core.STATE_KEY]),
     state: core.normalizeState(stored[core.STATE_KEY]),
     scheduler: stored[core.SCHEDULER_KEY] && typeof stored[core.SCHEDULER_KEY] === "object" ? stored[core.SCHEDULER_KEY] : {}
   };
@@ -108,13 +108,13 @@ async function ensureCsdnSchedulerTab(task, { focus = false, adoptTabId = null }
 
 async function kickCsdnScheduler({ prefer = "", adoptTabId = null } = {}) {
   const { settings, state, scheduler } = await readCsdnSchedulerStorage();
-  if (scheduler.running) return { ok: true, skipped: "running" };
-  // 旧版本失败时留下定时重试，升级后等用户核对发送记录再重新勾选。
-  if (settings.enabled.broadcast && state.broadcast.nextAt && state.broadcast.lastResult === "failed") {
-    await saveCsdnTaskSetting("broadcast", false);
-    await writeCsdnScheduler({ activeTask: "", dispatchedAt: 0, waiting: "上次群发失败，请核对群发记录后重新排班" });
-    return { ok: true, skipped: "previous-failure" };
+  if (scheduler.running) {
+    if (Date.now() - (scheduler.activeAt || 0) < 10 * 60000) return { ok: true, skipped: "running" };
+    // All network steps have bounded timeouts. The durable reservation still blocks an uncertain POST.
+    await writeCsdnScheduler({ running: false, activeTask: "", activeAt: 0, dispatchedAt: 0 });
   }
+  if (settings.enabled.broadcast && state.broadcast.needsReview) return { ok: true, skipped: "needs-review" };
+  if (settings.enabled.broadcast && !settings.username) return { ok: true, skipped: "unbound" };
   const now = Date.now();
   if (scheduler.activeTask && scheduler.dispatchedAt && now - scheduler.dispatchedAt < 120000) {
     const tab = await existingCsdnSchedulerTab(scheduler);
@@ -162,12 +162,26 @@ async function updateCsdnTaskActivity(message) {
   }, 1500);
 }
 
+// Reserve before POST without changing the user's scheduling preference.
+async function reserveCsdnSubmission(message) {
+  const core = csdnTaskCore();
+  const { settings, state, scheduler } = await readCsdnSchedulerStorage();
+  if (!scheduler.running || state.broadcast.needsReview ||
+      (!message.manual && (!settings.enabled.broadcast || state.broadcast.nextAt > Date.now())) ||
+      (settings.username || (message.manual && message.username)) !== message.username ||
+      settings.content !== message.content || settings.audience !== message.audience) {
+    throw new Error("排班或群发状态已变化，请先核对");
+  }
+  state.broadcast.needsReview = true;
+  await chrome.storage.local.set({ [core.STATE_KEY]: state });
+}
+
 async function completeCsdnTaskCycle(message) {
   const core = csdnTaskCore();
   const task = String(message?.task || core.TASK_ID);
   if (!core.taskById(task)) return;
   const stored = await chrome.storage.local.get([core.SETTINGS_KEY, core.STATE_KEY]);
-  const settings = core.normalizeSettings(stored[core.SETTINGS_KEY]);
+  const settings = core.normalizeSettings(stored[core.SETTINGS_KEY], stored[core.STATE_KEY]);
   const state = core.normalizeState(stored[core.STATE_KEY]);
   const result = String(message?.result || "");
   const success = result === "success";
@@ -179,6 +193,7 @@ async function completeCsdnTaskCycle(message) {
   }
   state[task] = {
     ...state[task],
+    needsReview: Boolean(message.needsReview),
     nextAt: Math.max(0, Number(message?.nextAt) || 0),
     lastRunAt: Date.now(),
     lastResult: result,
@@ -190,20 +205,20 @@ async function completeCsdnTaskCycle(message) {
       ? null
       : Math.max(0, Number(message?.remain) || 0)
   };
-  if (message?.disable || success) settings.enabled[task] = false;
+  if (success) settings.enabled[task] = false;
   await chrome.storage.local.set({ [core.SETTINGS_KEY]: settings, [core.STATE_KEY]: state });
   await writeCsdnScheduler({ running: false, activeTask: "", activeAt: 0 });
   setTimeout(() => {
     serializeCsdnScheduler(() => kickCsdnScheduler()).catch(() => {});
   }, 1200);
-  return { ok: true, state };
+  return { ok: true, state, enabled: settings.enabled[task] };
 }
 
 async function saveCsdnTaskSetting(task, enabled, login) {
   const core = csdnTaskCore();
   if (!core.taskById(task)) throw new Error("未知 CSDN 任务");
-  const stored = await chrome.storage.local.get(core.SETTINGS_KEY);
-  const settings = core.normalizeSettings(stored[core.SETTINGS_KEY]);
+  const stored = await chrome.storage.local.get([core.SETTINGS_KEY, core.STATE_KEY]);
+  const settings = core.normalizeSettings(stored[core.SETTINGS_KEY], stored[core.STATE_KEY]);
   if (enabled) {
     const username = core.normalizeUsername(login);
     if (!username || (settings.username && settings.username.toLowerCase() !== username.toLowerCase())) {
@@ -215,8 +230,9 @@ async function saveCsdnTaskSetting(task, enabled, login) {
   settings.enabled[task] = Boolean(enabled);
   const patch = { [core.SETTINGS_KEY]: settings };
   if (enabled) {
-    const state = core.normalizeState((await chrome.storage.local.get(core.STATE_KEY))[core.STATE_KEY]);
+    const state = core.normalizeState(stored[core.STATE_KEY]);
     state[task].nextAt = 0;
+    state[task].needsReview = false;
     patch[core.STATE_KEY] = state;
   }
   await chrome.storage.local.set(patch);
@@ -302,6 +318,12 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
       serializeCsdnScheduler(() => runCsdnTaskNow(String(message.task || "broadcast"), { focus: true, adoptTabId: sender?.tab?.id }))
         .then(sendResponse)
         .catch((error) => sendResponse({ ok: false, error: error?.message || "任务启动失败" }));
+      return true;
+    }
+    if (message?.type === "csdnia-reserve") {
+      serializeCsdnScheduler(() => reserveCsdnSubmission(message))
+        .then(() => sendResponse({ ok: true }))
+        .catch(error => sendResponse({ ok: false, error: error.message }));
       return true;
     }
     if (message?.type === "csdnia-task-activity") {

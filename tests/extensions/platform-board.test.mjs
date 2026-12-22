@@ -44,7 +44,7 @@ async function broadcast({ cookie = 'UserName=writer', remain = 1, fans = 3, fai
           assert.equal(message.username, 'writer')
           return done({ ok: true, articles: fail === 'list' ? [] : [1, 2].map(id => 'https://blog.csdn.net/writer/article/details/' + id) })
         }
-        if (message.type === 'csdnia-task-set') storage.csdniaSettings.enabled.broadcast = message.enabled
+        if (message.type === 'csdnia-reserve') storage.reserved = true
         done({ ok: true })
       } }
     },
@@ -53,11 +53,13 @@ async function broadcast({ cookie = 'UserName=writer', remain = 1, fans = 3, fai
       calls.push(action)
       assert.equal(opts.credentials, 'include')
       if (action === 'create') {
-        assert.equal(storage.csdniaSettings.enabled.broadcast, false)
+        assert.equal(storage.csdniaSettings.enabled.broadcast, true)
+        assert.ok(storage.reserved)
         const payload = JSON.parse(opts.body)
         assert.equal(payload.username, 'writer')
         assert.match(payload.content, /writer\/article\/details\/2/)
         assert.ok(!payload.content.includes(csdn.ARTICLE_SLOT))
+        if (fail === 'quota') return { ok: false, status: 429, json: async () => ({ code: 429, message: '次数用完' }) }
         if (fail === action) throw Error('offline')
       }
       const data = action === 'reminds' ? { allFansRemain: remain } : { allFansCount: fans }
@@ -69,8 +71,9 @@ async function broadcast({ cookie = 'UserName=writer', remain = 1, fans = 3, fai
   await Promise.all([ctx.run(), ctx.run()])
   const results = calls.filter(x => x.type === 'csdnia-task-cycle-complete')
   assert.equal(results.length, 1)
-  assert.equal(results[0].disable, true)
-  assert.equal(results[0].nextAt, 0)
+  assert.ok(!results[0].disable)
+  if (results[0].result === 'success' || results[0].needsReview) assert.equal(results[0].nextAt, 0)
+  else assert.ok(results[0].nextAt > Date.now())
   return { result: results[0], requests: calls.filter(x => typeof x === 'string') }
 }
 
@@ -83,24 +86,24 @@ test('CSDN 无账号、账号不符、额度不明、无额度、无粉丝或登
   }
 })
 
-test('CSDN 以接口结果核对会话，提交前暂停，结果不明不重复提交', async () => {
+test('CSDN 以接口结果核对会话，提交前持久化防重标记，结果不明不重复提交', async () => {
   for (const fail of ['', 'create']) {
     const { result, requests } = await broadcast({ fail })
     assert.deepEqual(requests, ['reminds', 'counts', 'create'])
-    if (fail) assert.match(result.error, /提交未确认/)
+    if (fail) { assert.match(result.error, /提交未确认/); assert.ok(result.needsReview) }
     else assert.equal(result.result, 'success')
   }
 })
 
-test('CSDN 旧版失败重试升级后暂停，手动重新排班清除旧倒计时', async () => {
+test('CSDN 旧版结果不明保留勾选等待核对，重新排班后清除旧倒计时', async () => {
   const data = { csdniaSettings: { enabled: { broadcast: true } }, csdniaState: { broadcast: { lastResult: 'failed', nextAt: Date.now() + 900000, total: 4 } } }
   const ctx = { CsdnInteractionCore: csdn, chrome: { storage: { local: {
     get: async () => structuredClone(data),
     set: async patch => Object.assign(data, patch)
   } } } }
   vm.runInNewContext(read('csdn/background.js'), ctx)
-  assert.equal((await ctx.kickCsdnScheduler()).skipped, 'previous-failure')
-  assert.equal(data.csdniaSettings.enabled.broadcast, false)
+  assert.equal((await ctx.kickCsdnScheduler()).skipped, 'needs-review')
+  assert.equal(data.csdniaSettings.enabled.broadcast, true)
   await ctx.saveCsdnTaskSetting('broadcast', true, 'writer')
   assert.equal(data.csdniaSettings.username, 'writer')
   await assert.rejects(ctx.saveCsdnTaskSetting('broadcast', true, 'other'), /核对/)
@@ -449,4 +452,87 @@ test('掘金接入共享任务卡，运行中、每日上限和中断反馈随�
   assert.match(details.children[0].children[1].textContent, /今日已达上限/)
   assert.match(details.children[0].children[2].textContent, /中断/)
   assert.equal(run.disabled, true)
+})
+
+test('CSDN 额度不足延后检查，明确未提交的旧失败可恢复，取消后不复活', async () => {
+  for (const input of [{ remain: 0 }, { fail: 'quota' }]) {
+    const { result } = await broadcast(input)
+    assert.equal(result.needsReview, false)
+    assert.equal(result.result, 'limited')
+    assert.ok(result.nextAt > Date.now() + 5 * 3600000)
+  }
+  const failed = { broadcast: { lastResult: 'failed', lastError: '未提交：文章列表不可用' } }
+  const off = { enabled: { broadcast: false }, username: 'writer' }
+  const migrated = csdn.normalizeSettings(off, failed)
+  assert.equal(migrated.enabled.broadcast, true)
+  migrated.enabled.broadcast = false
+  assert.equal(csdn.normalizeSettings(migrated, failed).enabled.broadcast, false)
+  assert.equal(csdn.normalizeSettings(off, {}).enabled.broadcast, false)
+})
+
+test('CSDN 调度完成保留勾选，重试时间生效，结果不明或已提交都不能自动重复群发', async () => {
+  const ctx = fixture()
+  const data = { csdniaSettings: { username: 'writer', enabled: { broadcast: true } } }
+  ctx.CsdnInteractionCore = csdn
+  ctx.setTimeout = () => {}
+  ctx.chrome = { storage: { local: { get: async () => structuredClone(data), set: async patch => Object.assign(data, patch) } } }
+  vm.runInContext(read('csdn/background.js'), ctx)
+  const nextAt = Date.now() + 900000
+  await ctx.completeCsdnTaskCycle({ task: 'broadcast', result: 'failed', nextAt, error: '未提交：读取失败' })
+  const due = now => csdn.nextDueTask({ settings: data.csdniaSettings, state: data.csdniaState, now })
+  assert.equal(data.csdniaSettings.enabled.broadcast, true)
+  assert.equal(due(nextAt - 1), '')
+  assert.equal(due(nextAt), 'broadcast')
+  await ctx.updateCsdnTaskActivity({ task: 'broadcast', running: true })
+  await ctx.reserveCsdnSubmission({ username: 'writer', content: csdn.DEFAULT_CONTENT, audience: 'all', manual: true })
+  assert.equal(due(nextAt), '')
+  await ctx.completeCsdnTaskCycle({ task: 'broadcast', result: 'failed', needsReview: true })
+  assert.ok(data.csdniaSettings.enabled.broadcast)
+  assert.equal(due(nextAt + 10000000), '')
+  await ctx.saveCsdnTaskSetting('broadcast', true, 'writer')
+  assert.equal(due(nextAt), 'broadcast')
+  await ctx.completeCsdnTaskCycle({ task: 'broadcast', result: 'success' })
+  assert.equal(due(nextAt), '')
+})
+
+test('新平台配置默认全选，显式关闭不覆盖，掘金旧高频配置也只写草稿', () => {
+  const xhs = require('../../tools/x-reply-clipboard-extension/xhs/tasks.js')
+  for (const core of [jj, xhs, csdn]) {
+    const first = core.TASKS[0].id
+    for (const task of core.TASKS) assert.equal(core.normalizeSettings().enabled[task.id], true)
+    assert.equal(core.normalizeSettings({ enabled: { [first]: false } }).enabled[first], false)
+  }
+  const settings = jj.normalizeSettings({ mode: 'classic' })
+  assert.equal(settings.mode, undefined)
+  assert.equal(jj.shouldRun('article', settings, { articleDaily: { day: jj.dayKey(), count: 3 } }), false)
+  const content = read('juejin/content.js')
+  assert.doesNotMatch(content, /运行模式|publishArticle|确定并发布|publish-popup|jjia-mode-choice/)
+  assert.match(content, /core.draftSavedStatus/)
+})
+
+test('掘金旧版 classic 账号生成文章只等待草稿保存，未确认时不计成功', async () => {
+  const source = read('juejin/content.js')
+  for (const saved of [false, true]) {
+    const title = { value: '' }
+    const actions = []
+    const ctx = {
+      core: jj, status() {}, wait: async () => {}, isSiteActive: async () => true,
+      generate: async () => ({ title: '测试标题', body: '正文', sourceId: 'source' }),
+      load: async () => ({ settings: { mode: 'classic', enabled: { article: true } } }),
+      setInput(node, value) { node.value = value },
+      setMarkdown: async () => true,
+      q(selector) {
+        if (selector.startsWith('input.title-input')) return title
+        if (selector === '.CodeMirror') return null
+        assert.equal(selector, '.editor-header .status-text')
+        return { textContent: saved ? '已保存' : '保存中' }
+      },
+      updateBackground(message) { actions.push(message.type); assert.notEqual(message.mode, 'classic') },
+      finishTask(task, target) { actions.push(target) },
+      location: { assign(url) { actions.push(url) } }
+    }
+    vm.runInNewContext(source.slice(source.indexOf('  async function articlePost'), source.indexOf('  async function finishTask')), ctx)
+    await ctx.articlePost('claim')
+    assert.deepEqual(actions, saved ? ['jjia-mark-pending', 'saved-draft', 'https://juejin.cn/editor/drafts?v=2'] : ['jjia-mark-pending'])
+  }
 })

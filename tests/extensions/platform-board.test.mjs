@@ -599,20 +599,24 @@ test('小红书主站和创作页延迟加载本人入口后上报，退出后�
   }
 })
 
-test('单个缩放按钮摆脱旧折叠状态，放大与恢复同步图标和无障碍标签', async () => {
-  const { XrcPanelShell: shell } = fixture()
-  const panel = { dataset: { collapsed: 'true' } }
-  const saved = []
-  const button = shell.sizeButton(panel, 'icon', value => saved.push(value))
-  assert.equal(panel.dataset.collapsed, 'false')
-  assert.equal(button.dataset.iafIcon, 'expand')
-  await button.onclick()
-  assert.equal(panel.dataset.expanded, 'true')
-  assert.equal(button.dataset.iafIcon, 'restore')
-  assert.equal(button.attrs['aria-label'], '恢复面板大小')
-  await button.onclick()
-  assert.equal(button.attrs['aria-pressed'], 'false')
-  assert.deepEqual(saved, [true, false])
+test('单个缩小按钮只收起当前面板，点击小块或工具栏恢复且保留尺寸', () => {
+  const { XrcPanelShell: shell, document } = fixture()
+  const panel = document.createElement('section')
+  panel.querySelector = () => panel.children.find(item => item.className.includes('ia-frame-launcher'))
+  shell.applyFrame(panel, { width: 422, height: 530 })
+  const button = shell.sizeButton(panel, 'icon')
+  assert.equal(button.attrs['aria-label'], '缩小面板')
+  button.onclick()
+  assert.equal(panel.dataset.iaMinimized, 'true')
+  const launcher = panel.children[0]
+  assert.equal(launcher.attrs['aria-label'], '展开大互动智能体')
+  launcher.onclick()
+  assert.equal(panel.dataset.iaMinimized, undefined)
+  button.onclick()
+  assert.equal(panel.children.length, 1)
+  assert.equal(shell.restore(panel), true)
+  assert.equal(panel.dataset.xrcAgentWidth, '422')
+  assert.equal(panel.dataset.xrcAgentHeight, '530')
   for (const file of ['juejin/content.js', 'csdn/content.js', 'xhs/studio.js']) {
     assert.match(read(file), /\.sizeButton\(/)
     assert.doesNotMatch(read(file), /ui\.collapse/)
@@ -745,6 +749,7 @@ test('任务规则逐项直达站点，X 原地展开和收起均不启动任务
     assert.equal(link.rel, 'noopener noreferrer')
     const url = new URL(link.href)
     assert.equal(url.origin + url.pathname, 'https://x.2aran.com/theory')
+    assert.equal(url.searchParams.get('task'), url.hash.slice(1))
     assert.notEqual(url.hash, '#tasks')
     assert.ok(!seen.has(url.hash), url.hash)
     seen.add(url.hash)
@@ -780,7 +785,7 @@ test('任务规则逐项直达站点，X 原地展开和收起均不启动任务
   }
 })
 
-test('X、掘金、小红书与 CSDN 共用拖拽尺寸，贴边调宽保留悬浮高度，取消不写入', async () => {
+test('X、掘金、小红书与 CSDN 共用拖拽尺寸，宽窄屏均可调宽、调高与斜拖，取消不写入', async () => {
   const ctx = fixture()
   const shell = ctx.XrcPanelShell
   const listeners = new Set(), writes = []
@@ -799,15 +804,13 @@ test('X、掘金、小红书与 CSDN 共用拖拽尺寸，贴边调宽保留悬�
   } }
   ctx.innerWidth = 1400
   ctx.innerHeight = 810
-  ctx.matchMedia = () => ({ matches: ctx.innerWidth >= 1100 })
   function mount(id) {
     const panel = ctx.document.createElement('section')
     panel.id = id
     panel.style = { setProperty(name, value) { this[name] = value } }
-    panel.querySelector = () => panel.zoom || null
     panel.getBoundingClientRect = () => ({
-      width: Number(panel.dataset.xrcAgentWidth) * (panel.zoom ? 1.5 : 1),
-      height: ctx.innerWidth >= 1100 ? ctx.innerHeight : Number(panel.dataset.xrcAgentHeight) * (panel.zoom ? 1.5 : 1)
+      width: Number(panel.dataset.xrcAgentWidth),
+      height: Number(panel.dataset.xrcAgentHeight)
     })
     shell.bindFrame(panel)
     shell.bindFrame(panel)
@@ -830,26 +833,29 @@ test('X、掘金、小红书与 CSDN 共用拖拽尺寸，贴边调宽保留悬�
     assert.equal(panel.style['--ia-frame-width'], '440px')
     assert.equal(panel.style['--ia-frame-height'], '490px')
   }
+  drag(panels[0].children[1], 100, 60)
+  assert.deepEqual({ ...saved }, { width: 440, height: 550 })
+  drag(panels[1].children[2], 35, 45)
+  assert.deepEqual({ ...saved }, { width: 475, height: 595 })
   ctx.innerWidth = 800
   drag(panels[2].children[1], 90, -40)
-  assert.deepEqual({ ...saved }, { width: 440, height: 450 })
+  assert.deepEqual({ ...saved }, { width: 475, height: 555 })
   drag(panels[3].children[2], 1000, 1000)
   assert.deepEqual({ ...saved }, { width: 776, height: 786 })
   drag(panels[0].children[2], -900, -900)
   assert.deepEqual({ ...saved }, { width: 280, height: 300 })
-  panels[1].zoom = shell.sizeButton(panels[1], 'zoom')
-  await panels[1].zoom.onclick()
   drag(panels[1].children[2], 75, 65, 'pointercancel')
-  assert.equal(panels[1].dataset.expanded, 'true')
   assert.equal(panels[1].dataset.xrcAgentWidth, '280')
-  assert.equal(writes.length, 4)
+  assert.equal(writes.length, 6)
   assert.deepEqual({ ...shell.clampFrame(saved, { width: 250, height: 260 }) }, { width: 226, height: 236 })
   for (const file of ['agentChat.js', 'juejin/content.js', 'csdn/content.js', 'xhs/studio.js']) {
     assert.match(read(file), /\.bindFrame\(panel[,)]/)
   }
   const css = read('panelFrame.css')
   assert.match(css, /inset: auto 18px 18px auto/)
-  assert.match(css, /@media \(min-width: 1100px\)[\s\S]*height: 100vh !important/)
+  assert.doesNotMatch(css, /height: 100vh !important|is-top, \.is-corner\) \{ display: none/)
+  assert.match(css, /data-ia-minimized="true"[\s\S]*width: 48px !important/)
+  assert.match(css, /cursor: ew-resize[\s\S]*cursor: ns-resize[\s\S]*cursor: nwse-resize/)
   assert.match(css, /touch-action: none/)
 })
 

@@ -47,3 +47,47 @@ test('compatibility page is canonicalized and opens nested sections after redire
   assert.match(theory, /<DocsHashNavigation \/>/)
   assert.ok(ids.includes('multi-platform-strategy'), 'multi-platform strategy section')
 })
+
+test('插件规则链接在片段丢失或正文晚到时仍能展开并定位，用户滚动后停止校正', () => {
+  const source = read('app/(site)/resources/x-reply-clipboard-extension/docs/DocsHashNavigation.jsx')
+  const events = new EventTarget()
+  let frame, mounted, resize, mutation, cleanup, highlight = 0
+  const hits = []
+  class Details {}
+  const parent = new Details()
+  const target = {
+    parentElement: parent,
+    scrollIntoView() { hits.push(this.id) },
+    animate() { highlight++; return { cancel() {} } },
+  }
+  const document = { readyState: 'complete', getElementById(id) { return mounted && id === target.id ? target : null } }
+  const window = Object.assign(events, {
+    location: { hash: '', search: '?task=juejin-pin' },
+    setTimeout() {}, clearTimeout() {},
+    requestAnimationFrame(fn) { frame = fn; return 1 },
+    cancelAnimationFrame() { frame = null },
+  })
+  class Mutation { constructor(fn) { mutation = fn } observe() {} disconnect() {} }
+  class Resize { constructor(fn) { resize = fn } observe() {} disconnect() {} }
+  const effect = new Function('useEffect', 'window', 'document', 'HTMLDetailsElement', 'MutationObserver', 'ResizeObserver',
+    source.slice(source.indexOf('function DocsHashNavigation')) + '\nDocsHashNavigation()')
+  effect(fn => { cleanup = fn() }, window, document, Details, Mutation, Resize)
+  assert.equal(hits.length, 0)
+  mounted = true
+  target.id = 'juejin-pin'
+  mutation()
+  frame()
+  assert.equal(parent.open, true)
+  assert.equal(highlight, 1)
+  resize()
+  frame()
+  window.dispatchEvent(new Event('wheel'))
+  resize()
+  assert.equal(frame, null)
+  window.location.hash = '#xhs-private'
+  target.id = 'xhs-private'
+  window.dispatchEvent(new Event('hashchange'))
+  frame()
+  assert.deepEqual(hits, ['juejin-pin', 'juejin-pin', 'xhs-private'])
+  cleanup()
+})

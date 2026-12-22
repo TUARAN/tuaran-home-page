@@ -13,6 +13,7 @@ import { DISTRIBUTION_PLATFORMS, getDistributionPlatform } from '../../../../lib
 import { shortPlatformRowLabel } from '../../../../lib/distribution/shortPlatformLabels'
 import { DISTRIBUTION_JOB_INVOKERS, invokedByLabel } from '../../../../lib/distribution/invokers'
 import { distributionDisplayStatus } from '../../../../lib/distribution/status'
+import { datetimeLocalFromMs, plannedAtMsFromDatetimeLocal } from '../../../../lib/distribution/plannedAtUi'
 import { buildDistributionClaimPrompt } from '../../../../lib/distribution/taskPrompt'
 import { copyPlainText } from '../../../../lib/content/contentClipboard'
 import AdminButton from '../../components/ui/AdminButton'
@@ -231,6 +232,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   const [selectedShortId, setSelectedShortId] = useState('')
   const [appendSourceLink, setAppendSourceLink] = useState(true)
   const [createInvokedBy, setCreateInvokedBy] = useState('owner_manual')
+  const [createPlannedAtLocal, setCreatePlannedAtLocal] = useState(() => datetimeLocalFromMs(Date.now()))
   const [message, setMessage] = useState({ tone: 'neutral', text: '选内容源和平台，建任务后把领取指令交给本机智能体。' })
   const [loading, setLoading] = useState(false)
   const [jobsVersion, setJobsVersion] = useState(0)
@@ -274,10 +276,10 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   const shortDraft = selectedShortOption?.draft || null
 
   const canCreate = useMemo(() => {
-    if (!distributionCatalogCanCreate(contentMode) || !selectedPlatforms.length) return false
+    if (!distributionCatalogCanCreate(contentMode) || !selectedPlatforms.length || !createPlannedAtLocal) return false
     if (contentMode === 'article') return Boolean(selectedItem)
     return Boolean(shortDraft?.bodyText)
-  }, [contentMode, selectedItem, selectedPlatforms, shortDraft])
+  }, [contentMode, selectedItem, selectedPlatforms, shortDraft, createPlannedAtLocal])
 
   const loadShortCatalog = useCallback(async () => {
     setShortCatalogError('')
@@ -360,12 +362,14 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   const creatingRef = useRef(false)
 
   async function buildCreatePayload() {
+    const plannedAt = plannedAtMsFromDatetimeLocal(createPlannedAtLocal)
     if (contentMode === 'short') {
       if (!shortDraft) throw new Error('请选择一个有效的观点来源条目')
       return {
         payload: {
           action: 'create',
           invokedBy: createInvokedBy,
+          plannedAt,
           contentShape: 'short',
           appendSourceLink,
           platformIds: selectedPlatforms,
@@ -378,7 +382,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
     }
     const article = await readArticle(selectedItem)
     return {
-      payload: { action: 'create', invokedBy: createInvokedBy, contentKey: selectedItem.contentKey, platformIds: selectedPlatforms, ...article },
+      payload: { action: 'create', invokedBy: createInvokedBy, plannedAt, contentKey: selectedItem.contentKey, platformIds: selectedPlatforms, ...article },
       titleForPrompt: article.title,
       contentShape: 'article',
       sizeHint: `${article.markdown.length.toLocaleString('zh-CN')} 字符`,
@@ -640,6 +644,18 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
                   ))}
                 </select>
                 <span className="text-[#82847a] dark:text-gray-500">译文和定时分发建单请选「T3 定时」或「Grokbot 定时」。</span>
+              </label>
+              <label className="flex flex-wrap items-center gap-2 text-xs text-[#53554d] dark:text-gray-300">
+                <span className="shrink-0 font-medium">计划执行（北京时间）</span>
+                <input
+                  type="datetime-local"
+                  aria-label="建任务计划执行时间"
+                  value={createPlannedAtLocal}
+                  onChange={(event) => setCreatePlannedAtLocal(event.target.value)}
+                  className="h-9 min-w-[12rem] rounded-lg border border-[#d8dad0] bg-white px-2.5 text-sm dark:border-[#2d3744] dark:bg-[#10161f]"
+                  required
+                />
+                <span className="text-[#82847a] dark:text-gray-500">方案 B：前一晚入库后，通常填次日 06:30 或 14:30；须显式填写，不再默认落成建单时刻。</span>
               </label>
             </div>
             <div className="mt-4 flex flex-col gap-3 rounded-xl border border-[#e1e2d9] bg-[#fafbf6] p-4 dark:border-[#263142] dark:bg-[#0e141d] sm:flex-row sm:items-center sm:justify-between">

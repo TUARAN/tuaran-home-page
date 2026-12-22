@@ -11,7 +11,10 @@ import {
   deleteDistributionJob,
   deleteDistributionJobs,
   claimDistributionJob,
+  claimPendingDistributionJob,
   createDistributionJob,
+  getNextCatchupOrder,
+  mergePendingJobsIntoCatchup,
   DISTRIBUTION_JOB_TOKEN_TTL_MS,
   SHORT_JOB_STALE_AFTER_MS,
   finishDistributionJob,
@@ -45,6 +48,7 @@ async function createD1() {
   sqlite.exec(await readFile(new URL('../migrations/0157_distribution_catchup.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0162_distribution_catchup_planned_at.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0164_distribution_grokbot_default_model.sql', import.meta.url), 'utf8'))
+  sqlite.exec(await readFile(new URL('../migrations/0168_distribution_job_claimed_by.sql', import.meta.url), 'utf8'))
   return {
     sqlite,
     prepare(sql) {
@@ -1066,4 +1070,115 @@ test('补发计划被独立批次覆盖后显示分发完成，审核结果不�
   assert.equal((await distributionHistory(db)).backlog[0].complete, true)
   await assert.rejects(claimDistributionJob(db, plan.id, plan.token), /CATCHUP_ALREADY_COMPLETE/)
   await assert.rejects(reissueDistributionJobToken(db, plan.id), /JOB_NOT_ACTIVE/)
+})
+
+test('create 接受 ISO plannedAt，建单表单不再隐式落成 now', async () => {
+  const db = await createD1()
+  const now = Date.parse('2026-12-22T12:00:00+08:00')
+  const plannedIso = '2026-12-23T06:30:00+08:00'
+  const created = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'iso-plan', platformIds: ['juejin'], plannedAt: plannedIso },
+    { invokedBy: 'grokbot_schedule', now },
+  )
+  assert.equal(created.plannedAt, Date.parse(plannedIso))
+  assert.notEqual(created.plannedAt, now)
+})
+
+test('claim_pending 按 planned_at 到期顺序认领，跨建单者并记录 claimed_by', async () => {
+  const db = await createD1()
+  const now = Date.parse('2026-12-23T07:00:00+08:00')
+  const early = Date.parse('2026-12-23T06:30:00+08:00')
+  const mid = Date.parse('2026-12-23T06:45:00+08:00')
+  const future = Date.parse('2026-12-24T06:30:00+08:00')
+  const byBot = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'claim-a', platformIds: ['juejin'], plannedAt: mid },
+    { invokedBy: 'grokbot_schedule', now: now - 86400000 },
+  )
+  const byT3 = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'claim-b', platformIds: ['csdn'], plannedAt: early },
+    { invokedBy: 't3_schedule', now: now - 86400000 },
+  )
+  await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'claim-future', platformIds: ['juejin'], plannedAt: future },
+    { invokedBy: 'grokbot_schedule', now },
+  )
+  const first = await claimPendingDistributionJob(db, { claimedBy: 't3_schedule', now })
+  assert.equal(first.job.id, byT3.id)
+  assert.equal(first.job.invokedBy, 't3_schedule')
+  assert.equal(first.job.claimedBy, 't3_schedule')
+  assert.ok(first.token)
+  const row = db.sqlite.prepare('SELECT claimed_by, invoked_by FROM distribution_jobs WHERE id = ?').get(byT3.id)
+  assert.equal(row.claimed_by, 't3_schedule')
+  assert.equal(row.invoked_by, 't3_schedule')
+  const second = await claimPendingDistributionJob(db, { claimedBy: 't3_schedule', now })
+  assert.equal(second.job.id, byBot.id)
+  assert.equal(second.job.invokedBy, 'grokbot_schedule')
+  assert.equal(second.job.claimedBy, 't3_schedule')
+  const none = await claimPendingDistributionJob(db, { claimedBy: 't3_schedule', now })
+  assert.equal(none.job, null)
+})
+
+test('claim_pending 不认领补发计划行，claim_catchup 仍独立', async () => {
+  const db = await createD1()
+  const now = Date.parse('2026-12-20T08:00:00+08:00')
+  const plan = await createDistributionJob(db, { ...ARTICLE, contentKey: 'catchup-only' }, { catchupOrder: 1, now })
+  const pending = await claimPendingDistributionJob(db, { claimedBy: 't3_schedule', now })
+  assert.equal(pending.job, null)
+  const catchup = await claimCatchupDay(db, now)
+  assert.equal(catchup.job.id, plan.id)
+})
+
+test('补发顺序可超过 10，import 省略 order 时自动追加', async () => {
+  const db = await createD1()
+  const now = Date.parse('2026-12-15T08:00:00+08:00')
+  for (let order = 1; order <= 10; order += 1) {
+    await createDistributionJob(
+      db,
+      { ...ARTICLE, contentKey: `catchup-${order}`, url: `https://2aran.com/articles/c-${order}` },
+      { catchupOrder: order, now },
+    )
+  }
+  assert.equal(await getNextCatchupOrder(db), 11)
+  const eleventh = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'catchup-11', url: 'https://2aran.com/articles/c-11' },
+    { catchupOrder: 11, now },
+  )
+  assert.equal(eleventh.plannedAt, now + 10 * 24 * 60 * 60 * 1000)
+})
+
+test('merge_pending_catchup 将多批 pending 并入补发且不再被 claim_pending 领取', async () => {
+  const db = await createD1()
+  const now = Date.parse('2026-12-17T10:00:00+08:00')
+  const batchA = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'merge-article', platformIds: ['juejin'], plannedAt: now },
+    { invokedBy: 'grokbot_schedule', now },
+  )
+  const batchB = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'merge-article', platformIds: ['csdn'], plannedAt: now + 1000 },
+    { invokedBy: 'grokbot_schedule', now, duplicatePolicy: 'create_new' },
+  )
+  for (let order = 1; order <= 10; order += 1) {
+    await createDistributionJob(
+      db,
+      { ...ARTICLE, contentKey: `filled-${order}`, url: `https://2aran.com/articles/f-${order}` },
+      { catchupOrder: order, now },
+    )
+  }
+  const merged = await mergePendingJobsIntoCatchup(db, [batchA.id, batchB.id], { now: now + 2000 })
+  assert.equal(merged.merged.length, 2)
+  assert.deepEqual(merged.merged.map((item) => item.catchupOrder), [11, 12])
+  const status = (id) => db.sqlite.prepare('SELECT status, catchup_order FROM distribution_jobs WHERE id = ?').get(id)
+  assert.equal(status(batchA.id).status, 'pending')
+  assert.equal(status(batchA.id).catchup_order, 11)
+  assert.equal(status(batchB.id).catchup_order, 12)
+  assert.equal((await claimPendingDistributionJob(db, { claimedBy: 't3_schedule', now: now + 999999 })).job, null)
+  const { backlog } = await distributionHistory(db)
+  assert.equal(backlog.filter((item) => item.order >= 11).length, 2)
 })

@@ -5,12 +5,15 @@ import {
   ActiveJobExistsError,
   cancelDistributionJob,
   cancelDistributionJobs,
+  claimPendingDistributionJob,
   createDistributionJob,
   deleteDistributionJob,
   deleteDistributionJobs,
   distributionJobErrorResponse,
+  getNextCatchupOrder,
   listDistributionJobExecutorLabels,
   listDistributionJobs,
+  mergePendingJobsIntoCatchup,
   NO_STORE,
   reissueDistributionJobToken,
   summarizeDistributionExecutors,
@@ -69,9 +72,21 @@ export async function POST(req) {
     const { action, id } = body
     const db = getD1()
     if (action === 'claim_catchup') return Response.json(await claimCatchupDay(db), { headers: NO_STORE })
+    if (action === 'claim_pending') {
+      return Response.json(
+        await claimPendingDistributionJob(db, { claimedBy: body?.claimedBy ?? body?.invokedBy }),
+        { headers: NO_STORE },
+      )
+    }
+    if (action === 'merge_pending_catchup') {
+      return Response.json(await mergePendingJobsIntoCatchup(db, body?.ids), { headers: NO_STORE })
+    }
     if (action === 'import_catchup') {
-      const order = Number(body.order)
-      if (!Number.isInteger(order) || order < 1 || order > 10) throw new RangeError('INVALID_CATCHUP_ORDER')
+      const orderRaw = body.order
+      const order = orderRaw == null || orderRaw === ''
+        ? await getNextCatchupOrder(db)
+        : Number(orderRaw)
+      if (!Number.isInteger(order) || order < 1) throw new RangeError('INVALID_CATCHUP_ORDER')
       const existing = await db.prepare('SELECT id, url FROM distribution_jobs WHERE catchup_order = ?').bind(order).first()
       if (existing) {
         if (existing.url !== body.url) throw new RangeError('CATCHUP_ORDER_CONFLICT')

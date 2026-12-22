@@ -622,6 +622,10 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
     () => jobs.filter((job) => selectedIds.has(job.id) && !isActive(job) && !job.hasCoveredPlan).length,
     [jobs, selectedIds],
   )
+  const selectedMergeableCount = useMemo(
+    () => jobs.filter((job) => selectedIds.has(job.id) && job.status === 'pending' && job.catchupOrder == null).length,
+    [jobs, selectedIds],
+  )
 
   useEffect(() => {
     setSelectedIds((current) => pruneSelectedPaths(current, pageJobIds))
@@ -650,6 +654,33 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       setSelectedIds(new Set())
       await refreshList.current?.()
       setState((current) => ({ ...current, notice, error: '' }))
+    } catch (error) {
+      setState((current) => ({ ...current, error: error.message }))
+    } finally {
+      setBatchBusy(false)
+    }
+  }
+
+  async function batchMergeCatchup() {
+    const ids = jobs.filter((job) => selectedIds.has(job.id) && job.status === 'pending' && job.catchupOrder == null).map((job) => job.id)
+    if (!ids.length) return
+    if (!window.confirm(`将选中的 ${ids.length} 个普通排队任务并入补发计划？并入后只走补发认领，不会留在普通到期队列里。`)) return
+    setBatchBusy(true)
+    try {
+      const response = await fetch('/api/admin/distribution-jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'merge_pending_catchup', ids }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
+      setSelectedIds(new Set())
+      await refreshList.current?.()
+      setState((current) => ({
+        ...current,
+        notice: `已并入补发计划 ${data.merged?.length || ids.length} 条（顺序 ${data.merged?.map((item) => item.catchupOrder).join('、') || '—'}）。`,
+        error: '',
+      }))
     } catch (error) {
       setState((current) => ({ ...current, error: error.message }))
     } finally {
@@ -1011,9 +1042,20 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
         {selection.selectedCount && !state.loading && !state.error ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e6e7df] bg-[#fafbf6] px-3 py-2 dark:border-[#243041] dark:bg-[#0e141d]">
             <span className="text-[12px] text-[#55574f] dark:text-gray-400">
-              已选 {selection.selectedCount} 条 · 可取消 {selectedActiveCount} · 可删除 {selectedDeletableCount}
+              已选 {selection.selectedCount} 条 · 可取消 {selectedActiveCount} · 可并入补发 {catchupOnly ? 0 : selectedMergeableCount} · 可删除 {selectedDeletableCount}
             </span>
             <div className="flex flex-wrap gap-2">
+              {!catchupOnly ? (
+                <AdminButton
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={batchBusy || !selectedMergeableCount}
+                  onClick={batchMergeCatchup}
+                >
+                  并入补发计划
+                </AdminButton>
+              ) : null}
               <AdminButton
                 type="button"
                 size="sm"

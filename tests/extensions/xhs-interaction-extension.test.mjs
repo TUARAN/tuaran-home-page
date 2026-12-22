@@ -471,7 +471,7 @@ test('unified big-interaction extension loads the xhs workspace and shares commu
 test('platform task cards pick one due task at a time and keep chat as the default view', async () => {
   const requireTask = createRequire(import.meta.url)
   const tasks = requireTask('../../tools/x-reply-clipboard-extension/xhs/tasks.js')
-  const settings = tasks.normalizeSettings({ enabled: { comment: true, poster: true }, pace: { poster: 'fast' } })
+  const settings = tasks.normalizeSettings({ enabled: { comment: true, poster: true, private: false }, pace: { poster: 'fast' } })
   const state = tasks.normalizeState({ comment: { nextAt: 2000 }, poster: { nextAt: 1000 } })
   assert.equal(tasks.nextDueTask({ settings, state, now: 500 }), '')
   assert.equal(tasks.nextDueTask({ settings, state, now: 1500 }), 'poster')

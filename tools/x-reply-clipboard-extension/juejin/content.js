@@ -16,11 +16,15 @@
   const TASK_LABELS = Object.fromEntries(core.TASKS.map(item => [item.id, item.label]));
   const ui = { tabs: {} };
 
+  let activityGranted = false;
   async function notifyActivity(running) {
     if (!task) return;
+    activityGranted = false;
     try {
-      await chrome.runtime.sendMessage({ type: "jjia-task-activity", task, running });
-    } catch (error) {}
+      const result = await chrome.runtime.sendMessage({ type: "jjia-task-activity", task, running });
+      activityGranted = running && result?.ok === true;
+      return result?.ok === true;
+    } catch { return false; }
   }
   async function kickScheduler(prefer = "") {
     try {
@@ -30,14 +34,8 @@
 
   async function load() {
     const stored = await chrome.storage.local.get([core.STORAGE_KEY, core.STATE_KEY, "jjiaScheduler"]);
-    const saved = stored[core.STORAGE_KEY] || {};
     return {
-      settings: {
-        ...saved,
-        mode: core.mode(saved),
-        enabled: { checkin: false, pin: false, article: false, makeupCheckin: true, ...(saved.enabled || {}) },
-        pace: { pin: "medium", article: "slow", ...(saved.pace || {}) }
-      },
+      settings: core.normalizeSettings(stored[core.STORAGE_KEY]),
       scheduler: stored.jjiaScheduler || {},
       state: stored[core.STATE_KEY] || {}
     };
@@ -64,17 +62,6 @@
     setter.call(element, value);
     element.dispatchEvent(new Event("input", { bubbles: true }));
     element.dispatchEvent(new Event("change", { bubbles: true }));
-  }
-  function setTextArea(element, value) {
-    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
-    setter.call(element, value);
-    element.dispatchEvent(new Event("input", { bubbles: true }));
-    element.dispatchEvent(new Event("change", { bubbles: true }));
-  }
-  function clickText(selector, value) {
-    const element = [...document.querySelectorAll(selector)].find((item) => item.textContent.trim() === value);
-    if (element) element.click();
-    return Boolean(element);
   }
   async function generate(name) {
     const result = await chrome.runtime.sendMessage({ type: "jjia-generate", task: name });
@@ -106,7 +93,10 @@
       if (/已签到|今日已签/.test(document.body.innerText) || q("button.signedin.btn")) {
         await updateBackground({ type: "jjia-checkin-state", result: "done" });
         status("今日已经签到");
-      } else status("签到按钮未出现，请确认已登录");
+      } else {
+        await updateBackground({ type: "jjia-checkin-state", result: "retry" });
+        status("签到按钮未出现，请确认已登录，15 分钟后重试");
+      }
       return;
     }
     await core.activateElementInPage(button);
@@ -136,7 +126,7 @@
       return;
     }
     running = true;
-    await notifyActivity(true);
+    if (!await notifyActivity(true)) { running = false; return; }
     try {
       if (force) await clearMakeupSweepIfPending();
       appendAgentMessage("assistant", "开始执行今日签到补签…");
@@ -172,7 +162,7 @@
         pin: Boolean(settings.enabled?.pin),
         article: Boolean(settings.enabled?.article)
       },
-      mode: core.mode(settings)
+      articleDraftOnly: true
     };
   }
   async function handleAgentChip(action) {
@@ -196,7 +186,7 @@
       return;
     }
     if (action === "pin" || action === "article") {
-      appendAgentMessage("user", action === "pin" ? "发布沸点" : "写文章");
+      appendAgentMessage("user", action === "pin" ? "发布沸点" : "写文章草稿");
       await setTaskEnabled(action, true);
       appendAgentMessage("assistant", `已尝试启动${action === "pin" ? "沸点" : "草稿"}任务，请在对应编辑页查看进度。`);
     }
@@ -337,11 +327,8 @@
     if ((state.checkinRetryAt || 0) > Date.now()) return;
     const pending = core.makeupPendingOnPage(document);
     const needToday = state.checkinDay !== core.dayKey();
-    if (!pending && !needToday) return;
-    if (!settings.enabled.checkin) {
-      settings.enabled.checkin = true;
-      await saveSettings(settings);
-    }
+    if (!pending && !needToday && !(settings.enabled.checkin && core.shouldRunMakeup(settings, state))) return;
+    if (!settings.enabled.checkin) return;
     await runCheckinNow({ force: true });
   }
   async function refreshModelReady() {
@@ -401,14 +388,9 @@
     const currentSettings = (await load()).settings;
     if (!currentSettings.enabled.article) return;
     if (!await isSiteActive()) return;
-    const mode = core.mode(currentSettings);
     setInput(title, draft.title);
     if (!await setMarkdown(draft.body)) throw new Error("Markdown 编辑器未写入，已暂停");
-    await updateBackground({ type: "jjia-mark-pending", task: "article", claimId, sourceId: draft.sourceId, marker: draft.title, mode });
-    if (mode === "classic") {
-      await publishArticle(draft);
-      return;
-    }
+    await updateBackground({ type: "jjia-mark-pending", task: "article", claimId, sourceId: draft.sourceId, marker: draft.title });
     status("文章已写入，等待掘金自动保存草稿");
     await wait(3000);
     for (let index = 0; index < 54; index += 1) {
@@ -422,28 +404,6 @@
       await wait(500);
     }
     status("草稿保存未确认，请在草稿箱核对；已暂停自动重试");
-  }
-  async function publishArticle(draft) {
-    if (core.mode((await load()).settings) !== "classic") { status("模式已切换，文章保留在草稿中待确认"); return; }
-    if (!clickText(".editor-header button", "发布")) throw new Error("发布按钮未出现，文章草稿已保留");
-    for (let index = 0; index < 20 && !q(".publish-popup .category-list"); index += 1) await wait(250);
-    if (!clickText(".category-list .item", "人工智能")) throw new Error("分类选项未出现，文章草稿已保留");
-    const summary = q(".summary-box textarea");
-    if (summary) setTextArea(summary, draft.body.replace(/[#*`\n]/g, " ").slice(0, 90));
-    const tagInput = q(".tag-input input.byte-select__input");
-    if (!tagInput) throw new Error("标签输入框未出现，文章草稿已保留");
-    setInput(tagInput, "人工智能");
-    await wait(500);
-    const tag = [...document.querySelectorAll(".byte-select__option, .byte-select__dropdown-item, .byte-select__menu-item, .byte-select__item, [role='option']")]
-      .find((item) => item.textContent.trim() === "人工智能" && item.getClientRects().length);
-    if (!tag) throw new Error("没有匹配到‘人工智能’标签，文章草稿已保留");
-    tag.click();
-    const confirm = [...document.querySelectorAll(".publish-popup button")].find((button) => button.textContent.trim() === "确定并发布");
-    const latest = (await load()).settings;
-    if (core.mode(latest) !== "classic" || !latest.enabled.article) { status("模式或任务已切换，文章保留在草稿中待确认"); return; }
-    if (!confirm || confirm.disabled) throw new Error("文章发布条件未满足，草稿已保留");
-    confirm.click();
-    status("文章已提交，等待掘金确认");
   }
   async function finishTask(name, targetId) {
     const { state } = await load();
@@ -483,8 +443,8 @@
         const claim = await chrome.runtime.sendMessage({ type: "jjia-claim-task", task });
         if (!claim?.ok) return;
         claimId = claim.claimId;
-        await notifyActivity(true);
-        activitySent = true;
+        activitySent = await notifyActivity(true);
+        if (!activitySent) return;
       }
       if (task === "checkin") await checkin();
       else if (task === "pin") await pinPost(claimId);
@@ -516,11 +476,7 @@
   async function openTask(name) {
     try {
       const result = await chrome.runtime.sendMessage({ type: "jjia-open-task", task: name });
-      if (!result?.ok) status(result?.error || "打开任务页失败");
-      else if (name === task) {
-        if (name === "checkin") await runCheckinNow({ force: false });
-        else runDue();
-      }
+      status(result?.ok ? "" : result?.error || "打开任务页失败");
     } catch (error) { status(error.message || "打开任务页失败"); }
   }
   function showView(view) {
@@ -569,7 +525,7 @@
     ui.board.update(days, "本机", Object.values(days).some(row => row.legacy) ? "。旧版文章任务未区分发布和草稿，单独列出。" : "");
     const count = core.TASKS.filter(item => settings.enabled[item.id]).length;
     const pending = task === "checkin" ? ` · 待补签 ${core.listMakeupDayElements(document).length} 天` : "";
-    ui.boardHint.textContent = `已排班 ${count}/${core.TASKS.length} · ${core.mode(settings) === "classic" ? "自动发布" : "每日草稿"} · ${modelReady ? "模型就绪" : "模型未就绪"}${pending}`;
+    ui.boardHint.textContent = `已排班 ${count}/${core.TASKS.length} · 文章只存草稿 · ${modelReady ? "模型就绪" : "模型未就绪"}${pending}`;
   }
   function renderTaskCards({ settings, state, scheduler }) {
     PlatformBoard.taskCards(ui.taskCards, core.TASKS, settings.enabled, item => {
@@ -577,11 +533,12 @@
       const feedActive = feed && state.feedRun?.task === item.id;
       const expired = feedActive && Date.now() - state.feedRun.dispatch >= 120000;
       const active = (feedActive && !expired) || (scheduler?.running && scheduler.activeTask === item.id);
+      const waiting = scheduler?.activeTask === item.id && Date.now() - scheduler.dispatchedAt < 120000;
       return {
-        status: active ? "执行中" : taskStatusText(item.id, settings, state),
+        status: active ? "执行中" : waiting ? "等待页面响应" : taskStatusText(item.id, settings, state),
         running: active,
         pace: settings.pace?.[item.id] || (item.id === "article" ? "slow" : "medium"),
-        runDisabled: feed && !core.shouldRun(item.id, { enabled: { [item.id]: true } }, state),
+        runDisabled: waiting || feed && !core.shouldRun(item.id, { enabled: { [item.id]: true } }, state),
         note: expired ? "上次执行中断，请核对结果" : state[item.id + "Note"],
         async onToggle(enabled) {
           await setTaskEnabled(item.id, enabled);
@@ -612,7 +569,6 @@
     // 掘金首页会在加载后重绘页面；面板被页面重绘移出 body 时重新挂回。
     if (document.body && panel.parentNode !== document.body) document.body.append(panel);
     const { settings, state, scheduler } = await load();
-    const classic = core.mode(settings) === "classic";
     const makeupCount = task === "checkin" ? core.listMakeupDayElements(document).length : 0;
     const enabledCount = core.TASKS.filter(item => settings.enabled[item.id]).length;
     ui.stateLabel.textContent = running ? "执行中" : enabledCount ? "智能体待命" : "未启动";
@@ -622,19 +578,18 @@
     if (ui.agentHint) {
       ui.agentHint.textContent = task === "checkin"
         ? `签到页 · 待补签 ${makeupCount} 天 · ${modelReady ? "模型就绪" : "发文需社区邀请码"}`
-        : `${classic ? "高频发文" : "每日上限草稿"} · ${modelReady ? "模型就绪" : "模型未就绪"}`;
+        : `文章只存草稿 · ${modelReady ? "模型就绪" : "模型未就绪"}`;
     }
     if (activeView === "board") renderBoardData({ settings, state, scheduler }).catch(() => {});
-    if (ui.modeButtons?.daily) {
-      ui.modeButtons.daily.dataset.active = classic ? "false" : "true";
-      ui.modeButtons.classic.dataset.active = classic ? "true" : "false";
-    }
     panel.dataset.collapsed = settings.panelCollapsed && !settingsOpen ? "true" : "false";
     panel.dataset.expanded = settings.panelExpanded ? "true" : "false";
     ui.collapse.setAttribute("aria-label", settings.panelCollapsed ? "展开面板" : "折叠面板");
     ui.expand.setAttribute("aria-label", settings.panelExpanded ? "恢复面板大小" : "放大面板");
     const statusLine = statusNode?.textContent?.trim();
-    if (ui.footerNote) ui.footerNote.textContent = statusLine || (state.checkinDay === core.dayKey() && !makeupCount ? "今日签到补签已完成" : "对话里可直接说「签到补签」");
+    if (ui.footerNote) {
+      ui.footerNote.hidden = Boolean(statusLine);
+      ui.footerNote.textContent = state.checkinDay === core.dayKey() && !makeupCount ? "今日签到补签已完成" : "对话里可直接说「签到补签」";
+    }
   }
   async function setTaskEnabled(name, enabled) {
     const { settings } = await load();
@@ -711,7 +666,7 @@
     const chat = XrcPanelShell.chat(ui.workspace, "例如：帮我签到补签", handleAgentSubmit, ui.agentHint);
     ui.agentThread = chat.thread;
     ui.chips = chat.chips;
-    for (const [label, action] of [["签到补签", "checkin"], ["今日状态", "status"], ["发布沸点", "pin"], ["写文章", "article"], ["看板", "board"]]) {
+    for (const [label, action] of [["签到补签", "checkin"], ["今日状态", "status"], ["发布沸点", "pin"], ["写文章草稿", "article"], ["看板", "board"]]) {
       const chip = element("button", "jjia-chip", label);
       chip.type = "button";
       if (action === "board") chip.onclick = () => showView("board");
@@ -735,25 +690,6 @@
     const settingsTitle = element("div"); settingsTitle.append(element("small", "", "MINE"), element("strong", "", "我的"));
     const back = element("button", "jjia-icon-button", "×"); back.type = "button"; back.setAttribute("aria-label", "返回对话"); back.onclick = () => showView("chat");
     settingsHeader.append(settingsTitle, back); ui.settingsPane.append(settingsHeader);
-    const modeSection = element("div", "jjia-mode-section");
-    modeSection.append(element("strong", "", "运行模式"));
-    const modeChoices = element("div", "jjia-mode-choices");
-    ui.modeButtons = {};
-    for (const [name, label] of [["daily", "每日上限 · 草稿"], ["classic", "高频 · 自动发布"]]) {
-      const button = element("button", "jjia-mode-choice", label);
-      button.type = "button"; button.dataset.mode = name;
-      button.onclick = async () => {
-        const current = (await load()).settings;
-        current.mode = name;
-        await saveSettings(current);
-        await refreshPanel();
-        status(name === "classic" ? "已切换高频模式；后续文章将自动发布" : "已切换每日上限模式；后续文章只保存草稿");
-      };
-      ui.modeButtons[name] = button;
-      modeChoices.append(button);
-    }
-    modeSection.append(modeChoices, element("small", "", "模式切换影响下一次任务；待确认内容仍需先核对。"));
-    ui.settingsPane.append(modeSection);
     ui.modelCard = globalThis.XrcPanelShell?.modelCard?.("juejin", {
       onStatus: (result) => {
         modelReady = result?.ready === true;
@@ -801,13 +737,7 @@
     try { await render(); } catch (error) { /* 下一次启动或刷新会重试 */ }
     try { await verifyPending(); } catch (error) { /* 待确认任务稍后随刷新核对 */ }
     try {
-      const current = (await load()).settings;
       await refreshModelReady();
-      if (!modelReady && (current.enabled.pin || current.enabled.article)) {
-        current.enabled.pin = false;
-        current.enabled.article = false;
-        await saveSettings(current);
-      }
     } catch (error) { /* 状态读取失败时保留默认面板 */ }
     if (!panel && document.body) {
       try { panel = null; await render(); } catch (error) { /* 页面还未就绪 */ }
@@ -845,6 +775,10 @@
   });
   if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (message?.type === "jjia-activity-probe") {
+        sendResponse({ task, running: activityGranted });
+        return false;
+      }
       if (message?.type !== "jjia-run-now" || message.task !== task) return undefined;
       const work = task === "checkin" ? runCheckinNow({ force: false }) : runDue();
       Promise.resolve(work).then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));

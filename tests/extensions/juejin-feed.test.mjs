@@ -11,19 +11,21 @@ function fixture() {
   const storage = { jjiaSettings: { enabled: {} }, jjiaState: {}, jjiaScheduler: {} }
   const listeners = []
   const event = { addListener() {} }
+  let updated
   const chrome = {
     runtime: { onMessage: { addListener: handler => listeners.push(handler) } },
     storage: { local: {
       get: async () => structuredClone(storage),
       set: async patch => Object.assign(storage, structuredClone(patch))
     } },
-    tabs: { onRemoved: event, onUpdated: event, query: async () => [{ id: 1, url: 'https://juejin.cn/' }] },
+    tabs: { onRemoved: event, onUpdated: { addListener(fn) { updated = fn } }, query: async () => [{ id: 1, url: 'https://juejin.cn/' }] },
     alarms: { create() {}, onAlarm: event }
   }
-  const ctx = vm.createContext({ chrome, URL, clock, crypto: { randomUUID }, setTimeout() {}, JuejinCommunityReceipt: { install() {} } })
+  const ctx = vm.createContext({ chrome, URL, clock, crypto: { randomUUID }, clearTimeout, setTimeout() {}, JuejinCommunityReceipt: { install() {} } })
   vm.runInContext('Date.now = () => clock.now', ctx)
   for (const file of ['platformBoard.js', 'juejin/core.js', 'juejin/background.js']) vm.runInContext(read(file), ctx)
   const core = ctx.JuejinInteractionCore
+  storage.jjiaSettings.enabled = Object.fromEntries(core.TASKS.map(t => [t.id, false]))
   const sender = { tab: { id: 1 }, url: 'https://juejin.cn/' }
   function dispatch(task) {
     storage.jjiaSettings.enabled[task] = true
@@ -31,7 +33,7 @@ function fixture() {
     sender.url = core.PATHS[task]
   }
   const step = (step, data) => new Promise(resolve => listeners[0]({ type: 'jjia-feed', step, ...data }, sender, resolve))
-  return { ctx, core, sender, storage, clock, step, dispatch }
+  return { ctx, core, sender, storage, clock, step, dispatch, updated }
 }
 
 test('掘金四张首页任务卡独立限频，发文模式及北京时间零点不会绕过冷却', () => {
@@ -187,4 +189,75 @@ test('模拟掘金文章与沸点列表、详情页、评论预览和页面成�
     assert.equal(receipts[0].result, 'success')
     assert.equal(storage.jjiaState.reportDays[core.dayKey()][name], 1)
   }
+})
+
+test('签到已完成但运行标记残留两小时，定时和手动调度都能恢复首页互动且不改历史', async () => {
+  for (const manual of [true, false]) {
+    const { ctx, core, storage, clock } = fixture()
+    Object.assign(storage.jjiaSettings.enabled, { checkin: true, articleLike: true })
+    const day = core.dayKey(clock.now)
+    storage.jjiaState = { checkinDay: day, makeupSweepDay: day, pinPending: { marker: '待确认' }, articleLikeDaily: { day, count: 3 } }
+    const before = structuredClone(storage.jjiaState)
+    storage.jjiaScheduler = { running: true, activeTask: 'checkin', activeAt: clock.now - 7200000, dispatchedAt: clock.now - 1700000, tabId: 1 }
+    const calls = []
+    ctx.chrome.tabs.get = async () => ({ id: 1, url: core.PATHS.articleLike })
+    ctx.chrome.tabs.sendMessage = async (_, msg) => { calls.push(msg.type); return { running: false } }
+    const result = manual ? await ctx.runJuejinTaskNow('articleLike') : await ctx.kickJuejinScheduler()
+    assert.equal(result.task, 'articleLike')
+    assert.deepEqual(calls, ['jjia-activity-probe', 'jjia-feed-run'])
+    assert.equal(storage.jjiaScheduler.running, false)
+    assert.deepEqual(storage.jjiaState, before)
+  }
+})
+
+test('执行页回报也要进入调度队列，加载完成通知不能持有队列等待回报', async () => {
+  const { ctx, core, storage, dispatch, updated, sender } = fixture()
+  dispatch('checkin')
+  sender.documentId = 'current'
+  ctx.chrome.tabs.get = async () => ({ id: 1, url: core.PATHS.checkin })
+  let ack
+  ctx.chrome.tabs.sendMessage = (_, message) => {
+    assert.equal(message.type, 'jjia-run-now')
+    ack = ctx.serializeScheduler(() => ctx.updateJuejinActivity({ task: 'checkin', running: true }, sender))
+    return ack
+  }
+  updated(1, { status: 'complete' })
+  await ctx.serializeScheduler(() => {})
+  assert.equal((await ack).ok, true)
+  const end = { task: 'checkin', running: false }
+  assert.equal((await ctx.updateJuejinActivity(end, { ...sender, documentId: 'old' })).ok, false)
+  assert.equal((await ctx.updateJuejinActivity(end, { ...sender, tab: { id: 2 } })).ok, false)
+  assert.equal(storage.jjiaScheduler.running, true)
+  assert.equal((await ctx.updateJuejinActivity(end, sender)).ok, true)
+  assert.equal(storage.jjiaScheduler.activeTask, '')
+})
+
+test('长任务仍有执行页确认时保护占用，失联超时才释放，等待阶段显示任务名', async () => {
+  const { ctx, storage, core, clock, dispatch } = fixture()
+  dispatch('checkin')
+  ctx.chrome.tabs.get = async () => ({ id: 1, url: core.PATHS.checkin })
+  assert.match((await ctx.runJuejinTaskNow('articleLike')).error, /签到补签.*页面响应/)
+  Object.assign(storage.jjiaScheduler, { running: true, activeAt: clock.now - 7200000 })
+  ctx.chrome.tabs.sendMessage = async () => ({ running: true, task: 'checkin' })
+  assert.match((await ctx.runJuejinTaskNow('articleLike')).error, /签到补签.*执行/)
+  assert.equal(storage.jjiaScheduler.activeAt, clock.now)
+  ctx.chrome.tabs.sendMessage = async () => { throw Error('no receiver') }
+  clock.now += 130000
+  assert.equal((await ctx.kickJuejinScheduler()).skipped, 'running')
+  storage.jjiaSettings.enabled.checkin = false
+  clock.now += 480000
+  await ctx.kickJuejinScheduler()
+  assert.equal(storage.jjiaScheduler.running, false)
+})
+
+test('发文派发超时后轮到首页互动，旧发文页不能抢占', async () => {
+  const { ctx, core, clock, storage, dispatch, sender } = fixture()
+  dispatch('article')
+  storage.jjiaSettings.enabled.articleLike = true
+  clock.now += 121000
+  ctx.chrome.tabs.get = async () => ({ id: 1, url: core.PATHS.articleLike })
+  ctx.chrome.tabs.sendMessage = async () => {}
+  assert.equal((await ctx.kickJuejinScheduler()).task, 'articleLike')
+  assert.equal((await ctx.updateJuejinActivity({ task: 'article', running: true }, sender)).ok, false)
+  assert.equal(storage.jjiaScheduler.activeTask, 'articleLike')
 })

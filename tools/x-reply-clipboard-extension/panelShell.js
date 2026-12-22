@@ -38,8 +38,10 @@
     return next;
   }
 
-  function bindFrame(panel, storage = root.chrome?.storage?.local) {
+  function bindFrame(panel, platform, storage = root.chrome?.storage?.local) {
     if (!panel || panel.dataset.xrcAgentResizeReady === "1") return;
+    if (!platform) throw new Error("bindFrame requires a platform");
+    const frameKey = FRAME_KEY + ":" + platform;
     panel.dataset.xrcAgentResizeReady = "1";
     panel.dataset.xrcAgentFrame = "rail";
     panel.dataset.xrcAgentRail = "icons";
@@ -49,20 +51,9 @@
       applyFrame(panel, legacy ? FRAME_DEFAULT : record);
     };
     restore();
-    const changes = root.chrome?.storage?.onChanged;
-    function onChange(patch, area) {
-      if (area !== "local" || !patch[FRAME_KEY]) return;
-      if (panel.isConnected === false) {
-        changes.removeListener(onChange);
-        return;
-      }
-      revision++;
-      if (drag) drag.pending = patch[FRAME_KEY];
-      else restore(patch[FRAME_KEY].newValue);
-    }
-    changes?.addListener(onChange);
-    storage?.get?.(FRAME_KEY)?.then(saved => {
-      if (!revision) restore(saved?.[FRAME_KEY]);
+    // 旧共享值仅用于首次恢复。拖拽只改当前面板，其他已打开的标签页不跟随。
+    storage?.get?.([frameKey, FRAME_KEY])?.then(saved => {
+      if (!revision) restore(saved?.[frameKey] ?? saved?.[FRAME_KEY]);
     }).catch(() => {});
 
     for (const edge of ["left", "top", "corner"]) {
@@ -95,13 +86,13 @@
       });
       const finish = event => {
         if (!drag || drag.id !== event.pointerId) return;
-        const { next, original, pending } = drag;
+        const { next, original } = drag;
         drag = null;
         if (!next || event.type !== "pointerup") {
-          restore(pending ? pending.newValue : original);
+          restore(original);
           return;
         }
-        storage?.set?.({ [FRAME_KEY]: next })?.catch(() => {});
+        storage?.set?.({ [frameKey]: next })?.catch(() => {});
       };
       for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) handle.addEventListener(type, finish);
       panel.append(handle);

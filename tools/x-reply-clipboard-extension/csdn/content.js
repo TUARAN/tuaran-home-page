@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.39.3"; } catch { return "5.39.3"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.39.4"; } catch { return "5.39.4"; }
   })();
 
   let panel;
@@ -489,7 +489,7 @@
 
     panel.append(ui.chatView, ui.boardView, ui.mineView, ui.footer, ui.tabs);
     document.body.append(panel);
-    shell.bindFrame(panel);
+    shell.bindFrame(panel, "csdn");
     showView("chat");
   }
 

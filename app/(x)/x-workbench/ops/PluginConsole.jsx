@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { COMMAND_STATUS_LABELS } from '../../../../lib/x/workbench/monitorPublic'
+import { COMMAND_STATUS_LABELS, monitorAccountRows } from '../../../../lib/x/workbench/monitorPublic'
 import { ago, call } from '../api'
 import u from '../ui.module.css'
 import s from '../ops.module.css'
 
 const DEVICE_PHASE = {
+  online: ['在线', u.chipOk],
   running: ['运行中', u.chipOk],
   paused: ['已暂停', u.chipWarn],
   stopping: ['停止中', u.chipWarn],
@@ -136,7 +137,7 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
     }
   }
 
-  const devices = data?.devices || []
+  const devices = monitorAccountRows(platform, data)
   const owner = Boolean(data?.owner)
   const events = data?.events || []
   const today = todayInShanghai()
@@ -148,7 +149,7 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
       <div className={u.sectionHead}>
         <span className={u.sectionMark} aria-hidden="true" />
         <h2 className={u.sectionTitle}>{title}</h2>
-        <p className={u.sectionQ}>{platform !== 'x' && view === 'devices' ? '每个已识别账号显示最近一次心跳和插件版本' : question}</p>
+        <p className={u.sectionQ}>{platform !== 'x' && view === 'devices' ? '已登记账号与插件最近一次心跳' : question}</p>
       </div>
 
       {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}
@@ -184,10 +185,10 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
                 </div>
               ) : null}
 
-              <p className={s.consoleNow}>
+              {platform === 'x' ? <p className={s.consoleNow}>
                 当前：<strong>{device.schedule?.now?.label || (device.schedule?.enabled ? '调度中' : '排班已暂停')}</strong>
                 {device.schedule?.next?.label ? <span> · 下一项 {device.schedule.next.label}</span> : null}
-              </p>
+              </p> : null}
 
               {tasks.length ? (
                 <>

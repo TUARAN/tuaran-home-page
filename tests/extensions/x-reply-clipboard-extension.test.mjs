@@ -7917,7 +7917,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.deepEqual(manifest.content_scripts[6].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/content.js'])
   assert.equal(manifest.content_scripts[7].world, 'MAIN')
   assert.deepEqual(manifest.content_scripts[7].js, ['xhs/creator-main.js'])
-  assert.deepEqual(manifest.content_scripts[8].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/creator.js', 'xhs/manager-core.js', 'xhs/manager.js'])
+  assert.deepEqual(manifest.content_scripts[8].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/creator.js', 'xhs/manager-core.js', 'xhs/manager.js'])
   assert.deepEqual(manifest.content_scripts[9].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'csdn/core.js', 'csdn/receipt.js', 'csdn/content.js'])
   assert.ok(manifest.content_scripts[9].matches.includes('https://blog.csdn.net/*'))
   assert.ok(manifest.content_scripts[9].matches.includes('https://msg.csdn.net/*'))

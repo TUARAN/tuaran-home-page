@@ -139,6 +139,19 @@
     } catch (error) {}
   }
 
+  function startPageHeartbeat() {
+    if (startPageHeartbeat.bound) return;
+    startPageHeartbeat.bound = true;
+    const reportLogin = () => {
+      const account = root.XhsInteractionNote?.currentUserId?.(root.document);
+      if (account) heartbeat(account);
+      return Boolean(account);
+    };
+    // 侧栏经常晚于 document_idle 挂载。每次都重新读自己的入口。
+    if (!reportLogin()) root.setTimeout(reportLogin, 5000);
+    root.setInterval(reportLogin, 120000);
+  }
+
   function heartbeat(accountHandle) {
     if (!cleanHandle(accountHandle)) return;
     const chrome = root.chrome;
@@ -237,6 +250,7 @@
     recordLocal,
     report,
     heartbeat,
+    startPageHeartbeat,
     accept,
     heartbeatFromBackground,
     saveSecret,

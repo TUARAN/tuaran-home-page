@@ -1122,7 +1122,12 @@
       if (!panel) return { ok: false, error: "panel-not-ready" };
       return { ok: true, shown: globalThis.XrcPanelShell.restore(panel) };
     });
-    globalThis.XhsCommunityReceipt?.heartbeat();
+    const reportLogin = () => {
+      const account = globalThis.XhsInteractionNote?.currentUserId?.(document);
+      if (account) globalThis.XhsCommunityReceipt?.heartbeat(account);
+    };
+    reportLogin();
+    setInterval(reportLogin, 120000);
     chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
       if (message?.type !== "xhsia-run-task" || message.task !== "comment") return undefined;
       startCommentTask().then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));

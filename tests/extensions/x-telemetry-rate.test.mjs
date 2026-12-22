@@ -24,7 +24,7 @@ test('background runtime updates cannot trigger more than one monitor heartbeat 
 
 test('receipt splits minute monitor heartbeats from hourly stats sync', async () => {
   const source = await readFile(new URL('../../tools/x-reply-clipboard-extension/receipt.js', import.meta.url), 'utf8')
-  const stored = { xrcCommunityReport: { secret: 'test', deviceId: 'device-12345678', accountHandle: '', queue: [{ id: 'evt-1' }] }, xrcDailyReports: [] }
+  const stored = { xrcCommunityReport: { secret: 'test', deviceId: 'device-12345678', accountHandle: 'stale', queue: [{ id: 'evt-1' }] }, xrcDailyReports: [] }
   const requests = []
   const context = vm.createContext({
     chrome: { runtime: { getManifest: () => ({ version: 'test' }) }, storage: { local: {
@@ -38,14 +38,37 @@ test('receipt splits minute monitor heartbeats from hourly stats sync', async ()
   const receipt = context.XrcCommunityReceipt
   assert.equal(receipt.HEARTBEAT_ALARM_MINUTES, 1)
   assert.equal(receipt.STATS_ALARM_MINUTES, 60)
+  assert.equal(await receipt.sessionHandle(), null)
+  const tab = { id: 12, active: true }
+  let login = ''
+  context.chrome.tabs = {
+    query: async () => [tab],
+    sendMessage: async (id, message) => {
+      assert.equal(id, tab.id)
+      assert.equal(message.type, 'xrc-session-account')
+      return { accountHandle: login }
+    }
+  }
+  await receipt.heartbeatFromBackground()
+  await receipt.syncStatsFromBackground()
+  assert.equal(requests.length, 0)
+  assert.equal(await receipt.sessionHandle(), '')
+  login = 'alice'
   await receipt.heartbeatFromBackground()
   await receipt.heartbeatFromBackground()
+  assert.equal(requests[0].accountHandle, 'alice')
   assert.equal(requests.length, 1)
   assert.deepEqual(requests[0].events, [])
   assert.equal(stored.xrcCommunityReport.queue.length, 1)
-  await receipt.heartbeatFromBackground('named-account')
+  login = 'named-account'
+  await receipt.heartbeatFromBackground()
   assert.equal(requests.length, 2)
   assert.equal(requests[1].accountHandle, 'named-account')
+  login = ''
+  await receipt.heartbeatFromBackground(undefined, { force: true })
+  await receipt.syncStatsFromBackground(undefined, { force: true })
+  assert.equal(requests.length, 2)
+  assert.equal(stored.xrcCommunityReport.queue.length, 1)
   await receipt.syncStatsFromBackground('named-account', { force: true })
   assert.equal(requests.length, 3)
   assert.equal(stored.xrcCommunityReport.queue.length, 0)
@@ -99,4 +122,55 @@ test('large action context batches fit the request budget without acknowledging 
   await receipt.syncStatsFromBackground('alice', { force: true })
   const second = requests[1].events.map(event => event.id)
   assert.ok(second.every(id => !sent.includes(id)))
+})
+
+test('X 排班在页面未登录时等待，确认换号后停止旧排班', async () => {
+  const source = await readFile(new URL('../../tools/x-reply-clipboard-extension/background.js', import.meta.url), 'utf8')
+  const pass = source.match(/async function schedulePass\(\) \{[\s\S]*?\n\}/)[0]
+  const plan = { enabled: true, accountHandle: 'alice' }
+  let login = ''
+  const calls = []
+  const ctx = vm.createContext({
+    readTaskSchedule: async () => plan,
+    abandonedManualFocusMode: () => false,
+    XrcCommunityReceipt: { sessionHandle: async () => login },
+    sameAccount: (a, b) => a === b,
+    releaseAccountRuntime: () => calls.push('release'),
+    saveTaskSchedule: async () => calls.push('save'),
+    stopAllTaskTabs: async () => calls.push('stop'),
+    noteEngine: () => {}
+  })
+  vm.runInContext(pass, ctx)
+  await ctx.schedulePass()
+  assert.deepEqual(calls, [])
+  assert.equal(plan.enabled, true)
+  login = 'bob'
+  await ctx.schedulePass()
+  assert.equal(plan.enabled, false)
+  assert.deepEqual(calls, ['release', 'save', 'stop'])
+  assert.equal(plan.accountHandle, 'alice')
+})
+
+test('掘金只信登录接口，较早的响应不能覆盖切号或退出', async () => {
+  const source = await readFile(new URL('../../tools/x-reply-clipboard-extension/juejin/content.js', import.meta.url), 'utf8')
+  const heartbeats = []
+  const pending = []
+  const ctx = vm.createContext({
+    JuejinFeed: { currentUser: () => new Promise(resolve => pending.push(resolve)) },
+    receipt: { heartbeat: id => heartbeats.push(id) }
+  })
+  vm.runInContext(source.slice(source.indexOf('  let sessionUser'), source.indexOf('  function setInput')) +
+    source.slice(source.indexOf('  let loginRevision'), source.indexOf('  async function start()')), ctx)
+  const old = ctx.reportLogin()
+  const next = ctx.reportLogin()
+  pending[1]('222')
+  await next
+  pending[0]('111')
+  await old
+  assert.equal(ctx.accountHandle(), '222')
+  const logout = ctx.reportLogin()
+  pending[2]('')
+  await logout
+  assert.equal(ctx.accountHandle(), '')
+  assert.deepEqual(heartbeats, ['222'])
 })

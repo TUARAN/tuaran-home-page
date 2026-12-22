@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-import { publicMonitorPayload, splitStaleOfflineDevices, summarizeReports, summarizeTaskSuccesses } from '../../lib/x/workbench/monitorPublic.js'
+import { monitorAccountRows, publicMonitorPayload, splitStaleOfflineDevices, summarizeReports, summarizeTaskSuccesses } from '../../lib/x/workbench/monitorPublic.js'
 
 const source = (rel) => readFile(new URL(`../../${rel}`, import.meta.url), 'utf8')
 
@@ -204,4 +204,26 @@ test('没有更高版本可比时，离线实例留在主列表', () => {
   assert.equal(stale.length, 0)
   assert.equal(current.length, 1)
   assert.deepEqual(splitStaleOfflineDevices(null), { current: [], stale: [] })
+})
+
+test('已登记的站长账号在首次心跳前可见，收到上报后不重复计数', () => {
+  for (const [platform, handle] of [['xhs', '68b313f9000000001901d07e'], ['csdn', 'aifs2025'], ['juejin', '1521379823340792']]) {
+    for (const owner of [true, false]) {
+      const pending = publicMonitorPayload({ platform, devices: [] }, { owner })
+      assert.deepEqual(pending.accounts, [handle])
+      assert.deepEqual(pending.devices, [])
+      const rows = monitorAccountRows(platform, pending)
+      assert.equal(rows.length, 1)
+      assert.equal(rows[0].phase, 'unknown')
+      assert.equal(rows[0].lastSeenAt, undefined)
+      const active = publicMonitorPayload({ platform, accounts: [handle.toUpperCase()], devices: [
+        { accountHandle: handle, phase: 'online', online: true, lastSeenAt: 123 },
+      ] }, { owner })
+      assert.deepEqual(active.accounts, [handle])
+      assert.equal(monitorAccountRows(platform, active).length, 1)
+      assert.equal(active.devices[0].phase, 'online')
+      assert.equal(active.devices[0].lastSeenAt, 123)
+    }
+  }
+  assert.deepEqual(monitorAccountRows('x', { accounts: ['x-user'], devices: [] }), [])
 })

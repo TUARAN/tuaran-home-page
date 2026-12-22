@@ -190,7 +190,7 @@ test('Juejin reports and devices retain their platform in the center', () => {
   assert.equal(juejinReceipt.normalizeEvent({ task: 'article-post', result: 'success' }).task, 'article-post')
   const center = presentCommunityActionCenter({
     now: NOW,
-    devices: [{ id: 'device-juejin-001', platform: 'juejin', last_seen_at: NOW }],
+    devices: [{ id: 'device-juejin-001', platform: 'juejin', account_handle: 'writer', last_seen_at: NOW }],
     counts: [{ platform: 'juejin', task: 'daily-checkin', result: 'success', count: 1 }],
   })
   assert.equal(center.devices[0].platform, 'juejin')
@@ -252,7 +252,7 @@ test('center summary counts today by task and marks a fresh device online', () =
   assert.equal(summary.tasks.find((task) => task.task === 'timeline-reply').success, 2)
   assert.equal(summary.tasks.find((task) => task.task === 'note-post').limited, 1)
   assert.equal(summary.tasks.length, COMMUNITY_ACTION_TASKS.length)
-  assert.deepEqual(summary.devices.map((device) => device.online), [true, false])
+  assert.deepEqual(summary.devices.map((device) => device.online), [true])
   assert.equal(summary.recent[0].taskLabel, '评论首页')
   assert.equal(shanghaiDayStart(NOW), Date.parse('2026-10-12T00:00:00+08:00'))
 })
@@ -333,4 +333,37 @@ test('extension receipt queues events and flushes them when a secret is saved', 
     delete globalThis.chrome
     delete globalThis.fetch
   }
+})
+
+test('非 X 的匿名心跳不读写设备，具名心跳正常写入', async () => {
+  for (const platform of ['juejin', 'xhs', 'csdn']) {
+    const report = { platform, deviceId: 'device-001' }
+    for (const accountHandle of ['', '  ', '@default', 'unknown', 'null', 'undefined', '0']) {
+      assert.equal((await recordCommunityActionReport({}, { ...report, accountHandle }, NOW)).skipped, true)
+    }
+    const writes = []
+    const db = { prepare(sql) { return { bind(...args) { return { async run() { writes.push({ sql, args }) } } } } } }
+    await recordCommunityActionReport(db, { ...report, accountHandle: '@Writer' }, NOW)
+    assert.equal(writes.length, 1)
+    assert.equal(writes[0].args[3], 'writer')
+  }
+})
+
+test('补传回执不让旧账号重新上线，也不把匿名动作归给新账号', async () => {
+  const writes = []
+  const db = { prepare(sql) { return { bind(...args) { return { async run() {
+    writes.push({ sql, args })
+    return { meta: { changes: 1 } }
+  } } } } } }
+  const event = { id: 'event-001', task: 'daily-checkin', result: 'success', accountHandle: 'old' }
+  const report = { platform: 'juejin', deviceId: 'device-001', events: [event] }
+  assert.equal((await recordCommunityActionReport(db, report, NOW)).accepted, 1)
+  assert.equal(writes.length, 1)
+  assert.match(writes[0].sql, /community_action_events/)
+  assert.equal(writes[0].args[6], 'old')
+  await recordCommunityActionReport(db, {
+    ...report, accountHandle: 'next', events: [{ ...event, id: 'event-002', accountHandle: '' }],
+  }, NOW)
+  assert.equal(writes[1].args[3], 'next')
+  assert.equal(writes[2].args[6], '')
 })

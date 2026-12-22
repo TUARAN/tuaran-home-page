@@ -56,6 +56,7 @@ const PAGE_TAB_IDS = new Set(PAGE_TABS.map((item) => item.id))
 const CREATE_ERRORS = {
   MIGRATION_REQUIRED: '任务表未建：请在 Cloudflare 执行迁移 0139 / 0141 / 0150 / 0151。',
   PLATFORMS_REQUIRED: '至少选一个平台。',
+  PLANNED_AT_REQUIRED: '请填写计划执行时间（北京时间）。',
   MARKDOWN_TOO_LARGE: '正文超过 40 万字符，无法建任务。',
   BODY_TEXT_REQUIRED: '观点帖正文不能为空。',
   BODY_TEXT_TOO_LARGE: '正文超过上限，无法建任务。',
@@ -232,7 +233,7 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
   const [selectedShortId, setSelectedShortId] = useState('')
   const [appendSourceLink, setAppendSourceLink] = useState(true)
   const [createInvokedBy, setCreateInvokedBy] = useState('owner_manual')
-  const [createPlannedAtLocal, setCreatePlannedAtLocal] = useState(() => datetimeLocalFromMs(Date.now()))
+  const [createPlannedAtLocal, setCreatePlannedAtLocal] = useState('')
   const [message, setMessage] = useState({ tone: 'neutral', text: '选内容源和平台，建任务后把领取指令交给本机智能体。' })
   const [loading, setLoading] = useState(false)
   const [jobsVersion, setJobsVersion] = useState(0)

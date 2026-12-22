@@ -35,7 +35,7 @@ done
 - 前一晚约 **21:00（北京时间）** 入库转译稿件（`grokbot_schedule` 建单或等价流程）。
 - 夜里留给审批公开；合入代码不等于公开发布。
 - 次日 **06:30** 分发当天第 1 篇、**14:30** 分发第 2 篇。
-- 后台「新建分发」与 API `create` 须**显式填写** `plannedAt`（毫秒时间戳或 ISO 8601）；不再把建单时刻默认写成计划时间。站长界面用 `datetime-local`，按浏览器本地时区（一般为北京时间）填写。
+- 后台「新建分发」与 API `create` 须**显式填写** `plannedAt`（毫秒时间戳或 ISO 8601）；省略时 API 返回 `PLANNED_AT_REQUIRED`，不把建单时刻默认写成计划时间。站长界面计划时间默认为空，提交前必填。`datetime-local` 按浏览器本地时区（一般为北京时间）填写。`import_catchup` / 带 `catchupOrder` 的建单仍可按顺序顺延计划时间。
 
 ## 每日执行协议
 
@@ -60,7 +60,7 @@ done
 | `create` | 建单；必填 `plannedAt`（建议显式传）；`invokedBy` 记建单调用者 |
 | `claim_pending` | 认领到期普通 `pending` 单；`claimedBy` 记认领方；返回 token |
 | `claim_catchup` | 仅补发计划；按日与顺序 |
-| `merge_pending_catchup` | 将指定 `ids` 的普通 `pending` 单写入 `catchup_order`（追加顺序），不取消；并入后只走补发认领 |
+| `merge_pending_catchup` | 将指定 `ids` 的普通 `pending` 单并入补发（追加 `catchup_order`），不取消。同一篇文章若有多条平台批，只给最早一批的锚定任务写入 `catchup_order`；同篇其余批保留为 `pending` 执行批、备注指向锚定任务，且不再被 `claim_pending` 领取。多篇则各占一个补发顺序。 |
 | `import_catchup` | 导入补发计划行；`order` 可大于 10，可省略以自动追加 |
 
 后台任务台（非补发筛选）可多选普通 `pending` 任务，点「并入补发计划」，等价于 `merge_pending_catchup`。

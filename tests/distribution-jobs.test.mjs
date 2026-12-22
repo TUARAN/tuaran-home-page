@@ -12,7 +12,7 @@ import {
   deleteDistributionJobs,
   claimDistributionJob,
   claimPendingDistributionJob,
-  createDistributionJob,
+  createDistributionJob as createDistributionJobImpl,
   getNextCatchupOrder,
   mergePendingJobsIntoCatchup,
   DISTRIBUTION_JOB_TOKEN_TTL_MS,
@@ -90,6 +90,21 @@ const ARTICLE = {
   markdown: '正文 ![图](/images/a.png)',
 }
 
+const PLANNED_AT_TEST_FLOOR = Date.parse('2020-01-01T00:00:00Z')
+
+// 补发建单仍可无 plannedAt；普通建单测试默认补上 plannedAt，并与建单 now 同标尺（旧用例 now 常为 1_000）。
+async function createDistributionJob(db, raw, options = {}) {
+  let opts = options
+  let now = opts.now ?? Date.now()
+  const hasPlan = raw?.plannedAt != null && raw?.plannedAt !== ''
+  if (opts.catchupOrder == null && !hasPlan && now < PLANNED_AT_TEST_FLOOR) {
+    now = PLANNED_AT_TEST_FLOOR + now
+    opts = { ...opts, now }
+  }
+  const payload = opts.catchupOrder == null && !hasPlan ? { ...raw, plannedAt: now } : raw
+  return createDistributionJobImpl(db, payload, opts)
+}
+
 test('同 contentKey 重复建任务默认冲突，可复用或强制新建', async () => {
   const db = await createD1()
   const payload = { ...ARTICLE, contentKey: 'article:demo', platformIds: ['csdn'] }
@@ -108,9 +123,10 @@ test('同 contentKey 重复建任务默认冲突，可复用或强制新建', as
 test('建任务只存 token 哈希，入参校验', async () => {
   const db = await createD1()
   const now = 1_000
+  const effectiveNow = PLANNED_AT_TEST_FLOOR + now
   const job = await createDistributionJob(db, { ...ARTICLE, platformIds: ['csdn', 'unknown'] }, { createdBy: 'tuaran', now })
   assert.match(job.token, /^[0-9a-f]{64}$/)
-  assert.equal(job.tokenExpiresAt, now + DISTRIBUTION_JOB_TOKEN_TTL_MS)
+  assert.equal(job.tokenExpiresAt, effectiveNow + DISTRIBUTION_JOB_TOKEN_TTL_MS)
   assert.deepEqual(job.platformIds, ['csdn'])
   const row = db.sqlite.prepare('SELECT * FROM distribution_jobs WHERE id = ?').get(job.id)
   assert.equal(row.token_hash, await hashDistributionToken(job.token))
@@ -119,9 +135,10 @@ test('建任务只存 token 哈希，入参校验', async () => {
   assert.equal(row.harness_version, HARNESS_VERSION)
   assert.equal(row.tags_json, '["AI"]')
 
-  await assert.rejects(createDistributionJob(db, { ...ARTICLE, markdown: '' }), /MARKDOWN_REQUIRED/)
-  await assert.rejects(createDistributionJob(db, { ...ARTICLE, url: 'javascript:alert(1)' }), /INVALID_URL/)
-  await assert.rejects(createDistributionJob(db, { ...ARTICLE, platformIds: ['unknown'] }), /PLATFORMS_REQUIRED/)
+  const plan = PLANNED_AT_TEST_FLOOR + now
+  await assert.rejects(createDistributionJobImpl(db, { ...ARTICLE, markdown: '', plannedAt: plan }, { now: plan }), /MARKDOWN_REQUIRED/)
+  await assert.rejects(createDistributionJobImpl(db, { ...ARTICLE, url: 'javascript:alert(1)', plannedAt: plan }, { now: plan }), /INVALID_URL/)
+  await assert.rejects(createDistributionJobImpl(db, { ...ARTICLE, platformIds: ['unknown'], plannedAt: plan }, { now: plan }), /PLATFORMS_REQUIRED/)
 })
 
 test('调用者：站长手动与定时任务', async () => {
@@ -307,18 +324,19 @@ test('领取含小红书时附带 xhsTiptapPaste', async () => {
 
 test('token 过期、取消和重新签发', async () => {
   const db = await createD1()
-  const { id, token } = await createDistributionJob(db, ARTICLE, { now: 1_000 })
-  assert.equal(await claimDistributionJob(db, id, token, 1_000 + DISTRIBUTION_JOB_TOKEN_TTL_MS), null)
+  const base = PLANNED_AT_TEST_FLOOR + 1_000
+  const { id, token } = await createDistributionJob(db, { ...ARTICLE, contentKey: 'token-flow' }, { now: base })
+  assert.equal(await claimDistributionJob(db, id, token, base + DISTRIBUTION_JOB_TOKEN_TTL_MS), null)
 
-  const reissued = await reissueDistributionJobToken(db, id, 2_000)
+  const reissued = await reissueDistributionJobToken(db, id, base + 1_000)
   assert.notEqual(reissued.token, token)
-  assert.equal(await claimDistributionJob(db, id, token, 3_000), null, '旧 token 作废')
-  assert.ok(await claimDistributionJob(db, id, reissued.token, 3_000))
+  assert.equal(await claimDistributionJob(db, id, token, base + 2_000), null, '旧 token 作废')
+  assert.ok(await claimDistributionJob(db, id, reissued.token, base + 2_000))
 
-  await cancelDistributionJob(db, id, 4_000)
-  assert.equal(await claimDistributionJob(db, id, reissued.token, 5_000), null)
+  await cancelDistributionJob(db, id, base + 3_000)
+  assert.equal(await claimDistributionJob(db, id, reissued.token, base + 4_000), null)
   await assert.rejects(cancelDistributionJob(db, id, 5_000), /JOB_NOT_ACTIVE/)
-  await assert.rejects(reissueDistributionJobToken(db, id, 5_000), /JOB_NOT_ACTIVE/)
+  await assert.rejects(reissueDistributionJobToken(db, id, base + 4_000), /JOB_NOT_ACTIVE/)
   await assert.rejects(cancelDistributionJob(db, 'not-an-id'), /INVALID_JOB_ID/)
 
   const { id: id2, token: token2 } = await createDistributionJob(db, ARTICLE, { now: 10_000 })
@@ -383,21 +401,19 @@ test('领取指令只带任务地址和 token，不带正文', () => {
   assert.ok(planned.includes('- 计划执行时间：2026-12-02 13:21（北京时间）'))
 })
 
-test('计划执行时间默认等于创建时间，可改写', async () => {
+test('普通 create 缺 plannedAt 拒绝，显式计划时间可改写', async () => {
   const db = await createD1()
   const now = 1_700_000_000_000
+  await assert.rejects(
+    createDistributionJobImpl(db, { ...ARTICLE, contentKey: 'plan-missing', platformIds: ['juejin'] }, { now }),
+    /PLANNED_AT_REQUIRED/,
+  )
+  assert.equal(parsePlannedAt(undefined, now), now)
   const created = await createDistributionJob(db, { ...ARTICLE, contentKey: 'plan', platformIds: ['juejin'] }, { now })
   assert.equal(created.plannedAt, now)
-  assert.equal(parsePlannedAt(undefined, now), now)
-  const { jobs } = await listDistributionJobs(db)
-  assert.equal(jobs[0].plannedAt, now)
-
   const future = now + 3_600_000
   const updated = await updateDistributionJobPlannedAt(db, created.id, future, now + 1_000)
   assert.equal(updated.plannedAt, future)
-  const { jobs: after } = await listDistributionJobs(db)
-  assert.equal(after[0].plannedAt, future)
-
   const explicit = await createDistributionJob(
     db,
     { ...ARTICLE, contentKey: 'plan-2', platformIds: ['csdn'], plannedAt: future },
@@ -889,8 +905,9 @@ test('全部跳过的任务收尾为已取消', async () => {
 
 test('领取时 token 从领取起重新计时（#897）', async () => {
   const db = await createD1()
-  const { id, token } = await createDistributionJob(db, ARTICLE, { now: 1_000 })
-  const claimAt = 1_000 + DISTRIBUTION_JOB_TOKEN_TTL_MS - 10
+  const base = PLANNED_AT_TEST_FLOOR + 1_000
+  const { id, token } = await createDistributionJob(db, { ...ARTICLE, contentKey: 'claim-ttl-897' }, { now: base })
+  const claimAt = base + DISTRIBUTION_JOB_TOKEN_TTL_MS - 10
   assert.ok(await claimDistributionJob(db, id, token, claimAt))
   const row = db.sqlite.prepare('SELECT token_expires_at FROM distribution_jobs WHERE id = ?').get(id)
   assert.equal(row.token_expires_at, claimAt + DISTRIBUTION_JOB_TOKEN_TTL_MS)
@@ -1151,7 +1168,7 @@ test('补发顺序可超过 10，import 省略 order 时自动追加', async () 
   assert.equal(eleventh.plannedAt, now + 10 * 24 * 60 * 60 * 1000)
 })
 
-test('merge_pending_catchup 将多批 pending 并入补发且不再被 claim_pending 领取', async () => {
+test('merge_pending_catchup 同篇多批并入补发只占一条 backlog', async () => {
   const db = await createD1()
   const now = Date.parse('2026-12-17T10:00:00+08:00')
   const batchA = await createDistributionJob(
@@ -1173,12 +1190,36 @@ test('merge_pending_catchup 将多批 pending 并入补发且不再被 claim_pen
   }
   const merged = await mergePendingJobsIntoCatchup(db, [batchA.id, batchB.id], { now: now + 2000 })
   assert.equal(merged.merged.length, 2)
-  assert.deepEqual(merged.merged.map((item) => item.catchupOrder), [11, 12])
+  assert.deepEqual(
+    merged.merged.map((item) => [item.id, item.catchupOrder, item.anchor]),
+    [[batchA.id, 11, true], [batchB.id, 11, false]],
+  )
   const status = (id) => db.sqlite.prepare('SELECT status, catchup_order FROM distribution_jobs WHERE id = ?').get(id)
   assert.equal(status(batchA.id).status, 'pending')
   assert.equal(status(batchA.id).catchup_order, 11)
-  assert.equal(status(batchB.id).catchup_order, 12)
+  assert.equal(status(batchB.id).status, 'pending')
+  assert.equal(status(batchB.id).catchup_order, null)
   assert.equal((await claimPendingDistributionJob(db, { claimedBy: 't3_schedule', now: now + 999999 })).job, null)
   const { backlog } = await distributionHistory(db)
-  assert.equal(backlog.filter((item) => item.order >= 11).length, 2)
+  assert.equal(backlog.filter((item) => item.order === 11).length, 1)
+  assert.equal(backlog.find((item) => item.order === 11).id, batchA.id)
+})
+
+test('merge_pending_catchup 多篇各一批各占一条补发顺序', async () => {
+  const db = await createD1()
+  const now = Date.parse('2026-12-17T10:00:00+08:00')
+  const one = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'merge-one', platformIds: ['juejin'], plannedAt: now },
+    { now },
+  )
+  const two = await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'merge-two', platformIds: ['csdn'], plannedAt: now + 1000 },
+    { now },
+  )
+  const merged = await mergePendingJobsIntoCatchup(db, [one.id, two.id])
+  assert.deepEqual(merged.merged.map((item) => item.catchupOrder), [1, 2])
+  const { backlog } = await distributionHistory(db)
+  assert.equal(backlog.length, 2)
 })

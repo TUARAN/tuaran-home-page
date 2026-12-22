@@ -19,7 +19,7 @@
       id: TASK_ID,
       category: "私信",
       label: "群发粉丝私信",
-      ruleId: "csdn-tasks",
+      ruleId: "csdn-broadcast",
       hasPace: false
     }
   ];

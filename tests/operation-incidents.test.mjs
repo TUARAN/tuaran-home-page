@@ -84,11 +84,29 @@ test('任务 API 在读写数据库前校验身份和来源，不向其他站点
     const getOwnerOrReject = async req => req.owner ? { ok:true } : { ok:false, response:new Response(null, {status:403}) }
     function getD1() { throw Error('unexpected D1 access') }
   `
-  const { POST } = await import('data:text/javascript,' + encodeURIComponent(route))
+  const { GET, POST } = await import('data:text/javascript,' + encodeURIComponent(route))
+  assert.equal((await GET({})).status, 403)
+  const unavailable = await GET({ owner: true })
+  assert.equal(unavailable.status, 503)
+  assert.deepEqual(await unavailable.json(), { error: 'LEDGER_UNAVAILABLE' })
   assert.equal((await POST({})).status, 403)
   const req = new Request('https://admin.2aran.com/api/admin/operation-tasks', {
     method:'POST', headers:{ origin:'https://x.2aran.com', 'content-type':'application/json' }, body:'{"action":"sync"}',
   })
   req.owner = true
   assert.equal((await POST(req)).status, 403)
+})
+
+test('站长打开任务台只读取私有操作记录，不触发巡检或缓存', async () => {
+  const source = readFileSync(new URL('../app/api/admin/operation-tasks/route.js', import.meta.url), 'utf8')
+  const route = source.replace(/^import .*$/gm, '') + `
+    const getOwnerOrReject = async () => ({ ok: true })
+    const getD1 = () => 'database'
+    const readOperationLedger = async db => db === 'database' ? [{ method: '重开窗口' }] : []
+  `
+  const { GET } = await import('data:text/javascript,' + encodeURIComponent(route))
+  const response = await GET({})
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+  assert.deepEqual(await response.json(), { actions: [{ method: '重开窗口' }] })
 })

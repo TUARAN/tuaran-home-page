@@ -253,3 +253,8 @@
   & :is(button, select, input):disabled { opacity: .5; cursor: not-allowed; }
   & :is(summary, button, input, select):focus-visible { outline: 2px solid var(--task-accent); outline-offset: 1px; }
 }
+
+#xhs-interaction-panel[data-expanded="true"] { width: min(520px, calc(100vw - 36px)); }
+:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel)[data-expanded="true"] .ia-chat-log {
+  max-height: min(480px, 55vh);
+}

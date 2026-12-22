@@ -61,6 +61,7 @@ async function updateState(message) {
       const now = Date.now();
       state.reportDays = JuejinInteractionCore.recordDay(state, "checkin", now, "", message.account);
       state.checkinDay = JuejinInteractionCore.dayKey(now);
+      state.checkinRetryAt = 0;
     }
     else if (message.result === "retry") state.checkinRetryAt = Date.now() + 15 * 60000;
     else return { ok: false };

@@ -85,33 +85,50 @@
       window.postMessage({ type: "jjia-set-markdown", nonce, markdown }, location.origin);
     });
   }
+  async function dismissCheckinReward(reward) {
+    const close = reward?.close;
+    if (!close) return false;
+    if (typeof close.click === "function") close.click();
+    else close.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    for (let n = 0; n < 10 && core.checkinReward(document); n++) await wait(100);
+    return !core.checkinReward(document);
+  }
+
   async function checkinToday() {
     const { state } = await load();
-    if (state.checkinDay === core.dayKey()) return;
+    const recorded = state.checkinDay === core.dayKey();
     const button = q("button.signin.btn") || q(".code-calender button.btn");
-    if (!button || !/立即签到/.test(button.textContent || "")) {
-      if (/已签到|今日已签/.test(document.body.innerText) || q("button.signedin.btn")) {
-        await updateBackground({ type: "jjia-checkin-state", result: "done" });
-        status("今日已经签到");
-      } else {
-        await updateBackground({ type: "jjia-checkin-state", result: "retry" });
-        status("签到按钮未出现，请确认已登录，15 分钟后重试");
+    const signed = () => Boolean(q("button.signedin.btn")) || /今日已签|已签到/.test((q(".code-calender button.btn") || button)?.textContent || "");
+    let reward = core.checkinReward(document);
+    const submitted = !recorded && !reward && !signed() && !button?.disabled && /立即签到/.test(button?.textContent || "");
+    if (submitted) {
+      status("我正在签到，等待掘金确认。");
+      button.click();
+      for (let n = 0; n < 40 && !reward; n++) {
+        await wait(200);
+        reward = core.checkinReward(document);
+        if (signed() && n >= 10) break;
       }
-      return;
     }
-    await core.activateElementInPage(button);
-    await wait(1200);
-    button.click();
-    await wait(2200);
-    if (/已签到|签到成功|今日已签/.test(document.body.innerText) || !q("button.signin.btn")) {
-      await updateBackground({ type: "jjia-checkin-state", result: "done" });
-      report("checkin", "success", core.dayKey());
-      status("今日签到成功");
-    } else {
-      await updateBackground({ type: "jjia-checkin-state", result: "retry" });
-      report("checkin", "failed", core.dayKey(), "unconfirmed");
-      status("签到未确认，15 分钟后重试");
+    if (recorded || reward || signed()) {
+      // 先关站点弹窗，避免扩展更新导致后台通信失效时遮住日历。
+      const cleared = !reward || await dismissCheckinReward(reward);
+      if (!recorded) {
+        await updateBackground({ type: "jjia-checkin-state", result: "done" });
+        if (submitted) report("checkin", "success", core.dayKey());
+      }
+      const message = !cleared ? "签到已成功，奖励弹窗还在，暂缓补签。"
+        : reward ? "签到成功，我已关闭奖励弹窗。" : "今天已经签到。";
+      status(message);
+      if (submitted || reward) appendAgentMessage("assistant", message);
+      return cleared;
     }
+    await updateBackground({ type: "jjia-checkin-state", result: "retry" });
+    if (submitted) report("checkin", "failed", core.dayKey(), "unconfirmed");
+    const message = submitted ? "还没确认签到结果，15 分钟后我会重试。" : "没找到签到按钮，请确认已登录。15 分钟后我会重试。";
+    status(message);
+    appendAgentMessage("assistant", message);
+    return false;
   }
   async function clearMakeupSweepIfPending() {
     const { state } = await load();
@@ -129,11 +146,13 @@
     if (!await notifyActivity(true)) { running = false; return; }
     try {
       if (force) await clearMakeupSweepIfPending();
-      appendAgentMessage("assistant", "开始执行今日签到补签…");
+      status("我正在核对今天的签到和补签记录。");
       await checkin({ forceMakeup: force });
     } catch (error) {
-      status(error.message || "签到失败");
-      appendAgentMessage("assistant", error.message || "签到失败");
+      const message = /extension context invalidated/i.test(error.message)
+        ? "插件已更新，请刷新当前页。我会先核对今日签到状态。" : error.message || "签到失败";
+      status(message);
+      appendAgentMessage("assistant", message);
     } finally {
       running = false;
       await notifyActivity(false);
@@ -318,13 +337,19 @@
     else status("");
   }
   async function checkin({ forceMakeup = false } = {}) {
-    await checkinToday();
+    if (!await checkinToday()) return;
     await makeupCheckins({ force: forceMakeup });
   }
   async function autoCheckinIfNeeded() {
     if (task !== "checkin" || running || !document.body) return;
     const { settings, state } = await load();
-    if ((state.checkinRetryAt || 0) > Date.now()) return;
+    const reward = settings.enabled.checkin && core.checkinReward(document);
+    if (reward && state.checkinDay === core.dayKey()) {
+      if (await dismissCheckinReward(reward)) appendAgentMessage("assistant", "签到成功，我已关闭奖励弹窗。");
+      else status("签到已成功，奖励弹窗还在，暂缓补签。");
+      return;
+    }
+    if (!reward && (state.checkinRetryAt || 0) > Date.now()) return;
     const pending = core.makeupPendingOnPage(document);
     const needToday = state.checkinDay !== core.dayKey();
     if (!pending && !needToday && !(settings.enabled.checkin && core.shouldRunMakeup(settings, state))) return;
@@ -568,7 +593,14 @@
     if (!panel) return;
     // 掘金首页会在加载后重绘页面；面板被页面重绘移出 body 时重新挂回。
     if (document.body && panel.parentNode !== document.body) document.body.append(panel);
-    const { settings, state, scheduler } = await load();
+    const snapshot = await load().catch(() => null);
+    if (!snapshot) {
+      ui.stateLabel.textContent = "待刷新";
+      panel.dataset.running = "false";
+      XrcPanelShell.liveMessage(ui.agentThread, "我暂时连不上插件后台，请刷新当前页面。");
+      return;
+    }
+    const { settings, state, scheduler } = snapshot;
     const makeupCount = task === "checkin" ? core.listMakeupDayElements(document).length : 0;
     const enabledCount = core.TASKS.filter(item => settings.enabled[item.id]).length;
     ui.stateLabel.textContent = running ? "执行中" : enabledCount ? "智能体待命" : "未启动";
@@ -581,11 +613,15 @@
         : `文章只存草稿 · ${modelReady ? "模型就绪" : "模型未就绪"}`;
     }
     if (activeView === "board") renderBoardData({ settings, state, scheduler }).catch(() => {});
-    panel.dataset.collapsed = settings.panelCollapsed && !settingsOpen ? "true" : "false";
-    panel.dataset.expanded = settings.panelExpanded ? "true" : "false";
-    ui.collapse.setAttribute("aria-label", settings.panelCollapsed ? "展开面板" : "折叠面板");
-    ui.expand.setAttribute("aria-label", settings.panelExpanded ? "恢复面板大小" : "放大面板");
+    XrcPanelShell.paintSize(panel, ui.expand, settings.panelExpanded);
     const statusLine = statusNode?.textContent?.trim();
+    const signed = state.checkinDay === core.dayKey();
+    const summary = state.checkinRetryAt > Date.now() && !signed && settings.enabled.checkin
+      ? "这次签到没有确认，我会在重试时间到后再次检查。"
+      : signed && !makeupCount ? (enabledCount ? "今天已经签到，我在等待下一项排班任务。" : "今天已经签到，我在待命。") : "";
+    XrcPanelShell.liveMessage(ui.agentThread, running
+      ? (task === "checkin" && statusLine || `我正在执行「${TASK_LABELS[task] || "掘金任务"}」。`)
+      : XrcPanelShell.taskSentence(scheduler, TASK_LABELS, enabledCount, summary));
     if (ui.footerNote) {
       ui.footerNote.hidden = Boolean(statusLine);
       ui.footerNote.textContent = state.checkinDay === core.dayKey() && !makeupCount ? "今日签到补签已完成" : "对话里可直接说「签到补签」";
@@ -613,10 +649,9 @@
   }
   async function render() {
     if (panel) return;
-    const { settings } = await load();
     panel = element("section");
     panel.id = "jjia-panel";
-    panel.dataset.collapsed = settings.panelCollapsed ? "true" : "false";
+    panel.dataset.collapsed = "false";
 
     const header = element("div", "jjia-header");
     const brand = element("div", "jjia-brand");
@@ -636,27 +671,17 @@
     };
     ui.gear = headerButton("settings", "我的", "⚙");
     ui.gear.onclick = () => showSettings(!settingsOpen);
-    ui.collapse = headerButton("collapse", "折叠或展开", "−");
-    ui.collapse.onclick = async () => {
-      if (settingsOpen) showSettings(false);
+    ui.expand = shell.sizeButton(panel, "jjia-icon-button", async expanded => {
       const current = (await load()).settings;
-      current.panelCollapsed = !current.panelCollapsed;
-      await saveSettings(current);
+      await saveSettings({ ...current, panelCollapsed: false, panelExpanded: expanded });
       await refreshPanel();
-    };
-    ui.expand = headerButton("expand", "放大或恢复", "⤢");
-    ui.expand.onclick = async () => {
-      const current = (await load()).settings;
-      current.panelExpanded = !current.panelExpanded;
-      await saveSettings(current);
-      await refreshPanel();
-    };
+    });
     ui.close = headerButton("close", "关闭（点工具栏图标重新打开）", "×");
     ui.close.onclick = () => {
       if (settingsOpen) showSettings(false);
       if (shell) shell.dismiss(panel); else panel.hidden = true;
     };
-    actions.append(stateBadge, ui.gear, ui.collapse, ui.expand, ui.close);
+    actions.append(stateBadge, ui.gear, ui.expand, ui.close);
     header.append(brand, actions); panel.append(header);
 
     ui.viewTabs = XrcPanelShell.navigation("jjia", "掘金", showView);
@@ -683,7 +708,6 @@
     });
     ui.tasksView.append(ui.board.element, ui.boardHint, ui.taskCards);
     panel.append(ui.tasksView);
-    appendAgentMessage("assistant", "在掘金任意页面都会按看板排班自动执行。");
 
     ui.settingsPane = element("div", "jjia-settings"); ui.settingsPane.hidden = true;
     const settingsHeader = element("div", "jjia-settings-head");

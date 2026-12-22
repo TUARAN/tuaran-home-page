@@ -7,7 +7,7 @@
   const SVG_ATTRS = 'viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
   const ICONS = {
     settings: `<svg ${SVG_ATTRS}><path d="M6.5 1.7h3l.4 1.6c.3.1.7.3 1 .5l1.5-.6 1.5 1.5-.6 1.5c.2.3.4.7.5 1l1.6.4v3l-1.6.4c-.1.3-.3.7-.5 1l.6 1.5-1.5 1.5-1.5-.6c-.3.2-.7.4-1 .5l-.4 1.6h-3l-.4-1.6a4 4 0 0 1-1-.5l-1.5.6-1.5-1.5.6-1.5a4 4 0 0 1-.5-1l-1.6-.4v-3l1.6-.4c.1-.3.3-.7.5-1l-.6-1.5 1.5-1.5 1.5.6c.3-.2.7-.4 1-.5z"/><circle cx="8" cy="8" r="1.7"/></svg>`,
-    collapse: `<svg ${SVG_ATTRS}><path d="M3.5 8h9"/></svg>`,
+    restore: `<svg ${SVG_ATTRS}><path d="M9.5 2v4.5H14M2 9.5h4.5V14M14 2 9.5 6.5M2 14l4.5-4.5"/></svg>`,
     expand: `<svg ${SVG_ATTRS}><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg>`,
     close: `<svg ${SVG_ATTRS}><path d="m4 4 8 8M12 4l-8 8"/></svg>`
   };
@@ -21,6 +21,61 @@
     button.setAttribute("aria-label", label);
     button.innerHTML = ICONS[name] || "";
     return button;
+  }
+
+  function paintSize(panel, button, expanded) {
+    panel.dataset.collapsed = "false";
+    panel.dataset.expanded = String(Boolean(expanded));
+    const icon = expanded ? "restore" : "expand";
+    if (button.dataset.iafIcon !== icon) {
+      button.innerHTML = ICONS[icon];
+      button.dataset.iafIcon = icon;
+    }
+    button.title = expanded ? "恢复面板大小" : "放大面板";
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-pressed", panel.dataset.expanded);
+  }
+
+  function sizeButton(panel, className, save) {
+    const button = iconButton(className, "expand", "放大面板");
+    paintSize(panel, button, false);
+    button.onclick = async () => {
+      if (button.disabled) return;
+      const expanded = panel.dataset.expanded !== "true";
+      button.disabled = true;
+      paintSize(panel, button, expanded);
+      try { await save?.(expanded); }
+      catch {
+        paintSize(panel, button, !expanded);
+        button.title = "未能保存大小，请刷新页面";
+      } finally { button.disabled = false; }
+    };
+    return button;
+  }
+
+  // 状态只占一个气泡，不写入历史对话或模型上下文。
+  function liveMessage(thread, text, create) {
+    if (!thread || !text) return;
+    let row = thread.querySelector("[data-ia-live]");
+    const previous = row?.querySelector?.("[data-ia-live-text]") || row;
+    if (previous?.textContent === text) return;
+    const follow = thread.scrollHeight - thread.clientHeight - thread.scrollTop < 32;
+    if (!row) {
+      row = create ? create() : document.createElement("div");
+      row.setAttribute("data-ia-live", "");
+    }
+    (row.querySelector?.("[data-ia-live-text]") || row).textContent = text;
+    if (thread.lastElementChild !== row) thread.append(row);
+    if (follow) thread.scrollTop = thread.scrollHeight;
+  }
+
+  function taskSentence(scheduler, labels, enabled, fallback = "") {
+    const label = labels[scheduler?.activeTask];
+    if (scheduler?.running && label) return `我正在执行「${label}」。`;
+    if (enabled && scheduler?.waiting) return `我在等待。 ${scheduler.waiting}`;
+    if (enabled && label && scheduler.dispatchedAt) return `我正在打开「${label}」的执行页。`;
+    if (fallback) return fallback;
+    return enabled ? "我在等下一项排班任务，目前没有任务在执行。" : "我在待命。当前没有开启排班的任务。";
   }
 
   function isDismissed(panel) {
@@ -238,7 +293,7 @@
     return { thread, chips, input, send };
   }
 
-  const api = { TABS, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard };
+  const api = { TABS, paintSize, sizeButton, liveMessage, taskSentence, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard };
   root.XrcPanelShell = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

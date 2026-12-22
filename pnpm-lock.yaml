@@ -72,13 +72,13 @@ importers:
         version: 14.12.0(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       next:
         specifier: ^15.5.28
-        version: 15.5.28(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+        version: 15.5.28(@playwright/test@1.66.1)(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       next-themes:
         specifier: ^0.4.6
         version: 0.4.6(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       nextra:
         specifier: ^4.6.1
-        version: 4.6.1(next@15.5.28(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(typescript@6.0.3)
+        version: 4.6.1(next@15.5.28(@playwright/test@1.66.1)(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(typescript@6.0.3)
       pptxgenjs:
         specifier: ^4.0.1
         version: 4.0.1
@@ -97,10 +97,13 @@ importers:
     devDependencies:
       '@cloudflare/next-on-pages':
         specifier: ^1.13.16
-        version: 1.13.16(next@15.5.28(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(vercel@47.0.4)(wrangler@4.105.0(@types/node@16.18.11))
+        version: 1.13.16(next@15.5.28(@playwright/test@1.66.1)(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(vercel@47.0.4)(wrangler@4.105.0(@types/node@16.18.11))
       '@next/env':
         specifier: 15.5.28
         version: 15.5.28
+      '@playwright/test':
+        specifier: 1.66.1
+        version: 1.66.1
       autoprefixer:
         specifier: ^10.4.21
         version: 10.5.2(postcss@8.5.32)
@@ -988,6 +991,11 @@ packages:
   '@pkgr/utils@2.3.1':
     resolution: {integrity: sha512-wfzX8kc1PMyUILA+1Z/EqoE4UCXGy0iRGMhPwdfae1+f0OXlLqCk+By+aMzgJBzR9AzS4CDizioG6Ss1gvAFJw==}
     engines: {node: ^12.20.0 || ^14.18.0 || >=16.0.0}
+
+  '@playwright/test@1.66.1':
+    resolution: {integrity: sha512-JDVkFvGJAOGyod8pCw6ts/Xz/IWaL0zo9VFLMRwZhrHocq2jEohmLJo1urZBTISHj2OGodaJX9y+O5Jpi85TgA==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   '@poppinss/colors@4.1.6':
     resolution: {integrity: sha512-H9xkIdFswbS8n1d6vmRd8+c10t2Qe+rZITbbDHHkQixH5+2x1FDGmi/0K+WgWiqQFKPSlIYB7jlH6Kpfn6Fleg==}
@@ -4523,6 +4531,16 @@ packages:
   platform@1.3.6:
     resolution: {integrity: sha512-fnWVljUchTro6RiCFvCXBbNhJc2NijN7oIQxbwsyL0buWJPG85v81ehlHI9fXrJsMNgTofEoWIQeClKpgxFLrg==}
 
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  playwright@1.66.1:
+    resolution: {integrity: sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   plist@3.1.0:
     resolution: {integrity: sha512-uysumyrvkUX0rX/dEVqt8gC3sTBzd4zoWfLeS29nb53imdaXVvLINYXTI2GNqzaMuvacNx4uJQ8+b3zXR0pkgQ==}
     engines: {node: '>=10.4.0'}
@@ -5812,7 +5830,7 @@ snapshots:
 
   '@cloudflare/kv-asset-handler@0.5.0': {}
 
-  '@cloudflare/next-on-pages@1.13.16(next@15.5.28(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(vercel@47.0.4)(wrangler@4.105.0(@types/node@16.18.11))':
+  '@cloudflare/next-on-pages@1.13.16(next@15.5.28(@playwright/test@1.66.1)(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(vercel@47.0.4)(wrangler@4.105.0(@types/node@16.18.11))':
     dependencies:
       acorn: 8.17.0
       ast-types: 0.14.2
@@ -5823,7 +5841,7 @@ snapshots:
       esbuild: 0.15.3
       js-yaml: 4.3.0
       miniflare: 3.20250718.3
-      next: 15.5.28(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      next: 15.5.28(@playwright/test@1.66.1)(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       package-manager-manager: 0.2.0
       pcre-to-regexp: 1.1.0
       semver: 7.8.5
@@ -6539,6 +6557,10 @@ snapshots:
       picocolors: 1.1.1
       tiny-glob: 0.2.9
       tslib: 2.8.1
+
+  '@playwright/test@1.66.1':
+    dependencies:
+      playwright: 1.66.1
 
   '@poppinss/colors@4.1.6':
     dependencies:
@@ -10540,7 +10562,7 @@ snapshots:
       react: 19.2.7
       react-dom: 19.2.7(react@19.2.7)
 
-  next@15.5.28(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7):
+  next@15.5.28(@playwright/test@1.66.1)(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7):
     dependencies:
       '@next/env': 15.5.28
       '@swc/helpers': 0.5.15
@@ -10558,13 +10580,14 @@ snapshots:
       '@next/swc-linux-x64-musl': 15.5.28
       '@next/swc-win32-arm64-msvc': 15.5.28
       '@next/swc-win32-x64-msvc': 15.5.28
+      '@playwright/test': 1.66.1
       sharp: 0.35.5(@types/node@16.18.11)
     transitivePeerDependencies:
       - '@babel/core'
       - '@types/node'
       - babel-plugin-macros
 
-  nextra@4.6.1(next@15.5.28(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(typescript@6.0.3):
+  nextra@4.6.1(next@15.5.28(@playwright/test@1.66.1)(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7))(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(typescript@6.0.3):
     dependencies:
       '@formatjs/intl-localematcher': 0.6.2
       '@headlessui/react': 2.2.10(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -10585,7 +10608,7 @@ snapshots:
       mdast-util-gfm: 3.1.0
       mdast-util-to-hast: 13.2.1
       negotiator: 1.1.0
-      next: 15.5.28(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      next: 15.5.28(@playwright/test@1.66.1)(@types/node@16.18.11)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       react: 19.2.7
       react-compiler-runtime: 19.1.0-rc.3(react@19.2.7)
       react-dom: 19.2.7(react@19.2.7)
@@ -10916,6 +10939,12 @@ snapshots:
       tslib: 2.8.1
 
   platform@1.3.6: {}
+
+  playwright-core@1.66.1: {}
+
+  playwright@1.66.1:
+    dependencies:
+      playwright-core: 1.66.1
 
   plist@3.1.0:
     dependencies:

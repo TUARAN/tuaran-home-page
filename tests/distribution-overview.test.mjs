@@ -94,7 +94,7 @@ test('核验与补发只保留补发表格和口径，空计划明确提示', ()
   assert.match(done, /今日已处理/)
   assert.doesNotMatch(done, /复制 Agent 核验指令|今日可领取/)
   history.backlog[1].complete = true
-  assert.match(render(DistributionHistory, { history }), /本批已全部处理/)
+  assert.match(render(DistributionHistory, { history }), /展开已完成批次（1）/)
   assert.match(planned, /已处理 0\/1 篇/)
   const batch = render(DistributionHistory, { history: { ...history, backlog: Array.from({ length: 10 }, (_, i) => ({
     ...history.backlog[0], id: String(i), complete: i === 0, adminNote: '仅在任务台显示',
@@ -102,6 +102,28 @@ test('核验与补发只保留补发表格和口径，空计划明确提示', ()
   assert.equal(batch.match(/<tr[ >]/g).length, 2)
   assert.match(text(batch), /已处理 1\/10 篇.*剩余 9 篇/)
   assert.doesNotMatch(batch, /待补译稿|仅在任务台显示|平台进度|待核验 · 知乎/)
+})
+
+test('补发批次共用表头，按行展示进度和任务入口，仅今日批次可复制核验指令', () => {
+  const history = {
+    today: { day: '2026-12-22', batchId: 'second', jobId: 'today', claimed: true },
+    catchupBatches: [
+      { id: 'first', title: '首批', note: '首批备注', items: [{ complete: true }, { id: 'today' }] },
+      { id: 'second', title: '积压译稿', items: [{ id: 'today' }] },
+      { id: 'past', title: '历史批次', items: [{ complete: true }] },
+    ],
+  }
+  const html = render(DistributionHistory, { history })
+  assert.equal(html.match(/<table /g).length, 1)
+  assert.equal(html.match(/<thead>/g).length, 1)
+  const rows = html.match(/<tr[^>]*>.*?<\/tr>/g)
+  assert.equal(rows.length, 3)
+  assert.match(text(rows[0]), /任务状态整体进度剩余下一步操作/)
+  assert.match(rows[1], /首批.*<details.*首批备注.*1\/2 篇 · 50%.*队列首位.*batch=first/)
+  assert.doesNotMatch(rows[1], /复制 Agent/)
+  assert.match(rows[2], /积压译稿.*0\/1 篇 · 0%.*今日已领取.*batch=second.*复制 Agent/)
+  assert.match(html, /aria-expanded="false".*展开已完成批次（1）/)
+  assert.doesNotMatch(html, /历史批次/)
 })
 
 test('任务台和核验与补发独立，按选中的平台进度请求服务端分页', async () => {

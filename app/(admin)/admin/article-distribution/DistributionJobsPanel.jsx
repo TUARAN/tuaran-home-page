@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { IconAdjustmentsHorizontal, IconAlertTriangle, IconChevronRight, IconClipboard, IconExternalLink, IconNote, IconRefresh, IconSearch, IconTrash, IconX } from '@tabler/icons-react'
 
 import { RESULT_STATUS_LABELS } from '../../../../lib/distribution/harness'
@@ -530,6 +531,8 @@ function ExecutorStats({ stats }) {
 }
 
 export default function DistributionJobsPanel({ className = '', initialShape = 'article', dashboard = '', catchupOnly = false, setSummary }) {
+  const searchParams = useSearchParams()
+  const catchupBatchFilter = catchupOnly ? (searchParams.get('batch') || '') : ''
   const [progressCounts, setProgressCounts] = useState(null)
   const [showFilters, setShowFilters] = useState(false)
   const requestRef = useRef(null)
@@ -544,6 +547,10 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
   const [state, setState] = useState({ loading: true, error: '', notice: '' })
   const [busyId, setBusyId] = useState('')
   const [batchBusy, setBatchBusy] = useState(false)
+  const [mergeOpen, setMergeOpen] = useState(false)
+  const [mergeMode, setMergeMode] = useState('new')
+  const [mergeTitle, setMergeTitle] = useState('')
+  const [mergeBatchId, setMergeBatchId] = useState('')
   const [selectedIds, setSelectedIds] = useState(() => new Set())
   const [filters, setFilters] = useState({ ...DEFAULT_FILTERS, shape: initialShape })
   const [detailId, setDetailId] = useState('')
@@ -560,7 +567,10 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
         page: String(jobsPage),
         pageSize: String(JOBS_PAGE_SIZE),
       })
-      if (catchupOnly) params.set('scope', 'catchup')
+      if (catchupOnly) {
+        params.set('scope', 'catchup')
+        if (catchupBatchFilter) params.set('batch', catchupBatchFilter)
+      }
       if (filters.progress) params.set('progress', filters.progress)
       if (filters.status) params.set('status', filters.status)
       if (filters.shape) params.set('shape', filters.shape)
@@ -572,7 +582,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       const response = await fetch(`/api/admin/distribution-jobs?${params}`, { cache: 'no-store', signal: request.signal })
       const data = await response.json().catch(() => ({}))
       if (request.signal.aborted) return
-      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表字段不全：请在 Cloudflare D1 依次执行迁移 0139、0141、0142、0143、0144、0145、0150、0151、0157。' : data.error || `HTTP ${response.status}`)
+      if (!response.ok) throw new Error(data.error === 'MIGRATION_REQUIRED' ? '任务表字段不全：请在 Cloudflare D1 依次执行迁移 0139、0141、0142、0143、0144、0145、0150、0151、0157、0170。' : data.error || `HTTP ${response.status}`)
       const total = Number(data.total) || 0
       const maxPage = Math.max(1, Math.ceil(total / JOBS_PAGE_SIZE))
       if (jobsPage > maxPage) {
@@ -592,7 +602,12 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       setSummary((old) => ({ ...old, loading: false, error: true }))
       setState({ loading: false, error: error.message, notice: '' })
     }
-  }, [catchupOnly, filters, jobsPage, setSummary])
+  }, [catchupBatchFilter, catchupOnly, filters, jobsPage, setSummary])
+
+  const activeCatchupBatches = useMemo(
+    () => (history?.catchupBatches || []).filter((batch) => batch.status === 'active' && batch.items?.length),
+    [history],
+  )
 
   useEffect(() => {
     // 写操作结束时可能已切到另一页或换了筛选条件。
@@ -661,24 +676,48 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
     }
   }
 
-  async function batchMergeCatchup() {
+  function openMergeCatchup() {
     const ids = jobs.filter((job) => selectedIds.has(job.id) && job.status === 'pending' && job.catchupOrder == null).map((job) => job.id)
     if (!ids.length) return
-    if (!window.confirm(`将选中的 ${ids.length} 个普通排队任务并入补发计划？并入后只走补发认领，不会留在普通到期队列里。`)) return
+    setMergeMode(activeCatchupBatches.length ? 'new' : 'new')
+    setMergeTitle('')
+    setMergeBatchId(activeCatchupBatches[0]?.id || '')
+    setMergeOpen(true)
+  }
+
+  async function submitMergeCatchup() {
+    const ids = jobs.filter((job) => selectedIds.has(job.id) && job.status === 'pending' && job.catchupOrder == null).map((job) => job.id)
+    if (!ids.length) return
+    if (mergeMode === 'new' && !mergeTitle.trim()) {
+      setState((current) => ({ ...current, error: '请填写新补发任务名称。' }))
+      return
+    }
+    if (mergeMode === 'append' && !mergeBatchId) {
+      setState((current) => ({ ...current, error: '请选择要追加的补发任务。' }))
+      return
+    }
     setBatchBusy(true)
     try {
+      const payload = {
+        action: 'merge_pending_catchup',
+        ids,
+        ...(mergeMode === 'append'
+          ? { catchupBatchId: mergeBatchId }
+          : { catchupBatchTitle: mergeTitle.trim() }),
+      }
       const response = await fetch('/api/admin/distribution-jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'merge_pending_catchup', ids }),
+        body: JSON.stringify(payload),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
       setSelectedIds(new Set())
+      setMergeOpen(false)
       await refreshList.current?.()
       setState((current) => ({
         ...current,
-        notice: `已并入补发计划 ${data.merged?.length || ids.length} 条（顺序 ${data.merged?.map((item) => item.catchupOrder).join('、') || '—'}）。`,
+        notice: `已并入补发任务「${data.batch?.title || mergeTitle}」${data.merged?.length || ids.length} 条（顺序 ${[...new Set(data.merged?.map((item) => item.catchupOrder) || [])].join('、') || '—'}）。`,
         error: '',
       }))
     } catch (error) {
@@ -981,7 +1020,24 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       <div className="min-w-0 space-y-3 text-sm" aria-busy={state.loading}>
         {catchupOnly && (
           <div className="flex flex-wrap items-center gap-3 text-xs">
-            <strong>近期译稿核验与补发 · 共 {history?.backlog?.length ?? '—'} 篇</strong>
+            <strong>
+              译稿补发任务台
+              {catchupBatchFilter
+                ? ` · ${history?.catchupBatches?.find((batch) => batch.id === catchupBatchFilter)?.title || '当前批次'}`
+                : ` · 共 ${history?.catchupBatches?.length ?? '—'} 个批次`}
+            </strong>
+            {(history?.catchupBatches || []).map((batch) => (
+              <a
+                key={batch.id}
+                href={`?tab=jobs&scope=catchup&batch=${encodeURIComponent(batch.id)}`}
+                className={`underline underline-offset-4 ${catchupBatchFilter === batch.id ? 'font-semibold text-[var(--admin-ink)]' : ''}`}
+              >
+                {batch.title} ({batch.completed}/{batch.total})
+              </a>
+            ))}
+            {catchupBatchFilter ? (
+              <a href="?tab=jobs&scope=catchup" className="underline underline-offset-4">全部批次</a>
+            ) : null}
             <a href="?tab=jobs" className="underline underline-offset-4">显示全部任务</a>
             <a href="?tab=stats" className="underline underline-offset-4">返回批次汇总</a>
           </div>
@@ -1039,6 +1095,45 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
           value={filters.progress} onChange={(value) => setFilter('progress', value)} />
         {state.error ? <p className="m-0 text-xs text-rose-600 dark:text-rose-300">{state.error}</p> : null}
         {state.notice ? <p className="m-0 text-xs text-emerald-700 dark:text-emerald-300">{state.notice}</p> : null}
+        {mergeOpen ? (
+          <div
+            className="rounded-lg border border-[var(--admin-line)] bg-[var(--admin-canvas)] p-3 text-xs dark:bg-[#0e141d]"
+            role="dialog"
+            aria-label="并入补发任务"
+          >
+            <p className="m-0 font-medium text-[var(--admin-ink)]">将选中的 {selectedMergeableCount} 条普通排队任务并入补发</p>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <label className="inline-flex items-center gap-1.5">
+                <input type="radio" name="merge-catchup-mode" checked={mergeMode === 'new'} onChange={() => setMergeMode('new')} />
+                新建补发任务
+              </label>
+              <label className={`inline-flex items-center gap-1.5 ${activeCatchupBatches.length ? '' : 'opacity-50'}`}>
+                <input type="radio" name="merge-catchup-mode" checked={mergeMode === 'append'} disabled={!activeCatchupBatches.length} onChange={() => setMergeMode('append')} />
+                追加到已有任务
+              </label>
+            </div>
+            {mergeMode === 'new' ? (
+              <input
+                type="text"
+                className={`${controlClass} mt-2 w-full max-w-md`}
+                placeholder="补发任务名称，例如 12月17-21 积压译稿"
+                value={mergeTitle}
+                onChange={(event) => setMergeTitle(event.target.value)}
+              />
+            ) : (
+              <select className={`${controlClass} mt-2 w-full max-w-md`} value={mergeBatchId} onChange={(event) => setMergeBatchId(event.target.value)}>
+                {activeCatchupBatches.map((batch) => (
+                  <option key={batch.id} value={batch.id}>{batch.title}（{batch.completed}/{batch.total}）</option>
+                ))}
+              </select>
+            )}
+            <p className="mt-2 text-[var(--admin-muted)]">并入后走补发认领（claim_catchup），不再被普通排队领取。</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <AdminButton type="button" size="sm" disabled={batchBusy} onClick={submitMergeCatchup}>确认并入</AdminButton>
+              <AdminButton type="button" size="sm" variant="ghost" disabled={batchBusy} onClick={() => setMergeOpen(false)}>取消</AdminButton>
+            </div>
+          </div>
+        ) : null}
         {selection.selectedCount && !state.loading && !state.error ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e6e7df] bg-[#fafbf6] px-3 py-2 dark:border-[#243041] dark:bg-[#0e141d]">
             <span className="text-[12px] text-[#55574f] dark:text-gray-400">
@@ -1051,9 +1146,9 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
                   size="sm"
                   variant="ghost"
                   disabled={batchBusy || !selectedMergeableCount}
-                  onClick={batchMergeCatchup}
+                  onClick={openMergeCatchup}
                 >
-                  并入补发计划
+                  并入补发任务
                 </AdminButton>
               ) : null}
               <AdminButton

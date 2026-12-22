@@ -49,6 +49,7 @@ async function createD1() {
   sqlite.exec(await readFile(new URL('../migrations/0162_distribution_catchup_planned_at.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0164_distribution_grokbot_default_model.sql', import.meta.url), 'utf8'))
   sqlite.exec(await readFile(new URL('../migrations/0168_distribution_job_claimed_by.sql', import.meta.url), 'utf8'))
+  sqlite.exec(await readFile(new URL('../migrations/0170_distribution_catchup_batches.sql', import.meta.url), 'utf8'))
   return {
     sqlite,
     prepare(sql) {
@@ -1190,7 +1191,10 @@ test('merge_pending_catchup 同篇多批并入补发只占一条 backlog', async
       { catchupOrder: order, now },
     )
   }
-  const merged = await mergePendingJobsIntoCatchup(db, [batchA.id, batchB.id], { now: now + 2000 })
+  const merged = await mergePendingJobsIntoCatchup(db, [batchA.id, batchB.id], {
+    now: now + 2000,
+    catchupBatchId: '00000000-0000-4000-a000-000000000001',
+  })
   assert.equal(merged.merged.length, 2)
   assert.deepEqual(
     merged.merged.map((item) => [item.id, item.catchupOrder, item.anchor]),
@@ -1225,8 +1229,25 @@ test('merge_pending_catchup 多篇各一批各占一条补发顺序', async () =
     { ...ARTICLE, contentKey: 'merge-two', platformIds: ['csdn'], plannedAt: now + 1000 },
     { now },
   )
-  const merged = await mergePendingJobsIntoCatchup(db, [one.id, two.id])
+  const merged = await mergePendingJobsIntoCatchup(db, [one.id, two.id], { catchupBatchTitle: '测试并入批次' })
   assert.deepEqual(merged.merged.map((item) => item.catchupOrder), [1, 2])
   const { backlog } = await distributionHistory(db)
   assert.equal(backlog.length, 2)
+})
+
+test('claim_catchup 按最早未完结补发批次领取', async () => {
+  const db = await createD1()
+  const now = Date.parse('2026-12-20T08:00:00+08:00')
+  const { createCatchupBatch } = await import('../lib/distribution/catchupBatches.js')
+  const older = await createCatchupBatch(db, { title: '首批补发' }, now - 2000)
+  const newer = await createCatchupBatch(db, { title: '次批补发' }, now - 1000)
+  const oldJob = await createDistributionJob(db, { ...ARTICLE, contentKey: 'batch-old' }, { catchupOrder: 1, catchupBatchId: older.id, now })
+  await createDistributionJob(
+    db,
+    { ...ARTICLE, contentKey: 'batch-new', url: 'https://2aran.com/articles/batch-new' },
+    { catchupOrder: 1, catchupBatchId: newer.id, now },
+  )
+  const claimed = await claimCatchupDay(db, now)
+  assert.equal(claimed.job.id, oldJob.id)
+  assert.equal(claimed.batchId, older.id)
 })

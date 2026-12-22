@@ -87,14 +87,14 @@ test('核验与补发只保留补发表格和口径，空计划明确提示', ()
   assert.match(planned, /今日可领取.*复制 Agent 核验指令/)
   history.today.claimed = true
   assert.match(render(DistributionHistory, { history }), /今日已领取/)
-  assert.match(planned, /href="\?tab=jobs&amp;scope=catchup">查看任务/)
+  assert.match(planned, /href="\?tab=jobs&amp;scope=catchup(&amp;batch=[^"]+)?">查看任务/)
   history.backlog.push({ ...history.backlog[0], id: 'two', order: 2 })
   history.backlog[0].complete = true
   const done = render(DistributionHistory, { history })
   assert.match(done, /今日已处理/)
   assert.doesNotMatch(done, /复制 Agent 核验指令|今日可领取/)
   history.backlog[1].complete = true
-  assert.match(render(DistributionHistory, { history }), /全部已处理/)
+  assert.match(render(DistributionHistory, { history }), /本批已全部处理/)
   assert.match(planned, /已处理 0\/1 篇/)
   const batch = render(DistributionHistory, { history: { ...history, backlog: Array.from({ length: 10 }, (_, i) => ({
     ...history.backlog[0], id: String(i), complete: i === 0, adminNote: '仅在任务台显示',

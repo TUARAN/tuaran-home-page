@@ -81,64 +81,84 @@ function platformNames(ids) {
   return ids.map((id) => distributionPlatformShortLabel(id) || id).join('、')
 }
 
-function CatchupTable({ backlog, today }) {
-  const [notice, setNotice] = useState('')
-  const completed = backlog.filter((item) => item.complete).length
-  const current = backlog.find((item) => item.id === today?.jobId)
-  const action = completed === backlog.length ? '全部已处理'
+function catchupAction({ backlog, today, batchId }) {
+  const batchBacklog = backlog
+  const completed = batchBacklog.filter((item) => item.complete).length
+  const belongsToday = !batchId || !today?.batchId || today.batchId === batchId
+  const current = belongsToday ? batchBacklog.find((item) => item.id === today?.jobId) : null
+  const action = completed === batchBacklog.length ? '本批已全部处理'
     : !today ? '请刷新确认今日领取记录'
+    : !belongsToday ? '当前批次不在今日补发队列首位'
     : current?.complete ? '今日已处理，明天再领下一篇'
     : current ? (today.claimed ? '今日已领取，核验剩余平台' : '今日可领取，先核验平台记录')
     : today.claimed ? '今日已领取，请核对计划记录'
     : '暂无到期译稿，等待计划时间'
+  return { completed, current, action, belongsToday }
+}
+
+function CatchupBatchTable({ batch, today }) {
+  const [notice, setNotice] = useState('')
+  const backlog = batch.items?.length ? batch.items : batch.backlog || []
+  const { completed, current, action, belongsToday } = catchupAction({ backlog, today, batchId: batch.id })
+  const done = batch.status === 'completed' || completed === backlog.length
 
   async function copyCheck() {
+    if (!current) return
     const copied = await copyPlainText([
       '只读核验译稿补发。先通过已授权的管理端 GET /api/admin/distribution-jobs 核对 history.today 和 backlog。',
-      `上海日期 ${today.day}，计划 ID ${current.id}，原文 ${current.url}。`,
+      `批次「${batch.title}」，上海日期 ${today.day}，计划 ID ${current.id}，原文 ${current.url}。`,
       `仅检查仍在 remaining 中的平台（当前为${platformNames(current.remaining)}）。日期或计划变化、无权限时停止并说明。`,
       '逐平台核对投稿回执或成稿链接、草稿和失败原因，列出证据、阻塞和下一步。无法确认的标为待人工核验。不要领取、建任务、写回、发布或重发。',
     ].join('\n'))
     setNotice(copied ? '已复制，粘贴给 Agent 后开始核验' : '复制失败，请检查剪贴板权限')
   }
 
-  return (
-    <section className="min-w-0 space-y-3">
-      <DataTable className="!touch-auto" rows={[{ completed, total: backlog.length }]} rowKey={() => 'translation-catchup'} columns={[
-        { key: 'title', header: '任务', render: () => (
-          <div className="min-w-24">
-            <strong>近期译稿核验与补发</strong>
-            <div className="mt-1 text-xs text-[var(--admin-muted)]">共 {backlog.length} 篇 · 每日补一篇</div>
+  const table = (
+    <DataTable className="!touch-auto" rows={[{ completed, total: backlog.length }]} rowKey={() => `catchup-${batch.id}`} columns={[
+      { key: 'title', header: '任务', render: () => (
+        <div className="min-w-24">
+          <strong>{batch.title}</strong>
+          <div className="mt-1 text-xs text-[var(--admin-muted)]">
+            {done ? '已完成' : '进行中'} · 共 {backlog.length} 篇 · 每日补一篇
           </div>
-        ) },
-        { key: 'progress', header: '整体进度', render: ({ completed, total }) => (
-          <div className="min-w-28 tabular-nums">
-            已处理 {completed}/{total} 篇
-            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--admin-line)]">
-              <div className="h-full bg-emerald-600" style={{ width: `${completed / total * 100}%` }} />
-            </div>
-            <div className="mt-1 text-xs text-[var(--admin-muted)]">剩余 {total - completed} 篇</div>
+          {batch.note ? <div className="mt-1 text-xs text-[var(--admin-muted)]">{batch.note}</div> : null}
+        </div>
+      ) },
+      { key: 'progress', header: '整体进度', render: ({ completed: doneCount, total }) => (
+        <div className="min-w-28 tabular-nums">
+          已处理 {doneCount}/{total} 篇
+          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--admin-line)]">
+            <div className="h-full bg-emerald-600" style={{ width: `${total ? doneCount / total * 100 : 0}%` }} />
           </div>
-        ) },
-        { key: 'next', header: '下一步', render: () => (
-          <div className="min-w-32">
-            <strong>{action}</strong>
-            {today?.day && <div className="mt-1 text-xs text-[var(--admin-muted)]">{today.day} 上海时间</div>}
-          </div>
-        ) },
-        { key: 'actions', header: '操作', render: () => (
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <a className="whitespace-nowrap font-medium underline underline-offset-4" href="?tab=jobs&scope=catchup">查看任务</a>
-            {current && !current.complete && (
-              <button type="button" onClick={copyCheck} className="rounded border border-[var(--admin-line)] px-3 py-1.5 hover:bg-[var(--admin-canvas)]">复制 Agent 核验指令</button>
-            )}
-            <span role="status">{notice}</span>
-          </div>
-        ) },
-      ]} />
-      <p className="m-0 text-xs leading-5 text-[var(--admin-muted)]">未完成不自动续跑；次日领取下一篇未领取的补稿，旧稿留在记录中。已发布、跳过和取消均计入已处理，跳过需注明原因。</p>
-    </section>
+          <div className="mt-1 text-xs text-[var(--admin-muted)]">剩余 {total - doneCount} 篇</div>
+        </div>
+      ) },
+      { key: 'next', header: '下一步', render: () => (
+        <div className="min-w-32">
+          <strong>{action}</strong>
+          {belongsToday && today?.day ? <div className="mt-1 text-xs text-[var(--admin-muted)]">{today.day} 上海时间</div> : null}
+        </div>
+      ) },
+      { key: 'actions', header: '操作', render: () => (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <a className="whitespace-nowrap font-medium underline underline-offset-4" href={`?tab=jobs&scope=catchup&batch=${encodeURIComponent(batch.id)}`}>查看任务</a>
+          {current && !current.complete && belongsToday && (
+            <button type="button" onClick={copyCheck} className="rounded border border-[var(--admin-line)] px-3 py-1.5 hover:bg-[var(--admin-canvas)]">复制 Agent 核验指令</button>
+          )}
+          <span role="status">{notice}</span>
+        </div>
+      ) },
+    ]} />
   )
+
+  if (done) {
+    return (
+      <Disclosure title={batch.title} summary={`已完成 ${completed}/${backlog.length} 篇`}>
+        {table}
+      </Disclosure>
+    )
+  }
+  return <section className="min-w-0 space-y-3">{table}</section>
 }
 
 const SUMMARY_METRICS = [
@@ -178,12 +198,34 @@ export function DistributionSummary({ history, updatedAt, loading, error }) {
   )
 }
 
+function resolveCatchupBatches(history) {
+  if (history.catchupBatches?.length) return history.catchupBatches
+  if (history.backlog?.length) {
+    return [{
+      id: 'legacy',
+      title: '近期译稿核验与补发',
+      status: 'active',
+      items: history.backlog,
+    }]
+  }
+  return []
+}
+
 export function DistributionHistory({ history }) {
   if (!history) return null
+  const batches = resolveCatchupBatches(history)
   return (
     <>
-      {history.backlog?.length ? <CatchupTable backlog={history.backlog} today={history.today} />
-        : <p className="m-0 py-6 text-center text-sm text-[var(--admin-muted)]">暂无译稿补发计划</p>}
+      {batches.length ? (
+        <div className="min-w-0 space-y-5">
+          {batches.map((batch) => (
+            <CatchupBatchTable key={batch.id} batch={batch} today={history.today} />
+          ))}
+          <p className="m-0 text-xs leading-5 text-[var(--admin-muted)]">未完成不自动续跑；次日领取下一篇未领取的补稿，旧稿留在记录中。已发布、跳过和取消均计入已处理，跳过需注明原因。各补发批次顺序独立，认领按最早未完结批次优先。</p>
+        </div>
+      ) : (
+        <p className="m-0 py-6 text-center text-sm text-[var(--admin-muted)]">暂无译稿补发计划</p>
+      )}
       <Disclosure title="统计口径" summary="整篇归类与平台去重">
         <p>整篇按失败、待处理、已发布、跳过、取消的顺序归入首个匹配状态。草稿计入待处理。例如两个平台已发、一个失败，整篇计为失败，平台分别计为已发 2、失败 1。</p>
         <p>同一形态按内容键归并，缺少内容键时按链接归并。每篇在同一平台只计一次，优先保留已发布记录，再看最近回报。</p>

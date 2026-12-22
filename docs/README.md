@@ -32,6 +32,7 @@
 | [site-status-automation.md](runbooks/site-status-automation.md)               | 故障公告自动化            |
 | [visual-regression.md](runbooks/visual-regression.md)                       | 公开页截图回归与基准更新       |
 | [cloudflare-usage-monitor.md](runbooks/cloudflare-usage-monitor.md)           | Cloudflare Workers 与 D1 每日用量监控 |
+| [publish-fanout.md](runbooks/publish-fanout.md)                             | 文章首发后自动排分发任务       |
 | [cloudflare-split-plan.md](runbooks/cloudflare-split-plan.md)                 | 公开站与后台站拆分          |
 | [frontend-weekly-data-pipeline.md](runbooks/frontend-weekly-data-pipeline.md) | 前端周看数据流水线          |
 | [content-storage-rollout.md](runbooks/content-storage-rollout.md)             | 内容存储上线与恢复          |

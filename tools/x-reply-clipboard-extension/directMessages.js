@@ -162,7 +162,19 @@
     return "检查 " + checked + " 个个人会话 · 已回复 " + sent + " 个" + (unreadable ? " · 无法确认 " + unreadable + " 个" : "");
   }
 
+  function pageAccountHandle() {
+    const node = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
+    const textMatch = String(node?.textContent || "").match(/@([A-Za-z0-9_]{1,15})/u);
+    if (textMatch) return textMatch[1];
+    const href = document.querySelector('[data-testid="AppTabBar_Profile_Link"], nav a[aria-label="Profile"], nav a[aria-label="个人资料"]')?.getAttribute("href") || "";
+    const hrefMatch = href.match(/^\/([A-Za-z0-9_]{1,15})(?:\/|$)/u);
+    return hrefMatch ? hrefMatch[1] : "";
+  }
+
   function mount() {
+    const params = new URLSearchParams(location.search);
+    const scheduled = params.get("xrcAssistant") === "reply-dm";
+    const autoStart = scheduled && params.get("xrcStart") === "1";
     const host = document.createElement("div");
     const box = host.attachShadow({ mode: "closed" });
     box.innerHTML = `<style>
@@ -172,51 +184,176 @@
     document.body.append(host);
     const button = box.querySelector("button");
     const repeat = box.querySelector("input");
-    const status = text => { box.querySelector("output").textContent = text; };
-    let running = false, wake;
+    let detail = "等待启动";
+    const status = text => {
+      detail = String(text || "等待启动");
+      box.querySelector("output").textContent = detail;
+    };
+    let running = false, stopping = false, wake;
+    const runtimeMessage = message => new Promise(resolve => {
+      try {
+        chrome.runtime.sendMessage(message, response => resolve(response || null));
+      } catch (error) {
+        resolve(null);
+      }
+    });
+    const runtimePhase = (active, phase, text) => runtimeMessage({
+      type: "xrc-runtime-task-state",
+      mode: "reply-dm",
+      active,
+      phase: active ? phase : "stopped",
+      detail: String(text || "").slice(0, 160),
+      waitUntil: 0
+    });
+    const finished = text => runtimeMessage({
+      type: "xrc-reply-dm-finished",
+      status: String(text || "回复私信本轮已结束").slice(0, 160)
+    });
+    if (scheduled) {
+      repeat.closest("label").hidden = true;
+      repeat.checked = false;
+      status("等待排班启动");
+    }
     const stop = () => {
       if (!running) return;
       running = false;
+      stopping = true;
       button.disabled = true;
       status("正在停止");
       wake?.();
     };
     document.addEventListener("pointerdown", e => { if (e.isTrusted && e.target !== host) stop(); }, true);
     document.addEventListener("keydown", e => { if (e.isTrusted && e.target !== host) stop(); }, true);
-    button.onclick = async event => {
-      if (!event.isTrusted) return;
-      if (running) { stop(); return; }
+
+    async function waitForChatReady(active, timeout = 30000) {
+      const deadline = Date.now() + timeout;
+      while (Date.now() < deadline && active()) {
+        if (document.querySelector(ITEM) || document.querySelector(PANEL)) return true;
+        await wait(500);
+      }
+      return false;
+    }
+
+    async function startRun({ automatic = false } = {}) {
+      if (running) return;
       const self = account();
-      if (!self) return status("无法确认当前 X 账号，请先登录");
+      if (!self) {
+        status("无法确认当前 X 账号，请先登录");
+        if (scheduled) {
+          await runtimePhase(false, "stopped", "无法确认当前 X 账号");
+          await finished("无法确认当前 X 账号");
+        }
+        return;
+      }
       running = true;
+      stopping = false;
       button.textContent = "停止";
+      button.disabled = false;
       repeat.disabled = true;
-      const active = () => running && host.isConnected && account() === self && /^\/i\/chat(?:\/|$)/.test(location.pathname);
+      const active = () => running && !stopping && host.isConnected && account() === self && /^\/i\/chat(?:\/|$)/.test(location.pathname);
+      if (scheduled) {
+        status("排班执行：正在检查个人私信…");
+        runtimePhase(true, "running", detail);
+      }
+      let finalStatus = "";
       try {
         await navigator.locks.request("xrc-dm-reply", { ifAvailable: true }, async lock => {
-          if (!lock) return status("其他页面正在检查私信");
+          if (!lock) {
+            finalStatus = "其他页面正在检查私信";
+            status(finalStatus);
+            return;
+          }
+          if (scheduled) await waitForChatReady(active);
           do {
-            const summary = await scan(self, active, status);
-            if (!active()) break;
+            const summary = await scan(self, active, text => {
+              status(text);
+              if (scheduled) runtimePhase(true, "running", text);
+            });
+            finalStatus = summary;
+            if (!active()) {
+              finalStatus = "已停止，请确认当前账号和聊天页面";
+              break;
+            }
             status(summary + (repeat.checked ? " · 10 分钟后再检查" : ""));
-            if (!repeat.checked) return;
+            if (!repeat.checked) break;
             await new Promise(resolve => {
               const timer = setTimeout(resolve, 600000);
               wake = () => { clearTimeout(timer); resolve(); };
             });
           } while (active());
-          status("已停止，请确认当前账号和聊天页面");
         });
       } catch (error) {
-        status(/^(模型暂时|发送结果|检测到草稿)/.test(error.message) ? error.message : "检查中断，请核对登录状态和插件权限");
+        finalStatus = /^(模型暂时|发送结果|检测到草稿)/.test(error.message) ? error.message : "检查中断，请核对登录状态和插件权限";
+        status(finalStatus);
       } finally {
         running = false;
+        stopping = false;
         wake = null;
         repeat.disabled = false;
         button.disabled = false;
         button.textContent = "开始检查并回复";
+        if (scheduled) {
+          const summary = finalStatus || detail || "回复私信本轮已结束";
+          status(summary);
+          await runtimePhase(false, "stopped", summary);
+          await finished(summary);
+        }
       }
+    }
+
+    button.onclick = async event => {
+      if (!event.isTrusted) return;
+      if (running) { stop(); return; }
+      await startRun({ automatic: false });
     };
+    if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
+      chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+        if (message?.type === "xrc-task-start" && message.mode === "reply-dm") {
+          if (!scheduled) {
+            sendResponse({ ok: false, error: "回复私信页未由排班打开" });
+            return false;
+          }
+          if (!account()) {
+            sendResponse({ ok: false, error: "无法确认当前 X 账号，请先登录" });
+            return false;
+          }
+          const expected = String(message.accountHandle || "").replace(/^@/u, "").toLowerCase();
+          const current = pageAccountHandle().toLowerCase();
+          if (expected && current && expected !== current) {
+            sendResponse({ ok: false, error: "请核对当前 X 登录账号后再排班" });
+            return false;
+          }
+          if (!running) void startRun({ automatic: true });
+          sendResponse({ ok: true, phase: "running" });
+          return false;
+        }
+        if (message?.type === "xrc-task-state-probe") {
+          sendResponse({
+            ok: true,
+            mode: "reply-dm",
+            accountHandle: pageAccountHandle(),
+            scheduleEnabled: scheduled,
+            owned: true,
+            phase: running ? (stopping ? "stopping" : "running") : "",
+            idle: !running,
+            detail,
+            waitUntil: 0
+          });
+          return false;
+        }
+        if (["xrc-task-suspend", "xrc-task-manual-stop", "xrc-flow-stop"].includes(message?.type)) {
+          stop();
+          sendResponse({ ok: true });
+          return false;
+        }
+        return false;
+      });
+    }
+    if (autoStart) {
+      const begin = () => { void startRun({ automatic: true }); };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", begin, { once: true });
+      else setTimeout(begin, 200);
+    }
   }
 
   root.XrcDirectMessages = { pair, messages, requestBody, safeReply, processThread, scan, mount };

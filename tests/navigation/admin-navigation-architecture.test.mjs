@@ -39,9 +39,9 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/r2').map((item) => item.label), ['站点维护', '对象存储'])
   assert.deepEqual(resolveAdminTrail('/admin/supabase').map((item) => item.label), ['站点维护', 'Supabase'])
   assert.deepEqual(resolveAdminTrail('/admin/ops').map((item) => item.label), ['站点维护', '任务中心'])
-  assert.deepEqual(resolveAdminTrail('/admin/article-distribution').map((item) => item.label), ['内容分发', '分发任务台'])
+  assert.deepEqual(resolveAdminTrail('/admin/article-distribution').map((item) => item.label), ['内容分发', '自动分发任务台'])
   assert.deepEqual(resolveAdminTrail('/admin/engagement-bots').map((item) => item.label), ['内容运营', '站内互动'])
-  assert.deepEqual(resolveAdminTrail('/admin/operation-tasks').map((item) => item.label), ['内容运营', '运营任务台'])
+  assert.deepEqual(resolveAdminTrail('/admin/operation-tasks').map((item) => item.label), ['内容运营', '自动运营任务台'])
   assert.deepEqual(resolveAdminTrail('/admin/community-actions').map((item) => item.label), ['内容消费', '社区动作'])
   assert.deepEqual(resolveAdminTrail('/admin/morning-greeting').map((item) => item.label), ['内容消费', '社区动作'])
   assert.deepEqual(resolveAdminTrail('/admin/x-replies').map((item) => item.label), ['内容消费', '社区动作'])
@@ -257,7 +257,7 @@ test('distribution workspace holds the task desk and outbound channels', () => {
 
   assert.deepEqual(
     listWorkspaceChildren(distribution).map((item) => item.label),
-    ['分发任务台', 'SEO / GEO 管理', '短链管理']
+    ['自动分发任务台', 'SEO / GEO 管理', '短链管理']
   )
   assert.deepEqual(
     hub.sections.map((section) => [section.title, section.items.map((item) => item.title)]),
@@ -274,7 +274,7 @@ test('operations workspace groups users, data, governance and on-site interactio
   assert.match(source, /getWorkspaceHubProps\('\/admin\/operations'\)/)
   assert.deepEqual(
     listWorkspaceChildren(operations).map((item) => item.label),
-    ['账号与身份', '授权管理', '燃币与权益', '签到礼物', '菜单可见性', '数据统计', '业务现状', '转化漏斗', '经营研判', '支付与交付', '分类管理', '推荐管理', '节日横幅', '存档管理', '内容下架', '站内互动', '运营任务台']
+    ['账号与身份', '授权管理', '燃币与权益', '签到礼物', '菜单可见性', '数据统计', '业务现状', '转化漏斗', '经营研判', '支付与交付', '分类管理', '推荐管理', '节日横幅', '存档管理', '内容下架', '站内互动', '自动运营任务台']
   )
   assert.deepEqual(
     hub.sections.map((section) => [section.title, section.items.map((item) => item.title)]),

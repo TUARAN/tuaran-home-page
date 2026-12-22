@@ -500,11 +500,11 @@ export default function ArticleDistributionClient({ requestedContentKey = '' }) 
 
   return (
     <AdminPage
-      title="分发任务台"
+      title="自动分发任务台"
       actions={pageActions}
     >
       <DistributionSummary {...summary} />
-      <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="分发任务台">
+      <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="自动分发任务台">
         {PAGE_TABS.map((item) => {
           const active = pageTab === item.id
           return (

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-import { drawBranchEvolution, prepareBranchEvolution } from '../lib/home/branchEvolution.mjs'
+import { BRANCH_PALETTES, drawBranchEvolution, prepareBranchEvolution } from '../lib/home/branchEvolution.mjs'
 
 test('首页分支演进与客户端下载挂在瀑布流一栏内', () => {
   const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
@@ -16,7 +16,7 @@ test('首页分支演进与客户端下载挂在瀑布流一栏内', () => {
   assert.doesNotMatch(page, /<\/HomeMasonry>\s*\n\s*<HomeDownloadCards/)
   assert.match(page, /home-masonry-item[\s\S]*<HomeBranchEvolution/)
   assert.match(page, /home-masonry-item[\s\S]*<HomeDownloadCards/)
-  assert.match(readFileSync(new URL('../app/(site)/components/HomeBranchEvolution.jsx', import.meta.url), 'utf8'), /home-branch-evolution/)
+  assert.match(readFileSync(new URL('../app/(site)/components/HomeBranchEvolution.jsx', import.meta.url), 'utf8'), /home-work-stack home-branch-evolution/)
 })
 
 const raw = JSON.parse(readFileSync(new URL('../public/data/git-branch-evolution.json', import.meta.url), 'utf8'))
@@ -60,6 +60,16 @@ test('序号轴单调且可逆', () => {
     assert.ok(Math.abs(m.Tinv(p) - t) < 1, 'Tinv(P(t)) ≠ t')
   }
   assert.ok(m.laneCount >= 1)
+})
+
+test('手机宽度下深浅主题使用各自的主线颜色', () => {
+  const model = prepareBranchEvolution(raw)
+  for (const palette of Object.values(BRANCH_PALETTES)) {
+    const { ctx, bad } = mockCtx()
+    drawBranchEvolution(ctx, model, { p: model.p1, speed: 200, win: 0 }, 350, 200, palette)
+    assert.equal(ctx.shadowColor, palette.main)
+    assert.deepEqual(bad, [])
+  }
 })
 
 for (const win of [0, 120, 800]) {

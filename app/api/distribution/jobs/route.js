@@ -1,6 +1,7 @@
 import { getOwnerOrReject } from '../../../../lib/admin/adminAuth'
 import { getD1 } from '../../../../lib/db/d1'
 import { createDistributionJob, distributionJobErrorResponse, NO_STORE } from '../../../../lib/distribution/jobs'
+import { nextDistributionPlanAt } from '../../../../lib/distribution/planSchedule'
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
@@ -12,7 +13,9 @@ export async function POST(req) {
   try {
     const createdBy = auth.user?.login || auth.user?.name || ''
     const body = await req.json()
-    const job = await createDistributionJob(getD1(), body, { createdBy, invokedBy: body?.invokedBy })
+    const invokedBy = body?.invokedBy || 't3_schedule'
+    const plannedAt = body?.plannedAt == null || body?.plannedAt === '' ? nextDistributionPlanAt() : body.plannedAt
+    const job = await createDistributionJob(getD1(), { ...body, invokedBy, plannedAt }, { createdBy, invokedBy })
     return Response.json(job, { status: 201, headers: NO_STORE })
   } catch (error) {
     return distributionJobErrorResponse(error, 'Create distribution job')

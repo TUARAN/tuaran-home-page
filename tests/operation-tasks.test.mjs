@@ -7,7 +7,7 @@ import {
   OPERATION_TASK_RECORDINGS,
 } from '../lib/admin/operationTasks.js'
 
-test('运营任务台记录 Grokbot 的 ego lite 操作汇总与口径', () => {
+test('自动运营任务台记录 Grokbot 的 ego lite 操作汇总与口径', () => {
   const [recording] = OPERATION_TASK_RECORDINGS
   assert.equal(OPERATION_TASK_RECORDINGS.length, 1)
   assert.equal(recording.executor, 'Grokbot')
@@ -31,16 +31,16 @@ test('运营任务台记录 Grokbot 的 ego lite 操作汇总与口径', () => {
   assert.match(actions['dismiss-restore-prompt'].result, /不算恢复/)
 })
 
-test('运营任务台保留交接复盘四项并接入内容运营导航', async () => {
+test('自动运营任务台保留交接复盘四项并接入内容运营导航', async () => {
   assert.deepEqual(
     OPERATION_TASK_HANDOVER_NOTES.map((note) => note.area),
     ['恢复方法', '动手主动性', '页签管理', '不该做的操作']
   )
   const routes = await readFile(new URL('../lib/admin/adminRoutes.js', import.meta.url), 'utf8')
-  assert.match(routes, /href: '\/admin\/operation-tasks', label: '运营任务台'/)
+  assert.match(routes, /href: '\/admin\/operation-tasks', label: '自动运营任务台'/)
   const page = await readFile(new URL('../app/(admin)/admin/operation-tasks/page.jsx', import.meta.url), 'utf8')
-  assert.match(page, /label="运营任务台"/)
+  assert.match(page, /label="自动运营任务台"/)
   const desk = await readFile(new URL('../app/(admin)/admin/operation-tasks/OperationTasksDesk.jsx', import.meta.url), 'utf8')
-  assert.match(desk, /title="运营任务台"/)
+  assert.match(desk, /title="自动运营任务台"/)
   assert.match(desk, /OPERATION_TASK_HANDOVER_NOTES/)
 })

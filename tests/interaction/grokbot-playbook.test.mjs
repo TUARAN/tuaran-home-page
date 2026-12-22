@@ -76,7 +76,7 @@ test('elon-watch post prompt respects channels and no auto-post', () => {
   assert.match(prompt, /工作日 10:00/)
   assert.match(prompt, /微博/)
   assert.match(prompt, /确认前不要代我/)
-  assert.match(prompt, /分发任务台/)
+  assert.match(prompt, /自动分发任务台/)
   assert.doesNotMatch(prompt, /x\.com\/grokbot/)
 })
 

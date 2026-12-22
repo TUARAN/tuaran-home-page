@@ -36,3 +36,9 @@ test('unapproved video URLs stay links and cannot inject HTML', () => {
   assert.doesNotMatch(html, /<script>/)
   assert.match(html, /标题&lt;script&gt;/)
 })
+
+test('consumes the entire three-colon video marker after a list', () => {
+  const html = renderMarkdown('- 正文：说明\n\n:::video[演示：实时摄像头](/research-media/agent-calls/demo.mp4)')
+  assert.match(html, /正文：说明<\/li>\s*<\/ul>\s*<figure class="research-inline-video">/)
+  assert.match(html, /<figcaption>演示：实时摄像头/)
+})

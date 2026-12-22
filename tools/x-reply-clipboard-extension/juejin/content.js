@@ -537,7 +537,15 @@
       return "今日已提交 " + used + "/" + core.FEED_LIMIT + " · " + phase;
     }
     if (!settings.enabled?.[name]) return "未加入排班";
-    if (name === "checkin") return state.checkinDay === core.dayKey() ? "今日已完成" : "待执行";
+    if (name === "checkin") {
+      if (state.checkinDay === core.dayKey()) {
+        if (state.makeupBlockedDay === core.dayKey()) return "今日已签到 · 补签受阻";
+        return core.shouldRunMakeup(settings, state) ? "已签到 · 待检查补签" : "今日已完成";
+      }
+      return state.checkinRetryAt > Date.now() ? "签到重试 " + timeLeft(state.checkinRetryAt) : "待执行";
+    }
+    if (core.dailyCount(name, state) >= core.DAILY_LIMIT) return "今日已达上限";
+    if (state[name + "Pending"] && !core.shouldRun(name, settings, state)) return "等待确认上次结果";
     const nextAt = Number(state[name + "NextAt"]) || 0;
     if (nextAt > Date.now()) return `下次 ${timeLeft(nextAt)}`;
     return "待执行";
@@ -557,14 +565,21 @@
       const feed = core.feedTask(item.id);
       const feedActive = feed && state.feedRun?.task === item.id;
       const expired = feedActive && Date.now() - state.feedRun.dispatch >= 120000;
-      const active = (feedActive && !expired) || (scheduler?.running && scheduler.activeTask === item.id);
-      const waiting = scheduler?.activeTask === item.id && Date.now() - scheduler.dispatchedAt < 120000;
+      const checkin = item.id === "checkin";
+      const signed = checkin && state.checkinDay === core.dayKey();
+      const local = running && task === item.id;
+      const nextAt = checkin ? state.checkinRetryAt : state[item.id + "NextAt"];
       return {
-        status: active ? "执行中" : waiting ? "等待页面响应" : taskStatusText(item.id, settings, state),
-        running: active,
+        status: taskStatusText(item.id, settings, state),
+        scheduler, nextAt,
+        running: local || (feedActive && !expired),
+        review: expired || state[item.id + "NeedsReview"] || Boolean(state[item.id + "Pending"]?.sourceId),
+        failed: state[item.id + "Failed"] || (signed && state.makeupBlockedDay === core.dayKey()),
+        completed: checkin ? signed && !core.shouldRunMakeup(settings, state)
+          : core.dailyCount(item.id, state) >= (feed ? core.FEED_LIMIT : core.DAILY_LIMIT),
         pace: settings.pace?.[item.id] || (item.id === "article" ? "slow" : "medium"),
-        runDisabled: waiting || feed && !core.shouldRun(item.id, { enabled: { [item.id]: true } }, state),
-        note: expired ? "上次执行中断，请核对结果" : state[item.id + "Note"],
+        runDisabled: feed && !core.shouldRun(item.id, { enabled: { [item.id]: true } }, state),
+        note: expired ? "上次执行中断，请核对结果" : (local && !feed && statusNode?.textContent) || state[item.id + "Note"],
         async onToggle(enabled) {
           await setTaskEnabled(item.id, enabled);
           await renderBoardData();

@@ -32,3 +32,15 @@ test('keeps double asterisks literal inside inline and fenced code', () => {
   assert.match(html, /<code>\*\*not bold\*\*<\/code>/)
   assert.match(html, /<code class="language-md">\*\*not bold either\*\*/)
 })
+
+test('renders numeric superscripts in text and at the start of footnotes', () => {
+  const html = renderMarkdown('正文。<sup>12</sup>\n\n<sup>12</sup> 适用范围')
+  assert.match(html, /正文。<sup>12<\/sup><\/p>/)
+  assert.match(html, /<p><sup>12<\/sup> 适用范围<\/p>/)
+})
+
+test('keeps code and arbitrary superscript HTML escaped', () => {
+  const html = renderMarkdown('`<sup>1</sup>` <sup onclick="x()">2</sup> <sup>abc</sup> <sup>3')
+  assert.doesNotMatch(html, /<\/?sup\b/)
+  assert.match(html, /<code>&lt;sup&gt;1&lt;\/sup&gt;<\/code>/)
+})

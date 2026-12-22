@@ -206,9 +206,13 @@
     }
     if (action === "pin" || action === "article") {
       appendAgentMessage("user", action === "pin" ? "发布沸点" : "写文章草稿");
-      await setTaskEnabled(action, true);
-      appendAgentMessage("assistant", `已尝试启动${action === "pin" ? "沸点" : "草稿"}任务，请在对应编辑页查看进度。`);
+      await scheduleWritingTask(action);
     }
+  }
+  async function scheduleWritingTask(name) {
+    if (!await setTaskEnabled(name, true)) return;
+    const { settings, state } = await load();
+    appendAgentMessage("assistant", `${TASK_LABELS[name]}已加入排班。${taskStatusText(name, settings, state)}`);
   }
   async function handleAgentSubmit(text) {
     const value = String(text || "").trim();
@@ -230,8 +234,8 @@
     try {
       const result = await chrome.runtime.sendMessage({ type: "jjia-agent-harness", text: value, facts: await buildAgentFacts() });
       if (result?.action === "run_checkin") await handleAgentChip("checkin");
-      else if (result?.action === "start_pin") await setTaskEnabled("pin", true);
-      else if (result?.action === "start_article") await setTaskEnabled("article", true);
+      else if (result?.action === "start_pin") return await scheduleWritingTask("pin");
+      else if (result?.action === "start_article") return await scheduleWritingTask("article");
       else if (result?.action === "open_settings") showSettings(true);
       appendAgentMessage("assistant", result?.say || result?.error || "暂时无法规划，请点下方「签到补签」。");
     } catch (error) {
@@ -544,11 +548,13 @@
       }
       return state.checkinRetryAt > Date.now() ? "签到重试 " + timeLeft(state.checkinRetryAt) : "待执行";
     }
-    if (core.dailyCount(name, state) >= core.DAILY_LIMIT) return "今日已达上限";
-    if (state[name + "Pending"] && !core.shouldRun(name, settings, state)) return "等待确认上次结果";
+    const used = core.dailyCount(name, state);
+    const limit = core.dailyLimit(name);
+    const progress = (name === "pin" ? "今日已发布 " : "今日已存草稿 ") + used + "/" + limit + " · ";
+    if (used >= limit) return progress + "今日已达上限";
+    if (state[name + "Pending"] && !core.shouldRun(name, settings, state)) return progress + "等待确认上次结果";
     const nextAt = Number(state[name + "NextAt"]) || 0;
-    if (nextAt > Date.now()) return `下次 ${timeLeft(nextAt)}`;
-    return "待执行";
+    return progress + (nextAt > Date.now() ? `下次 ${timeLeft(nextAt)}` : "待执行");
   }
   async function renderBoardData(snapshot) {
     if (!ui.board) return;
@@ -566,6 +572,7 @@
       const feedActive = feed && state.feedRun?.task === item.id;
       const expired = feedActive && Date.now() - state.feedRun.dispatch >= 120000;
       const checkin = item.id === "checkin";
+      const atLimit = core.dailyCount(item.id, state) >= core.dailyLimit(item.id);
       const signed = checkin && state.checkinDay === core.dayKey();
       const local = running && task === item.id;
       const nextAt = checkin ? state.checkinRetryAt : state[item.id + "NextAt"];
@@ -576,9 +583,9 @@
         review: expired || state[item.id + "NeedsReview"] || Boolean(state[item.id + "Pending"]?.sourceId),
         failed: state[item.id + "Failed"] || (signed && state.makeupBlockedDay === core.dayKey()),
         completed: checkin ? signed && !core.shouldRunMakeup(settings, state)
-          : core.dailyCount(item.id, state) >= (feed ? core.FEED_LIMIT : core.DAILY_LIMIT),
+          : atLimit,
         pace: settings.pace?.[item.id] || (item.id === "article" ? "slow" : "medium"),
-        runDisabled: feed && !core.shouldRun(item.id, { enabled: { [item.id]: true } }, state),
+        runDisabled: atLimit || feed && !core.shouldRun(item.id, { enabled: { [item.id]: true } }, state),
         note: expired ? "上次执行中断，请核对结果" : (local && !feed && statusNode?.textContent) || state[item.id + "Note"],
         async onToggle(enabled) {
           await setTaskEnabled(item.id, enabled);

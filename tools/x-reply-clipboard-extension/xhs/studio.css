@@ -47,11 +47,6 @@
 #xhs-interaction-panel[data-xhsia-view="board"] > .xhsia-mine-view,
 #xhs-interaction-panel[data-xhsia-view="mine"] > .xhsia-chat-view,
 #xhs-interaction-panel[data-xhsia-view="mine"] > .xhsia-tasks-view { display: none !important; }
-#xhs-interaction-panel[data-xhsia-docs-open="true"] > .xhsia-chat-view,
-#xhs-interaction-panel[data-xhsia-docs-open="true"] > .xhsia-tasks-view,
-#xhs-interaction-panel[data-xhsia-docs-open="true"] > .xhsia-mine-view,
-#xhs-interaction-panel[data-xhsia-docs-open="true"] > .xhsia-bottom-nav { display: none !important; }
-#xhs-interaction-panel[data-xhsia-docs-open="true"] > .xhsia-docs { flex: 1 1 auto; min-height: 0; overflow: auto; }
 #xhs-interaction-panel .xhsia-chat-hint { margin: 0; color: var(--xhsia-muted); font-size: 11px; line-height: 1.55; }
 #xhs-interaction-panel .xhsia-tasks-view { display: grid; align-content: start; gap: 9px; padding: 12px 14px 14px; }
 #xhs-interaction-panel .xhsia-board-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }

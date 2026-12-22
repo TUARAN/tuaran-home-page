@@ -13270,3 +13270,18 @@ test('crash-risk guards: no tab migration, window cap, deduped tab removal, stag
   assert.match(source, /abandonInFlight\.has\(id\)/)
   assert.doesNotMatch(source, /\.map\(\(tab\) => chrome\.tabs\.reload\(tab\.id\)\)/)
 })
+
+test('X task titles collapse nested unread counts and labels without stripping ordinary handles', () => {
+  const strip = vm.runInNewContext([
+    contentSnippet(/  const ACCOUNT_TITLE_RE = .+;/, 'ACCOUNT_TITLE_RE'),
+    contentSnippet(/  const TASK_TITLE_RE = .+;/, 'TASK_TITLE_RE'),
+    contentSnippet(/  function stripManagedTaskTitle\(title\) \{[\s\S]*?\n  \}/, 'stripManagedTaskTitle'),
+    'stripManagedTaskTitle',
+  ].join('\n'))
+  const prefix = '@tuaran003 · 评论首页 · '
+  assert.equal(strip(('(12) ' + prefix).repeat(1250) + '(10) Home / X'), '(12) Home / X')
+  assert.equal(strip(prefix + '(12) Home / X'), '(12) Home / X')
+  assert.equal(strip('@tuaranx · 评论回复 · 评论回复'), '')
+  assert.equal(strip('(2) @someone · Original / X'), '(2) @someone · Original / X')
+  assert.equal(strip('评论首页 · Home / X'), 'Home / X')
+})

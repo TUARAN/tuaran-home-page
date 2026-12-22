@@ -57,11 +57,14 @@
     }
     const dialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
     for (const dialog of dialogs) {
-      const editor = visibleEditor(dialog.querySelector(REPLY_EDITOR_SELECTOR));
+      const editor = visibleEditor(dialog.querySelector(REPLY_EDITOR_SELECTOR) || dialog.querySelector('textarea[aria-label="Post your reply"], textarea[placeholder="Post your reply"], textarea'));
       if (editor) return editor;
     }
     const strict = visibleEditor(document.querySelector(REPLY_EDITOR_SELECTOR));
     if (strict) return strict;
+    const textarea = Array.from(document.querySelectorAll('textarea[aria-label="Post your reply"], textarea[placeholder="Post your reply"]'))
+      .find((editor) => visibleEditor(editor) && !editor.closest(PANEL_SELECTOR)) || null;
+    if (textarea) return textarea;
     const candidates = document.querySelectorAll('[contenteditable="true"], [contenteditable="plaintext-only"], [role="textbox"]');
     for (const editor of candidates) {
       if (!visibleEditor(editor) || editor.closest?.(PANEL_SELECTOR)) continue;
@@ -108,7 +111,8 @@
   }
 
   function visibleDraftText(editor) {
-    const text = String(editor?.innerText || editor?.textContent || "")
+    const raw = typeof editor?.value === "string" ? editor.value : (editor?.innerText || editor?.textContent || "");
+    const text = String(raw)
       .replace(/\u200b/g, "")
       .trim();
     return PLACEHOLDER_RE.test(text) ? "" : text;
@@ -248,12 +252,27 @@
   }
 
   function insertWithCommand(editor, phrase) {
+    if (editor?.tagName === "TEXTAREA" || editor?.tagName === "INPUT") {
+      const prototype = editor.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      const setter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
+      if (setter) setter.call(editor, phrase);
+      else editor.value = phrase;
+      editor.dispatchEvent(new Event("input", { bubbles: true }));
+      return true;
+    }
     return withEditorFocus(editor, () => document.execCommand("insertText", false, phrase));
   }
 
   async function clearReplyComposer(scope = "reply") {
     const editor = replyEditor(scope);
     if (!editor) return { ok: true, via: "absent" };
+    if (editor.tagName === "TEXTAREA" || editor.tagName === "INPUT") {
+      insertWithCommand(editor, "");
+      await sleep(80);
+      return comparableDraftText(editor, scope) === ""
+        ? { ok: true, via: "value" }
+        : { ok: false, reason: "compose-failed", seen: comparableDraftText(editor, scope) };
+    }
     const node = findDraftNode(editor);
     if (node && characterSample(node)) {
       try {
@@ -277,6 +296,19 @@
     if (!phrase) return { ok: false, reason: "compose-failed" };
     const editor = replyEditor(options.scope);
     if (!editor) return { ok: false, reason: "no-editor" };
+
+    if (editor.tagName === "TEXTAREA" || editor.tagName === "INPUT") {
+      const existing = comparableDraftText(editor, options.scope);
+      if (existing === phrase) return { ok: true, via: "existing" };
+      if (existing && !forceDraft) return { ok: false, reason: "compose-mismatch", seen: existing };
+      insertWithCommand(editor, phrase);
+      await sleep(120);
+      const liveEditor = replyEditor(options.scope) || editor;
+      const seen = comparableDraftText(liveEditor, options.scope);
+      return seen === phrase
+        ? { ok: true, via: "value" }
+        : { ok: false, reason: "compose-failed", seen };
+    }
 
     if (options.scope === "article") {
       insertWithCommand(editor, " ");

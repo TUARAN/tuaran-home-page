@@ -6537,16 +6537,29 @@
   }
 
   function isNestedTweet(article) {
-    return Boolean(article.parentElement?.closest('article[data-testid="tweet"]'));
+    return Boolean(article.parentElement?.closest('article[data-testid="tweet"], article[role="none"]'));
   }
 
   function outsideNestedTweet(article, node) {
     let current = node?.parentElement || null;
     while (current && current !== article) {
-      if (current.getAttribute?.("data-testid") === "tweet") return false;
+      if (current.getAttribute?.("data-testid") === "tweet" || isTweetArticle(current)) return false;
       current = current.parentElement || null;
     }
     return Boolean(node);
+  }
+
+  function isTweetArticle(node) {
+    return Boolean(node?.matches?.('article[data-testid="tweet"], article[role="none"]'));
+  }
+
+  function tweetArticlesIn(root) {
+    const scope = root || document;
+    const legacy = Array.from(scope.querySelectorAll?.('article[data-testid="tweet"]') || []);
+    if (legacy.length) return legacy;
+    return Array.from(scope.querySelectorAll?.('article[role="none"]') || [])
+      .filter((article) => !article.closest(`#${PANEL_ID}`))
+      .filter((article) => article.querySelector?.('a[href*="/status/"]') || article.querySelector?.('[data-post-avatar="true"]'));
   }
 
   function listOwn(article, selector) {
@@ -6559,30 +6572,78 @@
   // The outer action bar is last. A quoted post or the parent shown above a reply
   // puts its reply button first; clicking that replies to the post, not the comment.
   function replyButtonForArticle(article) {
-    return listOwn(article, '[data-testid="reply"]').at(-1) || null;
+    const legacy = listOwn(article, '[data-testid="reply"]').at(-1);
+    if (legacy) return legacy;
+    return listOwn(article, 'button[aria-label], [role="button"][aria-label]')
+      .filter((button) => /(?:Reply|回复)$/iu.test(String(button.getAttribute("aria-label") || "").trim()))
+      .at(-1) || null;
+  }
+
+  function parseNewXTimestamp(value) {
+    const text = String(value || "").trim();
+    const relative = text.match(/^(\d+)\s*([smhdw])$/iu);
+    if (relative) {
+      const amount = Number(relative[1]);
+      const unitMs = { s: 1000, m: 60000, h: 3600000, d: 86400000, w: 604800000 }[relative[2].toLowerCase()];
+      if (amount && unitMs) return Date.now() - amount * unitMs;
+    }
+    const month = text.match(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})(?:,\s*(\d{4}))?$/iu);
+    if (month) {
+      let year = month[3] ? Number(month[3]) : new Date().getFullYear();
+      let timestamp = Date.parse(`${month[1]} ${month[2]}, ${year} 12:00:00 GMT+0800`);
+      if (Number.isFinite(timestamp)) {
+        if (!month[3] && timestamp > Date.now() + 86400000) {
+          timestamp = Date.parse(`${month[1]} ${month[2]}, ${year - 1} 12:00:00 GMT+0800`);
+        }
+        return Number.isFinite(timestamp) ? timestamp : 0;
+      }
+    }
+    const chinese = text.match(/^(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日$/u);
+    if (chinese) {
+      const now = new Date();
+      let year = chinese[1] ? Number(chinese[1]) : now.getFullYear();
+      const build = (y) => Date.parse(`${y}-${String(chinese[2]).padStart(2, "0")}-${String(chinese[3]).padStart(2, "0")}T12:00:00+08:00`);
+      let timestamp = build(year);
+      if (Number.isFinite(timestamp)) {
+        if (!chinese[1] && timestamp > Date.now() + 86400000) timestamp = build(year - 1);
+        return Number.isFinite(timestamp) ? timestamp : 0;
+      }
+    }
+    return 0;
+  }
+
+  function statusTimeLinks(scope, article) {
+    if (!scope) return [];
+    const pick = (selector) => (typeof scope.querySelectorAll === "function"
+      ? Array.from(scope.querySelectorAll(selector))
+      : (scope.querySelector?.(selector) ? [scope.querySelector(selector)] : []));
+    const legacy = pick('a[href*="/status/"] time')
+      .filter((time) => outsideNestedTweet(article, time))
+      .map((time) => time.closest?.("a"))
+      .filter(Boolean);
+    if (legacy.length) return legacy;
+    return pick('a[href*="/status/"]')
+      .filter((link) => outsideNestedTweet(article, link))
+      .filter((link) => /^\/[A-Za-z0-9_]{1,15}\/status\/\d+$/u.test(String(link.getAttribute("href") || "")))
+      .filter((link) => /^(?:\d+\s*[smhdw]|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2}(?:,\s*\d{4})?|\d{1,2}月\d{1,2}日|\d{4}年\d{1,2}月\d{1,2}日)$/iu.test(textOf(link).trim()));
   }
 
   function statusLinkForReply(article, replyButton) {
     let node = replyButton || null;
     while (node) {
-      if (typeof node.querySelectorAll === "function") {
-        const links = Array.from(node.querySelectorAll('a[href*="/status/"] time'))
-          .filter((time) => outsideNestedTweet(article, time))
-          .map((time) => time.closest?.("a"))
-          .filter(Boolean);
-        const ids = [...new Set(links.map((link) => loopApi.statusIdFromHref(link.getAttribute?.("href"))).filter(Boolean))];
-        if (ids.length === 1) return links[0];
-      }
+      const links = statusTimeLinks(node, article);
+      const ids = [...new Set(links.map((link) => loopApi.statusIdFromHref(link.getAttribute?.("href"))).filter(Boolean))];
+      if (ids.length === 1) return links[0];
       if (node === article) break;
       node = node.parentElement || null;
     }
-    const links = listOwn(article, 'a[href*="/status/"] time').map((time) => time.closest?.("a")).filter(Boolean);
+    const links = statusTimeLinks(article, article);
     const ids = [...new Set(links.map((link) => loopApi.statusIdFromHref(link.getAttribute?.("href"))).filter(Boolean))];
     return ids.length === 1 ? links[0] : null;
   }
 
   function ownTweetText(article) {
-    return textOf(listOwn(article, '[data-testid="tweetText"]').at(-1));
+    return textOf(listOwn(article, '[data-testid="tweetText"]').at(-1) || listOwn(article, 'div[lang][dir="auto"]').at(-1));
   }
 
   function currentAccountHandle() {
@@ -6694,9 +6755,9 @@
     const kolHandle = kolMode ? currentKolHandleFromPath() : "";
     if (notificationMode && !isNotificationPath()) return [];
     if (kolMode && !kolHandle) return [];
-    const main = document.querySelector('[data-testid="primaryColumn"]') || document.body;
+    const main = document.querySelector('[data-testid="primaryColumn"]') || document.querySelector('main') || document.body;
     const todayKey = shanghaiDayKey();
-    const tweets = Array.from(main.querySelectorAll('article[data-testid="tweet"]'))
+    const tweets = tweetArticlesIn(main)
       .filter((article) => !article.closest('[role="dialog"]') && !article.closest(`#${PANEL_ID}`))
       .filter((article) => !isNestedTweet(article) && !isPromoted(article))
       .map((article) => {
@@ -6706,11 +6767,11 @@
         const href = timeLink?.getAttribute?.("href") || "";
         const id = loopApi.statusIdFromHref(href);
         const authorHandle = loopApi.handleFromStatusHref(href);
-        const timestamp = loopApi.timestampFromDatetime(timeNode?.getAttribute?.("datetime"));
+        const timestamp = loopApi.timestampFromDatetime(timeNode?.getAttribute?.("datetime")) || parseNewXTimestamp(textOf(timeLink));
         const rect = article.getBoundingClientRect();
         const ownText = article.cloneNode ? (() => {
           const clone = article.cloneNode(true);
-          clone.querySelectorAll?.('article[data-testid="tweet"]')?.forEach?.((node) => node.remove());
+          clone.querySelectorAll?.('article[data-testid="tweet"], article[role="none"]')?.forEach?.((node) => node.remove());
           return textOf(clone);
         })() : textOf(article);
         return {
@@ -6900,6 +6961,8 @@
     if (!root || typeof root.querySelector !== "function") return null;
     const exact = root.querySelector(REPLY_EDITOR_SELECTOR);
     if (exact && !exact.closest?.(`#${PANEL_ID}`)) return exact;
+    const textarea = root.querySelector('textarea[aria-label="Post your reply"], textarea[placeholder="Post your reply"], [role="dialog"] textarea');
+    if (textarea && !textarea.closest?.(`#${PANEL_ID}`) && visibleComposerNode(textarea)) return textarea;
     const host = root.querySelector('[data-testid^="tweetTextarea_"]');
     if (!host || host.closest?.(`#${PANEL_ID}`)) return null;
     const inner = typeof host.querySelector === "function" ? host.querySelector('[contenteditable="true"]') : null;
@@ -6911,7 +6974,7 @@
   function composerInScope(scope) {
     const textbox = replyTextboxWithin(scope);
     if (!textbox) return null;
-    const submit = scope.querySelector?.('[data-testid="tweetButton"], [data-testid="tweetButtonInline"]') || null;
+    const submit = scope.querySelector?.('[data-testid="tweetButton"], [data-testid="tweetButtonInline"]') || replySubmitIn(scope) || null;
     return { dialog: scope, textbox, submit };
   }
 
@@ -6956,6 +7019,8 @@
   function findVisibleReplyComposer() {
     const selectors = [
       '[data-testid^="tweetTextarea_"]',
+      'textarea[aria-label="Post your reply"]',
+      'textarea[placeholder="Post your reply"]',
       '[contenteditable="true"][role="textbox"]',
       '[contenteditable="plaintext-only"][role="textbox"]',
       '[contenteditable="true"]',
@@ -6968,7 +7033,7 @@
         if (seen.has(node) || !outsidePanel(node)) continue;
         seen.add(node);
         const editable = node.getAttribute?.("contenteditable");
-        const textbox = editable === "true" || editable === "plaintext-only" || node.getAttribute?.("role") === "textbox"
+        const textbox = node.tagName === "TEXTAREA" || node.tagName === "INPUT" || editable === "true" || editable === "plaintext-only" || node.getAttribute?.("role") === "textbox"
           ? node
           : node.querySelector?.('[contenteditable="true"], [contenteditable="plaintext-only"], [role="textbox"]');
         if (!textbox || !outsidePanel(textbox) || !visibleComposerNode(textbox) || isStandingHomeComposer(textbox)) continue;
@@ -12012,7 +12077,7 @@
   }
 
   const ACCOUNT_TITLE_RE = /^@[A-Za-z0-9_]{1,40} · /u;
-  const TASK_TITLE_RE = /^(?:评论首页|评论回复|回复评论|评论大V|评论通知|首页互动|通知互动|点赞帖子|点赞评论|首页帖子|帖子评论|自动点赞|时间线回复|通知回复|定时发帖|普通发帖|热点发帖|纯文字帖|卡片发帖|精品发帖|X主题发帖|普通发文|站长转发|社群分发|社群问安|社群文案|清理低质帖|清理低质评论|清理差评论|推文浇给|清理未回关|回关粉丝|关注候选|发布热点帖|发布英文帖|发布文字图片帖|发布X主题帖|发布互关帖|发布定时帖|写文章|转发站长帖|分发社群帖|发送社群问候) · /u;
+  const TASK_TITLE_RE = /^(?:评论首页|评论回复|回复评论|评论大V|评论通知|首页互动|通知互动|点赞帖子|点赞评论|首页帖子|帖子评论|自动点赞|时间线回复|通知回复|定时发帖|普通发帖|热点发帖|纯文字帖|卡片发帖|精品发帖|X主题发帖|普通发文|站长转发|社群分发|社群问安|社群文案|清理低质帖|清理低质评论|清理差评论|推文浇给|清理未回关|回关粉丝|关注候选|发布热点帖|发布英文帖|发布文字图片帖|发布X主题帖|发布互关帖|发布定时帖|写文章|转发站长帖|分发社群帖|发送社群问候)(?: · |$)/u;
 
 
   function taskWindowLabel() {
@@ -12040,7 +12105,19 @@
   }
 
   function stripManagedTaskTitle(title) {
-    return String(title || "").replace(ACCOUNT_TITLE_RE, "").replace(TASK_TITLE_RE, "").trim();
+    // X may prepend its unread count again after each task title update.
+    let rest = String(title || "").trim();
+    let unread = "";
+    while (rest) {
+      const count = rest.match(/^\(\d+\+?\)\s+/u)?.[0] || "";
+      if (count && !unread) unread = count;
+      rest = rest.slice(count.length);
+      const candidate = rest.replace(ACCOUNT_TITLE_RE, "");
+      const task = candidate.match(TASK_TITLE_RE);
+      if (!task) break;
+      rest = candidate.slice(task[0].length);
+    }
+    return (unread + rest).trim();
   }
 
   function applyTaskTitle() {

@@ -88,6 +88,7 @@ test('后台任务台接口支持站长建任务，读取文章页接口只接�
   assert.match(jobsRoute, /set_admin_note/)
   assert.match(jobsRoute, /set_invoked_by/)
   assert.match(jobsRoute, /createDistributionJob\(db, body/)
+  assert.match(jobsRoute, /requirePlannedAt:\s*true/)
   assert.match(jobsRoute, /status: 201/)
   assert.match(articleRoute, /getOwnerOrReject/)
   assert.match(articleRoute, /\^\\\/articles\\\//)

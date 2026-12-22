@@ -501,7 +501,7 @@ test('platforms share bottom tabs 对话 / 看板 / 我的 and merge schedule wi
   const studioCss = await readFile(new URL('xhs/studio.css', root), 'utf8')
 
   const shell = await readFile(new URL('panelShell.js', root), 'utf8')
-  assert.match(chat, /XrcPanelShell\?\.TABS/)
+  assert.match(chat, /const COCKPIT_TABS = shell\.TABS/)
   assert.match(shell, /对话.*chat.*看板.*board.*我的.*mine/)
   assert.doesNotMatch(chat, /\["排班", "schedule"|\["数据", "report"/)
   assert.match(juejin, /XrcPanelShell\.navigation\("jjia"/)

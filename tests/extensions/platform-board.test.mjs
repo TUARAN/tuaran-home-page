@@ -438,6 +438,10 @@ test('掘金接入共享任务卡，运行中、每日上限和中断反馈随�
   const source = read('juejin/content.js')
   vm.runInContext(source.slice(source.indexOf('  function taskStatusText'), source.indexOf('  // 整框状态边')), ctx)
   const settings = { enabled: { articleLike: true } }
+  const writing = { enabled: { pin: true, article: true } }
+  const today = jj.dayKey()
+  assert.match(ctx.taskStatusText('pin', writing, { pinDaily: { day: today, count: 1 } }), /今日已发布 1\/2 · 待执行/)
+  assert.match(ctx.taskStatusText('article', writing, { articleDaily: { day: today, count: 1 } }), /今日已存草稿 1\/1 · 今日已达上限/)
   const state = { feedRun: { task: 'articleLike', dispatch: Date.now() } }
   ctx.renderTaskCards({ settings, state })
   const card = list.children[1]

@@ -29,7 +29,11 @@
   };
   const STORAGE_KEY = "jjiaSettings";
   const STATE_KEY = "jjiaState";
-  const DAILY_LIMIT = 3;
+  function dailyLimit(task) {
+    if (task === "pin") return 2;
+    if (task === "article") return 1;
+    return feedTask(task) ? FEED_LIMIT : Infinity;
+  }
   const TASK_NAMES = {
     ...Object.fromEntries(FEED_TASKS.map(item => [item.id, item.receipt])),
     checkin: "daily-checkin",
@@ -84,10 +88,8 @@
       const makeupDue = shouldRunMakeup(settings, state, now) && (!inRetry || todayDone);
       return todayDue || makeupDue;
     }
-    if (feedTask(task)) {
-      return dailyCount(task, state, now) < FEED_LIMIT && now >= (state[task + "NextAt"] || 0);
-    }
-    if (dailyCount(task, state, now) >= DAILY_LIMIT) return false;
+    if (dailyCount(task, state, now) >= dailyLimit(task)) return false;
+    if (feedTask(task)) return now >= (state[task + "NextAt"] || 0);
     const pending = state?.[task + "Pending"];
     const claimExpired = pending?.phase === "claim" && now - pending.createdAt > 15 * 60000;
     return now >= (state?.[task + "NextAt"] || 0) && (!pending || claimExpired);
@@ -435,7 +437,7 @@
   }
   const api = {
     FEED_TASKS, FEED_INTERVAL, FEED_LIMIT, feedTask, pickFeedTarget,
-    PATHS, TASKS, PROFILES, STORAGE_KEY, STATE_KEY, DAILY_LIMIT, TASK_NAMES, normalizeSettings, dayKey, intervalMs, taskFromPath,
+    PATHS, TASKS, PROFILES, STORAGE_KEY, STATE_KEY, dailyLimit, TASK_NAMES, normalizeSettings, dayKey, intervalMs, taskFromPath,
     hasApiKey, makeupCheckinEnabled, shouldRunMakeup, dailyCount, shouldRun, nextDueTask, isVisibleElement, elementText,
     signinDayContainer, parseSigninMonth, makeupDayKeyFromElement, shanghaiDayUnixSeconds, requestMakeupSupplement,
     listMakeupDayElements, makeupPendingOnPage, pickMakeupDayElement, pickMakeupActivateTargets, checkinReward, makeupModalVisible,

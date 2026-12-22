@@ -18,7 +18,8 @@
   }
 
   function cleanHandle(value) {
-    return String(value || "").replace(/[\u0000-\u001f]/g, "").trim().replace(/^@+/u, "").replace(/\s+/g, "").slice(0, 40);
+    const handle = String(value || "").replace(/[\u0000-\u001f]/g, "").trim().replace(/^@+/u, "").replace(/\s+/g, "").slice(0, 40);
+    return /^(default|unknown|null|undefined|0)$/i.test(handle) ? "" : handle;
   }
 
   function cleanCode(value) {
@@ -73,7 +74,6 @@
     const config = {
       secret,
       deviceId,
-      accountHandle: cleanHandle(stored.accountHandle),
       queue: Array.isArray(stored.queue) ? stored.queue.slice(-40) : []
     };
     if (deviceId !== stored.deviceId || !Array.isArray(stored.queue)) await storageSet(config);
@@ -86,9 +86,9 @@
     return run;
   }
 
-  async function postCurrent() {
+  async function postCurrent(accountHandle = "") {
     const config = await ensureConfig();
-    if (!config.secret) return { ok: true, skipped: true };
+    if (!config.secret || (!accountHandle && !config.queue.length)) return { ok: true, skipped: true };
     const version = root.chrome?.runtime?.getManifest?.().version || "";
     let response;
     try {
@@ -102,7 +102,7 @@
           deviceId: config.deviceId,
           platform: PLATFORM,
           extensionVersion: version,
-          accountHandle: config.accountHandle,
+          accountHandle,
           events: config.queue
         })
       });
@@ -127,6 +127,7 @@
   }
 
   function heartbeat(accountHandle) {
+    if (!cleanHandle(accountHandle)) return;
     const chrome = root.chrome;
     if (!chrome?.runtime?.sendMessage) return;
     try {
@@ -144,7 +145,6 @@
     if (!payload) return Promise.resolve({ ok: false, error: "invalid" });
     return enqueue(async () => {
       const config = await ensureConfig();
-      if (payload.accountHandle) config.accountHandle = payload.accountHandle;
       config.queue = [...config.queue, payload].slice(-40);
       await storageSet(config);
       return postCurrent();
@@ -152,13 +152,9 @@
   }
 
   function heartbeatFromBackground(accountHandle) {
-    return enqueue(async () => {
-      const config = await ensureConfig();
-      const handle = cleanHandle(accountHandle);
-      if (handle) config.accountHandle = handle;
-      await storageSet(config);
-      return postCurrent();
-    });
+    const handle = cleanHandle(accountHandle);
+    if (!handle) return Promise.resolve({ ok: true, skipped: true });
+    return enqueue(() => postCurrent(handle));
   }
 
   async function saveSecret(secret) {
@@ -215,16 +211,8 @@
     if (install.bound) return;
     install.bound = true;
     loadBundledSecret().catch(() => {});
-    if (!chrome?.alarms?.create || !chrome.alarms.onAlarm) return;
-    try {
-      chrome.alarms.create(ALARM_NAME, { periodInMinutes: 2 });
-      chrome.alarms.onAlarm.addListener((alarm) => {
-        if (alarm?.name !== ALARM_NAME) return;
-        heartbeatFromBackground().catch(() => {});
-      });
-    } catch (error) {
-      install.bound = false;
-    }
+    // 旧版后台定时器无法确认页面是否仍登录。
+    chrome?.alarms?.clear?.(ALARM_NAME);
   }
 
   const api = {

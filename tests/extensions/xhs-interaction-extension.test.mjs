@@ -453,7 +453,7 @@ test('unified big-interaction extension loads the xhs workspace and shares commu
   assert.deepEqual(manifest.content_scripts[6].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/content.js'])
   assert.deepEqual(manifest.content_scripts[7].js, ['xhs/creator-main.js'])
   assert.equal(manifest.content_scripts[7].world, 'MAIN')
-  assert.deepEqual(manifest.content_scripts[8].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/creator.js', 'xhs/manager-core.js', 'xhs/manager.js'])
+  assert.deepEqual(manifest.content_scripts[8].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/creator.js', 'xhs/manager-core.js', 'xhs/manager.js'])
   assert.match(background, /"xhs\/tasks\.js", "xhs\/poster\.js", "xhs\/receipt\.js", "xhs\/background\.js"/)
   assert.match(xhsBackground, /globalThis\.xrcChatCompletion/)
   assert.match(xhsBackground, /xhsia-model-ready/)

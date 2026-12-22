@@ -742,8 +742,14 @@
     if (!panel && document.body) {
       try { panel = null; await render(); } catch (error) { /* 页面还未就绪 */ }
     }
-    receipt?.heartbeat?.(accountHandle());
-    setInterval(() => receipt?.heartbeat?.(accountHandle()), 120000);
+    async function reportLogin() {
+      try {
+        const account = await globalThis.JuejinFeed?.currentUser?.();
+        if (account) receipt?.heartbeat?.(account);
+      } catch { /* 无法确认登录时不续期 */ }
+    }
+    void reportLogin();
+    setInterval(reportLogin, 120000);
     setInterval(() => refreshPanel().catch(() => {}), 1000);
     setInterval(() => refreshModelReady().then(() => refreshPanel()).catch(() => {}), 30000);
     chrome.storage.onChanged?.addListener((_changes, area) => {

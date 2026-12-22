@@ -177,5 +177,5 @@
   chrome.runtime.onMessage.addListener(message => {
     if (message?.type === "jjia-feed-run") void resume();
   });
-  globalThis.JuejinFeed = { resume };
+  globalThis.JuejinFeed = { resume, currentUser };
 })();

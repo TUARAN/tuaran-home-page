@@ -785,20 +785,17 @@ test('任务规则逐项直达站点，X 原地展开和收起均不启动任务
   }
 })
 
-test('X、掘金、小红书与 CSDN 共用拖拽尺寸，宽窄屏均可调宽、调高与斜拖，取消不写入', async () => {
+test('X、掘金、小红书与 CSDN 独立保存面板尺寸，宽窄屏均可调宽、调高与斜拖，取消不写入', async () => {
   const ctx = fixture()
   const shell = ctx.XrcPanelShell
-  const listeners = new Set(), writes = []
-  const key = shell.FRAME_KEY
-  let saved = { width: 360, height: 490 }
+  const writes = []
+  const saved = { [shell.FRAME_KEY]: { width: 360, height: 490 } }
   ctx.chrome = { storage: {
-    onChanged: { addListener(fn) { listeners.add(fn) }, removeListener(fn) { listeners.delete(fn) } },
     local: {
-      async get() { return { [key]: saved } },
+      async get(keys) { return Object.fromEntries(keys.map(key => [key, saved[key]])) },
       async set(patch) {
         writes.push(patch)
-        saved = patch[key]
-        for (const fn of listeners) fn({ [key]: { newValue: saved } }, 'local')
+        Object.assign(saved, patch)
       }
     }
   } }
@@ -812,12 +809,14 @@ test('X、掘金、小红书与 CSDN 共用拖拽尺寸，宽窄屏均可调宽�
       width: Number(panel.dataset.xrcAgentWidth),
       height: Number(panel.dataset.xrcAgentHeight)
     })
-    shell.bindFrame(panel)
-    shell.bindFrame(panel)
+    shell.bindFrame(panel, id)
+    shell.bindFrame(panel, id)
     assert.deepEqual(panel.children.map(el => el.attrs['data-xrc-agent-resize']), ['left', 'top', 'corner'])
     return panel
   }
-  const panels = ['x-reply-clipboard-panel', 'jjia-panel', 'xhs-interaction-panel', 'csdnia-panel'].map(mount)
+  const platforms = ['x', 'juejin', 'xhs', 'csdn']
+  const panels = platforms.map(mount)
+  const otherTab = mount('juejin')
   await new Promise(resolve => setImmediate(resolve))
   const drag = (handle, dx, dy, end = 'pointerup') => {
     const point = { pointerId: 5, button: 0, clientX: 400, clientY: 350, preventDefault() {}, stopPropagation() {} }
@@ -829,27 +828,29 @@ test('X、掘金、小红书与 CSDN 共用拖拽尺寸，宽窄屏均可调宽�
     handle.lostpointercapture({ ...point, type: 'lostpointercapture' })
   }
   drag(panels[1].children[0], 80, 150)
-  for (const panel of panels) {
-    assert.equal(panel.style['--ia-frame-width'], '440px')
-    assert.equal(panel.style['--ia-frame-height'], '490px')
+  const size = panel => [panel.style['--ia-frame-width'], panel.style['--ia-frame-height']]
+  assert.deepEqual(size(panels[1]), ['440px', '490px'])
+  for (const panel of [panels[0], panels[2], panels[3], otherTab]) {
+    assert.deepEqual(size(panel), ['360px', '490px'])
   }
   drag(panels[0].children[1], 100, 60)
-  assert.deepEqual({ ...saved }, { width: 440, height: 550 })
+  assert.deepEqual(size(panels[0]), ['360px', '550px'])
   drag(panels[1].children[2], 35, 45)
-  assert.deepEqual({ ...saved }, { width: 475, height: 595 })
   ctx.innerWidth = 800
   drag(panels[2].children[1], 90, -40)
-  assert.deepEqual({ ...saved }, { width: 475, height: 555 })
   drag(panels[3].children[2], 1000, 1000)
-  assert.deepEqual({ ...saved }, { width: 776, height: 786 })
   drag(panels[0].children[2], -900, -900)
-  assert.deepEqual({ ...saved }, { width: 280, height: 300 })
   drag(panels[1].children[2], 75, 65, 'pointercancel')
-  assert.equal(panels[1].dataset.xrcAgentWidth, '280')
+  const expected = [['280px', '300px'], ['475px', '535px'], ['360px', '450px'], ['776px', '786px']]
+  assert.deepEqual(panels.map(size), expected)
   assert.equal(writes.length, 6)
-  assert.deepEqual({ ...shell.clampFrame(saved, { width: 250, height: 260 }) }, { width: 226, height: 236 })
-  for (const file of ['agentChat.js', 'juejin/content.js', 'csdn/content.js', 'xhs/studio.js']) {
-    assert.match(read(file), /\.bindFrame\(panel[,)]/)
+  assert.deepEqual(saved[shell.FRAME_KEY], { width: 360, height: 490 })
+  const reopened = platforms.map(mount)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(reopened.map(size), expected)
+  assert.deepEqual({ ...shell.clampFrame(saved[shell.FRAME_KEY], { width: 250, height: 260 }) }, { width: 226, height: 236 })
+  for (const [index, file] of ['agentChat.js', 'juejin/content.js', 'xhs/studio.js', 'csdn/content.js'].entries()) {
+    assert.ok(read(file).includes(`.bindFrame(panel, "${platforms[index]}"`), file)
   }
   const css = read('panelFrame.css')
   assert.match(css, /inset: auto 18px 18px auto/)

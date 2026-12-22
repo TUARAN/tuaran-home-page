@@ -36,6 +36,30 @@ function fixture() {
   return { ctx, core, sender, storage, clock, step, dispatch, updated }
 }
 
+test('沸点两条、文章草稿一篇独立限额，手动执行不清空排班或历史，北京时间次日恢复', async () => {
+  const { ctx, core, clock, storage } = fixture()
+  const settings = storage.jjiaSettings
+  Object.assign(settings.enabled, { pin: true, article: true })
+  for (const [task, limit] of [['pin', 2], ['article', 1]]) {
+    for (let i = 0; i < limit; i++) {
+      assert.equal(core.shouldRun(task, settings, storage.jjiaState), true)
+      storage.jjiaState = core.completedState(task, storage.jjiaState, 'medium', clock.now)
+      clock.now = storage.jjiaState[task + 'NextAt']
+    }
+    const before = structuredClone(storage)
+    assert.equal(core.shouldRun(task, settings, storage.jjiaState), false)
+    assert.notEqual(core.nextDueTask(settings, storage.jjiaState, { prefer: task }), task)
+    assert.equal((await ctx.runJuejinTaskNow(task)).error, '今日已达上限')
+    assert.deepEqual(structuredClone(storage), before)
+  }
+  assert.equal(core.nextDueTask(settings, storage.jjiaState), '')
+  storage.jjiaState.pinDaily.count = 3
+  clock.now = Date.parse('2026-12-21T15:59:59Z')
+  assert.equal(core.nextDueTask(settings, storage.jjiaState), '')
+  clock.now += 1000
+  for (const task of ['pin', 'article']) assert.equal(core.shouldRun(task, settings, storage.jjiaState), true)
+})
+
 test('掘金四张首页任务卡独立限频，发文模式及北京时间零点不会绕过冷却', () => {
   const { core, clock, storage } = fixture()
   const settings = storage.jjiaSettings
@@ -84,8 +108,17 @@ test('后台串行占位，跨页核验账号和目标，只有确认成功才�
       assert.equal((await step('start')).ok, false)
       sender.url = 'https://juejin.cn/' + kind + '/34#comment'
       assert.equal((await step('start')).run.phase, 'detail')
-      ctx.xrcChatCompletion = async () => ({ content: '{"comment":"这里如何避免并发写入？"}' })
-      assert.equal((await step('draft', args)).ok, true)
+      let prompt
+      for (const comment of ['这里如何避免并发写入？', '这难道不会重复写入吗', '大家怎么看。', '写得不错。欢迎交流。', '写'.repeat(31), '第一句。第二句。', '']) {
+        ctx.xrcChatCompletion = async () => ({ content: JSON.stringify({ comment }) })
+        assert.match((await step('draft', args)).error, /本轮跳过/)
+      }
+      ctx.xrcChatCompletion = async ({ messages }) => {
+        prompt = messages[0].content
+        return { content: '{"comment":"唯一索引能防止并发重复写入。"}' }
+      }
+      assert.equal((await step('draft', args)).comment, '唯一索引能防止并发重复写入。')
+      assert.match(prompt, /不提问、不反问/)
     }
     assert.equal((await step('reserve', { ...args, account: '99' })).ok, false)
     storage.jjiaSettings.enabled[id] = false
@@ -168,7 +201,7 @@ test('模拟掘金文章与沸点列表、详情页、评论预览和页面成�
       },
       body: { append() {} }
     }
-    ctx.xrcChatCompletion = async () => ({ content: '{"comment":"事务隔离级别会影响结果吗？"}' })
+    ctx.xrcChatCompletion = async () => ({ content: '{"comment":"事务隔离级别会影响读取结果。"}' })
     const location = new URL(sender.url)
     location.assign = route => { location.href = new URL(route, location).href; sender.url = location.href }
     const page = vm.createContext({

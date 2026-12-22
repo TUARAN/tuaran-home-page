@@ -100,6 +100,15 @@ export default function ArticleEditor({ articleId = '' }) {
     return article
   }
 
+  // 首次发布时服务端会按白名单自动排分发任务（#1171），结果附在保存状态后面。
+  function noteFanout(fanout) {
+    if (!fanout || fanout.status === 'skipped') return
+    const note = fanout.status === 'failed'
+      ? `分发任务未创建：${fanout.reason || '未知原因'}`
+      : `已排分发任务（${(fanout.platformIds || []).join('、')}），审核窗口内可在分发任务台取消`
+    setSaveLabel((label) => `${label} · ${note}`)
+  }
+
   async function persist(nextStatus = status, silent = false) {
     if (savingRef.current) return null
     savingRef.current = true; setSaving(true); setError('')
@@ -118,6 +127,7 @@ export default function ArticleEditor({ articleId = '' }) {
           const publishData = await publishRes.json()
           if (!publishRes.ok) throw new Error(publishData?.error || '发布失败')
           article = applyArticle(publishData.article)
+          noteFanout(publishData.fanout)
         }
       } else {
         const res = await fetch(`/api/admin/articles/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
@@ -127,6 +137,7 @@ export default function ArticleEditor({ articleId = '' }) {
           throw new Error(data?.error === 'SLUG_EXISTS' ? 'Slug 已存在' : data?.error === 'PUBLISH_FIELDS_REQUIRED' ? '发布前请填写标题、Slug 和正文。' : data?.detail || data?.error || '保存失败')
         }
         article = applyArticle(data.article)
+        noteFanout(data.fanout)
       }
       try { localStorage.removeItem(`article-draft:${article.id}`); localStorage.removeItem('article-draft:new') } catch {}
       return article

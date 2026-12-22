@@ -2237,6 +2237,18 @@
     const store = sessions.get(rootNode);
     if (!store?.threads || store.loading) return;
     const view = host?.snapshot ? describeRuntime(host.snapshot()) : null;
+    if (activeThread(store)?.kind === "main" && view?.sentence && rootNode.dataset.xrcAgentBusy !== "1") {
+      const log = rootNode.querySelector("[data-xrc-agent-log]");
+      root.XrcPanelShell?.liveMessage?.(log, view.sentence, () => {
+        const item = el("article", "xrc-agent-msg is-assistant");
+        const body = el("div", "xrc-agent-msg-body");
+        const text = el("p", "xrc-agent-text");
+        text.setAttribute("data-ia-live-text", "");
+        body.append(el("strong", "xrc-agent-name", "大互动智能体"), text);
+        item.append(botAvatar(), body);
+        return item;
+      });
+    }
     if (!noteActivity(store, view)) return;
     if (activityOpen(rootNode)) store.seenAt = Date.now();
     paintActivity(rootNode, store);

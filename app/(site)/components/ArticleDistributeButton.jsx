@@ -3,8 +3,7 @@
 import { useState } from 'react'
 
 import { adminArticleDistributionHref, resolveDistributionContentKey } from '../../../lib/distribution/contentKey'
-import { buildDistributionClaimPrompt, buildDistributionTaskPrompt } from '../../../lib/distribution/taskPrompt'
-import { copyPlainText } from '../../../lib/content/contentClipboard'
+import { nextDistributionPlanAt } from '../../../lib/distribution/planSchedule'
 import { useSessionAccount } from './SessionProvider'
 
 function DistributeIcon() {
@@ -44,30 +43,43 @@ export default function ArticleDistributeButton({
 
   if (loading || !isOwner || (!contentKey && !markdown)) return null
 
-  async function buildPrompt() {
-    if (!markdown) return { mode: 'admin', text: '' }
+  async function createTask() {
     try {
       const response = await fetch('/api/distribution/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, url, summary, tags, markdown, contentKey }),
+        body: JSON.stringify({
+          title,
+          url,
+          summary,
+          tags,
+          markdown,
+          contentKey,
+          invokedBy: 't3_schedule',
+          plannedAt: nextDistributionPlanAt(),
+        }),
       })
       if (response.ok) {
-        const job = await response.json()
-        return {
-          mode: 'job',
-          text: buildDistributionClaimPrompt({ jobId: job.id, token: job.token, title, plannedAt: job.plannedAt, origin: window.location.origin }),
-        }
+        const job = await response.json().catch(() => ({}))
+        setState(job?.reused ? 'exists' : 'queued')
+        setTimeout(() => setState('idle'), 3000)
+        return
+      }
+      if (response.status === 409) {
+        setState('exists')
+        setTimeout(() => setState('idle'), 3000)
+        return
       }
     } catch {
-      // 网络失败退回离线任务。
+      // 网络失败由站长打开后台处理。
     }
-    return { mode: 'offline', text: buildDistributionTaskPrompt({ title, url, summary, tags, markdown }) }
+    setState('failed')
+    setTimeout(() => setState('idle'), 3000)
   }
 
   async function handleClick(event) {
     if (state === 'working') return
-  /* 按住 Meta/Shift 打开后台，便于选平台和核对正文 */
+    /* 按住 Meta/Shift 打开后台，便于选平台和核对正文 */
     if (event.metaKey || event.shiftKey) {
       window.open(adminHref, '_blank', 'noopener,noreferrer')
       return
@@ -77,22 +89,14 @@ export default function ArticleDistributeButton({
       return
     }
     setState('working')
-    const prompt = await buildPrompt()
-    if (prompt.mode === 'admin') {
-      window.location.href = adminHref
-      setState('idle')
-      return
-    }
-    const copied = await copyPlainText(prompt.text)
-    setState(copied ? (prompt.mode === 'job' ? 'copied' : 'offline') : 'failed')
-    setTimeout(() => setState('idle'), 2500)
+    await createTask()
   }
 
   const label = {
     working: '建任务…',
-    copied: '已复制领取指令',
-    offline: '已复制离线任务',
-    failed: '复制失败',
+    queued: '已加入任务台',
+    exists: '已有待发任务',
+    failed: '建任务失败',
   }[state] || '文章分发'
 
   return (
@@ -100,7 +104,7 @@ export default function ArticleDistributeButton({
       type="button"
       onClick={handleClick}
       aria-live="polite"
-      title="建分发任务并复制领取指令，交给本机 2aran-distributor 智能体；Shift/⌘ 点击打开后台分发页选平台"
+      title="默认按下一计划时段加入分发任务台，由 T3 DeepSeek 承接；Shift/⌘ 点击打开后台分发页调整计划或平台"
       className="article-action-button owner-only-action px-3 py-1 text-xs"
     >
       <DistributeIcon />

@@ -37,7 +37,7 @@ done
 - 前一晚约 **21:00（北京时间）** 入库转译稿件（`grokbot_schedule` 建单或等价流程）。
 - 夜里留给审批公开；合入代码不等于公开发布。
 - 次日 **06:30** 分发当天第 1 篇、**14:30** 分发第 2 篇。
-- 后台「新建分发」与 **管理 API** `POST /api/admin/distribution-jobs` 的 `create` 须**显式填写** `plannedAt`；省略时返回 `PLANNED_AT_REQUIRED`。站长界面计划时间默认为空，提交前必填。文章页站长按钮走 `POST /api/distribution/jobs`，无计划时间字段时仍默认 `planned_at = created_at`（记入任务台，不静默丢失）。`datetime-local` 按浏览器本地时区（一般为北京时间）填写。`import_catchup` / 带 `catchupOrder` 的建单仍可按顺序顺延计划时间。
+- 后台「新建分发」与 **管理 API** `POST /api/admin/distribution-jobs` 的 `create` 须**显式填写** `plannedAt`；省略时返回 `PLANNED_AT_REQUIRED`。站长界面计划时间默认为空，提交前必填。文章页站长按钮走 `POST /api/distribution/jobs`，默认按下一个北京时间 06:30 / 14:30 时段写入计划时间，`invokedBy` 默认 `t3_schedule`，由 T3 DeepSeek 定时任务承接；Shift/⌘ 点击可打开后台调整计划或平台。`datetime-local` 按浏览器本地时区（一般为北京时间）填写。`import_catchup` / 带 `catchupOrder` 的建单仍可按顺序顺延计划时间。
 
 ## 每日执行协议
 

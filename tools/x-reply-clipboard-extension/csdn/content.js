@@ -489,7 +489,7 @@
 
     panel.append(ui.chatView, ui.boardView, ui.mineView, ui.footer, ui.tabs);
     document.body.append(panel);
-    shell.bindFrame(panel);
+    shell.bindFrame(panel, "csdn");
     showView("chat");
   }
 

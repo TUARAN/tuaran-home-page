@@ -1,5 +1,7 @@
 import { getOptionalRequestContext } from '@cloudflare/next-on-pages'
 
+import { reconcileOperations } from '../../../../lib/admin/operationIncidents'
+import { getD1 } from '../../../../lib/db/d1'
 import { safeEqual } from '../../../../lib/auth/ownerAuth'
 import { checkSiteHealth } from '../../../../lib/site/siteHealth'
 import { applySiteHealthProbe, publicSiteStatus } from '../../../../lib/site/siteStatusCore'
@@ -28,7 +30,8 @@ function configuredSecrets(env) {
 }
 
 export async function POST(request) {
-  const env = getOptionalRequestContext()?.env || {}
+  const context = getOptionalRequestContext()
+  const env = context?.env || {}
   const secrets = configuredSecrets(env)
   if (!secrets.length) {
     return Response.json({ ok: false, error: 'SITE_STATUS_MONITOR_SECRET_NOT_CONFIGURED' }, { status: 503 })
@@ -37,6 +40,10 @@ export async function POST(request) {
   if (!secrets.some((secret) => safeEqual(supplied, secret))) {
     return Response.json({ ok: false, error: 'UNAUTHORIZED' }, { status: 401 })
   }
+
+  // 复用已鉴权的定时探活。任务表不可用时不影响站点健康状态。
+  context?.ctx?.waitUntil(Promise.resolve().then(() => reconcileOperations(getD1()))
+    .catch(error => console.error('Operation reconciliation failed', error)))
 
   const bucket = getSiteStatusBucket(env)
   if (!bucket) {

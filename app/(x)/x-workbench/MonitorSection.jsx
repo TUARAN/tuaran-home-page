@@ -47,7 +47,7 @@ function deviceKey(device, index) {
   return device.id || `${device.accountHandle || 'unknown'}:${device.extensionVersion || ''}:${device.lastSeenAt || index}`
 }
 
-function DeviceCard({ device, latestVersion }) {
+function DeviceCard({ device, latestVersion, owner }) {
   const [phaseLabel, tone] = PHASES[device.phase] || PHASES.unknown
   return (
     <li className={u.card}>
@@ -60,6 +60,9 @@ function DeviceCard({ device, latestVersion }) {
         <span>v{device.extensionVersion || '—'}</span>
         {device.updateAvailable ? <span className={u.update}>可更新到 v{latestVersion}</span> : null}
       </div>
+      {owner && OBSERVED_AGENTS.some(agent => agent.handle.toLowerCase() === device.accountHandle?.toLowerCase()) && (
+        <a className={u.hint} href={'https://admin.2aran.com/admin/operation-tasks?account=' + encodeURIComponent(device.accountHandle)}>查看运营任务 ↗</a>
+      )}
       <EventLine label="最近动作" event={device.lastAction} />
       <EventLine label="最近失败" event={device.lastFailure} />
     </li>
@@ -100,7 +103,9 @@ export default function MonitorSection({ platform = 'x' }) {
   }, [platform])
 
   useEffect(() => {
-    const defaultAccount = platform === 'x' ? DEFAULT_MONITOR_ACCOUNT : ''
+    const requested = new URLSearchParams(window.location.search).get('account')?.toLowerCase()
+    const matched = OBSERVED_AGENTS.find(agent => agent.handle.toLowerCase() === requested)
+    const defaultAccount = platform === 'x' ? (matched?.handle || DEFAULT_MONITOR_ACCOUNT) : ''
     setAccount(defaultAccount)
     load({ nextAccount: defaultAccount })
   }, [platform, load])
@@ -178,7 +183,7 @@ export default function MonitorSection({ platform = 'x' }) {
         {currentDevices.length ? (
           <ul className={s.deviceList}>
             {currentDevices.map((device, index) => (
-              <DeviceCard key={deviceKey(device, index)} device={device} latestVersion={data?.latestExtensionVersion} />
+              <DeviceCard key={deviceKey(device, index)} device={device} latestVersion={data?.latestExtensionVersion} owner={platform === 'x' && data?.owner} />
             ))}
           </ul>
         ) : staleDevices.length ? null : (
@@ -200,7 +205,7 @@ export default function MonitorSection({ platform = 'x' }) {
             {staleOpen ? (
               <ul id="x-monitor-stale-devices" className={`${s.deviceList} ${s.staleList}`}>
                 {staleDevices.map((device, index) => (
-                  <DeviceCard key={deviceKey(device, index)} device={device} latestVersion={data?.latestExtensionVersion} />
+                  <DeviceCard key={deviceKey(device, index)} device={device} latestVersion={data?.latestExtensionVersion} owner={platform === 'x' && data?.owner} />
                 ))}
               </ul>
             ) : null}

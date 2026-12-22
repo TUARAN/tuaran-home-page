@@ -1,5 +1,6 @@
 import { getOwnerOrReject } from '../../../../lib/admin/adminAuth'
 import { readOperations, reconcileOperations, recordOperation } from '../../../../lib/admin/operationIncidents'
+import { readOperationLedger } from '../../../../lib/admin/operationLedger'
 import { getD1 } from '../../../../lib/db/d1'
 
 export const runtime = 'edge'
@@ -7,6 +8,16 @@ export const dynamic = 'force-dynamic'
 
 function reply(data, status = 200) {
   return Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+export async function GET(request) {
+  const auth = await getOwnerOrReject(request)
+  if (!auth.ok) return auth.response
+  try {
+    return reply({ actions: await readOperationLedger(getD1()) })
+  } catch {
+    return reply({ error: 'LEDGER_UNAVAILABLE' }, 503)
+  }
 }
 
 export async function POST(request) {

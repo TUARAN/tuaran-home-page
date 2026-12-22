@@ -135,12 +135,14 @@
 
 ## Cloudflare Pages 预览与部署
 
-只有需要站长看过官方预览再说「合」的页面改动，才触发 Cloudflare Pages 预览构建。公开站官方预览是 `tuaran`，后台站是 `tuaran-admin-git`。不是每个 Issue、PR 或推送都要预览。
+公开站 `tuaran` 和后台站 `tuaran-admin-git` 均默认跳过分支预览。只有需要站长验收的新页面、重大交互或样式布局改动，才在验收那一次使用 `CF_PREVIEW=1 git commit -m "页面改动说明"`，标题不带跳过标记。不要全局设置该变量。
 
-- **文章类改动不走预览**：`research/` 调研 Markdown、内容稿与文章数据由固定模板渲染，改动只在内容层。这类提交一律以 `[CF-Pages-Skip]` 开头，CI 通过、站长说「合」即可用 merge commit 合 PR，不等 `*.pages.dev` 预览。内容验收靠正文人工复核、`npm run research:style-audit` 与后台发布审批；预览只留给页面结构、样式、组件、运行时和接口改动。
-- 纯文档、进度说明、中间变基、同分支连推：提交说明以 `[CF-Pages-Skip]` 开头，跳过 Pages 预览和部署。GitHub Actions 的 CI 仍会跑。不要写成 `[skip ci]`。
-- 合入 `main` 后看同一标记。merge commit 说明以 `[CF-Pages-Skip]` 开头时，这次合入不作为完整的预览式生产部署。需要站长看过再合的页面改动，merge 说明不加该标记，合入后才走生产构建。
-- 跳过方式只有提交说明开头的 `[CF-Pages-Skip]`。不另造标记，不改 `wrangler.toml`、GitHub Actions、钩子或 Cloudflare 控制台。
+- 非 `main` 分支的 `commit-msg` 钩子默认给标题加一次 `[CF-Pages-Skip]`。API、后台逻辑、普通修复、文档、进度、中间提交、同步 main 和同分支连推均默认跳过。GitHub Actions CI 照常运行，不用 `[skip ci]`。
+- 所有代理推送前检查 `git log -1 --format=%s`。云端、旧工作区、变基或未安装钩子时，按同一规则手动确保分支末笔标题正确。只有显式验收的提交可以不带标记。
+- `main` 提交由作者控制。合并时单独判断生产部署，页面、API、后台逻辑和修复等上线改动的 merge commit 标题不加标记，禁止照搬分支跳过前缀。纯文档、仅开发流程和内容稿合并标题保留标记。
+
+文章、调研和文章数据一律跳过预览，按原流程复核正文、运行 `npm run research:style-audit` 并走后台审批。不得为控制预览修改 Cloudflare 设置、`wrangler.toml` 或 GitHub Actions。
+
 - 细则见 `docs/runbooks/issue-first-workflow.md` 的「预览、内容与合并」和 `docs/specs/branch-management.md`。
 
 未听到站长说「合」之前，不合并、不发布。

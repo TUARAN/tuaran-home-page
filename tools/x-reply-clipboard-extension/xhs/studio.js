@@ -49,6 +49,7 @@
     const header = panel.querySelector(".xhsia-header");
     if (!header) return null;
     panel.dataset.xhsiaStudio = "1";
+    header.querySelector("[data-xhsia-close]")?.before(XrcPanelShell.sizeButton(panel, "xhsia-icon"));
 
     const tabs = XrcPanelShell.navigation("xhsia", "小红书", setView);
     tabs.dataset.xhsiaStudio = "1";
@@ -152,18 +153,22 @@
         labels
       });
       light.paintFrame(panel, frame, model.reason);
+      const local = data.facts.running ? (location.hostname === "creator.xiaohongshu.com" ? "我正在发布笔记。" : "我正在评论推荐页。") : "";
+      XrcPanelShell.liveMessage(thread, XrcPanelShell.taskSentence(data.scheduler, labels, enabledCount, local));
     }
 
     async function refresh() {
       const response = await runtimeMessage({ type: "xhsia-task-state" });
-      if (response?.ok) {
-        data = {
-          settings: taskApi.normalizeSettings(response.settings),
-          state: taskApi.normalizeState(response.state),
-          scheduler: response.scheduler || {},
-          facts: data.facts || {}
-        };
+      if (!response?.ok) {
+        XrcPanelShell.liveMessage(thread, "我暂时读不到小红书任务状态，请刷新页面。");
+        return data;
       }
+      data = {
+        settings: taskApi.normalizeSettings(response.settings),
+        state: taskApi.normalizeState(response.state),
+        scheduler: response.scheduler || {},
+        facts: data.facts || {}
+      };
       const facts = typeof options.getFacts === "function" ? await options.getFacts() : {};
       data.facts = facts || {};
       renderCards();
@@ -240,7 +245,7 @@
     });
     setView("chat");
     refresh().catch(() => {});
-    appendMessage("assistant", "可以问我任务进度，或到「看板」调整小红书排班。");
+
     const timer = window.setInterval(() => {
       if (!panel.isConnected) { window.clearInterval(timer); return; }
       refresh().catch(() => {});

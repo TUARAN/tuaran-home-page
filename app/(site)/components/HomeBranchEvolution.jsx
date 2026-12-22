@@ -1,8 +1,9 @@
 'use client'
 
+import { useTheme } from 'next-themes'
 import { useEffect, useRef, useState } from 'react'
 
-import { drawBranchEvolution, prepareBranchEvolution } from '../../../lib/home/branchEvolution.mjs'
+import { BRANCH_PALETTES, drawBranchEvolution, prepareBranchEvolution } from '../../../lib/home/branchEvolution.mjs'
 import { T } from './LocaleProvider'
 
 const DATA_URL = '/data/git-branch-evolution.json'
@@ -21,15 +22,17 @@ const WINDOWS = [
 const DEFAULT_SPEED = 200
 const DEFAULT_WINDOW = 0
 const LEGEND = [
-  { color: '#58a6ff', zh: 'main', en: 'main' },
-  { color: '#d2a8ff', zh: '已合入', en: 'Merged' },
-  { color: '#3fb950', zh: '进行中', en: 'Open' },
-  { color: '#6e7681', zh: '已搁置', en: 'Parked' },
+  { key: 'main', zh: 'main', en: 'main' },
+  { key: 'merged', zh: '已合入', en: 'Merged' },
+  { key: 'open', zh: '进行中', en: 'Open' },
+  { key: 'parked', zh: '已搁置', en: 'Parked' },
 ]
 
 const fmtDate = (t) => new Date(t * 1000).toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
 
 export default function HomeBranchEvolution() {
+  const { resolvedTheme } = useTheme()
+  const palette = resolvedTheme === 'dark' ? BRANCH_PALETTES.dark : BRANCH_PALETTES.light
   const rootRef = useRef(null)
   const canvasRef = useRef(null)
   const viewRef = useRef({ p: 0, playing: true, speed: DEFAULT_SPEED, win: DEFAULT_WINDOW, visible: false })
@@ -80,7 +83,7 @@ export default function HomeBranchEvolution() {
         cv.height = Math.round(H * dpr)
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const r = drawBranchEvolution(ctx, model, view, W, H)
+      const r = drawBranchEvolution(ctx, model, view, W, H, palette)
       // 播放中节流 HUD；暂停、拖动、播完时每帧都要刷新，否则会停在旧日期
       if (!view.playing || performance.now() - lastHud > 120) {
         lastHud = performance.now()
@@ -105,7 +108,7 @@ export default function HomeBranchEvolution() {
     const onResize = () => { view.dirty = true }
     window.addEventListener('resize', onResize)
     return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', onResize) }
-  }, [model])
+  }, [model, palette])
 
   const view = viewRef.current
   const togglePlay = () => {
@@ -121,10 +124,10 @@ export default function HomeBranchEvolution() {
 
   if (failed) return null
 
-  const controlClass = 'shrink-0 rounded-md border border-[#30363d] bg-[#161b22] px-2 py-0.5 text-[12px] text-[#c9d1d9] disabled:opacity-50'
+  const controlClass = 'shrink-0 rounded-md border border-[var(--site-line)] bg-[var(--site-panel-strong)] px-2 py-0.5 text-[12px] text-[var(--site-ink)] disabled:opacity-50'
 
   return (
-    <section ref={rootRef} className="home-download-section home-branch-evolution" aria-labelledby="home-branch-evolution-title">
+    <section ref={rootRef} className="home-work-stack home-branch-evolution" aria-labelledby="home-branch-evolution-title">
       <div className="home-work-heading">
         <div>
           <p className="home-kicker">Git · {model ? <T zh={`快照 ${model.generatedAt}`} en={`Snapshot ${model.generatedAt}`} /> : 'tuaran-home-page'}</p>
@@ -133,25 +136,25 @@ export default function HomeBranchEvolution() {
           </h2>
         </div>
       </div>
-      <div className="mt-3 overflow-hidden rounded-xl border border-[#252d36] bg-[#0d1117] text-[#c9d1d9]">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 pt-2 text-[11px] tabular-nums text-[#8b949e]">
+      <div className="overflow-hidden text-[var(--site-ink)]">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-2 text-[11px] tabular-nums text-[var(--site-muted)]">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <span className="text-[13px] font-semibold text-[#f0f6fc]">{hud.date || '—'}</span>
-            <span><T zh="main" en="main" /> <b className="text-[#f0f6fc]">{hud.main}</b></span>
-            <span><T zh="并行" en="Active" /> <b className="text-[#f0f6fc]">{hud.active}</b></span>
-            <span><T zh="已合入" en="Merged" /> <b className="text-[#f0f6fc]">{hud.merged}</b></span>
+            <span className="text-[13px] font-semibold text-[var(--site-ink)]">{hud.date || '—'}</span>
+            <span><T zh="main" en="main" /> <b className="text-[var(--site-ink)]">{hud.main}</b></span>
+            <span><T zh="并行" en="Active" /> <b className="text-[var(--site-ink)]">{hud.active}</b></span>
+            <span><T zh="已合入" en="Merged" /> <b className="text-[var(--site-ink)]">{hud.merged}</b></span>
           </div>
           <div className="flex flex-wrap gap-x-2.5">
             {LEGEND.map((item) => (
               <span key={item.zh}>
-                <i className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: item.color }} />
+                <i className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: palette[item.key] }} />
                 <T zh={item.zh} en={item.en} />
               </span>
             ))}
           </div>
         </div>
         <canvas ref={canvasRef} className="block h-[200px] w-full md:h-[240px]" role="img" aria-label="本站 Git 分支演进动画" />
-        <div className="flex items-center gap-2 border-t border-[#21262d] px-3 py-2">
+        <div className="flex items-center gap-2 border-t border-[var(--site-line)] py-2">
           <button type="button" className={controlClass} onClick={togglePlay} disabled={!model} aria-label={playing ? '暂停' : '播放'}>
             {playing ? '⏸' : '▶'}
           </button>
@@ -171,7 +174,7 @@ export default function HomeBranchEvolution() {
             value={hud.seek}
             onChange={onSeek}
             disabled={!model}
-            className="min-w-0 flex-1 accent-[#58a6ff]"
+            className="min-w-0 flex-1 accent-[var(--site-accent)]"
             aria-label="播放进度"
           />
         </div>

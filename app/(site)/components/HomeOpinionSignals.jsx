@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { IconRadar } from '@tabler/icons-react'
+import { IconChevronRight, IconRadar } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { selectHomeOpinionPosts } from '../../../lib/home/homeOpinionSignals'
 import { getSentimentBucket } from '../../../lib/publicOpinion/publicOpinionData'
@@ -140,7 +140,10 @@ export default function HomeOpinionSignals() {
         </div>
       </div>
       <div className="home-opinion-mobile-heading md:hidden">
-        <p className="h5-feed-label"><T zh="热点观察" en="Trending topics" /></p>
+        <Link href="/public-opinion" className="h5-feed-label inline-flex min-h-11 items-center gap-1 no-underline">
+          <T zh="热点观察" en="Trending topics" />
+          <IconChevronRight className="h-5 w-5" aria-hidden="true" />
+        </Link>
         {showCollectionStatus ? <CollectionStatus updated={updated} /> : null}
       </div>
       <div className="mb-3 md:hidden">

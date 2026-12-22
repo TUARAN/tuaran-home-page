@@ -6,11 +6,13 @@
 
 ## 部署与首次导入
 
-先部署 migration `0157_distribution_catchup.sql`、`0162_distribution_catchup_planned_at.sql` 与 `0168_distribution_job_claimed_by.sql`，再部署代码。未执行迁移时管理 API 返回 `MIGRATION_REQUIRED`。本次开发没有执行线上迁移或导入。
+先部署 migration `0157_distribution_catchup.sql`、`0162_distribution_catchup_planned_at.sql`、`0168_distribution_job_claimed_by.sql` 与 `0170_distribution_catchup_batches.sql`，再部署代码。未执行迁移时管理 API 返回 `MIGRATION_REQUIRED`。本次开发没有执行线上迁移或导入。
+
+`0170` 会新建 `distribution_catchup_batches`，并把历史上已有 `catchup_order` 的任务回填到首批补发任务（ID `00000000-0000-4000-a000-000000000001`），保留原有顺序、状态与备注。之后各批次的 `catchup_order` 在批次内从 1 起独立编号。
 
 导入建单时若未显式指定 `plannedAt`，第 1 篇计划时间取导入时刻，之后每篇顺延一天；需要人工调整时仍用 `set_planned_at`。`0162` 只回填历史上 `planned_at = created_at` 的补发记录，不覆盖已手工调整的时间。
 
-`import_catchup` 的 `order` 为大于等于 1 的整数，不再限制 1–10；可按顺序唯一键幂等导入。省略 `order` 时自动追加到当前最高补发顺序之后。
+`import_catchup` 的 `order` 为大于等于 1 的整数，在**同一补发任务批次**内唯一；不再限制 1–10。省略 `order` 时自动追加到该批次当前最高顺序之后。未指定 `catchupBatchId` / `catchupBatchTitle` 时，默认写入历史首批批次（与 `0170` 回填批次相同），保证脚本批量导入仍落在同一任务里。指定 `catchupBatchTitle` 可新建批次；指定 `catchupBatchId` 可追加到已有进行中批次。
 
 在仓库运行：
 
@@ -46,7 +48,7 @@ done
 1. **先** POST `{"action":"claim_pending","claimedBy":"t3_schedule"}`（或 `grokbot_schedule`）。服务器在普通 `pending` 队列（`catchup_order IS NULL`）中，按 `planned_at`（缺省则 `created_at`）**到期**先后认领最早的一条，**不限制**建单时的 `invoked_by`。返回含 `job`、`token`、`tokenExpiresAt`；`job.invokedBy` / `job.createdBy` 保留建单者，`job.claimedBy` 为本次认领方。`job: null` 表示没有可到期的普通排队单。
 2. 仅当 `claim_pending` 返回 `job: null` 时，再 POST `{"action":"claim_catchup"}`。补发专用，不与普通排队混用。
 3. 当天正常两篇按上述两个时段分开发布；补发另计一篇，由早间任务在普通单领完后走 `claim_catchup` 领取，下午任务只续跑当天已领取且未完成的同一篇，不另领新稿。
-4. `claim_catchup`：服务器按上海日期，选择顺序最前、计划时间已到、未完成且此前未领取过的补稿。每日主键保证重复、并发调用都只能取得同一篇；当天完成也不能再领下一篇。未完成不自动续跑，次日直接领取下一篇未领取的补稿，旧稿留在记录中。返回 `job: null` 时没有到期补稿。
+4. `claim_catchup`：服务器按上海日期，在**最早尚未完结的补发任务批次**内，选择 `catchup_order` 最前、计划时间已到、未完成且此前未领取过的补稿。可选传 `catchupBatchId` 只在该批次内领取。每日主键保证重复、并发调用都只能取得同一篇；当天完成也不能再领下一篇。未完成不自动续跑，次日直接领取下一篇未领取的补稿，旧稿留在记录中。返回 `job: null` 时没有到期补稿；响应含 `batchId`。
 5. 使用返回 `job.remaining`（补发）或认领到的 `platformIds`（普通）作为允许处理的平台。先到平台核验是否已有成稿；没有台账记录不能当作从未发布。已发布及审核中的已有证据会从 remaining 排除。跳过/取消为本轮终态，需要人工恢复时先调整计划，不自动重发。
 6. 补发场景下，对领取的文章仍可通过现有 `create` 管理 API 建本轮执行任务（remaining 平台），服务器再次检查当天名额、剔除历史成功平台。普通排队在 `claim_pending` 已返回 token 时，**不要**再对同一内容重复 `create`。
 7. 按 token 走现有 agent API 领取、回报、复盘、收尾；不要直接 SQL 写结果。计划行和本轮任务按文章归并。失败和草稿不自动续跑；平台收稿即报 `published`，附成稿或回执链接，备注写明投稿凭据和审核反馈。审核中、审核未通过都不重发。仅点击、草稿或提交前拦截不计发布。
@@ -59,13 +61,13 @@ done
 | --- | --- |
 | `create`（管理 API） | 建单；必填 `plannedAt`；`invokedBy` 记建单调用者 |
 | `claim_pending` | 认领到期普通 `pending` 单；`claimedBy` 记认领方；返回 token |
-| `claim_catchup` | 仅补发计划；按日与顺序 |
-| `merge_pending_catchup` | 将指定 `ids` 的普通 `pending` 单并入补发（追加 `catchup_order`），不取消。同一篇文章若有多条平台批，只给最早一批的锚定任务写入 `catchup_order`；同篇其余批保留为 `pending` 执行批、备注指向锚定任务，且不再被 `claim_pending` 领取。多篇则各占一个补发顺序。 |
-| `import_catchup` | 导入补发计划行；`order` 可大于 10，可省略以自动追加 |
+| `claim_catchup` | 仅补发计划；按日、批次与批次内顺序；可选 `catchupBatchId` |
+| `merge_pending_catchup` | 将指定 `ids` 的普通 `pending` 单并入补发任务（写入 `catchup_batch_id` 与批次内 `catchup_order`），不取消。须新建时传 `catchupBatchTitle`，追加时传 `catchupBatchId`。同一篇文章若有多条平台批，只给最早一批的锚定任务写入 `catchup_order`；同篇其余批保留为 `pending` 执行批、备注指向锚定任务，且不再被 `claim_pending` 领取。多篇则各占批次内一个补发顺序。 |
+| `import_catchup` | 导入补发计划行；`order` 在批次内唯一，可省略以自动追加；可带 `catchupBatchId` / `catchupBatchTitle` |
 
-后台任务台（非补发筛选）可多选普通 `pending` 任务，点「并入补发计划」，等价于 `merge_pending_catchup`。
+后台任务台（非补发筛选）可多选普通 `pending` 任务，点「并入补发任务」，选择新建补发任务或追加到进行中任务，等价于 `merge_pending_catchup`。
 
-本轮十篇及后续追加条目共用「核验与补发」汇总，进度按 `history.backlog` 计算。点击「查看任务」进入任务台（`?tab=jobs&scope=catchup`），按补发顺序查看逐篇状态、计划时间、回执和备注。筛选在合并执行批次后、分页前生效。
+「核验与补发」页按 `history.catchupBatches` 分任务展示进度；`history.backlog` 仍为跨批次扁平列表（先批次创建时间、再批次内顺序），供自动化与旧调用方使用。点击「查看任务」进入任务台（`?tab=jobs&scope=catchup`，可加 `batch=<批次 ID>` 只看一批），按批次内顺序查看逐篇状态、计划时间、回执和备注。筛选在合并执行批次后、分页前生效。
 
 历史统计在服务端读取所有任务与结果，独立于列表分页、筛选。文章口径是内容键+形态，无内容键按 URL；平台项是每篇每平台去重。历史 reviewing 并入已发布，收稿证据优先于非成功结果，其余按最新回报。文章状态按失败、待处理、已发、跳过、取消优先排序，故混合状态不是“全部平台发布率”；草稿计待处理。暂不计算百分比。聚合当前全量读取，与现有任务列表相同，规模明显增长时应改 SQL 聚合。
 

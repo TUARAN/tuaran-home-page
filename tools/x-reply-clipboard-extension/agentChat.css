@@ -33,8 +33,6 @@
 #x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"]) {
   display: flex;
   flex-direction: column;
-  width: 320px;
-  height: 400px;
   min-height: 0;
   max-width: calc(100vw - 24px);
   max-height: calc(100vh - 24px);
@@ -96,35 +94,6 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-}
-
-#x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"]) > .xrc-agent-resize {
-  position: absolute;
-  z-index: 50;
-}
-
-#x-reply-clipboard-panel .xrc-agent-resize.is-left {
-  top: 14px;
-  bottom: 8px;
-  left: 0;
-  width: 6px;
-  cursor: ew-resize;
-}
-
-#x-reply-clipboard-panel .xrc-agent-resize.is-top {
-  top: 0;
-  right: 8px;
-  left: 14px;
-  height: 6px;
-  cursor: ns-resize;
-}
-
-#x-reply-clipboard-panel .xrc-agent-resize.is-corner {
-  top: 0;
-  left: 0;
-  width: 14px;
-  height: 14px;
-  cursor: nwse-resize;
 }
 
 #x-reply-clipboard-panel .xrc-agent {
@@ -2163,30 +2132,8 @@
 
 #x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"]) {
   box-sizing: border-box;
-  width: 320px;
-  height: 400px;
   padding-bottom: var(--xrc-tabs-h);
   background: var(--xrc-elevated);
-}
-
-/* Edge dock: full height on the right edge; narrow windows keep the floating card. */
-@media (min-width: 1100px) {
-  #x-reply-clipboard-panel[data-xrc-home="agent"][data-xrc-dock="float"]:not([data-view="collapsed"]) {
-    top: 0 !important;
-    right: 0 !important;
-    bottom: 0 !important;
-    left: auto !important;
-    height: 100vh !important;
-    max-height: 100vh !important;
-    border-radius: 0;
-  }
-  #x-reply-clipboard-panel[data-xrc-home="agent"][data-xrc-dock="float"]:not([data-view="collapsed"]) > .xrc-agent-resize:is(.is-top, .is-corner) {
-    display: none;
-  }
-  #x-reply-clipboard-panel[data-xrc-home="agent"][data-xrc-dock="float"]:not([data-view="collapsed"]) .xrc-agent-resize.is-left {
-    top: 0;
-    bottom: 0;
-  }
 }
 
 #x-reply-clipboard-panel[data-xrc-home="agent"]:not([data-view="collapsed"]) > :is(.xrc-dev-update, .xrc-tab-role, .xrc-mini-progress) {

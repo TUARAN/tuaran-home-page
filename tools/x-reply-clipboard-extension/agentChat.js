@@ -4,9 +4,8 @@
   const PROTOCOL = "xrc-agent-turn/v2";
   const SESSION_KEY = "xrcAgentSessionV1";
   const SHELL_KEY = "xrcAgentShellV1";
-  const FRAME_KEY = "xrcAgentFrameV1";
-  const FRAME_DEFAULT = { width: 320, height: 400 };
-  const FRAME_MIN = { width: 280, height: 300 };
+  const shell = root.XrcPanelShell || require("./panelShell.js");
+  const { FRAME_KEY, FRAME_DEFAULT, FRAME_MIN, clampFrame, applyFrame } = shell;
   const MAX_TURNS = 40;
   const MAX_THREADS = 30;
   const MAX_ACTIVITY = 60;
@@ -791,53 +790,6 @@
     await storage.set({ [SHELL_KEY]: mode === "expanded" ? "expanded" : "narrow" });
   }
 
-  function clampFrame(frame, viewport) {
-    const viewW = Number(viewport?.width) || 1280;
-    const viewH = Number(viewport?.height) || 800;
-    const maxW = Math.max(FRAME_MIN.width, viewW - 24);
-    const maxH = Math.max(FRAME_MIN.height, viewH - 24);
-    return {
-      width: Math.round(Math.min(maxW, Math.max(FRAME_MIN.width, Number(frame?.width) || FRAME_DEFAULT.width))),
-      height: Math.round(Math.min(maxH, Math.max(FRAME_MIN.height, Number(frame?.height) || FRAME_DEFAULT.height)))
-    };
-  }
-
-  function viewportOf() {
-    return { width: root.innerWidth || 1280, height: root.innerHeight || 800 };
-  }
-
-  function applyFrame(panel, frame) {
-    const next = clampFrame(frame, viewportOf());
-    if (!panel?.dataset || panel.dataset.view === "collapsed") return next;
-    panel.dataset.xrcAgentWidth = String(next.width);
-    panel.dataset.xrcAgentHeight = String(next.height);
-    panel.dataset.xrcAgentFrame = "rail";
-    panel.dataset.xrcAgentRail = "icons";
-    if (panel.style) {
-      panel.style.width = `${next.width}px`;
-      panel.style.height = `${next.height}px`;
-      panel.style.maxWidth = `${next.width}px`;
-      panel.style.maxHeight = `${next.height}px`;
-    }
-    return next;
-  }
-
-  async function loadFrame(storage) {
-    if (!storage?.get) return { ...FRAME_DEFAULT };
-    const stored = await storage.get(FRAME_KEY);
-    const record = stored?.[FRAME_KEY] || {};
-    const width = Number(record.width) || FRAME_DEFAULT.width;
-    const legacyLarge = record.size === "large" || (record.rail === "full" && width >= 720);
-    if (legacyLarge) return { ...FRAME_DEFAULT };
-    return clampFrame({ width, height: Number(record.height) || FRAME_DEFAULT.height }, viewportOf());
-  }
-
-  async function saveFrame(storage, frame) {
-    if (!storage?.set) return;
-    const size = clampFrame(frame, viewportOf());
-    await storage.set({ [FRAME_KEY]: size });
-  }
-
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -1555,7 +1507,7 @@
   }
 
   // Bottom tabs; low-frequency pages and settings live on the 我的 page (⌘K opens it too).
-  const COCKPIT_TABS = globalThis.XrcPanelShell?.TABS || require("./panelShell.js").TABS;
+  const COCKPIT_TABS = shell.TABS;
   const THEME_CHOICES = [["system", "跟随系统"], ["light", "浅色"], ["dark", "深色"]];
   // Actions that work inside the 我的 page and keep it open.
   const MINE_STAYS = new Set(["theme", "theme-set", "ip", "reset", "save-persona", "forget-memory", "profile", "model", "model-page"]);
@@ -2061,61 +2013,6 @@
     }
   }
 
-  function restoreFrame(panel) {
-    if (!panel) return;
-    if (panel.dataset?.view === "collapsed") {
-      if (panel.style) {
-        panel.style.width = "";
-        panel.style.height = "";
-        panel.style.maxWidth = "";
-        panel.style.maxHeight = "";
-      }
-      return;
-    }
-    applyFrame(panel, {
-      width: panel.dataset?.xrcAgentWidth,
-      height: panel.dataset?.xrcAgentHeight
-    });
-  }
-
-  function bindResize(panel, host) {
-    if (!panel || panel.dataset?.xrcAgentResizeReady === "1") return;
-    if (panel.dataset) panel.dataset.xrcAgentResizeReady = "1";
-    for (const edge of ["left", "top", "corner"]) {
-      const handle = el("div", `xrc-agent-resize is-${edge}`);
-      handle.setAttribute("data-xrc-agent-resize", edge);
-      panel.append(handle);
-    }
-    panel.addEventListener("pointerdown", (event) => {
-      const handle = event.target?.closest?.("[data-xrc-agent-resize]");
-      if (!handle || (event.button != null && event.button !== 0)) return;
-      event.preventDefault?.();
-      const edge = handle.dataset?.xrcAgentResize || handle.getAttribute?.("data-xrc-agent-resize");
-      const startX = Number(event.clientX) || 0;
-      const startY = Number(event.clientY) || 0;
-      const start = clampFrame({
-        width: panel.dataset?.xrcAgentWidth,
-        height: panel.dataset?.xrcAgentHeight
-      }, viewportOf());
-      const move = (ev) => {
-        const next = { width: start.width, height: start.height };
-        if (edge === "left" || edge === "corner") next.width = start.width + (startX - (Number(ev.clientX) || 0));
-        if (edge === "top" || edge === "corner") next.height = start.height + (startY - (Number(ev.clientY) || 0));
-        applyFrame(panel, next);
-      };
-      const up = () => {
-        root.removeEventListener?.("pointermove", move);
-        root.removeEventListener?.("pointerup", up);
-        void saveFrame(storageOf(host), {
-          width: Number(panel.dataset?.xrcAgentWidth) || FRAME_DEFAULT.width,
-          height: panel.dataset?.xrcAgentHeight
-        });
-      };
-      root.addEventListener?.("pointermove", move);
-      root.addEventListener?.("pointerup", up);
-    });
-  }
-
   function clockText(ms) {
     const total = Math.max(0, Math.round((Number(ms) || 0) / 1000));
     const pad = (part) => String(part).padStart(2, "0");
@@ -2195,7 +2092,6 @@
     paintAccountReadout(rootNode, account);
     mirrorChrome(rootNode);
     paintRail(rootNode);
-    restoreFrame(panelOf(rootNode));
     noteMainStatus(rootNode, host);
     // Switching X accounts switches the memory card with it.
     const memoryAccount = currentAccount(host);
@@ -2280,7 +2176,7 @@
       event.stopPropagation?.();
       return runAction(rootNode, host, handle);
     });
-    bindResize(panel, host);
+    shell.bindFrame(panel, storage);
     const ticker = root.setInterval?.(() => {
       if (rootNode.isConnected === false) { root.clearInterval?.(ticker); return; }
       if (root.document?.hidden) return;
@@ -2288,7 +2184,6 @@
       paintRail(rootNode);
     }, 1000);
     ticker?.unref?.();
-    loadFrame(storage).then((frame) => applyFrame(panel, frame)).catch(() => applyFrame(panel, FRAME_DEFAULT));
     const loading = loadSession(storage).then((stored) => {
       const current = sessions.get(rootNode);
       if (hasTurns(current)) return current;

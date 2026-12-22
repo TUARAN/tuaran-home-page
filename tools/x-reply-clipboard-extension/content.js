@@ -50,12 +50,15 @@
     "mutual-followBack": ["xrc-docs-mutual-followback", "查看回关粉丝说明"],
     "mutual-targetFollow": ["xrc-docs-mutual-target", "查看关注候选说明"],
     poster: ["xrc-docs-poster-normal", "查看发布热点帖说明"],
+    "poster-mutual": ["xrc-docs-poster-mutual", "查看发布互关帖说明"],
+    "poster-xhs": ["xrc-docs-poster-xhs", "查看发布小红书帖说明"],
+    "reply-dm": ["xrc-docs-reply-dm", "查看回复私信说明"],
     "poster-en": ["xrc-docs-poster-en", "查看发布英文帖说明"],
     "poster-premium": ["xrc-docs-poster-premium", "查看发布文字图片帖说明"],
     "poster-x": ["xrc-docs-poster-x", "查看发布 X 主题帖说明"],
     article: ["xrc-docs-article", "查看写文章说明"],
     "site-forward": ["xrc-docs-site-forward", "查看转发站长帖说明"],
-    "community-share": ["xrc-docs-community-share", "查看分发社群帖说明"],
+    "community-share": ["xrc-docs-community-share-rules", "查看分发社群帖说明"],
     "community-copy": ["xrc-docs-community-copy", "查看发送社群问候说明"],
     "prune-posts": ["xrc-docs-prune-posts", "查看清理低质帖说明"],
     "prune-replies": ["xrc-docs-prune-replies", "查看清理差评论说明"]
@@ -252,7 +255,7 @@
       sent.catch((error) => { noteExtensionContextFailure(error); });
     }
   }
-  const DOCS_BASE_URL = "https://x.2aran.com/docs";
+  const DOCS_BASE_URL = "https://x.2aran.com/theory";
   const DOCS_SECTION_HASH = {
     "xrc-docs-flow": "flow",
     "xrc-docs-schedule": "task-window-plan",
@@ -392,7 +395,7 @@
     "retry-exhausted": {
       label: "重试耗尽",
       analysis: "同一任务多次启动或定位控件失败后被记下。常见于页面加载慢、控件文案变化或停在非预期页。",
-      advice: "打开该任务详情，确认页面是否停在预期位置；必要时刷新执行页，再等排班轮到。",
+      advice: "展开该任务卡，确认页面是否停在预期位置；必要时刷新执行页，再等排班轮到。",
     },
     "send-failed": {
       label: "发送失败",
@@ -407,7 +410,7 @@
     "self-healed": {
       label: "自动修复",
       analysis: "任务启动一直没被确认，插件关掉了旧执行页签，轮到时在新页签重新启动。每项任务每天最多 2 次，X 的限制提示不在此列。",
-      advice: "不用处理；同一项一天里修了 2 次仍没启动，再看任务详情里的原因。",
+      advice: "不用处理；同一项一天里修了 2 次仍没启动，再看任务卡里的原因。",
     },
     "storage-failed": {
       label: "记录失败",
@@ -2441,12 +2444,37 @@
     void refreshScheduleView();
   }
 
+  function setTaskDisclosure(row, button, expanded) {
+    const mode = button.dataset.xrcInspectTask;
+    const name = mode === "reply-dm" ? "回复私信" : TASK_MODE_LABELS[mode] || "任务";
+    let actions = row.querySelector(".ia-task-actions");
+    if (!actions) {
+      actions = document.createElement("div");
+      actions.className = "ia-task-actions";
+      actions.id = "xrc-actions-" + (row.classList.contains("xrc-library-card") ? "library-" : "queue-") + mode;
+      button.setAttribute("aria-controls", actions.id);
+      const target = TASK_DOCS_TARGETS[mode]?.[0]?.replace(/^xrc-docs-/, "");
+      const controls = document.createElement("button");
+      controls.type = "button";
+      controls.textContent = mode === "reply-dm" ? "打开私信" : "启停与设置";
+      controls.addEventListener("click", () => openTaskSubpage(mode));
+      actions.append(PlatformBoard.ruleLink(target, name), controls);
+      row.querySelector(".xrc-schedule-item-main").append(actions);
+    }
+    actions.hidden = !expanded;
+    button.setAttribute("aria-expanded", String(expanded));
+    button.textContent = expanded ? "收起" : "查看";
+    button.title = button.textContent + name;
+  }
+
   function focusScheduleDeskTask(panel, mode) {
-    const key = String(mode || "").trim();
-    if (!panel || !key) return;
+    if (!panel || !mode) return;
     panel.querySelectorAll(".xrc-schedule-item.is-flash").forEach((row) => row.classList.remove("is-flash"));
-    const row = panel.querySelector(`[data-xrc-schedule-desk] .xrc-schedule-item[data-mode="${CSS.escape ? CSS.escape(key) : key}"]`);
-    if (!row || row.hidden) return;
+    const row = [...panel.querySelectorAll("[data-xrc-schedule-desk] .xrc-schedule-item[data-mode]")]
+      .find(item => item.dataset.mode === mode && !item.hidden);
+    if (!row) return;
+    const button = row.querySelector("[data-xrc-inspect-task]");
+    if (button) setTaskDisclosure(row, button, true);
     row.classList.add("is-flash");
     if (typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "nearest", inline: "nearest" });
     window.setTimeout(() => row.classList.remove("is-flash"), 1400);
@@ -2998,8 +3026,8 @@
         || (taskSchedule.enabled && !deskHome && selectedTaskMode === mode ? "start" : "");
       if (action === "none") return true;
       if (action === "inspect") {
-        selectTaskForInspection(mode);
-        state.status = `已查看${TASK_MODE_LABELS[mode] || "任务"}详情；排班未改变`;
+        openScheduleBoard(mode);
+        state.status = `已展开${TASK_MODE_LABELS[mode] || "任务"}，排班未改变`;
         renderPanel();
         return true;
       }
@@ -3422,12 +3450,13 @@
             ["剩余", wait.remaining ? formatClock(wait.remaining) : ""],
             ["说明", wait.detail]
           ])
-          : joinScheduleFields([["说明", "点击查看任务子页"]]);
+          : joinScheduleFields([["说明", "点击展开任务卡"]]);
         const go = document.createElement("button");
         go.type = "button";
         go.dataset.xrcFlowTaskOpen = task.key;
+        go.onclick = () => openScheduleBoard(task.key);
         go.textContent = "查看";
-        go.title = `查看${task.label}子页，不改变排班`;
+        go.title = `展开${task.label}任务卡，不改变排班`;
         row.append(name, status, note, go);
         return row;
       }));
@@ -3900,7 +3929,8 @@
         enter.className = "xrc-schedule-card-go";
         enter.dataset.xrcInspectTask = task.mode;
         enter.textContent = "查看";
-        enter.title = `查看${task.label}子页`;
+        enter.setAttribute("aria-expanded", "false");
+        enter.title = `查看${task.label}`;
         side.append(status, enter);
         head.append(document.createElement("strong"), side);
         body.append(head, document.createElement("small"));
@@ -3994,14 +4024,8 @@
               : "missing"
           );
       }
-      const enter = row.querySelector("[data-xrc-inspect-task]");
-      if (enter) {
-        enter.dataset.xrcInspectTask = task.mode;
-        enter.textContent = "查看";
-        enter.title = phase === "now" ? "查看当前任务详情" : `查看${task.label}子页`;
-      }
       if (note) {
-        if (!enabled) note.textContent = "未勾选，不参与自动排班；仍可查看子页手动启停";
+        if (!enabled) note.textContent = "未加入排班，可手动启动";
         else {
           const liveDetail = pulse === "running" ? String((typeof deskPluginRuntime === "function" ? deskPluginRuntime() : pluginRuntime)?.tasks?.[task.mode]?.detail || "").trim() : "";
           const wait = pulse === "running"
@@ -4062,7 +4086,10 @@
             badge.textContent = "调试中";
             card.querySelector("strong").append(badge);
           }
-          card.querySelector("button").dataset.xrcInspectTask = task.mode;
+          const enter = card.querySelector("button");
+          enter.dataset.xrcInspectTask = task.mode;
+          enter.setAttribute("aria-expanded", "false");
+          enter.title = "查看" + task.label;
           groupList.append(card);
         }
         card.draggable = !task.manualOnly && task.mode !== nowMode;
@@ -4075,7 +4102,6 @@
           card.querySelector(".xrc-schedule-item-status").textContent = "手动启动";
         }
         card.querySelector("small").textContent = task.manualOnly ? "仅个人会话 · 可每 10 分钟检查" : formatScheduleCardNote(task, null);
-        card.querySelector("button").title = `查看${task.label}详情`;
         card.dataset.selected = String(enabled);
         card.hidden = Boolean(enabled || task.mode === nowMode);
       }
@@ -4238,7 +4264,7 @@
       if (summary.counts.running) {
         return {
           label: USER_STATE_LABELS.running,
-          hint: "有任务正在执行；单项启停在任务子页。",
+          hint: "有任务正在执行；展开任务卡后点「启停与设置」。",
           status: "running",
           action: "",
           canStop: true,
@@ -4273,7 +4299,7 @@
     if (summary.counts.running) {
       return {
         label: USER_STATE_LABELS.running,
-        hint: "有任务正在执行；单项启停在任务子页。",
+        hint: "有任务正在执行；展开任务卡后点「启停与设置」。",
         status: "running",
         action: "",
         canStop: true,
@@ -4515,9 +4541,9 @@
       }
       if (status) status.textContent = model.status;
       const opensDetail = Boolean(model.key && model.key !== "placeholder" && !model.placeholder);
-      card.title = opensDetail ? `打开任务详情 · ${model.title}` : (model.status || model.title);
+      card.title = opensDetail ? `展开任务卡 · ${model.title}` : (model.status || model.title);
       card.setAttribute("aria-label", opensDetail
-        ? `${model.phaseLabel || "任务"} ${model.title}，${model.status}，打开任务详情`
+        ? `${model.phaseLabel || "任务"} ${model.title}，${model.status}，展开任务卡`
         : model.title);
       const current = track.children[index];
       if (current !== card) track.insertBefore(card, current || null);
@@ -9725,8 +9751,7 @@
       openAdvanced() { openScheduleBoard(); },
       openRuntime() {
         const mode = validTaskKey(taskSchedule.current);
-        if (mode) openTaskSubpage(mode);
-        if (!mode) openScheduleBoard();
+        openScheduleBoard(mode);
       },
       showChat() {
         const panel = document.getElementById(PANEL_ID);
@@ -9859,7 +9884,7 @@
             </div>
             <div class="xrc-today-detail">
               <div class="xrc-today-tasks" data-xrc-today-tasks aria-label="评论类任务今日统计">
-                ${TODAY_TASKS.map(([mode, label, category]) => `<button type="button" class="xrc-today-task" data-category="${category}" data-xrc-today-task-open="${mode}"${category === "comment" ? "" : " hidden"} title="打开任务详情 · ${label}"><span>${label}</span><b data-xrc-today-task="${mode}">0</b></button>`).join("")}
+                ${TODAY_TASKS.map(([mode, label, category]) => `<button type="button" class="xrc-today-task" data-category="${category}" data-xrc-today-task-open="${mode}"${category === "comment" ? "" : " hidden"} title="展开任务卡 · ${label}"><span>${label}</span><b data-xrc-today-task="${mode}">0</b></button>`).join("")}
                 <button type="button" class="xrc-today-task" data-category="comment" data-xrc-today-task-open="reply-dm" title="打开个人私信检查"><span>回复私信</span><b>›</b></button>
               </div>
             </div>
@@ -10115,9 +10140,9 @@
         </div>
         <div class="xrc-task-subnav xrc-subpage-head xrc-page-head" data-xrc-task-subnav data-xrc-task-subpage hidden>
           <header class="xrc-plate-head xrc-task-subnav-head xrc-subpage-head-inner">
-            <button type="button" class="xrc-task-subnav-back xrc-subpage-back" data-xrc-desk-back aria-label="返回首页">← 返回首页</button>
-            <span class="xrc-task-subnav-title xrc-subpage-title" aria-label="任务详情">
-              <b>任务详情</b><i aria-hidden="true">›</i><strong data-xrc-task-subnav-label>任务</strong>
+            <button type="button" class="xrc-task-subnav-back xrc-subpage-back" data-xrc-desk-back aria-label="返回看板">← 返回看板</button>
+            <span class="xrc-task-subnav-title xrc-subpage-title" aria-label="任务操作">
+              <b>任务操作</b><i aria-hidden="true">›</i><strong data-xrc-task-subnav-label>任务</strong>
             </span>
             <button type="button" class="xrc-task-docs-link" data-xrc-task-docs data-xrc-docs-target="xrc-docs-reply-timeline" aria-label="查看任务说明" title="查看任务说明"><svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true" focusable="false"><circle cx="8" cy="4.2" r="1.15" fill="currentColor"/><path d="M8 7.15v5.15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
           </header>
@@ -10131,7 +10156,7 @@
           </div>
           <div class="xrc-mutual-actions">
             <section class="xrc-mutual-card" data-xrc-mutual-card="unfollow">
-              <div><b>01</b><span><strong>清理未回关</strong><small>只清理没有回关的人。认不出「关注了你」时跳过</small></span></div>
+              <div><b>01</b><span><strong>清理未回关</strong></span></div>
               <div class="xrc-task-section">
                 ${taskSectionHead("运行", "启停与选项")}
                 <div class="xrc-unfollow-modes" role="group" aria-label="取关模式">
@@ -10149,7 +10174,7 @@
               ${taskScheduleConfigMarkup("mutual-unfollow", "清理未回关")}
             </section>
             <section class="xrc-mutual-card" data-xrc-mutual-card="unfollowNonSc">
-              <div><b>02</b><span><strong>清理非简中</strong><small>名字或简介没有简体字。英文、日文、繁体都算。约每周一次</small></span></div>
+              <div><b>02</b><span><strong>清理非简中</strong></span></div>
               <div class="xrc-task-section">
                 ${taskSectionHead("运行", "启停与选项")}
                 <div class="xrc-unfollow-modes" role="group" aria-label="取关模式">
@@ -10157,7 +10182,6 @@
                   <label><input type="radio" name="xrc-unfollow-nonsc-mode" value="auto" data-xrc-unfollow-mode><span><strong>自动模式</strong><small>按速度档自动取关</small></span></label>
                 </div>
                 <div data-xrc-unfollow-auto-options>${cleanupPaceTableHtml({ weekly: true })}</div>
-                <p class="xrc-pace-note">认不出名字时跳过。只有简体字，或汉字分不清简繁时留下。</p>
                 <div class="xrc-unfollow-review"><div class="xrc-unfollow-review-head"><strong>待人工核对清单</strong><button type="button" data-xrc-unfollow-nonsc-export>导出 JSON</button></div><div data-xrc-unfollow-nonsc-review-list></div></div>
                 <div class="xrc-flow-end">
                   <div class="xrc-mutual-stats" data-xrc-mutual-stats="unfollowNonSc">正在读取待取关清单</div>
@@ -10168,11 +10192,10 @@
               ${taskScheduleConfigMarkup("mutual-unfollowNonSc", "清理非简中")}
             </section>
             <section class="xrc-mutual-card" data-xrc-mutual-card="followBack">
-              <div><b>03</b><span><strong>回关粉丝</strong><small>自己的 Followers 页，和关注候选同频</small></span></div>
+              <div><b>03</b><span><strong>回关粉丝</strong></span></div>
               <div class="xrc-task-section">
                 ${taskSectionHead("运行", "速度与启停")}
                 <div data-xrc-follow-pace>${followPaceTableHtml()}</div>
-                <p class="xrc-config-note">一次回关 15 人，X 会提示超过限制。想避开这次提示，选 5 人或 10 人。排班间隔和关注候选一样。</p>
                 <p class="xrc-pace-now" data-xrc-follow-now>当前尚未开始</p>
                 <div class="xrc-flow-end">
                   <div class="xrc-mutual-stats" data-xrc-mutual-stats="followBack" hidden>本次回关 0</div>
@@ -10183,11 +10206,10 @@
               ${taskScheduleConfigMarkup("mutual-followBack", "回关粉丝")}
             </section>
             <section class="xrc-mutual-card" data-xrc-mutual-card="targetFollow">
-              <div><b>04</b><span><strong>关注候选</strong><small>每次任务直接换成五个新人</small></span></div>
+              <div><b>04</b><span><strong>关注候选</strong></span></div>
               <div class="xrc-task-section">
                 ${taskSectionHead("运行", "人数与启停")}
                 <div data-xrc-target-follow-pace>${targetFollowPaceTableHtml()}</div>
-                <p class="xrc-config-note">一次关注 15 人，X 会提示超过限制。想避开这次提示，选 5 人或 10 人。</p>
                 <div class="xrc-flow-end">
                   <div class="xrc-mutual-stats" data-xrc-mutual-stats="targetFollow">本次关注 0/15 · 今日关注 0/300 目标（上限 400）</div>
                   <p class="xrc-button-note" data-xrc-button-note hidden><strong></strong><span></span></p>
@@ -10282,7 +10304,6 @@
           <section class="xrc-post-flow" aria-label="转发站长帖">
             <div class="xrc-task-section">
               ${taskSectionHead("运行", "每天一篇长文")}
-              <p class="xrc-pace-now">北京时间 14:00 后，领取一篇 2aran.com 文章，保留结构、链接、表格、Mermaid 和正文图片，发布为 X Article。每天成功一篇后等到次日。</p>
               <label class="xrc-grok-toggle">
                 <input type="checkbox" data-xrc-site-forward-table>
                 <span>表格改为文字</span>
@@ -10302,7 +10323,6 @@
           <section class="xrc-post-flow" data-xrc-community-share-panel aria-label="分发社群帖">
             <div class="xrc-task-section">
               ${taskSectionHead("运行", "最新帖发送到可用群聊")}
-              <p class="xrc-pace-now">选中所有可点击的群聊后，只点一次 Send；多选后页面显示 Send separately 时，同样只点这一次。选择窗关闭或出现新提示，且没有失败提示，就记成功。</p>
               <p class="xrc-pace-now" data-xrc-community-now>当前尚未开始</p>
               <div class="xrc-flow-end">
                 <p class="xrc-button-note" data-xrc-button-note hidden><strong></strong><span></span></p>
@@ -10314,7 +10334,6 @@
           <section class="xrc-post-flow" data-xrc-community-copy-panel aria-label="发送社群问候" hidden>
             <div class="xrc-task-section">
               ${taskSectionHead("运行", "定时问安")}
-              <p class="xrc-pace-now">北京时间每档开放 15 分钟，错过不补。问候先发布为纯文字帖，再分享到可用群聊。</p>
               <p class="xrc-pace-now" data-xrc-community-copy-slots>08:00 早安 ｜ 12:00 午安 ｜ 22:00 晚安</p>
               <p class="xrc-pace-now" data-xrc-community-copy-now>当前尚未开始</p>
               <div class="xrc-flow-end">
@@ -10367,7 +10386,6 @@
                   <div data-xrc-reply-pace-notifications>${notificationPaceTableHtml()}</div>
                   <div data-xrc-reply-pace-kol>${kolPaceTableHtml()}</div>
                   <p class="xrc-pace-now"><span data-xrc-pace-now>当前尚未开始</span><button class="xrc-boundary-info" type="button" data-xrc-boundary-info aria-label="异常监控" title="异常监控"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8.2h2.4l1.5-3.4 2.3 6.6 1.5-3.2h5.3"/></svg></button></p>
-                  <p class="xrc-pace-browse">评论前会在这条帖子上随机停留 1、3、5 或 8 秒，再回复。</p>
                 </div>
                 <label class="xrc-grok-toggle">
                   <input type="checkbox" data-xrc-grok-invite>
@@ -10685,7 +10703,7 @@
       const feedback = (text) => { desk.querySelector("[data-xrc-workspace-feedback]").textContent = text; };
       const saveParticipation = async (mode, enabled) => {
         if (!FLOW_TASKS.some(([key]) => key === mode)) return;
-        if (mode === liveScheduleOccupant()) { feedback("当前执行中的任务请先在详情页暂停。"); renderPanel(); return; }
+        if (mode === liveScheduleOccupant()) { feedback("请先在「启停与设置」中暂停当前任务。"); renderPanel(); return; }
         participationSaving = true;
         try {
           const rules = { ...taskSchedule.rules, [mode]: { ...ensureScheduleRuleDefaults(mode, taskSchedule.rules?.[mode]), enabled } };
@@ -10776,7 +10794,7 @@
         desk.querySelectorAll("[data-xrc-drop]").forEach((zone) => zone.classList.remove("is-drag-over"));
       });
       panel.querySelectorAll("[data-xrc-desk-home], [data-xrc-desk-back]").forEach((button) => {
-        button.addEventListener("click", () => openScheduleDesk());
+        button.addEventListener("click", () => button.hasAttribute("data-xrc-desk-back") ? openScheduleBoard(selectedTaskMode) : openScheduleDesk());
       });
       panel.querySelectorAll("[data-xrc-schedule-open]").forEach((button) => {
         button.addEventListener("click", () => openScheduleBoard());
@@ -10786,7 +10804,7 @@
         button.addEventListener("click", () => {
           hubOpen = false;
           configOpen = false;
-          openTaskSubpage(button.dataset.xrcAgentOpenTask);
+          openScheduleBoard(button.dataset.xrcAgentOpenTask);
         });
       });
       panel.querySelector("[data-xrc-schedule-close]")?.addEventListener("click", () => closeScheduleBoard());
@@ -10794,7 +10812,7 @@
       panel.querySelector("[data-xrc-alerts-close]")?.addEventListener("click", () => closeAlertsBoard());
       panel.querySelector("[data-xrc-open-home-task]")?.addEventListener("click", (event) => {
         const mode = event.currentTarget?.dataset?.xrcOpenHomeTask;
-        if (mode) openTaskSubpage(mode);
+        if (mode) openScheduleBoard(mode);
       });
       panel.querySelectorAll("[data-xrc-live-tab]").forEach((button) => {
         button.addEventListener("click", () => {
@@ -10811,12 +10829,12 @@
         const chip = event.target.closest?.("[data-xrc-today-task-open]");
         const mode = chip?.dataset?.xrcTodayTaskOpen;
         if (!mode || chip?.hidden) return;
-        openTaskSubpage(mode);
+        openScheduleBoard(mode);
       });
       panel.querySelector("[data-xrc-idle-window-alert]")?.addEventListener("click", (event) => {
         const open = event.target.closest?.("[data-xrc-idle-open]");
         if (open?.dataset?.xrcIdleOpen) {
-          openTaskSubpage(open.dataset.xrcIdleOpen);
+          openScheduleBoard(open.dataset.xrcIdleOpen);
           return;
         }
         const dismiss = event.target.closest?.("[data-xrc-idle-dismiss]");
@@ -10839,26 +10857,16 @@
         const card = event.target.closest?.(".xrc-home-schedule-card");
         if (!card) return;
         const mode = card.dataset.mode;
-        // 未排班 / 可添加卡也保留 mode，整卡与分类徽章都进对应任务详情；排班台只用页脚链接。
-        if (mode) openTaskSubpage(mode);
+        if (mode) openScheduleBoard(mode);
       });
       scheduleCarousel?.addEventListener("pointerenter", () => stopHomeScheduleCarousel());
       scheduleCarousel?.addEventListener("pointerleave", () => startHomeScheduleCarousel(panel));
       window.addEventListener("resize", () => syncHomeScheduleCarousel(panel, homeScheduleCarouselPage), { passive: true });
-      const openDeskTask = (mode) => {
-        if (mode) openTaskSubpage(mode);
-      };
-      const onScheduleDeskActivate = (event) => {
-        if (event.target.closest?.("input, select, textarea, label")) return;
-        const go = event.target.closest?.("[data-xrc-inspect-task]");
-        if (go?.dataset?.xrcInspectTask) openDeskTask(go.dataset.xrcInspectTask);
-      };
-      panel.querySelector("[data-xrc-schedule-desk]")?.addEventListener("click", onScheduleDeskActivate);
-      panel.querySelector("[data-xrc-schedule-desk]")?.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        if (!event.target.closest?.("[data-xrc-inspect-task]")) return;
-        event.preventDefault();
-        onScheduleDeskActivate(event);
+      // Native buttons already dispatch click on Enter and Space.
+      desk.addEventListener("click", event => {
+        const button = event.target.closest?.("[data-xrc-inspect-task]");
+        if (!button) return;
+        setTaskDisclosure(button.closest(".xrc-schedule-item"), button, button.getAttribute("aria-expanded") !== "true");
       });
       panel.addEventListener("change", (event) => {
         const target = event.target;
@@ -11145,8 +11153,6 @@
       const replyActive = viewingLiveReply && Boolean(plan && (state.running || state.total || state.pageCount || state.completedRounds));
       const kolProgress = `@${currentKolHandleFromPath() || "大V"} ${state.pageCount}/${currentRoundTarget()} 条 · 本次共 ${state.total} 条`;
       const paceNow = panel.querySelector("[data-xrc-pace-now]");
-      const browseNote = panel.querySelector(".xrc-reply-body .xrc-pace-browse");
-      if (browseNote) browseNote.hidden = replyViewKey !== "timeline";
       const boundaryInfo = panel.querySelector("[data-xrc-boundary-info]");
       if (boundaryInfo) boundaryInfo.hidden = replyViewKey === "notifications";
       const replyProgress = replyViewKey === "notifications" && viewingLiveReply
@@ -11736,7 +11742,7 @@
       const taskTitle = `${TASK_MODE_LABELS[viewKey] || TASK_MODE_LABELS[selectedTaskMode] || "任务"}${["poster-x", "poster-xhs"].includes(viewKey) ? " · 调试中" : ""}`;
       if (subnavLabel) subnavLabel.textContent = taskTitle;
       const titleWrap = subnav.querySelector(".xrc-subpage-title");
-      if (titleWrap) titleWrap.setAttribute("aria-label", `任务详情 > ${taskTitle}`);
+      if (titleWrap) titleWrap.setAttribute("aria-label", `任务操作 > ${taskTitle}`);
       const docsLink = subnav.querySelector("[data-xrc-task-docs]");
       const docs = TASK_DOCS_TARGETS[viewKey] || TASK_DOCS_TARGETS[selectedTaskMode];
       if (docsLink && docs) {

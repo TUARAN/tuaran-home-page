@@ -724,3 +724,54 @@ test('CSDN 失败保留勾选，额度冷却等待，待核对不能重发，成
     assert.equal(card.children[1].children[2].children[0].disabled, needsReview)
   }
 })
+
+test('任务规则逐项直达站点，X 原地展开和收起均不启动任务、切换页签或重建控件', () => {
+  const ctx = fixture()
+  const manual = readFileSync(new URL('../../app/(site)/resources/x-reply-clipboard-extension/docs/ManualChapters.jsx', import.meta.url), 'utf8')
+  const content = read('content.js')
+  const operations = []
+  ctx.openTaskSubpage = mode => operations.push(mode)
+  vm.runInContext(content.slice(content.indexOf('  const TASK_MODE_LABELS ='), content.indexOf('  const STORAGE_KEY =')) +
+    content.slice(content.indexOf('  function setTaskDisclosure'), content.indexOf('  function focusScheduleDeskTask')) +
+    '\nglobalThis.modes = [...Object.keys(TASK_MODE_LABELS), "reply-dm"]', ctx)
+  const seen = new Set()
+  function verify(link) {
+    assert.equal(link.tag, 'a')
+    assert.equal(link.target, '_blank')
+    assert.equal(link.rel, 'noopener noreferrer')
+    const url = new URL(link.href)
+    assert.equal(url.origin + url.pathname, 'https://x.2aran.com/theory')
+    assert.notEqual(url.hash, '#tasks')
+    assert.ok(!seen.has(url.hash), url.hash)
+    seen.add(url.hash)
+    assert.equal(manual.split('id="' + url.hash.slice(1) + '"').length, 2, link.href)
+  }
+  for (const mode of ctx.modes) {
+    const main = ctx.document.createElement('div')
+    const button = ctx.document.createElement('button')
+    button.dataset.xrcInspectTask = mode
+    const row = ctx.document.createElement('li')
+    row.querySelector = selector => selector === '.ia-task-actions' ? main.children[0] : main
+    ctx.setTaskDisclosure(row, button, true)
+    const actions = main.children[0]
+    assert.equal(button.attrs['aria-controls'], actions.id)
+    assert.equal(button.attrs['aria-expanded'], 'true')
+    assert.equal(button.textContent, '收起')
+    verify(actions.children[0])
+    ctx.setTaskDisclosure(row, button, false)
+    assert.equal(actions.hidden, true)
+    assert.equal(button.textContent, '查看')
+    ctx.setTaskDisclosure(row, button, true)
+    assert.equal(main.children.length, 1)
+    assert.equal(actions.hidden, false)
+    assert.deepEqual(operations, [])
+    actions.children[1].click()
+    assert.equal(operations.pop(), mode)
+  }
+  const xhs = require('../../tools/x-reply-clipboard-extension/xhs/tasks.js')
+  for (const platform of [jj, xhs, csdn]) {
+    const list = ctx.document.createElement('div')
+    ctx.PlatformBoard.taskCards(list, platform.TASKS, {}, () => ({}))
+    for (const card of list.children.slice(1)) verify(card.children[1].children[1])
+  }
+})

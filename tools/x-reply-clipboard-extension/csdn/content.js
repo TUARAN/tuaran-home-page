@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.37.0"; } catch { return "5.37.0"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.37.1"; } catch { return "5.37.1"; }
   })();
 
   let panel;
@@ -320,16 +320,24 @@
   async function refreshPanel() {
     if (!panel) return;
     if (document.body && panel.parentNode !== document.body) document.body.append(panel);
-    try { await loadState(); } catch { ui.board?.error("本机日报读取失败，请刷新页面。"); return; }
+    try { await loadState(); } catch {
+      XrcPanelShell.liveMessage(ui.thread, "我暂时读不到插件状态，请刷新页面。");
+      ui.board?.error("本机日报读取失败，请刷新页面。");
+      return;
+    }
     const stateLabel = boardStatus();
     ui.stateLabel.textContent = stateLabel;
+    const pending = taskState.broadcast;
+    const summary = pending.needsReview ? "上次群发结果还没确认，请先核对 CSDN 发送记录。"
+      : !settings.enabled.broadcast ? (pending.lastResult === "success" ? "上次粉丝群发已提交，排班已暂停。" : "我在待命，粉丝群发没有开启排班。")
+      : !settings.username ? "我在等你绑定 CSDN 账号，请到「我的」核对。"
+      : pending.lastError ? `上次群发没有完成。原因是${pending.lastError}`
+      : pending.nextAt > Date.now() ? `粉丝群发已排班，我会在 ${formatTime(pending.nextAt)} 再检查。`
+      : "我在等待粉丝群发任务执行。";
+    XrcPanelShell.liveMessage(ui.thread, running ? "我正在核对账号和额度，处理粉丝群发。" :
+      XrcPanelShell.taskSentence(scheduler, { [TASK_ID]: "群发粉丝私信" }, settings.enabled.broadcast, summary));
     panel.dataset.running = running || settings.enabled.broadcast ? "true" : "false";
-    panel.dataset.collapsed = settings.panelCollapsed ? "true" : "false";
-    panel.dataset.expanded = settings.panelExpanded ? "true" : "false";
-    ui.collapse.setAttribute("aria-label", settings.panelCollapsed ? "展开面板" : "折叠面板");
-    ui.expand.setAttribute("aria-label", settings.panelExpanded ? "恢复面板大小" : "放大面板");
-    ui.collapse.title = settings.panelCollapsed ? "展开" : "折叠";
-    ui.expand.title = settings.panelExpanded ? "恢复" : "放大";
+    XrcPanelShell.paintSize(panel, ui.expand, settings.panelExpanded);
     if (ui.boardHint) ui.boardHint.textContent = `看板：排班与数据。当前对象：${audienceLabel()}；剩余名额以 CSDN 平台为准。`;
     renderBoardSummary();
     renderTaskCard();
@@ -368,27 +376,17 @@
     };
     const gear = headerButton("settings", "我的", "⚙");
     gear.onclick = () => showView(activeView === "mine" ? "chat" : "mine");
-    ui.collapse = headerButton("collapse", "折叠或展开", "−");
-    ui.collapse.onclick = async () => {
+    ui.expand = shell.sizeButton(panel, "csdnia-icon-button", async expanded => {
       const current = (await chrome.storage.local.get(core.SETTINGS_KEY))[core.SETTINGS_KEY];
       const next = core.normalizeSettings(current, taskState);
-      next.panelCollapsed = !next.panelCollapsed;
-      await chrome.storage.local.set({ [core.SETTINGS_KEY]: next });
+      await chrome.storage.local.set({ [core.SETTINGS_KEY]: { ...next, panelCollapsed: false, panelExpanded: expanded } });
       await refreshPanel();
-    };
-    ui.expand = headerButton("expand", "放大或恢复", "⤢");
-    ui.expand.onclick = async () => {
-      const current = (await chrome.storage.local.get(core.SETTINGS_KEY))[core.SETTINGS_KEY];
-      const next = core.normalizeSettings(current, taskState);
-      next.panelExpanded = !next.panelExpanded;
-      await chrome.storage.local.set({ [core.SETTINGS_KEY]: next });
-      await refreshPanel();
-    };
+    });
     const close = headerButton("close", "关闭（点工具栏图标重新打开）", "×");
     close.onclick = () => {
       if (shell) shell.dismiss(panel); else panel.hidden = true;
     };
-    actions.append(stateBadge, gear, ui.collapse, ui.expand, close);
+    actions.append(stateBadge, gear, ui.expand, close);
     header.append(brand, actions);
     panel.append(header);
 
@@ -396,7 +394,7 @@
     const { thread, chips } = XrcPanelShell.chat(ui.chatView, "例如：现在状态怎么样", handleSubmit);
     ui.thread = thread;
     ui.chips = chips;
-    appendAgentMessage("assistant", "在「我的」核对账号并预览文章，再到「看板」安排粉丝群发。");
+
     ui.boardView = element("div", "csdnia-view csdnia-board-view");
     ui.boardHint = element("p", "csdnia-hint", "看板：排班与数据。发送前请确认群发对象与文案。");
     ui.board = PlatformBoard.create({ metrics: [["success", "群发提交"], ["failed", "失败或未确认"], ["limited", "额度受限"]] });

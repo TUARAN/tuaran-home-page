@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 279,
+    "routes": 281,
     "redirects": 27,
     "private": 75,
-    "registeredStatic": 129,
-    "indexable": 148,
-    "canonical": 174,
-    "openGraph": 103,
-    "jsonLd": 73,
+    "registeredStatic": 131,
+    "indexable": 150,
+    "canonical": 176,
+    "openGraph": 105,
+    "jsonLd": 75,
     "errors": 8,
     "warnings": 139
   },
@@ -4309,6 +4309,46 @@
         "openGraph": false,
         "jsonLd": false,
         "ogUrls": []
+      }
+    },
+    {
+      "path": "/tools/tony-geo",
+      "file": "app/(site)/tools/tony-geo/page.jsx",
+      "kind": "static",
+      "registered": true,
+      "indexable": true,
+      "sitemap": true,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [
+          "/tools/tony-geo"
+        ],
+        "noindex": "inherited",
+        "openGraph": true,
+        "jsonLd": true,
+        "ogUrls": [
+          "/tools/tony-geo"
+        ]
+      }
+    },
+    {
+      "path": "/tools/tony-seo",
+      "file": "app/(site)/tools/tony-seo/page.jsx",
+      "kind": "static",
+      "registered": true,
+      "indexable": true,
+      "sitemap": true,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [
+          "/tools/tony-seo"
+        ],
+        "noindex": "inherited",
+        "openGraph": true,
+        "jsonLd": true,
+        "ogUrls": [
+          "/tools/tony-seo"
+        ]
       }
     },
     {

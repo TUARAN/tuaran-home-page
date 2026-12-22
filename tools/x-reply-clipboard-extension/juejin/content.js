@@ -628,7 +628,6 @@
         : `文章只存草稿 · ${modelReady ? "模型就绪" : "模型未就绪"}`;
     }
     if (activeView === "board") renderBoardData({ settings, state, scheduler }).catch(() => {});
-    XrcPanelShell.paintSize(panel, ui.expand, settings.panelExpanded);
     const statusLine = statusNode?.textContent?.trim();
     const signed = state.checkinDay === core.dayKey();
     const summary = state.checkinRetryAt > Date.now() && !signed && settings.enabled.checkin
@@ -686,11 +685,7 @@
     };
     ui.gear = headerButton("settings", "我的", "⚙");
     ui.gear.onclick = () => showSettings(!settingsOpen);
-    ui.expand = shell.sizeButton(panel, "jjia-icon-button", async expanded => {
-      const current = (await load()).settings;
-      await saveSettings({ ...current, panelCollapsed: false, panelExpanded: expanded });
-      await refreshPanel();
-    });
+    ui.expand = shell.sizeButton(panel, "jjia-icon-button");
     ui.close = headerButton("close", "关闭（点工具栏图标重新打开）", "×");
     ui.close.onclick = () => {
       if (settingsOpen) showSettings(false);
@@ -768,6 +763,7 @@
     footer.append(statusNode, ui.footerNote);
     panel.append(footer, ui.viewTabs);
     document.body.append(panel);
+    shell.bindFrame(panel);
     showView("chat");
     await refreshPanel();
   }

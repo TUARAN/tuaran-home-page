@@ -53,6 +53,42 @@
 /* 关闭后隐藏；工具栏图标发 xrc-panel-reopen 让面板重新出现（panelShell.js）。 */
 :is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel)[data-dismissed="true"] { display: none !important; }
 
+/* Shared floating frame. The lower right stays fixed while the edges move. */
+:is(#x-reply-clipboard-panel[data-xrc-dock="float"], #jjia-panel, #xhs-interaction-panel, #csdnia-panel)[data-xrc-agent-resize-ready="1"]:not([data-view="collapsed"]) {
+  position: fixed;
+  inset: auto 18px 18px auto;
+  box-sizing: border-box;
+  width: var(--ia-frame-width, 320px);
+  height: var(--ia-frame-height, 400px);
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  &[data-expanded="true"] {
+    width: calc(var(--ia-frame-width, 320px) * 1.5);
+    height: calc(var(--ia-frame-height, 400px) * 1.5);
+  }
+  & > .xrc-agent-resize {
+    position: absolute;
+    z-index: 50;
+    touch-action: none;
+    user-select: none;
+  }
+  & > .xrc-agent-resize.is-left { inset: 14px auto 8px 0; width: 6px; cursor: ew-resize; }
+  & > .xrc-agent-resize.is-top { inset: 0 8px auto 14px; height: 6px; cursor: ns-resize; }
+  & > .xrc-agent-resize.is-corner { inset: 0 auto auto 0; width: 14px; height: 14px; cursor: nwse-resize; }
+}
+
+/* Edge dock: full height on the right edge; narrow windows keep the floating card. */
+@media (min-width: 1100px) {
+  :is(#x-reply-clipboard-panel[data-xrc-dock="float"], #jjia-panel, #xhs-interaction-panel, #csdnia-panel)[data-xrc-agent-resize-ready="1"]:not([data-view="collapsed"]) {
+    inset: 0 0 0 auto;
+    height: 100vh !important;
+    max-height: 100vh;
+    border-radius: 0;
+    & > .xrc-agent-resize:is(.is-top, .is-corner) { display: none; }
+    & > .xrc-agent-resize.is-left { top: 0; bottom: 0; }
+  }
+}
+
 /* 头部图标按钮：四个平台同一套 SVG、同一尺寸。 */
 :is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel) .iaf-icon-button {
   display: grid;
@@ -179,7 +215,7 @@
   & > p:empty { display: none; }
   & .ia-chat-log {
     display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;
-    grid-auto-rows: max-content; gap: 8px; min-height: 40px; max-height: min(320px, 42vh); overflow: auto;
+    grid-auto-rows: max-content; gap: 8px; flex: 1 1 auto; min-height: 40px; overflow: auto;
   }
   & .ia-chat-log > div {
     justify-self: start; max-width: 92%; padding: 8px 10px; border-radius: 12px;
@@ -356,11 +392,6 @@
   & .ia-task-controls button { background: var(--task-accent); border: 0; color: white; margin-left: auto; }
   & :is(button, select, input):disabled { opacity: .5; cursor: not-allowed; }
   & :is(summary, button, input, select):focus-visible { outline: 2px solid var(--task-accent); outline-offset: 1px; }
-}
-
-#xhs-interaction-panel[data-expanded="true"] { width: min(520px, calc(100vw - 36px)); }
-:is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel)[data-expanded="true"] .ia-chat-log {
-  max-height: min(480px, 55vh);
 }
 
 /* The site owns task rules. Keep runtime controls in the card. */

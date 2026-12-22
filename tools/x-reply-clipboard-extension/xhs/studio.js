@@ -95,6 +95,7 @@
     if (modelCard) mineView.append(modelCard.element);
 
     panel.append(chatView, tasksView, mineView, tabs);
+    XrcPanelShell.bindFrame(panel);
 
     let data = { settings: taskApi.defaultSettings(), state: taskApi.normalizeState({}), scheduler: {}, facts: {} };
     let activeView = "chat";

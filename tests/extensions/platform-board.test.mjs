@@ -775,3 +775,76 @@ test('任务规则逐项直达站点，X 原地展开和收起均不启动任务
     for (const card of list.children.slice(1)) verify(card.children[1].children[1])
   }
 })
+
+test('X、掘金、小红书与 CSDN 共用拖拽尺寸，贴边调宽保留悬浮高度，取消不写入', async () => {
+  const ctx = fixture()
+  const shell = ctx.XrcPanelShell
+  const listeners = new Set(), writes = []
+  const key = shell.FRAME_KEY
+  let saved = { width: 360, height: 490 }
+  ctx.chrome = { storage: {
+    onChanged: { addListener(fn) { listeners.add(fn) }, removeListener(fn) { listeners.delete(fn) } },
+    local: {
+      async get() { return { [key]: saved } },
+      async set(patch) {
+        writes.push(patch)
+        saved = patch[key]
+        for (const fn of listeners) fn({ [key]: { newValue: saved } }, 'local')
+      }
+    }
+  } }
+  ctx.innerWidth = 1400
+  ctx.innerHeight = 810
+  ctx.matchMedia = () => ({ matches: ctx.innerWidth >= 1100 })
+  function mount(id) {
+    const panel = ctx.document.createElement('section')
+    panel.id = id
+    panel.style = { setProperty(name, value) { this[name] = value } }
+    panel.querySelector = () => panel.zoom || null
+    panel.getBoundingClientRect = () => ({
+      width: Number(panel.dataset.xrcAgentWidth) * (panel.zoom ? 1.5 : 1),
+      height: ctx.innerWidth >= 1100 ? ctx.innerHeight : Number(panel.dataset.xrcAgentHeight) * (panel.zoom ? 1.5 : 1)
+    })
+    shell.bindFrame(panel)
+    shell.bindFrame(panel)
+    assert.deepEqual(panel.children.map(el => el.attrs['data-xrc-agent-resize']), ['left', 'top', 'corner'])
+    return panel
+  }
+  const panels = ['x-reply-clipboard-panel', 'jjia-panel', 'xhs-interaction-panel', 'csdnia-panel'].map(mount)
+  await new Promise(resolve => setImmediate(resolve))
+  const drag = (handle, dx, dy, end = 'pointerup') => {
+    const point = { pointerId: 5, button: 0, clientX: 400, clientY: 350, preventDefault() {}, stopPropagation() {} }
+    handle.setPointerCapture = id => assert.equal(id, 5)
+    handle.pointerdown(point)
+    handle.pointermove({ ...point, pointerId: 6, clientX: 0 })
+    handle.pointermove({ ...point, clientX: 400 - dx, clientY: 350 - dy })
+    handle[end]({ ...point, type: end })
+    handle.lostpointercapture({ ...point, type: 'lostpointercapture' })
+  }
+  drag(panels[1].children[0], 80, 150)
+  for (const panel of panels) {
+    assert.equal(panel.style['--ia-frame-width'], '440px')
+    assert.equal(panel.style['--ia-frame-height'], '490px')
+  }
+  ctx.innerWidth = 800
+  drag(panels[2].children[1], 90, -40)
+  assert.deepEqual({ ...saved }, { width: 440, height: 450 })
+  drag(panels[3].children[2], 1000, 1000)
+  assert.deepEqual({ ...saved }, { width: 776, height: 786 })
+  drag(panels[0].children[2], -900, -900)
+  assert.deepEqual({ ...saved }, { width: 280, height: 300 })
+  panels[1].zoom = shell.sizeButton(panels[1], 'zoom')
+  await panels[1].zoom.onclick()
+  drag(panels[1].children[2], 75, 65, 'pointercancel')
+  assert.equal(panels[1].dataset.expanded, 'true')
+  assert.equal(panels[1].dataset.xrcAgentWidth, '280')
+  assert.equal(writes.length, 4)
+  assert.deepEqual({ ...shell.clampFrame(saved, { width: 250, height: 260 }) }, { width: 226, height: 236 })
+  for (const file of ['agentChat.js', 'juejin/content.js', 'csdn/content.js', 'xhs/studio.js']) {
+    assert.match(read(file), /\.bindFrame\(panel[,)]/)
+  }
+  const css = read('panelFrame.css')
+  assert.match(css, /inset: auto 18px 18px auto/)
+  assert.match(css, /@media \(min-width: 1100px\)[\s\S]*height: 100vh !important/)
+  assert.match(css, /touch-action: none/)
+})

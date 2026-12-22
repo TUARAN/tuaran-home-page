@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.38.0"; } catch { return "5.38.0"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.39.0"; } catch { return "5.39.0"; }
   })();
 
   let panel;
@@ -341,7 +341,6 @@
     XrcPanelShell.liveMessage(ui.thread, running ? "我正在核对账号和额度，处理粉丝群发。" :
       XrcPanelShell.taskSentence(scheduler, { [TASK_ID]: "群发粉丝私信" }, settings.enabled.broadcast, summary));
     panel.dataset.running = running || settings.enabled.broadcast ? "true" : "false";
-    XrcPanelShell.paintSize(panel, ui.expand, settings.panelExpanded);
     if (ui.boardHint) ui.boardHint.textContent = `看板：排班与数据。当前对象：${audienceLabel()}；剩余名额以 CSDN 平台为准。`;
     renderBoardSummary();
     renderTaskCard();
@@ -380,12 +379,7 @@
     };
     const gear = headerButton("settings", "我的", "⚙");
     gear.onclick = () => showView(activeView === "mine" ? "chat" : "mine");
-    ui.expand = shell.sizeButton(panel, "csdnia-icon-button", async expanded => {
-      const current = (await chrome.storage.local.get(core.SETTINGS_KEY))[core.SETTINGS_KEY];
-      const next = core.normalizeSettings(current, taskState);
-      await chrome.storage.local.set({ [core.SETTINGS_KEY]: { ...next, panelCollapsed: false, panelExpanded: expanded } });
-      await refreshPanel();
-    });
+    ui.expand = shell.sizeButton(panel, "csdnia-icon-button");
     const close = headerButton("close", "关闭（点工具栏图标重新打开）", "×");
     close.onclick = () => {
       if (shell) shell.dismiss(panel); else panel.hidden = true;
@@ -495,6 +489,7 @@
 
     panel.append(ui.chatView, ui.boardView, ui.mineView, ui.footer, ui.tabs);
     document.body.append(panel);
+    shell.bindFrame(panel);
     showView("chat");
   }
 

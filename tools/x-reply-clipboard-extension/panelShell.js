@@ -12,6 +12,105 @@
     close: `<svg ${SVG_ATTRS}><path d="m4 4 8 8M12 4l-8 8"/></svg>`
   };
 
+  const FRAME_KEY = "xrcAgentFrameV1";
+  const FRAME_DEFAULT = { width: 320, height: 400 };
+  const FRAME_MIN = { width: 280, height: 300 };
+
+  // CSS limits the visible box. A short window or a docked page must not
+  // overwrite the preferred floating height stored by a different tab.
+  function clampFrame(frame, viewport) {
+    const size = (axis) => {
+      const max = Math.max(1, (Number(viewport?.[axis]) || Infinity) - 24);
+      const value = Number(frame?.[axis]);
+      const preferred = Number.isFinite(value) && value > 0 ? value : FRAME_DEFAULT[axis];
+      return Math.round(Math.min(max, Math.max(FRAME_MIN[axis], preferred)));
+    };
+    return { width: size("width"), height: size("height") };
+  }
+
+  function applyFrame(panel, frame) {
+    const next = clampFrame(frame);
+    if (!panel?.dataset) return next;
+    panel.dataset.xrcAgentWidth = String(next.width);
+    panel.dataset.xrcAgentHeight = String(next.height);
+    panel.style?.setProperty("--ia-frame-width", next.width + "px");
+    panel.style?.setProperty("--ia-frame-height", next.height + "px");
+    return next;
+  }
+
+  function bindFrame(panel, storage = root.chrome?.storage?.local) {
+    if (!panel || panel.dataset.xrcAgentResizeReady === "1") return;
+    panel.dataset.xrcAgentResizeReady = "1";
+    panel.dataset.xrcAgentFrame = "rail";
+    panel.dataset.xrcAgentRail = "icons";
+    let drag = null, revision = 0;
+    const restore = record => {
+      const legacy = record?.size === "large" || (record?.rail === "full" && record.width >= 720);
+      applyFrame(panel, legacy ? FRAME_DEFAULT : record);
+    };
+    restore();
+    const changes = root.chrome?.storage?.onChanged;
+    function onChange(patch, area) {
+      if (area !== "local" || !patch[FRAME_KEY]) return;
+      if (panel.isConnected === false) {
+        changes.removeListener(onChange);
+        return;
+      }
+      revision++;
+      if (drag) drag.pending = patch[FRAME_KEY];
+      else restore(patch[FRAME_KEY].newValue);
+    }
+    changes?.addListener(onChange);
+    storage?.get?.(FRAME_KEY)?.then(saved => {
+      if (!revision) restore(saved?.[FRAME_KEY]);
+    }).catch(() => {});
+
+    for (const edge of ["left", "top", "corner"]) {
+      const handle = document.createElement("div");
+      handle.className = "xrc-agent-resize is-" + edge;
+      handle.setAttribute("data-xrc-agent-resize", edge);
+      handle.setAttribute("aria-hidden", "true");
+      handle.addEventListener("pointerdown", event => {
+        if (drag || event.button !== 0 || event.isPrimary === false) return;
+        event.preventDefault();
+        event.stopPropagation();
+        handle.setPointerCapture(event.pointerId);
+        const rect = panel.getBoundingClientRect();
+        drag = {
+          id: event.pointerId, x: event.clientX, y: event.clientY, width: rect.width, height: rect.height,
+          zoom: panel.querySelector('[data-iaf-icon="restore"]'),
+          original: { width: Number(panel.dataset.xrcAgentWidth), height: Number(panel.dataset.xrcAgentHeight) }
+        };
+        revision++;
+      });
+      handle.addEventListener("pointermove", event => {
+        if (!drag || drag.id !== event.pointerId) return;
+        const dx = drag.x - event.clientX, dy = drag.y - event.clientY;
+        if (!drag.next && !(edge !== "top" && dx) && !(edge !== "left" && dy)) return;
+        const size = clampFrame({
+          width: Math.max(1, drag.width + dx), height: Math.max(1, drag.height + dy)
+        }, { width: root.innerWidth, height: root.innerHeight });
+        if (drag.zoom && !drag.next) paintSize(panel, drag.zoom, false);
+        if (edge === "left" && (!drag.zoom || root.matchMedia("(min-width: 1100px)").matches)) size.height = drag.original.height;
+        if (edge === "top" && !drag.zoom) size.width = drag.original.width;
+        drag.next = applyFrame(panel, size);
+      });
+      const finish = event => {
+        if (!drag || drag.id !== event.pointerId) return;
+        const { next, original, pending, zoom } = drag;
+        drag = null;
+        if (!next || event.type !== "pointerup") {
+          restore(pending ? pending.newValue : original);
+          if (zoom) paintSize(panel, zoom, true);
+          return;
+        }
+        storage?.set?.({ [FRAME_KEY]: next })?.catch(() => {});
+      };
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) handle.addEventListener(type, finish);
+      panel.append(handle);
+    }
+  }
+
   function iconButton(className, name, label) {
     const button = document.createElement("button");
     button.type = "button";
@@ -293,7 +392,7 @@
     return { thread, chips, input, send };
   }
 
-  const api = { TABS, paintSize, sizeButton, liveMessage, taskSentence, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard };
+  const api = { FRAME_KEY, FRAME_DEFAULT, FRAME_MIN, clampFrame, applyFrame, bindFrame, TABS, paintSize, sizeButton, liveMessage, taskSentence, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard };
   root.XrcPanelShell = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

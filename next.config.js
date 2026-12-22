@@ -42,6 +42,11 @@ const nextConfig = {
       // PPT export runs only after a browser click; its Node dependencies cannot enter Edge SSR.
       config.resolve.alias = { ...config.resolve.alias, 'pptxgenjs$': false }
       const webpack = require('webpack')
+      // RoundtableStage loads the WebGL scene in useEffect, after checking the browser's canvas.
+      config.plugins.push(new webpack.IgnorePlugin({
+        resourceRegExp: /^\.\/tableScene(?:\.js)?$/,
+        contextRegExp: /[\\/]big-interaction-whitepaper[\\/]roundtable$/,
+      }))
       config.plugins.push(new webpack.NormalModuleReplacementPlugin(/(?:^|\/)contentPipeline(?:\.js)?$/, (resource) => {
         resource.request = path.resolve(__dirname, 'lib/content/contentPipelineRuntime.js')
       }))

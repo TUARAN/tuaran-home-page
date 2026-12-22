@@ -534,7 +534,7 @@ function PostCategoryPanel() {
       <section className={styles.section} aria-labelledby="grokbot-post-slots">
         <h2 id="grokbot-post-slots">发帖类 · 类型槽</h2>
         <p className={styles.lead}>
-          可扩展的发帖实验：Grokbot 整理观察与草稿，站长确认后在分发任务台领取发布；确认前不代发。
+          可扩展的发帖实验：Grokbot 整理观察与草稿，站长确认后在自动分发任务台领取发布；确认前不代发。
         </p>
 
         <div className={styles.postGrid}>
@@ -604,7 +604,7 @@ function PostCategoryPanel() {
             <div className={styles.syncLeft}>
               <h3 className={styles.syncHeading}>渠道与预填</h3>
               <p className={styles.compactLead}>
-                左侧选渠道、写转述要点；右侧生成给 Grokbot 的观察与发帖类指令。发布动作在站长确认后走分发任务台。
+                左侧选渠道、写转述要点；右侧生成给 Grokbot 的观察与发帖类指令。发布动作在站长确认后走自动分发任务台。
               </p>
               <ul className={styles.channelList}>
                 {(selected.channels || []).map((name) => (

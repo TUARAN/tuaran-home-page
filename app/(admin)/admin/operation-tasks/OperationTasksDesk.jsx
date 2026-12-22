@@ -1,3 +1,4 @@
+import IncidentBoard from './IncidentBoard'
 import {
   OPERATION_TASK_HANDOVER_NOTES,
   OPERATION_TASK_RECORDINGS,
@@ -68,9 +69,10 @@ export default function OperationTasksDesk() {
   return (
     <AdminPage
       title="自动运营任务台"
-      description="记录交办给智能体的现场运营动作与结果。此前 Grokbot 的操作按汇报汇总入账，后续 T3 的执行记录追加在同一张表。"
+      description="查看账号异常、分派巡检、登记现场操作，核对心跳与成功回执。"
     >
       <div className="grid gap-5">
+        <IncidentBoard />
         {OPERATION_TASK_RECORDINGS.map((recording) => {
           const rows = recording.actions.map((action) => ({
             ...action,

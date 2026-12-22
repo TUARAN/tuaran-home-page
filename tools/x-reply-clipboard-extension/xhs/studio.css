@@ -2,7 +2,6 @@
   --ia-chat-accent: #c01d3a;
   display: flex;
   flex-direction: column;
-  max-height: min(620px, calc(100vh - 90px));
   overflow: hidden;
 }
 #xhs-interaction-panel[data-xhsia-studio="1"] > .xhsia-page-nav,

@@ -4,12 +4,7 @@
   --xhsia-muted: #6b6b6b;
   --xhsia-line: rgba(31, 31, 31, 0.1);
   position: fixed;
-  top: 72px;
-  right: 18px;
   z-index: 2147483646;
-  width: 340px;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 90px);
   box-sizing: border-box;
   overflow-x: hidden;
   overflow-y: auto;

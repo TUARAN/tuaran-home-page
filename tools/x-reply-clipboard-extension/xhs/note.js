@@ -238,7 +238,12 @@
 
   function currentUserId(root) {
     const scope = root || (typeof document !== "undefined" ? document : null);
-    const href = scope?.querySelector?.("li.user a[href*='/user/profile/'], .side-bar .user a[href*='/user/profile/']")?.getAttribute?.("href") || "";
+    const selector = scope?.location?.hostname === "creator.xiaohongshu.com"
+      ? ".user_avatar, .name-box"
+      : "li.user, .side-bar .user";
+    const self = scope?.querySelector?.(selector);
+    const link = self?.closest?.("a[href*='/user/profile/']") || self?.querySelector?.("a[href*='/user/profile/']");
+    const href = link?.getAttribute?.("href") || "";
     return profileIdFromHref(href);
   }
 

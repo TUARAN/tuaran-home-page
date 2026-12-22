@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ACTION_LABELS, OBSERVED_AGENTS } from '../../../lib/x/workbench/observeCore'
-import { splitStaleOfflineDevices, summarizeReports, summarizeTaskSuccesses } from '../../../lib/x/workbench/monitorPublic'
+import { monitorAccountRows, splitStaleOfflineDevices, summarizeReports, summarizeTaskSuccesses } from '../../../lib/x/workbench/monitorPublic'
 import { ago, call } from './api'
 import u from './ui.module.css'
 import s from './board.module.css'
@@ -11,6 +11,7 @@ import s from './board.module.css'
 const DEFAULT_MONITOR_ACCOUNT = OBSERVED_AGENTS[0]?.handle || ''
 
 const PHASES = {
+  online: ['在线', 'ok'],
   running: ['运行中', 'ok'],
   paused: ['已暂停', 'warn'],
   stopping: ['停止中', 'warn'],
@@ -125,7 +126,7 @@ export default function MonitorSection({ platform = 'x' }) {
   const calendarAccountLabel = activeAgent ? `${activeAgent.name} · @${activeAgent.handle}` : (account ? `@${account}` : '全部账号')
   const platformLabel = platform === 'juejin' ? '掘金' : platform === 'xhs' ? '小红书' : platform === 'csdn' ? 'CSDN' : 'X'
 
-  const devices = data?.devices || []
+  const devices = monitorAccountRows(platform, data)
   const { current: currentDevices, stale: staleDevices } = splitStaleOfflineDevices(devices)
   const staleVersions = [...new Set(staleDevices.map((device) => device.extensionVersion).filter(Boolean))]
   const tasks = data?.tasks || []
@@ -157,10 +158,12 @@ export default function MonitorSection({ platform = 'x' }) {
       <div className={s.monitorBoard}>
         <dl className={`${u.card} ${u.flush} ${s.monitorMetrics}`}>
           {[
-            ['在线实例', loading && !data ? '—' : online, '5 分钟内有心跳'],
+            platform === 'x'
+              ? ['在线实例', loading && !data ? '—' : online, '5 分钟内有心跳']
+              : ['平台账号', !data ? '—' : devices.length, `${online} 个在线 · 近 5 分钟`],
             ['运行中', loading && !data ? '—' : running, '任务正在执行'],
             ['可更新', loading && !data ? '—' : updateable, `站点 v${data?.latestExtensionVersion || '—'}`],
-            ['当日确认成功', loading && !data ? '—' : successes, date === today ? `@${account} 今日回执` : `@${account} · ${date}`],
+            ['当日确认成功', loading && !data ? '—' : successes, account ? (date === today ? `@${account} 今日回执` : `@${account} · ${date}`) : `${platformLabel} · ${date}`],
           ].map(([label, value, detail]) => (
             <div key={label} className={s.monitorMetric}>
               <dt>{label}</dt>

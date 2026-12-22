@@ -568,3 +568,29 @@ for (const [platform, name] of [['juejin', 'Juejin'], ['xhs', 'Xhs'], ['csdn', '
     assert.deepEqual(requests.map(r => r.accountHandle), ['writer', 'next'])
   })
 }
+
+test('小红书主站和创作页延迟加载本人入口后上报，退出后停止续期', () => {
+  for (const hostname of ['www.xiaohongshu.com', 'creator.xiaohongshu.com']) {
+    let self = null
+    const messages = []
+    let retry, tick
+    const ctx = vm.createContext({
+      document: { location: { hostname }, querySelector: selector => {
+        assert.match(selector, hostname.startsWith('creator') ? /user_avatar/ : /li\.user/)
+        return self
+      } },
+      chrome: { runtime: { sendMessage: message => messages.push(message) } },
+      setTimeout: fn => { retry = fn },
+      setInterval: fn => { tick = fn },
+    })
+    vm.runInContext(read('xhs/note.js'), ctx)
+    vm.runInContext(read('xhs/receipt.js'), ctx)
+    ctx.XhsCommunityReceipt.startPageHeartbeat()
+    assert.equal(messages.length, 0)
+    self = { closest: () => ({ getAttribute: () => '/user/profile/abc123' }) }
+    retry()
+    self = null
+    tick()
+    assert.deepEqual(messages.map(m => m.accountHandle), ['abc123'])
+  }
+})

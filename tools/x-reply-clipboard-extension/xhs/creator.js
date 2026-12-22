@@ -872,6 +872,7 @@
       if (!panel) return { ok: false, error: "panel-not-ready" };
       return { ok: true, shown: globalThis.XrcPanelShell.restore(panel) };
     });
+    globalThis.XhsCommunityReceipt?.startPageHeartbeat?.();
     chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
       if (message?.type !== "xhsia-run-task" || message.task !== "poster") return undefined;
       startPosterTask().then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));

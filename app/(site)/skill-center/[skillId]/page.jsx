@@ -22,9 +22,9 @@ export async function generateMetadata({ params }) {
     title: `${skill.title} · Skill 中心`,
     description: skill.desc,
     keywords: ['Skill', skill.name, skill.title, skill.category, '智能体', 'AI Agent'],
-    alternates: {
-      canonical: skill.installGuide || `/skill-center/${skill.id}`,
-    },
+    alternates: skill.installGuide
+      ? { canonical: skill.installGuide }
+      : { canonical: `/skill-center/${skill.id}` },
   }
 }
 

@@ -30,7 +30,7 @@
       if (state.jobs.some(row => row.tabId)) throw new Error("执行页正忙，请稍后重试");
       await schedule(state, { login, repo: repoName, task: "repo-star" }, true);
       await tick();
-      return { pending: true, status: "请查看下方网页执行记录" };
+      return { pending: true, status: "请到看板查看网页执行记录" };
     }
     if (ghLogin.toLowerCase() !== login.toLowerCase()) {
       throw new Error("gh 登录为 @" + ghLogin + "，与当前 GitHub 页面 @" + login + " 不一致");
@@ -128,7 +128,7 @@
     const job = state.jobs.find(row => row.tabId && row.tabId === sender.tab?.id);
     if (msg.type === "ghia-ready") {
       if (!job) return {};
-      if (job.sent && job.task === "issue-create") return { verify: true, job };
+      if (job.sent) return { verify: true, job };
       if (job.claimed || new URL(sender.url).pathname.toLowerCase() !== path(job).toLowerCase()) {
         await finish(state, job, "failed", "页面跳转或需要选择模板，请手动核对");
         return {};

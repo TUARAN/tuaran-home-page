@@ -660,12 +660,14 @@ test('首页状态气泡随任务原位更新，不重复追加或改变历史�
   assert.match(shell.taskSentence({}, labels, false), /待命/)
 })
 
-test('回复私信使用互动分类的任务卡，禁用全局排班和拖拽', () => {
+test('回复私信使用互动分类的任务卡，勾选后进入排班并可拖拽', () => {
   const src = read('content.js')
   assert.match(src, /"reply-dm": "comment"/)
-  assert.match(src, /libraryTasks = .*mode: "reply-dm".*manualOnly: true/)
-  assert.match(src, /card.draggable = !task.manualOnly/)
-  assert.match(src, /checkbox.disabled = task.manualOnly/)
+  assert.match(src, /\["reply-dm", "回复私信"\]/)
+  assert.match(src, /libraryTasks = \[\.\.\.ordered\]/)
+  assert.doesNotMatch(src, /manualOnly: true/)
+  assert.match(src, /card\.draggable = task\.mode !== nowMode/)
+  assert.match(src, /checkbox\.disabled = task\.mode === nowMode/)
   assert.doesNotMatch(src, /<h4>单独启动|✉/)
 })
 
@@ -758,7 +760,7 @@ test('任务规则逐项直达站点，X 原地展开和收起均不启动任务
   ctx.openTaskSubpage = mode => operations.push(mode)
   vm.runInContext(content.slice(content.indexOf('  const TASK_MODE_LABELS ='), content.indexOf('  const STORAGE_KEY =')) +
     content.slice(content.indexOf('  function setTaskDisclosure'), content.indexOf('  function focusScheduleDeskTask')) +
-    '\nglobalThis.modes = [...Object.keys(TASK_MODE_LABELS), "reply-dm"]', ctx)
+    '\nglobalThis.modes = Object.keys(TASK_MODE_LABELS)', ctx)
   const seen = new Set()
   function verify(link) {
     assert.equal(link.tag, 'a')
@@ -887,7 +889,7 @@ test('GitHub 自动发现候选，公共面板展示可编辑的 Issue，不要�
   ctx.setInterval = () => {}
   const requests = []
   ctx.chrome = {
-    runtime: { getManifest: () => ({ version: '5.43.1' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
+    runtime: { getManifest: () => ({ version: '5.44.0' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
     storage: { onChanged: { addListener() {} }, local: { get: async () => ({
       'ghiaDiscover:alice:issue-create': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
     }) } }
@@ -932,7 +934,7 @@ test('GitHub 确认失败保留候选，后台刷新不会误报成功或重新�
   ctx.clearTimeout = fn => timers.delete(fn)
   let changed
   ctx.chrome = {
-    runtime: { getManifest: () => ({ version: '5.43.1' }), sendMessage: async msg => { requests.push(msg); return msg.type === 'ghia-star' ? { error: '账号不一致' } : { jobs: [] } } },
+    runtime: { getManifest: () => ({ version: '5.44.0' }), sendMessage: async msg => { requests.push(msg); return msg.type === 'ghia-star' ? { error: '账号不一致' } : { jobs: [] } } },
     storage: { onChanged: { addListener(fn) { changed = fn } }, local: { get: async () => ({
       'ghiaDiscover:alice:repo-star': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
     }) } }

@@ -149,7 +149,11 @@ test('首页在智能体卡片之后渲染插件现场，日历默认展开并�
   assert.match(section, /aria-expanded=\{calendarOpen\}/)
   assert.match(section, /useState\(false\)/) // 过时离线实例默认折叠
   assert.match(section, /splitStaleOfflineDevices/)
-  assert.doesNotMatch(section, /data\?\.owner/) // 站长指令只在 /x-workbench/ops
+  assert.match(section, /owner=\{platform === 'x' && data\?\.owner\}/)
+  assert.match(section, /owner && OBSERVED_AGENTS\.some/)
+  assert.match(section, /admin\.2aran\.com\/admin\/operation-tasks\?account=.*encodeURIComponent\(device.accountHandle\)/)
+  assert.match(section, /URLSearchParams\(window.location.search\).get\('account'\)/)
+  assert.doesNotMatch(section, /\/commands|method: 'POST'|operation_actions/) // 只给入口，站长指令仍在 ops
   assert.doesNotMatch(section, /s\[`/)
 })
 

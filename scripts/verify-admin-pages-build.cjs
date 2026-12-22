@@ -15,6 +15,7 @@ const buildLogPath = path.join(workerRoot, 'nop-build-log.json')
 
 const REQUIRED_EDGE_ROUTES = [
   '/admin/logs',
+  '/admin/personal/protal-resources',
   '/admin/planning',
   '/admin/settings',
   '/admin/site-health',
@@ -40,6 +41,7 @@ const ALLOWED_DYNAMIC_ADMIN_PAGES = new Set([
   '/admin/articles/[id]/edit',
   '/admin/content-weekly',
   '/admin/logs',
+  '/admin/personal/protal-resources',
   '/admin/planning',
   '/admin/settings',
   '/admin/site-health',

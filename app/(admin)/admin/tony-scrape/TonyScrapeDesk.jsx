@@ -53,7 +53,7 @@ const columns = [
     render: (task) => (
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <StatusPill tone="info" size="sm" icon={false}>{task.method}</StatusPill>
-        <span className="text-[11px] tabular-nums text-[#82847a] dark:text-gray-500">{task.ocrBlocks} 块 · {task.captures} 次</span>
+        <span className="text-[11px] tabular-nums text-[#82847a] dark:text-gray-500">{task.resultLabel ?? `${task.ocrBlocks} 块 · ${task.captures} 次`}</span>
       </div>
     ),
   },
@@ -107,7 +107,7 @@ export default function TonyScrapeDesk() {
   return (
     <AdminPage
       title="东尼抓取任务台"
-      description="这里只记本机插件导出过什么。JSON 和 Markdown 留在当次任务自己的去处，金额不进仓库。"
+      description="按任务查找采集时间、覆盖范围和资料入口。原件保留在各任务的归档位置。"
     >
       <Section
         title="抓取记录"

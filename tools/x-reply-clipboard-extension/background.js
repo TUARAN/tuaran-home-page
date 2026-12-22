@@ -4058,7 +4058,15 @@ async function enforceCommunityDailyCap(plan, now = Date.now()) {
 // that needs a fresh read returns ENGINE_AGAIN; the loop is bounded so a rule
 // that keeps re-triggering can never recurse without end.
 const ENGINE_AGAIN = Symbol("engine-again");
-const engineTrace = taskEngineApi?.createEngineTrace ? taskEngineApi.createEngineTrace() : { note() {}, list() { return []; }, clear() {} };
+// Both traces persist in storage.local so a service-worker restart does not wipe
+// what the Harness and the inspection page can read back (#1117).
+const NO_TRACE = { ready: Promise.resolve(), note() {}, list() { return []; }, flush() {}, clear() {} };
+const ENGINE_TRACE_KEY = "xrcEngineTraceV1";
+const HARNESS_TRACE_KEY = "xrcHarnessTurnsV1";
+const HARNESS_TRACE_LIMIT = 30;
+const traceStorage = globalThis.chrome?.storage?.local || null;
+const engineTrace = taskEngineApi?.createEngineTrace ? taskEngineApi.createEngineTrace(undefined, { storage: traceStorage, key: ENGINE_TRACE_KEY }) : NO_TRACE;
+const harnessTrace = taskEngineApi?.createEngineTrace ? taskEngineApi.createEngineTrace(HARNESS_TRACE_LIMIT, { storage: traceStorage, key: HARNESS_TRACE_KEY }) : NO_TRACE;
 let scheduleEngineInstance = null;
 
 function scheduleEngine() {
@@ -4583,7 +4591,7 @@ async function readRunFacts(now = Date.now()) {
       ...(comments?.reached ? [{ kind: "cap", text: `今日评论已到 ${comments.count}/${comments.cap}` }] : []),
       ...(posts?.reached ? [{ kind: "cap", text: `今日发帖已到 ${posts.count}/${posts.cap}` }] : [])
     ],
-    engine: engineTrace.list(12).map((entry) => ({ at: entry.at, mode: entry.mode, verdict: entry.verdict, reason: entry.reason }))
+    engine: (await engineTrace.ready, engineTrace.list(12)).map((entry) => ({ at: entry.at, mode: entry.mode, verdict: entry.verdict, reason: entry.reason }))
   };
 }
 
@@ -4668,6 +4676,10 @@ function agentHarnessTools() {
     "alerts.recent": { kind: "read", describe: "最近 24 小时的执行报警，按类型计数并给出最近五条", run: async () => (await facts()).alerts },
     "engine.trace": { kind: "read", describe: "调度引擎最近十二次决定（派发、轮换、刷新、跳过）", run: async () => (await facts()).engine },
     "tasks.detail": { kind: "read", describe: "某项任务为什么没做成：状态、停止或等待原因、恢复时间、最近启动错误及处理办法（whatToDo，回答时照着说；写着「插件会自己处理」时告诉站长不用动手）、今天自动修复次数（selfHealToday）、X 限制连续次数；args.task 填任务名关键词，例如 {\"task\":\"关注\"}，不填列出全部开启的任务", run: async (args) => readTaskDetails(args?.task) },
+    "harness.recent": { kind: "read", describe: "最近五轮规划记录：问题开头、结束原因（answer / confirm / timeout / planner-failed / max-steps）、读过的工具、用时和错误；站长问「刚才为什么没答上来」时读它", run: async () => {
+      await harnessTrace.ready;
+      return { turns: harnessTrace.list(5) };
+    } },
     "schedule.pauseAll": { kind: "write", label: "暂停全部", describe: "暂停全部任务" },
     "schedule.startAll": { kind: "write", label: "开始全部", describe: "开始全部任务" }
   };
@@ -4677,8 +4689,9 @@ async function runAgentHarness(message) {
   const planner = globalThis.XrcAgentPlanner;
   if (!planner?.runHarnessTurn) return { ok: false, fallback: "status-buttons", error: "规划模块没有加载" };
   const settings = await readAiSettings();
+  const startedAt = Date.now();
   // The planner owns the context budget; the message is clamped there, not here.
-  return planner.runHarnessTurn({
+  const result = await planner.runHarnessTurn({
     ...planner.readHarnessContext(message?.context),
     tools: agentHarnessTools(),
     settings,
@@ -4696,6 +4709,22 @@ async function runAgentHarness(message) {
       return { ok: false, error: why ? `规划模型没有返回（${why.slice(0, 160)}）` : "没有可用的规划模型，先在模型设置里配置" };
     }
   });
+  harnessTrace.note(harnessTurnRecord(message?.context, result, Date.now() - startedAt));
+  return result;
+}
+
+// One line per turn for replay and self-inspection: no tool payloads, no answer text.
+function harnessTurnRecord(context, result, ms) {
+  return {
+    question: String(context?.input || context?.text || "").replace(/\s+/gu, " ").slice(0, 80),
+    stopReason: String(result?.stopReason || "unknown"),
+    provider: String(result?.provider || ""),
+    steps: (Array.isArray(result?.steps) ? result.steps : []).map((step) => ({ tool: String(step?.call?.tool || ""), ok: step?.result?.ok === true })),
+    pending: (Array.isArray(result?.pending) ? result.pending : []).map((entry) => String(entry?.tool || "")),
+    ms: Math.max(0, Math.round(Number(ms) || 0)),
+    ...(result?.error ? { error: String(result.error).slice(0, 120) } : {}),
+    protocol: String(result?.protocol || "")
+  };
 }
 
 function fromOwnExtension(sender) {
@@ -6868,6 +6897,8 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
 
 if (typeof module === "object" && module.exports) {
   module.exports = {
+    harnessTurnRecord,
+    harnessTrace,
     resolveModelConfig,
     normalizeDailyPlan,
     paceForDailyTarget,

@@ -242,6 +242,30 @@ test('engine trace is a capped ring buffer', () => {
   assert.deepEqual(trace.list(1).map((entry) => entry.verdict), ['v4'])
 })
 
+test('engine trace persists across a worker restart and keeps the cap', async () => {
+  const data = {}
+  const storage = { async get(key) { return { [key]: data[key] } }, async set(values) { Object.assign(data, values) } }
+  let t = 1000
+  const first = createEngineTrace(3, { storage, key: 'trace', delayMs: 0, clock: () => t++ })
+  await first.ready
+  for (let i = 0; i < 4; i += 1) first.note({ mode: 'timeline', verdict: `v${i}` })
+  await first.flush()
+  assert.deepEqual(data.trace.map((entry) => entry.verdict), ['v1', 'v2', 'v3'])
+  // A new worker notes before the stored read finishes; stored entries go first.
+  const second = createEngineTrace(3, { storage, key: 'trace', delayMs: 0, clock: () => t++ })
+  second.note({ mode: 'timeline', verdict: 'after' })
+  await second.ready
+  assert.deepEqual(second.list().map((entry) => entry.verdict), ['v2', 'v3', 'after'])
+})
+
+test('engine trace without storage stays in memory', async () => {
+  const trace = createEngineTrace(2)
+  await trace.ready
+  trace.note({ verdict: 'a' })
+  await trace.flush()
+  assert.deepEqual(trace.list().map((entry) => entry.verdict), ['a'])
+})
+
 test('the scheduler executor is a bounded loop with no self-recursion', async () => {
   const source = await readFile(new URL('../../tools/x-reply-clipboard-extension/background.js', import.meta.url), 'utf8')
   assert.equal(/return runTaskSchedule\(\)/.test(source), false)

@@ -241,7 +241,8 @@
   }
 
   function composerText(node) {
-    const text = String(node?.innerText || node?.textContent || "")
+    const raw = typeof node?.value === "string" ? node.value : (node?.innerText || node?.textContent || "");
+    const text = String(raw)
       .replace(/\u200b/g, "")
       .trim();
     if (!text || PLACEHOLDER_RE.test(text)) return "";

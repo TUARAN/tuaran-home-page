@@ -706,7 +706,7 @@
     }).catch(() => {});
     if (receipt?.heartbeat) {
       const reportLogin = () => {
-        if (readCookie("UserToken") && loginName()) receipt.heartbeat(loginName());
+        if (loginName()) receipt.heartbeat(loginName());
       };
       reportLogin();
       setInterval(reportLogin, 120000);

@@ -96,11 +96,9 @@ function catchupAction({ backlog, today, batchId }) {
   return { completed, current, action, belongsToday }
 }
 
-function CatchupBatchTable({ batch, today }) {
+function CatchupActions({ row, today }) {
+  const { batch, current, belongsToday } = row
   const [notice, setNotice] = useState('')
-  const backlog = batch.items?.length ? batch.items : batch.backlog || []
-  const { completed, current, action, belongsToday } = catchupAction({ backlog, today, batchId: batch.id })
-  const done = batch.status === 'completed' || completed === backlog.length
 
   async function copyCheck() {
     if (!current) return
@@ -113,52 +111,76 @@ function CatchupBatchTable({ batch, today }) {
     setNotice(copied ? '已复制，粘贴给 Agent 后开始核验' : '复制失败，请检查剪贴板权限')
   }
 
-  const table = (
-    <DataTable className="!touch-auto" rows={[{ completed, total: backlog.length }]} rowKey={() => `catchup-${batch.id}`} columns={[
-      { key: 'title', header: '任务', render: () => (
-        <div className="min-w-24">
-          <strong>{batch.title}</strong>
-          <div className="mt-1 text-xs text-[var(--admin-muted)]">
-            {done ? '已完成' : '进行中'} · 共 {backlog.length} 篇 · 每日补一篇
-          </div>
-          {batch.note ? <div className="mt-1 text-xs text-[var(--admin-muted)]">{batch.note}</div> : null}
-        </div>
-      ) },
-      { key: 'progress', header: '整体进度', render: ({ completed: doneCount, total }) => (
-        <div className="min-w-28 tabular-nums">
-          已处理 {doneCount}/{total} 篇
-          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--admin-line)]">
-            <div className="h-full bg-emerald-600" style={{ width: `${total ? doneCount / total * 100 : 0}%` }} />
-          </div>
-          <div className="mt-1 text-xs text-[var(--admin-muted)]">剩余 {total - doneCount} 篇</div>
-        </div>
-      ) },
-      { key: 'next', header: '下一步', render: () => (
-        <div className="min-w-32">
-          <strong>{action}</strong>
-          {belongsToday && today?.day ? <div className="mt-1 text-xs text-[var(--admin-muted)]">{today.day} 上海时间</div> : null}
-        </div>
-      ) },
-      { key: 'actions', header: '操作', render: () => (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <a className="whitespace-nowrap font-medium underline underline-offset-4" href={`?tab=jobs&scope=catchup&batch=${encodeURIComponent(batch.id)}`}>查看任务</a>
-          {current && !current.complete && belongsToday && (
-            <button type="button" onClick={copyCheck} className="rounded border border-[var(--admin-line)] px-3 py-1.5 hover:bg-[var(--admin-canvas)]">复制 Agent 核验指令</button>
-          )}
-          <span role="status">{notice}</span>
-        </div>
-      ) },
-    ]} />
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <a className="whitespace-nowrap font-medium underline underline-offset-4" href={`?tab=jobs&scope=catchup&batch=${encodeURIComponent(batch.id)}`}>查看任务</a>
+      {current && !current.complete && belongsToday && (
+        <button type="button" onClick={copyCheck} className="rounded border border-[var(--admin-line)] px-3 py-1.5 hover:bg-[var(--admin-canvas)]">复制 Agent 核验指令</button>
+      )}
+      <span role="status">{notice}</span>
+    </div>
   )
+}
 
-  if (done) {
-    return (
-      <Disclosure title={batch.title} summary={`已完成 ${completed}/${backlog.length} 篇`}>
-        {table}
-      </Disclosure>
-    )
-  }
-  return <section className="min-w-0 space-y-3">{table}</section>
+function CatchupBatchTable({ batches, today }) {
+  const [showCompleted, setShowCompleted] = useState(false)
+  const rows = batches.map((batch) => {
+    const backlog = batch.items?.length ? batch.items : batch.backlog || []
+    const progress = catchupAction({ backlog, today, batchId: batch.id })
+    const done = batch.status === 'completed' || progress.completed === backlog.length
+    return { batch, total: backlog.length, done, ...progress }
+  })
+  const active = rows.filter(row => !row.done)
+  const completedCount = rows.length - active.length
+  const visible = showCompleted ? rows : active
+
+  return (
+    <div className="min-w-0 space-y-3">
+      {visible.length > 0 && (
+        <DataTable className="!touch-auto" rows={visible} rowKey={({ batch }) => batch.id} columns={[
+          { key: 'title', header: '任务', width: '28%', render: ({ batch }) => (
+            <div className="min-w-32 max-w-xs [overflow-wrap:anywhere]">
+              <strong>{batch.title}</strong>
+              {batch.note && (
+                <details className="mt-1 text-xs text-[var(--admin-muted)]">
+                  <summary className="cursor-pointer">任务备注</summary>
+                  <p className="mt-1 whitespace-pre-wrap">{batch.note}</p>
+                </details>
+              )}
+            </div>
+          ) },
+          { key: 'status', header: '状态', tdClassName: 'whitespace-nowrap', render: ({ done }) => done ? '已完成' : '进行中' },
+          { key: 'progress', header: '整体进度', width: '20%', render: ({ completed, total }) => {
+            const percent = total ? completed / total * 100 : 0
+            return (
+              <div className="min-w-32 tabular-nums">
+                已处理 {completed}/{total} 篇{total > 0 && ` · ${Math.round(percent)}%`}
+                <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--admin-line)]">
+                  <div className="h-full bg-emerald-600" style={{ width: `${percent}%` }} />
+                </div>
+              </div>
+            )
+          } },
+          { key: 'remaining', header: '剩余', tdClassName: 'whitespace-nowrap tabular-nums', render: ({ total, completed }) => (
+            <><span className="sr-only">剩余 </span>{total - completed} 篇</>
+          ) },
+          { key: 'next', header: '下一步', width: '24%', render: ({ action, belongsToday, done }) => (
+            <div className="min-w-32">
+              <strong>{done ? '本批已全部处理' : action}</strong>
+              {!done && belongsToday && today?.day ? <div className="mt-1 text-xs text-[var(--admin-muted)]">{today.day} 上海时间</div> : null}
+            </div>
+          ) },
+          { key: 'actions', header: '操作', render: row => <CatchupActions row={row} today={today} /> },
+        ]} />
+      )}
+      {completedCount > 0 && (
+        <button type="button" aria-expanded={showCompleted} onClick={() => setShowCompleted(value => !value)}
+          className="text-xs font-medium text-[var(--admin-muted)] underline underline-offset-4">
+          {showCompleted ? '收起' : '展开'}已完成批次（{completedCount}）
+        </button>
+      )}
+    </div>
+  )
 }
 
 const SUMMARY_METRICS = [
@@ -218,10 +240,8 @@ export function DistributionHistory({ history }) {
     <>
       {batches.length ? (
         <div className="min-w-0 space-y-5">
-          {batches.map((batch) => (
-            <CatchupBatchTable key={batch.id} batch={batch} today={history.today} />
-          ))}
-          <p className="m-0 text-xs leading-5 text-[var(--admin-muted)]">未完成不自动续跑；次日领取下一篇未领取的补稿，旧稿留在记录中。已发布、跳过和取消均计入已处理，跳过需注明原因。各补发批次顺序独立，认领按最早未完结批次优先。</p>
+          <CatchupBatchTable batches={batches} today={history.today} />
+          <p className="m-0 text-xs leading-5 text-[var(--admin-muted)]">每日补一篇，未完成不自动续跑；次日领取下一篇未领取的补稿，旧稿留在记录中。已发布、跳过和取消均计入已处理，跳过需注明原因。各补发批次顺序独立，认领按最早未完结批次优先。</p>
         </div>
       ) : (
         <p className="m-0 py-6 text-center text-sm text-[var(--admin-muted)]">暂无译稿补发计划</p>

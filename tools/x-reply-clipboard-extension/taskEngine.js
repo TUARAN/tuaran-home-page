@@ -268,20 +268,47 @@
     };
   }
 
-  // In-memory decision trace. The Harness and the inspection report read it;
-  // the persisted record of what ran stays in the schedule segments.
-  function createEngineTrace(limit = TRACE_LIMIT) {
+  // Decision trace ring buffer. The Harness and the inspection report read it.
+  // With `storage` + `key` it also survives MV3 service-worker restarts: writes
+  // are coalesced (`delayMs`), and `ready` merges what was stored before this
+  // worker started in front of anything noted since.
+  function createEngineTrace(limit = TRACE_LIMIT, { storage = null, key = "", delayMs = 1000, clock = () => Date.now() } = {}) {
     const entries = [];
+    const persistent = Boolean(storage?.get && storage?.set && key);
+    let timer = null;
+    const trim = () => { if (entries.length > limit) entries.splice(0, entries.length - limit); };
+    async function flush() {
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (!persistent) return;
+      try { await storage.set({ [key]: entries.slice(-limit) }); } catch (error) { /* trace is best effort */ }
+    }
+    function schedule() {
+      if (!persistent || timer) return;
+      timer = setTimeout(() => { timer = null; flush(); }, Math.max(0, Number(delayMs) || 0));
+    }
+    const ready = !persistent ? Promise.resolve() : Promise.resolve()
+      .then(() => storage.get(key))
+      .then((stored) => {
+        const saved = Array.isArray(stored?.[key]) ? stored[key].filter((entry) => entry && Number.isFinite(Number(entry.at))) : [];
+        const newest = entries.length ? Number(entries[0].at) : Infinity;
+        entries.unshift(...saved.filter((entry) => Number(entry.at) <= newest));
+        trim();
+      })
+      .catch(() => {});
     return {
+      ready,
       note(entry) {
-        entries.push({ at: Date.now(), ...entry });
-        if (entries.length > limit) entries.splice(0, entries.length - limit);
+        entries.push({ at: clock(), ...entry });
+        trim();
+        schedule();
       },
       list(count = limit) {
         return entries.slice(-Math.max(1, Math.min(limit, Number(count) || limit)));
       },
+      flush,
       clear() {
         entries.length = 0;
+        schedule();
       }
     };
   }

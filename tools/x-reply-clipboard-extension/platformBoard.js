@@ -79,7 +79,9 @@
 
   function ruleLink(anchor, label) {
     const link = el("a", "ia-task-rule", "查看规则 ↗");
-    link.href = "https://x.2aran.com/theory#" + encodeURIComponent(anchor || "tasks");
+    const id = encodeURIComponent(anchor || "tasks");
+    // The query survives redirects that drop fragments. Keep the native anchor too.
+    link.href = "https://x.2aran.com/theory?task=" + id + "#" + id;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.draggable = false;

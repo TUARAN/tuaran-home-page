@@ -1415,7 +1415,7 @@
     return box;
   }
 
-  function pageHead(title) {
+  function pageHead(title, panel) {
     const head = el("header", "xrc-docs-head xrc-page-head xrc-agent-page-head");
     const pageTitle = el("strong", "xrc-agent-page-title", title);
     pageTitle.setAttribute("data-xrc-agent-page-title", "");
@@ -1443,8 +1443,7 @@
     bell.append(badge);
     const closeButton = actionButton("关闭插件", "close", "xrc-agent-tool xrc-agent-close", "close");
     closeButton.title = "关闭插件";
-    // 页头只留运行动态和关闭；窗口尺寸由边缘/角落拖拽。
-    tools.append(bell, closeButton);
+    tools.append(bell, shell.sizeButton(panel, "xrc-agent-tool"), closeButton);
     head.append(row, tools);
     return head;
   }
@@ -1714,7 +1713,7 @@
     return "mine";
   }
 
-  function build(rootNode) {
+  function build(rootNode, panel) {
     rootNode.replaceChildren?.();
     while (rootNode.firstChild) rootNode.removeChild(rootNode.firstChild);
     const rail = el("nav", "xrc-agent-rail xrc-agent-tabs");
@@ -1726,7 +1725,7 @@
     }
     rail.append(top);
     const main = el("div", "xrc-agent-main");
-    const head = pageHead("大互动智能体");
+    const head = pageHead("大互动智能体", panel);
     const log = el("div", "xrc-agent-log");
     log.setAttribute("data-xrc-agent-log", "");
     log.setAttribute("role", "log");
@@ -2158,7 +2157,7 @@
       sync(rootNode, host);
       return;
     }
-    build(rootNode);
+    build(rootNode, panel);
     rootNode.dataset.xrcAgentReady = "1";
     hosts.set(rootNode, host);
     // The model form moves into the 我的 page, so it is edited in place.

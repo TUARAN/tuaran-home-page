@@ -23,11 +23,16 @@ test('检索类 AI 爬虫全部放行', () => {
   }
 })
 
-test('Person / WebSite 只定义一次，页面用 @id 引用', () => {
+test('Person / WebSite 只定义一次，personRef 以 @id 引用', () => {
   const graph = buildSiteEntityGraph({ sameAs: ['https://github.com/TUARAN'] })
   assert.deepEqual(graph['@graph'].map((node) => node['@id']), [PERSON_ID, WEBSITE_ID])
   assert.equal(personRef()['@id'], PERSON_ID)
   assert.equal(personRef().sameAs, undefined)
+})
+
+test('公开调研页用 personRef 引用作者，不内联 sameAs', {
+  skip: process.env.ADMIN_PAGES_BUILD === '1' ? '后台构建已移除公开调研路由' : false,
+}, () => {
   const research = readFileSync(new URL('../../app/(site)/articles/research/[category]/[slug]/page.jsx', import.meta.url), 'utf8')
   assert.ok(!research.includes('https://x.com/Anthony404'), '调研页不再内联 sameAs')
   assert.ok(research.includes('personRef()'))

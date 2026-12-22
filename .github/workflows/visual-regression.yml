@@ -1,0 +1,88 @@
+name: Visual regression
+
+# 公开关键页截图对比（#1170）。先以非阻断方式运行，稳定后再在分支保护里设为必过。
+# 基准截图：在 Actions 页手动运行本 workflow，选目标分支并勾选 update_baseline，会把新基准提交回该分支。
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'research/**'
+      - 'docs/**'
+      - 'public/data/**'
+      - '**/*.md'
+  workflow_dispatch:
+    inputs:
+      update_baseline:
+        description: '重新生成基准截图并提交回当前分支'
+        type: boolean
+        default: false
+
+concurrency:
+  group: visual-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  screenshots:
+    name: Public page screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+        env:
+          NEXTAUTH_SECRET: ci-placeholder-not-for-runtime
+          NEXTAUTH_URL: https://2aran.com
+          RESEARCH_ENCRYPTION_PASSWORD: ci-placeholder-not-for-runtime
+
+      - name: Update baseline
+        if: github.event_name == 'workflow_dispatch' && inputs.update_baseline
+        run: |
+          npx playwright test --update-snapshots
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add tests/visual/__screenshots__
+          if git diff --cached --quiet; then
+            echo "基准截图无变化"
+          else
+            git commit -m "[CF-Pages-Skip] chore(visual): 更新公开页基准截图"
+            git push
+          fi
+
+      - name: Compare with baseline
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.update_baseline) }}
+        run: |
+          if [ ! -d tests/visual/__screenshots__ ]; then
+            echo "::warning::还没有基准截图。请在 Actions 页手动运行 Visual regression 并勾选 update_baseline。"
+            exit 0
+          fi
+          npm run test:visual
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-regression-report
+          path: |
+            tmp/visual-report
+            tmp/visual-results
+          if-no-files-found: ignore
+          retention-days: 14

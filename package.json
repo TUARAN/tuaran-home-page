@@ -96,6 +96,8 @@
     "x-intelligence:check": "node scripts/test-x-platform-intelligence-model.mjs && node scripts/test-x-platform-intelligence-filters.mjs && node scripts/test-x-platform-intelligence-selectors.mjs",
     "test:planning": "node --test tests/planning/*.test.mjs",
     "test:extensions": "node --test tests/extensions/*.mjs",
+    "test:visual": "playwright test",
+    "test:visual:update": "playwright test --update-snapshots",
     "ext:version:check": "node scripts/check-extension-version.mjs",
     "articles:assets": "node scripts/generate-article-assets.mjs",
     "content-proof:test": "node --test tests/content-proof.test.mjs tests/content-ledger.test.mjs tests/content-proof-verifier.test.mjs",
@@ -141,6 +143,7 @@
   "devDependencies": {
     "@cloudflare/next-on-pages": "^1.13.16",
     "@next/env": "15.5.28",
+    "@playwright/test": "1.66.1",
     "autoprefixer": "^10.4.21",
     "electron": "^43.8.6",
     "electron-builder": "^26.15.3",

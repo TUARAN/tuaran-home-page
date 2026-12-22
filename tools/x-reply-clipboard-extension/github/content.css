@@ -52,9 +52,11 @@
   padding: 6px 9px; font: inherit;
 }
 #ghia-panel form :is(input, textarea) { width: 100%; resize: vertical; }
-#ghia-panel form button[type=submit] { background: var(--ia-chat-accent); color: white; border: 0; font-weight: 650; }
+#ghia-panel form button[type=submit], #ghia-panel form button:first-child { background: var(--ia-chat-accent); color: white; border: 0; font-weight: 650; }
 #ghia-panel p { overflow-wrap: anywhere; }
 #ghia-panel p button { margin: 4px; }
 #ghia-panel [role=status] { color: var(--gh-muted); font-size: 12px; }
 #ghia-panel .ghia-scroll > div:empty { display: none; }
 #ghia-panel .ghia-jobs { max-height: 110px; overflow: auto; font-size: 12px; }
+
+#ghia-panel form button:disabled { opacity: .6; cursor: wait; }

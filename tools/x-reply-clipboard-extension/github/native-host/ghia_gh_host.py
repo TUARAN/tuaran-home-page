@@ -2,10 +2,12 @@
 """Chrome native messaging host: run authenticated GitHub CLI for the extension."""
 import json
 import re
+import shutil
 import struct
 import subprocess
 import sys
 
+GH = shutil.which("gh", path="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin") or "gh"
 REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,38}/[A-Za-z0-9_.-]{1,100}$")
 
 
@@ -28,7 +30,7 @@ def write_message(payload):
 
 def gh_json(args):
     proc = subprocess.run(
-        ["gh", *args],
+        [GH, *args],
         capture_output=True,
         text=True,
         timeout=30,
@@ -40,8 +42,12 @@ def gh_json(args):
 
 
 def gh_status(args):
-    proc = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=30)
-    return proc.returncode, (proc.stderr or proc.stdout or "").strip()
+    proc = subprocess.run([GH, *args, "--include"], capture_output=True, text=True, timeout=30)
+    # gh exits with 0/1. The HTTP status is in the response header, including on 404.
+    status = re.match(r"HTTP/[^ ]+ (\d{3})\b", proc.stdout)
+    if not status or (proc.returncode and int(status[1]) < 400):
+        raise RuntimeError("gh 未返回有效的 HTTP 状态，请核对登录和网络")
+    return int(status[1])
 
 
 def validate_repo(repo):
@@ -56,7 +62,7 @@ def current_login():
 
 def starred(repo):
     owner, name = repo.split("/", 1)
-    code, _ = gh_status(["api", f"/user/starred/{owner}/{name}", "-i"])
+    code = gh_status(["api", f"/user/starred/{owner}/{name}"])
     if code == 204:
         return True
     if code == 404:
@@ -74,9 +80,9 @@ def star_repo(repo, expect_login):
     if starred(repo):
         return {"already": True}
     owner, name = repo.split("/", 1)
-    code, err = gh_status(["api", "-X", "PUT", f"/user/starred/{owner}/{name}"])
-    if code not in (204, 304):
-        raise RuntimeError(err or f"Star 失败（HTTP {code}）")
+    code = gh_status(["api", "-X", "PUT", f"/user/starred/{owner}/{name}"])
+    if code != 204:
+        raise RuntimeError(f"Star 失败（HTTP {code}）")
     if not starred(repo):
         raise RuntimeError("Star 后回查仍未标星")
     return {"already": False}

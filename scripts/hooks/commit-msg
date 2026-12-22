@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -eu
+
+# Work on the final message, after the editor. Leave detached rebase steps alone.
+branch=$(git symbolic-ref --quiet HEAD) || exit 0
+if [[ "$branch" == refs/heads/main || "${CF_PREVIEW:-}" == 1 ]]; then
+  exit 0
+fi
+
+node --input-type=module - "$1" <<'JS'
+import { execFileSync } from 'node:child_process'
+import { readFileSync, writeFileSync } from 'node:fs'
+
+const file = process.argv[2]
+const message = readFileSync(file, 'utf8')
+// Locate the subject without rewriting comments, blank lines, body or trailers.
+const clean = execFileSync('git', ['stripspace', '--strip-comments'], {
+  input: message, encoding: 'utf8',
+})
+const subject = clean.split('\n', 1)[0]
+if (subject && !subject.startsWith('[CF-Pages-Skip]')) {
+  const lines = message.split('\n')
+  const index = lines.findIndex(line => line.trimEnd() === subject)
+  if (index < 0) throw new Error('Cannot locate commit subject')
+  lines[index] = '[CF-Pages-Skip] ' + lines[index]
+  writeFileSync(file, lines.join('\n'))
+}
+JS

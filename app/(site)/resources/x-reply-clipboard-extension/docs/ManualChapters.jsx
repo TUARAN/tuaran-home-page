@@ -232,6 +232,7 @@ export function PracticeChapters() {
                 </tbody>
               </table>
             </div>
+            <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">跨平台发长文不在插件的主路线上：步骤长、平台差异大的发布交给 ego lite 上的浏览器智能体，插件负责高频、动作短的页面内互动。分派规则与原因见<a href="#executor-review" className="underline underline-offset-2">第二十二章 发文章交给浏览器，互动留在插件</a>。</p>
             <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">「十九项」「共享执行页签」「排班排序」只指 X。掘金、小红书、CSDN 各有自己的任务清单，规则、运行界面与效果预期分别写在第四章对应小节。效果预期是任务按默认设置跑满时能看到的结果，不代表涨粉或阅读量承诺。</p>
             <h3 className="text-[14px] font-semibold text-[var(--site-ink)]">频率分层</h3>
             <ul className="list-disc space-y-2 pl-5">

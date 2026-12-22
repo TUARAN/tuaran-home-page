@@ -1,12 +1,7 @@
 #csdnia-panel {
   --ia-chat-accent: #c63032;
   position: fixed;
-  right: 20px;
-  bottom: 20px;
   z-index: 2147483000;
-  width: 380px;
-  max-width: calc(100vw - 24px);
-  max-height: min(700px, calc(100vh - 32px));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -22,7 +17,6 @@
 }
 #csdnia-panel * { box-sizing: border-box; }
 #csdnia-panel [hidden] { display: none !important; }
-#csdnia-panel[data-expanded="true"] { width: 540px; max-height: min(780px, calc(100vh - 24px)); }
 #csdnia-panel[data-collapsed="true"] .csdnia-view,
 #csdnia-panel[data-collapsed="true"] .csdnia-footer,
 #csdnia-panel[data-collapsed="true"] .csdnia-bottom-nav { display: none; }
@@ -133,8 +127,3 @@
   font-size: 12px;
 }
 .csdnia-view-tab.is-active { color: #d9431f; border-top-color: #fc5531; font-weight: 700; background: #fff8f5; }
-
-@media (max-width: 480px) {
-  #csdnia-panel { right: 8px; bottom: 8px; width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
-  #csdnia-panel[data-expanded="true"] { width: calc(100vw - 16px); }
-}

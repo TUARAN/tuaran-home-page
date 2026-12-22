@@ -128,8 +128,7 @@ test('整框状态：paintFrame 写根节点属性，四个面板共用一份 CS
   assert.equal(attrs['data-frame'], 'idle');
   const css = await readFile(new URL('panelFrame.css', extensionDir), 'utf8');
   assert.ok(css.includes('border: 1px solid var(--iaf-ring)'));
-  const chat = await readFile(new URL('agentChat.css', extensionDir), 'utf8');
-  const dock = chat.split('/* Edge dock:')[1].split('}')[0];
+  const dock = css.split('/* Edge dock:')[1].split('}')[0];
   assert.ok(dock.includes('[data-xrc-dock="float"]'));
   assert.doesNotMatch(dock, /border-width:|box-shadow:/);
   for (const id of ['#x-reply-clipboard-panel', '#jjia-panel', '#xhs-interaction-panel', '#csdnia-panel']) assert.ok(css.includes(id));
@@ -171,8 +170,7 @@ test('面板外壳：四个平台同一套头部图标，关闭只隐藏，工�
 
   const css = await readFile(new URL('panelFrame.css', extensionDir), 'utf8');
   assert.ok(css.includes('border: 1px solid var(--iaf-ring)'));
-  const chat = await readFile(new URL('agentChat.css', extensionDir), 'utf8');
-  const dock = chat.split('/* Edge dock:')[1].split('}')[0];
+  const dock = css.split('/* Edge dock:')[1].split('}')[0];
   assert.ok(dock.includes('[data-xrc-dock="float"]'));
   assert.doesNotMatch(dock, /border-width:|box-shadow:/);
   assert.match(css, /\[data-dismissed="true"\] \{ display: none !important; \}/);

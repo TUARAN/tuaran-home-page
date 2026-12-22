@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const SEMANTIC_SELECTOR = "h2, h3, h4, h5, h6, p, li, blockquote, pre, table, img, [data-mermaid-diagram]";
+  const SEMANTIC_SELECTOR = "h2, h3, h4, h5, h6, p, li, blockquote, pre, table, img, figure svg, svg[role=img][viewBox], [data-mermaid-diagram]";
   const EXCLUDE_SELECTOR = "script, style, nav, footer, aside, button, form, iframe, .not-prose, .toc-scroll-panel, [data-toc-item-id], [data-toc-subitem-id], [aria-hidden='true'], [data-x-article-exclude]";
   const STYLE_BY_TAG = { B: "Bold", STRONG: "Bold", I: "Italic", EM: "Italic", S: "Strikethrough", DEL: "Strikethrough", CODE: "Code" };
   const MAX_IMAGES = 20;
@@ -31,7 +31,7 @@
     }
     function visit(node) {
       if (node.nodeType === Node.TEXT_NODE) return appendText(node.textContent);
-      if (node.nodeType !== Node.ELEMENT_NODE || ["IMG", "SVG", "UL", "OL"].includes(node.tagName)) return;
+      if (node.nodeType !== Node.ELEMENT_NODE || ["IMG", "SVG", "UL", "OL"].includes(node.tagName.toUpperCase())) return;
       if (node.tagName === "BR") return appendText("\n");
       const start = text.length;
       Array.from(node.childNodes).forEach(visit);
@@ -200,15 +200,20 @@
       await sleep(250);
       svg = diagram.querySelector("svg");
     }
-    if (!svg) return "";
+    return svg ? renderSvgImage(svg) : "";
+  }
+
+  async function renderSvgImage(svg, diagram = false) {
     const clone = svg.cloneNode(true);
+    if (diagram) clone.removeAttribute("style");
     clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     const rect = svg.getBoundingClientRect();
     const viewBox = svg.viewBox?.baseVal;
     const sourceWidth = viewBox?.width || rect.width || 1200;
     const sourceHeight = viewBox?.height || rect.height || 675;
-    const width = Math.min(1600, Math.max(640, sourceWidth));
-    const height = Math.max(240, Math.round(width * sourceHeight / sourceWidth));
+    const width = diagram ? Math.max(1, Math.round(Math.min(1800, sourceWidth * 3, 3000 * sourceWidth / sourceHeight)))
+      : Math.min(1600, Math.max(640, sourceWidth));
+    const height = Math.max(diagram ? 1 : 240, Math.round(width * sourceHeight / sourceWidth));
     clone.setAttribute("width", String(width));
     clone.setAttribute("height", String(height));
     const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" });
@@ -269,6 +274,13 @@
       if (excludedAncestor && excludedAncestor !== source && !node.matches("[data-mermaid-diagram]")) continue;
       if (isGeneratedTocItem(node)) continue;
       const parentSemantic = node.parentElement?.closest(SEMANTIC_SELECTOR);
+      if (node.matches("svg")) {
+        if (node.closest("[data-mermaid-diagram], table, button, a, svg svg")) continue;
+        const caption = node.closest("figure")?.querySelector("figcaption")?.textContent || node.getAttribute("aria-label");
+        const png = await renderSvgImage(node, true);
+        if (!addVisual(png, caption || "文章示意图", "diagram")) throw new Error("SVG 示意图转换失败或超出图片上限，已停止分发");
+        continue;
+      }
       if (node.tagName !== "IMG" && parentSemantic && source.contains(parentSemantic) && !(node.tagName === "LI" && parentSemantic.tagName === "LI")) continue;
 
       if (node.matches("[data-mermaid-diagram]")) {
@@ -291,9 +303,24 @@
         blocks.push({ type: "unstyled", depth: 0, text: image.marker, inlineStyleRanges: [], links: [] });
         continue;
       }
+      const text = node.textContent?.trim() || "";
+      if (/^原页该段为页面渲染的\s*SVG\s*示意图.*结构如下[。:：]?$/.test(text)) continue;
+      if (/^<svg\b[\s\S]*<\/svg>$/i.test(text)) {
+        const xml = text.replace(/^<svg\b(?![^>]*\bxmlns=)/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+        const svg = new DOMParser().parseFromString(xml, "image/svg+xml").documentElement;
+        if (svg.localName !== "svg" || svg.querySelector("parsererror, script, foreignObject, image, use, style")) {
+          throw new Error("SVG 示意图无法安全解析，已停止分发");
+        }
+        const png = await renderSvgImage(svg, true);
+        if (!addVisual(png, svg.getAttribute("aria-label") || "文章示意图", "diagram")) throw new Error("SVG 示意图转换失败或超出图片上限，已停止分发");
+        continue;
+      }
       blocks.push(...blocksFromNode(node));
     }
     const normalizedBlocks = blocks.map((block) => self.XArticleFormat.normalizeBlock(block));
+    if (normalizedBlocks.some(block => /<svg\b[^>]*(?:viewBox|xmlns|width|height)\s*=/i.test(block.text))) {
+      throw new Error("正文仍含 SVG 源码，已停止分发");
+    }
     return {
       blocks: normalizedBlocks,
       body: normalizedBlocks.filter((block) => !self.XArticleFormat.IMAGE_MARKER.test(block.text.trim())).map((block) => block.text).join("\n\n").slice(0, 80000),

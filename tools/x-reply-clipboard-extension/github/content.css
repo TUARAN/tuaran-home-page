@@ -1,21 +1,60 @@
 #ghia-panel {
-  --ia-chat-accent: #1f883d;
-  --board-accent: #1f883d;
-  position: fixed; z-index: 2147483000; display: flex; flex-direction: column;
-  color-scheme: light; background: #fff; color: #24292f; border: 1px solid #d0d7de;
-  border-radius: 16px; overflow: hidden; font: 13px/1.5 system-ui,sans-serif;
+  --ia-chat-accent: #1a7f37;
+  --board-accent: var(--ia-chat-accent);
+  --gh-line: #d8dee4;
+  --gh-muted: #59636e;
+  position: fixed;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  color-scheme: light;
+  color: #1f2328;
+  background: white;
+  border: 1px solid var(--gh-line);
+  border-radius: 16px;
+  overflow: hidden;
+  font: 13px/1.5 system-ui, sans-serif;
+  text-align: left;
 }
-#ghia-panel * { box-sizing: border-box }
-#ghia-panel [hidden] { display: none !important }
-#ghia-panel > header, #ghia-panel > nav { display: flex; align-items: center; gap: 6px; padding: 10px; background: #f6f8fa }
-#ghia-panel > header small { margin-right: auto }
-#ghia-panel > div:not(.ia-chat) { min-height: 0; overflow: auto; padding: 12px; flex: 1 }
-#ghia-panel button { cursor: pointer }
-#ghia-panel .ghia-view-tab, #ghia-panel > div > button { flex: 1; border: none; padding: 7px; border-radius: 8px; color: #24292f; background: #eaeef2 }
-#ghia-panel .ghia-view-tab.is-active { color: white; background: #1f883d }
-#ghia-panel form { display: grid; gap: 8px; margin-bottom: 10px }
+#ghia-panel * { box-sizing: border-box; min-width: 0; }
+#ghia-panel [hidden], #ghia-panel p:empty { display: none !important; }
+#ghia-panel :is(header, nav, p, form) { margin: 0; }
+#ghia-panel > header, #ghia-panel > nav {
+  display: flex; align-items: center; gap: 4px; flex: none; padding: 8px 12px;
+  background: #f6f8fa; border-bottom: 1px solid var(--gh-line);
+}
+#ghia-panel > header strong { font-size: 13px; white-space: nowrap; }
+#ghia-panel > header small { margin-right: auto; font-size: 11px; color: var(--gh-muted); }
+#ghia-panel > header .iaf-icon-button { flex: none; background: transparent; color: inherit; border: 0; }
+#ghia-panel > header .iaf-icon-button:hover { background: #eaeef2; }
+#ghia-panel > :is(.ia-chat, .ghia-scroll) { flex: 1 1 0; min-height: 0; }
+#ghia-panel > .ghia-scroll {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  overflow: auto; overscroll-behavior: contain;
+}
+#ghia-panel > .ghia-scroll > * { flex: none; }
+#ghia-panel > nav { border: 0; border-top: 1px solid var(--gh-line); padding: 3px 8px; background: white; }
+#ghia-panel button { cursor: pointer; font-family: inherit; }
+#ghia-panel button:disabled { cursor: default; opacity: .55; }
+#ghia-panel .ghia-view-tab {
+  flex: 1; border: 0; border-radius: 9px; color: var(--gh-muted); background: transparent;
+}
+#ghia-panel .ghia-view-tab.is-active { color: #116329; background: #eaf7ee; }
+#ghia-panel form {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; padding: 10px;
+  border-radius: 12px; border: 1px solid var(--gh-line); font-size: 12px;
+}
+#ghia-panel form > a { font-weight: 700; color: #0969da; overflow-wrap: anywhere; }
+#ghia-panel form > small { color: var(--gh-muted); font-size: 11px; }
+#ghia-panel form > div { display: flex; gap: 6px; justify-content: flex-end; }
 #ghia-panel form :is(input, textarea, button), #ghia-panel p button {
-  min-width: 0; border: 1px solid #d0d7de; color: #24292f; background: white; border-radius: 6px; padding: 6px; font: inherit
+  border: 1px solid var(--gh-line); color: inherit; background: white; border-radius: 8px;
+  padding: 6px 9px; font: inherit;
 }
-#ghia-panel form button[type=submit] { background: #1f883d; color: white }
-#ghia-panel p { overflow-wrap: anywhere }
+#ghia-panel form :is(input, textarea) { width: 100%; resize: vertical; }
+#ghia-panel form button[type=submit] { background: var(--ia-chat-accent); color: white; border: 0; font-weight: 650; }
+#ghia-panel p { overflow-wrap: anywhere; }
+#ghia-panel p button { margin: 4px; }
+#ghia-panel [role=status] { color: var(--gh-muted); font-size: 12px; }
+#ghia-panel .ghia-scroll > div:empty { display: none; }
+#ghia-panel .ghia-jobs { max-height: 110px; overflow: auto; font-size: 12px; }

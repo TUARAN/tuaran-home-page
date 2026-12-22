@@ -40,6 +40,14 @@
   }
   const account = node("p");
   views.mine.append(account, shell.modelCard("github").element);
+  let noticeText = "", liveText = "";
+  function paintLive() {
+    shell.liveMessage(thread, noticeText || liveText || account.textContent);
+  }
+  function setNotice(text) {
+    noticeText = String(text || "");
+    paintLive();
+  }
   const board = PlatformBoard.create({ metrics: [
     ...tasks.map(t => [t.id, t.label]),
     ["star-recommended", "推荐"], ["star-confirmed", "确认"], ["star-skipped", "跳过"],
@@ -71,7 +79,6 @@
   next.type = "button";
   const actions = node("div");
   actions.append(confirm, pause, next, submit);
-  const notice = node("p");
   const more = node("button", "查看下一个仓库");
   more.type = "button";
   more.hidden = true;
@@ -80,28 +87,26 @@
     discover(selected, { force: true });
   };
   let countdown, blockedRepo;
-  notice.setAttribute("role", "status");
   const jobs = node("div");
   jobs.className = "ghia-jobs";
   form.append(link, summary, description, countdownLine, title, body, actions);
-  views.board.append(notice, form, more, jobs, board.element, cards);
+  views.board.append(board.element, form, more, jobs, cards);
   function openTask(task) {
     selected = task;
     show("board");
     views.board.scrollTop = 0;
-    notice.textContent = "";
+    setNotice("");
     if (login && !busy.has(task)) discover(task);
   }
   async function discover(task, options = {}) {
     if (!login || busy.has(task)) return;
     busy.add(task);
-    notice.textContent = "";
-    delete notice.dataset.auto;
+    setNotice("");
     refresh();
     try {
       const result = await chrome.runtime.sendMessage({ type: "ghia-discover", login, task, ...options });
-      if (result?.error) { delete notice.dataset.auto; notice.textContent = result.error; }
-    } catch { notice.textContent = "暂时无法查找，请稍后重试"; }
+      if (result?.error) setNotice(result.error);
+    } catch { setNotice("暂时无法查找，请稍后重试"); }
     finally { busy.delete(task); await refresh(); }
   }
   function stopCountdown() {
@@ -128,15 +133,14 @@
     stopCountdown();
     blockedRepo = repo;
     busy.add("repo-star");
-    delete notice.dataset.auto;
     confirm.disabled = pause.disabled = next.disabled = true;
-    notice.textContent = "正在核对 " + repo + " 的 Star 状态…";
+    setNotice("正在核对 " + repo + " 的 Star 状态…");
     try {
       const result = await chrome.runtime.sendMessage({ type: "ghia-star", login, repo, confirmed });
       if (!result?.ok || !result.status) throw new Error(result?.error || "未收到执行结果，请核对仓库");
-      notice.textContent = repo + " · " + result.status;
+      setNotice(repo + " · " + result.status);
     } catch (error) {
-      notice.textContent = "Star 未确认 · " + (error?.message || "请核对仓库");
+      setNotice("Star 未确认 · " + (error?.message || "请核对仓库"));
     } finally {
       busy.delete("repo-star");
       await refresh();
@@ -214,15 +218,14 @@
     if (login !== currentLogin() || editing?.login !== login || editing.task !== selected) return refresh();
     const msg = { type: "ghia-add", task: selected, repo: editing.repo, title: title.value, body: body.value, login };
     if (!window.confirm("以 @" + login + " 在 " + msg.repo + " 公开创建 Issue「" + msg.title + "」？约 1 分钟后执行，可在看板取消。")) return;
-    delete notice.dataset.auto;
     submit.disabled = true;
     try {
       const result = await chrome.runtime.sendMessage(msg);
-      if (result.error) { notice.textContent = result.error; return; }
+      if (result.error) { setNotice(result.error); return; }
       drafts.delete(msg.login + "/" + msg.repo);
       editing = null;
       form.hidden = true;
-      notice.textContent = "已加入排班。执行前可取消。";
+      setNotice("已加入排班。执行前可取消。");
       await refresh();
     } finally { submit.disabled = !login; }
   };
@@ -230,7 +233,7 @@
     try {
       const seq = ++revision;
       const user = currentLogin();
-      if (login !== user) { drafts.clear(); blockedRepo = null; editing = null; form.hidden = true; notice.textContent = ""; stopCountdown(); }
+      if (login !== user) { drafts.clear(); blockedRepo = null; editing = null; form.hidden = true; setNotice(""); stopCountdown(); }
       login = user;
       const state = await chrome.runtime.sendMessage({ type: "ghia-status", login });
       if (seq !== revision) return;
@@ -266,15 +269,12 @@
         if (entry.candidate) return "待确认 · " + entry.candidate.repo;
         return task === "issue-create" ? "暂无可核实的文档问题" : "暂无新候选";
       };
-      if (!editing && (!notice.textContent || notice.dataset.auto)) {
-        notice.dataset.auto = "1";
-        notice.textContent = tasks.find(t => t.id === selected).label + " · " + status(selected);
-      } else if (editing && notice.dataset.auto) notice.textContent = "";
       account.textContent = login ? "当前 GitHub 账号 @" + login : "请先登录 GitHub";
       const running = busy.size || pending.length;
       XrcStatusLight.paintFrame(panel, !login || tasks.some(t => data(t.id).error) ? "warn" : running ? "running" : "idle", account.textContent);
-      shell.liveMessage(thread, login ? "@" + login + " · 发现 0–100 Star 的公开仓库\n" +
-        tasks.map(t => t.label + " · " + status(t.id)).join("\n") + (pending.length ? "\n待执行 " + pending.length + " 项" : "") : account.textContent);
+      liveText = login ? "@" + login + " · 发现 0–100 Star 的公开仓库\n" +
+        tasks.map(t => t.label + " · " + status(t.id)).join("\n") + (pending.length ? "\n待执行 " + pending.length + " 项" : "") : account.textContent;
+      paintLive();
       board.update(stored.ghiaHistory?.days || {});
       PlatformBoard.taskCards(cards, tasks.map(t => ({ ...t, ruleId: "github-tasks" })), enabled, task => {
         const id = task.id, entry = data(id);
@@ -287,7 +287,7 @@
           onRun: () => { selected = id; views.board.scrollTop = 0; return entry.candidate ? refresh() : discover(id, { force: true }); },
           onToggle: enabled => { selected = id; return discover(id, { enabled }); } };
       });
-    } catch { shell.liveMessage(thread, "无法读取任务，请刷新 GitHub 页面。"); }
+    } catch { setNotice("无法读取任务，请刷新 GitHub 页面。"); }
   }
   panel.append(head, ...Object.values(views), tabs);
   document.body.append(panel);

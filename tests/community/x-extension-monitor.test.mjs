@@ -275,7 +275,7 @@ test('ext-update remote command normalizes and enqueues without a mode', async (
 
 test('monitor latest extension version tracks manifest and site constant', () => {
   const manifest = JSON.parse(readFileSync(fileURLToPath(new URL('../../tools/x-reply-clipboard-extension/manifest.json', import.meta.url)), 'utf8'))
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.43.0')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.43.1')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.equal(isExtensionVersionOutdated('3.32.0'), true)
   assert.equal(isExtensionVersionOutdated(X_EXTENSION_LATEST_VERSION), false)

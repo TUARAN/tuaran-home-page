@@ -2329,7 +2329,7 @@ test('all seven task panels show the same blocked state with a readable reason',
   const foreign = context.notice('timeline')
   assert.equal(foreign.status, 'stopped')
   assert.doesNotMatch(foreign.detail, /连续受限|已重启/)
-  assert.match(foreign.detail, /另一个账号/)
+  assert.match(foreign.detail, /登录账号已切换.*重新确认排班/)
   context.currentAccountHandle = () => 'alpha'
   context.taskSchedule.items.timeline.reason = '已重启 3 次，已跳过这项任务'
   const restart = context.notice('timeline')
@@ -7891,7 +7891,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.equal(manifest.manifest_version, 3)
   assert.equal(manifest.name, '大互动智能体')
   const { X_EXTENSION_LATEST_VERSION } = await import('../../lib/community/xExtensionVersion.js')
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.43.0')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.43.1')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.match(content, /\$\{score\}分/)
   assert.match(backgroundSource, /SCHEDULE_PRIORITY_HINT = "按队列轮转；旧优先级分数不影响排班"/)

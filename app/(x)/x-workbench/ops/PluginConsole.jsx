@@ -148,7 +148,7 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
       <div className={u.sectionHead}>
         <span className={u.sectionMark} aria-hidden="true" />
         <h2 className={u.sectionTitle}>{title}</h2>
-        <p className={u.sectionQ}>{question}</p>
+        <p className={u.sectionQ}>{platform !== 'x' && view === 'devices' ? '每个已识别账号显示最近一次心跳和插件版本' : question}</p>
       </div>
 
       {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}
@@ -246,7 +246,7 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
             </article>
           )
         })}
-        {!devices.length ? <p className={u.hint}>{loading ? '正在读取插件实例。' : '还没有插件上报心跳。'}</p> : null}
+        {!devices.length ? <p className={u.hint}>{loading ? '正在读取插件实例。' : platform === 'x' ? '还没有插件上报心跳。' : '还没有识别到已登录账号。'}</p> : null}
       </div>
       ) : null}
 

@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.36.4"; } catch { return "5.36.4"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.36.5"; } catch { return "5.36.5"; }
   })();
 
   let panel;
@@ -708,8 +708,11 @@
       if (result?.ok && result.task === TASK_ID && !running) runBroadcast({ manual: false }).catch(() => {});
     }).catch(() => {});
     if (receipt?.heartbeat) {
-      receipt.heartbeat(loginName());
-      setInterval(() => receipt?.heartbeat?.(loginName()), 120000);
+      const reportLogin = () => {
+        if (readCookie("UserToken") && loginName()) receipt.heartbeat(loginName());
+      };
+      reportLogin();
+      setInterval(reportLogin, 120000);
     }
     setInterval(() => { refreshPanel().catch(() => {}); }, 2000);
     setInterval(() => {

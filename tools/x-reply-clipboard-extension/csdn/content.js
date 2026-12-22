@@ -8,10 +8,14 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.42.3"; } catch { return "5.42.3"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.43.0"; } catch { return "5.43.0"; }
   })();
 
   let panel;
+  let activity = null;
+  let pendingConfirm = null;
+  let confirmRevision = 0;
+  let preparing = false;
   let running = false;
   let activeView = "chat";
   let settings = core.defaultSettings();
@@ -321,6 +325,37 @@
     light.paintFrame(panel, frame, model.reason);
   }
 
+  function noteCsdnActivity() {
+    if (!activity?.note) return;
+    const pending = taskState.broadcast;
+    const active = running || Boolean(scheduler?.running && scheduler?.activeTask === TASK_ID);
+    let entry;
+    if (pendingConfirm) {
+      entry = { key: `confirm:broadcast:${pendingConfirm.revision}`, state: "waiting", task: "broadcast",
+        text: `等待你确认手动群发 · @${pendingConfirm.plan.username || "未识别"} 向${audienceLabel()}` };
+    } else if (active) {
+      entry = { key: "run:broadcast", state: "running", task: "broadcast",
+        text: running ? "正在核对账号和额度，处理粉丝群发" : "正在执行「群发粉丝私信」" };
+    } else if (pending.needsReview) {
+      entry = { key: "review:broadcast", state: "waiting", task: "broadcast", text: "上次群发结果还没确认，请先核对 CSDN 发送记录" };
+    } else if (!settings.enabled.broadcast) {
+      entry = pending.lastResult === "success"
+        ? { key: `done:broadcast:${pending.lastRunAt || ""}`, state: "ok", task: "broadcast", text: "上次粉丝群发已提交，排班已暂停" }
+        : { key: "idle:off", state: "unknown", text: "粉丝群发没有开启排班" };
+    } else if (!settings.username) {
+      entry = { key: "bind", state: "paused", text: "等待绑定 CSDN 账号，请到「我的」核对" };
+    } else if (pending.lastError) {
+      entry = { key: `error:${pending.lastError}`, state: "failed", task: "broadcast", text: `上次群发没有完成：${pending.lastError}` };
+    } else if (scheduler?.waiting) {
+      entry = { key: `waiting:${scheduler.waiting}`, state: "waiting", text: scheduler.waiting };
+    } else if (pending.nextAt > Date.now()) {
+      entry = { key: "scheduled", state: "waiting", text: "粉丝群发已排班，等待下次检查" };
+    } else {
+      entry = { key: "idle:on", state: "waiting", text: "等待执行粉丝群发" };
+    }
+    void activity.note(entry);
+  }
+
   async function refreshPanel() {
     if (!panel) return;
     if (document.body && panel.parentNode !== document.body) document.body.append(panel);
@@ -340,6 +375,7 @@
       : "我在等待粉丝群发任务执行。";
     XrcPanelShell.liveMessage(ui.thread, running ? "我正在核对账号和额度，处理粉丝群发。" :
       XrcPanelShell.taskSentence(scheduler, { [TASK_ID]: "群发粉丝私信" }, settings.enabled.broadcast, summary));
+    noteCsdnActivity();
     panel.dataset.running = running || settings.enabled.broadcast ? "true" : "false";
     if (ui.boardHint) ui.boardHint.textContent = `看板：排班与数据。当前对象：${audienceLabel()}；剩余名额以 CSDN 平台为准。`;
     renderBoardSummary();
@@ -369,6 +405,7 @@
     ui.stateLabel = element("span", "", "待命");
     stateBadge.append(element("i", "csdnia-state-dot"), ui.stateLabel);
     const shell = globalThis.XrcPanelShell;
+    activity = shell.createActivity ? shell.createActivity(panel, "csdn", { mount: false, buttonClass: "csdnia-icon-button" }) : null;
     const headerButton = (name, label, glyph) => {
       if (shell) return shell.iconButton("csdnia-icon-button", name, label);
       const button = element("button", "csdnia-icon-button", glyph);
@@ -384,7 +421,9 @@
     close.onclick = () => {
       if (shell) shell.dismiss(panel); else panel.hidden = true;
     };
-    actions.append(stateBadge, gear, ui.expand, close);
+    actions.append(stateBadge);
+    if (activity) actions.append(activity.button);
+    actions.append(gear, ui.expand, close);
     header.append(brand, actions);
     panel.append(header);
 
@@ -488,6 +527,7 @@
     }
 
     panel.append(ui.chatView, ui.boardView, ui.mineView, ui.footer, ui.tabs);
+    if (activity) panel.append(activity.element);
     document.body.append(panel);
     shell.bindFrame(panel, "csdn");
     showView("chat");
@@ -566,8 +606,8 @@
   }
 
   async function runBroadcast({ manual = false } = {}) {
-    if (running) return { ok: false, error: "正在执行群发，请稍候" };
-    running = true;
+    if (running || preparing || pendingConfirm) return { ok: false, error: "正在执行群发，请稍候" };
+    preparing = true;
     try {
       await loadState();
       if (taskState.broadcast.needsReview) {
@@ -578,27 +618,77 @@
         return { ok: false, error: "未到执行时间或未绑定账号" };
       }
       const username = settings.username || (manual ? loginName() : "");
-      return await executeBroadcast({ ...settings, username }, manual);
+      const plan = { ...settings, username };
+      if (manual) {
+        let payload;
+        try { payload = await prepareBroadcast(plan); }
+        catch (error) {
+          setStatus(error.message);
+          showView("mine");
+          return { ok: false, error: error.message };
+        }
+        return requestManualConfirm(plan, payload);
+      }
+      running = true;
+      return await executeBroadcast(plan, false);
     } finally {
-      running = false;
-      await refreshPanel();
+      preparing = false;
+      if (running) {
+        running = false;
+        await refreshPanel();
+      }
     }
   }
 
-  async function executeBroadcast(plan, manual) {
+  function requestManualConfirm(plan, payload) {
+    const revision = ++confirmRevision;
+    pendingConfirm = { revision, plan, payload };
+    const card = globalThis.XrcPanelShell?.chatConfirm?.(ui.thread, {
+      title: "需要你确认",
+      text: `将使用 CSDN 账号「${plan.username || "未识别"}」向${audienceLabel()}发送私信，确认现在群发？\n\n${payload.content}`,
+      confirmLabel: "确认群发",
+      cancelLabel: "先不",
+      onConfirm: async () => {
+        if (pendingConfirm?.revision !== revision) return { message: "确认请求已失效。" };
+        pendingConfirm = null;
+        if (running) {
+          await refreshPanel();
+          return { message: "正在执行群发，请稍候。" };
+        }
+        running = true;
+        try {
+          const result = await executeBroadcast(plan, true, payload);
+          return { message: result?.ok ? "已提交群发。" : `未提交：${result?.error || "请核对 CSDN 群发记录"}` };
+        } finally {
+          running = false;
+          await refreshPanel();
+        }
+      },
+      onCancel: async () => {
+        if (pendingConfirm?.revision === revision) pendingConfirm = null;
+        setStatus("已取消群发");
+        await refreshPanel();
+      }
+    });
+    if (!card) {
+      pendingConfirm = null;
+      return { ok: false, error: "当前无法显示确认卡" };
+    }
+    showView("chat");
+    void refreshPanel();
+    return { ok: true, pending: true };
+  }
+
+  async function executeBroadcast(plan, manual, prepared = null) {
     const { username, content, audience } = plan;
-    let payload;
-    if (manual) {
+    let payload = prepared;
+    if (manual && !payload) {
       try { payload = await prepareBroadcast(plan); }
       catch (error) {
         setStatus(error.message);
         showView("mine");
         return { ok: false, error: error.message };
       }
-    }
-    if (manual && typeof window.confirm === "function") {
-      const ok = window.confirm(`将使用 CSDN 账号「${username}」向${audienceLabel()}发送私信，确认现在群发？\n\n${payload.content}`);
-      if (!ok) return { ok: false, error: "已取消" };
     }
     const claim = await runtimeMessage({ type: "csdnia-task-activity", task: TASK_ID, running: true });
     if (!claim.ok) {

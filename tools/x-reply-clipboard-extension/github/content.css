@@ -60,3 +60,5 @@
 #ghia-panel .ghia-jobs { max-height: 110px; overflow: auto; font-size: 12px; }
 
 #ghia-panel form button:disabled { opacity: .6; cursor: wait; }
+#ghia-panel .ia-chat-log > form { justify-self: stretch; max-width: 100%; margin: 0; }
+#ghia-panel .ghia-confirm-title { color: #1d4f91; font-size: 12px; font-weight: 800; }

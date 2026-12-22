@@ -253,6 +253,7 @@ export function PracticeChapters() {
             <p className="m-0">换站点只换任务，面板长相和操作位置保持一致。用户在 X 学会的看法，到掘金、小红书、CSDN 直接能用。</p>
             <ul className="list-disc space-y-2 pl-5">
               <li><strong className="text-[var(--site-ink)]">共用外壳</strong>：同一个头部（标识、「大互动智能体」、「vX.Y.Z · 平台」、状态灯、提醒、关闭），同一条整框状态边，同一组底部三栏「对话 / 看板 / 我的」（高度、字号一致），同一套颜色变量和浅色 / 深色主题，同一宽度和停靠位置。关闭只隐藏面板，后台排班照常；点浏览器工具栏的扩展图标重新打开。</li>
+              <li><strong className="text-[var(--site-ink)]">运行动态与确认</strong>：头部铃铛带未读角标，点开「运行动态」看任务开始、切换、暂停、待确认和完成/失败的时间线，可清空；状态提示不写进对话。需要你确认的操作统一出现在首页「对话」里，带确认、跳过或倒计时，不再弹浏览器原生确认框。</li>
               <li><strong className="text-[var(--site-ink)]">共用页面骨架</strong>：看板固定为「数据卡 + 已排班 + 未排班」三块，卡片圆角、内边距、标题字号相同；我的固定为「账号 / 人格 / 记忆 / 模型 / 外观」，表单默认收起，只露出当前状态，点开才编辑。</li>
               <li><strong className="text-[var(--site-ink)]">平台自有</strong>：任务卡的内容、任务清单、频率与上限、执行页的页面识别。各平台只在任务卡里放自己的字段，不另做头部、标签栏或配色。</li>
               <li><strong className="text-[var(--site-ink)]">少填表</strong>：能给默认值的不留空输入框。模型默认开箱即用，邀请码、自定义接口这类一次性设置收进折叠项。</li>
@@ -495,9 +496,9 @@ export function PracticeChapters() {
                   <li id="juejin-pin" className="scroll-mt-24"><strong>发布沸点</strong>　在沸点编辑页用 AI 资讯写一条技术沸点并发布。默认中档，每次间隔约 25～35 分钟，每天最多 2 条。</li>
                   <li id="juejin-article" className="scroll-mt-24"><strong>写文章草稿</strong>　在文章编辑页生成技术文章，只保存到草稿箱，发布由你决定。每天最多保存 1 篇。保存未确认时先核对草稿箱。</li>
                   <li id="juejin-feed-article-like" className="scroll-mt-24"><strong>首页文章点赞</strong>　从首页推荐流选一篇文章，跳过自己的内容和已点赞的文章，点击后核对点赞状态。</li>
-                  <li id="juejin-feed-article-comment" className="scroll-mt-24"><strong>首页文章评论</strong>　打开文章详情，针对正文的一个细节写一句短评，最多 30 字，不提问、不引导互动。弹窗预览 10 秒，无操作自动发送。可提前确认、点「跳过」或按 Esc 取消。</li>
+                  <li id="juejin-feed-article-comment" className="scroll-mt-24"><strong>首页文章评论</strong>　打开文章详情，针对正文的一个细节写一句短评，最多 30 字，不提问、不引导互动。对话里显示确认卡，10 秒无操作自动发送。可提前确认或点「跳过」取消。</li>
                   <li id="juejin-feed-pin-like" className="scroll-mt-24"><strong>首页沸点点赞</strong>　从沸点列表选一条内容，跳过自己的内容和已点赞的沸点，点击后核对点赞状态。</li>
-                  <li id="juejin-feed-pin-comment" className="scroll-mt-24"><strong>首页沸点评论</strong>　打开沸点详情，针对沸点的一个细节写一句短评，最多 30 字，不提问、不引导互动。弹窗预览 10 秒，无操作自动发送。可提前确认、点「跳过」或按 Esc 取消。</li>
+                  <li id="juejin-feed-pin-comment" className="scroll-mt-24"><strong>首页沸点评论</strong>　打开沸点详情，针对沸点的一个细节写一句短评，最多 30 字，不提问、不引导互动。对话里显示确认卡，10 秒无操作自动发送。可提前确认或点「跳过」取消。</li>
                   <li>四项首页互动分别计时，每项至少间隔 10 分钟，每天最多提交 10 次。点赞和评论可以选择不同内容。已有自己的评论、账号变化或评论框有草稿时跳过。已尝试提交但结果未确认时保留额度占用，日报只统计确认成功的互动。</li>
                 </ul>
               </TaskBlock>
@@ -514,7 +515,7 @@ export function PracticeChapters() {
               <TaskBlock id="csdn-tasks" badge="C" title="CSDN · 一项" summary="群发粉丝私信">
                 <ul className="list-disc space-y-2 pl-5">
                   <li id="csdn-broadcast" className="scroll-mt-24"><strong className="text-[var(--site-ink)]">群发粉丝私信</strong>　通过 CSDN 官方「粉丝群发」的私信通道推送新文章。</li>
-                  <li><strong className="text-[var(--site-ink)]">运行界面</strong>：面板在 blog.csdn.net、mp.csdn.net 等 CSDN 页面右侧，发送走 msg.csdn.net 的官方群发。看板显示全部、活跃、已购买专栏三类粉丝数和本周剩余群发次数；文案和群发对象在「我的」里改。</li>
+                  <li><strong className="text-[var(--site-ink)]">运行界面</strong>：面板在 blog.csdn.net、mp.csdn.net 等 CSDN 页面右侧，发送走 msg.csdn.net 的官方群发。看板显示全部、活跃、已购买专栏三类粉丝数和本周剩余群发次数；文案和群发对象在「我的」里改。手动点「群发粉丝私信」时先在首页「对话」的确认卡核对账号、对象和文案，确认后才提交。</li>
                   <li><strong className="text-[var(--site-ink)]">频率与上限</strong>：每周能发几次由 CSDN 决定，剩余次数为 0 时不发。文案最多 300 字，默认预置一段参考文案和两篇文章链接。</li>
                   <li><strong className="text-[var(--site-ink)]">效果预期</strong>：所选粉丝在 CSDN 私信里收到新文章链接。发送成功后自动暂停排班，避免把同一批文章重复推给粉丝；换了新文案再重新开启。</li>
                   <li><strong className="text-[var(--site-ink)]">边界</strong>：只用官方群发入口，不逐个私信粉丝，不绕开每周次数。</li>
@@ -522,8 +523,8 @@ export function PracticeChapters() {
               </TaskBlock>
               <TaskBlock id="github-tasks" badge="GH" title="GitHub · 两项" summary="Star 仓库、创建 Issue">
                 <p>登录 github.com，在右侧大互动面板的「我的」核对当前账号。插件通过浏览器标签页操作仓库按钮和表单。</p>
-                <p>保持 GitHub 页面打开，插件每 30 分钟从近期更新、拥有 0–100 Star 的公开仓库中随机挑选，排除自己的仓库、Fork、归档和禁用项目。看板上的两项排班可分别暂停。点击「发现仓库」查看项目简介和 Star 数，打开链接了解项目，看板可见时倒计时 10 秒，到时用 GitHub CLI 尝试 Star。可立即确认、暂停或换一个。任务状态和结果在「对话」显示，看板从数据统计开始。CLI 无法连接时，点「立即确认」用网页登录态提交仓库 Star 表单并核对结果。失败后不会自动重试。</p>
-                <p>「查找问题」每轮最多检查 4 个仓库。README 中的相对文档链接返回 404 且未搜到重复 Issue 时，面板才会显示草稿。请先核对原文、贡献指南和已有 Issue，编辑后逐项确认。确认后约一分钟开始，每分钟最多执行一项，可从看板取消。浏览器会话结束后待执行队列清空。</p>
+                <p>保持 GitHub 页面打开，插件每 30 分钟从近期更新、拥有 0–100 Star 的公开仓库中随机挑选，排除自己的仓库、Fork、归档和禁用项目。看板上的两项排班可分别暂停。点击「发现仓库」会在首页「对话」显示 Star 确认卡和仓库简介，打开链接了解项目；对话可见时倒计时 10 秒，到时用 GitHub CLI 尝试 Star。可立即确认、暂停或换一个。任务状态、结果和运行动态都可在面板里回看，看板从数据统计开始。CLI 无法连接时，点「立即确认」用网页登录态提交仓库 Star 表单并核对结果。失败后不会自动重试。</p>
+                <p>「查找问题」每轮最多检查 4 个仓库。README 中的相对文档链接返回 404 且未搜到重复 Issue 时，对话里才会显示可编辑的草稿和「确认创建 Issue」。请先核对原文、贡献指南和已有 Issue，编辑后确认。确认后约一分钟开始，每分钟最多执行一项，可从看板取消。浏览器会话结束后待执行队列清空。</p>
                 <p>遇到已有草稿、模板或提交结果不确定时会停止，请到仓库核对。任务回执只带账号、仓库和执行状态等信息，不含正文。</p>
               </TaskBlock>
             </div>

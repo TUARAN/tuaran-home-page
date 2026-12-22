@@ -9,10 +9,13 @@
   const panel = node("section");
   panel.id = "ghia-panel";
   panel.dataset.frame = "idle";
+  const activity = shell.createActivity ? shell.createActivity(panel, "github", { mount: false }) : null;
   const head = node("header");
   const close = shell.iconButton("", "close", "关闭，点扩展图标重新打开");
   close.onclick = () => shell.dismiss(panel);
-  head.append(node("strong", "大互动智能体"), node("small", "v" + chrome.runtime.getManifest().version + " · GitHub"), shell.sizeButton(panel, ""), close);
+  head.append(node("strong", "大互动智能体"), node("small", "v" + chrome.runtime.getManifest().version + " · GitHub"));
+  if (activity) head.append(activity.button);
+  head.append(shell.sizeButton(panel, ""), close);
   const views = { chat: node("div"), board: node("div"), mine: node("div") };
   views.board.className = views.mine.className = "ghia-scroll";
   const tabs = shell.navigation("ghia", "GitHub ", show);
@@ -84,17 +87,21 @@
   more.hidden = true;
   more.onclick = () => {
     selected = "repo-star";
+    show("chat");
     discover(selected, { force: true });
   };
   let countdown, blockedRepo;
   const jobs = node("div");
   jobs.className = "ghia-jobs";
-  form.append(link, summary, description, countdownLine, title, body, actions);
-  views.board.append(board.element, form, more, jobs, cards);
+  const confirmTitle = node("strong", "需要你确认");
+  confirmTitle.className = "ghia-confirm-title";
+  form.append(confirmTitle, link, summary, description, countdownLine, title, body, actions);
+  thread.append(form);
+  views.board.append(board.element, more, jobs, cards);
   function openTask(task) {
     selected = task;
-    show("board");
-    views.board.scrollTop = 0;
+    show("chat");
+    views.chat.scrollTop = 0;
     setNotice("");
     if (login && !busy.has(task)) discover(task);
   }
@@ -121,13 +128,13 @@
     }
     return discover(selected, { force: true });
   }
-  function boardVisible() {
-    return panel.dataset.view === "board" && panel.dataset.dismissed !== "true" &&
+  function confirmVisible() {
+    return panel.dataset.view === "chat" && panel.dataset.dismissed !== "true" &&
       panel.dataset.iaMinimized !== "true" && !document.hidden;
   }
   async function runStar(confirmed) {
     if (!login || !editing?.repo || editing.login !== login || editing.task !== "repo-star" ||
-        selected !== "repo-star" || busy.has("repo-star") || !boardVisible()) return;
+        selected !== "repo-star" || busy.has("repo-star") || !confirmVisible()) return;
     if (login !== currentLogin()) return refresh();
     const repo = editing.repo;
     stopCountdown();
@@ -153,7 +160,7 @@
     chrome.runtime.sendMessage({ type: "ghia-record-metric", login, metric: "star-recommended", id: "rec:" + login + ":" + item.repo }).catch(() => {});
     function tick() {
       if (countdown !== state || state.paused) return;
-      if (!boardVisible() || busy.has("repo-star")) {
+      if (!confirmVisible() || busy.has("repo-star")) {
         state.timer = setTimeout(tick, 1000);
         return;
       }
@@ -205,7 +212,7 @@
       stopCountdown();
       pause.hidden = true;
       countdownLine.textContent = executing ? "正在通过 GitHub 网页执行…" : "自动执行已停止，可手动确认或换一个";
-    } else if (star && boardVisible() && !locked) {
+    } else if (star && confirmVisible() && !locked) {
       if (countdown?.repo !== item.repo) startCountdown(item);
     } else if (star && countdown?.repo === item.repo) {
       // A background refresh must not discard pause state.
@@ -217,7 +224,6 @@
     if (!event.isTrusted || !login || submit.disabled || selected !== "issue-create") return;
     if (login !== currentLogin() || editing?.login !== login || editing.task !== selected) return refresh();
     const msg = { type: "ghia-add", task: selected, repo: editing.repo, title: title.value, body: body.value, login };
-    if (!window.confirm("以 @" + login + " 在 " + msg.repo + " 公开创建 Issue「" + msg.title + "」？约 1 分钟后执行，可在看板取消。")) return;
     submit.disabled = true;
     try {
       const result = await chrome.runtime.sendMessage(msg);
@@ -229,6 +235,45 @@
       await refresh();
     } finally { submit.disabled = !login; }
   };
+  function noteActivity(state, data, enabled, busy) {
+    if (!activity?.note) return;
+    const labels = Object.fromEntries(tasks.map(task => [task.id, task.label]));
+    const candidates = tasks.map(task => ({ task: task.id, candidate: enabled[task.id] ? data(task.id).candidate : null })).filter(item => item.candidate);
+    const ordered = candidates.sort((left, right) => (left.task === selected ? -1 : 0) - (right.task === selected ? -1 : 0));
+    const active = state.jobs.find(job => !job.result && job.status === "执行中");
+    const queued = [...state.jobs].reverse().find(job => job.due || !job.result);
+    const finished = [...state.jobs].reverse().find(job => job.result && job.status);
+    const failed = tasks.find(task => data(task.id).error);
+    let entry;
+    if (active) {
+      entry = { key: `run:${active.task}:${active.repo}`, state: "running", task: active.task, text: `正在执行「${labels[active.task]}」· ${active.repo}` };
+    } else if (queued) {
+      entry = { key: `queue:${queued.task}:${queued.repo}`, state: "waiting", task: queued.task, text: `「${labels[queued.task]}」已排班 · ${queued.repo} · ${queued.status || "等待执行"}` };
+    } else if (busy.size) {
+      const task = [...busy][0];
+      entry = { key: `discover:${task}`, state: "running", task, text: `正在查找「${labels[task]}」候选` };
+    } else if (ordered.length) {
+      const { task, candidate } = ordered[0];
+      entry = task === "repo-star"
+        ? { key: `confirm:${task}:${candidate.repo}`, state: "waiting", task, text: `Star 仓库待确认 · ${candidate.repo}（★ ${candidate.stars} · ${candidate.language}）` }
+        : { key: `confirm:${task}:${candidate.repo}`, state: "waiting", task, text: `Issue 草稿待确认 · ${candidate.repo} · ${candidate.title}` };
+    } else if (finished) {
+      const ok = finished.result === "success";
+      entry = { key: `result:${finished.id}`, state: ok ? "ok" : "failed", task: finished.task,
+        text: `「${labels[finished.task]}」${finished.repo} · ${finished.status || (ok ? "已完成" : "未完成")}` };
+    } else if (failed) {
+      entry = { key: `error:${failed.id}:${data(failed.id).error}`, state: "failed", task: failed.id, text: `「${labels[failed.id]}」${data(failed.id).error}` };
+    } else if (!login) {
+      entry = { key: "login", state: "paused", text: "请先登录 GitHub 查看任务" };
+    } else {
+      const paused = tasks.filter(task => !enabled[task.id]).map(task => task.id);
+      entry = paused.length
+        ? { key: `paused:${paused.join(",")}`, state: "paused", text: `已暂停：${paused.map(id => labels[id]).join("、")}` }
+        : { key: "idle", state: "unknown", text: "等待发现 · Star 仓库 / 创建 Issue" };
+    }
+    void activity.note(entry);
+  }
+
   async function refresh() {
     try {
       const seq = ++revision;
@@ -275,6 +320,7 @@
       liveText = login ? "@" + login + " · 发现 0–100 Star 的公开仓库\n" +
         tasks.map(t => t.label + " · " + status(t.id)).join("\n") + (pending.length ? "\n待执行 " + pending.length + " 项" : "") : account.textContent;
       paintLive();
+      noteActivity(state, data, enabled, busy);
       board.update(stored.ghiaHistory?.days || {});
       PlatformBoard.taskCards(cards, tasks.map(t => ({ ...t, ruleId: "github-tasks" })), enabled, task => {
         const id = task.id, entry = data(id);
@@ -284,12 +330,17 @@
           : ""),
           disabled: !login || busy.has(id), running: busy.has(id) || !!job?.status, failed: !!entry.error,
           runLabel: entry.candidate ? "查看候选" : "立即查找",
-          onRun: () => { selected = id; views.board.scrollTop = 0; return entry.candidate ? refresh() : discover(id, { force: true }); },
+          onRun: () => {
+            selected = id;
+            if (entry.candidate) { show("chat"); views.chat.scrollTop = 0; return refresh(); }
+            return openTask(id);
+          },
           onToggle: enabled => { selected = id; return discover(id, { enabled }); } };
       });
     } catch { setNotice("无法读取任务，请刷新 GitHub 页面。"); }
   }
   panel.append(head, ...Object.values(views), tabs);
+  if (activity) panel.append(activity.element);
   document.body.append(panel);
   shell.bindFrame(panel, "github");
   shell.onReopen(() => { shell.restore(panel); refresh(); return panel; });

@@ -169,12 +169,12 @@ test('共用月历能跨年、切日、回到今天，自动刷新保留日期�
 test('各平台共用看板入口和导航可用', () => {
   const { PlatformBoard, XrcPanelShell } = fixture()
   const entries = JSON.parse(read('manifest.json')).content_scripts.filter(entry => entry.js.includes('panelShell.js'))
-  assert.equal(entries.length, 5)
+  assert.equal(entries.length, 6)
   for (const entry of entries) {
     assert.ok(entry.js.includes('platformBoard.js'))
     assert.ok(entry.js.some(file => read(file).includes('PlatformBoard.create(')))
   }
-  for (const prefix of ['jjia', 'csdnia', 'xhsia']) {
+  for (const prefix of ['jjia', 'csdnia', 'xhsia', 'ghia']) {
     let view
     const nav = XrcPanelShell.navigation(prefix, '测试', next => { view = next })
     assert.deepEqual(nav.children.map(tab => tab.textContent), ['对话', '看板', '我的'])
@@ -851,4 +851,30 @@ test('X、掘金、小红书与 CSDN 共用拖拽尺寸，贴边调宽保留悬�
   assert.match(css, /inset: auto 18px 18px auto/)
   assert.match(css, /@media \(min-width: 1100px\)[\s\S]*height: 100vh !important/)
   assert.match(css, /touch-action: none/)
+})
+
+test('GitHub mounts inside the unified panel and opens the current repository in Issue scheduling', async () => {
+  const ctx = fixture()
+  const { document } = ctx
+  document.body = document.createElement('body')
+  document.querySelector = key => ({ content: key.includes('user-login') ? 'alice' : 'other/demo' })
+  document.addEventListener = () => {}
+  ctx.window = { addEventListener() {} }
+  ctx.chrome = {
+    runtime: { getManifest: () => ({ version: '5.40.0' }), sendMessage: async () => ({ jobs: [] }) },
+    storage: { onChanged: { addListener() {} }, local: { get: async () => ({}) } }
+  }
+  ctx.XrcStatusLight = { paintFrame() {} }
+  Object.assign(ctx.XrcPanelShell, {
+    modelCard: () => ({ element: document.createElement('div') }), liveMessage() {}, bindFrame() {}
+  })
+  vm.runInContext(read('github/content.js'), ctx)
+  const [panel] = document.body.children
+  assert.equal(panel.id, 'ghia-panel')
+  const [, chat, board] = panel.children
+  chat.children[1].children[1].onclick()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(panel.dataset.view, 'board')
+  assert.equal(board.children[0].children[0].value, 'other/demo')
+  assert.equal(board.children[0].children[1].required, true)
 })

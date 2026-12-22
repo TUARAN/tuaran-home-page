@@ -1,9 +1,9 @@
 /* 公开看板（/x-workbench 首页）：智能体账号卡、插件现场、日历。
    卡片外框、按钮、标签、分区标题一律用 ui.module.css，这里只写看板特有的内部排布。 */
 
-/* 平台切换：X / 掘金两张大分段卡片，当前平台用白底 + 蓝色高亮边框。 */
+/* 平台切换：平台分段卡片，当前平台用白底 + 蓝色高亮边框。 */
 .platformPicker {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 24px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr)); gap: 10px; margin-bottom: 24px;
   padding: 6px; border: 1px solid var(--edge); border-radius: 22px; background: color-mix(in srgb, var(--wash) 76%, var(--paper));
   box-shadow: inset 0 1px 2px rgba(15, 23, 42, .03);
 }
@@ -27,6 +27,7 @@
 .platformTab[data-platform="x"] .platformMark { background: #0f172a; }
 .platformTab[data-platform="juejin"] .platformMark { background: linear-gradient(135deg, #2563eb, #0891b2); }
 .platformTab[data-platform="xhs"] .platformMark { background: linear-gradient(135deg, #e11d48, #fb7185); }
+.platformTab[data-platform="github"] .platformMark { background: #24292f; }
 .platformTab[data-platform="csdn"] .platformMark { background: linear-gradient(135deg, #fc5531, #f97316); }
 .platformTabOn .platformMark { box-shadow: 0 8px 20px -8px rgba(37, 99, 235, .55); }
 .platformCopy { min-width: 0; flex: 1; display: grid; gap: 3px; }

@@ -35,9 +35,9 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/books/memory').map((item) => item.label), ['站点手册', '站点记忆'])
   assert.deepEqual(resolveAdminTrail('/admin/content-taxonomy').map((item) => item.label), ['内容运营', '分类管理'])
   assert.deepEqual(resolveAdminTrail('/admin/content-weekly').map((item) => item.label), ['内容运营', '数据统计'])
-  assert.deepEqual(resolveAdminTrail('/admin/db').map((item) => item.label), ['内容运营', '数据库管理'])
-  assert.deepEqual(resolveAdminTrail('/admin/r2').map((item) => item.label), ['内容运营', '对象存储'])
-  assert.deepEqual(resolveAdminTrail('/admin/supabase').map((item) => item.label), ['内容运营', 'Supabase'])
+  assert.deepEqual(resolveAdminTrail('/admin/db').map((item) => item.label), ['站点维护', '数据库管理'])
+  assert.deepEqual(resolveAdminTrail('/admin/r2').map((item) => item.label), ['站点维护', '对象存储'])
+  assert.deepEqual(resolveAdminTrail('/admin/supabase').map((item) => item.label), ['站点维护', 'Supabase'])
   assert.deepEqual(resolveAdminTrail('/admin/ops').map((item) => item.label), ['站点维护', '任务中心'])
   assert.deepEqual(resolveAdminTrail('/admin/article-distribution').map((item) => item.label), ['内容分发', '分发任务台'])
   assert.deepEqual(resolveAdminTrail('/admin/engagement-bots').map((item) => item.label), ['内容运营', '站内互动'])
@@ -92,8 +92,8 @@ test('engineering workspace groups each tool by responsibility without repeated 
   const projects = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/projects')
   const titles = projects.sections.flatMap((section) => section.items.map((item) => item.label))
 
-  assert.deepEqual(titles, ['项目管理', '开发发布', '二级站点', '配置中心', '异常监控', '可用性探测', '故障公告', '用量监控', '站点体检', '巡检看板', '安全自查', '逆向测试', '任务中心'])
-  assert.deepEqual(projects.sections.map((section) => section.label), ['规划与交付', '站点与配置', '现场运行', '检查与验证', '调度与观测'])
+  assert.deepEqual(titles, ['项目管理', '开发发布', '二级站点', '配置中心', '数据库管理', '对象存储', 'Supabase', '异常监控', '可用性探测', '故障公告', '用量监控', '站点体检', '巡检看板', '安全自查', '逆向测试', '任务中心'])
+  assert.deepEqual(projects.sections.map((section) => section.label), ['规划与交付', '站点与配置', '数据存储', '现场运行', '检查与验证', '调度与观测'])
   assert.deepEqual(
     projects.sections.filter((section) => section.items.length < 2).map((section) => section.label),
     ['调度与观测'],
@@ -274,13 +274,20 @@ test('operations workspace groups users, data, governance and on-site interactio
   assert.match(source, /getWorkspaceHubProps\('\/admin\/operations'\)/)
   assert.deepEqual(
     listWorkspaceChildren(operations).map((item) => item.label),
-    ['账号与身份', '授权管理', '燃币与权益', '签到礼物', '菜单可见性', '数据统计', '业务现状', '转化漏斗', '经营研判', '支付与交付', '数据库管理', '对象存储', 'Supabase', '分类管理', '推荐管理', '节日横幅', '存档管理', '内容下架', '站内互动', '运营任务台']
+    ['账号与身份', '授权管理', '燃币与权益', '签到礼物', '菜单可见性', '数据统计', '业务现状', '转化漏斗', '经营研判', '支付与交付', '分类管理', '推荐管理', '节日横幅', '存档管理', '内容下架', '站内互动', '运营任务台']
   )
   assert.deepEqual(
     hub.sections.map((section) => [section.title, section.items.map((item) => item.title)]),
     operations.sections.map((section) => [section.label, section.items.map((item) => item.label)])
   )
   assert.match(oldSiteHealth, /params\?\.tab === 'data'\) redirect\('\/admin\/db'\)/)
+})
+
+test('storage pages only highlight the maintenance workspace', () => {
+  for (const path of ['/admin/db', '/admin/r2', '/admin/supabase']) {
+    const active = ADMIN_CONSOLE_ITEMS.filter(item => isActiveAdminPath(path, item.href, item.activePaths))
+    assert.deepEqual(active.map(item => item.href), ['/admin/projects'])
+  }
 })
 
 test('maintenance hub stays on site operations', async () => {

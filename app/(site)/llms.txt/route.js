@@ -22,6 +22,7 @@ export function GET() {
   const all = listResearch().filter((e) => !e.encrypted)
   const topics = all.filter((e) => e.category === 'topics')
   const companies = all.filter((e) => e.category === 'companies')
+  const people = all.filter((e) => e.category === 'people')
 
   const parts = [
     `# ${SITE_TITLE}`,
@@ -62,6 +63,7 @@ export function GET() {
     `## ${CATEGORY_META.companies?.label || '公司观察'}`,
     ...(companies.length ? companies.map(line) : ['- （暂无）']),
     '',
+    ...(people.length ? [`## ${CATEGORY_META.people?.label || '人物'}`, ...people.map(line), ''] : []),
   ]
 
   return new Response(parts.join('\n'), {

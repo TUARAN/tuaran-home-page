@@ -9,6 +9,7 @@ import {
   markQualifiedStart,
   trackSiteEvent,
 } from '../../../lib/site/siteAnalytics'
+import { captureFirstTouch } from '../../../lib/site/attribution.mjs'
 
 const ENGAGED_SECONDS = 30
 const ENGAGED_SCROLL_RATIO = 0.5
@@ -48,6 +49,15 @@ export default function SiteBehaviorAnalytics() {
   const activeSecondsRef = useRef(0)
   const maxScrollRef = useRef(0)
   const engagedPathRef = useRef('')
+
+  useEffect(() => {
+    // #937：首次来源写入第一方 cookie，下单时随订单落库；已有来源不覆盖。
+    try {
+      captureFirstTouch()
+    } catch {
+      // Cookie 被禁用时不影响其余统计。
+    }
+  }, [])
 
   useEffect(() => {
     flushSiteEvents()

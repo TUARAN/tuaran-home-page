@@ -6,6 +6,7 @@ import { createPaidOrder, readPriceFen } from '../../../../lib/pay/orders'
 import { readGatewayConfig } from '../../../../lib/pay/gateways/xunhupay'
 import { workerEnv } from '../../../../lib/pay/runtimeEnv'
 import { isGuestPayResource, normalizeReturnPath } from '../../../../lib/pay/contact.mjs'
+import { readTouchFromCookieHeader } from '../../../../lib/site/attribution.mjs'
 import {
   ensureBookOrderRow,
   isSignatureResourceKey,
@@ -113,6 +114,7 @@ export async function POST(req) {
       returnTo: normalizeReturnPath(body?.returnTo),
       clientMode: typeof body?.clientMode === 'string' ? body.clientMode : '',
       userAgent: req.headers.get('user-agent') || '',
+      attribution: readTouchFromCookieHeader(req.headers.get('cookie')),
       config: readGatewayConfig(workerEnv()),
     })
     await cleanupRateLimits(db).catch(() => {})

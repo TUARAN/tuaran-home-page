@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { isMarkdownDocument, normalizeArticleDocument, markdownFileToDraft, MAX_MARKDOWN_BYTES } from '../../lib/article/articleDocument.mjs'
 import { articlePostToContentEntry } from '../../lib/article/articleContentIndex.mjs'
 import { renderMarkdown } from '../../lib/research/markdown.js'
+import { fanoutPublishedArticle, isFirstPublish } from '../../lib/distribution/publishFanout.js'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8')
@@ -76,6 +77,7 @@ function harness({ owner = true } = {}) {
     isReservedArticleSlug: (slug) => slug === 'reserved',
     resolveReservedArticleSlug: async (slug) => ({ reserved: slug === 'reserved' }),
     taxonomyForArticle: () => ({}),
+    fanoutPublishedArticle, isFirstPublish, workerEnv: () => ({}),
   }
   Object.assign(scope, load('lib/article/articlePosts.js', scope, ['rowToArticlePost','normalizeSlug','normalizeTags','EMPTY_ARTICLE_DOC','getPublishedArticlePostBySlug']))
   Object.assign(scope, load('lib/content/contentIndex.js', scope, ['prepareDeleteContentEntry','prepareUpsertContentEntry']))
@@ -95,12 +97,15 @@ test('real routes preserve Markdown through draft, publish, revision conflict an
   assert.equal(await h.scope.getPublishedArticlePostBySlug(payload.slug), null)
   const published = await h.update(req({...payload,status:'published',revision:1}), context)
   assert.equal(published.status,200)
+  // 首次发布会尝试自动分发；未配置白名单时跳过，发布照常成功（#1171）
+  assert.deepEqual((await published.clone().json()).fanout, { status: 'skipped', reason: 'NO_PLATFORMS' })
   assert.equal((await h.scope.getPublishedArticlePostBySlug(payload.slug)).content.markdown,payload.content.markdown)
   assert.equal(h.sqlite.prepare('SELECT content_key FROM content_index').get().content_key,'article:new-markdown')
   assert.equal(h.sqlite.prepare('SELECT content_text FROM article_posts').get().content_text,payload.content.markdown)
   assert.equal((await h.update(req({...payload,status:'published',revision:1}),context)).status,409)
   const withdrawn = await h.update(req({...payload,status:'draft',revision:2}),context)
   assert.equal(withdrawn.status,200)
+  assert.equal((await withdrawn.clone().json()).fanout, undefined)
   const firstPublishedAt = (await withdrawn.clone().json()).article.publishedAt
   assert.ok(firstPublishedAt > 0)
   const renamed = await h.update(req({...payload,slug:'renamed-after-withdrawal',status:'draft',revision:3}),context)

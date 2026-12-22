@@ -1,4 +1,5 @@
 import { distributionHistory, readCatchupDay, claimCatchupDay } from '../../../../lib/distribution/catchup'
+import { resolveCatchupBatchTarget, LEGACY_CATCHUP_BATCH_ID } from '../../../../lib/distribution/catchupBatches'
 import { getOwnerOrReject } from '../../../../lib/admin/adminAuth'
 import { getD1 } from '../../../../lib/db/d1'
 import {
@@ -47,6 +48,7 @@ export async function GET(req) {
       offset: (page - 1) * pageSize,
       status: url.searchParams.get('status') || '',
       catchupOnly: url.searchParams.get('scope') === 'catchup',
+      catchupBatchId: url.searchParams.get('batch') || url.searchParams.get('catchupBatchId') || '',
       progress: url.searchParams.get('progress') || '',
       shape: url.searchParams.get('shape') || '',
       platform: url.searchParams.get('platform') || '',
@@ -71,7 +73,10 @@ export async function POST(req) {
     const body = await req.json()
     const { action, id } = body
     const db = getD1()
-    if (action === 'claim_catchup') return Response.json(await claimCatchupDay(db), { headers: NO_STORE })
+    if (action === 'claim_catchup') {
+      const batchId = body?.catchupBatchId ?? body?.batchId ?? null
+      return Response.json(await claimCatchupDay(db, Date.now(), { batchId }), { headers: NO_STORE })
+    }
     if (action === 'claim_pending') {
       return Response.json(
         await claimPendingDistributionJob(db, { claimedBy: body?.claimedBy ?? body?.invokedBy }),
@@ -79,26 +84,54 @@ export async function POST(req) {
       )
     }
     if (action === 'merge_pending_catchup') {
-      return Response.json(await mergePendingJobsIntoCatchup(db, body?.ids), { headers: NO_STORE })
+      return Response.json(await mergePendingJobsIntoCatchup(db, body?.ids, {
+        catchupBatchId: body?.catchupBatchId ?? body?.batchId ?? null,
+        catchupBatchTitle: body?.catchupBatchTitle ?? body?.batchTitle ?? null,
+        catchupBatchNote: body?.catchupBatchNote ?? body?.batchNote ?? '',
+      }), { headers: NO_STORE })
     }
     if (action === 'import_catchup') {
+      const batch = await resolveCatchupBatchTarget(db, {
+        batchId: body?.catchupBatchId ?? body?.batchId ?? null,
+        batchTitle: body?.catchupBatchTitle ?? body?.batchTitle ?? null,
+        note: body?.catchupBatchNote ?? body?.batchNote ?? '',
+        defaultBatchId: body?.catchupBatchId || body?.batchId || body?.catchupBatchTitle || body?.batchTitle
+          ? null
+          : LEGACY_CATCHUP_BATCH_ID,
+      })
       const orderRaw = body.order
       const order = orderRaw == null || orderRaw === ''
-        ? await getNextCatchupOrder(db)
+        ? await getNextCatchupOrder(db, batch.id)
         : Number(orderRaw)
       if (!Number.isInteger(order) || order < 1) throw new RangeError('INVALID_CATCHUP_ORDER')
-      const existing = await db.prepare('SELECT id, url FROM distribution_jobs WHERE catchup_order = ?').bind(order).first()
+      const existing = await db
+        .prepare('SELECT id, url FROM distribution_jobs WHERE catchup_batch_id = ? AND catchup_order = ?')
+        .bind(batch.id, order)
+        .first()
       if (existing) {
         if (existing.url !== body.url) throw new RangeError('CATCHUP_ORDER_CONFLICT')
-        return Response.json({ id: existing.id, reused: true }, { headers: NO_STORE })
+        return Response.json({ id: existing.id, batchId: batch.id, reused: true }, { headers: NO_STORE })
       }
       try {
-        const created = await createDistributionJob(db, body, { createdBy: auth.user?.login || '', duplicatePolicy: 'create_new', catchupOrder: order })
-        await updateDistributionJobAdminNote(db, created.id, `近期译稿补发 ${order}/10；执行前先核验平台，已发及审核中不重发。`)
-        return Response.json({ id: created.id, reused: false }, { headers: NO_STORE })
+        const created = await createDistributionJob(db, body, {
+          createdBy: auth.user?.login || '',
+          duplicatePolicy: 'create_new',
+          catchupOrder: order,
+          catchupBatchId: batch.id,
+        })
+        const batchTotal = await getNextCatchupOrder(db, batch.id) - 1
+        await updateDistributionJobAdminNote(
+          db,
+          created.id,
+          `补发任务「${batch.title}」${order}/${batchTotal}；执行前先核验平台，已发及审核中不重发。`,
+        )
+        return Response.json({ id: created.id, batchId: batch.id, reused: false }, { headers: NO_STORE })
       } catch (error) {
-        const raced = await db.prepare('SELECT id, url FROM distribution_jobs WHERE catchup_order = ?').bind(order).first()
-        if (raced?.url === body.url) return Response.json({ id: raced.id, reused: true }, { headers: NO_STORE })
+        const raced = await db
+          .prepare('SELECT id, url FROM distribution_jobs WHERE catchup_batch_id = ? AND catchup_order = ?')
+          .bind(batch.id, order)
+          .first()
+        if (raced?.url === body.url) return Response.json({ id: raced.id, batchId: batch.id, reused: true }, { headers: NO_STORE })
         throw error
       }
     }

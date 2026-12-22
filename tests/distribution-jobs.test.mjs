@@ -405,9 +405,11 @@ test('普通 create 缺 plannedAt 拒绝，显式计划时间可改写', async (
   const db = await createD1()
   const now = 1_700_000_000_000
   await assert.rejects(
-    createDistributionJobImpl(db, { ...ARTICLE, contentKey: 'plan-missing', platformIds: ['juejin'] }, { now }),
+    createDistributionJobImpl(db, { ...ARTICLE, contentKey: 'plan-missing', platformIds: ['juejin'] }, { now, requirePlannedAt: true }),
     /PLANNED_AT_REQUIRED/,
   )
+  const defaulted = await createDistributionJobImpl(db, { ...ARTICLE, contentKey: 'plan-default-now', platformIds: ['juejin'] }, { now })
+  assert.equal(defaulted.plannedAt, now)
   assert.equal(parsePlannedAt(undefined, now), now)
   const created = await createDistributionJob(db, { ...ARTICLE, contentKey: 'plan', platformIds: ['juejin'] }, { now })
   assert.equal(created.plannedAt, now)
@@ -1203,6 +1205,11 @@ test('merge_pending_catchup 同篇多批并入补发只占一条 backlog', async
   const { backlog } = await distributionHistory(db)
   assert.equal(backlog.filter((item) => item.order === 11).length, 1)
   assert.equal(backlog.find((item) => item.order === 11).id, batchA.id)
+  const { jobs } = await listDistributionJobs(db)
+  const record = jobs.find((job) => job.contentKey === 'merge-article')
+  assert.equal(record.passes.length, 1)
+  assert.equal(record.passes[0].id, batchA.id)
+  assert.ok(!record.passes.some((pass) => pass.id === batchB.id), '同篇并入补发平台批不出现在普通领取批次')
 })
 
 test('merge_pending_catchup 多篇各一批各占一条补发顺序', async () => {

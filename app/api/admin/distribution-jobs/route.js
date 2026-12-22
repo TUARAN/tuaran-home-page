@@ -107,7 +107,7 @@ export async function POST(req) {
       const duplicatePolicy = ['check', 'reuse', 'create_new'].includes(body?.duplicatePolicy) ? body.duplicatePolicy : 'check'
       const invokedBy = body?.invokedBy
       return Response.json(
-        await createDistributionJob(db, body, { createdBy, invokedBy, duplicatePolicy }),
+        await createDistributionJob(db, body, { createdBy, invokedBy, duplicatePolicy, requirePlannedAt: true }),
         { status: 201, headers: NO_STORE },
       )
     }

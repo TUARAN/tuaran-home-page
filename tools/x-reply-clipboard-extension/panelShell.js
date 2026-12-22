@@ -9,7 +9,8 @@
     settings: `<svg ${SVG_ATTRS}><path d="M6.5 1.7h3l.4 1.6c.3.1.7.3 1 .5l1.5-.6 1.5 1.5-.6 1.5c.2.3.4.7.5 1l1.6.4v3l-1.6.4c-.1.3-.3.7-.5 1l.6 1.5-1.5 1.5-1.5-.6c-.3.2-.7.4-1 .5l-.4 1.6h-3l-.4-1.6a4 4 0 0 1-1-.5l-1.5.6-1.5-1.5.6-1.5a4 4 0 0 1-.5-1l-1.6-.4v-3l1.6-.4c.1-.3.3-.7.5-1l-.6-1.5 1.5-1.5 1.5.6c.3-.2.7-.4 1-.5z"/><circle cx="8" cy="8" r="1.7"/></svg>`,
     minimize: `<svg ${SVG_ATTRS}><path d="M3 12h10"/></svg>`,
     expand: `<svg ${SVG_ATTRS}><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg>`,
-    close: `<svg ${SVG_ATTRS}><path d="m4 4 8 8M12 4l-8 8"/></svg>`
+    close: `<svg ${SVG_ATTRS}><path d="m4 4 8 8M12 4l-8 8"/></svg>`,
+    bell: `<svg ${SVG_ATTRS}><path d="M8 2a4 4 0 0 0-4 4v2.3c0 .8-.3 1.6-.9 2.2L2.5 11h11l-.6-.5A3.2 3.2 0 0 1 12 8.3V6a4 4 0 0 0-4-4Z"/><path d="M6.3 13a1.8 1.8 0 0 0 3.4 0"/></svg>`
   };
 
   const FRAME_KEY = "xrcAgentFrameV1";
@@ -370,7 +371,292 @@
     return { thread, chips, input, send };
   }
 
-  const api = { FRAME_KEY, FRAME_DEFAULT, FRAME_MIN, clampFrame, applyFrame, bindFrame, TABS, sizeButton, liveMessage, taskSentence, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard };
+  // 各平台共用的运行动态：只记任务状态变化，不写进对话历史，也不进模型上下文。
+  const ACTIVITY_PREFIX = "iaActivityV1:";
+  const ACTIVITY_MAX = 60;
+  const ACTIVITY_STATES = new Set(["running", "waiting", "ok", "paused", "failed", "unknown"]);
+
+  function copyActivityEntry(entry) {
+    const text = String(entry?.text || "").trim();
+    if (!text) return null;
+    const at = Number(entry?.at) || Date.now();
+    return {
+      id: String(entry?.id || `a-${at.toString(36)}`),
+      at,
+      since: Number(entry?.since) || at,
+      key: String(entry?.key || ""),
+      state: ACTIVITY_STATES.has(entry?.state) ? entry.state : "unknown",
+      task: String(entry?.task || "").slice(0, 40),
+      text: text.slice(0, 280),
+      updates: Math.max(1, Number(entry?.updates) || 1)
+    };
+  }
+
+  function normalizeActivity(value) {
+    const entries = (Array.isArray(value?.entries) ? value.entries : Array.isArray(value) ? value : [])
+      .map(copyActivityEntry)
+      .filter(Boolean)
+      .sort((left, right) => left.at - right.at)
+      .slice(-ACTIVITY_MAX);
+    return { seenAt: Math.max(0, Number(value?.seenAt) || 0), entries };
+  }
+
+  function activityStamp(value, now = Date.now()) {
+    const date = new Date(Number(value) || now);
+    const today = new Date(now);
+    const pad = part => String(part).padStart(2, "0");
+    const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && date.getDate() === today.getDate()
+      ? time : `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${time}`;
+  }
+
+  function createActivity(panel, platform, options = {}) {
+    const doc = options.document || root.document || (typeof document !== "undefined" ? document : null);
+    if (!panel || !doc) return null;
+    const key = ACTIVITY_PREFIX + String(platform || "platform");
+    const storage = options.storage || root.chrome?.storage?.local || null;
+    const now = typeof options.now === "function" ? options.now : () => Date.now();
+    const make = (tag, name = "", text = "") => {
+      const node = doc.createElement(tag);
+      if (name) node.className = name;
+      if (text) node.textContent = text;
+      return node;
+    };
+    const button = iconButton(options.buttonClass || "", "bell", "运行动态");
+    button.classList?.add?.("ia-activity-bell");
+    const badge = make("span", "ia-activity-badge", "");
+    badge.hidden = true;
+    button.append(badge);
+    const drawer = make("section", "ia-activity-drawer");
+    drawer.setAttribute("data-ia-activity-drawer", "");
+    drawer.setAttribute("aria-label", "运行动态");
+    drawer.hidden = true;
+    const head = make("div", "ia-activity-head");
+    const title = make("div", "ia-activity-title");
+    const count = make("small", "ia-activity-count", "");
+    title.append(make("strong", "", "运行动态"), count);
+    const clear = make("button", "ia-activity-button", "清空");
+    clear.type = "button";
+    const close = make("button", "ia-activity-button", "×");
+    close.type = "button";
+    close.setAttribute("aria-label", "关闭动态");
+    head.append(title, clear, close);
+    const list = make("ol", "ia-activity-list");
+    list.setAttribute("data-ia-activity-list", "");
+    drawer.append(head, list);
+    if (options.mount !== false) panel.append(drawer);
+
+    let state = normalizeActivity(null);
+    let queue = Promise.resolve();
+    const serial = work => {
+      const next = queue.then(work);
+      queue = next.catch(() => {});
+      return next;
+    };
+    async function read() {
+      if (!storage?.get) return normalizeActivity(null);
+      try {
+        const stored = await storage.get(key);
+        return normalizeActivity(stored?.[key]);
+      } catch { return normalizeActivity(null); }
+    }
+    function paint() {
+      const unread = state.entries.filter(entry => (Number(entry.since) || entry.at) > state.seenAt).length;
+      badge.textContent = unread > 99 ? "99+" : String(unread || "");
+      badge.hidden = !unread;
+      const label = unread ? `运行动态（${unread} 条未读）` : "运行动态";
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.setAttribute("aria-expanded", String(!drawer.hidden));
+      count.textContent = state.entries.length ? `${state.entries.length} 条` : "";
+      while (list.firstChild) list.removeChild(list.firstChild);
+      const entries = [...state.entries].reverse();
+      if (!entries.length) {
+        list.append(make("li", "ia-activity-empty", "任务开始、暂停、切换或完成时会记在这里。"));
+        return;
+      }
+      for (const entry of entries) {
+        const fresh = (Number(entry.since) || entry.at) > state.seenAt;
+        const item = make("li", `ia-activity-item is-${entry.state}${fresh ? " is-unread" : ""}`);
+        const copy = make("div", "ia-activity-copy");
+        copy.append(make("p", "ia-activity-text", entry.text));
+        let meta = activityStamp(entry.at, now());
+        if (entry.updates > 1) meta += ` · 自 ${activityStamp(entry.since, now())} 更新 ${entry.updates} 次`;
+        copy.append(make("small", "ia-activity-meta", meta));
+        item.append(make("i", "ia-activity-dot"), copy);
+        list.append(item);
+      }
+    }
+    async function save(next) {
+      state = normalizeActivity(next);
+      if (storage?.set) {
+        try { await storage.set({ [key]: state }); } catch { /* 存储失败时保留当前视图 */ }
+      }
+      paint();
+    }
+    function refresh() {
+      return serial(async () => {
+        state = await read();
+        paint();
+        return state;
+      });
+    }
+    function note(input) {
+      const text = String(input?.text || "").trim().slice(0, 280);
+      if (!text) return Promise.resolve(false);
+      return serial(async () => {
+        const current = await read();
+        const at = Number(input?.at) || now();
+        const stateName = ACTIVITY_STATES.has(input?.state) ? input.state : "unknown";
+        const task = String(input?.task || "").slice(0, 40);
+        const entryKey = String(input?.key || "");
+        const entries = current.entries;
+        const last = entries[entries.length - 1];
+        if (last && entryKey && last.key === entryKey) {
+          if (last.text === text && last.state === stateName && last.task === task) {
+            state = current;
+            paint();
+            return false;
+          }
+          last.text = text;
+          last.at = at;
+          last.state = stateName;
+          last.task = task;
+          last.updates = Math.max(1, Number(last.updates) || 1) + 1;
+        } else {
+          entries.push({
+            id: String(input?.id || `a-${at.toString(36)}-${Math.random().toString(36).slice(2, 5)}`),
+            at,
+            since: at,
+            key: entryKey,
+            state: stateName,
+            task,
+            text,
+            updates: 1
+          });
+        }
+        await save({ seenAt: Number(current.seenAt) || 0, entries: entries.slice(-ACTIVITY_MAX) });
+        return true;
+      });
+    }
+    async function setOpen(value) {
+      const open = value === undefined ? drawer.hidden : Boolean(value);
+      if (!open) {
+        drawer.hidden = true;
+        paint();
+        return false;
+      }
+      drawer.hidden = false;
+      const fresh = state.entries.some(entry => (Number(entry.since) || entry.at) > state.seenAt);
+      if (fresh) await save({ ...state, seenAt: now() });
+      else paint();
+      return true;
+    }
+    async function clearActivity() {
+      await save({ seenAt: now(), entries: [] });
+    }
+    button.onclick = event => {
+      if (event?.isTrusted === false) return;
+      void serial(() => setOpen(drawer.hidden));
+    };
+    clear.onclick = event => {
+      if (event?.isTrusted === false) return;
+      void clearActivity();
+    };
+    close.onclick = event => {
+      if (event?.isTrusted === false) return;
+      void setOpen(false);
+    };
+    drawer.addEventListener("keydown", event => {
+      if (event.key === "Escape") void setOpen(false);
+    });
+    root.chrome?.storage?.onChanged?.addListener?.((changes, area) => {
+      if (area !== "local" || !changes?.[key]) return;
+      state = normalizeActivity(changes[key].newValue);
+      paint();
+    });
+    paint();
+    const ready = refresh();
+    return { button, element: drawer, ready, note, refresh, open: value => setOpen(value), close: () => setOpen(false), clear: clearActivity, get entries() { return state.entries.slice(); } };
+  }
+
+  // 人工确认请求统一作为对话里的确认卡，不用浏览器原生弹窗，也不占看板。
+  function chatConfirm(thread, options = {}) {
+    if (!thread) return null;
+    const doc = options.document || thread.ownerDocument || root.document || (typeof document !== "undefined" ? document : null);
+    if (!doc) return null;
+    const make = (tag, name = "", text = "") => {
+      const node = doc.createElement(tag);
+      if (name) node.className = name;
+      if (text) node.textContent = text;
+      return node;
+    };
+    const title = String(options.title || "需要你确认");
+    const card = make("div", "ia-chat-confirm");
+    card.setAttribute("role", "group");
+    card.setAttribute("aria-label", title);
+    const head = make("div", "ia-chat-confirm-head");
+    head.append(make("strong", "", title));
+    card.append(head);
+    if (options.text) card.append(make("p", "ia-chat-confirm-text", options.text));
+    const actions = make("div", "ia-chat-confirm-actions");
+    const okButton = make("button", "ia-chat-confirm-ok", options.confirmLabel || "确认");
+    okButton.type = "button";
+    const cancelButton = make("button", "ia-chat-confirm-cancel", options.cancelLabel || "先不");
+    cancelButton.type = "button";
+    actions.append(okButton, cancelButton);
+    const stateLine = make("p", "ia-chat-confirm-state", "");
+    stateLine.hidden = true;
+    card.append(actions, stateLine);
+    let busy = false;
+    const finish = (message, resolved = true) => {
+      if (resolved) card.classList?.add?.("is-resolved");
+      actions.hidden = resolved;
+      stateLine.hidden = !message;
+      stateLine.textContent = message || "";
+    };
+    const fail = (message) => {
+      busy = false;
+      okButton.disabled = cancelButton.disabled = false;
+      stateLine.hidden = false;
+      stateLine.textContent = message || "操作失败，请重试";
+    };
+    const runConfirm = async () => {
+      if (busy) return;
+      busy = true;
+      okButton.disabled = cancelButton.disabled = true;
+      try {
+        const result = await options.onConfirm?.();
+        if (result?.error) { fail(result.error); return; }
+        finish(result?.message || "已确认。");
+        options.onSettled?.(result);
+      } catch (error) {
+        fail(error?.message || "操作失败，请重试");
+      }
+    };
+    const runCancel = async () => {
+      if (busy) return;
+      busy = true;
+      okButton.disabled = cancelButton.disabled = true;
+      try { await options.onCancel?.(); }
+      catch (error) { fail(error?.message || "取消失败"); return; }
+      finish("已取消。");
+      options.onSettled?.({ canceled: true });
+    };
+    okButton.onclick = event => {
+      if (event?.isTrusted === false) return;
+      return runConfirm();
+    };
+    cancelButton.onclick = event => {
+      if (event?.isTrusted === false) return;
+      return runCancel();
+    };
+    thread.append(card);
+    if (typeof thread.scrollTop === "number" && typeof thread.scrollHeight === "number") thread.scrollTop = thread.scrollHeight;
+    return { element: card, confirm: okButton, cancel: cancelButton, auto: runConfirm, skip: runCancel };
+  }
+
+  const api = { createActivity, chatConfirm, FRAME_KEY, FRAME_DEFAULT, FRAME_MIN, clampFrame, applyFrame, bindFrame, TABS, sizeButton, liveMessage, taskSentence, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard };
   root.XrcPanelShell = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

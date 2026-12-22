@@ -232,17 +232,7 @@ test('模拟掘金文章与沸点列表、详情页、评论预览和页面成�
         if (selector.startsWith(pin ? '.pin-view-detail' : 'article ')) return { textContent: '.markdown-body{color:red}', innerText: '如何在并发写入时保证数据的一致性，本文用事务实现。' }
         return null
       },
-      createElement() {
-        return { children: [], append(node) { this.children.push(node) }, remove() {}, close() { this.onclose() },
-          showModal() {
-            previews++
-            assert.match(this.children[1].textContent, /^如何在并发写入/)
-            assert.equal(clicked, 0)
-            assert.equal(editor.textContent, '')
-            this.open = this.isConnected = true
-            if (!pin) this.children.at(-1).onclick({ isTrusted: true })
-          } }
-      },
+      createElement() { return { children: [], append() {}, remove() {}, close() {} } },
       body: { append() {} }
     }
     ctx.xrcChatCompletion = async ({ messages }) => ({
@@ -253,6 +243,14 @@ test('模拟掘金文章与沸点列表、详情页、评论预览和页面成�
     const page = vm.createContext({
       location, document, URL, AbortSignal, InputEvent: class {}, console,
       JuejinInteractionCore: core, JuejinCommunityReceipt: { report: payload => receipts.push(payload) },
+      JuejinAgentConfirmComment: async ({ body, wait }) => {
+        previews++
+        assert.match(body, /^如何在并发写入/)
+        assert.equal(clicked, 0)
+        assert.equal(editor.textContent, '')
+        if (pin) elapsed += wait
+        return true
+      },
       chrome: { runtime: { onMessage: { addListener() {} }, sendMessage: msg => step(msg.step, msg) } },
       fetch: async () => ({ ok: true, json: async () => ({ err_no: 0, data: { user_id: '88' } }) }),
       Date: { now: () => elapsed },
@@ -345,43 +343,55 @@ test('发文派发超时后轮到首页互动，旧发文页不能抢占', async
   assert.equal(storage.jjiaScheduler.activeTask, 'articleLike')
 })
 
-test('评论预览满 10 秒才发送，提前确认、跳过、Esc、关闭和移除互斥', async () => {
+test('评论确认交给首页对话确认卡，缺失面板时不自动发送', async () => {
   const source = read('juejin/feed.js')
-  for (const action of ['timeout', 'confirm', 'skip', 'escape', 'close', 'remove']) {
-    let now = 0, tick, dialog, result
+  const calls = []
+  const ctx = vm.createContext({
+    JuejinAgentConfirmComment: async input => { calls.push(input); return input.comment === '发送'; }
+  })
+  vm.runInContext(source.slice(source.indexOf('  async function preview('), source.indexOf('  function hasComment(')), ctx)
+  assert.equal(await ctx.preview('掘金文章正文', '发送'), true)
+  assert.equal(await ctx.preview('掘金文章正文', '跳过'), false)
+  assert.deepEqual(calls.map(item => item.comment), ['发送', '跳过'])
+  assert.equal(calls[0].wait, 10000)
+  const missing = vm.createContext({ wait: async () => {} })
+  vm.runInContext(source.slice(source.indexOf('  async function preview('), source.indexOf('  function hasComment(')), missing)
+  await assert.rejects(missing.preview('正文', '评论'), /打开大互动面板/)
+})
+
+test('掘金评论确认卡 10 秒自动发送，确认、跳过和卡片移除均正确收口', async () => {
+  const source = read('juejin/content.js')
+  const chunk = source.slice(source.indexOf('  function commentConfirm('), source.indexOf('  function report('))
+  for (const action of ['timeout', 'confirm', 'skip', 'remove']) {
+    let now = 0, tick, cleared = false, resolved, target, fakeCard
     const ctx = vm.createContext({
+      XrcPanelShell: { chatConfirm(_thread, input) {
+        if (!target) target = input
+        const cardElement = { isConnected: true, children: [], append(node) { this.children.push(node) } }
+        fakeCard = { element: cardElement, auto: async () => input.onConfirm() }
+        return fakeCard
+      } },
+      ui: { agentThread: {} }, showView() {},
+      element: (tag, className, text = '') => ({ tag, className, textContent: text }),
       Date: { now: () => now },
-      setTimeout(fn, delay) { tick = fn; assert.ok(delay > 0 && delay <= 1000); return 1 },
-      clearTimeout() { tick = null },
-      document: {
-        body: { append(node) { dialog = node; node.isConnected = true } },
-        createElement() {
-          return { children: [], append(node) { this.children.push(node) }, showModal() { this.open = true },
-            close() { this.open = false; this.onclose() }, remove() { this.isConnected = false } }
-        }
-      }
+      setInterval(fn) { tick = fn; return 1 },
+      clearInterval() { cleared = true },
+      Promise, Number, Math, String, Boolean
     })
-    vm.runInContext(source.slice(source.indexOf('  function preview('), source.indexOf('  function hasComment(')), ctx)
-    const done = ctx.preview('掘金文章正文', '问题').then(value => { result = value })
-    const [, , , countdown, skip, send] = dialog.children
-    assert.equal(countdown.textContent, '10 秒后自动发送')
+    vm.runInContext(chunk, ctx)
+    const done = ctx.commentConfirm({ body: '掘金文章正文', comment: '问题', wait: 10000 }).then(value => { resolved = value })
+    assert.equal(fakeCard.element.children[0].textContent, '10 秒后自动发送')
+    assert.equal(fakeCard.element.children.length, 1)
     now = 9999
     tick()
-    assert.equal(countdown.textContent, '1 秒后自动发送')
-    send.onclick({ isTrusted: false })
-    await Promise.resolve()
-    assert.equal(result, undefined)
-    const lateTick = tick
-    if (action === 'confirm') send.onclick({ isTrusted: true })
-    if (action === 'skip') skip.onclick()
-    if (action === 'escape') dialog.oncancel()
-    if (action === 'close') dialog.close()
-    if (action === 'remove') dialog.remove()
-    if (action === 'timeout' || action === 'remove') { now = 10000; tick() }
+    assert.equal(fakeCard.element.children[0].textContent, '1 秒后自动发送')
+    assert.equal(resolved, undefined)
+    if (action === 'confirm') await target.onConfirm()
+    if (action === 'skip') await target.onCancel()
+    if (action === 'remove') { fakeCard.element.isConnected = false; tick() }
+    if (action === 'timeout') { now = 10000; tick() }
     await done
-    lateTick()
-    assert.equal(result, action === 'confirm' || action === 'timeout')
-    assert.equal(tick, null)
-    assert.equal(dialog.isConnected, false)
+    assert.equal(resolved, action === 'timeout' || action === 'confirm')
+    assert.equal(cleared, true)
   }
 })

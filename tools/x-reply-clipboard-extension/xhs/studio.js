@@ -68,7 +68,10 @@
     const header = panel.querySelector(".xhsia-header");
     if (!header) return null;
     panel.dataset.xhsiaStudio = "1";
-    header.querySelector("[data-xhsia-close]")?.before(XrcPanelShell.sizeButton(panel, "xhsia-icon"));
+    const activity = XrcPanelShell.createActivity ? XrcPanelShell.createActivity(panel, "xhs", { buttonClass: "xhsia-icon" }) : null;
+    const closeButton = header.querySelector("[data-xhsia-close]");
+    if (activity) closeButton?.before(activity.button);
+    closeButton?.before(XrcPanelShell.sizeButton(panel, "xhsia-icon"));
 
     const tabs = XrcPanelShell.navigation("xhsia", "小红书", setView);
     tabs.dataset.xhsiaStudio = "1";
@@ -176,6 +179,40 @@
       XrcPanelShell.liveMessage(thread, XrcPanelShell.taskSentence(data.scheduler, labels, enabledCount, local));
     }
 
+    const RESULT_NAMES = { published: "已发布", ok: "调整完成", empty: "没有需要调整的笔记",
+      waiting: "等待下次发布", "ai-error": "生成笔记失败", failed: "调整可见范围失败", stopped: "已停止" };
+    function noteActivity(facts) {
+      if (!activity?.note) return;
+      const labels = Object.fromEntries(taskApi.TASKS.map(item => [item.id, item.label]));
+      const enabledIds = taskApi.TASKS.filter(item => data.settings.enabled[item.id]).map(item => item.id);
+      const activeId = data.scheduler?.activeTask || (facts?.running ? facts.task : "");
+      const active = activeId && (data.scheduler?.running || facts?.running) ? activeId : "";
+      let entry;
+      if (active) {
+        const detail = facts?.running && facts.task === active && facts.status ? " · " + facts.status : "";
+        entry = { key: `run:${active}`, state: "running", task: active, text: `正在执行「${labels[active] || active}」${detail}` };
+      } else if (data.scheduler?.waiting) {
+        entry = { key: `waiting:${data.scheduler.waiting}`, state: "waiting", text: data.scheduler.waiting };
+      } else {
+        const results = taskApi.TASKS.map(item => [item, data.state[item.id]])
+          .filter(([, state]) => state.lastResult && state.lastRunAt)
+          .sort((left, right) => right[1].lastRunAt - left[1].lastRunAt);
+        if (results.length) {
+          const [item, state] = results[0];
+          const ok = ["published", "ok", "empty"].includes(state.lastResult);
+          entry = { key: `result:${item.id}:${state.lastRunAt}:${state.lastResult}`,
+            state: ok ? "ok" : (state.lastResult === "waiting" ? "waiting" : "failed"), task: item.id,
+            text: `「${item.label}」上次：${RESULT_NAMES[state.lastResult] || state.lastResult}` };
+        } else if (!enabledIds.length) {
+          entry = { key: "idle:none", state: "unknown", text: "当前没有加入排班的任务" };
+        } else {
+          entry = { key: `idle:${enabledIds.join(",")}`, state: "unknown",
+            text: `已排班：${enabledIds.map(id => labels[id] || id).join("、")}，等待执行` };
+        }
+      }
+      void activity.note(entry);
+    }
+
     let revision = 0;
     async function refresh() {
       const current = ++revision;
@@ -206,6 +243,7 @@
         }
       }
       paintFrame();
+      noteActivity(facts);
       return data;
     }
 

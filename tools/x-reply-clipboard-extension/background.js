@@ -1,6 +1,6 @@
 "use strict";
 
-if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "modelAccess.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "outcomeExperiment.js", "outcomeLookback.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js", "platformBoard.js", "juejin/core.js", "juejin/receipt.js", "juejin/background.js", "xhs/tasks.js", "xhs/poster.js", "xhs/receipt.js", "xhs/background.js", "csdn/core.js", "csdn/receipt.js", "csdn/background.js");
+if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "modelAccess.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "outcomeExperiment.js", "outcomeLookback.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js", "platformBoard.js", "juejin/core.js", "juejin/receipt.js", "juejin/background.js", "xhs/tasks.js", "xhs/poster.js", "xhs/receipt.js", "xhs/background.js", "csdn/core.js", "csdn/receipt.js", "csdn/background.js", "directMessages.js");
 
 const leaderboard = globalThis.XrcLeaderboard || (typeof require === "function" ? require("./leaderboard.js") : null);
 const taskEngineApi = globalThis.XrcTaskEngine || (typeof require === "function" ? require("./taskEngine.js") : null);
@@ -514,6 +514,23 @@ globalThis.xrcModelReady = async function xrcModelReady(platform = "x") {
 
 // 面板读模型状态、保存「本平台单独设置」都走这两条消息，不回传任何密钥原文。
 if (globalThis.chrome?.runtime?.onMessage?.addListener) {
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message?.type !== "xrc-dm-compose") return undefined;
+    const dm = globalThis.XrcDirectMessages;
+    if (sender.id !== chrome.runtime.id || sender.frameId !== 0 ||
+        !/^https:\/\/x\.com\/i\/chat\/\d+-\d+(?:[/?#]|$)/.test(sender.tab?.url || "")) {
+      sendResponse({ ok: false });
+      return false;
+    }
+    const body = dm.requestBody(message.turns);
+    if (!body) { sendResponse({ ok: true, reply: "" }); return false; }
+    // 私信只经过当前模型，不走公开评论的日志、历史和回查流程。
+    chatCompletion(body).then(result => sendResponse({
+      ok: true, reply: result.finishReason === "length" ? "" : dm.safeReply(result.content)
+    })).catch(() => sendResponse({ ok: false }));
+    return true;
+  });
+
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.type !== "xrc-model-status" && message?.type !== "xrc-model-override") return undefined;
     if (sender?.id && sender.id !== chrome.runtime.id) { sendResponse({ ok: false, error: "INVALID_SENDER" }); return false; }

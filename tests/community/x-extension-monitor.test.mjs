@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createRequire } from 'node:module'
-import { DEFAULT_X_MONITOR_ACCOUNT, X_EXTENSION_LATEST_VERSION, buildXMonitorTrend, compareMonitorAccountHandles, enqueueXRemoteCommand, isExtensionVersionOutdated, normalizeCommunityActionReport, normalizeXRemoteCommand, normalizeXRuntime, presentXExtensionMonitor, presentXRuntimeGroups, presentXTaskFace, readCommunityActionCenter, readExtensionLive, readExtensionMonitor, readXExtensionLive, readXExtensionMonitor, recordCommunityActionReport, resolveMonitorAccountHandle, sortMonitorDevices, xMonitorDateRange } from '../../lib/community/communityActions.js'
+import { DEFAULT_X_MONITOR_ACCOUNT, X_EXTENSION_LATEST_VERSION, buildXMonitorTrend, compareMonitorAccountHandles, enqueueXRemoteCommand, isExtensionVersionOutdated, normalizeCommunityActionReport, normalizeXRemoteCommand, normalizeXRuntime, presentExtensionMonitor, presentXExtensionMonitor, presentXRuntimeGroups, presentXTaskFace, readCommunityActionCenter, readExtensionLive, readExtensionMonitor, readXExtensionLive, readXExtensionMonitor, recordCommunityActionReport, resolveMonitorAccountHandle, sortMonitorDevices, xMonitorDateRange } from '../../lib/community/communityActions.js'
 import { describeXPluginSituation, selectXPluginSituationDevices, summarizeXTodayByCategory } from '../../lib/community/xExtensionMonitorShared.js'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -129,7 +129,7 @@ test('runtime groups follow the task shelf, with idle fill-ins', () => {
   assert.equal(groups[2].tasks[2].detail, '风控等待中')
   assert.equal(groups[2].tasks[2].waitUntil, NOW + 600000)
   assert.equal(groups[2].tasks[2].priority, 3)
-  assert.deepEqual(groups[3].tasks.map((task) => task.mode), ['poster-premium', 'poster', 'poster-x', 'poster-xhs', 'article', 'site-forward'])
+  assert.deepEqual(groups[3].tasks.map((task) => task.mode), ['poster-premium', 'poster', 'poster-en', 'poster-x', 'poster-mutual', 'article', 'site-forward'])
   assert.deepEqual(groups[4].tasks.map((task) => task.mode), ['community-share', 'community-copy'])
   assert.equal(groups[4].tasks[0].priority, 7)
   assert.equal(groups[4].tasks[1].priority, 7)
@@ -275,7 +275,7 @@ test('ext-update remote command normalizes and enqueues without a mode', async (
 
 test('monitor latest extension version tracks manifest and site constant', () => {
   const manifest = JSON.parse(readFileSync(fileURLToPath(new URL('../../tools/x-reply-clipboard-extension/manifest.json', import.meta.url)), 'utf8'))
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.36.4')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.37.0')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.equal(isExtensionVersionOutdated('3.32.0'), true)
   assert.equal(isExtensionVersionOutdated(X_EXTENSION_LATEST_VERSION), false)
@@ -353,7 +353,7 @@ test('monitor trend fills 14 Beijing dates and separates task outcomes', () => {
 test('monitor defaults X stats to tarsixseveneig1 and scopes day details by account', async () => {
   assert.equal(resolveMonitorAccountHandle('x', ''), DEFAULT_X_MONITOR_ACCOUNT)
   assert.equal(resolveMonitorAccountHandle('x', '__all__'), '')
-  assert.equal(resolveMonitorAccountHandle('x', '@TuaranX'), 'TuaranX')
+  assert.equal(resolveMonitorAccountHandle('x', '@TuaranX'), 'tuaranx')
   assert.equal(resolveMonitorAccountHandle('juejin', ''), '')
   const calls = []
   const db = { prepare(sql) { return {
@@ -422,7 +422,7 @@ test('monitor scopes Juejin devices, receipts and trend to one platform', async 
   const db = { prepare(sql) { return {
     bind(...values) { calls.push({ sql, values }); return this },
     async all() {
-      if (sql.includes('community_action_devices')) return { results: [{ id: 'juejin-device', last_seen_at: NOW - 1000 }] }
+      if (sql.includes('community_action_devices')) return { results: [{ id: 'juejin-device', account_handle: 'writer1', last_seen_at: NOW - 1000 }] }
       if (sql.includes('community_action_daily_counts') && sql.includes('report_date = ?')) return { results: [{ task: 'article-post', result: 'failed', count: 2 }] }
       if (sql.includes('community_action_daily_counts')) return { results: [{ date: '2026-10-17', task: 'article-post', result: 'failed', count: 2 }] }
       if (sql.includes('ORDER BY occurred_at DESC LIMIT ? OFFSET ?')) return { results: [{ id: 'juejin-event', task: 'article-post', result: 'failed', target_id: 'draft-1', occurred_at: NOW - 86400000 }] }
@@ -506,7 +506,7 @@ test('non-x community center reads each platform through the time index', async 
     bind(...values) { calls.push({ sql, values }); return this },
     async all() {
       const platform = calls.at(-1).values[0]
-      if (sql.includes('community_action_devices')) return { results: [{ id: platform, platform, last_seen_at: platform === 'juejin' ? 20 : 10 }] }
+      if (sql.includes('community_action_devices')) return { results: [{ id: platform, platform, account_handle: 'writer', last_seen_at: platform === 'juejin' ? 20 : 10 }] }
       return { results: [{ id: platform, platform, occurred_at: platform === 'xhs' ? 30 : 5 }] }
     },
   } } }
@@ -567,4 +567,20 @@ test('extension heartbeat includes a task snapshot in the authenticated request'
     globalThis.chrome = previousChrome
     globalThis.fetch = previousFetch
   }
+})
+
+test('非 X 按账号显示最新设备，跨设备关联动作，X 保持多实例', () => {
+  const devices = [
+    { id: 'empty', account_handle: '', last_seen_at: NOW },
+    { id: 'old', account_handle: 'Writer', last_seen_at: NOW - 1000 },
+    { id: 'new', account_handle: 'writer', last_seen_at: NOW },
+  ]
+  const recentEvents = [
+    { device_id: 'new', account_handle: 'other', task: 'pin-post' },
+    { device_id: 'old', account_handle: 'writer', task: 'daily-checkin' },
+  ]
+  const monitor = presentExtensionMonitor({ platform: 'juejin', devices, recentEvents, now: NOW })
+  assert.deepEqual(monitor.devices.map(row => row.id), ['new'])
+  assert.equal(monitor.devices[0].lastAction.task, 'daily-checkin')
+  assert.equal(presentExtensionMonitor({ platform: 'x', devices, now: NOW }).devices.length, 3)
 })

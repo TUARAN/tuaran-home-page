@@ -69,13 +69,15 @@ export async function POST(req) {
 
   try {
     const preview = normalizeCommunityActionReport(body)
+    const anonymousHeartbeat = preview.ok && preview.platform !== 'x' && !preview.accountHandle && !preview.events.length
     const authorized = await authorizeCommunitySecret(db, req.headers.get(COMMUNITY_ACTION_SECRET_HEADER), {
       deviceId: preview.ok ? preview.deviceId : String(body.deviceId || ''),
       accountHandle: preview.ok ? preview.accountHandle : String(body.accountHandle || ''),
-      bind: true,
+      bind: !anonymousHeartbeat,
     })
     if (!authorized.ok) return Response.json({ ok: false, error: authorized.error }, { status: authorized.status })
 
+    if (anonymousHeartbeat) return Response.json({ ok: true, skipped: true, accepted: 0 })
     const recorded = await recordCommunityActionReport(db, body)
     if (!recorded.ok) return Response.json(recorded, { status: 400 })
     const normalized = normalizeCommunityActionReport(body)

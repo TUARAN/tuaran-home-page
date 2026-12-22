@@ -5,6 +5,11 @@
 
   try { if (sessionStorage.getItem("xrcContextTab") === "1") return; } catch (error) {}
 
+  if (location.pathname === "/i/chat" && location.hash === "#xrc-reply-dm") {
+    globalThis.XrcDirectMessages.mount();
+    return;
+  }
+
   const loopApi = globalThis.XReplyClipboardLoop;
   const mutualApi = globalThis.XInteractionMutual;
   const postApi = globalThis.XInteractionPoster;
@@ -2562,6 +2567,10 @@
   }
 
   function openTaskSubpage(mode) {
+    if (mode === "reply-dm") {
+      window.open("https://x.com/i/chat#xrc-reply-dm", "_blank", "noopener");
+      return;
+    }
     const key = validTaskKey(mode);
     if (!key) return;
     selectedTaskMode = key;
@@ -4439,6 +4448,9 @@
     const track = panel?.querySelector("[data-xrc-schedule-track]");
     if (!track) return;
     const models = listHomeScheduleCardModels();
+    // 私信单独启动，不能被公开互动的“全部启动”自动选中。
+    models.push({ key: "reply-dm", title: "回复私信", status: "个人会话", phase: "off",
+      phaseLabel: "手动启动", category: taskCategory("notifications") });
     const keep = new Set(models.map((item) => item.key));
     for (const stale of [...track.querySelectorAll(".xrc-home-schedule-card")]) {
       if (!keep.has(stale.dataset.mode || stale.dataset.key)) stale.remove();
@@ -9842,6 +9854,7 @@
             <div class="xrc-today-detail">
               <div class="xrc-today-tasks" data-xrc-today-tasks aria-label="评论类任务今日统计">
                 ${TODAY_TASKS.map(([mode, label, category]) => `<button type="button" class="xrc-today-task" data-category="${category}" data-xrc-today-task-open="${mode}"${category === "comment" ? "" : " hidden"} title="打开任务详情 · ${label}"><span>${label}</span><b data-xrc-today-task="${mode}">0</b></button>`).join("")}
+                <button type="button" class="xrc-today-task" data-category="comment" data-xrc-today-task-open="reply-dm" title="打开个人私信检查"><span>回复私信</span><b>›</b></button>
               </div>
             </div>
             <div class="xrc-idle-window-alert" data-xrc-idle-window-alert hidden aria-live="polite"></div>
@@ -10091,6 +10104,18 @@
             </section>
             <section id="xrc-task-library" class="xrc-library-column" data-xrc-drop="library" aria-label="未排班">
             <h3>未排班 <small>勾选加入排班</small></h3>
+            <div class="xrc-library-group">
+              <h4>单独启动</h4>
+              <ul class="xrc-library-list"><li class="xrc-schedule-item xrc-library-card">
+                <span aria-hidden="true">✉</span>
+                <div class="xrc-schedule-item-main"><div class="xrc-schedule-item-body">
+                  <div class="xrc-schedule-item-head"><strong>回复私信</strong>
+                    <div class="xrc-schedule-item-side"><button type="button" class="xrc-schedule-card-go" data-xrc-inspect-task="reply-dm">查看</button></div>
+                  </div>
+                  <small>仅个人会话 · 可每 10 分钟检查</small>
+                </div></div>
+              </li></ul>
+            </div>
             <div data-xrc-library-list></div><p data-xrc-library-empty hidden>全部任务已加入排班。</p></section></div>
           </div>
         </div>

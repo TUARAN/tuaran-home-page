@@ -272,7 +272,7 @@ test('小红书回执与本地记账分离，可见性调整不发网络回执',
   assert.deepEqual(messages.map(m => m.type), ['xhsia-board-record', 'xhsia-community-event', 'xhsia-board-record'])
   assert.equal(messages[0].id, messages[1].event.id)
   assert.equal(messages[0].account, 'writer')
-  assert.equal(messages[1].event.accountHandle, '')
+  assert.equal(messages[1].event.accountHandle, 'writer')
   assert.equal(messages[2].metric, 'visibility')
 })
 
@@ -534,5 +534,63 @@ test('掘金旧版 classic 账号生成文章只等待草稿保存，未确认�
     vm.runInNewContext(source.slice(source.indexOf('  async function articlePost'), source.indexOf('  async function finishTask')), ctx)
     await ctx.articlePost('claim')
     assert.deepEqual(actions, saved ? ['jjia-mark-pending', 'saved-draft', 'https://juejin.cn/editor/drafts?v=2'] : ['jjia-mark-pending'])
+  }
+})
+
+for (const [platform, name] of [['juejin', 'Juejin'], ['xhs', 'Xhs'], ['csdn', 'Csdn']]) {
+  test(platform + ' 不用缓存账号续期，切换登录后只发当前账号', async () => {
+    const requests = []
+    const cleared = []
+    const ctx = vm.createContext({
+      chrome: {
+        runtime: { sendMessage: message => requests.push(message) },
+        alarms: { clear: key => cleared.push(key) },
+        storage: { local: {
+          get: async key => ({ [key]: { secret: 'test', accountHandle: 'old', deviceId: 'device-001', queue: [] } }),
+          set: async () => {},
+        } },
+      },
+      fetch: async (_, options) => { requests.push(JSON.parse(options.body)); return { ok: true } },
+    })
+    vm.runInContext(read(platform + '/receipt.js'), ctx)
+    const receipt = ctx[name + 'CommunityReceipt']
+    receipt.install()
+    assert.deepEqual(cleared, [receipt.HEARTBEAT_MESSAGE])
+    for (const value of ['', ' ', undefined, '@default', 'unknown', 'null', '0']) {
+      receipt.heartbeat(value)
+      assert.equal((await receipt.heartbeatFromBackground(value)).skipped, true)
+    }
+    await receipt.saveSecret('test')
+    assert.equal(requests.length, 0)
+    await receipt.heartbeatFromBackground('writer')
+    await receipt.heartbeatFromBackground('')
+    await receipt.heartbeatFromBackground('@next')
+    assert.deepEqual(requests.map(r => r.accountHandle), ['writer', 'next'])
+  })
+}
+
+test('小红书主站和创作页延迟加载本人入口后上报，退出后停止续期', () => {
+  for (const hostname of ['www.xiaohongshu.com', 'creator.xiaohongshu.com']) {
+    let self = null
+    const messages = []
+    let retry, tick
+    const ctx = vm.createContext({
+      document: { location: { hostname }, querySelector: selector => {
+        assert.match(selector, hostname.startsWith('creator') ? /user_avatar/ : /li\.user/)
+        return self
+      } },
+      chrome: { runtime: { sendMessage: message => messages.push(message) } },
+      setTimeout: fn => { retry = fn },
+      setInterval: fn => { tick = fn },
+    })
+    vm.runInContext(read('xhs/note.js'), ctx)
+    vm.runInContext(read('xhs/receipt.js'), ctx)
+    ctx.XhsCommunityReceipt.startPageHeartbeat()
+    assert.equal(messages.length, 0)
+    self = { closest: () => ({ getAttribute: () => '/user/profile/abc123' }) }
+    retry()
+    self = null
+    tick()
+    assert.deepEqual(messages.map(m => m.accountHandle), ['abc123'])
   }
 })

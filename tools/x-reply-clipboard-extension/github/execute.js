@@ -23,6 +23,14 @@
     if (login() !== job.login) throw new Error("当前登录账号已变化");
     if (meta("nwo")?.toLowerCase() !== job.repo.toLowerCase() || meta("public") !== "true") throw new Error("无法确认公开仓库");
   }
+  function formFor(actionPath) {
+    const wanted = actionPath.toLowerCase();
+    return [...document.querySelectorAll("form[action]")].find(form => {
+      const raw = form.getAttribute("action") || "";
+      try { return new URL(raw, location.href).pathname.toLowerCase() === wanted; }
+      catch { return raw.toLowerCase() === wanted; }
+    });
+  }
   async function execute({ job, verify }) {
     if (!job) return;
     const send = (type, data) => chrome.runtime.sendMessage({ type, id: job.id, login: login(), ...data });
@@ -35,16 +43,29 @@
       if (!visible(button) || !check()) throw new Error("页面内容已变化，请核对");
       button.click();
     }
+    async function submit(form, check) {
+      guard(job);
+      const response = await send("ghia-before-click");
+      if (!response?.ok) throw new Error(response?.error || "任务已过期");
+      guard(job);
+      if (!check()) throw new Error("页面内容已变化，请核对");
+      form.submit();
+    }
     try {
       guard(job);
       const repo = "/" + job.repo.toLowerCase();
       if (job.task === "repo-star") {
-        const star = () => find('form[action="' + repo + '/star" i] button[type="submit"]');
-        const starred = () => find('form[action="' + repo + '/unstar" i] button[type="submit"]');
-        const button = await waitFor(() => starred() || star(), "未找到 Star 按钮");
-        if (starred()) return done("此前已 Star");
-        await click(button, () => location.pathname.toLowerCase() === repo && star() === button && !starred());
-        await waitFor(starred, "未确认 Star 结果");
+        const starForm = () => formFor(repo + "/star");
+        const unstarForm = () => formFor(repo + "/unstar");
+        if (verify) {
+          await waitFor(() => unstarForm() || starForm(), "未确认 Star 结果");
+          if (!unstarForm()) throw new Error("Star 未生效，请核对仓库");
+          return done("已 Star");
+        }
+        if (unstarForm()) return done("此前已 Star");
+        const form = await waitFor(starForm, "未找到 Star 表单");
+        await submit(form, () => location.pathname.toLowerCase() === repo && !unstarForm() && Boolean(starForm()));
+        await waitFor(unstarForm, "未确认 Star 结果");
         return done("已 Star");
       }
       if (!verify) {

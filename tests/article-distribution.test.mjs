@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 
 import { resolveAdminTrail } from '../lib/admin/adminRoutes.js'
 import { DISTRIBUTION_AGENT_PLATFORM_IDS } from '../lib/distribution/playbooks.js'
+import { nextDistributionPlanAt } from '../lib/distribution/planSchedule.js'
 import { DISTRIBUTION_PLATFORMS } from '../lib/distribution/platforms.js'
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
@@ -122,4 +123,19 @@ test('社区动作不再列站内文章分发插件，浏览器插件统一归�
   assert.doesNotMatch(communityActions, /<ExtensionPackagePanel/)
   assert.match(communityActions, /agentHref: '\/admin\/article-distribution'/)
   assert.match(communityActions, /href="\/admin\/article-distribution"/)
+})
+
+test('文章页文章分发默认排入下一 06:30/14:30 时段并由 T3 承接', async () => {
+  assert.equal(nextDistributionPlanAt(Date.parse('2026-12-21T21:00:00Z')), Date.parse('2026-12-21T22:30:00Z'))
+  assert.equal(nextDistributionPlanAt(Date.parse('2026-12-21T22:30:00Z')), Date.parse('2026-12-22T06:30:00Z'))
+  assert.equal(nextDistributionPlanAt(Date.parse('2026-12-22T06:30:00Z')), Date.parse('2026-12-22T22:30:00Z'))
+  const [button, route] = await Promise.all([
+    read('../app/(site)/components/ArticleDistributeButton.jsx'),
+    read('../app/api/distribution/jobs/route.js'),
+  ])
+  assert.match(button, /nextDistributionPlanAt\(\)/)
+  assert.match(button, /invokedBy:\s*'t3_schedule'/)
+  assert.doesNotMatch(button, /buildDistributionClaimPrompt|buildDistributionTaskPrompt|copyPlainText/)
+  assert.match(route, /nextDistributionPlanAt\(\)/)
+  assert.match(route, /'t3_schedule'/)
 })

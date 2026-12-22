@@ -278,6 +278,7 @@
     showSkipped();
     const changed = { "公开可见": 0, "仅自己可见": 0 };
     let processed = 0; let already = 0;
+    let failed = false;
     await runtimeMessage({ type: "xhsia-task-activity", task: "private", running: true });
     try {
       while (!state.stop) {
@@ -323,6 +324,7 @@
       }
       status(`已停止：本轮设为公开可见 ${changed["公开可见"]} 篇、仅自己可见 ${changed["仅自己可见"]} 篇；原本已符合目标 ${already} 篇；跳过 ${state.skipped.size} 篇。`);
     } catch (error) {
+      failed = true;
       document.querySelector(".permission-modal .btn-cancel")?.click();
       status(error.message || String(error), "error");
     }
@@ -333,7 +335,7 @@
         type: "xhsia-task-cycle-complete",
         task: "private",
         nextAt: Date.now() + 24 * 60 * 60 * 1000,
-        result: processed ? "ok" : "empty"
+        result: state.stop ? "stopped" : failed ? "failed" : processed ? "ok" : "empty"
       });
       await runtimeMessage({ type: "xhsia-task-activity", task: "private", running: false });
     }

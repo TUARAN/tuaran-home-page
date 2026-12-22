@@ -91,8 +91,9 @@
   function report(name, result, targetId = "", errorCode = "") {
     receipt.report({ task: core.TASK_NAMES[name], result, targetId, errorCode, accountHandle: accountHandle() });
   }
+  let sessionUser = "";
   function accountHandle() {
-    return q(".user-info a[href^='/user/']")?.getAttribute("href")?.split("/").pop() || "";
+    return sessionUser;
   }
   function setInput(element, value) {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
@@ -598,7 +599,7 @@
     const { settings, state, scheduler } = snapshot || await load();
     if (ui.taskCards) renderTaskCards({ settings, state, scheduler });
     const days = core.reportDays(state);
-    ui.board.update(days, "本机", Object.values(days).some(row => row.legacy) ? "。旧版文章任务未区分发布和草稿，单独列出。" : "");
+    ui.board.update(days, accountHandle());
     const count = core.TASKS.filter(item => settings.enabled[item.id]).length;
     const pending = task === "checkin" ? ` · 待补签 ${core.listMakeupDayElements(document).length} 天` : "";
     ui.boardHint.textContent = `已排班 ${count}/${core.TASKS.length} · 文章只存草稿 · ${modelReady ? "模型就绪" : "模型未就绪"}${pending}`;
@@ -858,9 +859,22 @@
     showView("chat");
     await refreshPanel();
   }
+  let loginRevision = 0;
+  async function reportLogin() {
+    const revision = ++loginRevision;
+    sessionUser = "";
+    try {
+      const account = await globalThis.JuejinFeed?.currentUser?.();
+      if (revision !== loginRevision || !account) return;
+      sessionUser = account;
+      receipt?.heartbeat?.(account);
+    } catch { /* 登录态未确认时不续期 */ }
+  }
   async function start() {
     // 先挂面板，再读后台状态；后台模型探测慢或失败也不影响面板出现。
+    const loginReady = reportLogin();
     try { await render(); } catch (error) { /* 下一次启动或刷新会重试 */ }
+    await loginReady;
     try { await verifyPending(); } catch (error) { /* 待确认任务稍后随刷新核对 */ }
     try {
       await refreshModelReady();
@@ -868,13 +882,7 @@
     if (!panel && document.body) {
       try { panel = null; await render(); } catch (error) { /* 页面还未就绪 */ }
     }
-    async function reportLogin() {
-      try {
-        const account = await globalThis.JuejinFeed?.currentUser?.();
-        if (account) receipt?.heartbeat?.(account);
-      } catch { /* 无法确认登录时不续期 */ }
-    }
-    void reportLogin();
+    window.addEventListener("focus", reportLogin);
     setInterval(reportLogin, 120000);
     setInterval(() => refreshPanel().catch(() => {}), 1000);
     setInterval(() => refreshModelReady().then(() => refreshPanel()).catch(() => {}), 30000);

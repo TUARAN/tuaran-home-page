@@ -301,6 +301,16 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
         .catch((error) => sendResponse({ ok: false, error: error?.message || "任务状态读取失败" }));
       return true;
     }
+    if (message?.type === "csdnia-pause-previous") {
+      serializeCsdnScheduler(async () => {
+        const { settings } = await readCsdnSchedulerStorage();
+        if (settings.username && settings.username === message.previous && settings.enabled.broadcast) {
+          await saveCsdnTaskSetting("broadcast", false);
+        }
+        return { ok: true };
+      }).then(sendResponse, () => sendResponse({ ok: false }));
+      return true;
+    }
     if (message?.type === "csdnia-task-set") {
       serializeCsdnScheduler(async () => {
         const task = String(message.task || "");

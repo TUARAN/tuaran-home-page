@@ -321,7 +321,7 @@
         tasks.map(t => t.label + " · " + status(t.id)).join("\n") + (pending.length ? "\n待执行 " + pending.length + " 项" : "") : account.textContent;
       paintLive();
       noteActivity(state, data, enabled, busy);
-      board.update(stored.ghiaHistory?.days || {});
+      board.update(stored.ghiaHistory?.days || {}, login);
       PlatformBoard.taskCards(cards, tasks.map(t => ({ ...t, ruleId: "github-tasks" })), enabled, task => {
         const id = task.id, entry = data(id);
         const job = pending.find(j => j.task === id);

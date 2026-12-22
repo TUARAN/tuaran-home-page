@@ -210,10 +210,8 @@
     });
     toggle.setAttribute("aria-expanded", "false");
     const today = button("今日", "回到今日", () => choose(""));
-    const accounts = el("select", "");
-    accounts.setAttribute("aria-label", "统计账号");
-    accounts.hidden = true;
-    accounts.onchange = () => paint();
+    const identity = el("small", "ia-note");
+    identity.setAttribute("aria-label", "当前登录账号");
     head.append(label, date, today, toggle);
     const navigation = el("div", "ia-month");
     const title = el("strong", "");
@@ -231,7 +229,7 @@
     const coverage = el("summary", "");
     const cumulative = el("div", "ia-counts " + summaryClass);
     totals.append(coverage, cumulative);
-    element.replaceChildren(head, pop, accounts, daily, hint, ...extra, totals);
+    element.replaceChildren(head, pop, identity, daily, hint, ...extra, totals);
     element.addEventListener("keydown", event => {
       if (event.key === "Escape" && !pop.hidden) { open(false); toggle.focus(); }
     });
@@ -265,7 +263,7 @@
       for (let i = 0; i < offset; i++) grid.append(el("span", ""));
       for (let i = 1; i <= count; i++) {
         const key = month + "-" + String(i).padStart(2, "0");
-        const recorded = Boolean(accounts.value ? days[key]?.accounts?.[accounts.value] : days[key]);
+        const recorded = Boolean(days[key]);
         const cell = button(String(i), key + (recorded ? " 有记录" : " 无记录"), () => choose(key));
         cell.classList.toggle("has-report", recorded);
         cell.setAttribute("aria-pressed", String(key === (selected || now)));
@@ -290,36 +288,46 @@
     function paint() {
       const now = dayKey();
       const key = selected || now;
-      const { day, total, dates } = report(days, key, metrics, accounts.value);
+      const { day, total, dates } = report(days, key, metrics);
       date.textContent = key;
       today.disabled = !selected;
       cards(daily, day, false);
       cards(cumulative, total, true);
-      const caption = accounts.value === "@" ? "未识别账号" : accounts.value || scope;
+      const caption = scope || "未识别登录账号";
       coverage.textContent = "累计统计 · " + caption + " " + dates.length + " 天有记录";
       hint.textContent = (day ? "本机记录 · 北京时间" : "当日暂无本机记录 · 北京时间") + note;
       if (!pop.hidden) calendar();
       onDate?.(key);
     }
-    function update(rows, caption = "本机", detail = "") {
-      const sig = JSON.stringify([dayKey(), rows, caption, detail]);
+    // Only the current session can select a report. Unattributed legacy totals stay in storage.
+    function update(rows, account, detail = "") {
+      const id = accountId(account);
+      const current = id === "@" || /^@(default|unknown)$/i.test(id) ? "" : id;
+      const scoped = {};
+      if (current) {
+        for (const [date, row] of Object.entries(rows || {})) {
+          for (const [owner, counts] of Object.entries(row.accounts || {})) {
+            if (owner.toLowerCase() !== current.toLowerCase()) continue;
+            const values = scoped[date] ||= {};
+            for (const [metric] of metrics) values[metric] = (values[metric] || 0) + (Number(counts[metric]) || 0);
+          }
+        }
+      }
+      const sig = JSON.stringify([dayKey(), scoped, current, detail]);
       if (sig === signature) return;
       signature = sig;
-      days = rows;
-      scope = caption;
+      if (scope !== current) {
+        selected = "";
+        pop.hidden = true;
+        toggle.setAttribute("aria-expanded", "false");
+      }
+      days = scoped;
+      scope = current;
+      identity.textContent = current ? "当前账号 " + current : "未识别登录账号";
       note = detail;
-      const ids = [...new Set(Object.values(days).flatMap(row => Object.keys(row.accounts || {})))].sort();
-      const previous = accounts.value;
-      accounts.replaceChildren(...["", ...ids].map(id => {
-        const option = el("option", "", id === "@" ? "未识别账号" : id || "本机全部账号");
-        option.value = id;
-        return option;
-      }));
-      accounts.value = ids.includes(previous) ? previous : "";
-      accounts.hidden = !ids.length;
       paint();
     }
-    return { element, update, get date() { return selected || dayKey(); }, error(message) { signature = ""; hint.textContent = message; } };
+    return { element, update, get date() { return selected || dayKey(); }, get total() { return report(days, "", metrics).total; }, error(message) { update({}, ""); signature = ""; hint.textContent = message; } };
   }
 
   const api = { dayKey, accountId, addAccount, record, report, create, taskCards, ruleLink };

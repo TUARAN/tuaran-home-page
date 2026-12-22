@@ -870,7 +870,7 @@ test('GitHub 自动发现候选，公共面板展示可编辑的 Issue，不要�
   ctx.setInterval = () => {}
   const requests = []
   ctx.chrome = {
-    runtime: { getManifest: () => ({ version: '5.42.0' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
+    runtime: { getManifest: () => ({ version: '5.42.1' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
     storage: { onChanged: { addListener() {} }, local: { get: async () => ({
       'ghiaDiscover:alice:issue-create': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
     }) } }

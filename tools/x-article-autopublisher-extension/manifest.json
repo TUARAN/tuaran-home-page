@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "2aran X Article Auto Publisher",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Prepare, verify, and automatically publish one 2aran article to X Articles every day, including images, tables, and Mermaid diagrams.",
   "permissions": ["alarms", "storage", "tabs"],
   "host_permissions": [

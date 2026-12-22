@@ -217,6 +217,27 @@
     }
     return null;
   }
+  function checkinReward(doc) {
+    const root = doc?.body || doc;
+    if (!root?.querySelectorAll) return null;
+    const dialogs = root.querySelectorAll(".byte-modal, [role='dialog'], .sign-in-modal, .signin-modal, .sign-in-success, .signin-success");
+    for (const modal of dialogs) {
+      if (!byteModalIsOpen(modal)) continue;
+      const title = modal.querySelector("h2.header, h2, h3, .byte-modal__title, .title, .header");
+      const text = elementText(modal).replace(/\s/g, "");
+      if (elementText(title) !== "签到成功" && !/^[×✕]?签到成功本次签到获得/.test(text)) continue;
+      if (!/本次签到获得|已连续签到|去抽奖/.test(text)) continue;
+      const closeSelector = ".byte-modal__headerbtn, .byte-modal__close, .close, .close-btn, .close-icon, .icon-close, .byte-icon--close, [aria-label='关闭'], [aria-label='close' i]";
+      const controls = modal.querySelectorAll(closeSelector + ", button, [role='button']");
+      const close = [...controls].find(el => {
+        if (!isVisibleElement(el) || el.closest?.("a[href]")) return false;
+        const label = elementText(el);
+        return label ? /^(关闭|×|✕|✖|close)$/i.test(label) : el.matches(closeSelector);
+      });
+      return { modal, close };
+    }
+    return null;
+  }
   function makeupModalVisible(doc) {
     return listOpenByteModals(doc).some((modal) => /使用\s*\d+\s*张补签卡/.test(elementText(modal.querySelector("h2"))));
   }
@@ -417,7 +438,7 @@
     PATHS, TASKS, PROFILES, STORAGE_KEY, STATE_KEY, DAILY_LIMIT, TASK_NAMES, normalizeSettings, dayKey, intervalMs, taskFromPath,
     hasApiKey, makeupCheckinEnabled, shouldRunMakeup, dailyCount, shouldRun, nextDueTask, isVisibleElement, elementText,
     signinDayContainer, parseSigninMonth, makeupDayKeyFromElement, shanghaiDayUnixSeconds, requestMakeupSupplement,
-    listMakeupDayElements, makeupPendingOnPage, pickMakeupDayElement, pickMakeupActivateTargets, makeupModalVisible,
+    listMakeupDayElements, makeupPendingOnPage, pickMakeupDayElement, pickMakeupActivateTargets, checkinReward, makeupModalVisible,
     pickMakeupConfirmButton, pickMakeupSuccessDismiss, pickMakeupDismissButton, makeupBlockedText,
     makeupStepDelayMs, activateElement, activateElementInPage,
     reportDays, recordDay, completedState, draftSavedStatus, formatPinBody, cleanGenerated

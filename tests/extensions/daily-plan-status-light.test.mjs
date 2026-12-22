@@ -150,7 +150,7 @@ test('面板外壳：四个平台同一套头部图标，关闭只隐藏，工�
   sandbox.globalThis = sandbox;
   new Function('globalThis', 'module', shellSource)(sandbox, undefined);
   const shell = sandbox.XrcPanelShell;
-  for (const name of ['settings', 'collapse', 'expand', 'close']) assert.match(shell.ICONS[name], /^<svg [^>]*aria-hidden="true"/);
+  for (const name of ['settings', 'restore', 'expand', 'close']) assert.match(shell.ICONS[name], /^<svg [^>]*aria-hidden="true"/);
   const panel = { dataset: {} };
   shell.dismiss(panel);
   assert.equal(panel.dataset.dismissed, 'true');

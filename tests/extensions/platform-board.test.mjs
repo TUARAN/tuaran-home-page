@@ -594,3 +594,52 @@ test('小红书主站和创作页延迟加载本人入口后上报，退出后�
     assert.deepEqual(messages.map(m => m.accountHandle), ['abc123'])
   }
 })
+
+test('单个缩放按钮摆脱旧折叠状态，放大与恢复同步图标和无障碍标签', async () => {
+  const { XrcPanelShell: shell } = fixture()
+  const panel = { dataset: { collapsed: 'true' } }
+  const saved = []
+  const button = shell.sizeButton(panel, 'icon', value => saved.push(value))
+  assert.equal(panel.dataset.collapsed, 'false')
+  assert.equal(button.dataset.iafIcon, 'expand')
+  await button.onclick()
+  assert.equal(panel.dataset.expanded, 'true')
+  assert.equal(button.dataset.iafIcon, 'restore')
+  assert.equal(button.attrs['aria-label'], '恢复面板大小')
+  await button.onclick()
+  assert.equal(button.attrs['aria-pressed'], 'false')
+  assert.deepEqual(saved, [true, false])
+  for (const file of ['juejin/content.js', 'csdn/content.js', 'xhs/studio.js']) {
+    assert.match(read(file), /\.sizeButton\(/)
+    assert.doesNotMatch(read(file), /ui\.collapse/)
+  }
+})
+
+test('首页状态气泡随任务原位更新，不重复追加或改变历史阅读位置', () => {
+  const { XrcPanelShell: shell } = fixture()
+  let count = 0
+  const thread = {
+    scrollTop: 30, scrollHeight: 400, clientHeight: 120,
+    querySelector() { return this.lastElementChild },
+    append(row) { this.lastElementChild = row; count++ },
+  }
+  const labels = { checkin: '每日签到' }
+  const running = shell.taskSentence({ running: true, activeTask: 'checkin' }, labels, true)
+  assert.match(running, /正在执行.*每日签到/)
+  shell.liveMessage(thread, running)
+  shell.liveMessage(thread, running)
+  shell.liveMessage(thread, shell.taskSentence({ waiting: '等待登录' }, labels, true))
+  assert.match(thread.lastElementChild.textContent, /等待登录/)
+  assert.equal(count, 1)
+  assert.equal(thread.scrollTop, 30)
+  assert.match(shell.taskSentence({}, labels, false), /待命/)
+})
+
+test('回复私信使用互动分类的任务卡，禁用全局排班和拖拽', () => {
+  const src = read('content.js')
+  assert.match(src, /"reply-dm": "comment"/)
+  assert.match(src, /libraryTasks = .*mode: "reply-dm".*manualOnly: true/)
+  assert.match(src, /card.draggable = !task.manualOnly/)
+  assert.match(src, /checkbox.disabled = task.manualOnly/)
+  assert.doesNotMatch(src, /<h4>单独启动|✉/)
+})

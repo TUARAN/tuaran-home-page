@@ -18,6 +18,7 @@ import { buildArticleOgUrl } from '../../../../lib/article/articleOg'
 import { extractToc, renderMarkdown, splitResearchEndNotes } from '../../../../lib/research/markdown'
 import ArticleBoundaryFootnotes from '../../components/ArticleBoundaryFootnotes'
 import { taxonomyForArticle } from '../../../../lib/content/contentTaxonomy'
+import { personRef } from '../../../../lib/site/siteEntity'
 import { topicDisclaimerKind } from '../../../../lib/content/topicDisclaimers'
 import TopicDisclaimer from '../../components/TopicDisclaimer'
 import { getContentProofCredential } from '../../../../lib/content/contentProofRegistry'
@@ -278,17 +279,8 @@ export default async function ArticleDetailPage({ params }) {
     image: article.cover ? [article.cover] : undefined,
     datePublished: publishedTime || undefined,
     dateModified: publishedTime || undefined,
-    author: {
-      '@type': 'Person',
-      name: '涂阿燃',
-      alternateName: ['tuaran', '掘金安东尼', '安东尼404'],
-      url: SITE_URL,
-    },
-    publisher: {
-      '@type': 'Person',
-      name: '涂阿燃',
-      url: SITE_URL,
-    },
+    author: personRef(),
+    publisher: personRef(),
     mainEntityOfPage: {
       '@type': 'WebPage',
       '@id': articleUrl,

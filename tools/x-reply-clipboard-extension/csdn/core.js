@@ -81,7 +81,7 @@
 
   function defaultSettings() {
     return {
-      enabled: { broadcast: false },
+      enabled: { broadcast: true },
       audience: "all",
       username: "",
       content: DEFAULT_CONTENT,
@@ -90,15 +90,20 @@
     };
   }
 
-  function normalizeSettings(raw) {
+  function normalizeSettings(raw, state) {
     const base = defaultSettings();
     const value = raw && typeof raw === "object" ? raw : {};
     const saved = value.content === undefined ? base.content : normalizeContent(value.content);
     // Only migrate the unchanged legacy sample. Never activate new copy on an old schedule.
     const legacy = saved !== base.content && saved.replace(/^1\. https:\/\/blog\.csdn\.net\/[\w-]+\/article\/details\/171943252\n2\. https:\/\/blog\.csdn\.net\/[\w-]+\/article\/details\/171943296$/m, ARTICLE_SLOT) === base.content;
+    // Earlier builds turned the switch off on every error. Recover only definite pre-submit failures.
+    const previous = state?.broadcast;
+    const recover = !value.scheduleVersion && value.username && ["failed", "limited"].includes(previous?.lastResult)
+      && previous.lastError?.startsWith("未提交：");
     return {
       ...value,
-      enabled: { broadcast: !legacy && Boolean(value.enabled?.broadcast) },
+      scheduleVersion: 1,
+      enabled: { broadcast: !legacy && (value.enabled?.broadcast !== false || Boolean(recover)) },
       audience: audienceById(value.audience).id,
       username: normalizeUsername(value.username),
       content: legacy ? base.content : saved,
@@ -112,6 +117,7 @@
     const task = value.broadcast && typeof value.broadcast === "object" ? value.broadcast : {};
     return {
       broadcast: {
+        needsReview: Boolean(task.needsReview ?? (task.lastResult === "failed" && task.nextAt && !task.lastError?.startsWith("未提交："))),
         nextAt: Math.max(0, Number(task.nextAt) || 0),
         lastRunAt: Math.max(0, Number(task.lastRunAt) || 0),
         lastResult: String(task.lastResult || ""),
@@ -132,10 +138,10 @@
   }
 
   function nextDueTask({ settings, state, now = Date.now(), prefer = "" } = {}) {
-    const normalized = normalizeSettings(settings);
+    const normalized = normalizeSettings(settings, state);
     const taskState = normalizeState(state);
     const ids = TASKS.map((task) => task.id);
-    const isDue = (id) => normalized.enabled[id] && now >= taskState[id].nextAt;
+    const isDue = (id) => normalized.enabled[id] && !taskState[id].needsReview && now >= taskState[id].nextAt;
     if (prefer && ids.includes(prefer) && isDue(prefer)) return prefer;
     return ids.find(isDue) || "";
   }

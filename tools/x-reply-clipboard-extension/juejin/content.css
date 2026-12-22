@@ -45,7 +45,6 @@
 #jjia-panel .jjia-agent-hint { margin: 0; color: var(--jjia-muted); font-size: 11px; line-height: 1.5; }
 #jjia-panel .jjia-global { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 13px 11px; }
 #jjia-panel .jjia-global-copy { display: grid; min-width: 0; gap: 3px; }
-#jjia-panel .jjia-mode-current { color: #294467; font-size: 11px; line-height: 1.35; }
 #jjia-panel .jjia-api-hint { margin: 0; color: var(--jjia-muted); font-size: 11px; }
 #jjia-panel .jjia-global-button { flex: 0 0 auto; padding: 7px 11px; border: 0; border-radius: 9px; background: linear-gradient(120deg,#6b60e9,#1e80ff); box-shadow: 0 5px 13px #536ee437; color: #fff; font-size: 11px; font-weight: 800; }
 #jjia-panel .jjia-global-button[data-running="true"] { background: #eef2f8; box-shadow: none; color: #52647d; }
@@ -76,12 +75,6 @@
 #jjia-panel .jjia-settings-head > div { display: grid; }
 #jjia-panel .jjia-settings-head small { color: #1e80ff; font-size: 9px; font-weight: 850; letter-spacing: .14em; }
 #jjia-panel .jjia-settings-head strong { font-size: 16px; }
-#jjia-panel .jjia-mode-section { display: grid; gap: 8px; margin-top: 13px; }
-#jjia-panel .jjia-mode-section > strong { font-size: 12px; }
-#jjia-panel .jjia-mode-section > small { color: var(--jjia-muted); font-size: 10px; }
-#jjia-panel .jjia-mode-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-#jjia-panel .jjia-mode-choice { min-width: 0; padding: 9px 5px; border: 1px solid #cbd9ea; border-radius: 8px; background: #f7faff; color: #52647d; font-size: 11px; font-weight: 800; }
-#jjia-panel .jjia-mode-choice[data-active="true"] { border-color: #1e80ff; background: #eaf3ff; color: #176fd5; box-shadow: inset 0 0 0 1px #1e80ff; }
 #jjia-panel .jjia-field { display: grid; gap: 6px; margin-top: 13px; }
 #jjia-panel .jjia-field strong { font-size: 12px; }
 #jjia-panel .jjia-field input { width: 100%; padding: 8px 10px; border: 1px solid #cbd9ea; border-radius: 8px; outline: 0; background: #fff; color: var(--jjia-text); font-size: 12px; }

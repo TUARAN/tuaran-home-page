@@ -1,6 +1,6 @@
 "use strict";
 
-if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "modelAccess.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "outcomeExperiment.js", "outcomeLookback.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js", "platformBoard.js", "juejin/core.js", "juejin/receipt.js", "juejin/background.js", "xhs/tasks.js", "xhs/poster.js", "xhs/receipt.js", "xhs/background.js", "csdn/core.js", "csdn/receipt.js", "csdn/background.js", "directMessages.js");
+if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "modelAccess.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "outcomeExperiment.js", "outcomeLookback.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js", "platformBoard.js", "juejin/core.js", "juejin/receipt.js", "juejin/background.js", "xhs/tasks.js", "xhs/poster.js", "xhs/receipt.js", "xhs/background.js", "csdn/core.js", "csdn/receipt.js", "csdn/background.js", "github/background.js", "directMessages.js");
 
 const leaderboard = globalThis.XrcLeaderboard || (typeof require === "function" ? require("./leaderboard.js") : null);
 const taskEngineApi = globalThis.XrcTaskEngine || (typeof require === "function" ? require("./taskEngine.js") : null);
@@ -6185,6 +6185,7 @@ function panelPlatformOf(url) {
   try { parsed = new URL(String(url || "")); } catch (error) { return ""; }
   if (parsed.protocol !== "https:") return "";
   const host = parsed.hostname;
+  if (host === "github.com") return "github";
   if (host === "juejin.cn" || host.endsWith(".juejin.cn")) return "juejin";
   if (host === "xiaohongshu.com" || host === "www.xiaohongshu.com" || host === "creator.xiaohongshu.com") return "xhs";
   if (["www.csdn.net", "blog.csdn.net", "mp.csdn.net", "mp-others.csdn.net", "msg.csdn.net", "i.csdn.net", "im.csdn.net"].includes(host) || host.endsWith(".blog.csdn.net")) return "csdn";

@@ -336,7 +336,7 @@ test('extension receipt queues events and flushes them when a secret is saved', 
 })
 
 test('非 X 的匿名心跳不读写设备，具名心跳正常写入', async () => {
-  for (const platform of ['juejin', 'xhs', 'csdn']) {
+  for (const platform of ['juejin', 'xhs', 'csdn', 'github']) {
     const report = { platform, deviceId: 'device-001' }
     for (const accountHandle of ['', '  ', '@default', 'unknown', 'null', 'undefined', '0']) {
       assert.equal((await recordCommunityActionReport({}, { ...report, accountHandle }, NOW)).skipped, true)

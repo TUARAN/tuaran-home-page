@@ -1,0 +1,21 @@
+#ghia-panel {
+  --ia-chat-accent: #1f883d;
+  --board-accent: #1f883d;
+  position: fixed; z-index: 2147483000; display: flex; flex-direction: column;
+  color-scheme: light; background: #fff; color: #24292f; border: 1px solid #d0d7de;
+  border-radius: 16px; overflow: hidden; font: 13px/1.5 system-ui,sans-serif;
+}
+#ghia-panel * { box-sizing: border-box }
+#ghia-panel [hidden] { display: none !important }
+#ghia-panel > header, #ghia-panel > nav { display: flex; align-items: center; gap: 6px; padding: 10px; background: #f6f8fa }
+#ghia-panel > header small { margin-right: auto }
+#ghia-panel > div:not(.ia-chat) { min-height: 0; overflow: auto; padding: 12px; flex: 1 }
+#ghia-panel button { cursor: pointer }
+#ghia-panel .ghia-view-tab, #ghia-panel > div > button { flex: 1; border: none; padding: 7px; border-radius: 8px; color: #24292f; background: #eaeef2 }
+#ghia-panel .ghia-view-tab.is-active { color: white; background: #1f883d }
+#ghia-panel form { display: grid; gap: 8px; margin-bottom: 10px }
+#ghia-panel form :is(input, textarea, button), #ghia-panel p button {
+  min-width: 0; border: 1px solid #d0d7de; color: #24292f; background: white; border-radius: 6px; padding: 6px; font: inherit
+}
+#ghia-panel form button[type=submit] { background: #1f883d; color: white }
+#ghia-panel p { overflow-wrap: anywhere }

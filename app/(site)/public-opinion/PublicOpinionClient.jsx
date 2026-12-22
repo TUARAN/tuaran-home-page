@@ -80,7 +80,7 @@ function BrandMark() {
 
 function WorkspaceSidebar({ activeView, onViewChange, snapshot, connectors, dataStatus, lastUpdated, hotItemCount, peopleCount }) {
   return (
-    <aside className="border-b border-[#dfe4e1] bg-[#fbfcfa] px-3 py-4 dark:border-[#293640] dark:bg-[#0f171e] lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:border-b-0 lg:border-r lg:px-4 lg:py-5">
+    <aside className="min-w-0 border-b border-[#dfe4e1] bg-[#fbfcfa] px-3 py-4 dark:border-[#293640] dark:bg-[#0f171e] lg:sticky lg:top-16 lg:h-[calc(100vh-4rem)] lg:border-b-0 lg:border-r lg:px-4 lg:py-5">
       <BrandMark />
       <div className="mt-6 hidden text-[11px] font-medium text-[#89928e] lg:block">内容</div>
       <nav className="mt-2 flex gap-2 overflow-x-auto pb-1 lg:grid lg:gap-1.5" aria-label="舆情分析栏目">
@@ -120,7 +120,7 @@ function WorkspaceSidebar({ activeView, onViewChange, snapshot, connectors, data
 function TopicTabs({ topics, topicCounts, activeTopicId, onChange }) {
   const options = [{ id: 'all', title: '全部', count: Object.values(topicCounts).reduce((sum, count) => sum + count, 0) }, ...topics.map((topic) => ({ ...topic, count: topicCounts[topic.id] || 0 }))]
   return (
-    <div>
+    <div className="min-w-0">
       <div className="flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-[#e0e5e2] bg-[#f1f3f1] p-1 dark:border-[#2d3942] dark:bg-[#151f27]">
         {options.map((topic) => {
           const disabled = topic.id !== 'all' && topic.count === 0
@@ -168,9 +168,9 @@ function HotRanking({ events, topics, onSelectEvent, windowLabel }) {
               <button type="button" onClick={() => onSelectEvent(event)} aria-label={`查看${event.title}的证据`} className="block max-w-full truncate text-left text-[14px] font-semibold text-[#29363a] hover:text-[#297a80] hover:underline focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#297a80] dark:text-gray-100 dark:hover:text-[#8ac7bf]">{event.title}</button>
               <span className="text-[11px] text-[#909997] dark:text-[#7f909a]">{topicMap[event.topicId] || event.topicId} · {event.reportCount} 条证据</span>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-1 sm:gap-4">
               <div className="hidden sm:block"><SourceFaces names={event.sourceNames} count={event.sourceCount} /></div>
-              <div className="min-w-[94px] text-right" title={`时效与互动 ${event.heatFactors?.recencyAndEngagement ?? '—'} 分，独立来源加分 ${event.heatFactors?.independentSources ?? '—'} 分`}><span className="font-mono text-[15px] font-semibold text-[#39494c] dark:text-gray-100">{event.heat}/{event.heatScaleMax || 100}</span><span className="ml-1 text-[11px] text-[#85918e]">{event.heatLabel || '低'}热</span></div>
+              <div className="text-right sm:min-w-[94px]" title={`时效与互动 ${event.heatFactors?.recencyAndEngagement ?? '—'} 分，独立来源加分 ${event.heatFactors?.independentSources ?? '—'} 分`}><span className="font-mono text-[15px] font-semibold text-[#39494c] dark:text-gray-100">{event.heat}/{event.heatScaleMax || 100}</span><span className="ml-1 text-[11px] text-[#85918e]">{event.heatLabel || '低'}热</span></div>
               <span className={`text-[15px] ${event.trend === 'up' || event.trend === 'new' ? 'text-[#c34c38]' : 'text-[#8c9695]'}`}>{event.trend === 'up' || event.trend === 'new' ? '↗' : '—'}</span>
             </div>
           </li>
@@ -474,9 +474,9 @@ export default function PublicOpinionClient({ topics, posts, connectors, stack, 
 
   return (
     <main className="min-h-screen bg-[#f7f7f3] text-[#253236] dark:bg-[#0c141a]">
-      <div className="mx-auto grid w-full max-w-[1680px] lg:grid-cols-[232px_minmax(0,1fr)]">
+      <div className="mx-auto grid w-full max-w-[1680px] grid-cols-1 lg:grid-cols-[232px_minmax(0,1fr)]">
         <WorkspaceSidebar activeView={activeView} onViewChange={setActiveView} snapshot={snapshot} connectors={data.connectors} dataStatus={dataStatus} lastUpdated={lastUpdated} hotItemCount={hotItemCount} peopleCount={peopleCount} />
-        <div className="min-w-0 px-4 py-7 sm:px-6 lg:px-8 lg:py-9 xl:px-10">
+        <div className="min-w-0 [overflow-wrap:anywhere] px-4 py-7 sm:px-6 lg:px-8 lg:py-9 xl:px-10">
           <header>
             <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
               <div>

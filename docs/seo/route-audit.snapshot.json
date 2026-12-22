@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 276,
+    "routes": 277,
     "redirects": 27,
-    "private": 74,
+    "private": 75,
     "registeredStatic": 128,
     "indexable": 146,
     "canonical": 172,
@@ -877,6 +877,22 @@
     {
       "path": "/admin/nsfw",
       "file": "app/(admin)/admin/nsfw/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/operation-tasks",
+      "file": "app/(admin)/admin/operation-tasks/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,

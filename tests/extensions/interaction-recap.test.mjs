@@ -419,7 +419,7 @@ test('manifest declares 2aran.com and loads the recap outside the daily task lis
   const readme = await readFile(new URL('README.md', extensionDir), 'utf8')
   const scripts = manifest.content_scripts[3].js
   const { X_EXTENSION_LATEST_VERSION } = await import('../../lib/community/xExtensionVersion.js')
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.42.1')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.42.2')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
 
   assert.ok(manifest.host_permissions.includes('https://2aran.com/*'))

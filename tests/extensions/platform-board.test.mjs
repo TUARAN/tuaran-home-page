@@ -870,7 +870,7 @@ test('GitHub 自动发现候选，公共面板展示可编辑的 Issue，不要�
   ctx.setInterval = () => {}
   const requests = []
   ctx.chrome = {
-    runtime: { getManifest: () => ({ version: '5.42.1' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
+    runtime: { getManifest: () => ({ version: '5.42.2' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
     storage: { onChanged: { addListener() {} }, local: { get: async () => ({
       'ghiaDiscover:alice:issue-create': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
     }) } }
@@ -898,4 +898,53 @@ test('GitHub 自动发现候选，公共面板展示可编辑的 Issue，不要�
   assert.ok(!requests.some(r => r.type === 'ghia-add'))
   assert.match(read('github/content.css'), /\.ia-chat, \.ghia-scroll\) \{ flex: 1 1 0/)
   assert.doesNotMatch(read('github/content.css'), /> div:not\(\.ia-chat\)/)
+})
+
+test('GitHub 确认失败保留候选，后台刷新不会误报成功或重新倒计时', async () => {
+  const ctx = fixture()
+  const { document } = ctx
+  document.body = document.createElement('body')
+  document.querySelector = key => ({ content: key.includes('user-login') ? 'alice' : 'other/demo' })
+  document.addEventListener = () => {}
+  ctx.window = { addEventListener() {} }
+  ctx.setInterval = () => {}
+  const requests = [], timers = new Set()
+  ctx.setTimeout = fn => { timers.add(fn); return fn }
+  ctx.clearTimeout = fn => timers.delete(fn)
+  let changed
+  ctx.chrome = {
+    runtime: { getManifest: () => ({ version: '5.42.2' }), sendMessage: async msg => { requests.push(msg); return msg.type === 'ghia-star' ? { error: '账号不一致' } : { jobs: [] } } },
+    storage: { onChanged: { addListener(fn) { changed = fn } }, local: { get: async () => ({
+      'ghiaDiscover:alice:repo-star': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
+    }) } }
+  }
+  ctx.XrcStatusLight = { paintFrame() {} }
+  Object.assign(ctx.XrcPanelShell, {
+    modelCard: () => ({ element: document.createElement('div') }), liveMessage() {}, bindFrame(panel, platform) { assert.equal(platform, 'github') }
+  })
+  vm.runInContext(read('github/content.js'), ctx)
+  const [panel] = document.body.children
+  assert.equal(panel.id, 'ghia-panel')
+  const [, chat, board] = panel.children
+  const flush = () => new Promise(resolve => setImmediate(resolve))
+  await flush()
+  assert.equal(timers.size, 0)
+  chat.children[1].children[2].onclick()
+  await flush()
+  const [notice, form] = board.children
+  const [confirm, pause] = form.children.at(-1).children
+  assert.equal(timers.size, 1)
+  pause.onclick({ isTrusted: true })
+  assert.equal(timers.size, 0)
+  confirm.onclick({ isTrusted: true })
+  confirm.onclick({ isTrusted: true })
+  await flush()
+  changed({ ghiaHistory: {} })
+  await flush()
+  assert.equal(requests.filter(msg => msg.type === 'ghia-star').length, 1)
+  assert.match(notice.textContent, /账号不一致/)
+  assert.doesNotMatch(notice.textContent, /已完成/)
+  assert.equal(form.hidden, false)
+  assert.equal(confirm.disabled, false)
+  assert.equal(timers.size, 0)
 })

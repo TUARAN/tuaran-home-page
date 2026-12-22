@@ -336,6 +336,29 @@ test('a failed planning turn tells the owner why, with each provider error', asy
   assert.equal(planner.PROVIDER_NAMES.model, '模型')
 })
 
+test('each harness turn leaves a short record that harness.recent reads back', async () => {
+  const background = require('../../tools/x-reply-clipboard-extension/background.js')
+  const record = background.harnessTurnRecord(
+    { text: '为啥关注没成功\n第二行' },
+    { protocol: 'xrc-harness/v3', stopReason: 'planner-failed', provider: 'model', error: 'x'.repeat(300),
+      steps: [{ call: { tool: 'tasks.detail', args: { task: '关注' } }, result: { ok: true, data: { secret: 'payload' } } }],
+      pending: [{ tool: 'schedule.pauseAll' }] },
+    1234.6,
+  )
+  assert.equal(record.question, '为啥关注没成功 第二行')
+  assert.deepEqual(record.steps, [{ tool: 'tasks.detail', ok: true }])
+  assert.deepEqual(record.pending, ['schedule.pauseAll'])
+  assert.equal(record.ms, 1235)
+  assert.equal(record.error.length, 120)
+  assert.equal(JSON.stringify(record).includes('payload'), false)
+  const tool = background.agentHarnessTools()['harness.recent']
+  assert.equal(tool.kind, 'read')
+  background.harnessTrace.note(record)
+  const read = await tool.run({})
+  assert.equal(read.turns.at(-1).stopReason, 'planner-failed')
+  assert.ok(read.turns.length <= 5)
+})
+
 test('tasks.detail answers why one task did not run, matched by name', async () => {
   const now = Date.now()
   const data = {

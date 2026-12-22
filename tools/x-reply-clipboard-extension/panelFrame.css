@@ -62,32 +62,64 @@
   height: var(--ia-frame-height, 400px);
   max-width: calc(100vw - 24px);
   max-height: calc(100vh - 24px);
-  &[data-expanded="true"] {
-    width: calc(var(--ia-frame-width, 320px) * 1.5);
-    height: calc(var(--ia-frame-height, 400px) * 1.5);
-  }
   & > .xrc-agent-resize {
     position: absolute;
     z-index: 50;
     touch-action: none;
     user-select: none;
   }
-  & > .xrc-agent-resize.is-left { inset: 14px auto 8px 0; width: 6px; cursor: ew-resize; }
-  & > .xrc-agent-resize.is-top { inset: 0 8px auto 14px; height: 6px; cursor: ns-resize; }
-  & > .xrc-agent-resize.is-corner { inset: 0 auto auto 0; width: 14px; height: 14px; cursor: nwse-resize; }
+  & > .xrc-agent-resize.is-left { inset: 20px auto 8px 0; width: 9px; cursor: ew-resize; }
+  & > .xrc-agent-resize.is-top { inset: 0 8px auto 20px; height: 9px; cursor: ns-resize; }
+  & > .xrc-agent-resize.is-corner { inset: 0 auto auto 0; width: 20px; height: 20px; cursor: nwse-resize; }
 }
 
-/* Edge dock: full height on the right edge; narrow windows keep the floating card. */
+/* Edge dock: keep the same three handles on desktop and narrow windows. */
 @media (min-width: 1100px) {
   :is(#x-reply-clipboard-panel[data-xrc-dock="float"], #jjia-panel, #xhs-interaction-panel, #csdnia-panel)[data-xrc-agent-resize-ready="1"]:not([data-view="collapsed"]) {
-    inset: 0 0 0 auto;
-    height: 100vh !important;
-    max-height: 100vh;
-    border-radius: 0;
-    & > .xrc-agent-resize:is(.is-top, .is-corner) { display: none; }
-    & > .xrc-agent-resize.is-left { top: 0; bottom: 0; }
+    inset: auto 0 0 auto;
   }
 }
+
+:is(#x-reply-clipboard-panel, #jjia-panel, #xhs-interaction-panel, #csdnia-panel)[data-xrc-agent-resize-ready="1"] {
+  & > .ia-frame-launcher { display: none !important; }
+  & > .xrc-agent-resize.is-corner::after {
+    content: "";
+    position: absolute;
+    inset: 6px auto auto 6px;
+    width: 8px;
+    height: 8px;
+    border: solid currentColor;
+    border-width: 2px 0 0 2px;
+    border-radius: 4px 0 0;
+    opacity: .45;
+  }
+  &[data-ia-minimized="true"] {
+    inset: auto 18px 18px auto !important;
+    width: 48px !important;
+    height: 48px !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    border-radius: 14px !important;
+    & > :not(.ia-frame-launcher) { display: none !important; }
+    & > .ia-frame-launcher {
+      display: grid !important;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      outline-offset: -4px;
+      & svg { width: 22px; height: 22px; }
+    }
+  }
+}
+
+#x-reply-clipboard-panel .xrc-agent-head-tools .iaf-icon-button svg { width: 16px; height: 16px; }
 
 /* 头部图标按钮：四个平台同一套 SVG、同一尺寸。 */
 :is(#jjia-panel, #xhs-interaction-panel, #csdnia-panel) .iaf-icon-button {

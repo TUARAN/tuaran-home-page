@@ -7,7 +7,7 @@
   const SVG_ATTRS = 'viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"';
   const ICONS = {
     settings: `<svg ${SVG_ATTRS}><path d="M6.5 1.7h3l.4 1.6c.3.1.7.3 1 .5l1.5-.6 1.5 1.5-.6 1.5c.2.3.4.7.5 1l1.6.4v3l-1.6.4c-.1.3-.3.7-.5 1l.6 1.5-1.5 1.5-1.5-.6c-.3.2-.7.4-1 .5l-.4 1.6h-3l-.4-1.6a4 4 0 0 1-1-.5l-1.5.6-1.5-1.5.6-1.5a4 4 0 0 1-.5-1l-1.6-.4v-3l1.6-.4c.1-.3.3-.7.5-1l-.6-1.5 1.5-1.5 1.5.6c.3-.2.7-.4 1-.5z"/><circle cx="8" cy="8" r="1.7"/></svg>`,
-    restore: `<svg ${SVG_ATTRS}><path d="M9.5 2v4.5H14M2 9.5h4.5V14M14 2 9.5 6.5M2 14l4.5-4.5"/></svg>`,
+    minimize: `<svg ${SVG_ATTRS}><path d="M3 12h10"/></svg>`,
     expand: `<svg ${SVG_ATTRS}><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg>`,
     close: `<svg ${SVG_ATTRS}><path d="m4 4 8 8M12 4l-8 8"/></svg>`
   };
@@ -16,7 +16,7 @@
   const FRAME_DEFAULT = { width: 320, height: 400 };
   const FRAME_MIN = { width: 280, height: 300 };
 
-  // CSS limits the visible box. A short window or a docked page must not
+  // CSS limits the visible box. A short window must not
   // overwrite the preferred floating height stored by a different tab.
   function clampFrame(frame, viewport) {
     const size = (axis) => {
@@ -71,14 +71,13 @@
       handle.setAttribute("data-xrc-agent-resize", edge);
       handle.setAttribute("aria-hidden", "true");
       handle.addEventListener("pointerdown", event => {
-        if (drag || event.button !== 0 || event.isPrimary === false) return;
+        if (panel.dataset.iaMinimized === "true" || drag || event.button !== 0 || event.isPrimary === false) return;
         event.preventDefault();
         event.stopPropagation();
         handle.setPointerCapture(event.pointerId);
         const rect = panel.getBoundingClientRect();
         drag = {
           id: event.pointerId, x: event.clientX, y: event.clientY, width: rect.width, height: rect.height,
-          zoom: panel.querySelector('[data-iaf-icon="restore"]'),
           original: { width: Number(panel.dataset.xrcAgentWidth), height: Number(panel.dataset.xrcAgentHeight) }
         };
         revision++;
@@ -90,18 +89,16 @@
         const size = clampFrame({
           width: Math.max(1, drag.width + dx), height: Math.max(1, drag.height + dy)
         }, { width: root.innerWidth, height: root.innerHeight });
-        if (drag.zoom && !drag.next) paintSize(panel, drag.zoom, false);
-        if (edge === "left" && (!drag.zoom || root.matchMedia("(min-width: 1100px)").matches)) size.height = drag.original.height;
-        if (edge === "top" && !drag.zoom) size.width = drag.original.width;
+        if (edge === "left") size.height = drag.original.height;
+        if (edge === "top") size.width = drag.original.width;
         drag.next = applyFrame(panel, size);
       });
       const finish = event => {
         if (!drag || drag.id !== event.pointerId) return;
-        const { next, original, pending, zoom } = drag;
+        const { next, original, pending } = drag;
         drag = null;
         if (!next || event.type !== "pointerup") {
           restore(pending ? pending.newValue : original);
-          if (zoom) paintSize(panel, zoom, true);
           return;
         }
         storage?.set?.({ [FRAME_KEY]: next })?.catch(() => {});
@@ -122,32 +119,21 @@
     return button;
   }
 
-  function paintSize(panel, button, expanded) {
-    panel.dataset.collapsed = "false";
-    panel.dataset.expanded = String(Boolean(expanded));
-    const icon = expanded ? "restore" : "expand";
-    if (button.dataset.iafIcon !== icon) {
-      button.innerHTML = ICONS[icon];
-      button.dataset.iafIcon = icon;
-    }
-    button.title = expanded ? "恢复面板大小" : "放大面板";
-    button.setAttribute("aria-label", button.title);
-    button.setAttribute("aria-pressed", panel.dataset.expanded);
-  }
-
-  function sizeButton(panel, className, save) {
-    const button = iconButton(className, "expand", "放大面板");
-    paintSize(panel, button, false);
-    button.onclick = async () => {
-      if (button.disabled) return;
-      const expanded = panel.dataset.expanded !== "true";
-      button.disabled = true;
-      paintSize(panel, button, expanded);
-      try { await save?.(expanded); }
-      catch {
-        paintSize(panel, button, !expanded);
-        button.title = "未能保存大小，请刷新页面";
-      } finally { button.disabled = false; }
+  // Minimize only this tab. Never replace the user's saved size or remount a task.
+  function sizeButton(panel, className) {
+    const button = iconButton(className, "minimize", "缩小面板");
+    button.onclick = () => {
+      let launcher = panel.querySelector(":scope > .ia-frame-launcher");
+      if (!launcher) {
+        launcher = iconButton("ia-frame-launcher", "expand", "展开大互动智能体");
+        panel.append(launcher);
+      }
+      launcher.onclick = () => {
+        restore(panel);
+        button.focus({ preventScroll: true });
+      };
+      panel.dataset.iaMinimized = "true";
+      launcher.focus({ preventScroll: true });
     };
     return button;
   }
@@ -187,7 +173,8 @@
 
   function restore(panel) {
     if (!panel) return false;
-    const wasHidden = isDismissed(panel);
+    const wasHidden = isDismissed(panel) || panel.dataset.iaMinimized === "true";
+    delete panel.dataset.iaMinimized;
     delete panel.dataset.dismissed;
     return wasHidden;
   }
@@ -392,7 +379,7 @@
     return { thread, chips, input, send };
   }
 
-  const api = { FRAME_KEY, FRAME_DEFAULT, FRAME_MIN, clampFrame, applyFrame, bindFrame, TABS, paintSize, sizeButton, liveMessage, taskSentence, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard };
+  const api = { FRAME_KEY, FRAME_DEFAULT, FRAME_MIN, clampFrame, applyFrame, bindFrame, TABS, sizeButton, liveMessage, taskSentence, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard };
   root.XrcPanelShell = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

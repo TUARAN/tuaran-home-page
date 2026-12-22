@@ -1,13 +1,14 @@
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import JsonLd from '../../../../components/JsonLd'
+import { personRef, WEBSITE_ID } from '../../../../../../lib/site/siteEntity'
+import { buildFaqPageJsonLd, extractResearchFaq } from '../../../../../../lib/research/researchFaq'
 
 import { CATEGORY_META, COMPANY_TYPE_META, RESEARCH_CATEGORIES } from '../../../../../../lib/research/categories'
 import { getRuntimeResearchEntry, listRuntimeResearchByCategory } from '../../../../../../lib/research/researchRuntime'
 import { readContentAsset } from '../../../../../../lib/content/contentCatalogRuntime'
 import { getD1 } from '../../../../../../lib/db/d1'
 import { readPaidResourceKeys } from '../../../../../../lib/pay/publicPrices.mjs'
-import { avatarAbsoluteUrl } from '../../../../../../lib/auth/avatar'
 import { buildArticleOgUrl } from '../../../../../../lib/article/articleOg'
 import {
   buildResearchMarkdownDocument,
@@ -47,7 +48,6 @@ import { resolveContentVersion } from '../../../../../../lib/content/contentEdit
 
 const SITE_URL = 'https://2aran.com'
 const SITE_TITLE = '涂阿燃（tuaran）的网络日志'
-const AVATAR_URL = avatarAbsoluteUrl(SITE_URL)
 const A_SHARE_LIST_SLUG = 'a-share-company-list'
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
@@ -219,22 +219,9 @@ export default async function ResearchDetailPage({ params }) {
     datePublished: entry.publishedTime,
     dateModified: entry.modifiedTime,
     keywords: entry.tags?.length ? entry.tags.join(', ') : undefined,
-    author: {
-      '@type': 'Person',
-      name: '涂阿燃',
-      url: SITE_URL,
-      sameAs: [
-        'https://juejin.cn/user/1521379823340792',
-        'https://github.com/TUARAN',
-        'https://x.com/Anthony404',
-      ],
-    },
-    publisher: {
-      '@type': 'Organization',
-      name: 'TUARAN',
-      url: SITE_URL,
-      logo: { '@type': 'ImageObject', url: AVATAR_URL },
-    },
+    author: personRef(),
+    publisher: personRef(),
+    isPartOf: { '@id': WEBSITE_ID },
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
     image: entry.images?.length ? entry.images.map((image) => image.src) : undefined,
     interactionStatistic: {
@@ -243,6 +230,8 @@ export default async function ResearchDetailPage({ params }) {
       userInteractionCount: entry.pv || 0,
     },
   }
+
+  const faqData = isEncrypted ? null : buildFaqPageJsonLd(extractResearchFaq(entry.content), url)
 
   const breadcrumbData = {
     '@context': 'https://schema.org',
@@ -263,6 +252,7 @@ export default async function ResearchDetailPage({ params }) {
     <div className="mx-auto w-full max-w-[1120px] px-4 py-6 sm:py-8">
       <JsonLd id={`research-jsonld-${entry.category}-${entry.slug}`} data={structuredData} />
       <JsonLd id={`research-breadcrumb-${entry.category}-${entry.slug}`} data={breadcrumbData} />
+      {faqData ? <JsonLd id={`research-faq-${entry.category}-${entry.slug}`} data={faqData} /> : null}
 
       <ArticleDetailHeader
         taxonomy={researchTaxonomy}

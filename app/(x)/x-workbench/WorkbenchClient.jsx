@@ -111,6 +111,12 @@ export default function WorkbenchClient() {
           <MonitorSection platform="xhs" />
         </section>
       ) : null}
+      {platform === 'github' ? (
+        <section className={u.section}>
+          <p className={u.hint}>{platformMeta.intro}</p>
+          <MonitorSection platform="github" />
+        </section>
+      ) : null}
       {platform === 'csdn' ? (
         <section className={u.section}>
           <p className={u.hint}>CSDN 侧展示插件现场与任务回执。在已登录的 CSDN 页面打开统一大互动插件，完成群发粉丝私信后，状态会出现在下方。</p>

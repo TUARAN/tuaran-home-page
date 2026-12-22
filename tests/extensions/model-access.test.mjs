@@ -28,7 +28,7 @@ function load(initial) {
 
 test('default model without an invite code is not ready on any platform', async () => {
   const { access } = load({})
-  for (const platform of ['x', 'juejin', 'xhs', 'csdn']) {
+  for (const platform of ['x', 'juejin', 'xhs', 'csdn', 'github']) {
     const status = await access.status(platform)
     assert.equal(status.ready, false)
     assert.match(status.reason, /邀请码/)
@@ -36,11 +36,11 @@ test('default model without an invite code is not ready on any platform', async 
   }
 })
 
-test('an invite code saved on one platform is shared by all four', async () => {
+test('an invite code saved on one platform is shared by all platforms', async () => {
   const { access, storage } = load({})
   await access.saveSecret('juejin', 'invite-123')
   assert.equal(storage.data.xrcCommunityReport.secret, 'invite-123')
-  for (const platform of ['x', 'juejin', 'xhs', 'csdn']) {
+  for (const platform of ['x', 'juejin', 'xhs', 'csdn', 'github']) {
     assert.equal((await access.resolve(platform)).ready, true)
     assert.equal(await access.readSecret(platform), 'invite-123')
   }

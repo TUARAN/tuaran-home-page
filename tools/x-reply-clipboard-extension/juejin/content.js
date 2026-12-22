@@ -7,6 +7,7 @@
   const q = (selector) => document.querySelector(selector);
   let running = false;
   let panel;
+  let activity = null;
   let statusNode;
   let activeTab = task || "checkin";
   let settingsOpen = false;
@@ -50,6 +51,42 @@
     if (!statusNode) return;
     statusNode.textContent = message;
     statusNode.hidden = !message;
+  }
+  function commentConfirm({ body = "", comment = "", wait = 10000 } = {}) {
+    return new Promise(resolve => {
+      let settled = false, timer = 0;
+      const finish = value => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearInterval(timer);
+        resolve(Boolean(value));
+      };
+      if (!ui.agentThread || typeof globalThis.XrcPanelShell?.chatConfirm !== "function") { resolve(false); return; }
+      showView("chat");
+      const card = globalThis.XrcPanelShell.chatConfirm(ui.agentThread, {
+        title: "需要你确认",
+        text: `确认掘金评论\n${String(body).slice(0, 110)}\n\n${comment}`,
+        confirmLabel: "确认发送",
+        cancelLabel: "跳过",
+        onConfirm: async () => { finish(true); return { message: "已确认发送评论。" }; },
+        onCancel: async () => { finish(false); return { message: "已跳过本轮评论。" }; }
+      });
+      if (!card) { resolve(false); return; }
+      const countdown = element("p", "ia-chat-confirm-timer", "");
+      card.element.append(countdown);
+      const deadline = Date.now() + Math.max(0, Number(wait) || 0);
+      const paint = () => {
+        countdown.textContent = Math.ceil(Math.max(0, deadline - Date.now()) / 1000) + " 秒后自动发送";
+      };
+      paint();
+      const tick = () => {
+        if (settled) return;
+        if (card.element.isConnected === false) { finish(false); return; }
+        if (Date.now() >= deadline) { void card.auto(); return; }
+        paint();
+      };
+      timer = setInterval(tick, 250);
+    });
   }
   function report(name, result, targetId = "", errorCode = "") {
     receipt.report({ task: core.TASK_NAMES[name], result, targetId, errorCode, accountHandle: accountHandle() });
@@ -611,6 +648,36 @@
     const { model, frame } = light.siteFrame(scheduler, { scheduleEnabled: enabledCount > 0, labels: TASK_LABELS });
     light.paintFrame(panel, frame, model.reason);
   }
+  function noteJuejinActivity(snapshot, running, enabledCount) {
+    if (!activity?.note) return;
+    const { settings, state, scheduler } = snapshot;
+    const statusLine = statusNode?.textContent?.trim() || "";
+    const enabledIds = core.TASKS.filter(item => settings.enabled[item.id]).map(item => item.id);
+    const active = scheduler?.activeTask && scheduler?.running ? scheduler.activeTask : (running && task ? task : "");
+    const review = core.TASKS.find(item => state[item.id + "NeedsReview"] || Boolean(state[item.id + "Pending"]?.sourceId));
+    const failed = core.TASKS.find(item => state[item.id + "Failed"]);
+    let entry;
+    if (active) {
+      entry = { key: `run:${active}`, state: "running", task: active,
+        text: `正在执行「${TASK_LABELS[active] || active}」${running && task === active && statusLine ? " · " + statusLine : ""}` };
+    } else if (review) {
+      entry = { key: `review:${review.id}`, state: "waiting", task: review.id,
+        text: `「${review.label}」待核对上次结果，请确认后再继续` };
+    } else if (scheduler?.waiting) {
+      entry = { key: `waiting:${scheduler.waiting}`, state: "waiting", text: scheduler.waiting };
+    } else if (failed) {
+      entry = { key: `failed:${failed.id}`, state: "failed", task: failed.id,
+        text: `「${failed.label}」上次未完成${state[failed.id + "Note"] ? " · " + state[failed.id + "Note"] : ""}` };
+    } else if (!enabledCount) {
+      entry = { key: "idle:none", state: "unknown", text: "当前没有加入排班的任务" };
+    } else {
+      const notes = enabledIds.map(id => [id, state[id + "Note"]]).filter(([, text]) => text);
+      entry = { key: `idle:${enabledIds.join(",")}`, state: "unknown",
+        text: `已排班：${enabledIds.map(id => TASK_LABELS[id] || id).join("、")}${notes.length ? " · 上次：" + notes.map(([id, text]) => `${TASK_LABELS[id] || id}${text}`).join("；") : ""}` };
+    }
+    void activity.note(entry);
+  }
+
   async function refreshPanel() {
     if (!panel) return;
     // 掘金首页会在加载后重绘页面；面板被页面重绘移出 body 时重新挂回。
@@ -643,6 +710,7 @@
     XrcPanelShell.liveMessage(ui.agentThread, running
       ? (task === "checkin" && statusLine || `我正在执行「${TASK_LABELS[task] || "掘金任务"}」。`)
       : XrcPanelShell.taskSentence(scheduler, TASK_LABELS, enabledCount, summary));
+    noteJuejinActivity(snapshot, running, enabledCount);
     if (ui.footerNote) {
       ui.footerNote.hidden = Boolean(statusLine);
       ui.footerNote.textContent = state.checkinDay === core.dayKey() && !makeupCount ? "今日签到补签已完成" : "对话里可直接说「签到补签」";
@@ -685,6 +753,7 @@
     ui.stateLabel = element("span", "", "待命");
     stateBadge.append(element("i", "jjia-state-dot"), ui.stateLabel);
     const shell = globalThis.XrcPanelShell;
+    activity = shell.createActivity ? shell.createActivity(panel, "juejin", { mount: false, buttonClass: "jjia-icon-button" }) : null;
     const headerButton = (name, label, glyph) => {
       if (shell) return shell.iconButton("jjia-icon-button", name, label);
       const button = element("button", "jjia-icon-button", glyph); button.type = "button"; button.title = label; button.setAttribute("aria-label", label);
@@ -698,7 +767,9 @@
       if (settingsOpen) showSettings(false);
       if (shell) shell.dismiss(panel); else panel.hidden = true;
     };
-    actions.append(stateBadge, ui.gear, ui.expand, ui.close);
+    actions.append(stateBadge);
+    if (activity) actions.append(activity.button);
+    actions.append(ui.gear, ui.expand, ui.close);
     header.append(brand, actions); panel.append(header);
 
     ui.viewTabs = XrcPanelShell.navigation("jjia", "掘金", showView);
@@ -708,6 +779,7 @@
     const chat = XrcPanelShell.chat(ui.workspace, "例如：帮我签到补签", handleAgentSubmit, ui.agentHint);
     ui.agentThread = chat.thread;
     ui.chips = chat.chips;
+    globalThis.JuejinAgentConfirmComment = commentConfirm;
     for (const [label, action] of [["签到补签", "checkin"], ["今日状态", "status"], ["发布沸点", "pin"], ["写文章草稿", "article"], ["看板", "board"]]) {
       const chip = element("button", "jjia-chip", label);
       chip.type = "button";
@@ -757,10 +829,21 @@
     };
     ui.settingsPane.append(save);
     const reset = element("button", "jjia-reset", "清除待确认任务"); reset.type = "button";
-    reset.onclick = async () => {
-    if (!window.confirm("请先核对沸点是否发布、文章是否保存为草稿；清除后可能重复生成。")) return;
-      await updateBackground({ type: "jjia-clear-pending" });
-      await refreshPanel(); status("待确认任务已清除");
+    reset.onclick = () => {
+      showView("chat");
+      const confirmed = shell.chatConfirm?.(ui.agentThread, {
+        title: "需要你确认",
+        text: "请先核对沸点是否发布、文章是否保存为草稿；清除后可能重复生成。",
+        confirmLabel: "确认清除",
+        cancelLabel: "先不",
+        onConfirm: async () => {
+          await updateBackground({ type: "jjia-clear-pending" });
+          await refreshPanel();
+          status("待确认任务已清除");
+          return { message: "已清除待确认任务。" };
+        }
+      });
+      if (!confirmed) status("当前无法显示确认卡，请刷新页面后再试");
     };
     ui.settingsPane.append(reset); panel.append(ui.settingsPane);
 
@@ -769,6 +852,7 @@
     ui.footerNote = element("small");
     footer.append(statusNode, ui.footerNote);
     panel.append(footer, ui.viewTabs);
+    if (activity) panel.append(activity.element);
     document.body.append(panel);
     shell.bindFrame(panel, "juejin");
     showView("chat");

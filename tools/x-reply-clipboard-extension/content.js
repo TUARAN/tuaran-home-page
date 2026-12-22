@@ -12342,6 +12342,7 @@
     if (!ensureExtensionContext()) return false;
     if (message?.type === "xrc-panel-reopen") {
       panelDismissed = false;
+      globalThis.XrcPanelShell?.restore(document.getElementById(PANEL_ID));
       try {
         renderPanel();
       } catch (error) {

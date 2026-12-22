@@ -4,7 +4,7 @@ description: >
   东尼分发 Skill（2aran-distributor）。站长任务台用调度电脑浏览器、自备账号模式用 ego lite，把观点、文章发到各内容平台；电子书和开源项目已列入平台清单，没有手册的平台不要执行。
   Use when: 用户粘贴「2aran 分发任务」或「自备账号」分发任务，或要求把观点、文章、电子书、开源项目同步到自己的内容平台账号。
 metadata:
-  version: "1.22.1"
+  version: "1.23.0"
 ---
 
 # 2aran-distributor
@@ -13,7 +13,7 @@ metadata:
 
 ## 开工前
 
-- 任务里写明了 harness 版本。本 skill 的版本是 `1.22.1`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（任务台在调度电脑按 install.md 或 `npm run distributor:skill:install` 更新；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
+- 任务里写明了 harness 版本。本 skill 的版本是 `1.23.0`；与任务不一致时，先主动把本机 skill 更新到任务要求的版本（任务台在调度电脑按 install.md 或 `npm run distributor:skill:install` 更新；访客见「自备账号模式」安装说明），新开一轮会话确认 skill 已加载后再开工；无法自行更新时再停下说明。
 - 站长通过 Grok Bot 调度分发时：任务在调度电脑上由译文和分发助手领取并执行，使用调度电脑上已有的浏览器（见「站长任务台 · 浏览器与账号」）。
 - 本 skill 当前优先服务上述路径；站长未另行要求复制前，不要拆成给其他智能体客户端或其他模型的并行手册。
 - 只执行任务里列出、且本 skill 有对应形态手册的平台。平台清单里标为待支持、或下文没有手册的平台，直接跳过，回报写「手册未写」；不要边探索边发布，也不要为此询问。
@@ -91,6 +91,7 @@ metadata:
 - 正文开头顺序（X、抖音文章除外）：一块三行作者介绍 → 单独一行首发短链（各平台一致）。X 粘贴包开头是正文，文末依次是单独一行首发短链（若有）→ 分隔线后的作者介绍三段（放最末尾）。抖音文章正文用 `richArticleBodyPaste.html`，文末加分隔线后粘 `authorIntroHtml` 作者介绍三段，放整篇最末尾，不放文首。其他富文本平台先粘 `authorIntroHtml` 再粘正文后，若文首出现两块以上引用、短链错位或与标题相同的标题行，按任务 `markdown` 顺序改正再发布。
 - 平台确认收稿即为发布成功，统一回报 `published`。审核中或审核未通过都不等审、不重投。notes 写明收稿凭据、稿件 ID 和当时的审核状态。仅点击按钮、保存草稿或提交前被拦截不算成功。
 - 任务台回报前必须完成该平台手册「核对」；未完成不得 POST `action:result` 为 `published` / `reviewing`。
+- X Articles 要逐图对照原文核验。内联 SVG 必须先转 PNG 再上传，不能把图形代码、转义标签或“原页该段为页面渲染的 SVG 示意图”等转换说明贴进正文。转换失败、缺图或占位未替换时停止发布，记录原因。
 - 正文里还残留 `[[IMG1]]` 这类图片占位、外链图没转存到平台图床、发布设置仍提示「图片上传未完成」时，不得报 `published` / `reviewing`，先补完图片。
 - 一个平台核对通过、回报成功后再开下一个平台；不并行赶进度，不因为耗时、弹窗或多标签页跳过手册步骤。
 - `articleUrl` 填成稿链接或对应稿件的收稿回执链接（各平台手册「成功标志」）；勿填编辑器、compose、write、publish 发布页或仅草稿箱入口。标题与任务不完全一致时（平台截断标题），按手册用前缀或任务 title 子串在列表里匹配。
@@ -172,13 +173,14 @@ const row = (await res.json()).data?.find((x) => x.article_info?.title === title
 - 登录判断：跳到 x.com/i/flow/login 或出现「Sign in」按钮，就是未登录。
 - 步骤：
   1. 在 Articles 列表点新建（Write），进入编辑器。标题填顶部标题输入框；标题为空时「Publish」是灰的，不能点。
-  2. Banner（**必填**）：先下载领取 JSON 的 `xArticlePaste.coverImageUrl`（正文第一张图，正文无图时是站点分享卡），用编辑器顶部的 `input[data-testid="fileInput"][multiple]` 上传，裁剪弹窗点「Apply」。没有 banner 不得发布。
-  3. 「简要介绍 / Subtitle」（当前界面多数没有这个字段）若有 Subtitle，可填 `xArticlePaste.subtitle`（文章 TL;DR）。**缩略简介 / 卡片摘要**（若编辑器单独提供）只填 `xArticlePaste.cardSummary`（正文首段），**禁止**填作者三行介绍、首发短链或 `cardSummary` 以外的粘贴文首。
-  4. 正文：聚焦正文区后只粘一次 `keyboard.paste({ text: xArticlePaste.text, html: xArticlePaste.html })`。**不要**再粘 `authorIntroHtml` 或 `richArticleBodyPaste.html`。自备账号 / 离线没有领取 JSON 时，在仓库根用 `node scripts/distributor-x-paste.mjs --title "…" --summary "…"`（stdin=Markdown 或 `--article-html-file`）生成同结构 JSON。`xArticlePaste` 已按 X 的能力转好：正文（两级标题、表格改列表、图片 `[[IMGn]]` 占位）→ 单独一行首发短链（若有）→ 分隔线后的作者介绍三段（放最末尾）。缩略简介单独用 `cardSummary`，作者介绍不要放到文首。
-  5. 粘贴的图片不会上传。按 `xArticlePaste.images` 逐张处理（`images[n-1]` 对应 `[[IMGn]]`）：先下载图片到本地，选中对应 `[[IMGn]]` 占位段落，点「Insert → Media」，在 Media 弹窗里用 `page.setInputFiles('[role="dialog"] input[type="file"]', 路径)` 上传（编辑器外层的 `fileInput` 是封面入口，不要用来插正文图）；有图注时写进弹窗里的 `[role="dialog"] textarea`。
-  6. 发布前核对：顶部有 banner；正文开头是文章内容，不是作者介绍；粘贴文末依次是单独一行首发短链（若有）→ 分隔线后的作者介绍三段，各自成段、没有和正文最后一段粘在一起；缩略简介字段用的是正文首段（`cardSummary`），不是作者介绍或短链。
-  7. 菜单或弹窗的遮罩会挡住点击：选择器必须只匹配一个元素，被挡时先用 evaluate 算坐标再 `page.mouse.click`。
-  8. 点「Publish」，在确认弹窗里再点 `[role="dialog"]` 内的「Publish」。之后弹出的 Boost（付费推广）直接关掉，不付费。
+  2. 若 `xArticlePaste.blockedReason` 有值，仅暂停 X 分发，按原因修复后再继续。先看 `xArticlePaste.images`。有 `kind: "inline-svg"` 时，在仓库根把领取 JSON 通过 stdin 传给 `node scripts/distributor-x-paste.mjs --paste-json`，改用 stdout 返回的粘贴包。离线或 HTML 模式自动执行同样的转换。没有脚本时按原文逐图导出 PNG；不得用 SVG 标签或代码块代替图片。
+  3. Banner（**必填**）：先下载领取 JSON 的 `xArticlePaste.coverImageUrl`（第一张有图片地址的配图，没有时用站点分享卡），用编辑器顶部的 `input[data-testid="fileInput"][multiple]` 上传，裁剪弹窗点「Apply」。没有 banner 不得发布。
+  4. 「简要介绍 / Subtitle」（当前界面多数没有这个字段）若有 Subtitle，可填 `xArticlePaste.subtitle`（文章 TL;DR）。**缩略简介 / 卡片摘要**（若编辑器单独提供）只填 `xArticlePaste.cardSummary`（正文首段），**禁止**填作者三行介绍、首发短链或 `cardSummary` 以外的粘贴文首。
+  5. 正文：聚焦正文区后只粘一次 `keyboard.paste({ text: xArticlePaste.text, html: xArticlePaste.html })`。**不要**再粘 `authorIntroHtml` 或 `richArticleBodyPaste.html`。自备账号 / 离线没有领取 JSON 时，在仓库根用 `node scripts/distributor-x-paste.mjs --title "…" --summary "…"`（stdin=Markdown 或 `--article-html-file`）生成同结构 JSON。`xArticlePaste` 已按 X 的能力转好：正文（两级标题、表格改列表、图片 `[[IMGn]]` 占位）→ 单独一行首发短链（若有）→ 分隔线后的作者介绍三段（放最末尾）。缩略简介单独用 `cardSummary`，作者介绍不要放到文首。
+  6. 粘贴的图片不会上传。按 `xArticlePaste.images` 逐张处理（`images[n-1]` 对应 `[[IMGn]]`）：有 `localPath` 直接使用对应本地 PNG，其他图片从 `src` 下载到本地。选中对应 `[[IMGn]]` 占位段落，点「Insert → Media」，在 Media 弹窗里用 `page.setInputFiles('[role="dialog"] input[type="file"]', 路径)` 上传（编辑器外层的 `fileInput` 是封面入口，不要用来插正文图）；有图注时写进弹窗里的 `[role="dialog"] textarea`。
+  7. 发布前核对：对照原文确认每张示意图已在原位置显示、图注正确，不含 `<svg`、`&lt;svg`、`viewBox=`、转换说明或 `[[IMGn]]` 残留。缺图、转图失败或源码残留时停止发布。顶部有 banner；正文开头是文章内容，不是作者介绍；粘贴文末依次是单独一行首发短链（若有）→ 分隔线后的作者介绍三段，各自成段、没有和正文最后一段粘在一起；缩略简介字段用的是正文首段（`cardSummary`），不是作者介绍或短链。
+  8. 菜单或弹窗的遮罩会挡住点击：选择器必须只匹配一个元素，被挡时先用 evaluate 算坐标再 `page.mouse.click`。
+  9. 点「Publish」，在确认弹窗里再点 `[role="dialog"]` 内的「Publish」。之后弹出的 Boost（付费推广）直接关掉，不付费。
 - 核对：发布完成后地址应跳到 `https://x.com/<账号>/status/<ID>`，或在 `compose/articles` 的 Published 列表见到该标题；`/compose/articles/edit/<id>` 仅 Draft 不能记 published。
 - 成功标志：任务台 `articleUrl` 填 `/status/<ID>` 完整链；不要用 Articles 草稿 edit 链代替。
 

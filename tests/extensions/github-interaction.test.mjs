@@ -186,8 +186,13 @@ test('GitHub Star 经 gh CLI 桥执行，核对账号与回查，并拒绝旧版
   vm.runInContext(read('github/background.js'), ctx)
   const send = (type, data = {}, id = 5) => new Promise(resolve => onMessage({ type: 'ghia-' + type, ...data }, { url: 'https://github.com/', frameId: 0, tab: { id } }, resolve))
   assert.ok((await send('add', { login: 'alice', repo: 'other/demo', task: 'repo-star' })).error)
+  const key = 'ghiaDiscover:alice:repo-star'
+  const candidate = { repo: 'other/demo' }
+  store[key] = { candidate }
   const duplicate = await send('star', { login: 'alice', repo: 'other/demo', confirmed: true })
   assert.equal(duplicate.status, '此前已 Star')
+  assert.equal(store[key].candidate, null)
+  store[key] = { candidate }
   starred = false
   calls.length = 0
   const ok = await send('star', { login: 'alice', repo: 'other/demo', confirmed: true })
@@ -196,7 +201,27 @@ test('GitHub Star 经 gh CLI 桥执行，核对账号与回查，并拒绝旧版
   const day = store.ghiaHistory.days[Object.keys(store.ghiaHistory.days)[0]]
   assert.equal(day['repo-star'], 1)
   assert.equal(day['star-confirmed'], 1)
+  assert.equal(store[key].candidate, null)
+  assert.ok((await send('star', { login: 'alice', repo: candidate.repo, confirmed: true })).error)
+  store['ghiaDiscover:bob:repo-star'] = { candidate }
   assert.match((await send('star', { login: 'bob', repo: 'other/demo' })).error, /不一致/)
+  assert.equal(store.ghiaQueueV1, undefined)
+  ctx.GhiaGhCli.whoami = async () => { throw new Error('native host missing') }
+  store[key] = { candidate }
+  const msg = { login: 'alice', repo: candidate.repo }
+  assert.match((await send('star', msg)).error, /网页登录态/)
+  assert.equal(store[key].candidate.manualOnly, true)
+  assert.equal(store.ghiaQueueV1, undefined)
+  assert.match((await send('star', msg)).error, /手动确认/)
+  assert.equal((await send('star', { ...msg, confirmed: true })).pending, true)
+  const job = store.ghiaQueueV1.jobs[0]
+  assert.equal(job.tabId, 5)
+  assert.equal(job.repo, candidate.repo)
+  assert.ok((await send('star', { ...msg, confirmed: true })).error)
+  assert.equal(store.ghiaQueueV1.jobs.length, 1)
+  await send('done', { id: job.id, login: 'alice', ok: true, status: '已 Star' })
+  assert.equal(store[key].candidate, null)
+  assert.equal(Object.values(store.ghiaHistory.days)[0]['repo-star'], 2)
 })
 
 test('gh CLI 桥把 connectNative 请求映射为消息', async () => {

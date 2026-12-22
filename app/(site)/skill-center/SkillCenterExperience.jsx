@@ -81,16 +81,16 @@ function ArtTile({ skill, index, compact = false, card = false }) {
 function SkillCard({ skill, index }) {
   return (
     <article className={styles.skillCard}>
-      <Link href={`/skill-center/${skill.id}`} className={styles.cardArtLink} aria-label={`查看 ${skill.title}`}>
+      <Link href={skill.href} className={styles.cardArtLink} aria-label={`查看 ${skill.title}`}>
         <ArtTile skill={skill} index={index} card />
       </Link>
       <div className={styles.cardBody}>
         <div className={styles.cardMeta}><span>{skill.category}</span><b>{skill.installable ? '可安装' : '说明'}</b></div>
-        <Link href={`/skill-center/${skill.id}`} className={styles.cardTitle}>{skill.title}</Link>
+        <Link href={skill.href} className={styles.cardTitle}>{skill.title}</Link>
         <p>{skill.desc}</p>
         <div className={styles.cardFooter}>
           <span><IconBox size={14} /> {skill.name}</span>
-          <Link href={`/skill-center/${skill.id}`} aria-label={`打开 ${skill.title}`}><IconArrowUpRight size={17} /></Link>
+          <Link href={skill.href} aria-label={`打开 ${skill.title}`}><IconArrowUpRight size={17} /></Link>
         </div>
       </div>
     </article>
@@ -288,7 +288,7 @@ export default function SkillCenterExperience({ skills, hubHref = null }) {
       <section id="connect" className={styles.connectSection}>
         <div className={styles.connectIntro}>
           <p>AGENT-FIRST INSTALLATION</p><h2>连接你的智能体</h2><span>让 AI 在真实任务中调用经过整理、可以复用的工作流。</span>
-          <Link href={`/skill-center/${skills[0]?.id || ''}`}>打开一个 Skill <IconArrowRight size={17} /></Link>
+          <Link href={skills[0]?.href || '/skill-center'}>打开一个 Skill <IconArrowRight size={17} /></Link>
         </div>
         <div className={styles.installCard}>
           <div className={styles.installCardHead}><span><IconSparkles size={19} /></span><div><strong>把链接交给智能体</strong><small>推荐方式</small></div></div>

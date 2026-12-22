@@ -16,12 +16,13 @@ export const metadata = {
 export default function SkillCenterPage() {
   const skills = PUBLISHED_SKILLS.map((skill) => ({
     id: skill.id,
+    href: skill.installGuide || `/skill-center/${skill.id}`,
     name: skill.name,
     title: skill.title,
     category: skill.category,
     status: skill.status,
     desc: skill.desc,
-    installable: Boolean(skill.codex),
+    installable: Boolean(skill.codex || skill.installGuide),
     outputCount: skill.outputs?.length || 1,
   }))
 

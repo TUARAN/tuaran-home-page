@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 
 import SharePageButton from '../../components/SharePageButton'
 import SkillCodexAccessSection from '../SkillCodexAccessSection'
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }) {
     description: skill.desc,
     keywords: ['Skill', skill.name, skill.title, skill.category, '智能体', 'AI Agent'],
     alternates: {
-      canonical: `/skill-center/${skill.id}`,
+      canonical: skill.installGuide || `/skill-center/${skill.id}`,
     },
   }
 }
@@ -40,6 +40,7 @@ export default async function SkillDetailPage({ params }) {
   const { skillId } = await params
   const skill = getSkillById(skillId)
   if (!skill) notFound()
+  if (skill.installGuide) permanentRedirect(skill.installGuide)
 
   const content = skill.content
   const hasCodex = !!skill.codex

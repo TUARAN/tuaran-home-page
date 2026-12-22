@@ -7,6 +7,16 @@ import { CODEX_MODEL_SWITCHER_SKILL } from './codexModelSwitcherSkill'
 import { ARAN_DISTRIBUTOR_SKILL } from './aranDistributorSkill'
 
 export const PUBLISHED_SKILLS = [
+  {
+    id: 't3-smart-router',
+    name: 't3-smart-router',
+    title: 'DDDD「懂得都懂」智能路由',
+    category: '研发与交付',
+    status: '已上架',
+    desc: '在 T3 Code 里发送 @DDDD，按任务安排模型写代码、补测试和交叉审查。',
+    installGuide: '/tools/dddd',
+    outputs: ['任务分工', '代码改动', '验证结果'],
+  },
   ARAN_DISTRIBUTOR_SKILL,
   CODEX_MODEL_SWITCHER_SKILL,
   DREAM_SKIN_REINSTALL_SKILL,

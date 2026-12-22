@@ -85,7 +85,7 @@ function PreviewSkillCard({ skill, index }) {
   const Icon = art.Icon
   return (
     <article className={styles.skillCard}>
-      <Link href={`/skill-center/${skill.id}`} className={styles.cardArtLink} aria-label={`查看 ${skill.title}`}>
+      <Link href={skill.href} className={styles.cardArtLink} aria-label={`查看 ${skill.title}`}>
         <div className={`${styles.artTile} ${styles.artTileCard}`} style={{ '--art-bg': art.bg, '--art-ink': art.ink }}>
           <Icon stroke={1.45} />
           <small>{skill.outputCount}</small>
@@ -93,11 +93,11 @@ function PreviewSkillCard({ skill, index }) {
       </Link>
       <div className={styles.cardBody}>
         <div className={styles.cardMeta}><span>{skill.category}</span><b>{skill.installable ? '可安装' : '说明'}</b></div>
-        <Link href={`/skill-center/${skill.id}`} className={styles.cardTitle}>{skill.title}</Link>
+        <Link href={skill.href} className={styles.cardTitle}>{skill.title}</Link>
         <p>{skill.desc}</p>
         <div className={styles.cardFooter}>
           <span><IconBox size={14} /> {skill.name}</span>
-          <Link href={`/skill-center/${skill.id}`} aria-label={`打开 ${skill.title}`}><IconArrowUpRight size={17} /></Link>
+          <Link href={skill.href} aria-label={`打开 ${skill.title}`}><IconArrowUpRight size={17} /></Link>
         </div>
       </div>
     </article>

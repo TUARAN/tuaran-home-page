@@ -8,6 +8,33 @@
   const history = async () => (await chrome.storage.local.get("ghiaHistory")).ghiaHistory || {};
   const path = job => "/" + job.repo + (job.task === "issue-create" ? "/issues/new" : "");
 
+  async function recordMetric(login, metric, id = crypto.randomUUID()) {
+    const records = await history();
+    const totals = PlatformBoard.record(records, { id, metric, account: login });
+    await chrome.storage.local.set({ ghiaHistory: { ...records, ...totals } });
+  }
+
+  async function starWithGhCli({ login, repo, confirmed }) {
+    const repoName = String(repo || "").trim();
+    if (!/^[a-z0-9][a-z0-9-]{0,38}$/i.test(login || "")) throw new Error("请先登录 GitHub");
+    if (!/^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}$/i.test(repoName) || /\/\.{1,2}$/.test(repoName)) {
+      throw new Error("仓库无效");
+    }
+    if (repoName.split("/")[0].toLowerCase() === login.toLowerCase()) throw new Error("不能 Star 自己的仓库");
+    const ghLogin = await GhiaGhCli.whoami();
+    if (ghLogin.toLowerCase() !== login.toLowerCase()) {
+      throw new Error("gh 登录为 @" + ghLogin + "，与当前 GitHub 页面 @" + login + " 不一致");
+    }
+    if (await GhiaGhCli.isStarred(repoName)) return { status: "此前已 Star", duplicate: true };
+    await GhiaGhCli.star(repoName, login);
+    if (!await GhiaGhCli.isStarred(repoName)) throw new Error("Star 后回查失败");
+    const eventId = crypto.randomUUID();
+    if (confirmed) await recordMetric(login, "star-confirmed", eventId + ":confirm");
+    await recordMetric(login, "repo-star", eventId);
+    void receipt.accept({ accountHandle: login, task: "repo-star", result: "success", targetId: repoName }).catch(() => {});
+    return { status: "已 Star" };
+  }
+
   async function schedule(state, input) {
     const repo = input.repo.trim();
     const { login, task } = input;
@@ -100,7 +127,28 @@
     if (msg.type === "ghia-done" && job && job.id === msg.id) {
       await finish(state, job, msg.ok ? "success" : "failed", msg.status);
     }
+    if (msg.type === "ghia-record-metric") {
+      if (!/^[a-z0-9][a-z0-9-]{0,38}$/i.test(msg.login || "")) throw new Error("请先登录 GitHub");
+      if (!msg.metric) throw new Error("缺少统计项");
+      await recordMetric(msg.login, msg.metric, msg.id);
+      return { ok: true };
+    }
+    if (msg.type === "ghia-star") {
+      try {
+        const result = await starWithGhCli(msg);
+        const key = GhiaDiscovery.keyFor(msg.login, "repo-star");
+        const saved = (await chrome.storage.local.get(key))[key];
+        if (saved?.candidate?.repo?.toLowerCase() === String(msg.repo || "").toLowerCase()) {
+          await chrome.storage.local.set({ [key]: { ...saved, candidate: null } });
+        }
+        return result;
+      } catch (error) {
+        await recordMetric(msg.login, "failed");
+        throw error;
+      }
+    }
     if (msg.type === "ghia-add") {
+      if (msg.task === "repo-star") throw new Error("Star 请用倒计时确认，不再加入排班队列");
       await schedule(state, msg);
       const key = GhiaDiscovery.keyFor(msg.login, msg.task);
       const saved = (await chrome.storage.local.get(key))[key];

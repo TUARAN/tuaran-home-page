@@ -40,7 +40,11 @@
   }
   const account = node("p");
   views.mine.append(account, shell.modelCard("github").element);
-  const board = PlatformBoard.create({ metrics: [...tasks.map(t => [t.id, t.label]), ["failed", "未完成"]] });
+  const board = PlatformBoard.create({ metrics: [
+    ...tasks.map(t => [t.id, t.label]),
+    ["star-recommended", "推荐"], ["star-confirmed", "确认"], ["star-skipped", "跳过"],
+    ["failed", "未完成"]
+  ] });
   const cards = node("div");
   let login, selected = "repo-star", editing, revision = 0;
   const busy = new Set();
@@ -56,18 +60,23 @@
   body.setAttribute("aria-label", "Issue 正文");
   title.maxLength = 180;
   body.rows = 5;
+  const countdownLine = node("small");
   const submit = node("button");
   submit.type = "submit";
+  const confirm = node("button", "立即确认");
+  confirm.type = "button";
+  const pause = node("button", "暂停");
+  pause.type = "button";
   const next = node("button", "换一个");
   next.type = "button";
-  next.onclick = () => discover(selected, { force: true });
   const actions = node("div");
-  actions.append(next, submit);
+  actions.append(confirm, pause, next, submit);
   const notice = node("p");
+  let countdown;
   notice.setAttribute("role", "status");
   const jobs = node("div");
   jobs.className = "ghia-jobs";
-  form.append(link, summary, description, title, body, actions);
+  form.append(link, summary, description, countdownLine, title, body, actions);
   views.board.append(notice, form, jobs, board.element, cards);
   function openTask(task) {
     selected = task;
@@ -88,10 +97,83 @@
     } catch { notice.textContent = "暂时无法查找，请稍后重试"; }
     finally { busy.delete(task); await refresh(); }
   }
+  function stopCountdown() {
+    if (countdown?.timer) clearTimeout(countdown.timer);
+    countdown = null;
+    countdownLine.textContent = "";
+  }
+  async function skipCandidate() {
+    stopCountdown();
+    if (login && editing?.repo && selected === "repo-star") {
+      try { await chrome.runtime.sendMessage({ type: "ghia-record-metric", login, metric: "star-skipped" }); } catch { /* ignore */ }
+    }
+    return discover(selected, { force: true });
+  }
+  async function runStar(confirmed) {
+    stopCountdown();
+    if (!login || !editing?.repo || selected !== "repo-star" || busy.has("repo-star")) return;
+    if (login !== currentLogin()) return refresh();
+    busy.add("repo-star");
+    delete notice.dataset.auto;
+    confirm.disabled = pause.disabled = next.disabled = true;
+    notice.textContent = "正在通过 GitHub CLI Star…";
+    try {
+      const result = await chrome.runtime.sendMessage({ type: "ghia-star", login, repo: editing.repo, confirmed: !!confirmed });
+      notice.textContent = result?.status || "已完成";
+      editing = null;
+      form.hidden = true;
+      await discover("repo-star", { force: true });
+    } catch (error) {
+      notice.textContent = error?.message || "Star 失败";
+    } finally {
+      busy.delete("repo-star");
+      await refresh();
+    }
+  }
+  function startCountdown(item) {
+    stopCountdown();
+    if (!item?.repo || selected !== "repo-star") return;
+    countdown = { repo: item.repo, remaining: 10000, paused: false, timer: null, recommended: false };
+    if (!countdown.recommended) {
+      countdown.recommended = true;
+      chrome.runtime.sendMessage({ type: "ghia-record-metric", login, metric: "star-recommended", id: "rec:" + item.repo }).catch(() => {});
+    }
+    const tick = () => {
+      if (!countdown || countdown.repo !== item.repo) return;
+      if (countdown.paused) {
+        countdownLine.textContent = "已暂停 · 点「继续」恢复倒计时";
+        return;
+      }
+      if (countdown.remaining <= 0) return runStar(false);
+      countdownLine.textContent = Math.ceil(countdown.remaining / 1000) + " 秒后默认 Star（GitHub CLI）";
+      countdown.remaining -= 1000;
+      countdown.timer = setTimeout(tick, 1000);
+    };
+    tick();
+    pause.textContent = "暂停";
+  }
+  pause.onclick = event => {
+    if (!event.isTrusted || !countdown) return;
+    countdown.paused = !countdown.paused;
+    pause.textContent = countdown.paused ? "继续" : "暂停";
+    if (!countdown.paused) {
+      clearTimeout(countdown.timer);
+      const tick = () => {
+        if (!countdown || countdown.paused) return;
+        if (countdown.remaining <= 0) return runStar(false);
+        countdownLine.textContent = Math.ceil(countdown.remaining / 1000) + " 秒后默认 Star（GitHub CLI）";
+        countdown.remaining -= 1000;
+        countdown.timer = setTimeout(tick, 1000);
+      };
+      tick();
+    }
+  };
+  confirm.onclick = event => { if (event.isTrusted) runStar(true); };
+  next.onclick = event => { if (event.isTrusted) skipCandidate(); };
   function renderCandidate(item) {
     if (editing?.task === "issue-create") drafts.set(editing.login + "/" + editing.repo, { title: title.value, body: body.value });
     form.hidden = !item;
-    if (!item) { editing = null; return; }
+    if (!item) { editing = null; stopCountdown(); return; }
     const issue = selected === "issue-create";
     if (editing?.repo !== item.repo || editing.task !== selected || editing.login !== login) {
       editing = { repo: item.repo, task: selected, login };
@@ -105,15 +187,25 @@
     description.textContent = item.description;
     title.hidden = body.hidden = !issue;
     title.required = body.required = issue;
-    submit.textContent = issue ? "确认创建 Issue" : "确认 Star";
-    next.disabled = submit.disabled = busy.has(selected);
+    const star = selected === "repo-star";
+    countdownLine.hidden = !star;
+    confirm.hidden = pause.hidden = !star;
+    submit.hidden = star;
+    submit.textContent = issue ? "确认创建 Issue" : "";
+    const locked = busy.has(selected);
+    next.disabled = locked || (star && busy.has("repo-star"));
+    confirm.disabled = pause.disabled = locked || busy.has("repo-star");
+    submit.disabled = locked;
+    if (star) {
+      if (countdown?.repo !== item.repo) startCountdown(item);
+    } else stopCountdown();
   }
   form.onsubmit = async event => {
     event.preventDefault();
-    if (!event.isTrusted || !login || submit.disabled) return;
+    if (!event.isTrusted || !login || submit.disabled || selected !== "issue-create") return;
     if (login !== currentLogin() || editing?.login !== login || editing.task !== selected) return refresh();
     const msg = { type: "ghia-add", task: selected, repo: editing.repo, title: title.value, body: body.value, login };
-    if (!window.confirm("以 @" + login + " 在 " + msg.repo + (title.hidden ? " 确认 Star" : " 公开创建 Issue「" + msg.title + "」") + "？约 1 分钟后执行，可在看板取消。")) return;
+    if (!window.confirm("以 @" + login + " 在 " + msg.repo + " 公开创建 Issue「" + msg.title + "」？约 1 分钟后执行，可在看板取消。")) return;
     delete notice.dataset.auto;
     submit.disabled = true;
     try {
@@ -130,7 +222,7 @@
     try {
       const seq = ++revision;
       const user = currentLogin();
-      if (login !== user) { drafts.clear(); editing = null; form.hidden = true; notice.textContent = ""; }
+      if (login !== user) { drafts.clear(); editing = null; form.hidden = true; notice.textContent = ""; stopCountdown(); }
       login = user;
       const state = await chrome.runtime.sendMessage({ type: "ghia-status", login });
       if (seq !== revision) return;
@@ -174,7 +266,9 @@
       PlatformBoard.taskCards(cards, tasks.map(t => ({ ...t, ruleId: "github-tasks" })), enabled, task => {
         const id = task.id, entry = data(id);
         const job = pending.find(j => j.task === id);
-        return { status: job ? job.status || "等待执行" : status(id), note: job?.repo || (enabled[id] ? "每 30 分钟查找 · 逐项确认" : ""),
+        return { status: job ? job.status || "等待执行" : status(id), note: job?.repo || (enabled[id]
+          ? (id === "repo-star" ? "每 30 分钟查找 · 10 秒倒计时默认 Star（gh CLI）" : "每 30 分钟查找 · 逐项确认")
+          : ""),
           disabled: !login || busy.has(id), running: busy.has(id) || !!job?.status, failed: !!entry.error,
           runLabel: entry.candidate ? "查看候选" : "立即查找",
           onRun: () => { selected = id; views.board.scrollTop = 0; return entry.candidate ? refresh() : discover(id, { force: true }); },

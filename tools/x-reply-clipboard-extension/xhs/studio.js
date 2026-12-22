@@ -38,6 +38,25 @@
     return "待执行";
   }
 
+  function cardState(task, data) {
+    const { settings, state, scheduler, facts } = data;
+    const { nextAt, lastResult, lastRunAt } = state[task.id];
+    const local = facts.task === task.id && facts.running;
+    const labels = { published: "已发布", ok: "调整完成", empty: "没有需要调整的笔记",
+      waiting: "等待下次发布", "ai-error": "生成笔记失败", failed: "调整可见范围失败", stopped: "已停止" };
+    const posterFailure = task.id === "poster" && lastResult && !["published", "waiting", "rate-limit"].includes(lastResult);
+    const result = labels[lastResult] || (task.id === "poster" && /^[a-z-]+$/.test(lastResult)
+      ? XhsInteractionPoster.failureLabel(lastResult) : lastResult);
+    const last = lastRunAt && result ? "上次 " + new Date(lastRunAt).toLocaleString("zh-CN", { hour12: false }) + " · " + result : "";
+    return {
+      scheduler, nextAt,
+      running: local,
+      failed: posterFailure || lastResult === "failed",
+      status: taskStatus(task, settings, state, scheduler),
+      note: (local && facts.status) || last
+    };
+  }
+
   function statusSentence(settings, state) {
     const enabled = taskApi.TASKS.filter((task) => settings?.enabled?.[task.id]);
     if (!enabled.length) return "当前没有加入排班的任务。打开看板勾选后，后台会共用一个执行页签依次运行。";
@@ -120,8 +139,7 @@
 
     function renderCards() {
       PlatformBoard.taskCards(cards, taskApi.TASKS, data.settings.enabled, task => ({
-        status: taskStatus(task, data.settings, data.state, data.scheduler),
-        running: data.scheduler?.activeTask === task.id && data.scheduler.running,
+        ...cardState(task, data),
         pace: data.settings.pace?.[task.id] || task.defaultPace,
         async onToggle(enabled) {
           const result = await runtimeMessage({ type: "xhsia-task-set", task: task.id, enabled });
@@ -157,27 +175,32 @@
       XrcPanelShell.liveMessage(thread, XrcPanelShell.taskSentence(data.scheduler, labels, enabledCount, local));
     }
 
+    let revision = 0;
     async function refresh() {
+      const current = ++revision;
       const response = await runtimeMessage({ type: "xhsia-task-state" });
+      if (current !== revision) return data;
       if (!response?.ok) {
         XrcPanelShell.liveMessage(thread, "我暂时读不到小红书任务状态，请刷新页面。");
         return data;
       }
+      const facts = typeof options.getFacts === "function" ? await options.getFacts() : {};
+      if (current !== revision) return data;
       data = {
         settings: taskApi.normalizeSettings(response.settings),
         state: taskApi.normalizeState(response.state),
         scheduler: response.scheduler || {},
-        facts: data.facts || {}
+        facts: facts || {}
       };
-      const facts = typeof options.getFacts === "function" ? await options.getFacts() : {};
-      data.facts = facts || {};
       renderCards();
       renderBoardSummary();
       if (activeView === "board") {
         try {
           const { xhsiaHistory } = await chrome.storage.local.get("xhsiaHistory");
+          if (current !== revision) return data;
           board.update(xhsiaHistory?.days || {});
         } catch {
+          if (current !== revision) return data;
           board.error("本机日报读取失败，请刷新页面。");
         }
       }
@@ -246,8 +269,18 @@
     setView("chat");
     refresh().catch(() => {});
 
+    function onChange(changes, area) {
+      if (area === "local" && [taskApi.SETTINGS_KEY, taskApi.STATE_KEY, taskApi.SCHEDULER_KEY].some(key => key in changes)) {
+        refresh().catch(() => {});
+      }
+    }
+    chrome.storage.onChanged?.addListener(onChange);
     const timer = window.setInterval(() => {
-      if (!panel.isConnected) { window.clearInterval(timer); return; }
+      if (!panel.isConnected) {
+        window.clearInterval(timer);
+        chrome.storage.onChanged?.removeListener(onChange);
+        return;
+      }
       refresh().catch(() => {});
     }, 3000);
     return { setView, refresh, runTask };

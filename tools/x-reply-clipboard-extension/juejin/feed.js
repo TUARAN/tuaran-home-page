@@ -59,19 +59,33 @@
       append("strong", "确认掘金评论");
       append("small", body.slice(0, 110));
       append("p", comment);
+      const countdown = append("small", "10 秒后自动发送");
       const cancel = append("button", "跳过");
       const submit = append("button", "确认发送");
-      let accepted = false;
-      const timer = setTimeout(() => dialog.close(), 45000);
-      dialog.onclose = () => {
+      let timer, settled = false;
+      function finish(accepted) {
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
+        if (dialog.open) dialog.close();
         dialog.remove();
         resolve(accepted);
-      };
-      cancel.onclick = () => dialog.close();
-      submit.onclick = event => { if (event.isTrusted) { accepted = true; dialog.close(); } };
+      }
+      dialog.onclose = dialog.oncancel = () => finish(false);
+      cancel.onclick = () => finish(false);
+      submit.onclick = event => { if (event.isTrusted) finish(true); };
       document.body.append(dialog);
       dialog.showModal();
+      const deadline = Date.now() + 10000;
+      function tick() {
+        if (settled) return;
+        if (!dialog.open || !dialog.isConnected) return finish(false);
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) return finish(true);
+        countdown.textContent = Math.ceil(remaining / 1000) + " 秒后自动发送";
+        timer = setTimeout(tick, Math.min(1000, remaining));
+      }
+      tick();
     });
   }
 
@@ -84,7 +98,11 @@
   async function prepareComment(spec, run) {
     const selector = spec.kind === "post" ? "article .article-viewer, article.markdown-body"
       : '.pin-view-detail [data-pin-id="' + run.target + '"] .pin-content-row';
-    const body = await until(() => text(document.querySelector(selector)));
+    const body = await until(() => {
+      const article = document.querySelector(selector);
+      // Rendered text excludes embedded CSS and scripts from both prompt and preview.
+      return article?.innerText?.trim() || "";
+    });
     if (!body || body.length < 12 || hasComment(run.account)) throw new Error("正文不足或已有评论");
     document.querySelector(".comment-list-root, .comment-wrapper, #comment")?.scrollIntoView({ block: "center" });
     const form = await until(() => document.querySelector(".comment-form:not(.reply)"));
@@ -92,7 +110,7 @@
     if (!editor || text(editor)) throw new Error("评论框不可用或已有草稿");
     const draft = await send("draft", { token: run.token, text: body });
     if (!draft?.ok) throw new Error(draft?.error || "评论生成失败");
-    if (!await preview(body, draft.comment)) throw new Error("本轮评论未确认");
+    if (!await preview(body, draft.comment)) throw new Error("已跳过本轮评论");
     if (location.pathname !== "/" + spec.kind + "/" + run.target || !editor.isConnected || text(editor) || hasComment(run.account)) throw new Error("评论区已变化");
     editor.focus();
     editor.textContent = draft.comment;
@@ -100,7 +118,7 @@
     const button = await until(() => form.querySelector("button.submit-btn:not(:disabled):not(.disabled)"), 2000);
     if (!button) throw new Error("发送按钮不可用，已保留草稿");
     return {
-      valid: () => button.isConnected && core.isVisibleElement(button) && text(editor) === draft.comment && !hasComment(run.account),
+      valid: () => location.pathname === "/" + spec.kind + "/" + run.target && editor.isConnected && button.isConnected && core.isVisibleElement(button) && text(editor) === draft.comment && !hasComment(run.account),
       click: () => button.click(),
       verify: () => hasComment(run.account, draft.comment)
     };

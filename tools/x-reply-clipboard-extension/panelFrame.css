@@ -206,6 +206,89 @@
   & :is(button, textarea):focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 1px; }
 }
 
+/* Status motion: green orbit · yellow bounce · red breathe */
+#x-reply-clipboard-panel .xrc-schedule-board, .ia-tasks {
+  --xrc-pulse-tempo: 2.4s;
+  --xrc-orbit-tempo: 3.6s;
+}
+/* Perimeter walk relative to the card. Keep the orbit node stable across panel repaints. */
+@keyframes xrc-dot-orbit {
+  0% { left: 12px; top: 0; transform: translate(-50%, -50%); }
+  22% { left: calc(100% - 12px); top: 0; transform: translate(-50%, -50%); }
+  25% { left: 100%; top: 12px; transform: translate(-50%, -50%); }
+  47% { left: 100%; top: calc(100% - 12px); transform: translate(-50%, -50%); }
+  50% { left: calc(100% - 12px); top: 100%; transform: translate(-50%, -50%); }
+  72% { left: 12px; top: 100%; transform: translate(-50%, -50%); }
+  75% { left: 0; top: calc(100% - 12px); transform: translate(-50%, -50%); }
+  97% { left: 0; top: 12px; transform: translate(-50%, -50%); }
+  100% { left: 12px; top: 0; transform: translate(-50%, -50%); }
+}
+@keyframes xrc-ellipsis-bounce {
+  0%, 55%, 100% { transform: translateY(0); opacity: 0.28; }
+  28% { transform: translateY(-5px); opacity: 1; }
+}
+@keyframes xrc-border-breathe {
+  0%, 100% {
+    box-shadow: none;
+    border-color: color-mix(in srgb, var(--xrc-marquee-a) 42%, var(--xrc-line));
+  }
+  50% {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--xrc-marquee-a) 14%, transparent);
+    border-color: color-mix(in srgb, var(--xrc-marquee-a) 62%, var(--xrc-line));
+  }
+}
+:is(#x-reply-clipboard-panel, .ia-tasks) .xrc-schedule-orbit-dot {
+  display: none;
+  position: absolute;
+  left: 12px;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  margin: 0;
+  border-radius: 50%;
+  background: #ecfdf5;
+  box-shadow:
+    0 0 0 1.5px #16a34a,
+    0 0 10px 3px rgba(74, 222, 128, 0.9),
+    0 0 18px 5px rgba(22, 163, 74, 0.35);
+  pointer-events: none;
+  z-index: 3;
+}
+:is(#x-reply-clipboard-panel, .ia-tasks) .xrc-schedule-wait-dots {
+  display: none;
+  position: absolute;
+  left: 28px;
+  right: 12px;
+  bottom: 4px;
+  justify-content: flex-start;
+  align-items: flex-end;
+  gap: 4px;
+  height: 8px;
+  pointer-events: none;
+  z-index: 2;
+}
+:is(#x-reply-clipboard-panel, .ia-tasks) .xrc-schedule-wait-dots i {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ca8a04;
+  box-shadow: 0 0 4px rgba(202, 138, 4, 0.28);
+  animation: xrc-ellipsis-bounce var(--xrc-pulse-tempo) ease-in-out infinite;
+}
+:is(#x-reply-clipboard-panel, .ia-tasks) .xrc-schedule-wait-dots i:nth-child(1) { animation-delay: 0s; }
+:is(#x-reply-clipboard-panel, .ia-tasks) .xrc-schedule-wait-dots i:nth-child(2) { animation-delay: 0.2s; }
+:is(#x-reply-clipboard-panel, .ia-tasks) .xrc-schedule-wait-dots i:nth-child(3) { animation-delay: 0.4s; }
+:is(#x-reply-clipboard-panel, .ia-tasks) .xrc-schedule-wait-dots i:nth-child(4) { animation-delay: 0.6s; }
+:is(#x-reply-clipboard-panel, .ia-tasks) .xrc-schedule-wait-dots i:nth-child(5) { animation-delay: 0.8s; }
+:is(#x-reply-clipboard-panel, .ia-tasks) .xrc-schedule-wait-dots i:nth-child(6) { animation-delay: 1s; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(#x-reply-clipboard-panel, .ia-tasks) :is(.xrc-schedule-orbit-dot, .xrc-schedule-wait-dots i, [data-pulse]) {
+    animation: none !important;
+  }
+}
+
 /* X queue and library cards share their compact geometry with PlatformBoard. */
 :is(#x-reply-clipboard-panel, .ia-tasks) {
   --ia-task-columns: 16px minmax(0, 1fr);
@@ -230,7 +313,28 @@
     border-color: color-mix(in srgb, var(--task-accent) 30%, white);
     background: color-mix(in srgb, var(--task-accent) 3%, white);
   }
-  & .ia-task[data-running="true"] { border-left: 3px solid #168453; }
+  & .ia-task[data-pulse] { position: relative; overflow: visible; --xrc-line: #dfe4eb; }
+  & .ia-task[data-pulse="running"] {
+    border-color: color-mix(in srgb, #16a34a 46%, var(--xrc-line));
+    background: color-mix(in srgb, #f0fdf4 38%, #fff);
+    & .ia-task-status { color: #15803d; }
+    & .xrc-schedule-orbit-dot { display: block; animation: xrc-dot-orbit var(--xrc-orbit-tempo) linear infinite; }
+  }
+  & .ia-task[data-pulse="waiting"] {
+    padding-bottom: 15px;
+    border-color: color-mix(in srgb, #ca8a04 28%, var(--xrc-line));
+    background: color-mix(in srgb, #fffbeb 42%, #fff);
+    & .ia-task-status { color: #a16207; }
+    & .xrc-schedule-wait-dots { display: flex; }
+  }
+  & .ia-task[data-pulse="stopped"] {
+    --xrc-marquee-a: #ef4444;
+    border-color: color-mix(in srgb, #ef4444 38%, var(--xrc-line));
+    background: color-mix(in srgb, #fef2f2 36%, #fff);
+    animation: xrc-border-breathe var(--xrc-pulse-tempo) ease-in-out infinite;
+    & .ia-task-status { color: #b91c1c; }
+  }
+  & .ia-task[data-pulse="idle"] { border-color: var(--xrc-line); background: white; }
   & .ia-task-toggle { display: grid; justify-content: center; align-content: start; padding-top: 3px; cursor: pointer; }
   & input[type="checkbox"] { appearance: auto; width: 12px; height: 12px; margin: 0; accent-color: var(--task-accent); cursor: pointer; }
   & details, & summary { min-width: 0; padding: 0; margin: 0; border: 0; background: transparent; }

@@ -13,6 +13,7 @@ import ContentPvBeacon from '../../components/ContentPvBeacon'
 import ArticleFooterCta from '../../components/ArticleFooterCta'
 import RevertToDraftButton from '../../components/RevertToDraftButton'
 import CopyMarkdownButton from '../research/[category]/[slug]/CopyMarkdownButton'
+import { personRef } from '../../../../lib/site/siteEntity'
 import { isMarkdownDocument } from '../../../../lib/article/articleDocument.mjs'
 import ArticleBoundaryFootnotes from '../../components/ArticleBoundaryFootnotes'
 import { extractToc, renderMarkdown, splitResearchEndNotes } from '../../../../lib/research/markdown'
@@ -59,8 +60,8 @@ export default function PublishedArticle({ article, siteUrl }) {
     image: article.coverUrl ? [article.coverUrl] : undefined,
     datePublished: publishedTime,
     dateModified: article.updatedAt ? new Date(article.updatedAt).toISOString() : publishedTime,
-    author: { '@type': 'Person', name: '涂阿燃', url: siteUrl },
-    publisher: { '@type': 'Person', name: '涂阿燃', url: siteUrl },
+    author: personRef(),
+    publisher: personRef(),
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
   }
   const articleKey = `article:${article.slug}`

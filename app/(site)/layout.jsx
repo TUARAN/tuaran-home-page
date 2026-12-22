@@ -10,21 +10,16 @@ import MermaidRenderer from './components/MermaidRenderer'
 import SiteBehaviorAnalytics from './components/SiteBehaviorAnalytics'
 import SiteStatusBanner from './components/SiteStatusBanner'
 import JsonLd from './components/JsonLd'
+import { buildSiteEntityGraph } from '../../lib/site/siteEntity'
 
-const SITE_URL = 'https://2aran.com'
 const SITE_TITLE = '涂阿燃的网络日志'
 const SITE_DESCRIPTION = 'AI Agent 落地、社会观察、技术情报与知识库。'
 
-const structuredData = {
-  '@context': 'https://schema.org',
-  '@type': 'Person',
-  name: '涂阿燃',
-  alternateName: ['2aran.com', 'tuaran'],
-  url: SITE_URL,
+const structuredData = buildSiteEntityGraph({
   headline: SITE_TITLE,
   description: SITE_DESCRIPTION,
   sameAs: listContactSameAs(),
-}
+})
 
 export default function SiteLayout({ children }) {
   return (

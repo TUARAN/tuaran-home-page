@@ -160,6 +160,78 @@ test('GitHub Issue 只对本仓 README 失效文档链接生成草稿，跳过�
   }
 })
 
+test('GitHub Star 经 gh CLI 桥执行，核对账号与回查，并拒绝旧版排班 Star', async () => {
+  let onMessage
+  const store = {}
+  const storage = { get: async k => ({ [k]: structuredClone(store[k]) }), set: async patch => Object.assign(store, structuredClone(patch)) }
+  const chrome = {
+    storage: { session: storage, local: storage },
+    alarms: { onAlarm: { addListener() {} }, get() {}, create() {}, clear() {} },
+    runtime: { onMessage: { addListener(fn) { onMessage = fn } } },
+    tabs: { create: async () => ({ id: 5 }), update: async () => {}, get: async () => null, remove: async () => {} }
+  }
+  const calls = []
+  let starred = true
+  const ctx = vm.createContext({
+    chrome, URL, crypto, Date,
+    createPlatformReceipt: () => ({ heartbeatFromBackground: async () => {}, accept: async () => {} }),
+    GhiaGhCli: {
+      async whoami() { return 'alice' },
+      async isStarred(repo) { calls.push(['is', repo]); return starred },
+      async star(repo, login) { calls.push(['star', repo, login]); starred = true }
+    },
+    GhiaDiscovery: { keyFor: (login, task) => `ghiaDiscover:${login}:${task}` }
+  })
+  vm.runInContext(read('platformBoard.js'), ctx)
+  vm.runInContext(read('github/background.js'), ctx)
+  const send = (type, data = {}, id = 5) => new Promise(resolve => onMessage({ type: 'ghia-' + type, ...data }, { url: 'https://github.com/', frameId: 0, tab: { id } }, resolve))
+  assert.ok((await send('add', { login: 'alice', repo: 'other/demo', task: 'repo-star' })).error)
+  const duplicate = await send('star', { login: 'alice', repo: 'other/demo', confirmed: true })
+  assert.equal(duplicate.status, '此前已 Star')
+  starred = false
+  calls.length = 0
+  const ok = await send('star', { login: 'alice', repo: 'other/demo', confirmed: true })
+  assert.equal(ok.status, '已 Star')
+  assert.deepEqual(calls, [['is', 'other/demo'], ['star', 'other/demo', 'alice'], ['is', 'other/demo']])
+  const day = store.ghiaHistory.days[Object.keys(store.ghiaHistory.days)[0]]
+  assert.equal(day['repo-star'], 1)
+  assert.equal(day['star-confirmed'], 1)
+  assert.match((await send('star', { login: 'bob', repo: 'other/demo' })).error, /不一致/)
+})
+
+test('gh CLI 桥把 connectNative 请求映射为消息', async () => {
+  const messages = []
+  const chrome = { runtime: { connectNative() {
+    const port = {
+      onMessage: { addListener(fn) { port._fn = fn } },
+      onDisconnect: { addListener() {} },
+      postMessage(msg) {
+        messages.push(msg)
+        const response = msg.cmd === 'whoami' ? { ok: true, login: 'alice' }
+          : msg.cmd === 'is_starred' ? { ok: true, starred: true } : { ok: true }
+        queueMicrotask(() => port._fn(response))
+      },
+      disconnect() {}
+    }
+    return port
+  }, lastError: null } }
+  const ctx = vm.createContext({ chrome, setTimeout, clearTimeout, queueMicrotask })
+  vm.runInContext(read('github/ghCli.js'), ctx)
+  const cli = ctx.GhiaGhCli
+  assert.equal(await cli.whoami(), 'alice')
+  assert.equal(await cli.isStarred('o/r'), true)
+  await cli.star('o/r', 'alice')
+  assert.deepEqual(messages.map(m => m.cmd), ['whoami', 'is_starred', 'star', 'is_starred'])
+})
+
+test('GitHub 发现可排除 gh 已 Star 的仓库', async () => {
+  const rows = [{ full_name: 'other/old', private: false, language: 'JS', description: 'A', stargazers_count: 1, has_issues: true },
+    { full_name: 'other/fresh', private: false, language: 'JS', description: 'B', stargazers_count: 2, has_issues: true }]
+  const { find } = discoveryFixture(rows)
+  const result = await find('alice', 'repo-star', [], { isStarred: async repo => repo.toLowerCase() === 'other/old' })
+  assert.equal(result.candidate.repo, 'other/fresh')
+})
+
 test('GitHub 同时查找两类候选只搜索一次，暂停和查重记录互相独立', async () => {
   const { discover, store, keyFor, calls } = discoveryFixture([sample])
   const login = 'alice'

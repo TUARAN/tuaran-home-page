@@ -63,7 +63,12 @@
     return request;
   }
 
-  async function find(login, task, seen) {
+  async function starred(repo, isStarred) {
+    if (!isStarred) return false;
+    try { return await isStarred(repo); } catch { return false; }
+  }
+
+  async function find(login, task, seen, { isStarred } = {}) {
     const data = await repositories();
     if (!Array.isArray(data?.items)) throw new Error("未读到 GitHub 搜索结果");
     const pool = data.items.filter(row => eligible(row, login, task) && row.description && row.language
@@ -71,13 +76,17 @@
     const describe = row => ({ repo: row.full_name, stars: row.stargazers_count,
       language: row.language, description: row.description.slice(0, 150) });
     const checked = [];
-    while (pool.length && checked.length < 4) {
+    while (pool.length && checked.length < 8) {
       const row = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
       const repo = row.full_name;
       checked.push(repo.toLowerCase());
-      const issue = task === ISSUE ? await inspect(repo) : {};
-      if (issue) return { checked, candidate: { ...describe(row), ...issue },
-        pool: task === STAR ? pool.map(describe) : [] };
+      if (task === STAR && await starred(repo, isStarred)) continue;
+      const issue = task === ISSUE ? await inspect(repo) : null;
+      if (task === ISSUE) {
+        if (issue) return { checked, candidate: { ...describe(row), ...issue }, pool: [] };
+        continue;
+      }
+      return { checked, candidate: describe(row), pool: pool.map(describe) };
     }
     return { checked, candidate: null };
   }
@@ -104,7 +113,9 @@
       const now = Date.now();
       let patch;
       try {
-        const { candidate, checked, pool = [] } = await find(login, task, state.seen);
+        const isStarred = typeof GhiaGhCli !== "undefined"
+          ? repo => GhiaGhCli.isStarred(repo).catch(() => false) : null;
+        const { candidate, checked, pool = [] } = await find(login, task, state.seen, { isStarred });
         patch = { candidate, pool, seen: [...state.seen, ...checked].slice(-120), error: "" };
       } catch (err) {
         patch = { error: err.message.startsWith("GitHub") ? err.message : "读取失败，请稍后重试" };

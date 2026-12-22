@@ -870,7 +870,7 @@ test('GitHub 自动发现候选，公共面板展示可编辑的 Issue，不要�
   ctx.setInterval = () => {}
   const requests = []
   ctx.chrome = {
-    runtime: { getManifest: () => ({ version: '5.41.0' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
+    runtime: { getManifest: () => ({ version: '5.42.0' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
     storage: { onChanged: { addListener() {} }, local: { get: async () => ({
       'ghiaDiscover:alice:issue-create': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
     }) } }
@@ -888,9 +888,12 @@ test('GitHub 自动发现候选，公共面板展示可编辑的 Issue，不要�
   assert.equal(panel.dataset.view, 'board')
   const form = board.children.find(el => el.tag === 'form')
   assert.equal(form.children[0].href, 'https://github.com/someone/project')
-  assert.equal(form.children[3].value, 'Broken link')
-  assert.equal(form.children[4].value, 'Steps')
-  assert.equal(form.children[4].required, true)
+  const byLabel = label => form.children.find(el => el.attrs?.['aria-label'] === label)
+  const issueTitle = byLabel('Issue 标题')
+  const issueBody = byLabel('Issue 正文')
+  assert.equal(issueTitle.value, 'Broken link')
+  assert.equal(issueBody.value, 'Steps')
+  assert.equal(issueBody.required, true)
   assert.deepEqual(requests.filter(r => r.type === 'ghia-discover').map(r => r.task), ['repo-star', 'issue-create'])
   assert.ok(!requests.some(r => r.type === 'ghia-add'))
   assert.match(read('github/content.css'), /\.ia-chat, \.ghia-scroll\) \{ flex: 1 1 0/)

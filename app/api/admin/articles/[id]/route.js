@@ -13,6 +13,8 @@ import {
 } from '../../../../../lib/content/contentIndex'
 import { normalizeArticleDocument } from '../../../../../lib/article/articleDocument.mjs'
 import { getD1 } from '../../../../../lib/db/d1'
+import { fanoutPublishedArticle, isFirstPublish } from '../../../../../lib/distribution/publishFanout'
+import { workerEnv } from '../../../../../lib/pay/runtimeEnv'
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
@@ -103,7 +105,13 @@ export async function PUT(req, { params }) {
 
     await db.batch(statements)
     const row = await db.prepare('SELECT * FROM article_posts WHERE id = ?').bind(id).first()
-    return Response.json({ ok: true, article: rowToArticlePost(row) })
+    // 首次发布后按主阵地白名单排待审核分发任务（#1171）；内部吞掉错误，不影响发布结果。
+    const fanout = isFirstPublish(current, { status })
+      ? await fanoutPublishedArticle(db, {
+        slug: nextSlug, title, summary: String(body?.summary || '').trim().slice(0, 500), tags, content: document.content,
+      }, { env: workerEnv(), now })
+      : null
+    return Response.json({ ok: true, article: rowToArticlePost(row), ...(fanout ? { fanout } : {}) })
   } catch (error) {
     const message = String(error?.message || error)
     if (message.includes('NOT NULL constraint failed: article_posts.revision')) {

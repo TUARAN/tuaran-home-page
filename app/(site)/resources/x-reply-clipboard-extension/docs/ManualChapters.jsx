@@ -6,6 +6,7 @@ import Image from 'next/image'
 
 import { loadXExtensionReleaseWeeks } from '../../../../../lib/community/xExtensionReleaseWeeks'
 import { getResourceDelivery } from '../../../../../lib/content/resourceCatalog'
+import actionTaxonomy from '../../../../../tools/x-reply-clipboard-extension/actionTaxonomy.js'
 import PostWaveTimeline from './PostWaveTimeline'
 import PromptVoteLedger from './PromptVoteLedger'
 import TaskShelf from './TaskShelf'
@@ -97,8 +98,19 @@ const VERSION_ERAS = [
   },
 ]
 
+const ACTION_PLATFORM_ROWS = [
+  ['感知', '—', '—', '—', '—', '—'],
+  ['表态', '点赞帖子、点赞评论', '首页文章点赞、首页沸点点赞', '—', '点赞文章', 'Star 仓库'],
+  ['对话', '评论首页、评论回复、评论大V、回复私信、发送社群问候', '首页文章评论、首页沸点评论', '评论推荐页', '评论文章、群发粉丝私信', '—'],
+  ['传播', '转发站长帖、分发社群帖', '—', '—', '—', '—'],
+  ['连接', '回关粉丝、关注候选', '—', '—', '—', '—'],
+  ['创作', '发布热点帖、发布文字图片帖、发布英文帖、发布X主题帖、发布互关帖、写文章', '发布沸点、写文章草稿', '发布笔记', '—', '创建 Issue'],
+  ['收束', '清理未回关、清理非简中、清理低质帖、清理差评论', '—', '调整笔记可见', '—', '—'],
+  ['维护', '—', '签到补签', '—', '—', '—'],
+]
+
 const PLATFORM_ROWS = [
-  ['X', 'x.com 任意页面右侧', '评论 3、点赞 2、关注 4、发帖 6、社群 2、清理 2，共 19 项', '同账号一个共享执行页签，十九项按队列轮班', '高频：按任务分档，日上限与冷却见第十章', '时间线、通知和社群里持续有回应；每日报告按任务计数'],
+  ['X', 'x.com 任意页面右侧', '对话 4、表态 2、连接 2、创作 5、传播 2、收束 4，共 19 项', '同账号一个共享执行页签，十九项按队列轮班', '高频：按任务分档，日上限与冷却见第十章', '时间线、通知和社群里持续有回应；每日报告按任务计数'],
   ['掘金', 'juejin.cn 页面右侧', '签到补签、发布沸点、写文章草稿和四项首页互动，共 7 项', '签到页、沸点发布页、文章编辑页、首页及详情页', '每天最多发布 2 条沸点、保存 1 篇文章草稿', '签到补签，文章进草稿箱等你审'],
   ['小红书', 'xiaohongshu.com 推荐页与创作服务平台右侧', '评论推荐页、发布笔记、调整笔记可见，共 3 项', '推荐页笔记详情、创作平台发文页、笔记管理页', '评论默认中档，每轮 12～20 条、轮间休息 90～150 分钟；笔记默认 25～35 分钟一篇', '别人的笔记下留 12～40 字评论；AI 资讯图文笔记；低互动旧笔记自动收为仅自己可见'],
   ['GitHub', 'github.com 右侧面板', 'Star 仓库、创建 Issue', '公开仓库', '每 30 分钟发现，逐项确认', '看板显示执行结果'],
@@ -219,7 +231,7 @@ export function PracticeChapters() {
           </Section>
 
           <Section id="multi-platform-strategy" index="五附" title="多平台大互动" summary="一个插件、按站点切换；X 保持高频任务，掘金、小红书与 CSDN 做日更维护">
-            <p>大互动智能体从 X 专用助手演进为按平台切换的浏览器扩展：在 <code className="text-[12px]">x.com</code> 打开时运行现有评论、点赞、互关与发帖队列；在 <code className="text-[12px]">juejin.cn</code> 打开时运行掘金侧的签到、沸点与文章草稿；在 <code className="text-[12px]">xiaohongshu.com</code> 与 <code className="text-[12px]">creator.xiaohongshu.com</code> 打开时运行评论推荐页、发布笔记与调整笔记可见；在 <code className="text-[12px]">blog.csdn.net</code>、<code className="text-[12px]">mp.csdn.net</code> 等 CSDN 页面打开时运行文章点赞、评论与粉丝私信群发。排班引擎、面板外壳、社区回执与模型设置共用一套，各平台任务清单和执行页 DOM 分开实现。</p>
+            <p>大互动智能体从 X 专用助手演进为按平台切换的浏览器扩展：在 <code className="text-[12px]">x.com</code> 打开时运行现有评论、点赞、互关与发帖队列；在 <code className="text-[12px]">juejin.cn</code> 打开时运行掘金侧的签到、沸点与文章草稿；在 <code className="text-[12px]">xiaohongshu.com</code> 与 <code className="text-[12px]">creator.xiaohongshu.com</code> 打开时运行评论推荐页、发布笔记与调整笔记可见；在 <code className="text-[12px]">blog.csdn.net</code>、<code className="text-[12px]">mp.csdn.net</code> 等 CSDN 页面打开时运行文章点赞、评论与粉丝私信群发。面板外壳、动作归类与模型设置共用一套；掘金、小红书与 CSDN 共用同一套调度和回执，各平台任务清单和执行页 DOM 分开实现。动作归类见<a href="#action-taxonomy">七类动作</a>。</p>
             <p><code className="text-[12px]">x.2aran.com</code> 品牌收束为「大互动」，域名不变。工作台与首页先选平台（X / 掘金 / 小红书 / CSDN / GitHub），再查看该平台下的账号日报或插件现场。读本收录大互动理论与 Grokbot 秘籍；日历与圆桌收进智能体页，保留跨平台方法与互动记录。</p>
             <p>掘金、小红书与 CSDN 同样按排班式任务卡运行：底部菜单保持「对话 / 看板 / 我的」三个入口；打开「看板」可以查看今日与累计数据、勾选任务加入排班或立即执行，社区邀请码、模型状态与群发设置放在「我的」。后台为每个平台只维护一个执行页签，按到期顺序一次只跑一个任务；一轮或一篇结束后让出页签，等下次到期再切换，不再同时打开多个标签或窗口。各平台都只在对应网站已有打开页签时运行，不自动开页；没有打开网站时只等待，手动立即执行也要求先打开对应网站。</p>
             <div id="platform-overview" className={`scroll-mt-24 ${tableStyles.frame}`}>
@@ -262,6 +274,40 @@ export function PracticeChapters() {
             <p className="text-[12px] leading-6 text-[var(--site-faint)]">工程细则见仓库 <code className="text-[11px]">docs/specs/big-interaction-multi-platform.md</code>。</p>
           </Section>
 
+          <Section id="action-taxonomy" index="五附二" title="七类动作" summary="所有平台的任务按同一套动作归类：感知、表态、对话、传播、连接、创作、收束">
+            <p>点赞、评论、关注在每个平台的叫法和按钮都不一样，做的事却相通：看见对方，表明态度，开口说话，替人推荐，约定以后再见。大互动按这层含义给动作归类。新平台接入时先对照七类动作，看清它支持哪几类、缺哪几类，再决定做哪些任务。</p>
+            <PaceTable
+              id="action-taxonomy-table"
+              caption="表 1.2 · 七类动作与含义"
+              headers={['类别', '动作', '传递的意思']}
+              rows={actionTaxonomy.CATEGORIES.map(({ icon, label, actions, meaning }) => [`${icon} ${label}`, actions.join('、'), meaning])}
+              note={`${actionTaxonomy.MAINTAIN.actions.join('、')}只保持自己的账号可用，没有互动对象，单列为「${actionTaxonomy.MAINTAIN.label}」，不计入七类。`}
+            />
+            <h3 className="text-[14px] font-semibold text-[var(--site-ink)]">三处容易归错的动作</h3>
+            <ul className="list-disc space-y-2 pl-5">
+              <li><strong className="text-[var(--site-ink)]">收藏属于表态</strong>：作者能看到收藏数或收到通知，收藏还多说了一层「值得回头再看」。各平台的可见程度不同，X 的作者只看到书签数量，看不到是谁收藏。收藏与点赞哪个更能带来后续互动，要按平台长期观察。</li>
+              <li><strong className="text-[var(--site-ink)]">取关属于收束</strong>：取关与关注都改变关系，方向相反。清理未回关、清理非简中和删除自己的低质内容一起归到收束。</li>
+              <li><strong className="text-[var(--site-ink)]">群发私信和社群问候属于对话</strong>：它们直接对人说话。把一篇帖子转进社群替内容背书，归到传播。</li>
+            </ul>
+            <PaceTable
+              id="action-taxonomy-platforms"
+              caption="表 1.3 · 五个平台现有任务的归类"
+              headers={['类别', 'X', '掘金', '小红书', 'CSDN', 'GitHub']}
+              rows={ACTION_PLATFORM_ROWS}
+              note="空位表示插件还没有这类任务，不表示平台不支持。X 一列包含按账号或单独开启才出现的发布英文帖和回复私信。感知目前没有单独的任务：读帖、读主页和选目标包含在每项任务执行之前。"
+            />
+            <h3 className="text-[14px] font-semibold text-[var(--site-ink)]">归类之后怎么用</h3>
+            <ul className="list-disc space-y-2 pl-5">
+              <li>面板的任务卡、X 的「今日大互动」和站长后台按同一套类别显示，跨平台可以直接对照。</li>
+              <li>看长期效果时先比较同一类动作，再看单个平台。几天的数据或一个平台的起落不足以改变策略。</li>
+              <li>不动作也是一种判断。读过以后觉得没有话说、时机不对或边界不清，就跳过，留给下一次。</li>
+              <li>站长定方向、人格与边界，插件负责日常执行和记录，两边根据长期反馈一起调整，不要求逐条审批。</li>
+            </ul>
+            <h3 className="text-[14px] font-semibold text-[var(--site-ink)]">调度与回执也共用</h3>
+            <p>掘金、小红书和 CSDN 使用同一套调度：一个平台占一个已打开的页签，一次只跑一个任务，到期才派发，页面两分钟没有回应就让位，执行中的任务失联十分钟后释放。各平台只提供页签识别、任务清单、到期规则和目标页面。三个平台的回执也共用一套，统一处理账号核对、重试与补报。X 的多任务队列和 GitHub 的逐项确认规则更细，继续使用各自的调度。</p>
+            <p className="text-[12px] leading-6 text-[var(--site-faint)]">归类与适配器约定见仓库 <code className="text-[11px]">docs/specs/big-interaction-multi-platform.md</code>。</p>
+          </Section>
+
           <Section id="flow" index="六" title="运行与任务窗口" summary="结构图与 X 的共享执行页签、排班台；各平台共用同一调度模型，运行界面见第四章">
             <p className="m-0 text-[13px] leading-6">四个平台共用同一套面板外壳、模型设置与回执链路。本章的执行页签、排班台和队列先以 X 为例说明；X、掘金、小红书、CSDN、GitHub 各自维护一个执行页签和一个任务队列，一次跑一个任务，任务在哪个页面跑、面板上看什么，写在第四章各平台小节。</p>
             <div id="system-architecture" className="scroll-mt-24 space-y-5 rounded-2xl border border-[var(--site-line)] bg-[var(--site-panel)] p-4 md:p-5">
@@ -284,7 +330,7 @@ export function PracticeChapters() {
                   </a>
                   <figcaption className="mt-2 text-[12px] leading-6 text-[var(--site-faint)]">图 2 · v4 执行与回执底座；v5.1 起调度判断抽成任务引擎 v6。对话 Harness 只读本层状态，不改变图中的回执与远程指令路径。</figcaption>
                 </figure>
-                <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">评论 3 项、点赞 2 项、关注 4 项、发帖 6 项、社群 2 项、清理 2 项，共 19 项。社群包含分发社群帖和发送社群问候。关注里包含回关、关注候选、清理未回关和清理非简中。它们按队列占用执行页签，不会同时在这一页签执行。</p>
+                <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">对话 4 项、表态 2 项、连接 2 项、创作 5 项、传播 2 项、收束 4 项，共 19 项。对话包含三项评论和发送社群问候；传播是转发站长帖和分发社群帖；清理未回关、清理非简中归到收束。另有两项不计入：英文市场账号用发布英文帖代替中文发帖，回复私信需要单独打开。它们按队列占用执行页签，不会同时在这一页签执行。</p>
               </div>
             </div>
             <h3 className="pt-2 text-[15px] font-semibold text-[var(--site-ink)]">X 侧 v4 怎么跑</h3>
@@ -296,7 +342,7 @@ export function PracticeChapters() {
 
               <li>排班台左上角「全自动排班」会勾选全部任务；排班已暂停时还需点「开始」。排班开着时，右上角是「暂停全部」，点一下关掉排班并结束各任务；停完后同一位置变成「开始」。只关页签不会关掉后台排班。风控等待不会暂停其他任务。</li>
               <li>详情和十九项子功能顶部共用四类状态：运行中、等待中、需处理、已停止。任务操作区内，状态点下面先是浅色的排班说明，再一行左边是「← 返回排班台」，正在执行的任务居中，「暂停任务」在这一行右侧，写成红色文字，没有边框和底色；运行和启动时这一行有轻微呼吸。这一行只在打开任务操作区时出现，只手动暂停正在查看的这项；重新开启使用该页的启动按钮。打开别的卡片时，这一行仍写实际正在执行的任务。评论首页、评论回复、评论大V遇到疑似自动化提示时，优先显示实际原因和共享冷却剩余时间；启动确认的约 90 秒只用于判断执行页是否回报，不代表限制已解除。每次重新装载记一次，面板写「已重启 x 次」；满 3 次后自动重新请求启动一次并切回原执行页签，再满 3 次仍未确认就停下这一项，由插件换新页签重新启动，每项每天最多 2 次。这项已手动停止或排班已关时直接跳过。所有已排班任务都用这一套计数。页面已经回报超过限制或本次结束时，不再刷新启动倒计时，直接跳过；关注和回关进入 30 分钟共享冷却。点赞、关注、发帖连续受限后的需处理状态会在子功能和详情中同步显示。打开详情刷新后台状态后，整个面板会同步更新；停止超过 15 秒可点击重试停止。</li>
-              <li>排班台打开即展开双列：左侧「已排班」列出已加入的任务，标注「当前任务 / 下一任务 / 候选任务」。绿边表示运行，黄边表示等待，红边表示已停止或需处理。右侧「未排班」按评论、点赞、关注、发帖、社群、清理分组。「查看」只展开卡片，不改变排班。</li>
+              <li>排班台打开即展开双列：左侧「已排班」列出已加入的任务，标注「当前任务 / 下一任务 / 候选任务」。绿边表示运行，黄边表示等待，红边表示已停止或需处理。右侧「未排班」按表态、对话、传播、连接、创作、收束分组。「查看」只展开卡片，不改变排班。</li>
               <li>能运行的任务按队列轮到就跑。自己的冷却和间隔没到就先跳过。评论完成本次后让位；发布热点帖和 发布X主题帖每次只发 1 条，随后等待下一周期。具体数值见「速度与排班设置」。</li>
               <li>关注候选和回关粉丝一次任务都是 5、10 或 15 人，默认 15 人，满了就交回队列。一次 15 人，X 会提示超过限制。页面出现「抱歉，你受到速度限制。请稍等片刻，然后再试一次。」，或 “You are unable to follow more people at this time” 时，这次不记成已完成，关注或回关结束。回关与关注候选同频（短会话间隔）。清理未回关只处理没回关的人。清理非简中单独处理没有简体字的资料。两项都约每周一次，默认不进队列。</li>
               <li>一次任务包含若干轮；评论首页按成功回复数推进每轮，评论回复按已检查的不同通知数推进每轮，并单独显示成功回复数。没有足够可回复通知时，本次扫描结束，不等待凑满成功数。点赞帖子与点赞评论每轮设置要完成的点赞个数。排班历史按实际成功数计数。</li>
@@ -391,7 +437,7 @@ export function PracticeChapters() {
               <TaskShelf />
             </div>
             <div className="space-y-3">
-              <TaskBlock id="agent-comments" badge="评" title="评论管理" summary="评论回复 · 评论首页 · 评论大V">
+              <TaskBlock id="agent-comments" badge="评" title="评论管理" summary="对话：评论回复 · 评论首页 · 评论大V">
                 <div id="reply-timeline" className="scroll-mt-24 rounded-xl border border-[var(--site-line)] bg-[var(--site-panel-strong)] p-4">
                   <h4 className="font-semibold text-[var(--site-ink)]">评论首页</h4>
                   <ol className="mt-2 list-decimal space-y-2 pl-5">
@@ -428,7 +474,7 @@ export function PracticeChapters() {
               <TaskBlock id="reply-dm" badge="信" title="回复私信" summary="个人会话 · 默认不排班">
                 <p>勾选任务卡左侧加入排班后，后台按队列复用共享执行页签打开私信页；每轮检查完让出页签，约 10 分钟后再次排班。只检查列表前 10 个个人会话，跳过群聊。最近最多 8 条文字会交给已配置的模型，自动回复问候和简单问题。打开会话可能标为已读。默认不进排班；不勾选时仍可点「打开私信」手动启动，在页面内勾选「每 10 分钟检查」可重复执行，检查时请勿同时操作会话。</p>
               </TaskBlock>
-              <TaskBlock id="likes" badge="赞" title="点赞管理" summary="点赞帖子 · 点赞评论">
+              <TaskBlock id="likes" badge="赞" title="点赞管理" summary="表态：点赞帖子 · 点赞评论">
                 <ul className="list-disc space-y-2 pl-5">
                   <li id="likes-posts" className="scroll-mt-24">点赞帖子处理首页帖。</li>
                   <li id="likes-replies" className="scroll-mt-24">点赞评论逐帖打开评论，只点赞评论，不重复点赞原帖。</li>
@@ -437,7 +483,7 @@ export function PracticeChapters() {
                   <li>确认受限后，普通次数限制使用较长冷却；疑似自动化提示使用 10 分钟起的递增冷却。</li>
                 </ul>
               </TaskBlock>
-              <TaskBlock id="mutual-rules" badge="关" title="关注管理" summary="回关粉丝 · 关注候选 · 清理未回关 · 清理非简中">
+              <TaskBlock id="mutual-rules" badge="关" title="关注管理" summary="连接：回关粉丝 · 关注候选；收束：清理未回关 · 清理非简中">
                 <ul className="list-disc space-y-2 pl-5">
                   <li id="mutual-unfollow" className="scroll-mt-24">清理未回关默认使用手动模式：扫描自己的 Following 列表，把没有“Follows you”标记的账号保存到待人工核对清单；已回关账号留在原处。点击清单中的账号打开资料页，由你在 X 上取关，完成后点击“已处理”从清单移除。清单按当前账号保存在扩展本地存储，重复扫描会去重；可以随时导出 JSON。扫描到底后结束本轮。X 列表出现 Retry 时最多重试 3 次；列表持续空白或重试仍失败时保留已收集清单、记录执行报警并让其他排班任务继续。认不出「关注了你」时跳过。可切换自动模式，按慢 / 中 / 快 / 超快每次最多尝试 15 / 30 / 45 / 60 个；遇 X 受限立即停止。</li>
                   <li id="mutual-unfollow-non-sc" className="scroll-mt-24">清理非简中是单独的每周任务，默认不参与排班。它只看名字和简介里有没有简体字：英文、日文、繁体，以及只有假名的资料进入这一项的核对清单。只有简体字，或汉字分不清简繁时留下。认不出名字时跳过。手动或自动、速度档和约 7 天的间隔与清理未回关各自独立排班，核对清单也分开。两项先后扫到同一个人时，先取关的那一项处理掉即可。</li>
@@ -450,7 +496,7 @@ export function PracticeChapters() {
                   <li>人数达到所选的 5、10 或 15 人就结束本次并交回队列，默认 15 人。看到速度限制，或页面已经写出超过限制、本次结束时，回关和关注候选一起进入 30 分钟共享冷却。排班台和两个子页显示同一份每日计数与冷却状态；手动点「立即开始」也不能越过共享冷却或当日上限。</li>
                 </ul>
               </TaskBlock>
-              <TaskBlock id="poster" badge="帖" title="发帖" summary="发布文字图片帖 · 发布热点帖 · 发布X主题帖 · 发布小红书帖 · 写文章 · 转发站长帖">
+              <TaskBlock id="poster" badge="帖" title="发帖" summary="创作：发布文字图片帖 · 发布热点帖 · 发布X主题帖 · 发布小红书帖 · 写文章；传播：转发站长帖">
                 <ul className="list-disc space-y-2 pl-5">
                   <li id="poster-en" className="scroll-mt-24"><strong>发布英文帖</strong>　英文市场账号从 Hacker News、BBC 等英文来源取材，每次任务发布一条英文短帖。</li>
                   <li id="poster-mutual" className="scroll-mt-24"><strong>发布互关帖</strong>　每次发布一条纯文字短帖，围绕交友、关注、问候或评论，末尾带三个标签。</li>
@@ -468,7 +514,7 @@ export function PracticeChapters() {
                   <PostWaveTimeline />
                 </div>
               </TaskBlock>
-              <TaskBlock id="community-share" badge="社" title="社群" summary="分发社群帖 · 发送社群问候">
+              <TaskBlock id="community-share" badge="社" title="社群" summary="传播：分发社群帖；对话：发送社群问候">
                 <ul className="list-disc space-y-2 pl-5">
                   <li id="community-share-rules" className="scroll-mt-24">分发社群帖默认不参与排班。在任务库勾选「社群 · 分发社群帖」，或在「启停与设置」中启动。它和其余任务共用同一个执行页签。当前规则如下。</li>
                   <li>来源：打开当前账号主页，等待帖子加载并继续向下寻找，跳过置顶和转发，选择最新的本人帖子。</li>
@@ -479,7 +525,7 @@ export function PracticeChapters() {
                   <li id="community-copy" className="scroll-mt-24">发送社群问候默认不参与排班。北京时间 08:00 早安、12:00 午安、22:00 晚安，各档 15 分钟入队，错过不补。到点后先在首页发一条本地模板纯文字，再按分发社群帖同款链路发到可点群聊；与公开时间线的早午晚安自动化相互独立。同日同档只发一次。</li>
                 </ul>
               </TaskBlock>
-              <TaskBlock id="clean" badge="清" title="清理" summary="清理低质帖 · 清理差评论">
+              <TaskBlock id="clean" badge="清" title="清理" summary="收束：清理低质帖 · 清理差评论">
                 <ul className="list-disc space-y-2 pl-5">
                   <li id="prune-posts" className="scroll-mt-24">清理低质帖：按慢 / 中 / 快 / 超快分段，每次最多 15 / 30 / 45 / 60 项，下次间隔为 240 / 120 / 60 / 30 分钟。默认先扫自己的主页；勾选「直接从搜索删」会跳过主页。每次点击开启都会清空上一次任务的月份进度，从当前日期的上个月重新开始，随后自动按整月往前查，最多回溯五个日历年；边界以前的内容保留。每月先按阅读规则清理自己的低质帖，再单独搜索并撤销该月的普通转发，两个阶段都完成后才标记该月已扫并自动打开上一个月；转发搜索页续跑时保留当前月份，扫完再进入更早月份，不重复打开同一链接。保留的帖子、删除失败和页面高度变化都不会触发当月从头重扫。搜索页出现 Retry 会先重试当前月，连续失败后保留该月，约 5 分钟后自动重试，不把它误记为已扫完。达到分段上限后让位，按速度档等待下次排班；X 提示受限或手动暂停时立即停止。图文和纯文字的阅读线见<a href="#prune-rules" className="font-semibold text-[var(--site-ink)] underline-offset-2 hover:underline">清理规则表</a>。有图片或视频的图文，各档比纯文字高 100。置顶保留；普通转发全部撤销，不删除原作者的帖子。引用帖作为自己发布的帖子，仍按原阅读规则处理。阅读读不到就跳过；未满 30 天时，赞、回复、转帖或收藏读不到也跳过。确认删掉的帖子计入今日合计和每日报告的「删帖」。大约 3 万条按 2026-10-30 的旧发帖比例估计，内容体积大约 0.6～1.2 GB，拆开见<a href="#prune-size" className="font-semibold text-[var(--site-ink)] underline-offset-2 hover:underline">帖子体积估计</a>。</li>
                   <li id="prune-replies" className="scroll-mt-24">清理差评论：独立于清理低质帖。只搜索自己发出的评论与回复，发布满 30 天，且可见的点赞、回复、转帖、引用和收藏全部为 0 才删除；不设阅读量门槛。互动数据缺失、置顶或无法确认属于自己的内容一律跳过。首次或人工重新开启从当前日期的上个月开始，按整月自动往前搜索，最多回溯五个日历年；排班续跑保留进度，同一次任务内已扫月份不重刷。搜索加载失败时保留当月并重试；按所选速度档分段与休息，X 受限或手动停止时立即停止。确认删除后计入今日合计、每日报告及站长后台的「删评论」，不混入「删帖」。</li>
@@ -490,7 +536,7 @@ export function PracticeChapters() {
             <h3 className="m-0 pt-4 text-[16px] font-semibold text-[var(--site-ink)]">掘金、小红书、CSDN</h3>
             <p className="m-0">三个平台的面板长相、整框状态边和底部「对话 / 看板 / 我的」与 X 一致。后台每个平台只维护一个执行页签，按到期顺序一次只跑一个任务；跑完一轮或一篇就让出页签。各平台只在对应网站已有打开页签时运行，不自动开新窗口；没打开网站时只等待，手动「立即执行」也要先打开对应网站。</p>
             <div className="space-y-3">
-              <TaskBlock id="juejin-tasks" badge="掘" title="掘金 · 七项" summary="签到补签 · 发布沸点 · 写文章草稿 · 首页文章和沸点的点赞与评论">
+              <TaskBlock id="juejin-tasks" badge="掘" title="掘金 · 七项" summary="创作：发布沸点 · 写文章草稿；表态与对话：首页文章和沸点的点赞与评论；维护：签到补签">
                 <ul className="list-disc space-y-2 pl-5">
                   <li id="juejin-checkin" className="scroll-mt-24"><strong>签到补签</strong>　每天在签到页确认今日签到，再通过日历逐个补签。只点击页面提供的入口与确认弹窗。签到未确认时等待 15 分钟再检查。</li>
                   <li id="juejin-pin" className="scroll-mt-24"><strong>发布沸点</strong>　在沸点编辑页用 AI 资讯写一条技术沸点并发布。像刷到消息后随口说一句：讲清最抓人的事实，最多补一句自然反应；没有新信息就收尾，不写「从标题看」「具体效果如何」「仍需更多信息」「有待观察」等套话和凑字数分析。默认中档，每次间隔约 25～35 分钟，每天最多 2 条。</li>
@@ -502,7 +548,7 @@ export function PracticeChapters() {
                   <li>四项首页互动分别计时，每项至少间隔 10 分钟，每天最多提交 10 次。点赞和评论可以选择不同内容。已有自己的评论、账号变化或评论框有草稿时跳过。已尝试提交但结果未确认时保留额度占用，日报只统计确认成功的互动。</li>
                 </ul>
               </TaskBlock>
-              <TaskBlock id="xhs-tasks" badge="红" title="小红书 · 三项" summary="评论推荐页 · 发布笔记 · 调整笔记可见">
+              <TaskBlock id="xhs-tasks" badge="红" title="小红书 · 三项" summary="对话：评论推荐页；创作：发布笔记；收束：调整笔记可见">
                 <ul className="list-disc space-y-2 pl-5">
                   <li id="xhs-comment" className="scroll-mt-24"><strong>评论推荐页</strong>　在推荐页打开别人的笔记，读标题、正文和已有评论后写 12～40 字评论。参考 X 的自然回帖口吻：短、口语、有网感，针对具体内容接一句；禁止「不是 A 而是 B」这类假对比，不写客服腔、小作文或互动钩子。跳过自己的、没有文字的和已经评论过的笔记。</li>
                   <li id="xhs-poster" className="scroll-mt-24"><strong>发布笔记</strong>　在创作服务平台发文页用当天或最近 48 小时的 AI 资讯写图文笔记并发布。标题不超过 20 字，不自动加话题。</li>
@@ -512,7 +558,7 @@ export function PracticeChapters() {
                   <li><strong className="text-[var(--site-ink)]">边界</strong>：调整笔记可见的权限下拉框需要 Chrome debugger 发真实鼠标事件，只在笔记管理页使用，点完即解除。遇到验证或限流就停下写回执，不调高频率。旧的独立小红书扩展不要和统一扩展同时加载。</li>
                 </ul>
               </TaskBlock>
-              <TaskBlock id="csdn-tasks" badge="C" title="CSDN · 三项" summary="点赞文章 · 评论文章 · 群发粉丝私信">
+              <TaskBlock id="csdn-tasks" badge="C" title="CSDN · 三项" summary="表态：点赞文章；对话：评论文章 · 群发粉丝私信">
                 <ul className="list-disc space-y-2 pl-5">
                   <li id="csdn-article-like" className="scroll-mt-24"><strong className="text-[var(--site-ink)]">点赞文章</strong>　在 CSDN 首页文章列表中选择一篇别人的文章，跳过自己的和本轮已见过的文章，调用点赞接口并核对返回结果。</li>
                   <li id="csdn-article-comment" className="scroll-mt-24"><strong className="text-[var(--site-ink)]">评论文章</strong>　在 CSDN 首页文章列表中选择一篇别人的文章，结合标题和摘要生成一句自然短评，经模型审核后提交。不提问、不用互动钩子、不复制原文；结果不明确时停下等待核对。</li>
@@ -523,7 +569,7 @@ export function PracticeChapters() {
                   <li><strong className="text-[var(--site-ink)]">边界</strong>：只用当前登录账号和 CSDN 页面接口，不新建标签页，不绕开登录、限流或每日 50 次上限；群发只用官方入口，不逐个私信粉丝，不绕开每周次数。</li>
                 </ul>
               </TaskBlock>
-              <TaskBlock id="github-tasks" badge="GH" title="GitHub · 两项" summary="Star 仓库、创建 Issue">
+              <TaskBlock id="github-tasks" badge="GH" title="GitHub · 两项" summary="表态：Star 仓库；创作：创建 Issue">
                 <p>登录 github.com，在右侧大互动面板的「我的」核对当前账号。插件通过浏览器标签页操作仓库按钮和表单。</p>
                 <p>保持 GitHub 页面打开，插件每 30 分钟从近期更新、拥有 0–100 Star 的公开仓库中随机挑选，排除自己的仓库、Fork、归档和禁用项目。看板上的两项排班可分别暂停。点击「发现仓库」会在首页「对话」显示 Star 确认卡和仓库简介，打开链接了解项目；对话可见时倒计时 10 秒，到时用 GitHub CLI 尝试 Star。可立即确认、暂停或换一个。任务状态、结果和运行动态都可在面板里回看，看板从数据统计开始。CLI 无法连接时，点「立即确认」用网页登录态提交仓库 Star 表单并核对结果。失败后不会自动重试。</p>
                 <p>「查找问题」每轮最多检查 4 个仓库。README 中的相对文档链接返回 404 且未搜到重复 Issue 时，对话里才会显示可编辑的草稿和「确认创建 Issue」。请先核对原文、贡献指南和已有 Issue，编辑后确认。确认后约一分钟开始，每分钟最多执行一项，可从看板取消。浏览器会话结束后待执行队列清空。</p>
@@ -944,7 +990,7 @@ export function AppendixChapters() {
               <li>标题旁“检查中 / 最新版 / 有新版本”比较当前加载的扩展与本地开发目录。“立即更新”会先停止运行中的任务，加载新版后只恢复原先在运行或冷却的任务；没有新版本时不会停任务。</li>
               <li>从旧版多窗口扩展切到当前本地源码时，首次启动会把旧多窗口任务安全收敛到单执行页签；排班与冷却状态保留在扩展本地，不需要手动清数据。下载包与本地开发版分别核对版本号，不根据文档截图推断下载包版本。</li>
               <li>主操作区只保留全流程按钮、排班台和任务详情。旧的清理与说明按钮已移除；各任务状态、限制倒计时和恢复规则见对应章节。</li>
-              <li>面板的今日数据分两行：上行按评论、点赞、发帖、关注、清理五类汇总，下行可横向查看每项任务的成功数。点头部的缩小按钮收为小块，点小块恢复。拖左边调宽、上边调高、左上角同时调宽高。点赞帖子与点赞评论、发布热点帖与卡片及 发布 X 主题帖从新版回执起分别计数；旧记录无法拆分时显示已明确归属数加「+」。写文章统计已保存的草稿，不算已发布帖子。</li>
+              <li>面板的今日数据分两行：上行按表态、对话、传播、连接、创作、收束六类汇总，下行可横向查看每项任务的成功数。点头部的缩小按钮收为小块，点小块恢复。拖左边调宽、上边调高、左上角同时调宽高。点赞帖子与点赞评论、发布热点帖与卡片及 发布 X 主题帖从新版回执起分别计数；旧记录无法拆分时显示已明确归属数加「+」。写文章统计已保存的草稿，不算已发布帖子。</li>
               <li>每日报告随心跳自动同步当日统计，并在每天北京时间 09:00 补传前一天；休眠或关闭浏览器错过时间后，下次启动会继续同步。确认删除的原创帖和评论分别计入「删帖」「删评论」；云端新增字段需应用 0128 迁移，迁移前本地保留待上传报告。逐任务明细目前保存在本机，云端日报仍保存合计。本地测试 v5.0.22 起，每日报告只统计当前登录账号，统计卡片排成四列。</li>
               <li>运行事实（本地测试 v5.1.0）：后台把当前排班、今日评论 / 发帖 / 社群 / 关注数量、最近 24 小时报警和最近 12 条调度记录合成一份，对话按需读取。今日数量只读插件已有的回执记录，上限沿用各任务原值，关注目标仍为每天 300。每日报告与巡检页改读这份记录还没做。</li>
             </ul>

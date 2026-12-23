@@ -43,8 +43,8 @@ function backgroundFixture({ tabs = [{ id: 1, url: 'https://blog.csdn.net/' }], 
   }
   const ctx = vm.createContext({ chrome: ctxChrome, URL, AbortSignal, console, setTimeout: () => {}, clearTimeout: () => {}, structuredClone })
   vm.runInContext(read('platformBoard.js'), ctx)
-  vm.runInContext(read('csdn/core.js'), ctx)
-  vm.runInContext(read('csdn/background.js'), ctx)
+  vm.runInContext(read('actionTaxonomy.js') + read('csdn/core.js'), ctx)
+  vm.runInContext(read('platformScheduler.js') + read('csdn/background.js'), ctx)
   return { ctx, storage, tabs, updates, sent, onUpdated }
 }
 
@@ -111,11 +111,11 @@ test('CSDN 文章任务复用已打开页签并切到首页，不新建标签页
   const result = await f.ctx.kickCsdnScheduler({ prefer: core.ARTICLE_LIKE_TASK, adoptTabId: 1 })
   assert.equal(result.ok, true)
   assert.equal(result.task, core.ARTICLE_LIKE_TASK)
-  assert.equal(JSON.stringify(f.updates), JSON.stringify([[1, { url: 'https://blog.csdn.net/' }]]))
+  assert.equal(JSON.stringify(f.updates), JSON.stringify([[1, { url: 'https://blog.csdn.net/', active: false }]]))
   assert.equal(f.storage.csdniaScheduler.activeTask, core.ARTICLE_LIKE_TASK)
   assert.equal(f.storage.csdniaScheduler.tabId, 1)
-  assert.match(read('csdn/background.js'), /chrome\.tabs\.update\(tab\.id, \{ url: feedUrl/)
-  assert.doesNotMatch(read('csdn/background.js'), /chrome\.tabs\.create/)
+  assert.match(read('platformScheduler.js'), /chrome\.tabs\.update\(tabId, \{ url/)
+  for (const file of ['platformScheduler.js', 'csdn/background.js']) assert.doesNotMatch(read(file), /chrome\.tabs\.create/)
   const noTabs = backgroundFixture({ tabs: [], settings: { username: 'writer' } })
   const waiting = await noTabs.ctx.kickCsdnScheduler({ prefer: core.ARTICLE_COMMENT_TASK })
   assert.equal(waiting.waiting, 'site-closed')
@@ -190,8 +190,8 @@ test('CSDN 切换账号会暂停全部旧排班，重新排班清除待核对', 
   }
   const ctx = vm.createContext({ chrome: ctxChrome, URL, AbortSignal, console, setTimeout: () => {}, clearTimeout: () => {}, structuredClone })
   vm.runInContext(read('platformBoard.js'), ctx)
-  vm.runInContext(read('csdn/core.js'), ctx)
-  vm.runInContext(read('csdn/background.js'), ctx)
+  vm.runInContext(read('actionTaxonomy.js') + read('csdn/core.js'), ctx)
+  vm.runInContext(read('platformScheduler.js') + read('csdn/background.js'), ctx)
   const reply = await new Promise((resolve) => handler({ type: 'csdnia-pause-previous', previous: 'writer' }, {}, resolve))
   assert.equal(reply.ok, true)
   for (const task of core.TASKS) assert.equal(storage.csdniaSettings.enabled[task.id], false)

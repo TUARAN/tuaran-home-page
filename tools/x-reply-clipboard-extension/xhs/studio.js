@@ -181,16 +181,14 @@
 
     const RESULT_NAMES = { published: "已发布", ok: "调整完成", empty: "没有需要调整的笔记",
       waiting: "等待下次发布", "ai-error": "生成笔记失败", failed: "调整可见范围失败", stopped: "已停止" };
-    function noteActivity(facts) {
+    function noteActivity() {
       if (!activity?.note) return;
       const labels = Object.fromEntries(taskApi.TASKS.map(item => [item.id, item.label]));
       const enabledIds = taskApi.TASKS.filter(item => data.settings.enabled[item.id]).map(item => item.id);
-      const activeId = data.scheduler?.activeTask || (facts?.running ? facts.task : "");
-      const active = activeId && (data.scheduler?.running || facts?.running) ? activeId : "";
+      const active = data.scheduler?.activeTask && data.scheduler?.running ? data.scheduler.activeTask : "";
       let entry;
       if (active) {
-        const detail = facts?.running && facts.task === active && facts.status ? " · " + facts.status : "";
-        entry = { key: `run:${active}`, state: "running", task: active, text: `正在执行「${labels[active] || active}」${detail}` };
+        entry = { key: `run:${active}`, state: "running", task: active, text: `正在执行「${labels[active] || active}」` };
       } else if (data.scheduler?.waiting) {
         entry = { key: `waiting:${data.scheduler.waiting}`, state: "waiting", text: data.scheduler.waiting };
       } else {
@@ -243,7 +241,7 @@
         }
       }
       paintFrame();
-      noteActivity(facts);
+      noteActivity();
       return data;
     }
 

@@ -410,7 +410,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
         return true;
       }
       const pending = message.type === "csdnia-community-heartbeat"
-        ? receipt.heartbeatFromBackground(message.accountHandle)
+        ? receipt.heartbeatFromBackground(message.accountHandle, message.profile)
         : receipt.accept(message.event);
       pending
         .then(sendResponse)

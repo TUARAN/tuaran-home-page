@@ -3,6 +3,26 @@
   "use strict";
   const KEY = "ghiaQueueV1", ALARM = "ghia-run";
   const receipt = createPlatformReceipt("github", "ghia", ["repo-star", "issue-create"]);
+  const profileCache = new Map();
+  async function accountProfile(login) {
+    const key = String(login || "").toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{0,38}$/i.test(key)) return null;
+    const cached = profileCache.get(key);
+    if (cached && cached.at > Date.now() - 10 * 60 * 1000) return cached.value;
+    try {
+      const response = await fetch("https://api.github.com/users/" + encodeURIComponent(key), { headers: { accept: "application/vnd.github+json" }, cache: "no-store" });
+      if (!response.ok) return null;
+      const data = await response.json();
+      const value = {
+        displayName: String(data?.name || data?.login || login).slice(0, 60),
+        profileUrl: String(data?.html_url || "https://github.com/" + login),
+        followers: Number.isSafeInteger(data?.followers) ? data.followers : null,
+        following: Number.isSafeInteger(data?.following) ? data.following : null
+      };
+      profileCache.set(key, { at: Date.now(), value });
+      return value;
+    } catch { return null; }
+  }
   const read = async () => (await chrome.storage.session.get(KEY))[KEY] || { jobs: [] };
   const save = state => chrome.storage.session.set({ [KEY]: state });
   const history = async () => (await chrome.storage.local.get("ghiaHistory")).ghiaHistory || {};
@@ -160,7 +180,7 @@
       const key = GhiaDiscovery.keyFor(msg.login, msg.task);
       const saved = (await chrome.storage.local.get(key))[key];
       if (saved?.candidate?.repo === msg.repo) await chrome.storage.local.set({ [key]: { ...saved, candidate: null } });
-      void receipt.heartbeatFromBackground(msg.login).catch(() => {});
+      void accountProfile(msg.login).then(profile => receipt.heartbeatFromBackground(msg.login, profile)).catch(() => receipt.heartbeatFromBackground(msg.login));
       if (immediate) await tick();
     }
     if (msg.type === "ghia-remove") {

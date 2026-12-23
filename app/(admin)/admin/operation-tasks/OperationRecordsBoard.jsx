@@ -77,6 +77,22 @@ function ActionDetail({ actions }) {
   )
 }
 
+function StrategyDetail({ strategy }) {
+  return (
+    <>
+      <p className="m-0 text-xs leading-5 text-[var(--admin-muted)]">当前策略 · 更新于 {strategy.updated}</p>
+      <dl className="m-0 grid gap-3 text-[13px] leading-6">
+        {strategy.notes.map(({ id, area, note }) => (
+          <div key={id}>
+            <dt className="font-medium">{area}</dt>
+            <dd className="m-0 text-[var(--admin-muted)]">{note}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  )
+}
+
 export function TaskDialog({ record, unavailable, onClose }) {
   const dialog = useRef(null)
   useEffect(() => {
@@ -100,6 +116,12 @@ export function TaskDialog({ record, unavailable, onClose }) {
           </button>
         </header>
         <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
+          {record.strategy && (
+            <section className="space-y-2">
+              <h3 className="m-0 text-sm font-semibold">当前策略</h3>
+              <StrategyDetail strategy={record.strategy} />
+            </section>
+          )}
           {record.actions.length > 0 ? (
             <>
               <p className="m-0 text-xs text-[var(--admin-muted)]">操作记录 {record.actions.length} 条 · 按汇报时间倒序（北京时间）</p>
@@ -164,6 +186,7 @@ export function TaskTable({ records, unavailable = '' }) {
         <div className="space-y-1">
           <div className="text-sm font-semibold leading-5 text-[var(--admin-ink)]">{row.task}</div>
           <div className="text-xs text-[var(--admin-muted)]">{row.target}</div>
+          {row.strategy && <div className="text-[11px] leading-5 text-[var(--admin-muted)]">{row.strategy.summary}</div>}
           {row.actions.length > 0 && <div className="text-[11px] tabular-nums text-[var(--admin-muted)]">最近汇报 {time.format(row.actions[0].recorded)}</div>}
           <div className="text-xs sm:hidden">{row.executor} · {row.recording ? '已交接' : '执行中'}</div>
         </div>

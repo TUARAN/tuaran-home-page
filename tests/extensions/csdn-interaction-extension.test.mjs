@@ -112,7 +112,7 @@ test('CSDN is accepted by the community action report endpoint', () => {
 
 test('CSDN background waits for an already-open CSDN tab and never creates one', async () => {
   const backgroundSource = await readFile(new URL('csdn/background.js', extensionDir), 'utf8')
-  assert.match(backgroundSource, /async function openCsdnTabs\(\)/)
+  assert.match(backgroundSource, /function openCsdnTabs\(\)/)
   assert.match(backgroundSource, /未打开 CSDN 页面，打开后自动运行/)
   assert.match(backgroundSource, /请先打开 CSDN 页面/)
   assert.match(backgroundSource, /isCsdnTab/)

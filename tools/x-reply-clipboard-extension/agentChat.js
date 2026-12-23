@@ -1397,14 +1397,15 @@
   }
 
   // Today's confirmed actions per category; content.js renderTodaySummary fills the numbers.
-  const TODAY_CHIPS = [["comment", "互动"], ["post", "发帖"], ["follow", "互关"], ["clean", "清理"]];
+  const taxonomy = globalThis.InteractionTaxonomy || (typeof require === "function" ? require("./actionTaxonomy.js") : null);
+  const TODAY_CHIPS = taxonomy.CATEGORIES.filter(({ id }) => Object.values(taxonomy.TASKS.x).includes(id));
 
   function todayChips() {
     const box = el("div", "xrc-agent-today");
     box.setAttribute("role", "group");
     box.setAttribute("aria-label", "今日汇总");
     box.append(el("span", "xrc-agent-today-title", "今日汇总"));
-    for (const [id, label] of TODAY_CHIPS) {
+    for (const { id, label } of TODAY_CHIPS) {
       const chip = el("span", "xrc-agent-today-chip");
       chip.dataset.category = id;
       const count = el("b", "", "0");

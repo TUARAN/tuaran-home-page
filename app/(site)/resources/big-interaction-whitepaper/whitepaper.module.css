@@ -72,24 +72,35 @@
 .splitGrid p { margin: 8px 0 14px; color: var(--sub); font-size: 14px; line-height: 1.9; }
 
 .exhibition { scroll-margin-top: 96px; margin: 0 0 68px; padding: 0 0 56px; border-bottom: 1px solid var(--edge); }
-.exhibitionHeader { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 24px; }
+.exhibitionHeader { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 20px; }
 .exhibitionHeader h2 { margin: 0; color: var(--ink); font-family: Georgia, 'Noto Serif SC', 'Songti SC', serif; font-size: clamp(24px, 2.5vw, 31px); line-height: 1.3; }
 .exhibitionHeader p:last-child { margin: 10px 0 0; color: var(--sub); font-size: 13px; line-height: 1.7; }
-.exhibitionControls { display: flex; align-items: center; gap: 7px; flex: none; }
-.exhibitionControls > span { margin-right: 6px; color: var(--accentInk); font: 700 13px ui-monospace, monospace; white-space: nowrap; }
-.exhibitionControls i { padding: 0 4px; color: var(--faint); font-style: normal; }
-.exhibitionControls button { width: 38px; height: 38px; border: 1px solid var(--line2); border-radius: 50%; background: var(--paper); color: var(--sub); cursor: pointer; }
-.exhibitionControls button:hover { border-color: var(--accent); background: var(--accent); color: white; }
-.exhibit { min-width: 0; margin: 0; overflow: hidden; border: 1px solid var(--edge); border-radius: 20px; background: var(--paper); box-shadow: 0 20px 40px -32px rgba(15, 23, 42, .35); }
-.exhibitImage { position: relative; height: clamp(320px, 72svh, 760px); background: radial-gradient(circle at 50% 35%, #1e3a8a, #0f172a 72%); }
-.exhibitImage a { position: absolute; inset: 0; display: block; padding: 14px; }
-.exhibitImage img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 14px 20px rgba(0, 0, 0, .45)); }
-.exhibit figcaption { min-height: 150px; padding: 19px 22px; }
-.exhibit figcaption span { color: var(--accentInk); font: 700 11px ui-monospace, monospace; }
-.exhibit figcaption strong { display: block; margin-top: 9px; color: var(--ink); font-size: 20px; line-height: 1.45; }
-.exhibit figcaption p { margin: 7px 0 0; color: var(--sub); font-size: 12px; line-height: 1.7; }
-.exhibitionProgress { height: 3px; margin-top: 18px; overflow: hidden; border-radius: 999px; background: var(--line); }
-.exhibitionProgress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), #38bdf8); transition: transform .3s; }
+.exhibitionHint { display: inline-flex; align-items: center; gap: 6px; flex: none; margin: 0; color: var(--faint); font-size: 12px; line-height: 1.5; white-space: nowrap; }
+.exhibitionHint span { color: var(--accentInk); font-size: 15px; line-height: 1; }
+.exhibitionTrack { position: relative; overflow: hidden; margin: 0 -4px; padding: 4px; }
+.exhibitionRail { display: flex; width: max-content; animation: exhibitionScroll 46s linear infinite; will-change: transform; }
+.exhibitionTrack:hover .exhibitionRail, .exhibitionTrack:focus-within .exhibitionRail { animation-play-state: paused; }
+.exhibitionGroup { display: flex; flex: none; gap: 14px; padding-right: 14px; }
+@keyframes exhibitionScroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.exhibitCard { display: flex; flex: 0 0 220px; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--edge); border-radius: 16px; background: var(--paper); color: inherit; text-align: left; cursor: zoom-in; box-shadow: 0 14px 28px -24px rgba(15, 23, 42, .45); }
+.exhibitCard:hover { border-color: var(--accentLine); box-shadow: 0 18px 30px -24px rgba(37, 99, 235, .35); }
+.exhibitCard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.exhibitImage { display: block; aspect-ratio: 3 / 4; background: radial-gradient(circle at 50% 35%, #1e3a8a, #0f172a 72%); }
+.exhibitImage img { display: block; width: 100%; height: 100%; padding: 10px; object-fit: contain; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .4)); }
+.exhibitCaption { display: flex; flex-direction: column; gap: 4px; padding: 11px 12px 12px; }
+.exhibitCaption small { color: var(--accentInk); font: 700 10px ui-monospace, monospace; letter-spacing: .04em; }
+.exhibitCaption strong { display: -webkit-box; overflow: hidden; color: var(--ink); font-size: 13px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+.lightbox { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: rgba(2, 6, 23, .86); backdrop-filter: blur(4px); }
+.lightboxPanel { position: relative; display: flex; flex-direction: column; gap: 12px; width: min(920px, 100%); max-height: calc(100dvh - 48px); margin: 0; padding: 16px; overflow: auto; border: 1px solid rgba(255, 255, 255, .16); border-radius: 20px; background: #0f172a; color: #e2e8f0; box-shadow: 0 30px 80px rgba(0, 0, 0, .5); }
+.lightboxImage { display: block; width: auto; max-width: 100%; height: auto; max-height: min(72dvh, 840px); margin: 0 auto; border-radius: 12px; object-fit: contain; }
+.lightboxPanel figcaption { padding: 0 4px 2px; }
+.lightboxPanel figcaption span { color: #93c5fd; font: 700 11px ui-monospace, monospace; letter-spacing: .08em; }
+.lightboxPanel figcaption strong { display: block; margin-top: 4px; color: #f8fafc; font-size: 18px; line-height: 1.45; }
+.lightboxPanel figcaption p { margin: 4px 0 0; color: #cbd5e1; font-size: 13px; line-height: 1.7; }
+.lightboxClose { position: absolute; top: 10px; right: 10px; z-index: 1; width: 36px; height: 36px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 50%; background: rgba(15, 23, 42, .82); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
+.lightboxClose:hover { border-color: #93c5fd; background: #1e293b; }
+.lightboxClose:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
 
 .footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; max-width: 800px; margin-left: auto; padding-top: 24px; border-top: 1px solid var(--edge); color: var(--faint); font-size: 12px; }
 .footerActions { display: flex; align-items: center; gap: 18px; }
@@ -138,17 +149,25 @@
   .section { margin-bottom: 44px; padding-bottom: 38px; }
   .exhibition { margin-bottom: 44px; padding-bottom: 38px; }
   .exhibitionHeader { display: block; }
-  .exhibitImage { height: min(132vw, 72svh); }
-  .exhibitionControls { justify-content: flex-end; margin-top: 14px; }
+  .exhibitionHint { margin-top: 10px; }
+  .exhibitCard { flex-basis: 160px; }
+  .exhibitCaption { padding: 9px 10px 10px; }
+  .exhibitCaption strong { font-size: 12px; }
+  .lightbox { padding: 12px; }
+  .lightboxPanel { max-height: calc(100dvh - 24px); padding: 12px; }
   .dimensionGrid { grid-template-columns: 1fr; }
   .dimension:first-child { grid-column: auto; }
   .practiceList li { grid-template-columns: 1fr; gap: 0; }
 }
 @media (max-width: 440px) {
-  .exhibit figcaption { min-height: 175px; }
   .flow { padding-inline: 8px; }
   .flow span { font-size: 11px; }
   .flow b { width: 31px; height: 31px; }
   .footer { align-items: flex-start; flex-direction: column; }
 }
-@media (prefers-reduced-motion: reduce) { .exhibitionProgress span { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .exhibitionTrack { overflow-x: auto; scrollbar-width: none; }
+  .exhibitionTrack::-webkit-scrollbar { display: none; }
+  .exhibitionRail { animation: none; }
+  .exhibitionGroup[aria-hidden="true"] { display: none; }
+}

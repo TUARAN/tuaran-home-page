@@ -4,7 +4,14 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useSearchParams } from 'next/navigation'
 
 import { normalizeOpsTaskId } from '../../../../lib/admin/adminRoutes'
-import { automationFocusTarget, countAutomationFacet, filterAutomationRegistry } from '../../../../lib/admin/adminOpsRegistry'
+import {
+  AUTOMATION_STALE_DAYS,
+  automationBoardState,
+  automationFocusTarget,
+  automationIdleDays,
+  countAutomationFacet,
+  filterAutomationRegistry,
+} from '../../../../lib/admin/adminOpsRegistry'
 import { AdminButton, AdminPage, StatusPill } from '../../components/ui'
 
 const PAGE_SIZE = 10
@@ -87,6 +94,7 @@ const EMPTY_FILTERS = {
   schedule: 'all',
   risk: 'all',
   review: 'all',
+  archived: 'active',
 }
 
 const SCOPE_OPTIONS = [
@@ -116,6 +124,65 @@ const REVIEW_OPTIONS = [
   { value: 'open', label: '免审核' },
 ]
 
+const ARCHIVE_OPTIONS = [
+  { value: 'all', label: '全部' },
+  { value: 'active', label: '活跃' },
+  { value: 'stale', label: '建议归档' },
+  { value: 'archived', label: '已归档' },
+]
+
+const RUN_BLOCK_CLASS = {
+  success: 'bg-emerald-600 dark:bg-emerald-500',
+  failure: 'bg-rose-600 dark:bg-rose-500',
+  running: 'bg-blue-500 dark:bg-blue-400',
+  skipped: 'bg-[#c8cbc0] dark:bg-[#3b4654]',
+}
+
+const RUN_STATE_TEXT = {
+  success: '成功',
+  failure: '失败',
+  running: '运行中',
+  skipped: '跳过',
+}
+
+function formatRunTime(at) {
+  const time = Number(at)
+  if (!time) return '时间未知'
+  try {
+    return new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(time)
+  } catch {
+    return '时间未知'
+  }
+}
+
+function initialArchiveNote(item) {
+  const idle = automationIdleDays(item)
+  const overdue = item.stale || (idle !== null && idle >= AUTOMATION_STALE_DAYS)
+  if (overdue) {
+    return `超过 ${AUTOMATION_STALE_DAYS} 天未运行（最近运行：${item.lastRun || '尚无运行记录'}），归档备查。`
+  }
+  return `手动归档（最近运行：${item.lastRun || '尚无运行记录'}）。`
+}
+
+function archiveErrorText(code) {
+  return (
+    {
+      ARCHIVE_NOTE_REQUIRED: '归档备注不能为空，请写明为什么归档。',
+      UNKNOWN_TASK: '台账里没有这个任务。',
+      D1_UNAVAILABLE: 'D1 存储不可用，暂时无法保存归档。',
+      WRITE_FAILED: '写入归档状态失败，请重试。',
+    }[code] || code || '归档操作失败，请重试。'
+  )
+}
+
 function OpsConsoleClient({ embedded = false }) {
   const searchParams = useSearchParams()
   const focusTask = normalizeOpsTaskId(searchParams.get('task'))
@@ -130,6 +197,10 @@ function OpsConsoleClient({ embedded = false }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [openId, setOpenId] = useState('')
   const [registryPage, setRegistryPage] = useState(1)
+  const [archiveDraft, setArchiveDraft] = useState({ id: '', note: '' })
+  const [archiveSavingId, setArchiveSavingId] = useState('')
+  const [archiveError, setArchiveError] = useState('')
+  const [notice, setNotice] = useState('')
 
   const refresh = useCallback(async () => {
     setLoading(true)
@@ -161,8 +232,12 @@ function OpsConsoleClient({ embedded = false }) {
     [registry],
   )
   const filteredRegistry = useMemo(() => filterAutomationRegistry(registry, filters), [registry, filters])
+  const statsRegistry = useMemo(
+    () => filterAutomationRegistry(registry, { ...filters, archived: 'all' }),
+    [registry, filters],
+  )
   const pagedRegistry = filteredRegistry.slice((registryPage - 1) * PAGE_SIZE, registryPage * PAGE_SIZE)
-  const filtersActive = Object.values(filters).some((value) => value !== 'all')
+  const filtersActive = Object.entries(filters).some(([key, value]) => (key === 'archived' ? value !== 'active' : value !== 'all'))
   const facetCount = useCallback(
     (skip, predicate) => countAutomationFacet(registry, filters, skip, predicate),
     [registry, filters],
@@ -170,12 +245,22 @@ function OpsConsoleClient({ embedded = false }) {
   const visibleScheduleOptions = SCHEDULE_OPTIONS.filter(
     (option) => option.value !== 'running' || filters.schedule === 'running' || facetCount('schedule', (item) => item.status === 'running') > 0,
   )
-  const stats = {
-    totalTasks: filteredRegistry.length,
-    cloudTasks: filteredRegistry.filter((item) => item.scope === 'cloud').length,
-    localTasks: filteredRegistry.filter((item) => item.scope === 'local').length,
-    reviewRequired: filteredRegistry.filter((item) => item.reviewRequired).length,
-  }
+  const boardCounts = useMemo(() => {
+    const counts = { success: 0, warning: 0, failed: 0, unknown: 0, archived: 0 }
+    for (const item of statsRegistry) {
+      const state = automationBoardState(item)
+      if (state.key === 'archived') counts.archived += 1
+      else if (state.key === 'success' || state.key === 'running') counts.success += 1
+      else if (state.key === 'stale' || state.key === 'paused') counts.warning += 1
+      else if (state.key === 'failed') counts.failed += 1
+      else counts.unknown += 1
+    }
+    return counts
+  }, [statsRegistry])
+  const staleCount = useMemo(
+    () => registry.filter((item) => !item.archived && item.stale).length,
+    [registry],
+  )
 
   const copyText = useCallback(async (key, text) => {
     setCopyError('')
@@ -235,6 +320,67 @@ function OpsConsoleClient({ embedded = false }) {
     [refresh],
   )
 
+  function openArchiveForm(item) {
+    setArchiveError('')
+    setNotice('')
+    setArchiveDraft({ id: item.id, note: initialArchiveNote(item) })
+  }
+
+  function closeArchiveForm() {
+    setArchiveError('')
+    setArchiveDraft({ id: '', note: '' })
+  }
+
+  async function archiveTask(item) {
+    const note = archiveDraft.note.trim()
+    if (!note) {
+      setArchiveError('归档备注不能为空，请写明为什么归档。')
+      return
+    }
+    setArchiveSavingId(item.id)
+    setArchiveError('')
+    setNotice('')
+    try {
+      const res = await fetch('/api/admin/ops-console', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'archive', id: item.id, note }),
+      })
+      const data = await safeJson(res)
+      if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP_${res.status}`)
+      await refresh()
+      setArchiveDraft({ id: '', note: '' })
+      setNotice(`已归档「${item.name}」，可在“已归档”中查看。`)
+    } catch (e) {
+      setArchiveError(archiveErrorText(e?.message))
+    } finally {
+      setArchiveSavingId('')
+    }
+  }
+
+  async function restoreTask(item) {
+    setArchiveSavingId(item.id)
+    setArchiveError('')
+    setNotice('')
+    try {
+      const res = await fetch('/api/admin/ops-console', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'restore', id: item.id }),
+      })
+      const data = await safeJson(res)
+      if (!res.ok || !data?.ok) throw new Error(data?.error || `HTTP_${res.status}`)
+      await refresh()
+      setNotice(`已恢复「${item.name}」到活跃列表。`)
+    } catch (e) {
+      setArchiveError(archiveErrorText(e?.message))
+    } finally {
+      setArchiveSavingId('')
+    }
+  }
+
   useEffect(() => {
     if (!focusTask) {
       appliedFocus.current = ''
@@ -267,7 +413,7 @@ function OpsConsoleClient({ embedded = false }) {
     <AdminPage
       embedded={embedded}
       title="任务台账"
-      description="云端与本地自动化统一登记；列表紧凑展示，点击任意一行查看详情。"
+      description="云端与本地自动化统一登记；看板展示最近状态与运行轨迹，点击任意一行查看详情与归档。"
       notificationTargetReady={!loading && !error && !!status}
       actions={
         <div className="flex flex-wrap gap-2">
@@ -297,13 +443,24 @@ function OpsConsoleClient({ embedded = false }) {
           复制失败：{copyError}
         </div>
       ) : null}
+      {notice ? (
+        <div role="status" className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+          {notice}
+        </div>
+      ) : null}
+      {archiveError && !archiveDraft.id ? (
+        <div role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+          {archiveError}
+        </div>
+      ) : null}
       {focusTask && !loading && !error && (!focusedItem || focusedItem.incident) ? <FailureFocus item={focusedItem} taskId={focusTask} /> : null}
 
-      <section className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="自动化总数" value={loading ? '—' : stats.totalTasks ?? '—'} />
-        <Stat label="云端自动化" value={loading ? '—' : stats.cloudTasks ?? '—'} />
-        <Stat label="本地自动化" value={loading ? '—' : stats.localTasks ?? '—'} />
-        <Stat label="需人工审核" value={loading ? '—' : stats.reviewRequired ?? '—'} />
+      <section className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Stat label="正常" value={loading ? '—' : boardCounts.success} tone="success" />
+        <Stat label="异常 · 闲置或暂停" value={loading ? '—' : boardCounts.warning} tone="warning" />
+        <Stat label="失败" value={loading ? '—' : boardCounts.failed} tone="danger" />
+        <Stat label="未测 · 无运行记录" value={loading ? '—' : boardCounts.unknown} tone="neutral" />
+        <Stat label="已归档" value={loading ? '—' : boardCounts.archived} tone="neutral" />
       </section>
 
       <section className="mb-4 rounded-xl border border-[#d5d7cd] bg-white/70 p-4 dark:border-[#252e39] dark:bg-[#10161f]">
@@ -319,8 +476,11 @@ function OpsConsoleClient({ embedded = false }) {
       <section className="mb-4 overflow-hidden rounded-xl border border-[#d5d7cd] bg-white/70 dark:border-[#252e39] dark:bg-[#10161f]">
         <div className="flex flex-col gap-3 border-b border-[#e6e7df] px-4 py-3 dark:border-[#263142] sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-[#15140f] dark:text-gray-100">自动化列表</h2>
-            <p className="text-[11px] text-[#858779] dark:text-gray-500">点击标签切换分类，点击行查看详情；共 {filteredRegistry.length} 条</p>
+            <h2 className="text-sm font-semibold text-[#15140f] dark:text-gray-100">自动化状态看板</h2>
+            <p className="text-[11px] text-[#858779] dark:text-gray-500">
+              点击标签切换分类，点击行查看详情；当前筛选共 {filteredRegistry.length} 条
+              {staleCount ? ` · 建议归档 ${staleCount} 条` : ''}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select className={CONTROL_CLASS} value={filters.repository} onChange={(event) => changeFilter('repository', event.target.value)} aria-label="按项目仓库筛选">
@@ -398,17 +558,42 @@ function OpsConsoleClient({ embedded = false }) {
               </FilterChip>
             ))}
           </FilterRow>
+          <FilterRow label="归档">
+            {ARCHIVE_OPTIONS.map((option) => (
+              <FilterChip
+                key={option.value}
+                current={filters.archived}
+                value={option.value}
+                count={facetCount('archived', (item) => {
+                  if (option.value === 'all') return true
+                  if (option.value === 'active') return !item.archived
+                  if (option.value === 'archived') return Boolean(item.archived)
+                  return Boolean(item.stale && !item.archived)
+                })}
+                onClick={(value) => changeFilter('archived', value)}
+              >
+                {option.label}
+              </FilterChip>
+            ))}
+          </FilterRow>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-[#77796d] dark:text-gray-400">
+            <span className="inline-flex items-center gap-1"><span className={`h-3 w-3 rounded-[3px] ${RUN_BLOCK_CLASS.success}`} />成功</span>
+            <span className="inline-flex items-center gap-1"><span className={`h-3 w-3 rounded-[3px] ${RUN_BLOCK_CLASS.failure}`} />失败</span>
+            <span className="inline-flex items-center gap-1"><span className={`h-3 w-3 rounded-[3px] ${RUN_BLOCK_CLASS.running}`} />运行中</span>
+            <span className="inline-flex items-center gap-1"><span className={`h-3 w-3 rounded-[3px] ${RUN_BLOCK_CLASS.skipped}`} />跳过</span>
+            <span>每格一次最近运行，最新在最右；≥{AUTOMATION_STALE_DAYS} 天未运行记为异常。</span>
+          </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[880px] border-separate border-spacing-0 text-left text-[13px]">
+          <table className="w-full min-w-[1040px] border-separate border-spacing-0 text-left text-[13px]">
             <thead>
               <tr className="text-[11px] uppercase tracking-[0.1em] text-[#858779] dark:text-[#8e9ab0]">
-                <th className="border-b border-[#e6e7df] px-3 py-2 dark:border-[#263142]">调度状态</th>
+                <th className="border-b border-[#e6e7df] px-3 py-2 dark:border-[#263142]">状态</th>
                 <th className="border-b border-[#e6e7df] px-3 py-2 dark:border-[#263142]">名称</th>
                 <th className="border-b border-[#e6e7df] px-3 py-2 dark:border-[#263142]">环境</th>
                 <th className="border-b border-[#e6e7df] px-3 py-2 dark:border-[#263142]">触发</th>
                 <th className="border-b border-[#e6e7df] px-3 py-2 dark:border-[#263142]">最近运行</th>
-                <th className="border-b border-[#e6e7df] px-3 py-2 dark:border-[#263142]">成功率</th>
+                <th className="border-b border-[#e6e7df] px-3 py-2 dark:border-[#263142]">最近运行轨迹</th>
                 <th className="border-b border-[#e6e7df] px-3 py-2 dark:border-[#263142]">风险</th>
               </tr>
             </thead>
@@ -423,9 +608,18 @@ function OpsConsoleClient({ embedded = false }) {
                     focused={item.id === focusTask}
                     toggling={togglingId === item.id}
                     copied={copied}
+                    archiveOpen={archiveDraft.id === item.id}
+                    archiveNote={archiveDraft.id === item.id ? archiveDraft.note : ''}
+                    archiveSaving={archiveSavingId === item.id}
+                    archiveError={archiveDraft.id === item.id ? archiveError : ''}
                     onToggle={togglePause}
                     onCopy={copyText}
                     onOpen={() => setOpenId(open ? '' : item.id)}
+                    onOpenArchive={openArchiveForm}
+                    onCancelArchive={closeArchiveForm}
+                    onArchiveNoteChange={(note) => setArchiveDraft((current) => ({ ...current, note }))}
+                    onArchive={archiveTask}
+                    onRestore={restoreTask}
                   />
                 )
               })}
@@ -442,8 +636,9 @@ function OpsConsoleClient({ embedded = false }) {
         </div>
       </section>
 
-      <p className="mt-4 text-[12px] leading-6 text-[#858779] dark:text-gray-500">
-        调度状态表示任务是否已启用：定时任务在两次触发之间仍显示“已启用”，仅有实时执行记录时才使用“运行中”；“按需运行”表示由人工触发。最近一次执行结果见任务中心的“最近运行”。
+      <p className="mt-4 text-[12px] leading-6 text-[#858779] dark:text-gray-400">
+        状态检测按最近一次有效运行判定：最近成功为正常，最近失败为失败，超过 {AUTOMATION_STALE_DAYS} 天未运行记为异常，尚无运行记录为未测；已暂停和已归档单独标注。调度状态表示任务是否启用：定时任务在两次触发之间仍显示“已启用”，仅有实时执行记录时才使用“运行中”，“按需运行”表示由人工触发。
+        归档不会删除任务登记，只将任务移出默认活跃列表并保存归档时间与备注，可随时恢复。
       </p>
     </AdminPage>
   )
@@ -499,7 +694,56 @@ function formatIncidentTime(at) {
   }
 }
 
-function FragmentRow({ item, open, focused, toggling, copied, onToggle, onCopy, onOpen }) {
+function RunHistoryStrip({ runs }) {
+  const list = Array.isArray(runs) ? runs : []
+  if (!list.length) {
+    return <span className="text-[11px] text-[#858779] dark:text-gray-500">尚无运行记录</span>
+  }
+  const label = [...list]
+    .reverse()
+    .map((run) => `${formatRunTime(run.at)} ${RUN_STATE_TEXT[run.conclusion] || run.conclusion || '未知'}`)
+    .join('，')
+  return (
+    <div className="flex items-center gap-1" role="img" aria-label={`最近运行轨迹：${label}`}>
+      {list.map((run, index) => {
+        const conclusion = run.conclusion || 'skipped'
+        const latest = index === list.length - 1
+        const detail = `${formatRunTime(run.at)} ${RUN_STATE_TEXT[conclusion] || conclusion}${run.error ? ` · ${run.error}` : ''}`
+        return (
+          <span
+            key={`${run.at}-${index}`}
+            title={detail}
+            className={`h-6 w-6 rounded-[5px] ${RUN_BLOCK_CLASS[conclusion] || RUN_BLOCK_CLASS.skipped} ${
+              latest ? 'ring-2 ring-[#15140f] ring-offset-1 dark:ring-gray-100 dark:ring-offset-[#10161f]' : ''
+            }`}
+          />
+        )
+      })}
+    </div>
+  )
+}
+
+function FragmentRow({
+  item,
+  open,
+  focused,
+  toggling,
+  copied,
+  archiveOpen,
+  archiveNote,
+  archiveSaving,
+  archiveError,
+  onToggle,
+  onCopy,
+  onOpen,
+  onOpenArchive,
+  onCancelArchive,
+  onArchiveNoteChange,
+  onArchive,
+  onRestore,
+}) {
+  const state = automationBoardState(item)
+  const idleDays = automationIdleDays(item)
   return (
     <>
       <tr
@@ -513,9 +757,14 @@ function FragmentRow({ item, open, focused, toggling, copied, onToggle, onCopy, 
         }`}
       >
         <td className="border-b border-[#f0f1ea] px-3 py-2.5 dark:border-[#1c2632]">
-          <StatusPill tone={item.status === 'paused' ? 'danger' : item.status === 'active' || item.status === 'running' ? 'success' : 'neutral'} size="sm">
-            {statusText(item.status)}
-          </StatusPill>
+          <div className="flex flex-col items-start gap-1">
+            <StatusPill tone={state.tone} size="sm">{state.label}</StatusPill>
+            {state.key === 'stale' ? (
+              <span className="text-[10px] text-amber-700 dark:text-amber-300">
+                {idleDays !== null ? `${idleDays} 天未运行` : `≥${AUTOMATION_STALE_DAYS} 天未运行`}
+              </span>
+            ) : null}
+          </div>
         </td>
         <td className="border-b border-[#f0f1ea] px-3 py-2.5 dark:border-[#1c2632]">
           <div className="font-medium text-[#15140f] dark:text-gray-100">{item.name}</div>
@@ -526,7 +775,10 @@ function FragmentRow({ item, open, focused, toggling, copied, onToggle, onCopy, 
         </td>
         <td className="max-w-[180px] border-b border-[#f0f1ea] px-3 py-2.5 text-[12px] text-[#54554e] dark:border-[#1c2632] dark:text-gray-300">{item.trigger}</td>
         <td className="border-b border-[#f0f1ea] px-3 py-2.5 text-[12px] text-[#686962] dark:border-[#1c2632] dark:text-gray-400">{item.lastRun}</td>
-        <td className="border-b border-[#f0f1ea] px-3 py-2.5 text-[12px] text-[#686962] dark:border-[#1c2632] dark:text-gray-400">{item.successRate}</td>
+        <td className="border-b border-[#f0f1ea] px-3 py-2.5 dark:border-[#1c2632]">
+          <RunHistoryStrip runs={item.history} />
+          <div className="mt-1 text-[11px] text-[#858779] dark:text-gray-500">{item.successRate}</div>
+        </td>
         <td className="border-b border-[#f0f1ea] px-3 py-2.5 dark:border-[#1c2632]">
           <StatusPill tone={riskTone(item.riskLevel)} size="sm">{riskText(item.riskLevel)}</StatusPill>
         </td>
@@ -538,6 +790,9 @@ function FragmentRow({ item, open, focused, toggling, copied, onToggle, onCopy, 
               <div className="min-w-0">
                 <p className="text-[13px] leading-6 text-[#3f4039] dark:text-gray-200">{item.description}</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
+                  <StatusPill tone={item.status === 'paused' ? 'neutral' : item.status === 'active' || item.status === 'running' ? 'success' : 'info'} size="sm">
+                    调度：{statusText(item.status)}
+                  </StatusPill>
                   <StatusPill tone={item.autoRun ? 'info' : 'neutral'} size="sm">自动执行：{item.autoRun ? '是' : '否'}</StatusPill>
                   <StatusPill tone={item.reviewRequired ? 'warning' : 'success'} size="sm">人工审核：{item.reviewRequired ? '是' : '否'}</StatusPill>
                   {(item.artifacts || []).map((artifact) => (
@@ -569,8 +824,47 @@ function FragmentRow({ item, open, focused, toggling, copied, onToggle, onCopy, 
                     {toggling ? '处理中…' : item.status === 'paused' ? '恢复执行' : '暂停'}
                   </AdminButton>
                 ) : null}
+                {item.archived ? (
+                  <AdminButton type="button" size="sm" onClick={() => onRestore(item)} disabled={archiveSaving}>
+                    {archiveSaving ? '处理中…' : '恢复任务'}
+                  </AdminButton>
+                ) : archiveOpen ? null : (
+                  <AdminButton type="button" size="sm" onClick={() => onOpenArchive(item)} disabled={archiveSaving}>
+                    归档
+                  </AdminButton>
+                )}
               </div>
             </div>
+            {item.archived ? (
+              <div className="mt-3 rounded-lg border border-[#d8dad0] bg-white/70 px-3 py-2 text-[12px] leading-6 text-[#54554e] dark:border-[#263142] dark:bg-[#0f1722] dark:text-gray-300">
+                <p className="font-medium text-[#15140f] dark:text-gray-100">已归档</p>
+                <p>归档时间：{item.archivedAt ? formatIncidentTime(item.archivedAt) : '未知'} · 归档人：{item.archivedBy || 'admin'}</p>
+                <p>归档备注：{item.archiveNote || '—'}</p>
+              </div>
+            ) : null}
+            {archiveOpen && !item.archived ? (
+              <div className="mt-3 rounded-lg border border-[#d8dad0] bg-white/70 px-3 py-2 dark:border-[#263142] dark:bg-[#0f1722]">
+                <label className="block text-[12px] font-medium text-[#15140f] dark:text-gray-100" htmlFor={`archive-note-${item.id}`}>
+                  归档备注（必填）
+                </label>
+                <textarea
+                  id={`archive-note-${item.id}`}
+                  rows={2}
+                  maxLength={300}
+                  value={archiveNote}
+                  onChange={(event) => onArchiveNoteChange(event.target.value)}
+                  placeholder="写明为什么归档、最近运行情况"
+                  className="mt-1 w-full rounded-lg border border-[#d8dad0] bg-white px-2.5 py-1.5 text-[12px] leading-5 text-[#3f4039] outline-none focus:border-[#8b5a1f] dark:border-[#2b3644] dark:bg-[#0e141d] dark:text-gray-200"
+                />
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <AdminButton type="button" size="sm" variant="primary" onClick={() => onArchive(item)} disabled={archiveSaving || !archiveNote.trim()}>
+                    {archiveSaving ? '归档中…' : '确认归档'}
+                  </AdminButton>
+                  <AdminButton type="button" size="sm" onClick={onCancelArchive} disabled={archiveSaving}>取消</AdminButton>
+                  {archiveError ? <span role="alert" className="text-[12px] text-rose-700 dark:text-rose-300">{archiveError}</span> : null}
+                </div>
+              </div>
+            ) : null}
           </td>
         </tr>
       ) : null}
@@ -617,11 +911,18 @@ export default function OpsConsole() {
   )
 }
 
-function Stat({ label, value }) {
+const STAT_TONE = {
+  success: 'text-emerald-700 dark:text-emerald-300',
+  warning: 'text-amber-700 dark:text-amber-300',
+  danger: 'text-rose-700 dark:text-rose-300',
+  neutral: 'text-[#15140f] dark:text-gray-100',
+}
+
+function Stat({ label, value, tone = 'neutral' }) {
   return (
     <div className="rounded-xl border border-[#d5d7cd] bg-white/70 px-4 py-2.5 dark:border-[#252e39] dark:bg-[#10161f]">
       <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#858779] dark:text-[#8e9ab0]">{label}</div>
-      <div className="mt-0.5 text-xl font-semibold text-[#15140f] dark:text-gray-100">{value}</div>
+      <div className={`mt-0.5 text-xl font-semibold ${STAT_TONE[tone] || STAT_TONE.neutral}`}>{value}</div>
     </div>
   )
 }

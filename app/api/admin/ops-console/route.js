@@ -5,9 +5,12 @@ import {
   AGENT_OPS_EXTERNAL_URL,
   AGENT_OPS_LOCAL_URL,
   AGENT_OPS_ROOT,
+  AUTOMATION_ARCHIVE_SETTING_KEY,
   AUTOMATION_REGISTRY,
+  AUTOMATION_STALE_DAYS,
   OPS_RECENT_RUNS,
   automationScheduleStatus,
+  normalizeArchiveMap,
   registryEntryText,
 } from '../../../../lib/admin/adminOpsRegistry'
 import {
@@ -37,6 +40,8 @@ import {
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
+
+const REGISTRY_TASK_IDS = new Set(AUTOMATION_REGISTRY.map((item) => item.id))
 
 async function readSetting(db, key) {
   const { results } = await db.prepare('SELECT value FROM site_settings WHERE key = ?1').bind(key).all()
@@ -99,6 +104,7 @@ export async function GET(req) {
   let greetingLastRun = null
   let automationLastRuns = {}
   let alertsByWorkflow = {}
+  let archiveMap = {}
   if (db) {
     try {
       greetingState = await readSetting(db, MORNING_GREETING_SETTING_KEY)
@@ -138,6 +144,11 @@ export async function GET(req) {
     } catch {
       alertsByWorkflow = {}
     }
+    try {
+      archiveMap = normalizeArchiveMap(await readSetting(db, AUTOMATION_ARCHIVE_SETTING_KEY))
+    } catch {
+      archiveMap = {}
+    }
   }
 
   const env = getOptionalRequestContext()?.env || {}
@@ -165,13 +176,14 @@ export async function GET(req) {
   const dailyRuns = runsFromDailyBriefs(frontendWeekly?.daily?.list)
   if (dailyRuns.length) recordedRunsById['frontendnext-daily-brief'] = dailyRuns
 
+  const now = Date.now()
   const registry = AUTOMATION_REGISTRY.map((item) => {
     const workflow = workflowIdFromEntry(item.entry)
     const incident = resolveAutomationIncident(workflow, { lastRuns: automationLastRuns, alertsByWorkflow })
     const seededLastRun = resolveRegistryLastRun(item, { lastRuns: automationLastRuns, alertsByWorkflow }) || item.lastRun
     // pages-deploy-alert 自己跑成功只说明告警发出了，最近运行要落到被监听的部署失败上。
     const failureStats = item.id === 'pages-deploy-alert' ? deploymentFailureStats(incident) : null
-    const stats = failureStats || resolveAutomationStats(
+    const baseStats = resolveAutomationStats(
       { ...item, lastRun: seededLastRun },
       {
         logRuns: logRunsById[item.id] || [],
@@ -179,11 +191,40 @@ export async function GET(req) {
         recordedRuns: recordedRunsById[item.id] || [],
       },
     )
+    const stats = failureStats
+      ? {
+          ...baseStats,
+          ...failureStats,
+          lastRunAt: Number(incident?.at) || baseStats.lastRunAt,
+          lastConclusion: 'failure',
+          history: incident?.at
+            ? [{
+                at: Number(incident.at),
+                conclusion: 'failure',
+                error: String(incident.error || '').slice(0, 80),
+                dateOnly: false,
+              }]
+            : baseStats.history,
+        }
+      : baseStats
+    const lastRunAt = Number(stats.lastRunAt) || null
+    const idleDays = lastRunAt ? Math.max(0, Math.floor((now - lastRunAt) / (24 * 60 * 60 * 1000))) : null
+    const stale = idleDays !== null && idleDays >= AUTOMATION_STALE_DAYS
+    const archiveEntry = archiveMap[item.id] || null
     const resolved = {
       ...item,
       status: automationScheduleStatus(item),
       lastRun: stats.lastRun,
       successRate: stats.successRate,
+      lastRunAt,
+      lastConclusion: stats.lastConclusion || '',
+      history: stats.history || [],
+      idleDays,
+      stale,
+      archived: Boolean(archiveEntry),
+      archiveNote: archiveEntry?.note || '',
+      archivedAt: archiveEntry?.archivedAt || null,
+      archivedBy: archiveEntry?.archivedBy || '',
       incident,
       ...(item.id === MORNING_GREETING_ID
         ? {
@@ -307,6 +348,47 @@ export async function POST(req) {
 
   const id = String(body?.id || '')
   const action = String(body?.action || '')
+
+  if (action === 'archive' || action === 'restore') {
+    if (!REGISTRY_TASK_IDS.has(id)) {
+      return Response.json({ ok: false, error: 'UNKNOWN_TASK' }, { status: 404 })
+    }
+    const note = String(body?.note || '').replace(/\s+/g, ' ').trim().slice(0, 300)
+    if (action === 'archive' && !note) {
+      return Response.json({ ok: false, error: 'ARCHIVE_NOTE_REQUIRED' }, { status: 400 })
+    }
+    const archiveDb = getOptionalRequestContext()?.env?.DB
+    if (!archiveDb) {
+      return Response.json({ ok: false, error: 'D1_UNAVAILABLE' }, { status: 503 })
+    }
+    let currentArchive = {}
+    try {
+      currentArchive = normalizeArchiveMap(await readSetting(archiveDb, AUTOMATION_ARCHIVE_SETTING_KEY))
+    } catch {
+      currentArchive = {}
+    }
+    if (action === 'archive') {
+      currentArchive[id] = {
+        note,
+        archivedAt: Date.now(),
+        archivedBy: String(guard.user?.name || 'admin').slice(0, 80),
+      }
+    } else {
+      delete currentArchive[id]
+    }
+    try {
+      await writeSetting(
+        archiveDb,
+        AUTOMATION_ARCHIVE_SETTING_KEY,
+        JSON.stringify(currentArchive),
+        guard.user?.name || 'admin',
+      )
+    } catch {
+      return Response.json({ ok: false, error: 'WRITE_FAILED' }, { status: 500 })
+    }
+    return Response.json({ ok: true, id, action, archived: action === 'archive' })
+  }
+
   if (id !== MORNING_GREETING_ID || !['pause', 'resume'].includes(action)) {
     return Response.json({ ok: false, error: 'UNSUPPORTED_ACTION' }, { status: 400 })
   }

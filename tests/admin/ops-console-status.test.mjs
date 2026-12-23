@@ -4,12 +4,17 @@ import { AUTOMATION_GITHUB_WORKFLOWS } from '../../lib/automation/automationRunS
 import { listWorkspaceChildren, getAdminWorkspace } from '../../lib/admin/adminRoutes.js'
 
 import {
+  AUTOMATION_ARCHIVE_SETTING_KEY,
   AUTOMATION_REGISTRY,
+  AUTOMATION_STALE_DAYS,
+  automationBoardState,
   automationFocusTarget,
+  automationIdleDays,
   automationItemMatches,
   automationScheduleStatus,
   countAutomationFacet,
   filterAutomationRegistry,
+  normalizeArchiveMap,
   registryEntryText,
 } from '../../lib/admin/adminOpsRegistry.js'
 
@@ -58,8 +63,7 @@ test('Pages 部署失败告警登记为已启用的云端自动任务', () => {
   assert.match(item.entry, /pages-deploy-alert\.yml/)
 })
 
-test('台账筛选可以按环境、调度、风险和审核组合', () => {
-  const filters = { scope: 'cloud', schedule: 'active', risk: 'high', review: 'required' }
+test('台账筛选可以按环境、调度、风险和审核组合', () => {  const filters = { scope: 'cloud', schedule: 'active', risk: 'high', review: 'required' }
   const matched = filterAutomationRegistry(AUTOMATION_REGISTRY, filters)
 
   assert.ok(matched.length > 0)
@@ -110,4 +114,62 @@ test('每日生文与前端周刊分别定位到云端生文计划和周刊生�
   })
   assert.equal(weekly.outputHref, 'https://weekly.2aran.com/')
   assert.equal(weekly.entry, 'https://github.com/TUARAN/frontend-weekly-digest-cn/actions/workflows/weekly-sync.yml')
+})
+
+test('状态检测按最近运行结果和闲置天数判断', () => {
+  const now = Date.parse('2026-12-23T04:00:00Z')
+  const day = 24 * 60 * 60 * 1000
+
+  assert.equal(automationBoardState({ lastConclusion: 'success', lastRunAt: now - day }, now).key, 'success')
+  assert.equal(automationBoardState({ lastConclusion: 'failure', lastRunAt: now - day }, now).key, 'failed')
+  assert.equal(automationBoardState({ lastConclusion: 'running', lastRunAt: now }, now).key, 'running')
+  assert.equal(automationBoardState({}, now).key, 'unknown')
+  assert.equal(automationBoardState({ status: 'paused', lastConclusion: 'failure' }, now).key, 'paused')
+
+  const stale = automationBoardState({
+    lastConclusion: 'success',
+    lastRunAt: now - AUTOMATION_STALE_DAYS * day,
+  }, now)
+  assert.equal(stale.key, 'stale')
+  assert.equal(stale.label, '异常')
+  assert.equal(stale.tone, 'warning')
+  assert.equal(automationIdleDays({ lastRunAt: now - AUTOMATION_STALE_DAYS * day }, now), AUTOMATION_STALE_DAYS)
+
+  const recent = automationBoardState({
+    lastConclusion: 'success',
+    lastRunAt: now - (AUTOMATION_STALE_DAYS - 1) * day,
+  }, now)
+  assert.equal(recent.key, 'success')
+  assert.equal(automationBoardState({ archived: true, lastConclusion: 'failure' }, now).key, 'archived')
+})
+
+test('归档筛选区分活跃、建议归档和已归档任务', () => {
+  const archived = { archived: true, stale: true }
+  const stale = { archived: false, stale: true }
+  const fresh = { archived: false, stale: false }
+
+  assert.equal(automationItemMatches(archived, { archived: 'active' }), false)
+  assert.equal(automationItemMatches(archived, { archived: 'archived' }), true)
+  assert.equal(automationItemMatches(archived, { archived: 'stale' }), false)
+  assert.equal(automationItemMatches(stale, { archived: 'stale' }), true)
+  assert.equal(automationItemMatches(stale, { archived: 'active' }), true)
+  assert.equal(automationItemMatches(fresh, { archived: 'stale' }), false)
+  assert.equal(automationItemMatches(fresh, { archived: 'all' }), true)
+  assert.equal(automationItemMatches(archived, {}), true)
+})
+
+test('归档配置只保留带备注的任务', () => {
+  const map = normalizeArchiveMap(JSON.stringify({
+    'syncblog-queue': { note: '  超过 1 个月未运行  归档备查  ', archivedAt: 123, archivedBy: 'TUARAN' },
+    'no-note': { note: '   ', archivedAt: 456 },
+    invalid: null,
+  }))
+
+  assert.deepEqual(Object.keys(map), ['syncblog-queue'])
+  assert.equal(map['syncblog-queue'].note, '超过 1 个月未运行 归档备查')
+  assert.equal(map['syncblog-queue'].archivedAt, 123)
+  assert.equal(map['syncblog-queue'].archivedBy, 'TUARAN')
+  assert.deepEqual(normalizeArchiveMap('not json'), {})
+  assert.deepEqual(normalizeArchiveMap(null), {})
+  assert.equal(AUTOMATION_ARCHIVE_SETTING_KEY, 'automation:archive:v1')
 })

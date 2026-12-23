@@ -102,7 +102,7 @@ const PLATFORM_ROWS = [
   ['掘金', 'juejin.cn 页面右侧', '签到补签、发布沸点、写文章草稿和四项首页互动，共 7 项', '签到页、沸点发布页、文章编辑页、首页及详情页', '每天最多发布 2 条沸点、保存 1 篇文章草稿', '签到补签，文章进草稿箱等你审'],
   ['小红书', 'xiaohongshu.com 推荐页与创作服务平台右侧', '评论推荐页、发布笔记、调整笔记可见，共 3 项', '推荐页笔记详情、创作平台发文页、笔记管理页', '评论默认中档，每轮 12～20 条、轮间休息 90～150 分钟；笔记默认 25～35 分钟一篇', '别人的笔记下留 12～40 字评论；AI 资讯图文笔记；低互动旧笔记自动收为仅自己可见'],
   ['GitHub', 'github.com 右侧面板', 'Star 仓库、创建 Issue', '公开仓库', '每 30 分钟发现，逐项确认', '看板显示执行结果'],
-  ['CSDN', 'blog.csdn.net、mp.csdn.net 等页面右侧', '群发粉丝私信，共 1 项', 'CSDN 私信页的官方粉丝群发', '每周次数由 CSDN 决定；发送成功后自动暂停', '新文章链接经官方私信通道送到所选粉丝'],
+  ['CSDN', 'blog.csdn.net、mp.csdn.net 等页面右侧', '点赞文章、评论文章、群发粉丝私信，共 3 项', 'CSDN 首页文章列表、私信页的官方粉丝群发', '文章互动默认中档约 25～35 分钟、每项每天最多 50 次；群发每周次数由 CSDN 决定', '文章获得真实点赞与评论；新文章链接经官方私信通道送到所选粉丝'],
 ]
 
 const STATE_ROWS = [
@@ -219,7 +219,7 @@ export function PracticeChapters() {
           </Section>
 
           <Section id="multi-platform-strategy" index="五附" title="多平台大互动" summary="一个插件、按站点切换；X 保持高频任务，掘金、小红书与 CSDN 做日更维护">
-            <p>大互动智能体从 X 专用助手演进为按平台切换的浏览器扩展：在 <code className="text-[12px]">x.com</code> 打开时运行现有评论、点赞、互关与发帖队列；在 <code className="text-[12px]">juejin.cn</code> 打开时运行掘金侧的签到、沸点与文章草稿；在 <code className="text-[12px]">xiaohongshu.com</code> 与 <code className="text-[12px]">creator.xiaohongshu.com</code> 打开时运行评论推荐页、发布笔记与调整笔记可见；在 <code className="text-[12px]">blog.csdn.net</code>、<code className="text-[12px]">mp.csdn.net</code> 等 CSDN 页面打开时运行粉丝私信群发。排班引擎、面板外壳、社区回执与模型设置共用一套，各平台任务清单和执行页 DOM 分开实现。</p>
+            <p>大互动智能体从 X 专用助手演进为按平台切换的浏览器扩展：在 <code className="text-[12px]">x.com</code> 打开时运行现有评论、点赞、互关与发帖队列；在 <code className="text-[12px]">juejin.cn</code> 打开时运行掘金侧的签到、沸点与文章草稿；在 <code className="text-[12px]">xiaohongshu.com</code> 与 <code className="text-[12px]">creator.xiaohongshu.com</code> 打开时运行评论推荐页、发布笔记与调整笔记可见；在 <code className="text-[12px]">blog.csdn.net</code>、<code className="text-[12px]">mp.csdn.net</code> 等 CSDN 页面打开时运行文章点赞、评论与粉丝私信群发。排班引擎、面板外壳、社区回执与模型设置共用一套，各平台任务清单和执行页 DOM 分开实现。</p>
             <p><code className="text-[12px]">x.2aran.com</code> 品牌收束为「大互动」，域名不变。工作台与首页先选平台（X / 掘金 / 小红书 / CSDN / GitHub），再查看该平台下的账号日报或插件现场。读本收录大互动理论与 Grokbot 秘籍；日历与圆桌收进智能体页，保留跨平台方法与互动记录。</p>
             <p>掘金、小红书与 CSDN 同样按排班式任务卡运行：底部菜单保持「对话 / 看板 / 我的」三个入口；打开「看板」可以查看今日与累计数据、勾选任务加入排班或立即执行，社区邀请码、模型状态与群发设置放在「我的」。后台为每个平台只维护一个执行页签，按到期顺序一次只跑一个任务；一轮或一篇结束后让出页签，等下次到期再切换，不再同时打开多个标签或窗口。各平台都只在对应网站已有打开页签时运行，不自动开页；没有打开网站时只等待，手动立即执行也要求先打开对应网站。</p>
             <div id="platform-overview" className={`scroll-mt-24 ${tableStyles.frame}`}>
@@ -240,7 +240,7 @@ export function PracticeChapters() {
               <li><strong>X</strong>：多任务队列、日上限与冷却以本章「频率与设置」的 X 小节为准；六个智能体账号由 ego 分配置文件登录，站点汇总日报。</li>
               <li><strong>掘金</strong>：签到页打开后自动尝试今日签到与待补签；补签只通过日历点击与弹窗确认（约 3～5 秒一步），不经公开签到 API。面板为对话式智能体（芯片「签到并补签」与自然语言），模型与 X 共用社区邀请码。按北京时间每天最多发布 2 条沸点、保存 1 篇文章草稿；沸点默认中档（约 25～35 分钟），文章默认慢档（约 50～70 分钟）。到期任务只在当前活动标签页属于掘金时开页执行。</li>
               <li><strong>小红书</strong>：推荐页按面板频率打开别人的笔记，读标题、正文和已有评论，由默认模型或自定义模型写 12～40 字评论；评论推荐页默认中档（每轮 12～20 条，成功后等待 8～16 秒，轮间休息 90～150 分钟），已经评论过、没有文字或属于本人的笔记会跳过。发布笔记在创作服务平台发文页用当天或最近 48 小时的 AI 资讯写图文笔记，默认中档（发布成功后等待 25～35 分钟），不自动填写话题。调整笔记可见在创作平台笔记管理页按最近 7 天、1 个月、3 个月或全部笔记（默认 1 个月）扫描当前已加载卡片：评论数大于 10 设为公开可见，其余点赞低于 100 设为仅自己可见，每篇保存后重新打开权限弹窗核验。模型与社区邀请码与 X、掘金共用；调整笔记可见的权限下拉框需要 Chrome debugger 发送真实鼠标事件，仅在该页使用、单次点击后解除附加。</li>
-              <li><strong>CSDN</strong>：通过 CSDN 官方「粉丝群发」的私信通道推送新文章，默认预置参考文案与两篇文章链接，群发对象可选全部粉丝、活跃粉丝或已购买专栏粉丝；看板显示粉丝数与本周剩余群发次数，文案可在「我的」修改（最多 300 字）。发送成功后自动暂停排班，避免重复推送同一批文章；修改新文案后可重新开启。沿用统一扩展的社区回执密钥。</li>
+              <li><strong>CSDN</strong>：在已打开的 CSDN 首页复用当前登录账号，从文章列表选择文章点赞或评论；点赞直接提交并核对接口结果，评论根据标题和摘要生成一句自然短评。群发仍通过 CSDN 官方「粉丝群发」的私信通道推送新文章，默认预置参考文案与两篇文章链接，群发对象可选全部粉丝、活跃粉丝或已购买专栏粉丝；看板显示粉丝数与本周剩余群发次数，文案可在「我的」修改（最多 300 字）。发送成功后自动暂停排班，避免重复推送同一批文章；修改新文案后可重新开启。沿用统一扩展的社区回执密钥。</li>
               <li>掘金首页文章和沸点各有点赞、评论两项任务，频率与预览方式见<a href="#juejin-tasks">掘金任务规则</a>。</li>
             </ul>
             <h3 className="text-[14px] font-semibold text-[var(--site-ink)]">首期范围与边界</h3>
@@ -380,7 +380,7 @@ export function PracticeChapters() {
             </p>
           </Section>
 
-          <Section id="tasks" index="八" title="各平台任务规则" summary="X 十九项 · 掘金七项 · 小红书三项 · CSDN 一项 · GitHub 两项">
+          <Section id="tasks" index="八" title="各平台任务规则" summary="X 十九项 · 掘金七项 · 小红书三项 · CSDN 三项 · GitHub 两项">
             <p>每个平台的任务卡都放在面板「看板」里：勾选加入排班，或点「立即执行」。下面按平台分节，每节依次写任务、运行界面、频率与上限、效果预期和边界。X 任务最多，细则也最长；其他平台先打开对应网站，面板才会出现，任务才会跑。</p>
             <h3 id="x-tasks" className="scroll-mt-24 m-0 pt-1 text-[16px] font-semibold text-[var(--site-ink)]">X · 十九项</h3>
             <p className="m-0">面板在 x.com 任意页面右侧。十九项共用同一账号的一个执行页签，按第九章的队列轮班；频率与日上限见第十章，风控冷却见第十二章。效果预期：时间线和通知里持续有回应，关注与回关按小批次推进，每日报告和站长后台按任务计数。</p>
@@ -512,13 +512,15 @@ export function PracticeChapters() {
                   <li><strong className="text-[var(--site-ink)]">边界</strong>：调整笔记可见的权限下拉框需要 Chrome debugger 发真实鼠标事件，只在笔记管理页使用，点完即解除。遇到验证或限流就停下写回执，不调高频率。旧的独立小红书扩展不要和统一扩展同时加载。</li>
                 </ul>
               </TaskBlock>
-              <TaskBlock id="csdn-tasks" badge="C" title="CSDN · 一项" summary="群发粉丝私信">
+              <TaskBlock id="csdn-tasks" badge="C" title="CSDN · 三项" summary="点赞文章 · 评论文章 · 群发粉丝私信">
                 <ul className="list-disc space-y-2 pl-5">
+                  <li id="csdn-article-like" className="scroll-mt-24"><strong className="text-[var(--site-ink)]">点赞文章</strong>　在 CSDN 首页文章列表中选择一篇别人的文章，跳过自己的和本轮已见过的文章，调用点赞接口并核对返回结果。</li>
+                  <li id="csdn-article-comment" className="scroll-mt-24"><strong className="text-[var(--site-ink)]">评论文章</strong>　在 CSDN 首页文章列表中选择一篇别人的文章，结合标题和摘要生成一句自然短评，经模型审核后提交。不提问、不用互动钩子、不复制原文；结果不明确时停下等待核对。</li>
                   <li id="csdn-broadcast" className="scroll-mt-24"><strong className="text-[var(--site-ink)]">群发粉丝私信</strong>　通过 CSDN 官方「粉丝群发」的私信通道推送新文章。</li>
-                  <li><strong className="text-[var(--site-ink)]">运行界面</strong>：面板在 blog.csdn.net、mp.csdn.net 等 CSDN 页面右侧，发送走 msg.csdn.net 的官方群发。看板显示全部、活跃、已购买专栏三类粉丝数和本周剩余群发次数；文案和群发对象在「我的」里改。手动点「群发粉丝私信」时先在首页「对话」的确认卡核对账号、对象和文案，确认后才提交。</li>
-                  <li><strong className="text-[var(--site-ink)]">频率与上限</strong>：每周能发几次由 CSDN 决定，剩余次数为 0 时不发。文案最多 300 字，默认预置一段参考文案和两篇文章链接。</li>
-                  <li><strong className="text-[var(--site-ink)]">效果预期</strong>：所选粉丝在 CSDN 私信里收到新文章链接。发送成功后自动暂停排班，避免把同一批文章重复推给粉丝；换了新文案再重新开启。</li>
-                  <li><strong className="text-[var(--site-ink)]">边界</strong>：只用官方群发入口，不逐个私信粉丝，不绕开每周次数。</li>
+                  <li><strong className="text-[var(--site-ink)]">运行界面</strong>：面板在 blog.csdn.net、mp.csdn.net 等 CSDN 页面右侧。文章互动复用一个已打开的 CSDN 页签并切到首页列表；群发走 msg.csdn.net 的官方群发。看板显示全部、活跃、已购买专栏三类粉丝数和本周剩余群发次数；文案和群发对象在「我的」里改。手动点「群发粉丝私信」时先在首页「对话」的确认卡核对账号、对象和文案，确认后才提交。</li>
+                  <li><strong className="text-[var(--site-ink)]">频率与上限</strong>：点赞文章、评论文章默认中档，单次间隔约 25～35 分钟，慢档 50～70、快档 12～18、超快档 6～10 分钟；两项任务各自每天最多 50 次，跨北京时间零点重置。群发每周能发几次由 CSDN 决定，剩余次数为 0 时不发。群发文案最多 300 字，默认预置一段参考文案和两篇文章链接。</li>
+                  <li><strong className="text-[var(--site-ink)]">效果预期</strong>：文章获得真实点赞或一条针对内容的自然评论；所选粉丝在 CSDN 私信里收到新文章链接。群发成功后自动暂停排班，避免把同一批文章重复推给粉丝；换了新文案再重新开启。</li>
+                  <li><strong className="text-[var(--site-ink)]">边界</strong>：只用当前登录账号和 CSDN 页面接口，不新建标签页，不绕开登录、限流或每日 50 次上限；群发只用官方入口，不逐个私信粉丝，不绕开每周次数。</li>
                 </ul>
               </TaskBlock>
               <TaskBlock id="github-tasks" badge="GH" title="GitHub · 两项" summary="Star 仓库、创建 Issue">
@@ -545,7 +547,7 @@ export function PracticeChapters() {
               <li><strong>X</strong>：同一 X 登录账号共用一个执行页签。评论三项、回复私信、点赞两项、关注四项、发帖与清理等任务进入同一队列；固定开局顺序和默认值见下方 X 小节。</li>
               <li><strong>掘金</strong>：一个掘金执行页签。签到补签、发布沸点、写文章草稿、首页文章和首页沸点的点赞与评论按任务清单到期轮换；签到补签和发布类任务跑完即让出，其他任务等待自己的间隔。首页四项互动分别计时，至少间隔 10 分钟，每天各最多提交 10 次。</li>
               <li><strong>小红书</strong>：一个共享执行页签，推荐页和创作服务平台按任务切换页面。评论推荐页、发布笔记、调整笔记可见按到期顺序一次一项；发布笔记和调整可见可能需要重新装载页面后继续。</li>
-              <li><strong>CSDN</strong>：一个 CSDN 执行页签，当前只有群发粉丝私信一项。剩余次数、文案和群发对象一并处理；发送成功后自动暂停排班，修改文案后可再次开启。</li>
+              <li><strong>CSDN</strong>：一个 CSDN 执行页签。点赞文章、评论文章和群发粉丝私信按任务清单到期轮换；文章互动复用当前登录账号并切到首页列表，两项每天各最多 50 次。群发的剩余次数、文案和群发对象一并处理；发送成功后自动暂停群发排班，修改文案后可再次开启。</li>
               <li><strong>GitHub</strong>：GitHub 的发现与确认队列独立于 X 队列。Star 需要你在首页对话确认（10 秒倒计时可不操作自动执行），创建 Issue 也需确认；确认后的 Issue 队列每分钟最多执行一项，浏览器会话结束后待执行队列清空。</li>
             </ul>
             <h3 className="m-0 text-[15px] font-semibold text-[var(--site-ink)]">X 的队列细节</h3>
@@ -580,7 +582,7 @@ export function PracticeChapters() {
                     ['X', '评论三项共用每天 900～1100 条额度；回复私信每轮后约 10 分钟；点赞、发帖、关注、清理按各自速度档和上限；回关粉丝和关注候选一次 5、10 或 15 人', '看板任务卡「查看」展开后的设置区（X 称「启停与设置」）；回复私信和模型等见「我的」；X 的详细日量和速度表见下方 X 小节'],
                     ['掘金', '每日签到补签；发布沸点默认中档约 25～35 分钟、每天最多 2 条；写文章草稿默认慢档约 50～70 分钟、每天最多 1 篇；首页文章和沸点的点赞、评论每项至少间隔 10 分钟、每天最多 10 次', '看板任务卡频率下拉；模型与邀请码在「我的」；运行页面见第四章掘金小节'],
                     ['小红书', '评论推荐页默认中档（每轮 12～20 条，成功后等 8～16 秒，轮间 90～150 分钟）；发布笔记默认中档（发布成功后等 25～35 分钟）；调整笔记可见按所选时间范围扫描', '看板任务卡频率；模型与邀请码在「我的」；运行页面见第四章小红书小节'],
-                    ['CSDN', '群发次数由 CSDN 官方粉丝群发的每周剩余次数决定；文案最多 300 字；发送成功后自动暂停排班', '看板查看粉丝数与本周剩余次数；文案和群发对象在「我的」；详见第四章 CSDN 小节'],
+                    ['CSDN', '点赞文章和评论文章默认中档约 25～35 分钟，每项每天最多 50 次；群发次数由 CSDN 官方粉丝群发的每周剩余次数决定，群发文案最多 300 字，发送成功后自动暂停排班', '看板任务卡查看今日次数与修改频率；看板查看粉丝数与本周剩余次数；文案和群发对象在「我的」；详见第四章 CSDN 小节'],
                     ['GitHub', '发现仓库默认每 30 分钟；Star 确认卡倒计时 10 秒；Issue 确认后约 1 分钟入队，每分钟最多执行一项；失败不自动重试', '「对话」确认卡与「看板」暂停/查看；运行页面和边界见第四章 GitHub 小节'],
                   ].map(([platform, frequency, where]) => (
                     <tr key={platform} className="border-t border-[var(--site-line)]">

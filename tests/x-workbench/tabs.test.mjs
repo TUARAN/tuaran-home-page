@@ -4,7 +4,7 @@ import test from 'node:test'
 
 import { WORKBENCH_MENU_GROUPS, WORKBENCH_MENU_ITEMS } from '../../app/(x)/x-workbench/tabs.js'
 
-test('X大互动导航收束为智能体产品与读本', () => {
+test('X大互动导航收束为智能体产品与读本', async () => {
   assert.deepEqual(WORKBENCH_MENU_GROUPS.map((group) => [group.label, group.items.map((item) => item.label)]), [
     ['产品', ['大互动智能体']],
     ['读本', ['大互动理论', 'Grokbot 秘籍']],
@@ -19,6 +19,8 @@ test('X大互动导航收束为智能体产品与读本', () => {
     ['Grokbot 秘籍', '/grokbot', false],
   ])
   assert.equal(WORKBENCH_MENU_GROUPS.some((group) => ['工作', '实践', '理论', '今日看板'].includes(group.label)), false)
+  assert.equal(WORKBENCH_MENU_GROUPS[0].items[0].short, '大互动智能体')
+  assert.doesNotMatch(await readFile(new URL('../../app/(x)/x-workbench/tabs.js', import.meta.url), 'utf8'), /short: '智能体'/)
 })
 
 test('公开首页展示账号池全部智能体，登录后台只留账号与智能体', async () => {

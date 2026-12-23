@@ -102,3 +102,14 @@ test('插件规则链接在片段丢失或正文晚到时仍能展开并定位�
   assert.deepEqual(hits, ['juejin-pin', 'juejin-pin', 'xhs-private'])
   cleanup()
 })
+
+
+test('文档任务货架只读展示，不提供勾选或派生清单下载', () => {
+  const shelf = read('app/(site)/resources/x-reply-clipboard-extension/docs/TaskShelf.jsx')
+  assert.match(shelf, /data-xrc-task-shelf/)
+  assert.match(shelf, /X_EXTENSION_TASK_GROUPS/)
+  assert.match(shelf, /X_EXTENSION_TASK_SHELF/)
+  assert.doesNotMatch(shelf, /type="checkbox"|deriveTaskBundle|下载派生清单|已选|createObjectURL/)
+  assert.match(manual, /任务货架按动作类别列出完整扩展里的十九项任务/)
+  assert.doesNotMatch(manual, /下载派生清单|不能被选进新的派生清单|派生清单不是第二份源码/)
+})

@@ -38,7 +38,6 @@
         <div><p class="eyebrow">OAS × CHATBOT</p>
           <h1 id="monitor-title">服务巡检</h1>
           <p id="scope"></p>
-          <p id="freshness" role="status">正在读取最近一轮…</p>
         </div>
         <div class="controls">
           <label>环境 <select id="environment"><option value="uat">测试环境 UAT</option><option value="production">正式环境</option></select></label>
@@ -47,6 +46,7 @@
           <form action="/logout" method="post"><button>退出登录</button></form>
         </div>
       </div>
+      <p id="freshness" role="status" aria-atomic="true">正在读取最近一轮…</p>
       <div id="stats"></div>
       <article class="panel pulse-panel">
         <div class="pulse-head">

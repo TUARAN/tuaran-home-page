@@ -21,7 +21,9 @@ import {
   hashDistributionToken,
   listDistributionJobs,
   parsePlannedAt,
+  pauseDistributionJob,
   recordDistributionJobEvent,
+  resumeDistributionJob,
   reissueDistributionJobToken,
   reportDistributionResult,
   reportDistributionRetro,
@@ -362,6 +364,52 @@ test('token 过期、取消和重新签发', async () => {
   const removed = await deleteDistributionJobs(db, [id4, id5, idActive])
   assert.equal(removed.deleted, 2)
   assert.equal(removed.skipped, 1)
+})
+
+test('任务可暂停与启动，暂停后不被领取，启动后恢复待处理', async () => {
+  const db = await createD1()
+  const base = PLANNED_AT_TEST_FLOOR + 1_000
+  const created = await createDistributionJob(db, { ...ARTICLE, contentKey: 'pause-flow' }, { now: base })
+  const reissued = await reissueDistributionJobToken(db, created.id, base + 100)
+
+  const paused = await pauseDistributionJob(db, created.id, base + 2_000)
+  assert.deepEqual(paused, { ok: true, paused: 1 })
+  assert.equal(await claimDistributionJob(db, created.id, reissued.token, base + 3_000), null, '暂停后旧 token 失效')
+  const row = db.sqlite.prepare('SELECT status, claimed_at, claimed_by, token_hash, token_expires_at FROM distribution_jobs WHERE id = ?').get(created.id)
+  assert.equal(row.status, 'paused')
+  assert.equal(row.claimed_at, null)
+  assert.equal(row.claimed_by, '')
+  assert.equal(row.token_hash, '')
+  assert.equal(row.token_expires_at, 0)
+  await assert.rejects(pauseDistributionJob(db, created.id, base + 4_000), /JOB_NOT_ACTIVE/)
+  await assert.rejects(reissueDistributionJobToken(db, created.id, base + 4_000), /JOB_NOT_ACTIVE/)
+
+  const { distributionDisplayStatus } = await import('../lib/distribution/status.js')
+  const listedPaused = await listDistributionJobs(db, { status: 'paused' })
+  assert.equal(listedPaused.total, 1)
+  assert.equal(listedPaused.jobs[0].status, 'paused')
+  assert.equal(distributionDisplayStatus(listedPaused.jobs[0]).label, '已暂停')
+  assert.equal((await listDistributionJobs(db, { status: 'pending' })).total, 0)
+
+  const resumed = await resumeDistributionJob(db, created.id, base + 5_000)
+  assert.deepEqual(resumed, { ok: true, resumed: 1 })
+  assert.equal(db.sqlite.prepare('SELECT status FROM distribution_jobs WHERE id = ?').get(created.id).status, 'pending')
+  await assert.rejects(resumeDistributionJob(db, created.id, base + 5_500), /JOB_NOT_ACTIVE/)
+  const reissuedAfterResume = await reissueDistributionJobToken(db, created.id, base + 6_000)
+  assert.ok(await claimDistributionJob(db, created.id, reissuedAfterResume.token, base + 6_500))
+
+  const claimedPaused = await pauseDistributionJob(db, created.id, base + 7_000)
+  assert.deepEqual(claimedPaused, { ok: true, paused: 1 }, '执行中的任务也可暂停并作废 token')
+  assert.equal(await claimDistributionJob(db, created.id, reissuedAfterResume.token, base + 8_000), null)
+  assert.equal((await listDistributionJobs(db, { status: 'paused' })).total, 1)
+
+  await deleteDistributionJob(db, created.id)
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM distribution_jobs WHERE id = ?').get(created.id).n, 0, '暂停中的任务可直接删除')
+
+  const { id: cancellable } = await createDistributionJob(db, { ...ARTICLE, contentKey: 'pause-cancel' }, { now: base + 9_000 })
+  await pauseDistributionJob(db, cancellable, base + 9_100)
+  await cancelDistributionJob(db, cancellable, base + 9_200)
+  assert.equal(db.sqlite.prepare('SELECT status FROM distribution_jobs WHERE id = ?').get(cancellable).status, 'cancelled')
 })
 
 test('收尾状态按目标平台的成功结果计算', () => {
@@ -1032,6 +1080,26 @@ test('catchup starts next unclaimed article next day instead of continuing unfin
   assert.equal((await claimCatchupDay(db, now + 86400000)).job.id, second.id)
   const history = await distributionHistory(db)
   assert.equal(history.backlog.find((job) => job.id === first.id).complete, false)
+})
+
+test('暂停的补发任务不被每日领取，启动后可重新领取', async () => {
+  const db = await createD1()
+  const now = Date.parse('2026-12-16T08:00:00+08:00')
+  const raw = { title: 'Paused Catchup', url: 'https://2aran.com/articles/paused-catchup', contentKey: 'article:paused-catchup', markdown: '# P\\nBody', platformIds: ['juejin'] }
+  const first = await createDistributionJob(db, raw, { catchupOrder: 1, now })
+  const second = await createDistributionJob(db, { ...raw, title: 'Next Catchup', url: 'https://2aran.com/articles/next-catchup', contentKey: 'article:next-catchup', plannedAt: now }, { catchupOrder: 2, now })
+  await pauseDistributionJob(db, first.id, now + 100)
+  const claimed = await claimCatchupDay(db, now + 200)
+  assert.equal(claimed.job.id, second.id, '暂停的第一篇被跳过')
+
+  const db2 = await createD1()
+  const only = await createDistributionJob(db2, raw, { catchupOrder: 1, now })
+  await pauseDistributionJob(db2, only.id, now + 100)
+  assert.equal((await claimCatchupDay(db2, now + 200)).job, null)
+  assert.equal((await readCatchupDay(db2, await distributionHistory(db2), now + 300)).jobId, null)
+  await resumeDistributionJob(db2, only.id, now + 400)
+  const afterResume = await claimCatchupDay(db2, now + 500)
+  assert.equal(afterResume.job.id, only.id)
 })
 
 test('catchup requires daily allocation and filters reviewing/published from retries', async () => {

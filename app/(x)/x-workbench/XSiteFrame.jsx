@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
-import { IconBook2, IconDownload, IconRobot, IconSparkles } from '@tabler/icons-react'
+import { IconBook2, IconDownload, IconRobot } from '@tabler/icons-react'
 
 import AccountMenu, { MAIN_SITE } from './AccountMenu'
 import XBrandMark from './XBrandMark'
@@ -15,7 +15,6 @@ import u from './ui.module.css'
 const TAB_ICONS = {
   agents: IconRobot,
   theory: IconBook2,
-  grokbot: IconSparkles,
 }
 
 export default function XSiteFrame({ active, children }) {

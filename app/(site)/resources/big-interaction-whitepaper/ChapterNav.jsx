@@ -8,16 +8,33 @@ import styles from './chapterNav.module.css'
 
 const ACTIVATION_LINE = 164
 
+function groupItems(part) {
+  return part.groups ? part.groups.flatMap((group) => group.items || []) : (part.items || [])
+}
+
 export default function ChapterNav({ chapters = BOOK_GROUPS }) {
   const groups = chapters?.length ? chapters : BOOK_GROUPS
   const entries = useMemo(
-    () => groups.flatMap((group) => [
-      ...(group.id ? [{ id: group.id }] : []),
-      ...(group.items || []),
+    () => groups.flatMap((part) => [
+      ...(part.id ? [{ id: part.id }] : []),
+      ...(part.groups
+        ? part.groups.flatMap((group) => [
+            ...(group.id ? [{ id: group.id }] : []),
+            ...(group.items || []),
+          ])
+        : (part.items || [])),
     ]).filter((item) => item.id),
     [groups],
   )
   const ids = useMemo(() => entries.map((item) => item.id), [entries])
+  const chapterCount = useMemo(
+    () => groups.flatMap(groupItems).filter((item) => /^第.+章/.test(item.label || '')).length,
+    [groups],
+  )
+  const caption = useMemo(
+    () => groups.filter((part) => part.title).map((part) => part.title).join(' · '),
+    [groups],
+  )
   const [activeId, setActiveId] = useState(() => ids[0] || '')
   const [progress, setProgress] = useState(0)
   const listRef = useRef(null)
@@ -71,10 +88,10 @@ export default function ChapterNav({ chapters = BOOK_GROUPS }) {
       <div className={styles.head}>
         <div className={styles.headTop}>
           <p className={styles.kicker}>Contents</p>
-          <span className={styles.count}>{entries.length} 节</span>
+          <span className={styles.count}>{chapterCount} 章</span>
         </div>
         <p className={styles.title}>章节目录</p>
-        <p className={styles.caption}>方法 · 实践 · 内容生产线 · 复盘</p>
+        <p className={styles.caption}>{caption}</p>
         <div className={styles.progressRow}>
           <span>阅读进度</span>
           <strong>{progress}%</strong>
@@ -88,30 +105,53 @@ export default function ChapterNav({ chapters = BOOK_GROUPS }) {
           <section key={group.id || group.heading || index} className={styles.group}>
             {group.id ? (
               <a href={`#${group.id}`} data-toc-id={group.id} className={styles.groupHead} aria-current={group.id === activeId ? 'location' : undefined}>
-                <span className={styles.groupNo}>{String(index + 1).padStart(2, '0')}</span>
+                <span className={styles.groupNo}>{group.badge || String(index + 1).padStart(2, '0')}</span>
                 <span>{group.heading}</span>
               </a>
             ) : (
               <p className={styles.groupHead}>
-                <span className={styles.groupNo}>{String(index + 1).padStart(2, '0')}</span>
+                <span className={styles.groupNo}>{group.badge || String(index + 1).padStart(2, '0')}</span>
                 <span>{group.heading}</span>
               </p>
             )}
-            <ol className={styles.items}>
-              {group.items.map((chapter) => (
-                <li key={chapter.id || chapter.href}>
-                  <a
-                    href={chapter.href || `#${chapter.id}`}
-                    data-toc-id={chapter.id || chapter.href}
-                    aria-current={chapter.id === activeId ? 'true' : undefined}
-                    className={`${styles.item} ${chapter.depth ? styles['depth' + Math.min(chapter.depth, 2)] : ''}`}
-                  >
-                    <span className={styles.dot} aria-hidden="true" />
-                    <span>{chapter.label}</span>
-                  </a>
-                </li>
-              ))}
-            </ol>
+            {group.groups ? group.groups.map((subgroup) => (
+              <div key={subgroup.id || subgroup.heading} className={styles.subgroup}>
+                {subgroup.id ? (
+                  <a href={`#${subgroup.id}`} data-toc-id={subgroup.id} className={styles.subgroupHead} aria-current={subgroup.id === activeId ? 'location' : undefined}>{subgroup.heading}</a>
+                ) : <p className={styles.subgroupHead}>{subgroup.heading}</p>}
+                <ol className={styles.items}>
+                  {(subgroup.items || []).map((chapter) => (
+                    <li key={chapter.id || chapter.href}>
+                      <a
+                        href={chapter.href || `#${chapter.id}`}
+                        data-toc-id={chapter.id || chapter.href}
+                        aria-current={chapter.id === activeId ? 'true' : undefined}
+                        className={`${styles.item} ${chapter.depth ? styles['depth' + Math.min(chapter.depth, 2)] : ''}`}
+                      >
+                        <span className={styles.dot} aria-hidden="true" />
+                        <span>{chapter.label}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )) : (
+              <ol className={styles.items}>
+                {(group.items || []).map((chapter) => (
+                  <li key={chapter.id || chapter.href}>
+                    <a
+                      href={chapter.href || `#${chapter.id}`}
+                      data-toc-id={chapter.id || chapter.href}
+                      aria-current={chapter.id === activeId ? 'true' : undefined}
+                      className={`${styles.item} ${chapter.depth ? styles['depth' + Math.min(chapter.depth, 2)] : ''}`}
+                    >
+                      <span className={styles.dot} aria-hidden="true" />
+                      <span>{chapter.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            )}
           </section>
         ))}
       </div>

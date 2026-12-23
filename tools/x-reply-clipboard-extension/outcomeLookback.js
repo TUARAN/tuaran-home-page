@@ -2,10 +2,8 @@
   "use strict";
   const KEY = "xrcOutcomeLookback:v1";
   const INTERVAL = 6 * 3600000;
-  function allowed(plan, runtime, due, now) {
-    return Boolean(plan?.enabled && !plan.current && !due?.length
-      && !Object.values(plan.items || {}).some(item => item.blocked || Number(item.resumeAt) > now)
-      && !Object.values(runtime?.tasks || {}).some(task => task.running || ["running", "starting", "waiting", "paused", "stopping"].includes(task.phase)));
+  function allowed(plan) {
+    return Boolean(plan?.enabled)
   }
   function target(account, slot, results, now) {
     if (!/^[a-z0-9_]{1,15}$/.test(account)) return null;

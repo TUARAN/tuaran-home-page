@@ -139,6 +139,7 @@ export default function WorkbenchClient() {
         <p className={u.sectionQ}>选择平台，查看账号、插件与互动现场</p>
       </div>
       <PlatformPicker platform={platform} onChange={setPlatform} />
+      <p className={s.cadenceNote}>回报节奏：插件约 1–2 分钟心跳，5 分钟无心跳算离线；动作成功后上报回执；X 日报约每小时汇总；账号资料随心跳约 2 分钟更新；X 粉丝/关注快照在排班空闲时约每 6 小时回查。</p>
           </section>
           {platform === 'juejin' ? (
             <section className={u.section}>

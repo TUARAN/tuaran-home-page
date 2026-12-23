@@ -4,7 +4,7 @@ const ERRORS = {
   UNAUTHENTICATED: '请先登录',
   INVALID_HANDLE: '账号名只能是 1–15 位字母、数字或下划线',
   ACCOUNT_LIMIT: '已达到账号数量上限',
-  ACCOUNT_NOT_BOUND: '请先在「智能体」里绑定这个 X 账号',
+  ACCOUNT_NOT_BOUND: '请先在「大互动智能体」里绑定这个 X 账号',
   PRINCIPLE_CONFLICT: '内容与智能体原则冲突，请换一种写法',
   MEMORY_FULL: '记忆已满',
   QUOTA_EXCEEDED: '本月额度已用完',

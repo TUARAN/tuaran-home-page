@@ -4,6 +4,9 @@
 
 ## 目录
 
+- `site/` 是唯一静态发布目录，包含脱敏首页、样式和脚本。
+- `public/` 是原有详情页的源文件目录。部署脚本只将其白名单文件打包到临时 Functions 模块，禁止将该目录直接发布为静态站点。仓库公开，历史资料仍须在提交前脱敏。
+
 - `public/data.js`：看板结构化数据，历史对接记录从该文件渲染。
 - `public/app.js`：交互、筛选、章节展开与 ECharts 图表。
 - `public/styles.css`：独立站样式，支持深色模式和移动端。
@@ -21,14 +24,14 @@
 
 公开数据不得写入真实凭证、完整实例路径和未脱敏资源 ID。
 
-## 本地预览
+## 本地验证
 
 ```sh
-python3 -m http.server 8788 --directory public
+node --test standalone/oas-chatbot-dashboard/monitor/*.test.mjs standalone/oas-chatbot-dashboard/monitor/test.mjs
 node standalone/oas-chatbot-dashboard/check-data.mjs
 ```
 
-打开 `http://127.0.0.1:8788/`。`check-data.mjs` 会校验数据结构、状态取值、章节数量、`noindex` 配置和敏感标识脱敏结果。
+`check-data.mjs` 会校验数据结构、状态取值、章节数量、`noindex` 配置和敏感标识脱敏结果。
 
 ## 部署
 
@@ -44,7 +47,7 @@ node standalone/oas-chatbot-dashboard/check-data.mjs
 
 ## 本地巡检与数据同步
 
-仅在登录用户的 Mac 上按系统时区的双数整点运行，默认北京时间 00:00、02:00 … 22:00。Pages 只处理登录、静态资源和历史查询。页面每分钟读取 D1 快照，不调用 OAS。无云端定时器、无远程触发接口。
+仅在登录用户的 Mac 上按系统时区的双数整点运行，默认北京时间 00:00、02:00 … 22:00。Pages 提供概览、登录、静态资源、访问统计和历史查询。页面每分钟读取 D1 快照，不调用 OAS。无云端定时器、无远程触发接口。
 
 - 首次准备独立数据库后，用 Wrangler 在此目录执行 `wrangler d1 execute HEALTH --remote --file monitor/schema.sql`。部署 Pages 用 `./deploy.sh`，不要把探测密钥配置到网站。
 - 安装或更新时执行 `./monitor/install-mac.sh <本机密钥 JSON 路径> <长期可用的 Wrangler 绝对路径>`。本机文件包含 UAT_URL（实例根路径，含尾斜线）、UAT_LOGIN（账号与密码以冒号分隔）、MEM_KEY、TOOLS_KEY、TEMPLATE。安装器复制运行文件与私有配置到 `~/Library/Application Support/oas-hourly/` 并注册 LaunchAgent。
@@ -55,11 +58,13 @@ node standalone/oas-chatbot-dashboard/check-data.mjs
 
 ## 访问控制
 
-Pages 的生产、预览环境都要单独设置加密变量 `DASH_AUTH`，JSON 包含 `login`（账号与密码以冒号分隔）及 `key`（随机 32 字节的十六进制字符串）。登录前仅提供登录表单，所有静态资源和历史接口均经 Pages 中间件鉴权。缺少密钥时关闭访问。会话最长 12 小时，仅在当前主机有效。变更密码时同时轮换签名密钥并重新部署，清理仍可访问的旧版本。运行 `node --test monitor/auth.test.mjs` 校验会话和资源访问。
+Pages 的生产、预览环境都要单独设置加密变量 `DASH_AUTH`，JSON 包含 `login`（账号与密码以冒号分隔）及 `key`（随机 32 字节的十六进制字符串）。首页展示两种环境最近一次巡检的时间和汇总计数。正式环境只检查入口资源。登录后才能访问 `/details`、详情资源和历史接口。缺少密钥时详情和统计写入关闭。会话最长 12 小时。更换密码时同时轮换签名密钥并清理旧版本。
 
-## 每日访问量
+登录和访问上报分别按来源地址限流，每 10 分钟最多 10 次登录尝试，每分钟最多 60 次访问上报。D1 仅保存限流窗口内的签名标识和计数，过期记录在后续请求时清理。同一出口下的用户共用额度。限流不能保证统计完全排除自动请求。
 
-登录后看板每次加载向同源 `POST /api/visit` 上报一次，页脚显示加载时的当日 PV、UV。按北京时间零点换日，按主机名隔离预览与生产数据。历史刷新、切换章节、登录页和 Mac 巡检不计入。UV 按每日随机 Cookie 识别浏览器，清除 Cookie 或更换浏览器会重新计数。D1 按天和浏览器累计次数，不记录 IP、账号或浏览器指纹。部署脚本会先幂等执行 monitor/schema.sql，已有巡检记录保留。
+## 累计访问量
+
+公开概览和登录后的详情页每次加载各计一次 PV。登录表单、自动刷新数据和本机巡检不计入。不同主机分别统计。UV 按浏览器随机 Cookie 跨日去重，有效期随访问续期一年。清除 Cookie 或更换浏览器会重新计数。历史 PV 全部保留，旧版每日轮换的访客标识无法跨日合并。部署脚本先幂等执行 `monitor/schema.sql`，再发布站点。
 
 ## 正式环境巡检
 

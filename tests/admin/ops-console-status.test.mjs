@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { AUTOMATION_GITHUB_WORKFLOWS } from '../../lib/automation/automationRunStats.js'
+import { listWorkspaceChildren, getAdminWorkspace } from '../../lib/admin/adminRoutes.js'
 
 import {
   AUTOMATION_REGISTRY,
@@ -81,4 +83,31 @@ test('更新日志自动归纳不再显示待首次运行', () => {
   assert.equal(item.autoRun, true)
   assert.doesNotMatch(item.lastRun, /待首次运行/)
   assert.match(item.entry, /changelog-update\.yml/)
+})
+
+test('每日生文与前端周刊分别定位到云端生文计划和周刊生产仓', () => {
+  const items = listWorkspaceChildren(getAdminWorkspace('/admin/automation'))
+  const taskFor = (label) => {
+    const link = items.find(item => item.label === label)
+    const url = new URL(link.href, 'https://admin.2aran.com')
+    assert.equal(url.pathname, '/admin/ops')
+    const tasks = AUTOMATION_REGISTRY.filter(item => item.id === url.searchParams.get('task'))
+    assert.equal(tasks.length, 1)
+    assert.equal(tasks[0].scope, 'cloud')
+    assert.equal(tasks[0].autoRun, true)
+    return tasks[0]
+  }
+  const daily = taskFor('每日生文')
+  assert.match(daily.entry, /Grokbot/)
+  assert.match(daily.trigger, /每天 10:00（北京时间）/)
+  assert.deepEqual(daily.artifacts, ['转译 2 篇', '人物 2 篇', '公司观察 2 篇', '社会观察 2 篇', '资源整理或推荐 2 篇'])
+  assert.match(daily.description, /无需 Mac 在线.*转译和人物沿用.*当天舆情.*每天一家 A 股.*当天热榜.*纯娱乐花边.*站内尚未推荐/)
+  assert.equal(AUTOMATION_GITHUB_WORKFLOWS[daily.id], undefined)
+  const weekly = taskFor('前端周刊')
+  assert.match(weekly.trigger, /周一 07:00 同步，周四 07:00 补检/)
+  assert.deepEqual(AUTOMATION_GITHUB_WORKFLOWS[weekly.id], {
+    repo: 'TUARAN/frontend-weekly-digest-cn', file: 'weekly-sync.yml',
+  })
+  assert.equal(weekly.outputHref, 'https://weekly.2aran.com/')
+  assert.equal(weekly.entry, 'https://github.com/TUARAN/frontend-weekly-digest-cn/actions/workflows/weekly-sync.yml')
 })

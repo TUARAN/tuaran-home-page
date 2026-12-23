@@ -6,7 +6,7 @@ export const WORKBENCH_MENU_GROUPS = [
     id: 'product',
     label: '产品',
     items: [
-      { id: 'agents', label: '大互动智能体', short: '大互动智能体', href: '/x-workbench#agents' },
+      { id: 'agents', label: '大互动智能体', short: '大互动智能体', href: '/x-workbench' },
     ],
   },
   {
@@ -29,7 +29,7 @@ const PAGE_SEQUENCE = [
 // 当前页所属分组，以及按导航顺序的上一页 / 下一页。智能体页的 active 是 /x-workbench。
 // 圆桌已并入智能体页的日历区域；独立 /roundtable 页仍归在产品分组。
 export function xPageNeighbors(active) {
-  const key = active === '/calendar' ? '/roundtable' : active === '/docs' ? '/theory' : active === '/x-workbench' ? '/x-workbench#agents' : active
+  const key = active === '/calendar' ? '/roundtable' : active === '/docs' ? '/theory' : active
   if (key === '/roundtable') {
     return {
       group: WORKBENCH_MENU_GROUPS[0],

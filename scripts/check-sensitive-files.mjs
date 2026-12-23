@@ -33,6 +33,7 @@ const allowedExactNames = new Set([
   'public/resources/ethereum-whitepaper/Ethereum_Whitepaper_Buterin_2014.pdf',
   'public/resources/jianguo-fanglye/NLC416-01jh003731-18241-jianguo-fanglye.pdf',
   'public/resources/tapeout-protocol/TapeOut-Protocol.pdf',
+  'public/research-media/2026-12-23-kimi-k3-2-flash/06-hnscc-manuscript.pdf',
 ])
 
 const blockedExtensions = [

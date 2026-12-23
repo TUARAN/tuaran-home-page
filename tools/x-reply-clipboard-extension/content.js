@@ -383,7 +383,7 @@
   let scheduleDeskOpen = false;
   let alertsDeskOpen = false;
   let homeLiveTab = "now";
-  let homeTodayCategory = "comment";
+  let homeTodayCategory = "talk";
   let homeScheduleCarouselPage = 0;
   let homeScheduleCarouselTimer = 0;
   const HOME_SCHEDULE_VISIBLE = 3;
@@ -1509,34 +1509,19 @@
   const REPORT_METRICS = ["comments", "timelineComments", "notificationComments", "kolComments", "likes", "follows", "unfollows", "followBacks", "posts", "prunes", "replyPrunes", "articleDrafts", "siteForwards", "communityShares"];
   // 低频工具的后台入口：复用 X 站「账号与插件」页，远程启停与排班都在那里。
   const ADMIN_TOOLS_URL = "https://x.2aran.com/x-workbench/ops#plugin-console";
-  // 四类意图：互动（评论 + 点赞）、发帖（含文章与社群）、互关、清理。
+  // 类别来自七类动作正本 actionTaxonomy.js；没有任务的类别（感知）不占位置。
   // 内部任务模式不变，排班和统计数据照旧按模式记录，只在界面上归并。
-  const TASK_CATEGORIES = Object.freeze([
-    { id: "comment", label: "互动", icon: "✎" },
-    { id: "post", label: "发帖", icon: "▣" },
-    { id: "follow", label: "互关", icon: "↗" },
-    { id: "clean", label: "清理", icon: "✧" }
-  ]);
-  const TASK_CATEGORY_BY_MODE = Object.freeze({
-    timeline: "comment", notifications: "comment", "reply-dm": "comment", kol: "comment",
-    "likes-posts": "comment", "likes-replies": "comment",
-    "mutual-followBack": "follow", "mutual-targetFollow": "follow", "mutual-unfollow": "follow", "mutual-unfollowNonSc": "follow",
-    poster: "post", "poster-en": "post", "poster-premium": "post", "poster-x": "post", "poster-mutual": "post", "poster-xhs": "post", article: "post", "site-forward": "post",
-    "community-share": "post",
-    "community-copy": "post",
-    "prune-posts": "clean", "prune-replies": "clean"
-  });
+  const TAXONOMY = globalThis.InteractionTaxonomy;
+  const TASK_CATEGORIES = Object.freeze(TAXONOMY.CATEGORIES.filter(({ id }) => Object.values(TAXONOMY.TASKS.x).includes(id)));
   const TODAY_TASKS = [
-    ["notifications", "评论回复", "comment", "notificationComments"], ["timeline", "评论首页", "comment", "timelineComments"], ["kol", "评论大V", "comment", "kolComments"],
-    ["likes-posts", "点赞帖子", "comment"], ["likes-replies", "点赞评论", "comment"],
-    ["mutual-followBack", "回关粉丝", "follow", "followBacks"], ["mutual-targetFollow", "关注候选", "follow", "follows"],
-    ["mutual-unfollow", "清理未回关", "follow", "unfollows"], ["mutual-unfollowNonSc", "清理非简中", "follow", "unfollows"],
-    ["poster-premium", "发布文字图片帖", "post"], ["poster", "发布热点帖", "post"], ["poster-en", "发布英文帖", "post"], ["poster-x", "发布X主题帖", "post"], ["poster-mutual", "发布互关帖", "post"], ["article", "写文章", "post", "articleDrafts"], ["site-forward", "转发站长帖", "post", "siteForwards"],
-    ["community-share", "分发社群帖", "post", "communityShares"],
-
-    ["community-copy", "发送社群问候", "post", "communityShares"],
-    ["prune-posts", "清理低质帖", "clean", "prunes"], ["prune-replies", "清理差评论", "clean", "replyPrunes"]
-
+    ["notifications", "评论回复", "notificationComments"], ["timeline", "评论首页", "timelineComments"], ["kol", "评论大V", "kolComments"],
+    ["likes-posts", "点赞帖子"], ["likes-replies", "点赞评论"],
+    ["mutual-followBack", "回关粉丝", "followBacks"], ["mutual-targetFollow", "关注候选", "follows"],
+    ["mutual-unfollow", "清理未回关", "unfollows"], ["mutual-unfollowNonSc", "清理非简中", "unfollows"],
+    ["poster-premium", "发布文字图片帖"], ["poster", "发布热点帖"], ["poster-en", "发布英文帖"], ["poster-x", "发布X主题帖"], ["poster-mutual", "发布互关帖"], ["article", "写文章", "articleDrafts"], ["site-forward", "转发站长帖", "siteForwards"],
+    ["community-share", "分发社群帖"],
+    ["community-copy", "发送社群问候"],
+    ["prune-posts", "清理低质帖", "prunes"], ["prune-replies", "清理差评论", "replyPrunes"]
   ];
   const MUTUAL_ACTIVE_KEY = "xrcMutualActiveMode";
   const reportBoards = new WeakMap();
@@ -1566,7 +1551,7 @@
   function syncHomeTodayTabs(panel, category = homeTodayCategory) {
     const plate = panel?.querySelector("[data-xrc-today-plate]");
     if (!plate) return;
-    const next = TASK_CATEGORIES.some((item) => item.id === category) ? category : "comment";
+    const next = TASK_CATEGORIES.some((item) => item.id === category) ? category : "talk";
     homeTodayCategory = next;
     plate.dataset.todayCategory = next;
     plate.querySelectorAll("[data-xrc-today-tab]").forEach((button) => {
@@ -1602,11 +1587,19 @@
     const comments = Math.max(counts.comments || 0, timeline + notifications + kol);
     strip.removeAttribute("title");
     strip.setAttribute("aria-label", `${today} · ${scopeLabel} · 今日已确认成功的动作`);
+    const taskCounts = {};
+    for (const row of scoped) {
+      for (const [mode, value] of Object.entries(row.taskCounts || {})) taskCounts[mode] = (taskCounts[mode] || 0) + Math.max(0, Number(value) || 0);
+    }
+    // 分发社群帖与社群问候共用 communityShares 一个合计，按任务计数拆开，避免两类重复计数。
+    const greetings = Math.min(counts.communityShares, taskCounts["community-copy"] || 0);
     const categories = {
-      comment: comments + counts.likes,
-      post: counts.posts + counts.articleDrafts + counts.siteForwards + counts.communityShares,
-      follow: counts.follows + counts.followBacks + counts.unfollows,
-      clean: counts.prunes + counts.replyPrunes
+      express: counts.likes,
+      talk: comments + greetings,
+      spread: counts.siteForwards + counts.communityShares - greetings,
+      connect: counts.follows + counts.followBacks,
+      create: counts.posts + counts.articleDrafts,
+      close: counts.unfollows + counts.prunes + counts.replyPrunes
     };
     for (const [category, total] of Object.entries(categories)) {
       const node = strip.querySelector(`[data-xrc-today-category="${category}"]`);
@@ -1614,13 +1607,9 @@
       const agentNode = panel.querySelector(`[data-xrc-agent-today="${category}"]`);
       if (agentNode) agentNode.textContent = String(total);
     }
-    const taskCounts = {};
-    for (const row of scoped) {
-      for (const [mode, value] of Object.entries(row.taskCounts || {})) taskCounts[mode] = (taskCounts[mode] || 0) + Math.max(0, Number(value) || 0);
-    }
     const likesKnown = (taskCounts["likes-posts"] || 0) + (taskCounts["likes-replies"] || 0);
     const postsKnown = (taskCounts.poster || 0) + (taskCounts["poster-en"] || 0) + (taskCounts["poster-premium"] || 0) + (taskCounts["poster-x"] || 0) + (taskCounts["poster-mutual"] || 0);
-    for (const [mode, , , metric] of TODAY_TASKS) {
+    for (const [mode, , metric] of TODAY_TASKS) {
       const node = strip.querySelector(`[data-xrc-today-task="${mode}"]`);
       if (!node) continue;
       const unknown = !metric && (mode.startsWith("likes-") ? counts.likes > likesKnown : counts.posts > postsKnown);
@@ -3846,8 +3835,7 @@
   }
 
   function taskCategory(mode) {
-    const id = TASK_CATEGORY_BY_MODE[mode];
-    return TASK_CATEGORIES.find((category) => category.id === id) || null;
+    return TAXONOMY.categoryOf("x", mode);
   }
 
   function paintScheduleBoard(dialog) {
@@ -3980,7 +3968,7 @@
       const status = row.querySelector(".xrc-schedule-item-status");
       if (label) {
         const category = taskCategory(task.mode);
-        const signature = `${phase}|${pulse}|${task.label}|${category?.[0] || ""}|${focusDeferred ? "" : taskSchedule.manualFocusMode || ""}`;
+        const signature = `${phase}|${pulse}|${task.label}|${category?.id || ""}|${focusDeferred ? "" : taskSchedule.manualFocusMode || ""}`;
         if (label.dataset.xrcLabelSignature !== signature) {
           label.replaceChildren();
           if (phase) {
@@ -9921,7 +9909,7 @@
         </div>
         <div class="xrc-agent" data-xrc-agent-home aria-label="对话"></div>
         <div class="xrc-today-strip" data-xrc-today-summary aria-label="今日统计">
-          <section class="xrc-plate xrc-today-plate" data-xrc-today-plate data-today-category="comment">
+          <section class="xrc-plate xrc-today-plate" data-xrc-today-plate data-today-category="talk">
             <header class="xrc-plate-head">
               <b>01</b>
               <span><strong>今日大互动</strong></span>
@@ -9929,14 +9917,14 @@
             </header>
             <div class="xrc-today-categories" role="tablist" aria-label="今日类别">
               ${TASK_CATEGORIES.map((category) => {
-                const selected = category.id === "comment";
+                const selected = category.id === "talk";
                 return `<button type="button" role="tab" class="xrc-today-category${selected ? " is-active" : ""}" data-xrc-today-tab="${category.id}" data-category="${category.id}" aria-selected="${selected ? "true" : "false"}" tabindex="${selected ? "0" : "-1"}"><span class="xrc-today-category-name"><i aria-hidden="true">${category.icon}</i>${category.label}</span><b data-xrc-today-category="${category.id}">0</b></button>`;
               }).join("")}
             </div>
             <div class="xrc-today-detail">
-              <div class="xrc-today-tasks" data-xrc-today-tasks aria-label="评论类任务今日统计">
-                ${TODAY_TASKS.map(([mode, label, category]) => `<button type="button" class="xrc-today-task" data-category="${category}" data-xrc-today-task-open="${mode}"${category === "comment" ? "" : " hidden"} title="展开任务卡 · ${label}"><span>${label}</span><b data-xrc-today-task="${mode}">0</b></button>`).join("")}
-                <button type="button" class="xrc-today-task" data-category="comment" data-xrc-today-task-open="reply-dm" title="打开个人私信检查"><span>回复私信</span><b>›</b></button>
+              <div class="xrc-today-tasks" data-xrc-today-tasks aria-label="对话类任务今日统计">
+                ${TODAY_TASKS.map(([mode, label]) => `<button type="button" class="xrc-today-task" data-category="${taskCategory(mode)?.id || ""}" data-xrc-today-task-open="${mode}"${taskCategory(mode)?.id === "talk" ? "" : " hidden"} title="展开任务卡 · ${label}"><span>${label}</span><b data-xrc-today-task="${mode}">0</b></button>`).join("")}
+                <button type="button" class="xrc-today-task" data-category="talk" data-xrc-today-task-open="reply-dm" title="打开个人私信检查"><span>回复私信</span><b>›</b></button>
               </div>
             </div>
             <div class="xrc-idle-window-alert" data-xrc-idle-window-alert hidden aria-live="polite"></div>

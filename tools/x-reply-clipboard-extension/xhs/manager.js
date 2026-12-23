@@ -405,6 +405,11 @@
   syncRoute();
   setInterval(syncRoute, 1000);
   chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
+    if (message?.type !== "xhsia-activity-probe" || message.task !== "private") return undefined;
+    sendResponse({ task: "private", running: state.running });
+    return false;
+  });
+  chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
     if (message?.type !== "xhsia-run-task" || message.task !== "private") return undefined;
     if (!/^\/new\/note-manager(?:\/|$)/u.test(location.pathname)) return undefined;
     run().then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));

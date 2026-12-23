@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.46.0"; } catch { return "5.46.0"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.47.0"; } catch { return "5.47.0"; }
   })();
 
   let panel;

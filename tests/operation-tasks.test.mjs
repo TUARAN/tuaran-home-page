@@ -9,6 +9,7 @@ import * as records from '../lib/admin/operationRecords.js'
 import {
   OPERATION_TASK_HANDOVER_NOTES,
   OPERATION_TASK_RECORDINGS,
+  OPERATION_TASK_T3_STRATEGY,
 } from '../lib/admin/operationTasks.js'
 
 test('自动运营任务台记录 Grokbot 的 ego lite 操作汇总与口径', () => {
@@ -33,7 +34,19 @@ test('自动运营任务台记录 Grokbot 的 ego lite 操作汇总与口径', (
   assert.equal(actions['dismiss-restore-prompt'].count, '至少 9')
   assert.equal(actions['close-extra-tabs'].count, '0')
   assert.match(actions['dismiss-restore-prompt'].result, /不算恢复/)
-  assert.doesNotMatch(JSON.stringify([...OPERATION_TASK_RECORDINGS, ...OPERATION_TASK_HANDOVER_NOTES]), /今天/)
+  assert.deepEqual(
+    OPERATION_TASK_T3_STRATEGY.notes.map((note) => note.area),
+    ['巡检节奏', '前置预警', '平台范围', '恢复与页签', '安全边界', '每日同步']
+  )
+  assert.match(OPERATION_TASK_T3_STRATEGY.summary, /08–20 点每小时巡检/)
+  assert.match(OPERATION_TASK_T3_STRATEGY.notes[0].note, /08:00–20:00 每小时/)
+  assert.match(OPERATION_TASK_T3_STRATEGY.notes[1].note, /不等站长提醒/)
+  assert.match(OPERATION_TASK_T3_STRATEGY.notes[5].note, /21:00 发布当天汇总/)
+  assert.doesNotMatch(JSON.stringify([
+    ...OPERATION_TASK_RECORDINGS,
+    ...OPERATION_TASK_HANDOVER_NOTES,
+    OPERATION_TASK_T3_STRATEGY,
+  ]), /今天/)
 })
 
 test('自动运营任务台只读展示记录并接入自动化中心', async () => {
@@ -87,10 +100,13 @@ test('同一张表中 T3 与 Grokbot 各一行，详情显示真实动作和结�
   assert.equal(html.match(/aria-haspopup="dialog"/g).length, 2)
   assert.match(html, /管理页签 1 次/)
   assert.match(html, /约 104 次/)
+  assert.match(html, /08–20 点每小时巡检/)
   assert.doesNotMatch(html, /关闭重复页|交接复盘|心跳|未验收|<dialog/)
   const live = render(TaskDialog, { record: rows[0] })
   assert.match(live, /每天 21:00 汇总（北京时间）/)
-  assert.match(live, /<dialog.*关闭详情.*仍未恢复.*关闭重复页/s)
+  assert.match(live, /当前策略/)
+  assert.match(live, /08:00–20:00 每小时/)
+  assert.match(live, /<dialog.*关闭详情.*当前策略.*仍未恢复.*关闭重复页/s)
   assert.doesNotMatch(live, /交接复盘|心跳|后台重开整个/)
   const history = render(TaskDialog, { record: rows[1] })
   assert.match(history, /约 104 次.*下限.*交接复盘.*页签管理/s)

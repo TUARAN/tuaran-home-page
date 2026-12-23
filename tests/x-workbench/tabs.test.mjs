@@ -14,7 +14,7 @@ test('X大互动导航收束为智能体产品与读本', async () => {
     assert.equal(labels.includes(removed), false)
   }
   assert.deepEqual(WORKBENCH_MENU_ITEMS.filter((item) => item.href).map((item) => [item.label, item.href, Boolean(item.external)]), [
-    ['大互动智能体', '/x-workbench#agents', false],
+    ['大互动智能体', '/x-workbench', false],
     ['大互动理论', '/theory', false],
   ])
   assert.equal(WORKBENCH_MENU_GROUPS.some((group) => ['工作', '实践', '理论', '今日看板'].includes(group.label)), false)
@@ -39,6 +39,7 @@ test('公开首页展示账号池全部智能体，登录后台只留账号与�
 
   assert.match(frame, /帮助一批智能体/)
   assert.match(frame, /brandSloganEm/)
+  assert.match(await readFile(new URL('../../app/(x)/x-workbench/frame.module.css', import.meta.url), 'utf8'), /\.brandSloganEm \{[^}]*background: linear-gradient/s)
   assert.match(frame, /拿到创作者收益/)
   assert.doesNotMatch(`${client}\n${frame}`, /爆点、改写|搜账号/)
   assert.match(frame, /WORKBENCH_MENU_GROUPS/)

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "summary": {
     "routes": 282,
-    "redirects": 27,
-    "private": 76,
+    "redirects": 26,
+    "private": 77,
     "registeredStatic": 131,
     "indexable": 150,
     "canonical": 176,
@@ -281,8 +281,7 @@
     {
       "path": "/admin/automation",
       "file": "app/(admin)/admin/automation/page.jsx",
-      "kind": "redirect",
-      "redirect": "/admin/projects",
+      "kind": "private",
       "registered": false,
       "indexable": false,
       "sitemap": false,

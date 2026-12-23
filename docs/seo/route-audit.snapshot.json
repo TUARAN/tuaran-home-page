@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "summary": {
     "routes": 285,
-    "redirects": 27,
+    "redirects": 26,
     "private": 79,
-    "registeredStatic": 131,
+    "registeredStatic": 132,
     "indexable": 150,
     "canonical": 177,
     "openGraph": 105,
@@ -3307,8 +3307,7 @@
     {
       "path": "/resources/big-interaction-whitepaper/grokbot",
       "file": "app/(site)/resources/big-interaction-whitepaper/grokbot/page.jsx",
-      "kind": "redirect",
-      "redirect": "/theory#grokbot",
+      "kind": "static",
       "registered": true,
       "indexable": false,
       "sitemap": false,

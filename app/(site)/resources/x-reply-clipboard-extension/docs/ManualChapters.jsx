@@ -433,7 +433,7 @@ export function PracticeChapters() {
             <div id="task-shelf" className="scroll-mt-24 space-y-3">
               <h3 className="m-0 text-[15px] font-semibold text-[var(--site-ink)]">任务货架</h3>
               <p>能运行的任务按队列上，跑完一次回到队尾。还没到时间的先跳过，跳过时不挪位置。这句只在任务货架说明，任务页底部不再重复。</p>
-              <p>十九项现在都在架上。下架只改这份货架记录：任务还在完整扩展里，只是不能被选进新的派生清单。派生清单不是第二份源码。它记下选中的任务、这些任务要用的脚本，以及共用的队列、页面和回执。以后要做子插件，就按这份清单装配，不把排班和执行页签再复制一遍。</p>
+              <p>任务货架按动作类别列出完整扩展里的十九项任务。这里只是文档索引；实际参与排班时，在插件看板的对应任务卡里勾选。</p>
               <TaskShelf />
             </div>
             <div className="space-y-3">

@@ -8,13 +8,13 @@ import { WORKBENCH_PLATFORMS } from '../../lib/x/workbench/platforms.mjs'
 const root = new URL('../../', import.meta.url)
 const read = (rel) => readFile(new URL(rel, root), 'utf8')
 
-test('首页目录按页面顺序列出平台、账号、插件现场、圆桌', () => {
-  assert.deepEqual(homeSections('x').map((item) => item.label), ['宣传片', '平台', '账号', '插件现场', '圆桌'])
+test('首页目录按页面顺序列出平台现场、账号现场、插件现场、互动现场与圆桌', () => {
+  assert.deepEqual(homeSections('x').map((item) => item.label), ['宣传片', '平台现场', '账号现场', '插件现场', '互动现场', '圆桌'])
 })
 
-test('其他平台没有账号卡和圆桌，目录不留空链接', () => {
+test('其他平台账号现场使用独立锚点，并保留插件现场与互动现场', () => {
   for (const { id } of WORKBENCH_PLATFORMS.filter((item) => item.id !== 'x')) {
-    assert.deepEqual(homeSections(id).map((item) => item.id), ['promo', 'platforms', 'monitor'], id)
+    assert.deepEqual(homeSections(id).map((item) => item.id), ['promo', 'platforms', 'accounts', 'monitor', 'interactions'], id)
   }
 })
 

@@ -16,6 +16,8 @@
       const value = {
         displayName: String(data?.name || data?.login || login).slice(0, 60),
         profileUrl: String(data?.html_url || "https://github.com/" + login),
+        avatarUrl: String(data?.avatar_url || ""),
+        bio: String(data?.bio || "").trim().slice(0, 160),
         followers: Number.isSafeInteger(data?.followers) ? data.followers : null,
         following: Number.isSafeInteger(data?.following) ? data.following : null
       };

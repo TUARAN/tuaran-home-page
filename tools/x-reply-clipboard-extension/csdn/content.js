@@ -68,8 +68,11 @@
     const displayName = (nameNode?.querySelector("div")?.textContent || nameNode?.textContent || "").split(/\s+/)[0].trim();
     const followers = profileCount("粉丝", ".user-profile-head-info-r-c li");
     const following = profileCount("关注", ".user-profile-head-info-r-c li");
+    const avatarUrl = document.querySelector('.user-profile-head img[src*="avatar" i], .user-profile-head-info img, img[alt*="头像"]')?.src || "";
+    const bioMatch = (document.body.innerText || "").match(/个人简介[：:]\s*([^\n]+)/);
+    const bio = bioMatch ? bioMatch[1].trim().slice(0, 160) : "";
     if (!displayName && followers === null && following === null) return null;
-    return { displayName, profileUrl: `https://blog.csdn.net/${encodeURIComponent(handle)}`, followers, following };
+    return { displayName, profileUrl: `https://blog.csdn.net/${encodeURIComponent(handle)}`, avatarUrl, bio, followers, following };
   }
 
   function formatTime(value) {

@@ -7,9 +7,12 @@ stage_dir="$(mktemp -d "${TMPDIR:-/private/tmp}/oas-chatbot-dashboard-pages.XXXX
 trap 'rm -rf "$stage_dir"' EXIT
 
 cp "$project_dir/wrangler.toml" "$stage_dir/wrangler.toml"
-ln -s "$project_dir/public" "$stage_dir/public"
+cp -R "$project_dir/site" "$stage_dir/site"
+cp "$project_dir/public/vendor/echarts.min.js" "$stage_dir/site/charts.js"
+cp "$project_dir/public/monitor.css" "$stage_dir/site/panel.css"
 cp -R "$project_dir/functions" "$stage_dir/functions"
 cp -R "$project_dir/lib" "$stage_dir/lib"
+node "$project_dir/package-assets.mjs" "$stage_dir/lib/assets.js"
 
 cd "$stage_dir"
 "$repo_dir/node_modules/.bin/wrangler" d1 execute HEALTH --remote --file "$project_dir/monitor/schema.sql" --yes

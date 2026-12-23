@@ -1,0 +1,22 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const files = [
+  'index.html',
+  'app.js',
+  'monitor.js',
+  'data.js',
+  'styles.css',
+  'monitor.css',
+  'vendor/echarts.min.js',
+]
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css' }
+export function bundle() {
+  return files.map((file) => [
+    file === 'index.html' ? '/details' : '/' + file,
+    [types[file.split('.').pop()], readFileSync(new URL('public/' + file, import.meta.url), 'utf8')],
+  ])
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  writeFileSync(process.argv[2], 'export const privateAssets = new Map(' + JSON.stringify(bundle()) + ')\n')
+}

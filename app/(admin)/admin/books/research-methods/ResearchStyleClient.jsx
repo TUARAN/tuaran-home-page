@@ -394,7 +394,7 @@ function BookTranslationSection({ num, figure, table }) {
             '受众按读者选：技术稿用 --audience technical，大众稿保持默认 general。',
             'Humanizer-zh 只改腔调，不改事实、数字和确定程度；改完逐段对照原文核一次。',
             '收录时按流畅转译风格写来源说明与版权边界，翻译过程不写进标题和正文。',
-            '每日自动翻译流程走 DeepSeek，不在此列；人工收录的长文才走这两步。',
+            '人工收录的外文长文按这两步处理。Grokbot 云端「每日生文」中的转译沿用原有流程。',
           ]}
         />
       </BookSegment>

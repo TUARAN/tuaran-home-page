@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { IconX } from '@tabler/icons-react'
 
-import { ADMIN_NAV_GROUPS, ADMIN_HOST, CANONICAL_HOST, isActiveAdminPath, resolveActiveAdminChild } from '../../../lib/admin/adminRoutes'
+import { ADMIN_NAV_GROUPS, ADMIN_HOST, CANONICAL_HOST, isActiveAdminPath, resolveAdminTrail } from '../../../lib/admin/adminRoutes'
 import { AdminIcon } from '../../../lib/admin/adminIcons'
 
 function navItemClass(active) {
@@ -26,8 +26,7 @@ function badgeFor(item, badges) {
   return item.badgeKey && badges ? badges[item.badgeKey] : null
 }
 
-function PrimaryNavItem({ item, pathname, collapsed, badges, onNavigate, onAdminHost }) {
-  const active = isActiveAdminPath(pathname, item.href, item.activePaths)
+function PrimaryNavItem({ item, active, pathname, collapsed, badges, onNavigate, onAdminHost }) {
   const exact = isActiveAdminPath(pathname, item.href)
   const badge = badgeFor(item, badges)
   const externalHop = item.external && onAdminHost
@@ -99,7 +98,7 @@ export default function AdminSidebar({ pathname, search = '', collapsed = false,
   const canonicalHomeHref = onAdminHost ? `https://${CANONICAL_HOST}/` : '/'
   const overview = ADMIN_NAV_GROUPS.find((group) => group.id === 'overview')?.items?.[0]
   const workspaces = ADMIN_NAV_GROUPS.find((group) => group.id === 'workspaces')?.items || []
-  const activeChild = resolveActiveAdminChild(pathname, search)
+  const [activeWorkspace, activeChild] = resolveAdminTrail(pathname, search)
 
   return (
     <div className="flex h-full flex-col bg-white dark:bg-[#0f141c]">
@@ -133,6 +132,7 @@ export default function AdminSidebar({ pathname, search = '', collapsed = false,
         {overview ? (
           <PrimaryNavItem
             item={overview}
+            active={overview === activeWorkspace}
             pathname={pathname}
             collapsed={collapsed}
             badges={badges}
@@ -149,12 +149,13 @@ export default function AdminSidebar({ pathname, search = '', collapsed = false,
 
         <div className="space-y-1">
           {workspaces.map((item) => {
-            const active = isActiveAdminPath(pathname, item.href, item.activePaths)
+            const active = item === activeWorkspace
             const sections = workspaceSections(item)
             return (
               <div key={item.href}>
                 <PrimaryNavItem
                   item={item}
+                  active={active}
                   pathname={pathname}
                   collapsed={collapsed}
                   badges={badges}

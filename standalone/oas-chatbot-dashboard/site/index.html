@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <title>OAS × Chatbot · 联调概览</title>
+    <link rel="stylesheet" href="/overview.css" />
+    <link rel="stylesheet" href="/panel.css" />
+    <script defer src="/charts.js"></script>
+    <script defer src="/panel.js"></script>
+    <script defer src="/overview.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong>OAS <span>×</span> Chatbot</strong><a href="/login">登录查看详情 ↗</a>
+    </header>
+    <main>
+      <section class="intro">
+        <h1>智能体联调概览</h1>
+        <p>
+          联调基于中国移动 OAS 智能体平台和采用 AgentScope 框架的
+          Chatbot，验证模型对话、记忆与知识检索、沙箱和存储等能力。
+        </p>
+        <p>公开结果已脱敏，仅展示巡检状态和耗时趋势。实例标识、接口地址和排障记录不对外展示。</p>
+        <p>如有问题，请联系 <a href="tel:19802021453">19802021453</a></p>
+      </section>
+      <section class="content-width" id="monitor" aria-labelledby="monitor-title">
+        <div class="pulse-head">
+          <div>
+            <h2 id="monitor-title">服务巡检</h2>
+            <p id="scope"></p>
+            <p id="freshness" role="status">正在读取最近一轮…</p>
+          </div>
+          <div class="controls">
+            <label
+              >环境
+              <select id="environment">
+                <option value="uat">测试环境 UAT</option>
+                <option value="production">正式环境</option>
+              </select></label
+            >
+            <label
+              >历史范围
+              <select id="hours">
+                <option value="24">24 小时</option>
+                <option value="168">7 天</option>
+                <option value="720">30 天</option>
+              </select></label
+            >
+            <button id="reload" type="button">刷新</button>
+          </div>
+        </div>
+        <div id="stats"></div>
+        <article class="panel pulse-panel">
+          <div class="pulse-head">
+            <h2>服务状态与历史</h2>
+            <label
+              >查看轮次
+              <select id="round" aria-label="查看巡检轮次"></select
+            ></label>
+          </div>
+          <div id="legend">每 2 小时巡检 · 北京时间 · 页面每分钟刷新</div>
+          <div id="matrix"></div>
+          <p id="coverage"></p>
+        </article>
+        <article class="panel pulse-panel">
+          <div class="pulse-head">
+            <h2>响应耗时</h2>
+            <select aria-label="选择耗时曲线" id="metric"></select>
+          </div>
+          <div id="latency" role="img" aria-label="所选巡检项目各次耗时"></div>
+          <p id="timing"></p>
+        </article>
+        <details class="pulse-panel panel">
+          <summary>巡检口径与边界</summary>
+          <p>
+            测试环境验证应用与模型、记忆与知识检索、沙箱和网络存储。正式环境只检查公开首页、脚本和样式，未测登录与业务功能。
+          </p>
+          <p>
+            灰色表示未执行或缺少记录。重复召回标记为异常。耗时按 100 毫秒取整，不足 100 毫秒按 100
+            毫秒显示，包含等待和重试。详细记录需登录查看。
+          </p>
+        </details>
+      </section>
+      <noscript>启用 JavaScript 后可查看巡检结果和访问统计。</noscript>
+    </main>
+    <footer>
+      <div id="visits">正在读取累计访问量…</div>
+      <small
+        >UV 按浏览器标识估算。旧版每日更换标识，历史访客跨日可能重复计数。清除 Cookie
+        或更换浏览器也会重新计数。</small
+      >
+    </footer>
+  </body>
+</html>

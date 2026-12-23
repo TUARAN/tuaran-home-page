@@ -531,31 +531,131 @@ test('新平台配置默认全选，显式关闭不覆盖，掘金旧高频配�
   assert.match(content, /core.draftSavedStatus/)
 })
 
-test('掘金旧版 classic 账号生成文章只等待草稿保存，未确认时不计成功', async () => {
+test('掘金文章先等编辑器就绪并写入正文再填标题，Markdown 与富文本均可保存', async () => {
   const source = read('juejin/content.js')
-  for (const saved of [false, true]) {
-    const title = { value: '' }
-    const actions = []
-    const ctx = {
-      core: jj, status() {}, wait: async () => {}, isSiteActive: async () => true,
-      generate: async () => ({ title: '测试标题', body: '正文', sourceId: 'source' }),
-      load: async () => ({ settings: { mode: 'classic', enabled: { article: true } } }),
-      setInput(node, value) { node.value = value },
-      setMarkdown: async () => true,
-      q(selector) {
-        if (selector.startsWith('input.title-input')) return title
-        if (selector === '.CodeMirror') return null
-        assert.equal(selector, '.editor-header .status-text')
-        return { textContent: saved ? '已保存' : '保存中' }
-      },
-      updateBackground(message) { actions.push(message.type); assert.notEqual(message.mode, 'classic') },
-      finishTask(task, target) { actions.push(target) },
-      location: { assign(url) { actions.push(url) } }
+  const code = source.slice(source.indexOf('  function escapeArticleHtml('), source.indexOf('  async function finishTask('))
+  for (const mode of ['markdown', 'rich']) {
+    for (const saved of [false, true]) {
+      const events = []
+      let markdownValue = ''
+      let richHtml = ''
+      const rich = {
+        isContentEditable: true,
+        getAttribute: () => '',
+        get textContent() { return richHtml.replace(/<[^>]*>/g, '').trim() },
+        set innerHTML(value) { richHtml = value },
+        dispatchEvent() {}
+      }
+      const markdown = { getValue: () => markdownValue, setValue: value => { markdownValue = value } }
+      const ctx = vm.createContext({
+        core: jj,
+        status() {},
+        wait: async () => {},
+        isSiteActive: async () => true,
+        title: { value: '' },
+        generate: async () => ({ title: '测试标题', body: '正文 **加粗**', sourceId: 'source' }),
+        load: async () => ({ settings: { enabled: { article: true } } }),
+        setInput(node, value) { events.push('title'); node.value = value },
+        setMarkdown: async value => {
+          if (mode !== 'markdown') return false
+          events.push('body')
+          markdown.setValue(value)
+          return true
+        },
+        q(selector) {
+          if (selector.startsWith('input.title-input')) return ctx.title
+          if (selector === '.CodeMirror') return mode === 'markdown' ? { CodeMirror: markdown } : null
+          if (selector === '.rich-text-editor-content') return mode === 'rich' ? rich : null
+          if (selector === '.editor-header .status-text') return { textContent: saved ? '保存成功' : '保存中...' }
+          return null
+        },
+        updateBackground(message) { events.push(message.type) },
+        finishTask(task, target) { events.push(target); events.push('finish') },
+        location: { assign(url) { events.push(url) } },
+        Event: class { constructor(type, opts) { this.type = type; this.opts = opts } },
+        InputEvent: class { constructor(type, opts) { this.type = type; this.opts = opts } }
+      })
+      vm.runInContext(code, ctx)
+      await ctx.articlePost('claim')
+      if (mode === 'markdown') assert.equal(markdownValue, '正文 **加粗**')
+      else assert.match(richHtml, /<p>正文 <strong>加粗<\/strong><\/p>/)
+      assert.equal(ctx.title.value, '测试标题')
+      assert.ok(events.indexOf('jjia-mark-pending') < events.indexOf('title'))
+      assert.ok(events.indexOf('body') < events.indexOf('title') || mode === 'rich')
+      const writtenEvents = mode === 'markdown' ? ['body'] : []
+      const savedEvents = saved ? ['saved-draft', 'finish', 'https://juejin.cn/editor/drafts?v=2'] : []
+      assert.deepEqual(events, [...writtenEvents, 'jjia-mark-pending', 'title', ...savedEvents])
     }
-    vm.runInNewContext(source.slice(source.indexOf('  async function articlePost'), source.indexOf('  async function finishTask')), ctx)
-    await ctx.articlePost('claim')
-    assert.deepEqual(actions, saved ? ['jjia-mark-pending', 'saved-draft', 'https://juejin.cn/editor/drafts?v=2'] : ['jjia-mark-pending'])
   }
+})
+
+test('掘金文章编辑器未就绪或正文写入失败时不动标题，避免产生空草稿', async () => {
+  const source = read('juejin/content.js')
+  const code = source.slice(source.indexOf('  function escapeArticleHtml('), source.indexOf('  async function finishTask('))
+  for (const scenario of ['not-ready', 'write-failed']) {
+    const events = []
+    const title = { value: '' }
+    let markdownEmpty = true
+    const markdown = { getValue: () => markdownEmpty ? '' : '正文', setValue: () => {} }
+    const markdownObject = { CodeMirror: markdown }
+    const ctx = vm.createContext({
+      core: jj,
+      status() {},
+      wait: async () => {},
+      isSiteActive: async () => true,
+      generate: async () => ({ title: '测试标题', body: '正文', sourceId: 'source' }),
+      load: async () => ({ settings: { enabled: { article: true } } }),
+      setInput(node, value) { events.push('title'); node.value = value },
+      setMarkdown: async () => { events.push('body'); return false },
+      q(selector) {
+        if (selector.startsWith('input.title-input')) return scenario === 'not-ready' ? null : title
+        if (selector === '.CodeMirror') return scenario === 'not-ready' ? null : markdownObject
+        if (selector === '.rich-text-editor-content') return null
+        return null
+      },
+      updateBackground(message) { events.push(message.type) },
+      finishTask() { events.push('finish') },
+      location: { assign() {} },
+      Event: class {},
+      InputEvent: class {}
+    })
+    vm.runInContext(code, ctx)
+    await assert.rejects(ctx.articlePost('claim'), scenario === 'not-ready' ? /编辑器尚未就绪/ : /编辑器未写入/)
+    assert.equal(title.value, '')
+    assert.ok(!events.includes('title'))
+    assert.ok(!events.includes('jjia-mark-pending'))
+    assert.deepEqual(events, scenario === 'not-ready' ? [] : ['body'])
+  }
+})
+
+test('掘金 Markdown 转富文本保留标题、列表、加粗、行内代码和链接', () => {
+  const source = read('juejin/content.js')
+  const ctx = vm.createContext({})
+  vm.runInContext(source.slice(source.indexOf('  function escapeArticleHtml('), source.indexOf('  async function articlePost(')), ctx)
+  const html = ctx.markdownToHtml('## 小标题\n\n第一段 **加粗** 和 `代码`，见 [链接](https://example.com/a)。\n\n- 第一项\n- 第二项\n\n> 引用\n\n```js\nlet a = 1\n```')
+  assert.match(html, /<h2>小标题<\/h2>/)
+  assert.match(html, /<p>第一段 <strong>加粗<\/strong> 和 <code>代码<\/code>，见 <a href="https:\/\/example\.com\/a">链接<\/a>。<\/p>/)
+  assert.match(html, /<ul><li>第一项<\/li><li>第二项<\/li><\/ul>/)
+  assert.match(html, /<blockquote><p>引用<\/p><\/blockquote>/)
+  assert.match(html, /<pre><code>let a = 1<\/code><\/pre>/)
+})
+
+test('运行动态只从共享调度与任务状态推导，不因标签页本地状态来回写入', () => {
+  const juejin = read('juejin/content.js')
+  const juejinNote = juejin.slice(juejin.indexOf('  function noteJuejinActivity('), juejin.indexOf('  async function refreshPanel('))
+  assert.doesNotMatch(juejinNote, /statusNode|statusLine|running && task/)
+  assert.match(juejinNote, /scheduler\?\.activeTask && scheduler\?\.running/)
+  const xhs = read('xhs/studio.js')
+  const xhsNote = xhs.slice(xhs.indexOf('    function noteActivity('), xhs.indexOf('    let revision = 0;'))
+  assert.doesNotMatch(xhsNote, /facts/)
+  assert.match(xhsNote, /data\.scheduler\?\.activeTask && data\.scheduler\?\.running/)
+  const github = read('github/content.js')
+  const githubNote = github.slice(github.indexOf('  function noteActivity('), github.indexOf('  async function refresh('))
+  assert.doesNotMatch(githubNote, /busy\.size|selected/)
+  const csdn = read('csdn/content.js')
+  const csdnNote = csdn.slice(csdn.indexOf('  function noteCsdnActivity('), csdn.indexOf('  async function refreshPanel('))
+  assert.doesNotMatch(csdnNote, /running \|\||pendingConfirm/)
+  assert.match(csdnNote, /scheduler\?\.running && scheduler\?\.activeTask === TASK_ID/)
 })
 
 for (const [platform, name] of [['juejin', 'Juejin'], ['xhs', 'Xhs'], ['csdn', 'Csdn']]) {

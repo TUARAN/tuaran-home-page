@@ -494,7 +494,7 @@ export function PracticeChapters() {
                 <ul className="list-disc space-y-2 pl-5">
                   <li id="juejin-checkin" className="scroll-mt-24"><strong>签到补签</strong>　每天在签到页确认今日签到，再通过日历逐个补签。只点击页面提供的入口与确认弹窗。签到未确认时等待 15 分钟再检查。</li>
                   <li id="juejin-pin" className="scroll-mt-24"><strong>发布沸点</strong>　在沸点编辑页用 AI 资讯写一条技术沸点并发布。像刷到消息后随口说一句：讲清最抓人的事实，最多补一句自然反应；没有新信息就收尾，不写「从标题看」「具体效果如何」「仍需更多信息」「有待观察」等套话和凑字数分析。默认中档，每次间隔约 25～35 分钟，每天最多 2 条。</li>
-                  <li id="juejin-article" className="scroll-mt-24"><strong>写文章草稿</strong>　在文章编辑页生成技术文章，只保存到草稿箱，发布由你决定。每天最多保存 1 篇。保存未确认时先核对草稿箱。</li>
+                  <li id="juejin-article" className="scroll-mt-24"><strong>写文章草稿</strong>　在文章编辑页生成技术文章，只保存到草稿箱，发布由你决定。每天最多保存 1 篇。支持掘金 Markdown 和富文本两种编辑器：先等编辑器就绪并写好正文，再填标题触发保存；编辑器没就绪或正文没写进去时不会留下空草稿。保存未确认时先核对草稿箱。</li>
                   <li id="juejin-feed-article-like" className="scroll-mt-24"><strong>首页文章点赞</strong>　从首页推荐流选一篇文章，跳过自己的内容和已点赞的文章，点击后核对点赞状态。</li>
                   <li id="juejin-feed-article-comment" className="scroll-mt-24"><strong>首页文章评论</strong>　打开文章详情，针对正文的一个细节写一句短评，最多 30 字，不提问、不引导互动。对话里显示确认卡，10 秒无操作自动发送。可提前确认或点「跳过」取消。</li>
                   <li id="juejin-feed-pin-like" className="scroll-mt-24"><strong>首页沸点点赞</strong>　从沸点列表选一条内容，跳过自己的内容和已点赞的沸点，点击后核对点赞状态。</li>

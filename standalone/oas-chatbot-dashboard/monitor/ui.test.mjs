@@ -3,9 +3,16 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
-const script = readFileSync(new URL('../public/monitor.js', import.meta.url), 'utf8')
-const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
-function render(rows) {
+function render(rows, open = false) {
+  const script =
+    readFileSync(new URL('../site/panel.js', import.meta.url), 'utf8') +
+    '\n' +
+    readFileSync(new URL(open ? '../site/overview.js' : '../public/monitor.js', import.meta.url), 'utf8')
+  const html = readFileSync(
+    new URL(open ? '../site/index.html' : '../public/index.html', import.meta.url),
+    'utf8',
+  )
+
   const nodes = {}
   const document = {
     getElementById(id) {
@@ -25,6 +32,7 @@ function render(rows) {
     document,
     window: { addEventListener() {} },
     AbortController,
+    AbortSignal,
     setInterval() {},
     Option: class {
       constructor(label, value) {
@@ -33,7 +41,10 @@ function render(rows) {
       }
     },
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
-    fetch: async () => ({ ok: true, json: async () => rows }),
+    fetch: async (url) => ({
+      ok: true,
+      json: async () => (url === '/api/visit' ? { pv: 20, uv: 5 } : rows),
+    }),
   }
   vm.runInNewContext(script, scope)
   return nodes
@@ -78,4 +89,21 @@ test('environment switch clears UAT results and changes the metric list', async 
   ui.environment.value = 'uat'
   await ui.environment.onchange()
   assert.equal(ui.metric.value, 'model')
+})
+
+test('anonymous panel shows status strips and environment controls without diagnostic text', async () => {
+  const ui = render(
+    [{ started: Date.now(), report: { model: { status: 'fail', code: 'auth', ms: 300 } } }],
+    true,
+  )
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.match(ui.visits.textContent, /PV.*20.*UV.*5/)
+  assert.equal((ui.matrix.innerHTML.match(/class="probe"/g) || []).length, 14)
+  assert.match(ui.matrix.innerHTML, /请登录查看详情/)
+  assert.doesNotMatch(ui.matrix.innerHTML, /上游鉴权|401|GLM|Mac|MCP/)
+  assert.match(ui.timing.textContent, /300 ms/)
+  ui.environment.value = 'production'
+  await ui.environment.onchange()
+  assert.equal(ui.metric.options.length, 3)
+  assert.match(ui.matrix.innerHTML, /平台首页/)
 })

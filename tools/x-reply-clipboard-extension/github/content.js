@@ -276,11 +276,10 @@
     } else stopCountdown();
   }
   form.onsubmit = event => event.preventDefault();
-  function noteActivity(state, data, enabled, busy) {
+  function noteActivity(state, data, enabled) {
     if (!activity?.note) return;
     const labels = Object.fromEntries(tasks.map(task => [task.id, task.label]));
     const candidates = tasks.map(task => ({ task: task.id, candidate: enabled[task.id] ? data(task.id).candidate : null })).filter(item => item.candidate);
-    const ordered = candidates.sort((left, right) => (left.task === selected ? -1 : 0) - (right.task === selected ? -1 : 0));
     const active = state.jobs.find(job => !job.result && job.status === "执行中");
     const queued = [...state.jobs].reverse().find(job => job.due || !job.result);
     const finished = [...state.jobs].reverse().find(job => job.result && job.status);
@@ -290,11 +289,8 @@
       entry = { key: `run:${active.task}:${active.repo}`, state: "running", task: active.task, text: `正在执行「${labels[active.task]}」· ${active.repo}` };
     } else if (queued) {
       entry = { key: `queue:${queued.task}:${queued.repo}`, state: "waiting", task: queued.task, text: `「${labels[queued.task]}」已排班 · ${queued.repo} · ${queued.status || "等待执行"}` };
-    } else if (busy.size) {
-      const task = [...busy][0];
-      entry = { key: `discover:${task}`, state: "running", task, text: `正在查找「${labels[task]}」候选` };
-    } else if (ordered.length) {
-      const { task, candidate } = ordered[0];
+    } else if (candidates.length) {
+      const { task, candidate } = candidates[0];
       entry = task === "repo-star"
         ? { key: `confirm:${task}:${candidate.repo}`, state: "waiting", task, text: `Star 仓库待确认 · ${candidate.repo}（★ ${candidate.stars} · ${candidate.language}）` }
         : { key: `confirm:${task}:${candidate.repo}`, state: "waiting", task, text: `Issue 草稿待确认 · ${candidate.repo} · ${candidate.title}` };
@@ -361,7 +357,7 @@
       liveText = login ? "@" + login + " · 发现 0–100 Star 的公开仓库\n" +
         tasks.map(t => t.label + " · " + status(t.id)).join("\n") + (pending.length ? "\n待执行 " + pending.length + " 项" : "") : account.textContent;
       paintLive();
-      noteActivity(state, data, enabled, busy);
+      noteActivity(state, data, enabled);
       board.update(stored.ghiaHistory?.days || {}, login);
       PlatformBoard.taskCards(cards, tasks.map(t => ({ ...t, ruleId: "github-tasks" })), enabled, task => {
         const id = task.id, entry = data(id);

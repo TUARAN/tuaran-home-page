@@ -158,39 +158,10 @@ async function dispatchPermissionClick(message, sender) {
   }
 }
 
-let xhsSchedulerQueue = Promise.resolve();
-function serializeXhsScheduler(work) {
-  const result = xhsSchedulerQueue.then(work);
-  xhsSchedulerQueue = result.catch(() => {});
-  return result;
-}
 function xhsTaskCore() {
   const core = globalThis.XhsInteractionTasks;
   if (!core) throw new Error("任务清单没有加载");
   return core;
-}
-async function readXhsSchedulerStorage() {
-  const core = xhsTaskCore();
-  const stored = await chrome.storage.local.get([core.SETTINGS_KEY, core.STATE_KEY, core.SCHEDULER_KEY]);
-  return {
-    settings: core.normalizeSettings(stored[core.SETTINGS_KEY]),
-    state: core.normalizeState(stored[core.STATE_KEY]),
-    scheduler: stored[core.SCHEDULER_KEY] && typeof stored[core.SCHEDULER_KEY] === "object" ? stored[core.SCHEDULER_KEY] : {}
-  };
-}
-async function writeXhsScheduler(patch) {
-  const core = xhsTaskCore();
-  const stored = await chrome.storage.local.get(core.SCHEDULER_KEY);
-  const next = { ...(stored[core.SCHEDULER_KEY] && typeof stored[core.SCHEDULER_KEY] === "object" ? stored[core.SCHEDULER_KEY] : {}), ...patch };
-  await chrome.storage.local.set({ [core.SCHEDULER_KEY]: next });
-  return next;
-}
-async function existingXhsSchedulerTab(scheduler) {
-  if (!Number.isInteger(scheduler?.tabId)) return null;
-  try {
-    const tab = await chrome.tabs.get(scheduler.tabId);
-    return isXhsTaskTab(tab) ? tab : null;
-  } catch { return null; }
 }
 function isXhsTaskTab(tab) {
   try {
@@ -198,56 +169,26 @@ function isXhsTaskTab(tab) {
     return host === "www.xiaohongshu.com" || host === "xiaohongshu.com" || host === "creator.xiaohongshu.com";
   } catch { return false; }
 }
-async function openXhsTabs() {
-  try {
-    const tabs = await chrome.tabs.query({ url: ["https://www.xiaohongshu.com/*", "https://xiaohongshu.com/*", "https://creator.xiaohongshu.com/*"] });
-    return Array.isArray(tabs) ? tabs.filter(isXhsTaskTab) : [];
-  } catch { return []; }
-}
-async function ensureXhsSchedulerTab(task, { focus = false, adoptTabId = null } = {}) {
-  const item = xhsTaskCore().taskById(task);
-  if (!item) throw new Error("未知小红书任务");
-  const { scheduler } = await readXhsSchedulerStorage();
-  let tab = await existingXhsSchedulerTab(scheduler);
-  if (!tab && Number.isInteger(adoptTabId)) {
-    try {
-      const candidate = await chrome.tabs.get(adoptTabId);
-      if (candidate && isXhsTaskTab(candidate)) tab = candidate;
-    } catch { tab = null; }
-  }
-  if (!tab) {
-    const openTabs = await openXhsTabs();
-    tab = openTabs.find((entry) => Number.isInteger(entry?.id) && entry.id > 0) || null;
-  }
-  if (!tab) throw new Error("请先打开小红书页面");
-  let same = false;
-  try { same = new URL(tab.url || "").href === new URL(item.page).href; } catch { same = false; }
-  if (!same) tab = await chrome.tabs.update(tab.id, { url: item.page, active: focus });
-  else if (focus) tab = await chrome.tabs.update(tab.id, { active: true });
-  await writeXhsScheduler({ tabId: tab.id, activeTask: task, dispatchedAt: Date.now(), waiting: "" });
-  return tab;
-}
-async function kickXhsScheduler({ prefer = "", adoptTabId = null } = {}) {
-  const { settings, state, scheduler } = await readXhsSchedulerStorage();
-  if (scheduler.running) return { ok: true, skipped: "running" };
-  const now = Date.now();
-  if (scheduler.activeTask && scheduler.dispatchedAt && now - scheduler.dispatchedAt < 120000) {
-    const tab = await existingXhsSchedulerTab(scheduler);
-    if (tab) return { ok: true, skipped: "dispatched" };
-  }
-  const task = xhsTaskCore().nextDueTask({ settings, state, now, prefer });
-  if (!task) {
-    await writeXhsScheduler({ activeTask: "", dispatchedAt: 0, waiting: "" });
-    return { ok: true, task: "" };
-  }
-  const openTabs = await openXhsTabs();
-  if (!openTabs.length) {
-    await writeXhsScheduler({ activeTask: "", dispatchedAt: 0, waiting: "未打开小红书页面，打开后自动运行" });
-    return { ok: true, task: "", waiting: "site-closed" };
-  }
-  await ensureXhsSchedulerTab(task, { adoptTabId: adoptTabId || openTabs[0]?.id });
-  return { ok: true, task, waiting: "" };
-}
+// 队列、占用核对、派发与重试由 platformScheduler.js 统一处理，这里只声明小红书的差异。
+const xhsScheduler = (globalThis.createPlatformScheduler || require("../platformScheduler.js"))({
+  keys: () => ({ settings: xhsTaskCore().SETTINGS_KEY, state: xhsTaskCore().STATE_KEY, scheduler: xhsTaskCore().SCHEDULER_KEY }),
+  normalizeSettings: (raw) => xhsTaskCore().normalizeSettings(raw),
+  normalizeState: (raw) => xhsTaskCore().normalizeState(raw),
+  tabUrls: ["https://www.xiaohongshu.com/*", "https://xiaohongshu.com/*", "https://creator.xiaohongshu.com/*"],
+  isTab: isXhsTaskTab,
+  taskIds: () => xhsTaskCore().TASKS.map((item) => item.id),
+  taskLabel: (id) => xhsTaskCore().taskById(id)?.label,
+  nextDue: (input) => xhsTaskCore().nextDueTask(input),
+  pageFor: (id) => xhsTaskCore().taskById(id).page,
+  message: (task) => ({ type: "xhsia-run-task", task }),
+  probeType: "xhsia-activity-probe",
+  text: { unknown: "未知小红书任务", openFirst: "请先打开小红书页面", closed: "未打开小红书页面，打开后自动运行" }
+});
+function serializeXhsScheduler(work) { return xhsScheduler.serialize(work); }
+function readXhsSchedulerStorage() { return xhsScheduler.read(); }
+function writeXhsScheduler(patch) { return xhsScheduler.write(patch); }
+function openXhsTabs() { return xhsScheduler.openTabs(); }
+function kickXhsScheduler(options) { return xhsScheduler.kick(options); }
 async function saveXhsTaskState(task, patch) {
   const core = xhsTaskCore();
   const stored = await chrome.storage.local.get(core.STATE_KEY);
@@ -261,26 +202,26 @@ async function runXhsTaskNow(task, { focus = true, adoptTabId = null } = {}) {
   if (!core.taskById(task)) throw new Error("未知小红书任务");
   const openTabs = await openXhsTabs();
   if (!openTabs.length) throw new Error("请先打开小红书页面");
-  const stored = await chrome.storage.local.get([core.SETTINGS_KEY, core.STATE_KEY]);
-  const settings = core.normalizeSettings(stored[core.SETTINGS_KEY]);
+  const { settings, state, scheduler: stored } = await readXhsSchedulerStorage();
+  const scheduler = await xhsScheduler.reconcile(stored);
+  if (scheduler.running) return { ok: false, error: xhsScheduler.busyError(scheduler) };
   settings.enabled[task] = true;
-  const state = core.normalizeState(stored[core.STATE_KEY]);
   state[task].nextAt = 0;
   await chrome.storage.local.set({ [core.SETTINGS_KEY]: settings, [core.STATE_KEY]: state });
-  const tab = await ensureXhsSchedulerTab(task, { focus, adoptTabId: Number.isInteger(adoptTabId) ? adoptTabId : openTabs[0]?.id });
+  const tab = await xhsScheduler.ensureTab(task, { focus, adoptTabId: Number.isInteger(adoptTabId) ? adoptTabId : openTabs[0]?.id });
   return { ok: true, tabId: tab?.id || null, task };
 }
-async function updateXhsTaskActivity(message) {
+async function updateXhsTaskActivity(message, sender) {
   const task = String(message?.task || "");
   if (!xhsTaskCore().taskById(task)) return;
   if (message.running) {
-    await writeXhsScheduler({ activeTask: task, running: true, activeAt: Date.now() });
+    // 记下执行页签，页面关掉或失联时才能核对并释放。
+    const tabId = sender?.tab?.id;
+    await writeXhsScheduler({ activeTask: task, running: true, activeAt: Date.now(), ...(Number.isInteger(tabId) ? { tabId } : {}) });
     return;
   }
   await writeXhsScheduler({ running: false, activeTask: "", activeAt: 0 });
-  setTimeout(() => {
-    serializeXhsScheduler(() => kickXhsScheduler()).catch(() => {});
-  }, 1500);
+  xhsScheduler.kickLater(1500);
 }
 async function completeXhsTaskCycle(message) {
   const task = String(message?.task || "");
@@ -288,9 +229,7 @@ async function completeXhsTaskCycle(message) {
   const nextAt = Math.max(0, Number(message?.nextAt) || 0);
   const state = await saveXhsTaskState(task, { nextAt, lastRunAt: Date.now(), lastResult: String(message?.result || "") });
   await writeXhsScheduler({ running: false, activeTask: "", activeAt: 0 });
-  setTimeout(() => {
-    serializeXhsScheduler(() => kickXhsScheduler({ prefer: "" })).catch(() => {});
-  }, 1200);
+  xhsScheduler.kickLater(1200);
   return state;
 }
 async function runXhsAgentHarness(message) {
@@ -313,32 +252,7 @@ async function runXhsAgentHarness(message) {
   return { ok: true, say: String(parsed.say || "").trim() || "已收到。", action: String(parsed.action || "").trim() };
 }
 
-if (typeof chrome !== "undefined" && chrome.alarms?.create) {
-  chrome.alarms.create("xhsia-schedule", { periodInMinutes: 1 });
-  chrome.alarms.onAlarm.addListener((alarm) => {
-    if (alarm?.name === "xhsia-schedule") serializeXhsScheduler(() => kickXhsScheduler()).catch(() => {});
-  });
-}
-if (typeof chrome !== "undefined" && chrome.tabs?.onRemoved) {
-  chrome.tabs.onRemoved.addListener((tabId) => {
-    serializeXhsScheduler(async () => {
-      const { scheduler } = await readXhsSchedulerStorage();
-      if (scheduler.tabId === tabId) await writeXhsScheduler({ tabId: null, activeTask: "", running: false, dispatchedAt: 0 });
-    }).catch(() => {});
-  });
-  chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
-    if (changeInfo.status !== "complete") return;
-    serializeXhsScheduler(async () => {
-      const { scheduler } = await readXhsSchedulerStorage();
-      if (scheduler.tabId !== tabId || !scheduler.activeTask || scheduler.running) return;
-      try {
-        await chrome.tabs.sendMessage(tabId, { type: "xhsia-run-task", task: scheduler.activeTask });
-      } catch {
-        // 页面脚本尚未就绪时，内容脚本启动后会请求当前任务。
-      }
-    }).catch(() => {});
-  });
-}
+xhsScheduler.install("xhsia-schedule");
 
 if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -398,7 +312,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
       return true;
     }
     if (message?.type === "xhsia-task-activity") {
-      serializeXhsScheduler(() => updateXhsTaskActivity(message))
+      serializeXhsScheduler(() => updateXhsTaskActivity(message, sender))
         .then(() => sendResponse({ ok: true }))
         .catch((error) => sendResponse({ ok: false, error: error?.message || "任务状态保存失败" }));
       return true;

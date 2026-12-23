@@ -1363,7 +1363,7 @@
   display: flex;
   flex: 1 0 100%;
   flex-direction: row;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   order: 3;
   gap: 4px;
   align-items: center;
@@ -1398,12 +1398,12 @@
 
 #x-reply-clipboard-panel .xrc-docs-head.xrc-agent-page-head .xrc-agent-today-chip > span { color: inherit; font-size: inherit; font-weight: inherit; }
 #x-reply-clipboard-panel .xrc-docs-head.xrc-agent-page-head .xrc-agent-today-chip > b { font-variant-numeric: tabular-nums; font-weight: 800; }
-#x-reply-clipboard-panel .xrc-agent-today-chip[data-category="comment"] { --xrc-category: #1769bd; }
-#x-reply-clipboard-panel .xrc-agent-today-chip[data-category="like"] { --xrc-category: #c72c69; }
-#x-reply-clipboard-panel .xrc-agent-today-chip[data-category="post"] { --xrc-category: #aa5c0b; }
-#x-reply-clipboard-panel .xrc-agent-today-chip[data-category="follow"] { --xrc-category: #087b67; }
-#x-reply-clipboard-panel .xrc-agent-today-chip[data-category="clean"] { --xrc-category: #7048aa; }
-#x-reply-clipboard-panel .xrc-agent-today-chip[data-category="community"] { --xrc-category: #0b6e8a; }
+#x-reply-clipboard-panel .xrc-agent-today-chip[data-category="talk"] { --xrc-category: #1769bd; }
+#x-reply-clipboard-panel .xrc-agent-today-chip[data-category="express"] { --xrc-category: #c72c69; }
+#x-reply-clipboard-panel .xrc-agent-today-chip[data-category="create"] { --xrc-category: #aa5c0b; }
+#x-reply-clipboard-panel .xrc-agent-today-chip[data-category="connect"] { --xrc-category: #087b67; }
+#x-reply-clipboard-panel .xrc-agent-today-chip[data-category="close"] { --xrc-category: #7048aa; }
+#x-reply-clipboard-panel .xrc-agent-today-chip[data-category="spread"] { --xrc-category: #0b6e8a; }
 
 /* 账号人格与记忆：整页铺满对话区，不再是浮窗 */
 #x-reply-clipboard-panel .xrc-agent-drawer.xrc-agent-profile {

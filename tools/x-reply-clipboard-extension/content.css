@@ -727,12 +727,12 @@
 }
 #x-reply-clipboard-panel .xrc-today-task span { flex: 0 0 auto; color: var(--xrc-muted); font-size: 9px; font-weight: 700; white-space: nowrap; }
 #x-reply-clipboard-panel .xrc-today-task b { flex: 0 0 auto; color: var(--xrc-category); font-size: 11px; font-weight: 900; }
-#x-reply-clipboard-panel .xrc-today-category[data-category="comment"], #x-reply-clipboard-panel .xrc-today-task[data-category="comment"] { --xrc-category: #1769bd; }
-#x-reply-clipboard-panel .xrc-today-category[data-category="like"], #x-reply-clipboard-panel .xrc-today-task[data-category="like"] { --xrc-category: #c72c69; }
-#x-reply-clipboard-panel .xrc-today-category[data-category="post"], #x-reply-clipboard-panel .xrc-today-task[data-category="post"] { --xrc-category: #aa5c0b; }
-#x-reply-clipboard-panel .xrc-today-category[data-category="follow"], #x-reply-clipboard-panel .xrc-today-task[data-category="follow"] { --xrc-category: #087b67; }
-#x-reply-clipboard-panel .xrc-today-category[data-category="clean"], #x-reply-clipboard-panel .xrc-today-task[data-category="clean"] { --xrc-category: #7048aa; }
-#x-reply-clipboard-panel .xrc-today-category[data-category="community"], #x-reply-clipboard-panel .xrc-today-task[data-category="community"] { --xrc-category: #0b6e8a; }
+#x-reply-clipboard-panel .xrc-today-category[data-category="talk"], #x-reply-clipboard-panel .xrc-today-task[data-category="talk"] { --xrc-category: #1769bd; }
+#x-reply-clipboard-panel .xrc-today-category[data-category="express"], #x-reply-clipboard-panel .xrc-today-task[data-category="express"] { --xrc-category: #c72c69; }
+#x-reply-clipboard-panel .xrc-today-category[data-category="create"], #x-reply-clipboard-panel .xrc-today-task[data-category="create"] { --xrc-category: #aa5c0b; }
+#x-reply-clipboard-panel .xrc-today-category[data-category="connect"], #x-reply-clipboard-panel .xrc-today-task[data-category="connect"] { --xrc-category: #087b67; }
+#x-reply-clipboard-panel .xrc-today-category[data-category="close"], #x-reply-clipboard-panel .xrc-today-task[data-category="close"] { --xrc-category: #7048aa; }
+#x-reply-clipboard-panel .xrc-today-category[data-category="spread"], #x-reply-clipboard-panel .xrc-today-task[data-category="spread"] { --xrc-category: #0b6e8a; }
 
 #x-reply-clipboard-panel[data-assistant-mode="timeline"] {
   --xrc-workspace: #1d9bf0;
@@ -2412,14 +2412,14 @@
   font-weight: 750;
   line-height: 1;
 }
-#x-reply-clipboard-panel .xrc-task-category-badge[data-category="comment"] { --xrc-category: #1769bd; }
-#x-reply-clipboard-panel .xrc-task-category-badge[data-category="like"] { --xrc-category: #c72c69; }
-#x-reply-clipboard-panel .xrc-task-category-badge[data-category="post"] { --xrc-category: #aa5c0b; }
-#x-reply-clipboard-panel .xrc-task-category-badge[data-category="follow"] { --xrc-category: #087b67; }
-#x-reply-clipboard-panel .xrc-task-category-badge[data-category="clean"] { --xrc-category: #7048aa; }
-#x-reply-clipboard-panel .xrc-task-category-badge[data-category="community"] { --xrc-category: #0b6e8a; }
-#x-reply-clipboard-panel .xrc-task-category-badge[data-category="post"] .xrc-task-category-icon,
-#x-reply-clipboard-panel .xrc-task-category-badge[data-category="clean"] .xrc-task-category-icon { border-radius: 5px; }
+#x-reply-clipboard-panel .xrc-task-category-badge[data-category="talk"] { --xrc-category: #1769bd; }
+#x-reply-clipboard-panel .xrc-task-category-badge[data-category="express"] { --xrc-category: #c72c69; }
+#x-reply-clipboard-panel .xrc-task-category-badge[data-category="create"] { --xrc-category: #aa5c0b; }
+#x-reply-clipboard-panel .xrc-task-category-badge[data-category="connect"] { --xrc-category: #087b67; }
+#x-reply-clipboard-panel .xrc-task-category-badge[data-category="close"] { --xrc-category: #7048aa; }
+#x-reply-clipboard-panel .xrc-task-category-badge[data-category="spread"] { --xrc-category: #0b6e8a; }
+#x-reply-clipboard-panel .xrc-task-category-badge[data-category="create"] .xrc-task-category-icon,
+#x-reply-clipboard-panel .xrc-task-category-badge[data-category="close"] .xrc-task-category-icon { border-radius: 5px; }
 #x-reply-clipboard-panel .xrc-schedule-item.is-disabled .xrc-task-category-badge { opacity: 0.78; }
 /* 上一灰 · 当前绿 · 下一/候选黄阶见下方（须压过 pulse=waiting） */
 #x-reply-clipboard-panel .xrc-schedule-item[data-phase="past"] {
@@ -5449,24 +5449,24 @@
 
 
 /* Dark contrast: lighten category/status colors; avoid pale-on-pale active chips. */
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-category[data-category="comment"],
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-task[data-category="comment"],
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-task-category-badge[data-category="comment"] { --xrc-category: #7ec8ff; }
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-category[data-category="like"],
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-task[data-category="like"],
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-task-category-badge[data-category="like"] { --xrc-category: #ff8fbc; }
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-category[data-category="post"],
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-task[data-category="post"],
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-task-category-badge[data-category="post"] { --xrc-category: #ffc06e; }
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-category[data-category="follow"],
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-task[data-category="follow"],
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-task-category-badge[data-category="follow"] { --xrc-category: #5ee4c4; }
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-category[data-category="clean"],
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-task[data-category="clean"],
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-task-category-badge[data-category="clean"] { --xrc-category: #c4a6ff; }
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-category[data-category="community"],
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-task[data-category="community"],
-#x-reply-clipboard-panel[data-theme="dark"] .xrc-task-category-badge[data-category="community"] { --xrc-category: #6fd4f0; }
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-category[data-category="talk"],
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-task[data-category="talk"],
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-task-category-badge[data-category="talk"] { --xrc-category: #7ec8ff; }
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-category[data-category="express"],
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-task[data-category="express"],
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-task-category-badge[data-category="express"] { --xrc-category: #ff8fbc; }
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-category[data-category="create"],
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-task[data-category="create"],
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-task-category-badge[data-category="create"] { --xrc-category: #ffc06e; }
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-category[data-category="connect"],
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-task[data-category="connect"],
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-task-category-badge[data-category="connect"] { --xrc-category: #5ee4c4; }
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-category[data-category="close"],
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-task[data-category="close"],
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-task-category-badge[data-category="close"] { --xrc-category: #c4a6ff; }
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-category[data-category="spread"],
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-today-task[data-category="spread"],
+#x-reply-clipboard-panel[data-theme="dark"] .xrc-task-category-badge[data-category="spread"] { --xrc-category: #6fd4f0; }
 
 #x-reply-clipboard-panel[data-theme="dark"] .xrc-today-category {
   background: rgba(255, 255, 255, 0.06);

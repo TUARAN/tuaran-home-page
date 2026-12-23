@@ -53,8 +53,8 @@ test('starting stays on the task and counts as waiting for the group', () => {
   assert.equal(presentXTaskFace('starting').key, 'waiting')
   assert.equal(presentXTaskFace('starting').label, '正在启动')
   const groups = presentXRuntimeGroups(runtime.tasks)
-  assert.equal(groups[0].phase, 'waiting')
-  assert.equal(groups[0].tasks.find((task) => task.mode === 'timeline').phase, 'starting')
+  assert.equal(groups.find((group) => group.id === 'talk').phase, 'waiting')
+  assert.equal(groups.find((group) => group.id === 'talk').tasks.find((task) => task.mode === 'timeline').phase, 'starting')
 })
 
 test('status sentence names the current task, cooldown, and items that need attention', () => {
@@ -112,29 +112,30 @@ test('runtime groups follow the task shelf, with idle fill-ins', () => {
     { mode: 'mutual-unfollow', phase: 'paused', updatedAt: NOW, detail: '风控等待中', waitUntil: NOW + 600000 },
   ])
   assert.deepEqual(groups.map((group) => [group.id, group.label, group.phase]), [
-    ['reply', '评论', 'running'],
-    ['likes', '点赞', 'idle'],
-    ['mutual', '关注', 'waiting'],
-    ['poster', '发帖', 'idle'],
-    ['community', '社群', 'idle'],
-    ['clean', '清理', 'idle'],
+    ['express', '表态', 'idle'],
+    ['talk', '对话', 'running'],
+    ['spread', '传播', 'idle'],
+    ['connect', '连接', 'idle'],
+    ['create', '创作', 'idle'],
+    ['close', '收束', 'waiting'],
   ])
-  assert.deepEqual(groups[0].tasks.map((task) => [task.mode, task.phase, task.priority]), [
+  const [express, talk, spread, connect, create, close] = groups
+  assert.deepEqual(talk.tasks.map((task) => [task.mode, task.phase, task.priority]), [
     ['notifications', 'idle', 8],
     ['reply-dm', 'idle', 8],
     ['timeline', 'running', 8],
     ['kol', 'idle', 8],
+    ['community-copy', 'idle', 7],
   ])
-  assert.deepEqual(groups[1].tasks.map((task) => task.mode), ['likes-posts', 'likes-replies'])
-  assert.deepEqual(groups[2].tasks.map((task) => task.mode), ['mutual-followBack', 'mutual-targetFollow', 'mutual-unfollow', 'mutual-unfollowNonSc'])
-  assert.equal(groups[2].tasks[2].detail, '风控等待中')
-  assert.equal(groups[2].tasks[2].waitUntil, NOW + 600000)
-  assert.equal(groups[2].tasks[2].priority, 3)
-  assert.deepEqual(groups[3].tasks.map((task) => task.mode), ['poster-premium', 'poster', 'poster-en', 'poster-x', 'poster-mutual', 'article', 'site-forward'])
-  assert.deepEqual(groups[4].tasks.map((task) => task.mode), ['community-share', 'community-copy'])
-  assert.equal(groups[4].tasks[0].priority, 7)
-  assert.equal(groups[4].tasks[1].priority, 7)
-  assert.deepEqual(groups[5].tasks.map((task) => task.mode), ['prune-posts', 'prune-replies'])
+  assert.deepEqual(express.tasks.map((task) => task.mode), ['likes-posts', 'likes-replies'])
+  assert.deepEqual(connect.tasks.map((task) => task.mode), ['mutual-followBack', 'mutual-targetFollow'])
+  assert.deepEqual(close.tasks.map((task) => task.mode), ['prune-posts', 'prune-replies', 'mutual-unfollow', 'mutual-unfollowNonSc'])
+  assert.equal(close.tasks[2].detail, '风控等待中')
+  assert.equal(close.tasks[2].waitUntil, NOW + 600000)
+  assert.equal(close.tasks[2].priority, 3)
+  assert.deepEqual(create.tasks.map((task) => task.mode), ['poster-premium', 'poster', 'poster-en', 'poster-x', 'poster-mutual', 'article'])
+  assert.deepEqual(spread.tasks.map((task) => task.mode), ['site-forward', 'community-share'])
+  assert.equal(spread.tasks[1].priority, 7)
 })
 
 test('remote commands enqueue and return on the next heartbeat report', async () => {
@@ -276,7 +277,7 @@ test('ext-update remote command normalizes and enqueues without a mode', async (
 
 test('monitor latest extension version tracks manifest and site constant', () => {
   const manifest = JSON.parse(readFileSync(fileURLToPath(new URL('../../tools/x-reply-clipboard-extension/manifest.json', import.meta.url)), 'utf8'))
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.46.0')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.47.0')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.equal(isExtensionVersionOutdated('3.32.0'), true)
   assert.equal(isExtensionVersionOutdated(X_EXTENSION_LATEST_VERSION), false)
@@ -321,7 +322,7 @@ test('monitor separates a fresh heartbeat from actual task state', () => {
     ['fresh-stale-snapshot', 'unknown'],
     ['stale', 'offline'],
   ])
-  assert.equal(result.devices.find((device) => device.id === 'fresh-run').groups[0].phase, 'running')
+  assert.equal(result.devices.find((device) => device.id === 'fresh-run').groups.find((group) => group.id === 'talk').phase, 'running')
   assert.equal(result.devices.find((device) => device.id === 'fresh-idle').groups.every((group) => group.phase === 'idle'), true)
   assert.equal(result.devices.find((device) => device.id === 'fresh-old').groups.length, 0)
   assert.equal(result.tasks.find((task) => task.task === 'timeline-reply').success, 431)
@@ -543,9 +544,9 @@ test('summarizeXTodayByCategory groups confirmation counts like the local home p
     { task: 'notifications', label: '评论回复', success: 3, failed: 1, skipped: 0, limited: 0 },
     { task: 'likes-posts', label: '点赞帖子', success: 4, failed: 0, skipped: 0, limited: 0 },
   ])
-  assert.equal(categories.find((item) => item.id === 'reply')?.success, 5)
-  assert.equal(categories.find((item) => item.id === 'likes')?.success, 4)
-  assert.equal(categories.find((item) => item.id === 'mutual')?.success, 0)
+  assert.equal(categories.find((item) => item.id === 'talk')?.success, 5)
+  assert.equal(categories.find((item) => item.id === 'express')?.success, 4)
+  assert.equal(categories.find((item) => item.id === 'connect')?.success, 0)
 })
 
 test('extension heartbeat includes a task snapshot in the authenticated request', async () => {

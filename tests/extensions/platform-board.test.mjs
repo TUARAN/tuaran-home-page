@@ -8,6 +8,7 @@ const require = createRequire(import.meta.url)
 const dir = new URL('../../tools/x-reply-clipboard-extension/', import.meta.url)
 const jj = require('../../tools/x-reply-clipboard-extension/juejin/core.js')
 const csdn = require('../../tools/x-reply-clipboard-extension/csdn/core.js')
+const taxonomy = require('../../tools/x-reply-clipboard-extension/actionTaxonomy.js')
 const read = file => readFileSync(new URL(file, dir), 'utf8')
 
 test('掘金按北京时间跨日累计，保留旧数据，签到和同一天补签去重', () => {
@@ -101,7 +102,7 @@ test('CSDN 旧版结果不明保留勾选等待核对，重新排班后清除旧
     get: async () => structuredClone(data),
     set: async patch => Object.assign(data, patch)
   } } } }
-  vm.runInNewContext(read('csdn/background.js'), ctx)
+  vm.runInNewContext(read('platformScheduler.js') + read('csdn/background.js'), ctx)
   const blocked = await ctx.kickCsdnScheduler()
   assert.equal(blocked.task, '')
   assert.equal(data.csdniaSettings.enabled.broadcast, true)
@@ -258,7 +259,7 @@ test('CSDN 跨北京时间零点按账号记录提交和异常，重复完成不
   ctx.chrome = { storage: { local: {
     get: async () => structuredClone(data), set: async patch => Object.assign(data, structuredClone(patch))
   } } }
-  vm.runInContext(read('csdn/background.js'), ctx)
+  vm.runInContext(read('platformScheduler.js') + read('csdn/background.js'), ctx)
   const event = { task: 'broadcast', result: 'success', username: 'a', eventId: 'a1', occurredAt: Date.parse('2026-12-20T15:59:00Z') }
   await ctx.completeCsdnTaskCycle(event)
   await ctx.completeCsdnTaskCycle(event)
@@ -279,7 +280,7 @@ test('小红书回执与本地记账分离，可见性调整不发网络回执',
   const messages = []
   ctx.chrome = { runtime: { sendMessage: message => messages.push(message) } }
   ctx.XhsInteractionNote = { currentUserId: () => 'writer' }
-  vm.runInContext(read('xhs/receipt.js'), ctx)
+  vm.runInContext(read('platformReceipt.js') + read('xhs/receipt.js'), ctx)
   ctx.XhsCommunityReceipt.report({ task: 'recommend-comment', result: 'success' })
   ctx.XhsCommunityReceipt.recordLocal('visibility')
   assert.deepEqual(messages.map(m => m.type), ['xhsia-board-record', 'xhsia-community-event', 'xhsia-board-record'])
@@ -291,7 +292,7 @@ test('小红书回执与本地记账分离，可见性调整不发网络回执',
 
 test('掘金旧数据只归本机，新签到和补签按账号去重', () => {
   const ctx = fixture()
-  vm.runInContext(read('juejin/core.js'), ctx)
+  vm.runInContext(read('actionTaxonomy.js') + read('juejin/core.js'), ctx)
   const core = ctx.JuejinInteractionCore
   const state = { pinDaily: { day: '2026-12-18', count: 5 } }
   const now = Date.parse('2026-12-19T04:00:00Z')
@@ -445,7 +446,7 @@ test('CSDN 列表请求被拦截后只读取当前账号已打开的博客主页
       }
     } }
   }
-  vm.runInNewContext(read('csdn/background.js'), ctx)
+  vm.runInNewContext(read('platformScheduler.js') + read('csdn/background.js'), ctx)
   assert.deepEqual(await ctx.readCsdnArticles('writer'), [home + '/article/details/2'])
   assert.deepEqual(sent, [[3, 'writer']])
   await assert.rejects(ctx.readCsdnArticles('other'), /打开/)
@@ -500,7 +501,7 @@ test('CSDN 调度完成保留勾选，重试时间生效，结果不明或已提
   ctx.CsdnInteractionCore = csdn
   ctx.setTimeout = () => {}
   ctx.chrome = { storage: { local: { get: async () => structuredClone(data), set: async patch => Object.assign(data, patch) } } }
-  vm.runInContext(read('csdn/background.js'), ctx)
+  vm.runInContext(read('platformScheduler.js') + read('csdn/background.js'), ctx)
   const nextAt = Date.now() + 900000
   await ctx.completeCsdnTaskCycle({ task: 'broadcast', result: 'failed', nextAt, error: '未提交：读取失败' })
   const due = now => csdn.nextDueTask({ settings: data.csdniaSettings, state: data.csdniaState, now })
@@ -676,7 +677,7 @@ for (const [platform, name] of [['juejin', 'Juejin'], ['xhs', 'Xhs'], ['csdn', '
       },
       fetch: async (_, options) => { requests.push(JSON.parse(options.body)); return { ok: true } },
     })
-    vm.runInContext(read(platform + '/receipt.js'), ctx)
+    vm.runInContext(read('platformReceipt.js') + read(platform + '/receipt.js'), ctx)
     const receipt = ctx[name + 'CommunityReceipt']
     receipt.install()
     assert.deepEqual(cleared, [receipt.HEARTBEAT_MESSAGE])
@@ -708,7 +709,7 @@ test('小红书主站和创作页延迟加载本人入口后上报，退出后�
       setInterval: fn => { tick = fn },
     })
     vm.runInContext(read('xhs/note.js'), ctx)
-    vm.runInContext(read('xhs/receipt.js'), ctx)
+    vm.runInContext(read('platformReceipt.js') + read('xhs/receipt.js'), ctx)
     ctx.XhsCommunityReceipt.startPageHeartbeat()
     assert.equal(messages.length, 0)
     self = { closest: () => ({ getAttribute: () => '/user/profile/abc123' }) }
@@ -763,9 +764,9 @@ test('首页状态气泡随任务原位更新，不重复追加或改变历史�
   assert.match(shell.taskSentence({}, labels, false), /待命/)
 })
 
-test('回复私信使用互动分类的任务卡，勾选后进入排班并可拖拽', () => {
+test('回复私信归入对话类任务卡，勾选后进入排班并可拖拽', () => {
   const src = read('content.js')
-  assert.match(src, /"reply-dm": "comment"/)
+  assert.equal(taxonomy.categoryOf('x', 'reply-dm').id, 'talk')
   assert.match(src, /\["reply-dm", "回复私信"\]/)
   assert.match(src, /libraryTasks = \[\.\.\.ordered\]/)
   assert.doesNotMatch(src, /manualOnly: true/)
@@ -817,7 +818,7 @@ test('任务边框只跟随所属任务，派发、排队、运行、超时、�
 
 test('小红书发布失败、限流和成功分别显示，评论进度不串到其他卡', () => {
   const ctx = fixture()
-  for (const file of ['xhs/tasks.js', 'xhs/poster.js']) vm.runInContext(read(file), ctx)
+  for (const file of ['actionTaxonomy.js', 'xhs/tasks.js', 'xhs/poster.js']) vm.runInContext(read(file), ctx)
   const source = read('xhs/studio.js')
   vm.runInContext(source.slice(source.indexOf('  function timeLeft'), source.indexOf('  function statusSentence')), ctx)
   const api = ctx.XhsInteractionTasks

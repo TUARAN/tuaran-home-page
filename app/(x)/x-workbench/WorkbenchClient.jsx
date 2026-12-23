@@ -133,7 +133,12 @@ export default function WorkbenchClient() {
             </div>
           </section>
           <section id="platforms" className={u.section} aria-label="平台">
-            <PlatformPicker platform={platform} onChange={setPlatform} />
+            <div className={u.sectionHead}>
+        <span className={u.sectionMark} aria-hidden="true" />
+        <h2 className={u.sectionTitle}>平台现场</h2>
+        <p className={u.sectionQ}>选择平台，查看账号、插件与互动现场</p>
+      </div>
+      <PlatformPicker platform={platform} onChange={setPlatform} />
           </section>
           {platform === 'juejin' ? (
             <section className={u.section}>
@@ -159,8 +164,13 @@ export default function WorkbenchClient() {
               <MonitorSection platform="csdn" />
             </section>
           ) : null}
-          {platform === 'x' ? <section id="agents" className={u.section}>
-            <div className={s.agentGrid}>
+      {platform === 'x' ? <section id="agents" className={u.section}>
+        <div className={u.sectionHead}>
+          <span className={u.sectionMark} aria-hidden="true" />
+          <h2 className={u.sectionTitle}>账号现场</h2>
+          <p className={u.sectionQ}>X 账号的关注、粉丝与动作效果</p>
+        </div>
+        <div className={s.agentGrid}>
               {agents.map((agent) => {
                 const state = agentReportState(agent.actions, { ready })
                 return (

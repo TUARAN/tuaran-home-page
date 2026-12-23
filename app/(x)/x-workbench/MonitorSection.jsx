@@ -39,20 +39,29 @@ function AccountProfiles({ profiles }) {
   if (!profiles.length) return <p className={u.hint}>还没有账号上报资料与粉丝、关注数。</p>
   return (
     <ul className={s.deviceList}>
-      {profiles.map((profile) => (
-        <li key={profile.accountHandle} className={u.card}>
-          <div className={s.deviceHead}>
-            <span className={s.deviceWho}>{profile.displayName || '@' + profile.accountHandle}</span>
-            <span className={u.hint}>@{profile.accountHandle}</span>
-          </div>
-          <div className={s.deviceMeta}>
-            <span>粉丝 {formatProfileCount(profile.followers)}</span>
-            <span>关注 {formatProfileCount(profile.following)}</span>
-            {profile.observedAt ? <span>采集 {ago(profile.observedAt)}</span> : null}
-          </div>
-          {profile.profileUrl ? <a className={u.hint} href={profile.profileUrl} target="_blank" rel="noreferrer noopener">账号主页 ↗</a> : null}
-        </li>
-      ))}
+      {profiles.map((profile) => {
+        const name = profile.displayName || '@' + profile.accountHandle
+        return (
+          <li key={profile.accountHandle} className={u.card}>
+            <div className={s.agentCardHead}>
+              <span className={s.agentRobot} aria-hidden="true">
+                {profile.avatarUrl ? <img src={profile.avatarUrl} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className={s.accountAvatarFallback}>{String(name).slice(0, 1).toUpperCase()}</span>}
+              </span>
+              <div className={s.agentIdentity}>
+                <h3 className={s.agentName}>{name}</h3>
+                <span className={s.agentHandle}>@{profile.accountHandle}</span>
+              </div>
+            </div>
+            {profile.bio ? <p className={s.accountBio}>{profile.bio}</p> : null}
+            <div className={s.deviceMeta}>
+              <span>粉丝 {formatProfileCount(profile.followers)}</span>
+              <span>关注 {formatProfileCount(profile.following)}</span>
+              {profile.observedAt ? <span>采集 {ago(profile.observedAt)}</span> : null}
+            </div>
+            {profile.profileUrl ? <a className={u.hint} href={profile.profileUrl} target="_blank" rel="noreferrer noopener">查看主页 ↗</a> : null}
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -179,17 +188,18 @@ export default function MonitorSection({ platform = 'x' }) {
   const today = todayInShanghai()
 
   return (
-    <section id="monitor" className={u.section}>
+    <>
       {platform !== 'x' ? (
-        <div className={s.accountScene}>
+        <section id="accounts" className={u.section}>
           <div className={u.sectionHead}>
             <span className={u.sectionMark} aria-hidden="true" />
             <h2 className={u.sectionTitle}>账号现场</h2>
             <p className={u.sectionQ}>{platformLabel} 账号资料、粉丝数与关注数</p>
           </div>
           <AccountProfiles profiles={data?.accountProfiles || []} />
-        </div>
+        </section>
       ) : null}
+      <section id="monitor" className={u.section}>
       <div className={u.sectionHead}>
         <span className={u.sectionMark} aria-hidden="true" />
         <h2 className={u.sectionTitle}>插件现场</h2>
@@ -248,7 +258,9 @@ export default function MonitorSection({ platform = 'x' }) {
           </div>
         ) : null}
       </div>
+      </section>
 
+      <section id="interactions" className={u.section}>
       <div className={u.sectionHead}>
         <span className={u.sectionMark} aria-hidden="true" />
         <h2 className={u.sectionTitle}>互动现场</h2>
@@ -364,7 +376,7 @@ export default function MonitorSection({ platform = 'x' }) {
           </div>
         ) : null}
       </div>
-
-    </section>
+      </section>
+    </>
   )
 }

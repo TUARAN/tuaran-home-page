@@ -96,13 +96,16 @@ test('CSDN 以接口结果核对会话，提交前持久化防重标记，结果
 })
 
 test('CSDN 旧版结果不明保留勾选等待核对，重新排班后清除旧倒计时', async () => {
-  const data = { csdniaSettings: { enabled: { broadcast: true } }, csdniaState: { broadcast: { lastResult: 'failed', nextAt: Date.now() + 900000, total: 4 } } }
+  const data = { csdniaSettings: { enabled: { broadcast: true, 'article-like': false, 'article-comment': false } }, csdniaState: { broadcast: { lastResult: 'failed', nextAt: Date.now() + 900000, total: 4 } } }
   const ctx = { CsdnInteractionCore: csdn, chrome: { storage: { local: {
     get: async () => structuredClone(data),
     set: async patch => Object.assign(data, patch)
   } } } }
   vm.runInNewContext(read('csdn/background.js'), ctx)
-  assert.equal((await ctx.kickCsdnScheduler()).skipped, 'needs-review')
+  const blocked = await ctx.kickCsdnScheduler()
+  assert.equal(blocked.task, '')
+  assert.equal(data.csdniaSettings.enabled.broadcast, true)
+  assert.equal(data.csdniaState.broadcast.total, 4)
   assert.equal(data.csdniaSettings.enabled.broadcast, true)
   await ctx.saveCsdnTaskSetting('broadcast', true, 'writer')
   assert.equal(data.csdniaSettings.username, 'writer')
@@ -493,7 +496,7 @@ test('CSDN 额度不足延后检查，明确未提交的旧失败可恢复，取
 
 test('CSDN 调度完成保留勾选，重试时间生效，结果不明或已提交都不能自动重复群发', async () => {
   const ctx = fixture()
-  const data = { csdniaSettings: { username: 'writer', enabled: { broadcast: true } } }
+  const data = { csdniaSettings: { username: 'writer', enabled: { broadcast: true, 'article-like': false, 'article-comment': false } } }
   ctx.CsdnInteractionCore = csdn
   ctx.setTimeout = () => {}
   ctx.chrome = { storage: { local: { get: async () => structuredClone(data), set: async patch => Object.assign(data, patch) } } }
@@ -841,11 +844,19 @@ test('CSDN 失败保留勾选，额度冷却等待，待核对不能重发，成
   for (const [start, end] of [['formatTime', 'statusSentence'], ['renderTaskCard', 'renderSettingsFields']]) {
     vm.runInContext(source.slice(source.indexOf('  function ' + start), source.indexOf('  function ' + end)), ctx)
   }
+  const findCard = (node, id) => {
+    if (node.dataset?.taskCard === id) return node
+    for (const child of node.children || []) {
+      const found = findCard(child, id)
+      if (found) return found
+    }
+    return null
+  }
   for (const [lastResult, needsReview, pulse] of [['failed', false, 'stopped'], ['limited', false, 'waiting'], ['failed', true, 'stopped'], ['success', false, 'idle']]) {
     Object.assign(broadcast, { lastResult, needsReview })
     settings.enabled.broadcast = lastResult !== 'success'
     ctx.renderTaskCard()
-    const card = list.children[1]
+    const card = findCard(list, 'broadcast')
     assert.equal(card.dataset.pulse, pulse)
     assert.equal(card.children[0].children[0].checked, settings.enabled.broadcast)
     assert.equal(card.children[1].children[2].children[0].disabled, needsReview)
@@ -989,7 +1000,7 @@ test('GitHub 自动发现候选，公共面板展示可编辑的 Issue，不要�
   ctx.setInterval = () => {}
   const requests = []
   ctx.chrome = {
-    runtime: { getManifest: () => ({ version: '5.45.0' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
+    runtime: { getManifest: () => ({ version: '5.46.0' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
     storage: { onChanged: { addListener() {} }, local: { get: async () => ({
       'ghiaDiscover:alice:issue-create': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
     }) } }
@@ -1034,7 +1045,7 @@ test('GitHub 确认失败保留候选，后台刷新不会误报成功或重新�
   ctx.clearTimeout = fn => timers.delete(fn)
   let changed
   ctx.chrome = {
-    runtime: { getManifest: () => ({ version: '5.45.0' }), sendMessage: async msg => { requests.push(msg); return msg.type === 'ghia-star' ? { error: '账号不一致' } : { jobs: [] } } },
+    runtime: { getManifest: () => ({ version: '5.46.0' }), sendMessage: async msg => { requests.push(msg); return msg.type === 'ghia-star' ? { error: '账号不一致' } : { jobs: [] } } },
     storage: { onChanged: { addListener(fn) { changed = fn } }, local: { get: async () => ({
       'ghiaDiscover:alice:repo-star': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
     }) } }

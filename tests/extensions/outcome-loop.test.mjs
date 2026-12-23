@@ -31,14 +31,12 @@ test('50/50 assignment is stable across retries; missing, stale, other-account, 
   assert.match(experiment.instruction({ variant: 'B', market: 'en' }), /specific detail/)
 })
 
-test('lookback yields to disabled, running, due, cooldown and blocked tasks', () => {
+test('lookback daily profile snapshots keep running while tasks are busy and stop when disabled', () => {
   const plan = { enabled: true, items: {} }
   assert.equal(lookback.allowed(plan, {}, [], now), true)
-  for (const changed of [{ enabled: false }, { current: 'timeline' }, { items: { timeline: { resumeAt: now + 1 } } }, { items: { timeline: { blocked: true } } }]) {
-    assert.equal(lookback.allowed({ ...plan, ...changed }, {}, [], now), false)
-  }
-  assert.equal(lookback.allowed(plan, {}, ['timeline'], now), false)
-  assert.equal(lookback.allowed(plan, { tasks: { timeline: { phase: 'running' } } }, [], now), false)
+  assert.equal(lookback.allowed({ ...plan, current: 'timeline' }, {}, ['timeline'], now), true)
+  assert.equal(lookback.allowed({ ...plan, items: { timeline: { resumeAt: now + 1 } } }, {}, [], now), true)
+  assert.equal(lookback.allowed({ ...plan, enabled: false }, {}, [], now), false)
   const rows = [{ id: '123456789', at: now - 6 * DAY }]
   assert.equal(lookback.target('alice', 2, rows, now), '/alice/status/123456789')
   assert.equal(lookback.target('alice', 2, [{ ...rows[0], day7: true }], now), '/alice/with_replies')

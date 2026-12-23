@@ -177,10 +177,10 @@ export default function WorkbenchClient() {
                 return (
                   <article key={agent.handle} className={`${u.card} ${s.agentCard}`}>
                     <div className={s.agentCardHead}>
-                      <AgentRobotAvatar handle={agent.handle} className={s.agentRobot} />
-                      <div className={s.agentIdentity}>
-                        <h3 className={s.agentName}>{agent.name || agent.handle}</h3>
-                        <a href={`https://x.com/${agent.handle}`} target="_blank" rel="noreferrer noopener" className={s.agentHandle}>@{agent.handle}</a>
+                  <AgentRobotAvatar handle={agent.handle} src={agent.profile?.avatarUrl} className={s.agentRobot} />
+                  <div className={s.agentIdentity}>
+                    <h3 className={s.agentName}>{agent.profile?.displayName || agent.name || agent.handle}</h3>
+                    <a href={`https://x.com/${agent.handle}`} target="_blank" rel="noreferrer noopener" className={s.agentHandle}>@{agent.handle}</a>
                         {agent.market ? (
                           <span className={`${s.agentMarket} ${agent.market === 'en' ? s.agentMarketEn : ''}`}>
                             {interactionMarketLabel(agent.market)}
@@ -191,7 +191,8 @@ export default function WorkbenchClient() {
                         {AGENT_REPORT_STATE_LABELS[state]}
                       </span>
                     </div>
-                    <Audience data={agent.audience} ready={ready} />
+                    {agent.profile?.bio ? <p className={s.accountBio}>{agent.profile.bio}</p> : null}
+                <Audience data={agent.audience} ready={ready} />
                     {agent.persona?.role || agent.persona?.goal || agent.persona?.tone ? (
                       <dl className={s.personaBlock} aria-label="角色设定">
                         {[

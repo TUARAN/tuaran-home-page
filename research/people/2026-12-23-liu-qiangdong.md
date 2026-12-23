@@ -26,7 +26,7 @@ auto_images: false
 
 人物稿要分开两件事：京东作为法人与品牌主体的公开文本；以及媒体报道如何把沟通链指向创始人。追觅自身的货款、冻结与出货，留在公司观察里，这里只保留与「东哥」称呼相关的俞浩转述。
 
-![财经网刊发的京东集团声明节选：标题与决定向追觅科技注资的首段表述（局部）](/research-media/2026-12-23-liu-qiangdong/01-jd-statement-sina-page.png)
+![财经网转载的京东集团声明摘录：完整标题与「决定向追觅科技注资」首段](/research-media/2026-12-23-liu-qiangdong/01-jd-statement-sina-page.png)
 
 ![维基百科所用刘强东照片（CC BY 2.0）](/research-media/2026-12-23-liu-qiangdong/01-wikipedia-portrait.jpg)
 

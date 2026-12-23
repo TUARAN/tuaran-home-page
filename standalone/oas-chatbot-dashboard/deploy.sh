@@ -12,7 +12,17 @@ cp "$project_dir/public/vendor/echarts.min.js" "$stage_dir/site/charts.js"
 cp "$project_dir/public/monitor.css" "$stage_dir/site/panel.css"
 cp -R "$project_dir/functions" "$stage_dir/functions"
 cp -R "$project_dir/lib" "$stage_dir/lib"
-node "$project_dir/package-assets.mjs" "$stage_dir/lib/assets.js"
+node "$project_dir/package-assets.mjs" "$stage_dir/assets.mjs"
+node --input-type=module - "$stage_dir/assets.mjs" <<'JS'
+import { pathToFileURL } from 'node:url'
+const { privateAssets } = await import(pathToFileURL(process.argv[2]))
+const html = privateAssets.get('/details')?.[1]
+if (!html?.includes('/logout')) throw Error('Missing dashboard details')
+for (const [, path] of html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="(\/[^"]+)"/g)) {
+  if (path !== '/panel.js' && !privateAssets.get(path)?.[1]) throw Error('Missing dashboard asset: ' + path)
+}
+JS
+mv "$stage_dir/assets.mjs" "$stage_dir/lib/assets.js"
 
 cd "$stage_dir"
 "$repo_dir/node_modules/.bin/wrangler" d1 execute HEALTH --remote --file "$project_dir/monitor/schema.sql" --yes

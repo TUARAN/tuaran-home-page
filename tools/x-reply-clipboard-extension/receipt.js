@@ -552,7 +552,8 @@
       deviceId: config.deviceId,
       platform: PLATFORM,
       extensionVersion: version,
-      accountHandle: config.accountHandle,
+      accountHandle: extra.accountHandle || config.accountHandle,
+      ...(extra.accountProfile ? { accountProfile: extra.accountProfile } : {}),
       events: (Array.isArray(extra.events) ? extra.events : config.queue).slice(0, 40),
       ...(runtime ? { runtime } : {}),
       ...(Array.isArray(extra.commandResults) ? { commandResults: extra.commandResults } : {})
@@ -614,6 +615,26 @@
     if (Array.isArray(results) && results.length) {
       await postPayload({ events: [], commandResults: results.slice(0, 20) }).catch(() => {});
     }
+  }
+
+  function normalizeAccountProfile(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const count = (value) => value === null || value === undefined || value === "" ? null : (Number.isSafeInteger(Number(value)) && Number(value) >= 0 ? Number(value) : null);
+    const displayName = String(raw.displayName || "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 60);
+    const profileUrl = String(raw.profileUrl || "").trim().slice(0, 300);
+    const avatarUrl = String(raw.avatarUrl || "").trim().slice(0, 500);
+    const bio = String(raw.bio || "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 160);
+    const followers = count(raw.followers);
+    const following = count(raw.following);
+    if (!displayName && !bio && !/^https?:\/\//i.test(avatarUrl) && followers === null && following === null) return null;
+    return { displayName, profileUrl: /^https?:\/\//i.test(profileUrl) ? profileUrl : "", avatarUrl: /^https?:\/\//i.test(avatarUrl) ? avatarUrl : "", bio, followers, following };
+  }
+
+  async function reportAccountProfile(accountHandle, profile) {
+    const handle = String(accountHandle || "").replace(/^@+/u, "").trim().slice(0, 40);
+    const normalized = normalizeAccountProfile(profile);
+    if (!handle || !normalized) return { ok: false, skipped: true };
+    return postPayload({ events: [], accountHandle: handle, accountProfile: normalized });
   }
 
   /** Monitor-only POST: runtime + command poll, do not flush action queue. */
@@ -1079,6 +1100,7 @@
     accept,
     sessionHandle,
     heartbeatFromBackground,
+    reportAccountProfile,
     postMonitorOnly,
     pendingExecutionAlerts,
     outcomeStore,

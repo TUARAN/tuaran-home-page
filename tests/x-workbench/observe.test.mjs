@@ -186,6 +186,7 @@ test('首页返回账号池全部智能体的日报动作', async () => {
             return { results: [{ handle: 'TuaranX', comments: 3, likes: 1, follows: 2, unfollows: 0, followBacks: 1, posts: 4, timelineComments: null, notificationComments: null, kolComments: null }] }
           }
           if (text.includes('x_agent_profiles')) return { results: [] }
+          if (text.includes('community_account_profiles')) throw new Error('D1_ERROR: no such table: community_account_profiles')
           if (text.includes('x_follower_snapshots')) throw new Error('D1_ERROR: no such table: x_follower_snapshots')
           throw new Error(`unexpected sql ${text}`)
         },

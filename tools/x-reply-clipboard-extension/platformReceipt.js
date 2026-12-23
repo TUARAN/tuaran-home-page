@@ -30,6 +30,17 @@
       return String(value || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
     }
 
+    function normalizeProfile(raw) {
+      if (!raw || typeof raw !== "object") return null;
+      const count = (value) => value === null || value === undefined || value === "" ? null : (Number.isSafeInteger(Number(value)) && Number(value) >= 0 ? Number(value) : null);
+      const followers = count(raw.followers);
+      const following = count(raw.following);
+      const displayName = String(raw.displayName || "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 60);
+      const profileUrl = String(raw.profileUrl || "").trim().slice(0, 300);
+      if (!displayName && !/^https?:\/\//i.test(profileUrl) && followers === null && following === null) return null;
+      return { displayName, profileUrl: /^https?:\/\//i.test(profileUrl) ? profileUrl : "", followers, following };
+    }
+
     function normalizeEvent(raw) {
       const task = String(raw?.task || "");
       const result = String(raw?.result || "");
@@ -89,10 +100,11 @@
       return run;
     }
 
-    async function postCurrent(accountHandle = "") {
+    async function postCurrent(accountHandle = "", profile = null) {
       const config = await ensureConfig();
       if (!config.secret || (!accountHandle && !config.queue.length)) return { ok: true, skipped: true };
       const version = root.chrome?.runtime?.getManifest?.().version || "";
+      const accountProfile = normalizeProfile(profile);
       let response;
       try {
         response = await fetch(REPORT_URL, {
@@ -106,6 +118,7 @@
             platform: PLATFORM,
             extensionVersion: version,
             accountHandle,
+            accountProfile,
             events: config.queue
           })
         });
@@ -130,14 +143,15 @@
       } catch (error) {}
     }
 
-    function heartbeat(accountHandle) {
+    function heartbeat(accountHandle, profile = null) {
       if (!cleanHandle(accountHandle)) return;
       const chrome = root.chrome;
       if (!chrome?.runtime?.sendMessage) return;
       try {
         chrome.runtime.sendMessage({
           type: HEARTBEAT_MESSAGE,
-          accountHandle: cleanHandle(accountHandle)
+          accountHandle: cleanHandle(accountHandle),
+          profile: normalizeProfile(profile)
         }, () => {
           void chrome.runtime.lastError;
         });
@@ -155,10 +169,10 @@
       });
     }
 
-    function heartbeatFromBackground(accountHandle) {
+    function heartbeatFromBackground(accountHandle, profile = null) {
       const handle = cleanHandle(accountHandle);
       if (!handle) return Promise.resolve({ ok: true, skipped: true });
-      return enqueue(() => postCurrent(handle));
+      return enqueue(() => postCurrent(handle, profile));
     }
 
     async function saveSecret(secret) {

@@ -14,35 +14,17 @@
     await chrome.storage.local.set({ ghiaHistory: { ...records, ...totals } });
   }
 
-  async function executeStar({ login, repo, confirmed }, state) {
+  async function executeStar({ login, repo }, state) {
     const repoName = String(repo || "").trim();
     if (!/^[a-z0-9][a-z0-9-]{0,38}$/i.test(login || "")) throw new Error("请先登录 GitHub");
     if (!/^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}$/i.test(repoName) || /\/\.{1,2}$/.test(repoName)) {
       throw new Error("仓库无效");
     }
     if (repoName.split("/")[0].toLowerCase() === login.toLowerCase()) throw new Error("不能 Star 自己的仓库");
-    let ghLogin;
-    try {
-      ghLogin = await GhiaGhCli.whoami();
-    } catch {
-      // Only a manual confirmation may use the signed-in tab. Never replay a CLI write.
-      if (!confirmed) throw new Error("GitHub CLI 不可用，请点「立即确认」用网页登录态执行");
-      if (state.jobs.some(row => row.tabId)) throw new Error("执行页正忙，请稍后重试");
-      await schedule(state, { login, repo: repoName, task: "repo-star" }, true);
-      await tick();
-      return { pending: true, status: "请到看板查看网页执行记录" };
-    }
-    if (ghLogin.toLowerCase() !== login.toLowerCase()) {
-      throw new Error("gh 登录为 @" + ghLogin + "，与当前 GitHub 页面 @" + login + " 不一致");
-    }
-    if (await GhiaGhCli.isStarred(repoName)) return { status: "此前已 Star", duplicate: true };
-    await GhiaGhCli.star(repoName, login);
-    if (!await GhiaGhCli.isStarred(repoName)) throw new Error("Star 后回查失败");
-    const eventId = crypto.randomUUID();
-    if (confirmed) await recordMetric(login, "star-confirmed", eventId + ":confirm");
-    await recordMetric(login, "repo-star", eventId);
-    void receipt.accept({ accountHandle: login, task: "repo-star", result: "success", targetId: repoName }).catch(() => {});
-    return { status: "已 Star" };
+    if (state.jobs.some(row => row.tabId)) throw new Error("执行页正忙，请稍后重试");
+    await schedule(state, { login, repo: repoName, task: "repo-star" }, true);
+    await tick();
+    return { pending: true, status: "正在通过 GitHub 网页执行…" };
   }
 
   async function schedule(state, input, immediate = false) {
@@ -161,10 +143,7 @@
       const key = GhiaDiscovery.keyFor(msg.login, "repo-star");
       const saved = (await chrome.storage.local.get(key))[key];
       if (!saved?.candidate || saved.candidate.repo !== msg.repo || saved.enabled === false) throw new Error("候选已变更或已暂停");
-      if (!msg.confirmed && saved.candidate.manualOnly) throw new Error("请手动确认");
       if (state.jobs.some(row => row.login === msg.login && row.repo === msg.repo && !row.result && row.task === "repo-star")) throw new Error("正在通过网页执行");
-      // Persist before dispatch so refreshes and other tabs cannot restart this countdown.
-      await chrome.storage.local.set({ [key]: { ...saved, candidate: { ...saved.candidate, manualOnly: true } } });
       try {
         const result = await executeStar(msg, state);
         if (!result.pending) await clearCandidate(msg.login, msg.repo);
@@ -176,11 +155,13 @@
     }
     if (msg.type === "ghia-add") {
       if (msg.task === "repo-star") throw new Error("Star 请用倒计时确认，不再加入排班队列");
-      await schedule(state, msg);
+      const immediate = !!msg.immediate;
+      await schedule(state, msg, immediate);
       const key = GhiaDiscovery.keyFor(msg.login, msg.task);
       const saved = (await chrome.storage.local.get(key))[key];
       if (saved?.candidate?.repo === msg.repo) await chrome.storage.local.set({ [key]: { ...saved, candidate: null } });
       void receipt.heartbeatFromBackground(msg.login).catch(() => {});
+      if (immediate) await tick();
     }
     if (msg.type === "ghia-remove") {
       state.jobs = state.jobs.filter(row => row.id !== msg.id || row.tabId || row.login !== msg.login);

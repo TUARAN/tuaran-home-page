@@ -42,6 +42,29 @@ test('GitHub uses one managed tab, binds the session and never resubmits an unce
   assert.equal(store.ghiaQueueV1.jobs.length, 0)
 })
 
+test('Issue 支持 immediate 立即打开新建页，不再固定等待一分钟', async () => {
+  let onMessage, alarm, url
+  const store = {}
+  const storage = { get: async k => ({ [k]: structuredClone(store[k]) }), set: async patch => Object.assign(store, structuredClone(patch)) }
+  const chrome = {
+    storage: { session: storage, local: storage },
+    alarms: { onAlarm: { addListener(fn) { alarm = fn } }, get() {}, create() {}, clear() {} },
+    runtime: { onMessage: { addListener(fn) { onMessage = fn } } },
+    tabs: { create: async () => ({ id: 9 }), update: async (_, opts) => { url = opts.url } }
+  }
+  const ctx = vm.createContext({ chrome, URL, crypto, Date,
+    createPlatformReceipt: () => ({ heartbeatFromBackground: async () => {}, accept: async () => {} }),
+    GhiaDiscovery: { keyFor: (login, task) => `ghiaDiscover:${login}:${task}` } })
+  vm.runInContext(read('platformBoard.js'), ctx)
+  vm.runInContext(read('github/background.js'), ctx)
+  const send = (type, data = {}) => new Promise(resolve => onMessage({ type: 'ghia-' + type, ...data }, { url: 'https://github.com/', frameId: 0, tab: { id: 9 } }, resolve))
+  const payload = { ...info, immediate: true }
+  const { jobs: [job] } = await send('add', payload)
+  assert.ok(job.due <= Date.now())
+  assert.equal(url, 'https://github.com/other/project/issues/new')
+  assert.equal(store.ghiaQueueV1.jobs[0].tabId, 9)
+})
+
 async function page(task, { login = 'alice', starred = false, draft = '', verify = false } = {}) {
   const calls = []
   const location = { pathname: '/other/project' + (task === 'repo-star' ? '' : '/issues/new') }
@@ -56,18 +79,23 @@ async function page(task, { login = 'alice', starred = false, draft = '', verify
   }
   const title = new Field('INPUT'), body = new Field('TEXTAREA', draft)
   const submit = Object.assign(new Field(), { textContent: 'Create issue', click() { calls.push(title.value, body.value); location.pathname = '/other/project/issues/12' } })
+  const starButtonEl = Object.assign(new Field('BUTTON'), {
+    click() { calls.push('star-click'); starred = true },
+    getAttribute(name) { return name === 'aria-disabled' ? null : null }
+  })
   const starForm = {
     getAttribute: name => name === 'action' ? '/other/project/star' : null,
-    submit() { calls.push('star'); starred = true }
+    querySelectorAll: selector => selector === 'button' ? [starButtonEl] : []
   }
   const unstarForm = {
     getAttribute: name => name === 'action' ? '/other/project/unstar' : null,
-    submit() { calls.push('unstar') }
+    querySelectorAll: () => []
   }
   const document = {
     querySelector: selector => ({ content: selector.includes('user-login') ? login : selector.includes('nwo') ? info.repo : 'true' }),
     querySelectorAll(selector) {
       if (selector === 'form[action]') return starred ? [unstarForm] : [starForm]
+      if (selector === 'button[aria-label]') return starred ? [] : [starButtonEl]
       if (selector.startsWith('input')) return [title]
       if (selector.startsWith('textarea')) return [body]
       if (selector === 'main button') return [submit]
@@ -85,9 +113,9 @@ async function page(task, { login = 'alice', starred = false, draft = '', verify
   return { calls, done }
 }
 
-test('Star 提交仓库 Star 表单，不合成点击 React 按钮，并核对跳转后的状态', async () => {
+test('Star 点击仓库页 Star 按钮并核对页面已 Star 状态', async () => {
   const submitted = await page('repo-star')
-  assert.deepEqual(submitted.calls, ['star'])
+  assert.deepEqual(submitted.calls, ['star-click'])
   assert.equal(submitted.done.status, '已 Star')
   const already = await page('repo-star', { starred: true })
   assert.deepEqual(already.calls, [])
@@ -175,7 +203,7 @@ test('GitHub Issue 只对本仓 README 失效文档链接生成草稿，跳过�
   }
 })
 
-test('GitHub Star 经 gh CLI 桥执行，核对账号与回查，并拒绝旧版排班 Star', async () => {
+test('GitHub Star 一律打开仓库页由 execute 点击 Star 按钮，并拒绝重复派发与旧版排班', async () => {
   let onMessage
   const store = {}
   let url = ''
@@ -186,16 +214,9 @@ test('GitHub Star 经 gh CLI 桥执行，核对账号与回查，并拒绝旧版
     runtime: { onMessage: { addListener(fn) { onMessage = fn } } },
     tabs: { create: async () => ({ id: 5 }), update: async (_, opts) => { url = opts.url }, get: async () => null, remove: async () => {} }
   }
-  const calls = []
-  let starred = true
   const ctx = vm.createContext({
     chrome, URL, crypto, Date,
     createPlatformReceipt: () => ({ heartbeatFromBackground: async () => {}, accept: async () => {} }),
-    GhiaGhCli: {
-      async whoami() { return 'alice' },
-      async isStarred(repo) { calls.push(['is', repo]); return starred },
-      async star(repo, login) { calls.push(['star', repo, login]); starred = true }
-    },
     GhiaDiscovery: { keyFor: (login, task) => `ghiaDiscover:${login}:${task}` }
   })
   vm.runInContext(read('platformBoard.js'), ctx)
@@ -205,44 +226,28 @@ test('GitHub Star 经 gh CLI 桥执行，核对账号与回查，并拒绝旧版
   const key = 'ghiaDiscover:alice:repo-star'
   const candidate = { repo: 'other/demo' }
   store[key] = { candidate }
-  const duplicate = await send('star', { login: 'alice', repo: 'other/demo', confirmed: true })
-  assert.equal(duplicate.status, '此前已 Star')
-  assert.equal(store[key].candidate, null)
-  store[key] = { candidate }
-  starred = false
-  calls.length = 0
-  const ok = await send('star', { login: 'alice', repo: 'other/demo', confirmed: true })
-  assert.equal(ok.status, '已 Star')
-  assert.deepEqual(calls, [['is', 'other/demo'], ['star', 'other/demo', 'alice'], ['is', 'other/demo']])
-  const day = store.ghiaHistory.days[Object.keys(store.ghiaHistory.days)[0]]
-  assert.equal(day['repo-star'], 1)
-  assert.equal(day['star-confirmed'], 1)
-  assert.equal(store[key].candidate, null)
-  assert.ok((await send('star', { login: 'alice', repo: candidate.repo, confirmed: true })).error)
-  store['ghiaDiscover:bob:repo-star'] = { candidate }
-  assert.match((await send('star', { login: 'bob', repo: 'other/demo' })).error, /不一致/)
-  assert.equal(store.ghiaQueueV1, undefined)
-  ctx.GhiaGhCli.whoami = async () => { throw new Error('native host missing') }
-  store[key] = { candidate }
   const msg = { login: 'alice', repo: candidate.repo }
-  assert.match((await send('star', msg)).error, /网页登录态/)
-  assert.equal(store[key].candidate.manualOnly, true)
-  assert.equal(store.ghiaQueueV1, undefined)
-  assert.match((await send('star', msg)).error, /手动确认/)
-  assert.equal((await send('star', { ...msg, confirmed: true })).pending, true)
+  const queued = await send('star', { ...msg, confirmed: true })
+  assert.equal(queued.pending, true)
+  assert.match(queued.status, /网页/)
+  assert.equal(url, 'https://github.com/other/demo')
+  assert.equal(store.ghiaQueueV1.jobs[0].repo, candidate.repo)
+  assert.ok((await send('star', msg)).error)
+  assert.ok((await send('star', { ...msg, confirmed: true })).error)
   const job = store.ghiaQueueV1.jobs[0]
   assert.equal(job.tabId, 5)
-  assert.equal(job.repo, candidate.repo)
   assert.equal((await send('ready', {}, 5)).job.id, job.id)
   assert.equal((await send('before-click', { id: job.id, login: 'alice' }, 5)).ok, true)
   const verify = await send('ready', {}, 5)
   assert.equal(verify.verify, true)
   assert.equal(verify.job.id, job.id)
-  assert.ok((await send('star', { ...msg, confirmed: true })).error)
-  assert.equal(store.ghiaQueueV1.jobs.length, 1)
   await send('done', { id: job.id, login: 'alice', ok: true, status: '已 Star' })
   assert.equal(store[key].candidate, null)
-  assert.equal(Object.values(store.ghiaHistory.days)[0]['repo-star'], 2)
+  assert.equal(Object.values(store.ghiaHistory.days)[0]['repo-star'], 1)
+  store[key] = { candidate }
+  const again = await send('star', { ...msg, confirmed: true })
+  assert.equal(again.pending, true)
+  assert.equal(store.ghiaQueueV1.jobs.filter(row => row.repo === candidate.repo).length, 1)
 })
 
 test('gh CLI 桥把 connectNative 请求映射为消息', async () => {

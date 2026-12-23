@@ -90,8 +90,8 @@ test('每日生文与前端周刊分别定位到云端生文计划和周刊生�
   const taskFor = (label) => {
     const link = items.find(item => item.label === label)
     const url = new URL(link.href, 'https://admin.2aran.com')
-    assert.equal(url.pathname, '/admin/ops')
-    const tasks = AUTOMATION_REGISTRY.filter(item => item.id === url.searchParams.get('task'))
+    assert.notEqual(url.pathname, '/admin/ops')
+    const tasks = AUTOMATION_REGISTRY.filter(item => item.adminHref === url.pathname)
     assert.equal(tasks.length, 1)
     assert.equal(tasks[0].scope, 'cloud')
     assert.equal(tasks[0].autoRun, true)

@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.44.2"; } catch { return "5.44.2"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.46.0"; } catch { return "5.46.0"; }
   })();
 
   let panel;
@@ -17,6 +17,8 @@
   let confirmRevision = 0;
   let preparing = false;
   let running = false;
+  let feedRunning = "";
+  let feedPreparing = "";
   let activeView = "chat";
   let settings = core.defaultSettings();
   let taskState = core.normalizeState({});
@@ -81,8 +83,8 @@
   }
 
   async function pausePreviousSchedule() {
-    if (sessionChanged() && settings.enabled.broadcast) {
-      settings.enabled.broadcast = false;
+    if (sessionChanged() && core.TASKS.some((task) => settings.enabled[task.id])) {
+      for (const task of core.TASKS) settings.enabled[task.id] = false;
       if (loginName()) {
         await runtimeMessage({ type: "csdnia-pause-previous", previous: settings.username });
       }
@@ -122,7 +124,14 @@
       ? `上次 ${formatTime(taskState.broadcast.lastRunAt)}${taskState.broadcast.lastResult === "success" ? "成功" : `：${taskState.broadcast.lastError || taskState.broadcast.lastResult || "未完成"}`}`
       : "还没有群发记录";
     const schedule = taskStatus();
-    return `群发对象：${audienceLabel()}；${schedule}；${last}。`;
+    const feed = core.FEED_TASKS.map((task) => {
+      const used = core.dailyCount(task.id, taskState);
+      const next = Number(taskState[task.id]?.nextAt) || 0;
+      const phase = !settings.enabled?.[task.id] ? "未加入排班" : used >= core.dailyLimit(task.id) ? "今日已达上限"
+        : taskState[task.id]?.needsReview ? "待核对" : next > Date.now() ? `下次 ${timeLeft(next)}` : "待执行";
+      return `${task.label} ${used}/${core.dailyLimit(task.id)} ${phase}`;
+    }).join("；");
+    return `群发对象：${audienceLabel()}；${schedule}；${last}。${feed ? ` 文章互动：${feed}。` : ""}`;
   }
 
   function readApiError(payload, response) {
@@ -211,18 +220,41 @@
   }
 
   function boardStatus() {
-    if (running) return "执行中";
-    if (settings.enabled.broadcast && taskState.broadcast.needsReview) return "待核对";
+    if (running || (scheduler?.activeTask && scheduler?.running)) return "执行中";
+    if (core.TASKS.some((task) => settings.enabled?.[task.id] && taskState[task.id]?.needsReview)) return "待核对";
     if (!loginName()) return "未登录";
     if (sessionChanged()) return "已暂停";
-    if (!settings.username) return "待命";
-    if (settings.enabled.broadcast) return "已排班";
+    if (core.TASKS.some((task) => settings.enabled?.[task.id])) return "已排班";
     return taskState.broadcast.lastError ? "已暂停" : "待命";
+  }
+
+  function combinedHistory() {
+    const combined = { days: {}, recent: [] };
+    for (const task of core.TASKS) {
+      const history = taskState[task.id]?.history;
+      if (!history?.days) continue;
+      for (const [date, row] of Object.entries(history.days)) {
+        const target = (combined.days[date] ||= {});
+        for (const [key, value] of Object.entries(row || {})) {
+          if (key === "accounts" && value && typeof value === "object") {
+            const accounts = (target.accounts ||= {});
+            for (const [account, metrics] of Object.entries(value)) {
+              const present = (accounts[account] ||= {});
+              for (const [metric, count] of Object.entries(metrics || {})) {
+                if (typeof count === "number") present[metric] = (present[metric] || 0) + count;
+              }
+            }
+          } else if (typeof value === "number") target[key] = (target[key] || 0) + value;
+        }
+      }
+      if (Array.isArray(history.recent)) combined.recent.push(...history.recent);
+    }
+    return combined;
   }
 
   function renderBoardSummary() {
     if (!ui.boardSummary) return;
-    ui.board.update(taskState.broadcast.history?.days || {}, loginName());
+    ui.board.update(combinedHistory().days, loginName());
     const total = ui.board.total?.success;
     const selectedFans = core.fansForAudience(quota.counts, settings.audience);
     const remaining = core.remainingForAudience(quota.reminds, settings.audience);
@@ -230,7 +262,7 @@
     const fansText = selectedFans === null ? "—" : String(selectedFans);
     ui.boardSummary.replaceChildren(
       ...[
-        ["本账号累计群发", total == null ? "—" : String(total)],
+        ["本账号累计提交", total == null ? "—" : String(total)],
         ["剩余次数", quota.loading ? "…" : remainingText],
         [audienceLabel(), fansText],
         ["状态", boardStatus()]
@@ -255,36 +287,104 @@
 
   function renderTaskCard() {
     if (!ui.taskCards) return;
-    PlatformBoard.taskCards(ui.taskCards, core.TASKS, { broadcast: Boolean(settings.username && settings.enabled.broadcast) }, task => ({
-      status: taskStatus(),
-      scheduler,
-      running,
-      nextAt: taskState.broadcast.nextAt,
-      review: taskState.broadcast.needsReview,
-      failed: !sessionChanged() && taskState.broadcast.lastResult === "failed",
-      disabled: running,
-      runDisabled: taskState.broadcast.needsReview,
-      meta: `群发对象：${audienceLabel()} · 文案 ${core.normalizeContent(settings.content).length}/${core.MAX_CONTENT_LENGTH} 字`,
-      note: sessionChanged() ? taskStatus() : running && ui.statusLine?.textContent || (taskState.broadcast.lastRunAt
-        ? `上次 ${formatTime(taskState.broadcast.lastRunAt)} · ${taskState.broadcast.lastResult === "success" ? "成功" : (taskState.broadcast.lastError || "未完成")}`
-        : "还没有群发记录。发送成功后会暂停排班。"),
-      runLabel: running ? "群发中…" : "群发粉丝私信",
-      onRun: () => runBroadcast({ manual: true }),
-      async onToggle(enabled) {
-        const login = loginName();
-        if (enabled) {
-          try { checkAccount(settings.username || login); }
-          catch (error) {
-            setStatus(error.message);
-            showView("mine");
-            return;
+    const scheduled = Object.fromEntries(core.TASKS.map((task) => [task.id, Boolean(settings.enabled?.[task.id])]));
+    PlatformBoard.taskCards(ui.taskCards, core.TASKS, scheduled, task => {
+      if (task.id === TASK_ID) {
+        return {
+          status: taskStatus(),
+          scheduler,
+          running,
+          nextAt: taskState.broadcast.nextAt,
+          review: taskState.broadcast.needsReview,
+          failed: !sessionChanged() && taskState.broadcast.lastResult === "failed",
+          disabled: running,
+          runDisabled: taskState.broadcast.needsReview,
+          meta: `群发对象：${audienceLabel()} · 文案 ${core.normalizeContent(settings.content).length}/${core.MAX_CONTENT_LENGTH} 字`,
+          note: sessionChanged() ? taskStatus() : running && ui.statusLine?.textContent || (taskState.broadcast.lastRunAt
+            ? `上次 ${formatTime(taskState.broadcast.lastRunAt)} · ${taskState.broadcast.lastResult === "success" ? "成功" : (taskState.broadcast.lastError || "未完成")}`
+            : "还没有群发记录。发送成功后会自动暂停排班。"),
+          runLabel: running ? "群发中…" : "群发粉丝私信",
+          onRun: () => runBroadcast({ manual: true }),
+          async onToggle(enabled) {
+            const login = loginName();
+            if (enabled) {
+              try { checkAccount(settings.username || login); }
+              catch (error) {
+                setStatus(error.message);
+                showView("mine");
+                return;
+              }
+            }
+            const result = await runtimeMessage({ type: "csdnia-task-set", task: TASK_ID, enabled, login });
+            appendAgentMessage("assistant", result.ok ? `${task.label}${enabled ? "已加入排班" : "已移出排班"}。` : (result.error || "任务设置失败"));
+            await refreshPanel();
           }
-        }
-        const result = await runtimeMessage({ type: "csdnia-task-set", task: TASK_ID, enabled, login });
-        appendAgentMessage("assistant", result.ok ? `${task.label}${enabled ? "已加入排班" : "已移出排班"}。` : (result.error || "任务设置失败"));
-        await refreshPanel();
+        };
       }
-    }));
+      const itemState = taskState[task.id] || {};
+      const used = core.dailyCount(task.id, taskState);
+      const limit = core.dailyLimit(task.id);
+      const nextAt = Number(itemState.nextAt) || 0;
+      const active = Boolean((typeof feedRunning !== "undefined" && feedRunning === task.id)
+        || (scheduler?.running && scheduler?.activeTask === task.id));
+      const atLimit = used >= limit;
+      const status = active ? "执行中"
+        : !settings.enabled?.[task.id] ? "未加入排班"
+        : atLimit ? `今日已达上限 ${used}/${limit}`
+        : itemState.needsReview ? "待核对上次结果"
+        : nextAt > Date.now() ? `今日 ${used}/${limit} · 下次 ${timeLeft(nextAt)}`
+        : `今日 ${used}/${limit} · 待执行`;
+      const label = task.label;
+      return {
+        status,
+        scheduler,
+        running: active,
+        nextAt,
+        review: Boolean(itemState.needsReview),
+        failed: itemState.lastResult === "failed",
+        completed: atLimit,
+        disabled: active,
+        runDisabled: Boolean(itemState.needsReview) || atLimit,
+        pace: settings.pace?.[task.id] || "medium",
+        meta: `今日 ${used}/${limit}`,
+        note: itemState.lastRunAt
+          ? `上次 ${formatTime(itemState.lastRunAt)} · ${itemState.lastResult === "success" ? "成功" : (itemState.lastError || itemState.lastResult || "未完成")}`
+          : task.id === core.ARTICLE_LIKE_TASK
+            ? "从 CSDN 首页文章列表选择一篇，调用点赞接口并核对结果；每天最多 50 次。"
+            : "从 CSDN 首页文章列表选择一篇，结合标题和摘要生成一句自然评论；每天最多 50 次。",
+        runLabel: active ? "执行中…" : label,
+        async onRun() {
+          setStatus(`准备执行：${label}`);
+          const result = await runtimeMessage({ type: "csdnia-task-run-now", task: task.id });
+          if (!result?.ok) {
+            setStatus(result?.error || "任务启动失败");
+            appendAgentMessage("assistant", result?.error || "任务启动失败");
+          }
+          await refreshPanel();
+        },
+        async onToggle(enabled) {
+          const login = loginName();
+          if (enabled) {
+            try { checkAccount(settings.username || login); }
+            catch (error) {
+              setStatus(error.message);
+              showView("mine");
+              return;
+            }
+          }
+          const result = await runtimeMessage({ type: "csdnia-task-set", task: task.id, enabled, login });
+          appendAgentMessage("assistant", result.ok ? `${label}${enabled ? "已加入排班" : "已移出排班"}。` : (result.error || "任务设置失败"));
+          await refreshPanel();
+        },
+        async onPace(value, labelText) {
+          await loadState();
+          settings.pace = { ...(settings.pace || {}), [task.id]: core.normalizePace(value) };
+          await chrome.storage.local.set({ [core.SETTINGS_KEY]: settings });
+          setStatus(`${label}频率已改为${labelText}`);
+          await refreshPanel();
+        }
+      };
+    });
   }
 
   function renderSettingsFields() {
@@ -331,8 +431,8 @@
       ? { ...scheduler, activeTask: TASK_ID, running: true, activeAt: Date.now() }
       : scheduler || {};
     const { model, frame } = light.siteFrame(snapshot, {
-      scheduleEnabled: Boolean(settings.enabled.broadcast) || running,
-      labels: { [TASK_ID]: "群发粉丝私信" }
+      scheduleEnabled: core.TASKS.some((task) => settings.enabled?.[task.id]) || running || Boolean(feedRunning),
+      labels: Object.fromEntries(core.TASKS.map((task) => [task.id, task.label]))
     });
     light.paintFrame(panel, frame, model.reason);
   }
@@ -341,9 +441,16 @@
     if (!activity?.note) return;
     const pending = taskState.broadcast;
     const active = Boolean(scheduler?.running && scheduler?.activeTask === TASK_ID);
+    const feedActive = scheduler?.running && scheduler?.activeTask && scheduler.activeTask !== TASK_ID
+      && core.feedTask(scheduler.activeTask) ? scheduler.activeTask : "";
+    const feedReview = core.FEED_TASKS.find((task) => settings.enabled?.[task.id] && taskState[task.id]?.needsReview);
     let entry;
     if (active) {
       entry = { key: "run:broadcast", state: "running", task: "broadcast", text: "正在执行「群发粉丝私信」" };
+    } else if (feedActive) {
+      entry = { key: `run:${feedActive}`, state: "running", task: feedActive, text: `正在执行「${core.taskLabel(feedActive)}」` };
+    } else if (feedReview) {
+      entry = { key: `review:${feedReview.id}`, state: "waiting", task: feedReview.id, text: `「${feedReview.label}」上次结果待核对，请先确认` };
     } else if (pending.needsReview) {
       entry = { key: "review:broadcast", state: "waiting", task: "broadcast", text: "上次群发结果还没确认，请先核对 CSDN 发送记录" };
     } else if (!settings.enabled.broadcast) {
@@ -375,23 +482,26 @@
     const stateLabel = boardStatus();
     ui.stateLabel.textContent = stateLabel;
     const pending = taskState.broadcast;
+    const feedEnabled = core.FEED_TASKS.filter((task) => settings.enabled?.[task.id]);
+    const feedSummary = feedEnabled.map((task) => `${task.label} ${core.dailyCount(task.id, taskState)}/${core.dailyLimit(task.id)}`).join("、");
     const summary = sessionChanged() ? taskStatus() : pending.needsReview ? "上次群发结果还没确认，请先核对 CSDN 发送记录。"
       : !settings.enabled.broadcast ? (pending.lastResult === "success" ? "上次粉丝群发已提交，排班已暂停。" : "我在待命，粉丝群发没有开启排班。")
       : !settings.username ? "请确认群发文案和对象后排班。"
       : pending.lastError ? `上次群发没有完成。原因是${pending.lastError}`
       : pending.nextAt > Date.now() ? `粉丝群发已排班，我会在 ${formatTime(pending.nextAt)} 再检查。`
       : "我在等待粉丝群发任务执行。";
+    const withFeed = feedSummary && !sessionChanged() ? `${summary} 文章互动：${feedSummary}。` : summary;
     XrcPanelShell.liveMessage(ui.thread, running ? "我正在核对账号和额度，处理粉丝群发。" :
-      XrcPanelShell.taskSentence(scheduler, { [TASK_ID]: "群发粉丝私信" }, settings.enabled.broadcast, summary));
+      XrcPanelShell.taskSentence(scheduler, Object.fromEntries(core.TASKS.map((task) => [task.id, task.label])), settings.enabled.broadcast || feedEnabled.length > 0, withFeed));
     noteCsdnActivity();
-    panel.dataset.running = running || settings.enabled.broadcast ? "true" : "false";
-    if (ui.boardHint) ui.boardHint.textContent = `看板：排班与数据。当前对象：${audienceLabel()}；剩余名额以 CSDN 平台为准。`;
+    panel.dataset.running = running || Boolean(feedRunning) || core.TASKS.some((task) => settings.enabled?.[task.id]) ? "true" : "false";
+    if (ui.boardHint) ui.boardHint.textContent = `看板：排班与数据。当前对象：${audienceLabel()}；文章互动每天各 50 次，剩余名额以 CSDN 平台为准。`;
     renderBoardSummary();
     renderTaskCard();
     renderSettingsFields();
     paintFrame();
     const waiting = scheduler?.waiting || "";
-    ui.footerNote.textContent = waiting || (settings.enabled.broadcast ? "排班开启后，只在已打开的 CSDN 页面执行。" : "在「我的」修改群发文案与对象；看板可立即群发。");
+    ui.footerNote.textContent = waiting || (core.TASKS.some((task) => settings.enabled?.[task.id]) ? "排班开启后，只在已打开的 CSDN 页面执行。" : "在「我的」修改群发文案与对象；看板可立即执行任务。");
   }
 
   function render() {
@@ -442,7 +552,7 @@
 
     ui.boardView = element("div", "csdnia-view csdnia-board-view");
     ui.boardHint = element("p", "csdnia-hint", "看板：排班与数据。发送前请确认群发对象与文案。");
-    ui.board = PlatformBoard.create({ metrics: [["success", "群发提交"], ["failed", "失败或未确认"], ["limited", "额度受限"]] });
+    ui.board = PlatformBoard.create({ metrics: [["success", "成功提交"], ["failed", "失败或未确认"], ["limited", "额度受限"], ["skipped", "已跳过"]] });
     ui.boardSummary = element("div", "csdnia-board-summary");
     ui.quotaNote = element("p", "csdnia-quota-note", "");
     ui.taskCards = element("div");
@@ -540,9 +650,12 @@
       return;
     }
     const changed = Boolean(settings.username) && settings.username.toLowerCase() !== username.toLowerCase();
+    const enabled = changed
+      ? Object.fromEntries(core.TASKS.map((task) => [task.id, false]))
+      : { ...settings.enabled, broadcast: Boolean(settings.username && settings.enabled.broadcast) };
     const next = core.normalizeSettings({
       ...settings,
-      enabled: { broadcast: Boolean(settings.username && !changed && settings.enabled.broadcast) },
+      enabled,
       username,
       audience: ui.audienceSelect.value,
       content
@@ -570,6 +683,18 @@
     if (/我的|设置|文案|配置/.test(value)) {
       showView("mine");
       appendAgentMessage("assistant", "已打开「我的」，可以预览当前账号的文章和修改群发设置。");
+      return;
+    }
+    if (/点赞文章|文章点赞/.test(value)) {
+      appendAgentMessage("assistant", "准备执行「点赞文章」。");
+      const result = await runtimeMessage({ type: "csdnia-task-run-now", task: core.ARTICLE_LIKE_TASK });
+      if (!result?.ok) appendAgentMessage("assistant", result?.error || "任务启动失败");
+      return;
+    }
+    if (/评论文章|文章评论/.test(value)) {
+      appendAgentMessage("assistant", "准备执行「评论文章」。");
+      const result = await runtimeMessage({ type: "csdnia-task-run-now", task: core.ARTICLE_COMMENT_TASK });
+      if (!result?.ok) appendAgentMessage("assistant", result?.error || "任务启动失败");
       return;
     }
     if (/群发|私信|推送|发文章|新文章/.test(value)) {
@@ -757,6 +882,210 @@
     }
   }
 
+  function formBody(fields) {
+    return Object.entries(fields)
+      .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value ?? ""))}`)
+      .join("&");
+  }
+
+  function csdnResponseError(response, payload) {
+    const status = Number(response?.status) || 0;
+    const code = Number(payload?.code ?? payload?.status ?? 0);
+    const message = String(payload?.msg || payload?.message || payload?.error || `CSDN 接口失败（${status || "网络"}）`);
+    const error = new Error(message);
+    error.status = status;
+    error.apiCode = code || status;
+    if (/已点赞|已经点赞|已点过|已经点过|已评论|已经评论|重复提交|重复评论/.test(message) || code === 409) error.code = "already";
+    else if ([401, 403].includes(status) || [401, 403].includes(code) || /登录|token|鉴权|未授权/i.test(message)) error.code = "auth";
+    else if (status === 429 || code === 429 || /频繁|次数|上限|限制|稍后/.test(message)) error.code = "quota";
+    else error.code = status >= 500 ? "server" : "api-error";
+    error.rejected = status >= 400 && status < 500 || code >= 400 && code < 500 ||
+      (status >= 200 && status < 300 && code && ![0, 200].includes(code));
+    return error;
+  }
+
+  async function postCsdnAction(path, fields) {
+    let response;
+    try {
+      response = await fetch("https://blog.csdn.net" + path, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+          "X-Requested-With": "XMLHttpRequest"
+        },
+        body: formBody(fields),
+        signal: AbortSignal.timeout(20000)
+      });
+    } catch (error) {
+      throw Object.assign(new Error(error?.message || "网络请求失败"), { code: "network", rejected: false });
+    }
+    const text = await response.text().catch(() => "");
+    let payload = {};
+    let parsed = false;
+    try {
+      payload = text ? JSON.parse(text) : {};
+      parsed = Boolean(payload) && typeof payload === "object";
+    } catch { payload = {}; parsed = false; }
+    const status = Number(response.status) || 0;
+    const code = Number(payload?.code ?? payload?.status ?? 0);
+    const resultValue = Number(payload?.result ?? 0);
+    const message = String(payload?.msg || payload?.message || payload?.error || "");
+    const explicitFailure = payload?.success === false || code && ![0, 200].includes(code) && resultValue !== 1;
+    const success = response.ok && parsed && !explicitFailure && (
+      code === 200 || code === 0 || resultValue === 1 || payload?.success === true || /^success$/i.test(message)
+    );
+    if (!success) throw csdnResponseError(response, payload);
+    return payload;
+  }
+
+  function articleCandidates() {
+    const account = loginName();
+    const rows = [];
+    for (const node of document.querySelectorAll(".article-item-box")) {
+      if (!node || node.closest?.(".advertisement, .ad-entry, [data-ad-id]")) continue;
+      const link = node.querySelector("a.article-title, .article-item-cont a[href*='/article/details/'], h4 a[href*='/article/details/']");
+      const href = link?.href || "";
+      const match = href.match(/^https?:\/\/blog\.csdn\.net\/([^/]+)\/article\/details\/(\d+)/i);
+      if (!match) continue;
+      const author = match[1];
+      if (account && author.toLowerCase() === account.toLowerCase()) continue;
+      const title = String(link?.textContent || node.querySelector(".article-title")?.textContent || "").replace(/\s+/g, " ").trim();
+      if (!title) continue;
+      const summary = String(node.querySelector(".article-desc")?.textContent || "").replace(/\s+/g, " ").trim();
+      rows.push({
+        id: match[2],
+        author,
+        title,
+        summary,
+        url: `https://blog.csdn.net/${author}/article/details/${match[2]}`
+      });
+    }
+    return rows;
+  }
+
+  async function waitForArticleRows(timeout = 8000) {
+    const end = Date.now() + timeout;
+    do {
+      const rows = articleCandidates();
+      if (rows.length) return rows;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    } while (Date.now() < end);
+    return [];
+  }
+
+  async function finishArticleCycle(details) {
+    const saved = await runtimeMessage({
+      type: "csdnia-task-cycle-complete",
+      occurredAt: Date.now(),
+      ...details
+    });
+    receipt?.report?.({
+      task: core.taskName(details.task),
+      result: details.result,
+      targetId: details.targetId || "",
+      accountHandle: details.username || "",
+      errorCode: details.errorCode || ""
+    });
+    return saved;
+  }
+
+  async function runArticleTask(task, { manual = false } = {}) {
+    const spec = core.feedTask(task);
+    if (!spec) return { ok: false, error: "未知 CSDN 任务" };
+    if (running || preparing || feedRunning || feedPreparing || pendingConfirm) {
+      return { ok: false, error: "正在执行任务，请稍候" };
+    }
+    if (!loginName()) {
+      setStatus("请先登录 CSDN。");
+      return { ok: false, error: "请先登录 CSDN" };
+    }
+    if (location.origin !== "https://blog.csdn.net" || (location.pathname || "").replace(/\/$/, "") !== "") {
+      location.assign(core.FEED_URL);
+      return { ok: true, navigating: true };
+    }
+    feedPreparing = task;
+    let claimed = false;
+    let reserved = false;
+    let completed = false;
+    let target = null;
+    let username = loginName();
+    const eventId = globalThis.crypto?.randomUUID?.() || String(Date.now()) + Math.random();
+    try {
+      await loadState();
+      username = loginName();
+      if (!username) throw Object.assign(new Error("请先登录 CSDN"), { code: "auth" });
+      const claim = await runtimeMessage({ type: "csdnia-task-activity", task, running: true });
+      if (!claim.ok) throw new Error(claim.error || "无法确认排班状态");
+      claimed = true;
+      feedRunning = task;
+      setStatus("正在读取 CSDN 首页文章列表…");
+      const rows = await waitForArticleRows(8000);
+      if (!rows.length) throw new Error("没有读到可互动的文章");
+      const seen = new Set(taskState?.feedSeen?.[username]?.[task] || []);
+      const pool = rows.filter((row) => !seen.has(row.id) && row.author.toLowerCase() !== username.toLowerCase());
+      if (!pool.length) throw new Error("没有新的文章可互动");
+      target = pool[Math.floor(Math.random() * pool.length)];
+      let path;
+      let fields;
+      let comment = "";
+      if (spec.action === "comment") {
+        setStatus(`正在为《${target.title.slice(0, 20)}》生成评论…`);
+        const draft = await runtimeMessage({ type: "csdnia-generate-comment", title: target.title, text: target.summary || target.title });
+        if (!draft?.ok) throw Object.assign(new Error(draft?.error || "评论生成失败"), { code: "model" });
+        comment = String(draft.comment || "").trim();
+        if (!comment) throw new Error("评论生成结果为空");
+        path = "/phoenix/web/v1/comment/submit";
+        fields = { articleId: target.id, commentId: "", content: comment };
+      } else {
+        path = "/phoenix/web/v1/article/like";
+        fields = { articleId: target.id };
+      }
+      const reservation = await runtimeMessage({ type: "csdnia-feed-reserve", task, account: username, targetId: target.id });
+      if (!reservation.ok) throw new Error(reservation.error || "未能保存提交状态");
+      reserved = true;
+      setStatus(spec.action === "comment" ? `正在提交评论《${target.title.slice(0, 20)}》…` : `正在点赞《${target.title.slice(0, 20)}》…`);
+      await postCsdnAction(path, fields);
+      const saved = await finishArticleCycle({ task, username, targetId: target.id, result: "success", eventId });
+      if (!saved.ok) {
+        setStatus("已提交，但本机记录保存失败，请先核对 CSDN 后再继续。");
+        return { ok: true, recorded: false };
+      }
+      completed = true;
+      setStatus(spec.action === "comment" ? "CSDN 评论已提交" : "CSDN 点赞已提交");
+      appendAgentMessage("assistant", spec.action === "comment"
+        ? `已评论《${target.title.slice(0, 30)}》：${comment}`
+        : `已点赞《${target.title.slice(0, 30)}》。`);
+      return { ok: true };
+    } catch (error) {
+      const code = error?.code || "api-error";
+      const result = code === "already" ? "skipped" : (code === "quota" || code === "limited" ? "limited" : "failed");
+      const needsReview = reserved && !error?.rejected && code !== "already";
+      const reason = error?.message || "请求失败";
+      const nextAt = core.retryAt(Date.now(), code);
+      let saved = { ok: false };
+      try {
+        saved = await finishArticleCycle({
+          task, username, targetId: target?.id || "", result, error: reason, errorCode: code, needsReview, nextAt, eventId
+        });
+        completed = Boolean(saved?.ok);
+      } catch { /* Keep the page-local failure if the background is unavailable. */ }
+      const feedback = needsReview
+        ? `提交未确认：${reason}。请先核对 CSDN 文章，避免重复提交。`
+        : result === "skipped" ? `已跳过：${reason}` : `未完成：${reason}`;
+      setStatus(feedback);
+      appendAgentMessage("assistant", feedback);
+      return { ok: result === "skipped", error: feedback };
+    } finally {
+      if (claimed && !completed) {
+        try { await runtimeMessage({ type: "csdnia-task-activity", task, running: false }); } catch { /* background unavailable */ }
+      }
+      feedPreparing = "";
+      feedRunning = "";
+      try { await refreshPanel(); } catch { /* page may be navigating */ }
+    }
+  }
+
   globalThis.XrcPanelShell?.onReopen(async () => {
     if (!panel) render();
     if (!panel) return { ok: false, error: "panel-not-ready" };
@@ -774,7 +1103,9 @@
     }
     runtimeMessage({ type: "csdnia-scheduler-kick" }).catch(() => {});
     runtimeMessage({ type: "csdnia-task-resume" }).then((result) => {
-      if (result?.ok && result.task === TASK_ID && !running) runBroadcast({ manual: false }).catch(() => {});
+      if (!result?.ok || !result.task) return;
+      if (result.task === TASK_ID && !running) runBroadcast({ manual: false }).catch(() => {});
+      else if (core.feedTask(result.task) && !feedRunning) runArticleTask(result.task, { manual: false }).catch(() => {});
     }).catch(() => {});
     if (receipt?.heartbeat) {
       const reportLogin = () => {
@@ -803,9 +1134,17 @@
         sendResponse({ articles: list ? core.articleList(list.outerHTML, username) : [] });
         return undefined;
       }
-      if (message?.type !== "csdnia-run-task" || message.task !== TASK_ID) return undefined;
-      if (!running) runBroadcast({ manual: false }).catch(() => {});
-      sendResponse?.({ ok: true });
+      if (message?.type !== "csdnia-run-task") return undefined;
+      if (message.task === TASK_ID) {
+        if (!running) runBroadcast({ manual: false }).catch(() => {});
+        sendResponse?.({ ok: true });
+        return undefined;
+      }
+      if (core.feedTask(message.task)) {
+        if (!feedRunning) runArticleTask(message.task, { manual: false }).catch(() => {});
+        sendResponse?.({ ok: true });
+        return undefined;
+      }
       return undefined;
     });
   }

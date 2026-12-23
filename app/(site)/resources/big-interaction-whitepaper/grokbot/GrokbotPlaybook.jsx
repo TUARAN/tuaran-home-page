@@ -122,7 +122,7 @@ function GeneratedCommandPanel({ prompt, onReset, kicker, title, lead }) {
   return (
     <div className={styles.commandPanel} aria-labelledby="grokbot-command-title">
       <p className={styles.commandKicker}>{kicker}</p>
-      <h2 id="grokbot-command-title">{title}</h2>
+      <h3 id="grokbot-command-title">{title}</h3>
       {lead ? <p className={styles.commandLead}>{lead}</p> : null}
       <div className={styles.promptBox}>
         <pre className={styles.promptPreview}>{prompt}</pre>
@@ -257,7 +257,7 @@ function FollowCategoryPanel() {
   return (
     <>
       <section className={styles.section} aria-labelledby="grokbot-follow-main">
-        <h2 id="grokbot-follow-main">关注类 · 现行主路径</h2>
+        <h3 id="grokbot-follow-main">关注类 · 现行主路径</h3>
         <p className={styles.lead}>
           找出更可能回关、愿意交朋友的账号，输出清单供站长<strong>自己回关</strong>。Grokbot 只筛名单，不代关注。
         </p>
@@ -532,7 +532,7 @@ function PostCategoryPanel() {
   return (
     <>
       <section className={styles.section} aria-labelledby="grokbot-post-slots">
-        <h2 id="grokbot-post-slots">发帖类 · 类型槽</h2>
+        <h3 id="grokbot-post-slots">发帖类 · 类型槽</h3>
         <p className={styles.lead}>
           可扩展的发帖实验：Grokbot 整理观察与草稿，站长确认后在自动分发任务台领取发布；确认前不代发。
         </p>
@@ -567,7 +567,7 @@ function PostCategoryPanel() {
 
       {selected?.status === 'active' ? (
         <section className={styles.section} aria-labelledby="grokbot-post-active">
-          <h2 id="grokbot-post-active">{selected.title}</h2>
+          <h3 id="grokbot-post-active">{selected.title}</h3>
           <p className={styles.lead}>{selected.distributionNote}</p>
 
           <StaticTable
@@ -635,7 +635,7 @@ function BotCodePanel({ sections }) {
   if (!list.length) {
     return (
       <section className={styles.section} aria-labelledby="grokbot-bot-code-missing">
-        <h2 id="grokbot-bot-code-missing">Bot法典</h2>
+        <h3 id="grokbot-bot-code-missing">Bot法典</h3>
         <p className={styles.lead}>立法、司法、执法内容暂未加载。</p>
       </section>
     )
@@ -643,7 +643,7 @@ function BotCodePanel({ sections }) {
 
   return (
     <section className={styles.section} aria-labelledby="grokbot-bot-code-main">
-      <h2 id="grokbot-bot-code-main">Bot法典</h2>
+      <h3 id="grokbot-bot-code-main">Bot法典</h3>
       <p className={styles.lead}>
         立法管实例与能力，司法管验收判定，执法管任务编排与现行规则。
       </p>
@@ -680,7 +680,7 @@ function BotCodePanel({ sections }) {
 function Endorsements() {
   return (
     <section className={styles.section} aria-labelledby="grokbot-endorsements">
-      <h2 id="grokbot-endorsements">公开背书</h2>
+      <h3 id="grokbot-endorsements">公开背书</h3>
       <ul className={styles.quotes}>
         {endorsements.map((item) => (
           <li key={item.href} className={styles.quote}>

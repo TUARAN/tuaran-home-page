@@ -7,7 +7,7 @@ import { WORKBENCH_MENU_GROUPS, WORKBENCH_MENU_ITEMS } from '../../app/(x)/x-wor
 test('X大互动导航收束为智能体产品与读本', async () => {
   assert.deepEqual(WORKBENCH_MENU_GROUPS.map((group) => [group.label, group.items.map((item) => item.label)]), [
     ['产品', ['大互动智能体']],
-    ['读本', ['大互动理论', 'Grokbot 秘籍']],
+    ['读本', ['大互动理论']],
   ])
   const labels = WORKBENCH_MENU_ITEMS.map((item) => item.label)
   for (const removed of ['热榜', 'AI 改写', '排期', '海报', '推文榜', '账号榜', '绿皮书', '黄皮书', 'AI分发大师']) {
@@ -16,7 +16,6 @@ test('X大互动导航收束为智能体产品与读本', async () => {
   assert.deepEqual(WORKBENCH_MENU_ITEMS.filter((item) => item.href).map((item) => [item.label, item.href, Boolean(item.external)]), [
     ['大互动智能体', '/x-workbench#agents', false],
     ['大互动理论', '/theory', false],
-    ['Grokbot 秘籍', '/grokbot', false],
   ])
   assert.equal(WORKBENCH_MENU_GROUPS.some((group) => ['工作', '实践', '理论', '今日看板'].includes(group.label)), false)
   assert.equal(WORKBENCH_MENU_GROUPS[0].items[0].short, '大互动智能体')

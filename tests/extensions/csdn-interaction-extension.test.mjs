@@ -60,9 +60,10 @@ test('CSDN settings and state normalize safely', () => {
   assert.equal(core.normalizeContent('x'.repeat(400)).length, 300)
   assert.equal(core.normalizeState({ broadcast: { nextAt: '12', total: -3 } }).broadcast.total, 0)
   const task = core.TASKS[0]
-  assert.equal(core.nextDueTask({ settings: { enabled: { [task.id]: true } }, state: {}, now: 100 }), task.id)
-  assert.equal(core.nextDueTask({ settings: { enabled: { [task.id]: false } }, state: {}, now: 100 }), '')
-  assert.equal(core.nextDueTask({ settings: { enabled: { [task.id]: true } }, state: { broadcast: { nextAt: 200 } }, now: 100 }), '')
+  const only = (id) => Object.fromEntries(core.TASKS.map((item) => [item.id, item.id === id]))
+  assert.equal(core.nextDueTask({ settings: { enabled: only(task.id) }, state: {}, now: 100 }), task.id)
+  assert.equal(core.nextDueTask({ settings: { enabled: Object.fromEntries(core.TASKS.map((item) => [item.id, false])) }, state: {}, now: 100 }), '')
+  assert.equal(core.nextDueTask({ settings: { enabled: only(task.id) }, state: { broadcast: { nextAt: 200 } }, now: 100 }), '')
 })
 
 test('CSDN audience helpers map official response fields', () => {

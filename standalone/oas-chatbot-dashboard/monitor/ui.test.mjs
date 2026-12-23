@@ -15,6 +15,7 @@ function render(rows, open = false) {
 
   const nodes = {}
   const document = {
+    createElement: () => ({}),
     getElementById(id) {
       assert.ok(id === 'eval-samples' || html.includes('id="' + id + '"'))
       return (nodes[id] ||= {
@@ -22,6 +23,11 @@ function render(rows, open = false) {
         innerHTML: '',
         add() {},
         replaceChildren(...options) {
+          if (id === 'freshness') {
+            this.children = options
+            this.textContent = options.map((part) => part.textContent).join(' ')
+            return
+          }
           this.options = options
           this.value = options[0]?.value || ''
         },
@@ -125,4 +131,30 @@ test('evaluation totals separate duplicate, failed and untested rounds without l
   await ui.environment.onchange()
   assert.match(ui['eval-samples'].innerHTML, /正式入口/)
   assert.doesNotMatch(ui['eval-samples'].innerHTML, /项目记忆/)
+})
+
+test('latest run highlights only changed results on both dashboards', async () => {
+  for (const open of [true, false]) {
+    const started = Date.now() - 60000
+    const rows = [{ started, finished: started + 32100, report: {} }]
+    const ui = render(rows, open)
+    await new Promise((resolve) => setImmediate(resolve))
+    const box = ui.freshness
+    assert.match(box.textContent, /最近启动 \d\d-\d\d \d\d:\d\d .*全程 32.1 s/)
+    assert.match(box.textContent, open ? /自动巡检/ : /Mac 本地/)
+    const first = box.children
+    await ui.reload.onclick()
+    assert.equal(box.children, first)
+    rows.unshift({ started: Date.now(), finished: null, report: {} })
+    await ui.reload.onclick()
+    assert.notEqual(box.children, first)
+    assert.match(box.textContent, /正在执行/)
+    rows[0].finished = rows[0].started + 1500
+    await ui.reload.onclick()
+    assert.match(box.textContent, /全程 1.5 s/)
+    rows.splice(0, rows.length, { started: started - 9000000, finished: started - 8900000, report: {} })
+    await ui.reload.onclick()
+    assert.equal(box.className, 'warn')
+    assert.match(box.textContent, /尚无近期完整记录/)
+  }
 })

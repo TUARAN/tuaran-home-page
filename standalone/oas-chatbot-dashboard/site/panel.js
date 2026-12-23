@@ -11,6 +11,49 @@ window.mountMonitor = ({ uat, production, scope, origin, reasons, endpoint }) =>
   let runs = [],
     slots = [],
     controller
+  let lastNotice
+  function notice(message, tone = '') {
+    if (message === lastNotice) return
+    const box = $('freshness')
+    box.className = tone
+    box.textContent = message
+    lastNotice = message
+  }
+
+  function showLatest(now) {
+    const latest = runs[0]
+    if (!latest) return notice('所选范围暂无巡检记录')
+    const last = runs.find((row) => row.finished)
+    const stale = !last || now - last.finished > 135 * 60000
+    const stalled = !latest.finished && now - latest.started > 300000
+    const timing = latest.finished
+      ? '全程 ' + duration(latest.finished - latest.started)
+      : stalled
+        ? '本轮未完成'
+        : '正在执行'
+    const warning = stale ? '尚无近期完整记录' : ''
+    // Keep the live region and its animation untouched on identical refreshes.
+    const key = [latest.started, latest.finished, timing, warning, origin(latest)].join('|')
+    if (key === lastNotice) return
+    const box = $('freshness')
+    box.className = stale || stalled ? 'warn' : ''
+    const part = (name, text) => {
+      const el = document.createElement('span')
+      el.className = name
+      el.textContent = text
+      return el
+    }
+    const parts = [
+      part('run-label', '最近启动'),
+      part('run-time', stamp(latest.started)),
+      part('run-source', origin(latest)),
+      part('run-duration', timing),
+    ]
+    if (warning) parts.push(part('run-warning', warning))
+    box.replaceChildren(...parts)
+    lastNotice = key
+  }
+
   function switchEnvironment() {
     const prod = $('environment').value === 'production'
     groups = prod ? production : uat
@@ -21,7 +64,7 @@ window.mountMonitor = ({ uat, production, scope, origin, reasons, endpoint }) =>
     runs = []
     slots = []
     $('round').replaceChildren()
-    $('freshness').textContent = '正在读取最近一轮…'
+    notice('正在读取最近一轮…')
     draw()
     plot()
     return load()
@@ -200,22 +243,8 @@ window.mountMonitor = ({ uat, production, scope, origin, reasons, endpoint }) =>
       const rows = await response.json()
       if (signal.aborted) return
       runs = rows
-      const now = Date.now(),
-        latest = runs[0],
-        last = runs.find((x) => x.finished)
-      $('freshness').className = !last || now - last.finished > 135 * 60000 ? 'warn' : ''
-      $('freshness').textContent = latest
-        ? '最近启动 ' +
-          stamp(latest.started) +
-          ' · ' +
-          origin(latest) +
-          (latest.finished
-            ? ' · 全程 ' + duration(latest.finished - latest.started)
-            : now - latest.started > 300000
-              ? ' · 本轮未完成'
-              : ' · 正在执行') +
-          ($('freshness').className ? ' · 尚无近期完整记录' : '')
-        : '所选范围暂无巡检记录'
+      const now = Date.now()
+      showLatest(now)
       slots = []
       const bySlot = new Map()
       for (const row of runs.slice().reverse()) {
@@ -238,8 +267,7 @@ window.mountMonitor = ({ uat, production, scope, origin, reasons, endpoint }) =>
       plot()
     } catch {
       if (signal.aborted) return
-      $('freshness').className = 'warn'
-      $('freshness').textContent = '巡检记录读取失败，已显示的结果可能过期。请刷新重试。'
+      notice('巡检记录读取失败，已显示的结果可能过期。请刷新重试。', 'warn')
     }
   }
   $('legend').innerHTML +=

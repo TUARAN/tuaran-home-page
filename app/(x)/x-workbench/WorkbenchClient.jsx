@@ -171,6 +171,7 @@ export default function WorkbenchClient() {
           <h2 className={u.sectionTitle}>账号现场</h2>
           <p className={u.sectionQ}>X 账号的关注、粉丝与动作效果</p>
         </div>
+        <p className={s.sectionNote}>资料更新：头像、昵称、简介、粉丝数、关注数约每 24 小时刷新一次。</p>
         <div className={s.agentGrid}>
               {agents.map((agent) => {
                 const state = agentReportState(agent.actions, { ready })

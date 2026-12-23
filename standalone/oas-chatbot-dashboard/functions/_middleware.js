@@ -90,7 +90,18 @@ async function route({ request, env, next }) {
   const read = ['GET', 'HEAD'].includes(request.method)
   if (
     read &&
-    ['/', '/index.html', '/overview.css', '/overview.js', '/robots.txt', '/api/summary'].includes(path)
+    [
+      '/',
+      '/index.html',
+      '/overview.css',
+      '/overview.js',
+      '/robots.txt',
+      '/api/summary',
+      '/api/status',
+      '/panel.js',
+      '/panel.css',
+      '/charts.js',
+    ].includes(path)
   ) {
     const res = await next()
     const out = new Response(res.body, res)

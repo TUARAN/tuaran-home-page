@@ -20,10 +20,12 @@ import {
   formatShanghaiMinute,
   presentOutcome,
 } from '../../../lib/x/workbench/observeCore'
+import HomeNav from './HomeNav'
 import PlatformPicker, { useWorkbenchPlatform } from './PlatformPicker'
 import { workbenchPlatform } from '../../../lib/x/workbench/platforms.mjs'
 import u from './ui.module.css'
 import s from './board.module.css'
+import h from './homeNav.module.css'
 
 function Metric({ ready, value }) {
   if (!ready) return <span className={u.skeleton} aria-hidden="true" />
@@ -98,108 +100,127 @@ export default function WorkbenchClient() {
       intro="先选平台，再看账号状态与日报；插件在本地浏览器运行，本站汇总回执。"
       meta={platformMeta.intro}
     >
-      <PlatformPicker platform={platform} onChange={setPlatform} />
-      {platform === 'juejin' ? (
-        <section className={u.section}>
-          <p className={u.hint}>{platformMeta.intro}在已登录的掘金页面打开大互动插件，完成签到、沸点或草稿后，状态会出现在下方。</p>
-          <MonitorSection platform="juejin" />
-        </section>
-      ) : null}
-      {platform === 'xhs' ? (
-        <section className={u.section}>
-          <p className={u.hint}>小红书侧展示插件现场与任务回执。在已登录的小红书或创作服务平台页面打开统一大互动插件，完成评论推荐页、发布笔记或调整笔记可见后，状态会出现在下方。</p>
-          <MonitorSection platform="xhs" />
-        </section>
-      ) : null}
-      {platform === 'github' ? (
-        <section className={u.section}>
-          <p className={u.hint}>{platformMeta.intro}</p>
-          <MonitorSection platform="github" />
-        </section>
-      ) : null}
-      {platform === 'csdn' ? (
-        <section className={u.section}>
-          <p className={u.hint}>CSDN 侧展示插件现场与任务回执。在已登录的 CSDN 页面打开统一大互动插件，完成群发粉丝私信后，状态会出现在下方。</p>
-          <MonitorSection platform="csdn" />
-        </section>
-      ) : null}
-      {platform === 'x' ? <section id="agents" className={u.section}>
-        <div className={s.agentGrid}>
-          {agents.map((agent) => {
-            const state = agentReportState(agent.actions, { ready })
-            return (
-              <article key={agent.handle} className={`${u.card} ${s.agentCard}`}>
-                <div className={s.agentCardHead}>
-                  <AgentRobotAvatar handle={agent.handle} className={s.agentRobot} />
-                  <div className={s.agentIdentity}>
-                    <h3 className={s.agentName}>{agent.name || agent.handle}</h3>
-                    <a href={`https://x.com/${agent.handle}`} target="_blank" rel="noreferrer noopener" className={s.agentHandle}>@{agent.handle}</a>
-                    {agent.market ? (
-                      <span className={`${s.agentMarket} ${agent.market === 'en' ? s.agentMarketEn : ''}`}>
-                        {interactionMarketLabel(agent.market)}
+      <div className={h.layout}>
+        <HomeNav platform={platform} onPlatformChange={setPlatform} />
+        <div className={h.content}>
+          <section id="promo" className={u.section} aria-label="大互动智能体宣传片">
+            <video
+              className={h.promo}
+              controls
+              playsInline
+              preload="none"
+              poster="/resources/big-interaction-promo/poster.jpg"
+              aria-label="大互动智能体宣传片，50 秒，有配乐，无旁白"
+            >
+              <source src="/resources/big-interaction-promo/big-interaction-agent-1080p.mp4" type="video/mp4" />
+            </video>
+          </section>
+          <section id="platforms" className={u.section} aria-label="平台">
+            <PlatformPicker platform={platform} onChange={setPlatform} />
+          </section>
+          {platform === 'juejin' ? (
+            <section className={u.section}>
+              <p className={u.hint}>{platformMeta.intro}在已登录的掘金页面打开大互动插件，完成签到、沸点或草稿后，状态会出现在下方。</p>
+              <MonitorSection platform="juejin" />
+            </section>
+          ) : null}
+          {platform === 'xhs' ? (
+            <section className={u.section}>
+              <p className={u.hint}>小红书侧展示插件现场与任务回执。在已登录的小红书或创作服务平台页面打开统一大互动插件，完成评论推荐页、发布笔记或调整笔记可见后，状态会出现在下方。</p>
+              <MonitorSection platform="xhs" />
+            </section>
+          ) : null}
+          {platform === 'github' ? (
+            <section className={u.section}>
+              <p className={u.hint}>{platformMeta.intro}</p>
+              <MonitorSection platform="github" />
+            </section>
+          ) : null}
+          {platform === 'csdn' ? (
+            <section className={u.section}>
+              <p className={u.hint}>CSDN 侧展示插件现场与任务回执。在已登录的 CSDN 页面打开统一大互动插件，完成群发粉丝私信后，状态会出现在下方。</p>
+              <MonitorSection platform="csdn" />
+            </section>
+          ) : null}
+          {platform === 'x' ? <section id="agents" className={u.section}>
+            <div className={s.agentGrid}>
+              {agents.map((agent) => {
+                const state = agentReportState(agent.actions, { ready })
+                return (
+                  <article key={agent.handle} className={`${u.card} ${s.agentCard}`}>
+                    <div className={s.agentCardHead}>
+                      <AgentRobotAvatar handle={agent.handle} className={s.agentRobot} />
+                      <div className={s.agentIdentity}>
+                        <h3 className={s.agentName}>{agent.name || agent.handle}</h3>
+                        <a href={`https://x.com/${agent.handle}`} target="_blank" rel="noreferrer noopener" className={s.agentHandle}>@{agent.handle}</a>
+                        {agent.market ? (
+                          <span className={`${s.agentMarket} ${agent.market === 'en' ? s.agentMarketEn : ''}`}>
+                            {interactionMarketLabel(agent.market)}
+                          </span>
+                        ) : null}
+                      </div>
+                      <span className={`${u.chip} ${STATE_CHIP[state] || ''}`}>
+                        {AGENT_REPORT_STATE_LABELS[state]}
                       </span>
-                    ) : null}
-                  </div>
-                  <span className={`${u.chip} ${STATE_CHIP[state] || ''}`}>
-                    {AGENT_REPORT_STATE_LABELS[state]}
-                  </span>
-                </div>
-                <Audience data={agent.audience} ready={ready} />
-                {agent.persona?.role || agent.persona?.goal || agent.persona?.tone ? (
-                  <dl className={s.personaBlock} aria-label="角色设定">
-                    {[
-                      ['role', '定位'],
-                      ['goal', '目标'],
-                      ['tone', '回复'],
-                    ].map(([field, label]) => (
-                      agent.persona[field] ? (
-                        <div key={field} className={s.personaLine}>
-                          <dt>{label}</dt>
-                          <dd>{agent.persona[field]}</dd>
-                        </div>
-                      ) : null
-                    ))}
-                  </dl>
-                ) : null}
-                <dl className={s.metricRow} aria-label="今日操作次数">
-                  {ACTION_LABELS.map(([key, label]) => (
-                    <div key={key} className={s.metricCell}>
-                      <dd><Metric ready={ready} value={actionCount(agent.actions, key)} /></dd>
-                      <dt>{label}</dt>
                     </div>
-                  ))}
-                </dl>
-                <dl className={s.outcomeRow} aria-label="动作效果">
-                  {OUTCOME_LABELS.map(([key, label]) => (
-                    <OutcomeCell key={key} ready={ready} label={label} metricKey={key} metric={agent.outcomes?.[key]} />
-                  ))}
-                </dl>
-              </article>
-            )
-          })}
+                    <Audience data={agent.audience} ready={ready} />
+                    {agent.persona?.role || agent.persona?.goal || agent.persona?.tone ? (
+                      <dl className={s.personaBlock} aria-label="角色设定">
+                        {[
+                          ['role', '定位'],
+                          ['goal', '目标'],
+                          ['tone', '回复'],
+                        ].map(([field, label]) => (
+                          agent.persona[field] ? (
+                            <div key={field} className={s.personaLine}>
+                              <dt>{label}</dt>
+                              <dd>{agent.persona[field]}</dd>
+                            </div>
+                          ) : null
+                        ))}
+                      </dl>
+                    ) : null}
+                    <dl className={s.metricRow} aria-label="今日操作次数">
+                      {ACTION_LABELS.map(([key, label]) => (
+                        <div key={key} className={s.metricCell}>
+                          <dd><Metric ready={ready} value={actionCount(agent.actions, key)} /></dd>
+                          <dt>{label}</dt>
+                        </div>
+                      ))}
+                    </dl>
+                    <dl className={s.outcomeRow} aria-label="动作效果">
+                      {OUTCOME_LABELS.map(([key, label]) => (
+                        <OutcomeCell key={key} ready={ready} label={label} metricKey={key} metric={agent.outcomes?.[key]} />
+                      ))}
+                    </dl>
+                  </article>
+                )
+              })}
+            </div>
+            <div className={s.scopeNote}>
+              <h3 className={u.subHead}>统计口径</h3>
+              <p className={u.hint}>
+                {observe?.footnote || agentFootnote({ reportDate: observe?.reportDate, pendingUpdate: observe === null })}
+              </p>
+              <p className={u.hint}>{OUTCOME_FOOTNOTE}</p>
+            </div>
+            {(observe?.gaps || []).map((gap) => <p key={gap} className={u.hint}>{gap}</p>)}
+          </section> : null}
+          {platform === 'x' ? <MonitorSection platform="x" /> : null}
+          {platform === 'x' ? (
+            <section id="roundtable" className={u.section}>
+              <div className={u.sectionHead}>
+                <span className={u.sectionMark} aria-hidden="true" />
+                <h2 className={u.sectionTitle}>圆桌</h2>
+                <p className={u.sectionQ}>每日互动前十上桌，切换日榜、周榜和月榜回看</p>
+              </div>
+              <div className={u.card}>
+                {roundtableDays ? <RoundtableHall days={roundtableDays} /> : <p className={u.hint}>正在读取圆桌记录。</p>}
+              </div>
+            </section>
+          ) : null}
         </div>
-        <div className={s.scopeNote}>
-          <h3 className={u.subHead}>统计口径</h3>
-          <p className={u.hint}>
-            {observe?.footnote || agentFootnote({ reportDate: observe?.reportDate, pendingUpdate: observe === null })}
-          </p>
-          <p className={u.hint}>{OUTCOME_FOOTNOTE}</p>
-        </div>
-        {(observe?.gaps || []).map((gap) => <p key={gap} className={u.hint}>{gap}</p>)}
-      </section> : null}
-      {platform === 'x' ? <MonitorSection platform="x" /> : null}
-      {platform === 'x' ? (
-        <section id="roundtable" className={u.section}>
-          <div className={u.sectionHead}>
-            <span className={u.sectionMark} aria-hidden="true" />
-            <h2 className={u.sectionTitle}>圆桌</h2>
-            <p className={u.sectionQ}>每日互动前十上桌，切换日榜、周榜和月榜回看</p>
-          </div>
-          <div className={u.card}>
-            {roundtableDays ? <RoundtableHall days={roundtableDays} /> : <p className={u.hint}>正在读取圆桌记录。</p>}
-          </div>
-        </section>
-      ) : null}
+      </div>
     </XPage>
   )
 }

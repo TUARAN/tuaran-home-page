@@ -14,7 +14,6 @@ export const WORKBENCH_MENU_GROUPS = [
     label: '读本',
     items: [
       { id: 'theory', label: '大互动理论', short: '大互动理论', href: '/theory' },
-      { id: 'grokbot', label: 'Grokbot 秘籍', short: 'Grokbot 秘籍', href: '/grokbot', nested: true },
     ],
   },
 ]
@@ -25,7 +24,6 @@ export const WORKBENCH_MENU_ITEMS = WORKBENCH_MENU_GROUPS.flatMap((group) => gro
 const PAGE_SEQUENCE = [
   { ...WORKBENCH_MENU_GROUPS[0].items[0], group: WORKBENCH_MENU_GROUPS[0] },
   { ...WORKBENCH_MENU_GROUPS[1].items[0], group: WORKBENCH_MENU_GROUPS[1] },
-  { ...WORKBENCH_MENU_GROUPS[1].items[1], group: WORKBENCH_MENU_GROUPS[1] },
 ]
 
 // 当前页所属分组，以及按导航顺序的上一页 / 下一页。智能体页的 active 是 /x-workbench。

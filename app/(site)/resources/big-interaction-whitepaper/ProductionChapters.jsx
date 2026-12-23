@@ -2,6 +2,7 @@ import Link from 'next/link'
 
 import { HARNESS_VERSION } from '../../../../lib/distribution/harness'
 import styles from './whitepaper.module.css'
+import { ChapterSection } from './ChapterSection'
 
 const stages = [
   { number: '01', title: '生成', detail: '来源、翻译、编辑与首发' },
@@ -54,9 +55,7 @@ const harnessVersions = [
 export default function ProductionChapters() {
   return (
     <>
-      <section id="content-generation" className={styles.section}>
-        <p className={styles.sectionIndex}>CHAPTER 14 / 第十四章</p>
-        <h2>内容生成</h2>
+      <ChapterSection id="content-generation" number={14} title="内容生成">
         <p className={styles.lead}>一条内容通常从外部信号进入站点，经过翻译、编辑、校对和首发，再交给分发。来源、改动和首发位置需要留在正文与台账里。</p>
         <div className={styles.contentFlow} aria-label="内容生产线六个环节">
           {stages.map((item) => (
@@ -73,14 +72,12 @@ export default function ProductionChapters() {
         <p>外文稿翻译按固定顺序执行：先用精翻工具去掉英文腔，再用中文润色工具调整语气，最后按流畅转译风格收尾并运行 <code>npm run research:style-audit</code>。中文稿只需要去 AI 味时直接使用中文润色工具。每日自动翻译流程不经过人工这两步。</p>
         <p>稿件通过站长后台写入线上 <code>article_posts</code>，同步生成 <code>content_index</code> 记录；正文图片上传到公开 R2。分发前的统一格式由分发任务预处理完成：文首放三行作者介绍与单独一行的首发短链，正文保留标题、图片、代码块和引用，文末「来源」只留一条外部原文出处。X Articles 与小红书长文使用各自的粘贴包，作者介绍位置和正文结构按对应平台手册处理。</p>
         <h3 id="generation-grokbot">14.3 Grokbot 与观察槽</h3>
-        <p>Grokbot 负责定时采集公开动态、整理观察要点并生成中文转述草稿。关注类按信号筛出更可能回关、愿意交朋友的账号清单，发帖类包含马斯克动态观察等实验槽；批量取关实验保留归档。Grokbot 只交清单与草稿，确认前不代发，发布动作由自动分发任务台接手。用法与指令组合见 <Link href="/grokbot">Grokbot 秘籍</Link>。</p>
+        <p>Grokbot 负责定时采集公开动态、整理观察要点并生成中文转述草稿。关注类按信号筛出更可能回关、愿意交朋友的账号清单，发帖类包含马斯克动态观察等实验槽；批量取关实验保留归档。Grokbot 只交清单与草稿，确认前不代发，发布动作由自动分发任务台接手。用法与指令组合见 <Link href="#grokbot">Grokbot 秘籍</Link>。</p>
         <p>当前迭代里，Grokbot 在前一晚约 21:00 准备次日两篇智能体热门文章的中文转译，检查通过后合入；夜里留给审批公开。合入不等于公开发布，次日的定时分发只处理当天已经公开的稿件。</p>
         <p className={styles.smallNote}>Grokbot 的公开动态采集与草稿整理使用外部平台能力；站点运行时不调用大模型。观察槽的结论需要回到原文核对，数字和引文以原帖为准。</p>
-      </section>
+      </ChapterSection>
 
-      <section id="content-distribution" className={styles.section}>
-        <p className={styles.sectionIndex}>CHAPTER 15 / 第十五章</p>
-        <h2>内容分发</h2>
+      <ChapterSection id="content-distribution" number={15} title="内容分发">
         <p className={styles.lead}>分发把站内首发内容送到多个内容平台，并把每个平台的成稿结果记回同一本台账。站内首发、平台发布与平台审核状态分开记录。</p>
         <h3 id="distribution-skill">15.1 东尼分发 Skill</h3>
         <p>东尼分发 Skill 的技术 id 是 <code>2aran-distributor</code>，当前 harness 版本为 <strong>{HARNESS_VERSION}</strong>。规则正本在 <code>lib/distribution/harness.js</code>，平台手册在 <code>lib/distribution/playbooks.js</code>，对外生成的 Skill 由 <code>lib/distribution/skill.js</code> 统一产出；harness 升版本后运行 <code>npm run distributor:skill</code> 重新生成。公开介绍与下载在 <a href="https://2aran.com/skill-center/2aran-distributor" target="_blank" rel="noopener noreferrer">东尼分发 Skill 页 ↗</a>，安装说明在 <a href="https://2aran.com/tools/aran-distributor" target="_blank" rel="noopener noreferrer">工具页 ↗</a>。</p>
@@ -119,26 +116,22 @@ export default function ProductionChapters() {
             </tbody>
           </table>
         </div>
-      </section>
+      </ChapterSection>
 
-      <section id="content-operations" className={styles.section}>
-        <p className={styles.sectionIndex}>CHAPTER 16 / 第十六章</p>
-        <h2>内容运营</h2>
+      <ChapterSection id="content-operations" number={16} title="内容运营">
         <p className={styles.lead}>运营处理账号日更、互动与关系维护。动作数量和互动结果分开记录，日历与圆桌把每天的回执和对手整理成可回看的记录。</p>
         <h3 id="operations-agents">16.1 大互动智能体</h3>
         <p>大互动智能体是浏览器扩展，按当前标签页站点切换平台。X 侧提供评论、点赞、关注、发帖、社群和清理等十九项任务，按账号共用一个执行页签串行排班；掘金侧提供签到补签、发布沸点和写文章，默认自动排班强度低于 X；小红书侧提供评论推荐页、发布笔记与调整笔记可见，沿用统一社区邀请码与模型；CSDN 侧提供群发粉丝私信，走官方私信通道，每周次数由平台决定，发送成功后自动暂停。掘金、小红书与 CSDN 同样使用排班式任务卡：主界面保持 AI 对话，后台每个平台只复用一个执行页签，按到期顺序一次只跑一个任务。签到、沸点与草稿带每日上限，补签通过页面点击和弹窗确认；小红书调整笔记可见在笔记管理页通过 Chrome debugger 发送权限下拉框点击事件，单次点击后解除附加。</p>
         <p>扩展通过社区回执接口把当日报告和动作结果写入站点，工作台按平台展示账号日报、插件现场与任务回执。X、掘金、小红书、CSDN 四个平台的面板共用头部、整框状态边和底部三个菜单：对话、看板、我的。看板把排班与数据放在一起，只记录动作数量与同步状态；频率、冷却、恢复等策略规则写在大互动理论与平台手册，不放数据面板。数据只统计插件确认成功的操作，未采集不写成 0。插件 v5 起主界面为对话，Harness v3 以只读工具读取排班、今日数据、报警和调度记录；暂停全部、开始全部和写入记忆需要确认卡片。插件获取与规则入口见<Link href="/extension">大互动智能体插件</Link>，各平台的任务清单、运行界面与效果预期分节写在第二篇实践篇「各平台任务规则」。</p>
-        <p>插件是大互动智能体的执行者之一，负责高频、动作短的页面内互动；跨平台发长文由 ego lite 上的浏览器智能体执行，两者共用原则、台账与复盘。分工原因见<Link href="#executor-review">第二十二章</Link>。</p>
+        <p>插件是大互动智能体的执行者之一，负责高频、动作短的页面内互动；跨平台发长文由 ego lite 上的浏览器智能体执行，两者共用原则、台账与复盘。分工原因见<Link href="#executor-review">第二十三章</Link>。</p>
         <h3 id="operations-calendar">16.2 日历与圆桌</h3>
         <p>智能体页先选平台，再在插件现场看账号状态和实时回执。插件日历按账号和日期展示近 14 天确认回执与单日动作；每日互动前十按双向公开互动（回复、提及、引用，不含私信，排除本人）入库，记录每个账号每天的对手数、事件数和前十席位。圆桌读取这些收录记录，按日榜、周榜（周一至周日）和月榜（自然月）展示最多十位在席伙伴、累计次数、上榜天数和历史席位名单。圆桌已放在智能体页的日历区域下方；独立地址 <Link href="/roundtable">/roundtable</Link> 与旧日历地址 <code>/calendar</code> 继续指向同一份记录。</p>
         <p>未收录的日期不能当作零互动，不足十位时保留空席。席位排序来自已收录的每日互动前十，不包含未收录的互动，也不代表完整历史。</p>
         <h3 id="operations-rhythm">16.3 频率与恢复</h3>
         <p>平台频率以账号此刻能正常使用为准。X 评论遇到疑似自动化限制按 1、2、4、8 小时递进冷却，关注和回关速度限制进入 30 分钟共享冷却，点赞分别等待 1、2、6 小时并在之后每次等待 24 小时；验证码、手机号验证和账号异常交给站长按页面提示处理。倒计时只是本地调度参数，不代表平台认可的安全阈值，规则与上限以<a href="#frequency">实践篇频率与设置</a>为准。</p>
-      </section>
+      </ChapterSection>
 
-      <section id="content-consumption" className={styles.section}>
-        <p className={styles.sectionIndex}>CHAPTER 17 / 第十七章</p>
-        <h2>内容消费</h2>
+      <ChapterSection id="content-consumption" number={17} title="内容消费">
         <p className={styles.lead}>内容被读到以后，评论、燃币、PV、收藏和分享才把阅读变成可观察的反馈。每种信号记录各自的来源与口径，不互相替代。</p>
         <h3 id="consumption-entry">17.1 阅读入口</h3>
         <p>公开内容通过首页、文章列表、资源书架、专题页、订阅和短链进入。文章、调研、资源与互动专题共用内容注册表与 <code>contentKey</code>；评论的 <code>articleKey</code>、燃币的 <code>resourceKey</code> 和分发任务的 <code>contentKey</code> 使用同一套约定，同一篇内容在各个入口指向同一条索引记录。长文页保留作者介绍、首发短链和来源，站内原创与外部转译在正文中区分。</p>
@@ -146,11 +139,9 @@ export default function ProductionChapters() {
         <p>内容页挂载统一的互动组件：PV 计数记录页面访问，评论区记录讨论，燃币解锁记录权益消耗，分享与收藏记录传播动作。这些计数分别入库、分别展示；访问量说明页面被打开，评论和有效回应说明有人停下来参与，燃币初始发放则主要由游客领取，不能当作付费意愿。年度记录里，游客燃币账户和解锁次数远高于正式账号与现金订单，这三类数字需要分开看。</p>
         <h3 id="consumption-conversion">17.3 从阅读到订阅</h3>
         <p>站内转化看订单记录：会员、付费解锁、电子书与签名书各自有订单和结算状态；经营中心把内容消费、订单漏斗和来源归因分开呈现。X 互动带来的主页访问与站内访问可以统计，回归到某一条内容或某一笔订单的因果链还没有打通；当下的做法是保留每段来源和观察窗口，不把互动增长直接换算成商业转化。具体复盘口径见<a href="#outcome-loop">效果与自迭代</a>。</p>
-      </section>
+      </ChapterSection>
 
-      <section id="content-loop" className={styles.section}>
-        <p className={styles.sectionIndex}>CHAPTER 18 / 第十八章</p>
-        <h2>闭环</h2>
+      <ChapterSection id="content-loop" number={18} title="闭环">
         <p className={styles.lead}>闭环要求每条动作都有可核对的记录：分发台账记平台结果，插件回执记账号动作，内容索引记读者去向，复盘把异常转回手册和版本。</p>
         <h3 id="loop-ledger">18.1 台账与回执</h3>
         <p>分发台账由任务表、平台结果表、复盘表和拒绝事件表组成。任务表保存内容与平台清单，结果表保存逐平台状态、成稿链接、执行者和模型、回报次数，拒绝事件记录凭有效 token 但被接口 400 拒绝的请求。近期译稿补发计划按上海日期每天最多领一篇补稿，正常日更两篇按早间和下午两个时段分开发布；定时任务建单时调用者填 <code>t3_schedule</code>，执行者记为 T3。</p>
@@ -178,11 +169,9 @@ export default function ProductionChapters() {
           ))}
         </ul>
         <p>这些问题按归因分流：手册或平台归因进入平台手册的「选择器失效」「已验证日期」和内容预处理；执行者自身问题进入下一次领取时的备注；harness 级规则变化提升版本号并重新生成 Skill。拒绝事件里数量最多的是收尾前的 <code>RETRY_REQUIRED</code>，对应未成功平台尚未完成自主重试；接口拒绝码、平台、执行者都记为可查询的字段。复盘和拒绝事件不直接修改正文，平台收稿状态与审核结果仍以成稿链接和平台记录为准。</p>
-      </section>
+      </ChapterSection>
 
-      <section id="content-iteration" className={styles.section}>
-        <p className={styles.sectionIndex}>CHAPTER 19 / 第十九章</p>
-        <h2>迭代</h2>
+      <ChapterSection id="content-iteration" number={19} title="迭代">
         <p className={styles.lead}>迭代把本轮记录变成下一轮规则：版本号、平台手册、验证日期和实验窗口都要留下依据，下一次比较才知道变化来自哪里。</p>
         <h3 id="iteration-version">19.1 版本与手册</h3>
         <p>东尼分发的 harness 版本号记录在 <code>lib/distribution/harness.js</code>，每次改规则或平台手册都提升版本并在 <code>lib/distribution/harnessChangelog.js</code> 最前面记一条；领取任务时版本不一致，执行者先更新 Skill 再开工。最近的版本变化集中在执行路径、台账规则和平台收稿认定：</p>
@@ -216,7 +205,7 @@ export default function ProductionChapters() {
           </table>
         </div>
         <p>当前的日常路径已经稳定在 Grokbot 生成、T3 定时分发、自动分发任务台记录执行者、智能体插件记录账号动作这一条线上。还欠的部分包括：完整平台成功率仍不均衡，早期台账缺少执行者字段，电子书和开源项目尚未接入手册，自动生成周报与确认后发布新策略的流程仍在建设中。下一轮先按复盘结果修平台手册和失败平台，保持每天两篇正常稿加一篇补稿的节奏，再用同一张表比较改进前后的成功率与重试次数。</p>
-      </section>
+      </ChapterSection>
     </>
   )
 }

@@ -11,6 +11,8 @@ import PostWaveTimeline from './PostWaveTimeline'
 import PromptVoteLedger from './PromptVoteLedger'
 import TaskShelf from './TaskShelf'
 import TaskWindowPlan from './TaskWindowPlan'
+import { ChapterSection, ChapterGroup } from '../../big-interaction-whitepaper/ChapterSection'
+import whitepaperStyles from '../../big-interaction-whitepaper/whitepaper.module.css'
 
 
 const RELEASE_WEEKS = loadXExtensionReleaseWeeks()
@@ -156,20 +158,13 @@ const SINGLE_BUTTON_ROWS = [
   ['正在确认页内启动', '启动中 · 约 X · 请稍候', '子页按钮不可点，并显示确认剩余时间；手动任务会先尝试在执行页启动。仍未确认时自动重试；连续三次未确认后，自动重新请求启动一次并切回原执行页签；仍未确认就停下这一项，由插件关掉旧执行页签、轮到时在新页签重新启动（每项每天最多 2 次），并显示最近原因。页面已经回报超过限制或本次结束时，不再进入这次确认。'],
 ]
 
-function Section({ id, index, title: sectionTitle, summary, children }) {
+function Section({ id, number, appendix, title: sectionTitle, summary, children }) {
   return (
-    <section id={id} className="scroll-mt-24 border-b border-[var(--site-line)] pb-10 pt-5 first:pt-0">
-      <header className="mb-6 flex items-start gap-4 border-b border-[var(--site-line)] pb-5">
-        <span className="mt-1 shrink-0 font-serif text-[12px] tracking-[0.14em] text-[var(--site-faint)]">{index.startsWith('附录') ? index : `第${index}章`}</span>
-        <div className="min-w-0 flex-1">
-          <h2 className="m-0 font-serif text-[22px] font-semibold leading-tight text-[var(--site-ink)] md:text-[26px]">{sectionTitle}</h2>
-          <p className="mt-2 text-[13px] leading-6 text-[var(--site-muted)]">{summary}</p>
-        </div>
-      </header>
+    <ChapterSection id={id} number={number} appendix={appendix} title={sectionTitle} summary={summary}>
       <div className="space-y-5 text-[14px] leading-8 text-[var(--site-muted)] [&>p]:max-w-[72ch]">
         {children}
       </div>
-    </section>
+    </ChapterSection>
   )
 }
 
@@ -218,7 +213,9 @@ function TaskBlock({ id, badge, title: blockTitle, summary, children }) {
 
 export function PracticeChapters() {
   return <>
-          <Section id="quick-start" index="五" title="快速开始" summary="先配置模型，再选择任务，最后启动排班">
+          <Section id="start" number={5} title="开始使用" summary="先了解多平台与七类动作，再完成首次配置与排班">
+            <h3 id="quick-start" className={whitepaperStyles.chapterSubheading}><span>5.1</span>快速开始</h3>
+            <p>先配置模型，再选择任务，最后启动排班。</p>
             <ol className="list-decimal space-y-3 pl-5">
               <li>在插件介绍页获取安装包，解压后通过 Chrome 扩展管理页加载。打开已登录的 X 页面，核对面板顶部的账号与版本。关掉面板后，点浏览器工具栏里的扩展图标重新打开。</li>
               <li>右上角齿轮进入设置中心，在「模型」中配置服务与提示词。社区邀请码五个平台共用一份：在 X 设置、掘金、小红书或 CSDN 的「我的」任一处填一次即可；某个平台要用别的邀请码或模型时，在该平台「我的」的「模型与邀请码」卡切到「本平台单独设置」，留空的项沿用统一设置。站内下载包已写好邀请码，直接加载源码目录时需要手动填。密钥仅在本机配置，不要写进截图或分享材料。</li>
@@ -228,15 +225,15 @@ export function PracticeChapters() {
             </ol>
             <p>当前说明核对至本地源码 v{SOURCE_VERSION}（2026-12-21）。站内下载包是 v{DOWNLOAD_VERSION}，实际交付以下载文件为准；标为「本地测试」的功能还没有打包，下载包里没有。多配置后台长时间持续运行仍需验证。</p>
             <p className="rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] px-4 py-3 text-[13px] leading-6">面板底部统一为三个菜单：对话、看板、我的。对话里可以直接问「今天评论了多少」「最近有报警吗」「下一项是什么」，大互动智能体读插件记录后回答；需要暂停全部或开始全部时，对话只给确认按钮，点了才执行。看板合并排班与数据：任务卡、今日与累计次数及同步状态在同一页；模型、人格、记忆与外观放在「我的」。v5 保留这五步，入口位置不同。</p>
-          </Section>
 
-          <Section id="multi-platform-strategy" index="五附" title="多平台大互动" summary="一个插件、按站点切换；X 保持高频任务，掘金、小红书与 CSDN 做日更维护">
+            <h3 id="multi-platform-strategy" className={whitepaperStyles.chapterSubheading}><span>5.2</span>多平台大互动</h3>
+            <p>一个插件、按站点切换；X 保持高频任务，掘金、小红书与 CSDN 做日更维护。</p>
             <p>大互动智能体从 X 专用助手演进为按平台切换的浏览器扩展：在 <code className="text-[12px]">x.com</code> 打开时运行现有评论、点赞、互关与发帖队列；在 <code className="text-[12px]">juejin.cn</code> 打开时运行掘金侧的签到、沸点与文章草稿；在 <code className="text-[12px]">xiaohongshu.com</code> 与 <code className="text-[12px]">creator.xiaohongshu.com</code> 打开时运行评论推荐页、发布笔记与调整笔记可见；在 <code className="text-[12px]">blog.csdn.net</code>、<code className="text-[12px]">mp.csdn.net</code> 等 CSDN 页面打开时运行文章点赞、评论与粉丝私信群发。面板外壳、动作归类与模型设置共用一套；掘金、小红书与 CSDN 共用同一套调度和回执，各平台任务清单和执行页 DOM 分开实现。动作归类见<a href="#action-taxonomy">七类动作</a>。</p>
             <p><code className="text-[12px]">x.2aran.com</code> 品牌收束为「大互动」，域名不变。工作台与首页先选平台（X / 掘金 / 小红书 / CSDN / GitHub），再查看该平台下的账号日报或插件现场。读本收录大互动理论与 Grokbot 秘籍；日历与圆桌收进智能体页，保留跨平台方法与互动记录。</p>
             <p>掘金、小红书与 CSDN 同样按排班式任务卡运行：底部菜单保持「对话 / 看板 / 我的」三个入口；打开「看板」可以查看今日与累计数据、勾选任务加入排班或立即执行，社区邀请码、模型状态与群发设置放在「我的」。后台为每个平台只维护一个执行页签，按到期顺序一次只跑一个任务；一轮或一篇结束后让出页签，等下次到期再切换，不再同时打开多个标签或窗口。各平台都只在对应网站已有打开页签时运行，不自动开页；没有打开网站时只等待，手动立即执行也要求先打开对应网站。</p>
             <div id="platform-overview" className={`scroll-mt-24 ${tableStyles.frame}`}>
               <table data-table-style="custom" className={`${tableStyles.table} min-w-[860px]`}>
-                <caption className="px-4 py-3 text-left text-[14px] font-semibold text-[var(--site-ink)]">表 1.1 · 四个平台一览：任务、运行界面与效果预期</caption>
+                <caption className="px-4 py-3 text-left text-[14px] font-semibold text-[var(--site-ink)]">表 5-1 · 四个平台一览：任务、运行界面与效果预期</caption>
                 <thead className="bg-[var(--site-panel)] text-[var(--site-faint)]"><tr><th className="px-3 py-2">平台</th><th className="px-3 py-2">面板出现在</th><th className="px-3 py-2">任务</th><th className="px-3 py-2">执行页</th><th className="px-3 py-2">频率与上限</th><th className="px-3 py-2">效果预期</th></tr></thead>
                 <tbody>
                   {PLATFORM_ROWS.map(([platform, panel, tasks, page, pace, effect]) => (
@@ -245,7 +242,7 @@ export function PracticeChapters() {
                 </tbody>
               </table>
             </div>
-            <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">跨平台发长文不在插件的主路线上：步骤长、平台差异大的发布交给 ego lite 上的浏览器智能体，插件负责高频、动作短的页面内互动。分派规则与原因见<a href="#executor-review" className="underline underline-offset-2">第二十二章 发文章交给浏览器，互动留在插件</a>。</p>
+            <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">跨平台发长文不在插件的主路线上：步骤长、平台差异大的发布交给 ego lite 上的浏览器智能体，插件负责高频、动作短的页面内互动。分派规则与原因见<a href="#executor-review" className="underline underline-offset-2">第二十三章 发文章交给浏览器，互动留在插件</a>。</p>
             <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">「十九项」只指 X；「共享执行页签」「排班排序」「频率与设置」是各平台共用的调度模型。各平台的任务清单、默认值、运行界面与效果预期分别写在第四章对应小节。效果预期是任务按默认设置跑满时能看到的结果，不代表涨粉或阅读量承诺。</p>
             <h3 className="text-[14px] font-semibold text-[var(--site-ink)]">频率分层</h3>
             <ul className="list-disc space-y-2 pl-5">
@@ -272,13 +269,13 @@ export function PracticeChapters() {
               <li><strong className="text-[var(--site-ink)]">单一状态源</strong>：头部状态灯、整框状态边、看板计数读同一份状态计算，不各算各的；颜色规则见第七章「整框状态」。</li>
             </ul>
             <p className="text-[12px] leading-6 text-[var(--site-faint)]">工程细则见仓库 <code className="text-[11px]">docs/specs/big-interaction-multi-platform.md</code>。</p>
-          </Section>
 
-          <Section id="action-taxonomy" index="五附二" title="七类动作" summary="所有平台的任务按同一套动作归类：感知、表态、对话、传播、连接、创作、收束">
+            <h3 id="action-taxonomy" className={whitepaperStyles.chapterSubheading}><span>5.3</span>七类动作</h3>
+            <p>所有平台的任务按同一套动作归类：感知、表态、对话、传播、连接、创作、收束。</p>
             <p>点赞、评论、关注在每个平台的叫法和按钮都不一样，做的事却相通：看见对方，表明态度，开口说话，替人推荐，约定以后再见。大互动按这层含义给动作归类。新平台接入时先对照七类动作，看清它支持哪几类、缺哪几类，再决定做哪些任务。</p>
             <PaceTable
               id="action-taxonomy-table"
-              caption="表 1.2 · 七类动作与含义"
+              caption="表 5-2 · 七类动作与含义"
               headers={['类别', '动作', '传递的意思']}
               rows={actionTaxonomy.CATEGORIES.map(({ icon, label, actions, meaning }) => [`${icon} ${label}`, actions.join('、'), meaning])}
               note={`${actionTaxonomy.MAINTAIN.actions.join('、')}只保持自己的账号可用，没有互动对象，单列为「${actionTaxonomy.MAINTAIN.label}」，不计入七类。`}
@@ -291,7 +288,7 @@ export function PracticeChapters() {
             </ul>
             <PaceTable
               id="action-taxonomy-platforms"
-              caption="表 1.3 · 五个平台现有任务的归类"
+              caption="表 5-3 · 五个平台现有任务的归类"
               headers={['类别', 'X', '掘金', '小红书', 'CSDN', 'GitHub']}
               rows={ACTION_PLATFORM_ROWS}
               note="空位表示插件还没有这类任务，不表示平台不支持。X 一列包含按账号或单独开启才出现的发布英文帖和回复私信。感知目前没有单独的任务：读帖、读主页和选目标包含在每项任务执行之前。"
@@ -306,9 +303,10 @@ export function PracticeChapters() {
             <h3 className="text-[14px] font-semibold text-[var(--site-ink)]">调度与回执也共用</h3>
             <p>掘金、小红书和 CSDN 使用同一套调度：一个平台占一个已打开的页签，一次只跑一个任务，到期才派发，页面两分钟没有回应就让位，执行中的任务失联十分钟后释放。各平台只提供页签识别、任务清单、到期规则和目标页面。三个平台的回执也共用一套，统一处理账号核对、重试与补报。X 的多任务队列和 GitHub 的逐项确认规则更细，继续使用各自的调度。</p>
             <p className="text-[12px] leading-6 text-[var(--site-faint)]">归类与适配器约定见仓库 <code className="text-[11px]">docs/specs/big-interaction-multi-platform.md</code>。</p>
+
           </Section>
 
-          <Section id="flow" index="六" title="运行与任务窗口" summary="结构图与 X 的共享执行页签、排班台；各平台共用同一调度模型，运行界面见第四章">
+          <Section id="flow" number={6} title="运行与任务窗口" summary="结构图与 X 的共享执行页签、排班台；各平台共用同一调度模型，运行界面见第四章">
             <p className="m-0 text-[13px] leading-6">四个平台共用同一套面板外壳、模型设置与回执链路。本章的执行页签、排班台和队列先以 X 为例说明；X、掘金、小红书、CSDN、GitHub 各自维护一个执行页签和一个任务队列，一次跑一个任务，任务在哪个页面跑、面板上看什么，写在第四章各平台小节。</p>
             <div id="system-architecture" className="scroll-mt-24 space-y-5 rounded-2xl border border-[var(--site-line)] bg-[var(--site-panel)] p-4 md:p-5">
               <div id="system-architecture-v5" className="scroll-mt-24 space-y-3">
@@ -318,7 +316,7 @@ export function PracticeChapters() {
                   <a href="/images/x-reply-clipboard-extension/system-architecture-v5-harness.png" target="_blank" rel="noopener noreferrer" className="block overflow-x-auto rounded-xl border border-[var(--site-line)] bg-white" aria-label="打开 v5 智能体 Harness 结构图原图">
                     <Image src="/images/x-reply-clipboard-extension/system-architecture-v5-harness.png" alt="v5 对话 Harness：面板、后台规划、只读工具、确认写操作，以及独立的任务执行与回执链路" width={5968} height={1960} className="h-auto w-full min-w-[840px]" sizes="(min-width: 1024px) 900px, 100vw" />
                   </a>
-                  <figcaption className="mt-2 text-[12px] leading-6 text-[var(--site-faint)]">图 1 · 依据本地源码 v{SOURCE_VERSION} 梳理的 v5 智能体层与 v4 执行底座。上方为 Harness v3 规划循环；下方虚线框为 v4 单页签与任务引擎 v6。箭头表示调用或回传，不表示每个动作都经过规划模型。窄屏可横向滚动，点击可查看原图；可编辑源文件为同目录 <code className="text-[11px]">system-architecture-v5-harness.svg</code>。</figcaption>
+                  <figcaption className="mt-2 text-[12px] leading-6 text-[var(--site-faint)]">图 6-1 · 依据本地源码 v{SOURCE_VERSION} 梳理的 v5 智能体层与 v4 执行底座。上方为 Harness v3 规划循环；下方虚线框为 v4 单页签与任务引擎 v6。箭头表示调用或回传，不表示每个动作都经过规划模型。窄屏可横向滚动，点击可查看原图；可编辑源文件为同目录 <code className="text-[11px]">system-architecture-v5-harness.svg</code>。</figcaption>
                 </figure>
               </div>
               <div className="space-y-3 border-t border-[var(--site-line)] pt-4">
@@ -328,7 +326,7 @@ export function PracticeChapters() {
                   <a href="/images/x-reply-clipboard-extension/system-architecture-v4.png" target="_blank" rel="noopener noreferrer" className="block overflow-x-auto rounded-xl border border-[var(--site-line)] bg-white" aria-label="打开 v4 单页签底座结构图原图">
                     <Image src="/images/x-reply-clipboard-extension/system-architecture-v4.png" alt="X 大互动智能体的面板、扩展后台、任务排班、X 执行页签、模型服务、本地回执、站点 API、D1 与站长后台之间的数据流" width={2984} height={804} className="h-auto w-full min-w-[840px]" sizes="(min-width: 1024px) 900px, 100vw" />
                   </a>
-                  <figcaption className="mt-2 text-[12px] leading-6 text-[var(--site-faint)]">图 2 · v4 执行与回执底座；v5.1 起调度判断抽成任务引擎 v6。对话 Harness 只读本层状态，不改变图中的回执与远程指令路径。</figcaption>
+                  <figcaption className="mt-2 text-[12px] leading-6 text-[var(--site-faint)]">图 6-2 · v4 执行与回执底座；v5.1 起调度判断抽成任务引擎 v6。对话 Harness 只读本层状态，不改变图中的回执与远程指令路径。</figcaption>
                 </figure>
                 <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">对话 4 项、表态 2 项、连接 2 项、创作 5 项、传播 2 项、收束 4 项，共 19 项。对话包含三项评论和发送社群问候；传播是转发站长帖和分发社群帖；清理未回关、清理非简中归到收束。另有两项不计入：英文市场账号用发布英文帖代替中文发帖，回复私信需要单独打开。它们按队列占用执行页签，不会同时在这一页签执行。</p>
               </div>
@@ -362,7 +360,7 @@ export function PracticeChapters() {
             </div>
           </Section>
 
-          <Section id="states" index="七" title="状态和按钮速查" summary="主区显示状态点和提示。排班台右上角在「暂停全部」和「开始」之间切换">
+          <Section id="states" number={7} title="状态和按钮速查" summary="主区显示状态点和提示。排班台右上角在「暂停全部」和「开始」之间切换">
             <h3 className="text-[15px] font-semibold text-[var(--site-ink)]">排班启动与状态</h3>
             <p className="m-0 text-[13px] leading-6">
               排班台上方是各任务的状态点和一句提示。左上角「全自动排班」会勾选全部任务；排班已暂停时还需点「开始」。排班开着时，右上角是「暂停全部」，点一下关掉排班并结束各任务；停完后同一位置变成「开始」。只关执行页签不会关掉后台排班。单项启停进「启停与设置」。
@@ -426,7 +424,9 @@ export function PracticeChapters() {
             </p>
           </Section>
 
-          <Section id="tasks" index="八" title="各平台任务规则" summary="X 十九项 · 掘金七项 · 小红书三项 · CSDN 三项 · GitHub 两项">
+          <ChapterGroup id="practice-rules" heading="任务与规则" />
+
+          <Section id="tasks" number={8} title="各平台任务规则" summary="X 十九项 · 掘金七项 · 小红书三项 · CSDN 三项 · GitHub 两项">
             <p>每个平台的任务卡都放在面板「看板」里：勾选加入排班，或点「立即执行」。下面按平台分节，每节依次写任务、运行界面、频率与上限、效果预期和边界。X 任务最多，细则也最长；其他平台先打开对应网站，面板才会出现，任务才会跑。</p>
             <h3 id="x-tasks" className="scroll-mt-24 m-0 pt-1 text-[16px] font-semibold text-[var(--site-ink)]">X · 十九项</h3>
             <p className="m-0">面板在 x.com 任意页面右侧。十九项共用同一账号的一个执行页签，按第九章的队列轮班；频率与日上限见第十章，风控冷却见第十二章。效果预期：时间线和通知里持续有回应，关注与回关按小批次推进，每日报告和站长后台按任务计数。</p>
@@ -578,7 +578,7 @@ export function PracticeChapters() {
             </div>
           </Section>
 
-          <Section id="schedule-order" index="九" title="排班排序" summary="所有平台共用单执行页签、到期轮换和手动优先；各平台只排自己的任务队列">
+          <Section id="schedule-order" number={9} title="排班排序" summary="所有平台共用单执行页签、到期轮换和手动优先；各平台只排自己的任务队列">
             <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">所有平台共用同一套排班模型：每个平台只维护自己站点的一个执行页签，按到期顺序一次只跑一个任务。X、掘金、小红书、CSDN、GitHub 各自保存任务、队列、冷却与上限，不同平台的排队和额度互不占用。对应站点没有打开页签时只等待，不自动开新页签或窗口；已有站点页签时，后台复用它并切到任务页。</p>
             <div className="rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] px-4 py-3 text-[13px] leading-6">
               <strong className="text-[var(--site-ink)]">所有平台共用的三步：</strong>
@@ -609,7 +609,7 @@ export function PracticeChapters() {
             <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">排班台右上角「开始」开启整条队列。正在进行的评论计划占住页签，直到本次计划做完并进入休息。进入「启停与设置」点「立即开启当前任务」会安全停止当前操作，随后切换到手动选择的任务；启动确认中的旧任务也会让位。手动任务仍占用执行位或有有效启动请求时优先；进入冷却、启动重试等待或完成本轮并让出执行位后，其他已勾选且到期的任务可以运行。评论任务的风险冷却结束后可恢复有效的手动请求；已结束的手动任务不再锁住队列。手动停止这项任务后恢复自动排班；手动开启另一项会改以新任务为准。若要整条队列重新自动轮换，可先「暂停全部」，再点「启动已选任务」。共享关注冷却、风控和平台限制仍需遵守。</p>
           </Section>
 
-          <Section id="agent-frequency" index="十" title="频率与设置" summary="所有平台共用的频率原则、默认值与设置入口；X 的详细日量和速度表见 X 小节">
+          <Section id="agent-frequency" number={10} title="频率与设置" summary="所有平台共用的频率原则、默认值与设置入口；X 的详细日量和速度表见 X 小节">
             <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">频率是每个平台、每个任务自己的属性：包括默认速度、最小间隔、每日或每周上限、允许运行的时间窗口、失败重试和冷却。各平台的统计、额度和冷却分开计算；在 X 用完额度不会减少掘金、小红书、CSDN 或 GitHub 的额度，反之亦然。</p>
             <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">运行前会检查：已参与排班、未手动停止、自己的间隔和冷却已到、仍在计数上限和入队窗口内。普通等待可以用「立即执行」跳过；平台每日或每周上限、共享关注冷却、平台风控冷却和未确认重试不能靠手动跳过。失败、未确认或受限时，按各平台规则保存原因与下次重试时间；成功后按任务规则回到队尾或等待下次排班。</p>
             <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">模型、提示词、账号人格和外观在所有平台共用一套，可在「我的」按平台覆盖模型设置；各平台任务频率在对应看板的任务卡修改，具体页面和任务说明见第四章各平台小节。下表汇总各平台常用默认值与设置入口。</p>
@@ -807,7 +807,7 @@ export function PracticeChapters() {
             </ul>
           </Section>
 
-          <Section id="agent-rules" index="十一" title="智能体规则" summary="Harness v3：原则、账号人格、记忆、上下文与协同（v5.4 起，结构见图 1）">
+          <Section id="agent-rules" number={11} title="智能体规则" summary="Harness v3：原则、账号人格、记忆、上下文与协同（v5.4 起，结构见图 6-1）">
             <p>对话里的大互动智能体负责规划和解释：读取排班、今日数据、报警和调度记录，说清插件在做什么，必要时建议暂停或开始。写评论、发帖用的是另一条模型链路和另一套提示词，两者互不读取。</p>
 
             <div id="agent-principles" className="scroll-mt-24 space-y-3">
@@ -894,7 +894,7 @@ export function PracticeChapters() {
             </div>
           </Section>
 
-          <Section id="risk" index="十二" title="风控与异常恢复" summary="评论共用 1 → 2 → 4 → 8 小时冷却；其他任务继续排班">
+          <Section id="risk" number={12} title="风控与异常恢复" summary="评论共用 1 → 2 → 4 → 8 小时冷却；其他任务继续排班">
             <div className="space-y-5">
               <div>
                 <h3 className="text-[15px] font-semibold text-[var(--site-ink)]">疑似自动化提示</h3>
@@ -929,14 +929,14 @@ export function PracticeChapters() {
                   <a href="/images/x-reply-clipboard-extension/action-review-proposal.png" target="_blank" rel="noopener noreferrer" className="block rounded-xl border border-[var(--site-line)] bg-white p-3" aria-label="打开动作审阅流程建议原图">
                     <Image src="/images/x-reply-clipboard-extension/action-review-proposal.png" alt="建议流程：发现候选内容，说明来源与判断理由；回复发帖交由人工审阅内容与对象，删除取关交由人工确认候选清单与批次；每次执行一项，记录结果，并观察可见性、对话质量与账号限制" width={968} height={1524} className="mx-auto h-auto w-full max-w-[560px]" sizes="(min-width: 768px) 560px, 100vw" />
                   </a>
-                  <figcaption className="mt-2 text-[12px] leading-6 text-[var(--site-faint)]">图 2 · 目标流程草图。图中的人工审阅、批次确认和逐项执行尚未作为统一流程接入插件；当前自动任务仍按各自规则运行。点击可查看原图。</figcaption>
+                  <figcaption className="mt-2 text-[12px] leading-6 text-[var(--site-faint)]">图 12-1 · 目标流程草图。图中的人工审阅、批次确认和逐项执行尚未作为统一流程接入插件；当前自动任务仍按各自规则运行。点击可查看原图。</figcaption>
                 </figure>
                 <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">“记录真实结果”应区分插件检测到的页面操作成功与 X 后台的曝光、可见性等效果数据；账号限制也需单独记录，不能从本机动作计数推断。清理动作一旦在 X 确认删除，原内容无法由插件恢复。</p>
               </div>
             </div>
           </Section>
 
-          <Section id="rules" index="十三" title="平台边界与官方来源" summary="技术上限不代表账号可用频率">
+          <Section id="rules" number={13} title="平台边界与官方来源" summary="技术上限不代表账号可用频率">
             <p>掘金、小红书、CSDN 同样以各自页面给出的限制、验证和社区规范为准：碰到验证或限流就停下写回执，不调高频率，不绕开平台检测。下面三条链接是 X 的官方规则。</p>
             <p>X 的公开自动化、账户限制和真实性规则适用于这些操作。扩展的频率挡位与倒计时只是本地调度参数，不代表 X 认可的安全阈值。</p>
             <p>节奏按少而准安排：挑能接上话的对象，写具体的回应，看对方有没有回声。<Link href="/theory#quality" className="font-semibold text-[var(--site-ink)] underline-offset-2 hover:underline">大互动理论</Link>里的次数、深度、对象、内容价值和持续性，用来复盘这些动作留下了什么。各任务的上限与冷却不随版本调高或缩短，扩展也不绕开 X 的自动化检测。</p>
@@ -952,9 +952,9 @@ export function PracticeChapters() {
 
 export function ReviewChapters() {
   return <>
-          <Section id="maintenance" index="二十" title="效果与自迭代" summary="先核对数据是否齐全，再比较结果与样本，最后决定保留、修改或继续观察">
+          <Section id="maintenance" number={21} title="效果与自迭代" summary="先核对数据是否齐全，再比较结果与样本，最后决定保留、修改或继续观察">
 <div id="outcome-loop" className="scroll-mt-24 space-y-4">
-              <h3 className="text-lg font-semibold">效果与自迭代：每周怎么看</h3>
+              <h3 className={whitepaperStyles.chapterSubheading}><span>21.1</span>每周效果回看</h3>
               <p>效果采集从 v5.23 开始；低频回看、基线门槛、评论实验与规划器读取需要 v5.24.0 及配套站点接口。各机器先在 chrome://extensions 重新加载扩展，再刷新 X 页面。源码版本与公开下载包版本分开；仅刷新网页不会升级扩展。</p>
               <h4 className="font-semibold">两个入口：先看结果，再问原因</h4>
               <ul className="list-disc space-y-2 pl-5">
@@ -980,7 +980,7 @@ export function ReviewChapters() {
 
 export function AppendixChapters() {
   return <>
-          <Section id="history" index="附录 A" title="版本演进与迁移" summary="历史行为仅供版本对照，不作为当前操作指南">
+          <Section id="history" appendix="A" title="版本演进与迁移" summary="历史行为仅供版本对照，不作为当前操作指南">
             <details><summary className="cursor-pointer font-semibold">数据维护与历史自查记录</summary>
             <ul className="list-disc space-y-2 pl-5">
               <li>定期自查记录（2026-11-16，本地源码 v4.11.0）：执行路径按队列轮转；旧的评论随机抽取和优先级加分函数仍留在源码，但没有进入当前排班调用链。后台仍保存优先级并提示「分值越大越重要」，实际排序不读取这个分数。面板一处旧文案还称其他任务在专用窗口运行；文档维护记录仍以 v4.3.24 为基线，单页签规范保留 v4.7.0～v4.7.3 的旧界面方案。拟统一现行队列说明、清理旧文案与遗留函数，优先级配置去留待站长复核，见 Issue #293。扩展测试本次 335 项通过 333 项，另 2 项的隔离执行环境缺少 isScriptFailureReason，需修复测试后重跑。</li>
@@ -1059,7 +1059,7 @@ export function AppendixChapters() {
             </div>
           </Section>
 
-          <Section id="releases" index="附录 B" title="周总结" summary="从首个有日期版本所在周起算；每周提炼重点，完整条目见仓库 README">
+          <Section id="releases" appendix="B" title="周总结" summary="从首个有日期版本所在周起算；每周提炼重点，完整条目见仓库 README">
             <p className="m-0 text-[13px] leading-6">
               周次按北京时间周一到周日划分。第 1 周从 README 里第一条带日期的版本所在周开始；更早且未标注日期的版本归入「起步阶段」。
             </p>
@@ -1091,7 +1091,7 @@ export function AppendixChapters() {
             </Link>
           </Section>
 
-          <Section id="ops-journal" index="附录 C" title="运营纪事" summary="增长实验台账：阶段事实、指标对照、假设与自检；观察与推断分开">
+          <Section id="ops-journal" appendix="C" title="运营纪事" summary="增长实验台账：阶段事实、指标对照、假设与自检；观察与推断分开">
             <h3 className="mb-0 mt-4 text-[15px] font-semibold text-[var(--site-ink)]">阶段时间线（事实）</h3>
             <ul className="mb-0 list-disc space-y-2 pl-5 text-[14px] leading-7">
               <li>更早：互关 + 高频发帖；规则改成更看重原创后，手工日回约五六百条开始有起色。</li>

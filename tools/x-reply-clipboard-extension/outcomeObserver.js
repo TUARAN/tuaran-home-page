@@ -53,6 +53,15 @@
     return { count: followers, following: linkCount(["following"]) };
   }
 
+  function profileIdentity(doc, me) {
+    const user = doc.querySelector?.('[data-testid="UserName"]');
+    const nameText = textOf(user);
+    const displayName = (nameText.split("\n")[0] || nameText).replace(/@[A-Za-z0-9_]{1,15}.*/, "").trim().slice(0, 60);
+    const avatarUrl = doc.querySelector?.('a[href="/' + me + '/photo"] img, [data-testid="UserAvatar-Container-' + me + '"] img, [data-testid^="UserAvatar-Container"] img')?.src || "";
+    const bio = textOf(doc.querySelector?.('[data-testid="UserDescription"]')).slice(0, 160);
+    return { displayName, avatarUrl, bio };
+  }
+
   function followerHandles(doc, me) {
     const handles = new Set();
     for (const cell of Array.from(doc.querySelectorAll?.('[data-testid="UserCell"]') || [])) {
@@ -119,9 +128,17 @@
 
       if (kind === "profile") {
         const counts = profileCounts(doc, me);
-        const key = counts ? `${counts.count}:${counts.following}` : "";
-        if (counts && key !== lastFollowers) {
-          observation.followers = { ...counts, observedAt: now };
+        if (counts) {
+          const identity = profileIdentity(doc, me);
+          observation.profile = {
+            ...identity,
+            profileUrl: `https://x.com/${me}`,
+            followers: counts.count,
+            following: counts.following,
+            observedAt: now
+          };
+          const key = `${counts.count}:${counts.following}`;
+          if (key !== lastFollowers) observation.followers = { ...counts, observedAt: now };
         }
       }
       if (kind === "followers") {

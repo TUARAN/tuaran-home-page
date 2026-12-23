@@ -111,13 +111,15 @@ const ROBOTS = {
   mhcncheboklldif: ROSE_LANTERN,
 }
 
-export default function AgentRobotAvatar({ handle, className }) {
+export default function AgentRobotAvatar({ handle, className, src = '' }) {
   const key = String(handle || '').replace(/^@+/, '').trim().toLowerCase()
   const [failed, setFailed] = useState('')
   const known = Object.hasOwn(ROBOTS, key)
   return (
     <span className={className} aria-hidden="true">
-      {known && failed !== key ? (
+      {src && failed !== src ? (
+        <img src={src} width={42} height={42} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(src)} />
+      ) : known && failed !== key ? (
         <Image src={`/images/x-agents/${key}.jpg`} width={42} height={42} alt="" unoptimized onError={() => setFailed(key)} />
       ) : known ? ROBOTS[key] : GENERIC}
     </span>

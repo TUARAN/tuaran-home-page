@@ -22,6 +22,7 @@
     const HEARTBEAT_MESSAGE = prefix + "-community-heartbeat";
     const ALARM_NAME = HEARTBEAT_MESSAGE;
     const REPORT_URL = "https://2aran.com/api/community-actions/report";
+    const PROFILE_REFRESH_MS = 24 * 60 * 60 * 1000;
     const TASKS = new Set(tasks);
     const RESULTS = new Set(["success", "failed", "skipped", "limited"]);
     let chain = Promise.resolve();
@@ -88,6 +89,7 @@
       const stored = await storageGet();
       const deviceId = ID_RE.test(String(stored.deviceId || "")) ? String(stored.deviceId) : createId();
       const config = {
+        ...stored,
         secret: await readSharedSecret(stored),
         deviceId,
         queue: Array.isArray(stored.queue) ? stored.queue.slice(-40) : []
@@ -106,7 +108,10 @@
       const config = await ensureConfig();
       if (!config.secret || (!accountHandle && !config.queue.length)) return { ok: true, skipped: true };
       const version = root.chrome?.runtime?.getManifest?.().version || "";
-      const accountProfile = normalizeProfile(profile);
+      const profileKey = String(accountHandle || "").toLowerCase();
+      let accountProfile = normalizeProfile(profile);
+      if (accountProfile && config.profileAt && String(config.profileHandle || "").toLowerCase() === profileKey
+        && Date.now() - Number(config.profileAt) < PROFILE_REFRESH_MS) accountProfile = null;
       let response;
       try {
         response = await fetch(REPORT_URL, {
@@ -128,6 +133,10 @@
         return { ok: false, error: "network" };
       }
       if (!response.ok) return { ok: false, error: `HTTP_${response.status}` };
+      if (accountProfile) {
+        config.profileAt = Date.now();
+        config.profileHandle = profileKey;
+      }
       config.queue = [];
       await storageSet(config);
       return { ok: true };

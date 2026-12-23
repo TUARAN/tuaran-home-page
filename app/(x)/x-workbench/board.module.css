@@ -77,6 +77,9 @@
 .scopeNote h3 { font-size: 14px; margin-bottom: 8px; }
 .scopeNote p { margin: 0; font-size: 12px; line-height: 1.65; }
 
+.accountAvatarFallback { width: 100%; height: 100%; display: grid; place-items: center; background: var(--wash); color: var(--ink); font-size: 17px; font-weight: 800; }
+.accountBio { margin: 10px 0 0; color: var(--sub); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+
 /* 插件现场：四格指标 + 设备列表 */
 .monitorBoard { display: grid; gap: 16px; }
 .monitorMetrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
@@ -98,7 +101,7 @@
 .staleList { padding: 12px; border-top: 1px solid var(--line); }
 
 /* 日历：折叠条 + 账号切换 + 近 14 天柱 + 单日明细 */
-.calendarPanel { margin-top: 16px; }
+.calendarPanel { margin-top: 0; }
 .calendarToggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 800; color: var(--ink); cursor: pointer; text-align: left; min-height: 52px; }
 .calendarToggle:hover { background: var(--wash); }
 .calendarToggle:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }

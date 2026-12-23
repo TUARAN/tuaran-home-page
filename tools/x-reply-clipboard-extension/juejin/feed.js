@@ -28,6 +28,8 @@
     lastProfile = {
       displayName: String(result.data?.user_name || id).trim().slice(0, 60),
       profileUrl: `https://juejin.cn/user/${id}`,
+      avatarUrl: String(result.data?.avatar_large || ""),
+      bio: String(result.data?.description || "").replace(/\s+/g, " ").trim().slice(0, 160),
       followers: Number.isSafeInteger(result.data?.follower_count) ? result.data.follower_count : null,
       following: Number.isSafeInteger(result.data?.followee_count) ? result.data.followee_count : null
     };

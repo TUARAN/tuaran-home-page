@@ -40,7 +40,9 @@
       const description = doc.querySelector('meta[name="description"]')?.getAttribute("content") || "";
       const followers = countFromText(description.match(/有([\d.,]+(?:万|w)?)位粉丝/i)?.[1]);
       const following = countFromText(description.match(/已关注([\d.,]+(?:万|w)?)人/i)?.[1]);
-      const avatarUrl = doc.querySelector('meta[property="og:image"]')?.getAttribute("content") || "";
+      const avatarRaw = html.match(/"avatar":"([^"]+)"/)?.[1] || "";
+      const avatarDecoded = avatarRaw.replace(/\\u002F/gi, "/").replace(/\\\//g, "/");
+      const avatarUrl = /^https?:\/\//i.test(avatarDecoded) ? avatarDecoded : (doc.querySelector('meta[property="og:image"]')?.getAttribute("content") || "");
       const bio = (doc.querySelector('meta[property="og:description"]')?.getAttribute("content") || "").trim().slice(0, 160);
       if (!displayName && followers === null && following === null) return null;
       return { displayName, profileUrl: `https://www.xiaohongshu.com/user/profile/${account}`, avatarUrl, bio, followers, following };

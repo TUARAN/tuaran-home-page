@@ -41,6 +41,7 @@ export function GET() {
     `- [架构与云工程](${SITE_URL}/topics/architecture-cloud): Next.js、Cloudflare 与站点工程`,
     `- [求职简历](${SITE_URL}/about/resume): 涂阿燃一页式求职履历，可打印或另存 PDF`,
     `- [工具与下载](${SITE_URL}/tools): 在线工具、浏览器扩展、桌面应用与开发实验`,
+    `- [GPT 代充与 ChatGPT Plus 开通](${SITE_URL}/gpt): 国内开通 ChatGPT Plus 的三种方式对比、代充价格、流程与常见问题（含推广链接）`,
     `- [Codex 重置监控](${SITE_URL}/codex-reset): Tibo 公开的 Codex 额度重置、重置卡发放与原帖日历`,
     `- [产品集](${SITE_URL}/works): 2aran 的独立产品、站内工具与工程作品总览`,
     `- [智能应用中心](${SITE_URL}/skill-center): Skill、MCP、Prompt 与 WorkBuddy 统一入口`,

@@ -9,13 +9,13 @@ import { DISTRIBUTION_PLATFORMS } from '../lib/distribution/platforms.js'
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8')
 
-test('自动分发任务台入口在 内容分发，页面不再依赖浏览器插件', async () => {
-  assert.deepEqual(resolveAdminTrail('/admin/article-distribution').map((item) => item.label), ['内容分发', '自动分发任务台'])
+test('自动分发任务台入口在自动化中心，页面不再依赖浏览器插件', async () => {
+  assert.deepEqual(resolveAdminTrail('/admin/article-distribution').map((item) => item.label), ['自动化中心', '内容分发'])
   const [page, routes] = await Promise.all([
     read('../app/(admin)/admin/article-distribution/ArticleDistributionClient.jsx'),
     read('../lib/admin/adminRoutes.js'),
   ])
-  assert.match(routes, /href: '\/admin\/article-distribution', label: '自动分发任务台'/)
+  assert.match(routes, /href: '\/admin\/article-distribution', label: '内容分发'/)
   assert.doesNotMatch(page, /\$cose|EXTENSION_VERSION|article-distributor-extension/)
   assert.match(page, /title="自动分发任务台"/)
   assert.match(page, /npm run distributor:skill:install/)

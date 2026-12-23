@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { insertEvaluation } from './lib/evaluation.mjs'
+import { renderDashboard } from './lib/render-dashboard.mjs'
 
 const files = [
   'index.html',
@@ -15,7 +15,7 @@ const files = [
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css' }
 function readAsset(file) {
   const source = readFileSync(new URL('public/' + file, import.meta.url), 'utf8')
-  return file === 'index.html' ? insertEvaluation(source, true) : source
+  return file === 'index.html' ? renderDashboard(source, true) : source
 }
 
 export function bundle() {

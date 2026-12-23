@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <title>OAS × Chatbot · 联调概览</title>
+    <link rel="stylesheet" href="/overview.css" />
+    <script defer src="/overview.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong>OAS <span>×</span> Chatbot</strong><a href="/login">登录查看详情 ↗</a>
+    </header>
+    <main>
+      <section class="intro">
+        <h1>智能体联调概览</h1>
+        <p>
+          联调基于中国移动 OAS 智能体平台和采用 AgentScope 框架的
+          Chatbot，验证模型对话、记忆与知识检索、沙箱和存储等能力。
+        </p>
+        <p>公开结果已脱敏，仅展示汇总数据。实例标识、接口地址和排障记录不对外展示。</p>
+        <p>如有问题，请联系 <a href="tel:19802021453">19802021453</a></p>
+      </section>
+      <div class="heading">
+        <h2>最近一次巡检</h2>
+        <span>每两小时更新 · 北京时间</span>
+      </div>
+      <div class="grid">
+        <article>
+          <h3>测试环境</h3>
+          <p>检查应用和模型调用、记忆与知识检索、沙箱与网络存储。</p>
+          <div id="uat" role="status">正在读取巡检结果…</div>
+        </article>
+        <article>
+          <h3>正式环境</h3>
+          <p>仅检查公开首页、脚本和样式能否加载。未测试登录和业务功能。</p>
+          <div id="production" role="status">正在读取巡检结果…</div>
+        </article>
+      </div>
+      <noscript>启用 JavaScript 后可查看巡检结果和访问统计。</noscript>
+    </main>
+    <footer>
+      <div id="visits">正在读取累计访问量…</div>
+      <small
+        >UV 按浏览器标识估算。旧版每日更换标识，历史访客跨日可能重复计数。清除 Cookie
+        或更换浏览器也会重新计数。</small
+      >
+    </footer>
+  </body>
+</html>

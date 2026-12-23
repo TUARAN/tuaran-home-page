@@ -2,7 +2,24 @@ import { onRequest } from '../functions/_middleware.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 const origin = 'https://example.test'
-const env = { DASH_AUTH: JSON.stringify({ login: 'tester:fixture', key: crypto.randomUUID() }) }
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync } from 'node:fs'
+import { bundle } from '../package-assets.mjs'
+import { privateAssets } from '../lib/assets.js'
+import { summarize } from '../functions/api/summary.js'
+import { cleanReport } from '../functions/api/history.js'
+const db = new DatabaseSync(':memory:')
+db.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'))
+const HEALTH = {
+  prepare: (sql) => ({
+    bind:
+      (...args) =>
+      () => ({ results: db.prepare(sql).all(...args) }),
+  }),
+  batch: (queries) => queries.map((q) => q()),
+}
+for (const [name, asset] of bundle()) privateAssets.set(name, asset)
+const env = { HEALTH, DASH_AUTH: JSON.stringify({ login: 'tester:fixture', key: crypto.randomUUID() }) }
 const page = (path, headers = {}, method = 'GET', body) =>
   onRequest({
     request: new Request(origin + path, { method, headers, body }),
@@ -23,8 +40,8 @@ function login(password, from = origin) {
   )
 }
 test('login is fail-closed on missing configuration and protects assets and APIs', async () => {
-  assert.equal((await onRequest({ request: new Request(origin), env: {} })).status, 503)
-  assert.match(await (await page('/')).text(), /登录服务巡检看板/)
+  assert.equal((await onRequest({ request: new Request(origin + '/details'), env: {} })).status, 503)
+  assert.match(await (await page('/details')).text(), /登录查看联调详情/)
   for (const path of ['/data.js', '/api/history', '/monitor.js', '/vendor/echarts.min.js']) {
     assert.equal((await page(path)).status, 401)
   }
@@ -52,10 +69,63 @@ test('host-only session validates signature, expiry, logout and cache policy', a
   assert.match(logout.headers.get('set-cookie'), /Max-Age=0/)
 })
 
-test('only same-origin authenticated POST can reach the visit handler', async () => {
+test('only same-origin empty POST can reach the visit handler', async () => {
   const cookie = (await login('fixture')).headers.get('set-cookie').split(';')[0]
-  assert.equal((await page('/api/visit', { origin }, 'POST')).status, 401)
+  assert.equal((await page('/api/visit', { origin }, 'POST')).status, 200)
   assert.equal((await page('/api/visit', { origin: 'https://other.test', cookie }, 'POST')).status, 403)
   assert.equal((await page('/api/visit', { origin, cookie }, 'POST')).status, 200)
   assert.equal((await page('/api/history', { origin, cookie }, 'POST')).status, 400)
+})
+
+test('only the public shell and coarse summary are anonymous', async () => {
+  for (const path of ['/', '/overview.css', '/overview.js', '/api/summary']) {
+    assert.equal((await page(path)).status, 200)
+  }
+  for (const path of [
+    '/data.js?x=1',
+    '/api/history?hours=720',
+    '/details/',
+    '/private',
+    '/overview.js.map',
+  ]) {
+    assert.equal((await page(path)).status, 401)
+  }
+  assert.equal((await page('/api/visit', { origin }, 'POST', 'data')).status, 400)
+  const response = await login('fixture')
+  assert.equal(response.headers.get('location'), '/details')
+  const cookie = response.headers.get('set-cookie').split(';')[0]
+  for (const [path, [type, body]] of privateAssets) {
+    const r = await page(path, { cookie })
+    assert.ok(r.headers.get('content-type').startsWith(type))
+    assert.match(r.headers.get('cache-control'), /no-store/)
+    assert.equal(await r.text(), body)
+  }
+})
+test('reports filter unexpected fields even when signed in', () => {
+  const report = JSON.stringify({
+    image: { status: 'ok', ms: 10, code: 'secret', key: 'secret' },
+    extra: { status: 'ok' },
+    portal: { status: 'fail' },
+  })
+  assert.deepEqual(summarize({ started: 1, report }, 'uat'), {
+    started: 1,
+    passed: 1,
+    failed: 0,
+    total: 14,
+  })
+  assert.deepEqual(summarize({ started: 1, report }, 'production'), {
+    started: 1,
+    passed: 0,
+    failed: 1,
+    total: 3,
+  })
+  assert.deepEqual(cleanReport(report, 'uat'), { image: { status: 'ok', ms: 10 } })
+  assert.equal(summarize(null, 'uat'), null)
+})
+test('rate limits login and visit independently', async () => {
+  db.exec('DELETE FROM dashboard_limits')
+  for (let i = 0; i < 10; i++) assert.equal((await login('bad')).status, 401)
+  assert.equal((await login('bad')).status, 429)
+  for (let i = 0; i < 60; i++) assert.equal((await page('/api/visit', { origin }, 'POST')).status, 200)
+  assert.equal((await page('/api/visit', { origin }, 'POST')).status, 429)
 })

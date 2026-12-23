@@ -24,7 +24,7 @@
       <a href="#checklist"><span>03</span>建设状态</a>
       <a href="#topology"><span>04</span>服务拓扑</a>
       <a href="#iterations"><span>◷</span>站点迭代记录</a>
-      <a href="#versions"><span>05</span>版本与时间线</a>
+      <a href="#versions"><span>05</span>版本与联调验证记录</a>
       <a href="#tests"><span>06</span>验证记录</a>
       <a href="#chapters"><span>07</span>原始对接记录</a>
     </nav>
@@ -65,9 +65,9 @@
       </article>
       <details class="pulse-panel panel"><summary>巡检口径与边界</summary>
         <p>正式环境在双数小时第 5 分钟只读检查 oas.139.com 首页、主脚本及样式表。入口可用不代表登录、模型、记忆、知识库、沙箱或存储已通过验证。</p>
-        <p>UAT 在 Mac 本地双数整点执行，网站只展示同步后的结果。Mac 休眠或离线可能导致缺测或延迟同步。镜像健康检查验证服务响应，GLM-5.3 直连使用 Mac 上的独立模型凭证，Chatbot 模型调试使用运行中实例的凭证。两项分别计时。沙箱使用 MCP 上传、执行、下载并释放临时实例，不经过模型。网络磁盘检查空间列表权限，本地持久卷未接入。</p>
+        <p>UAT 在 Mac 本地双数整点执行，网站只展示同步后的结果。Mac 休眠或离线可能导致缺测或延迟同步。12 月 22 日 12:00 起，健康检查核对 Chatbot 1.0.10 和 AgentScope 2.0.13，校验通过后检查登录和应用接口。GLM-5.3 直连使用 Mac 上的独立模型凭证，Chatbot 模型调试使用运行中实例的凭证。两项分别计时。沙箱使用 MCP 上传、执行、下载并释放临时实例，不经过模型。网络磁盘检查空间列表权限，本地持久卷未接入。</p>
         <p>UAT 记忆使用固定基准与随机无关问题，覆盖检查会短暂创建独立记录，按原 ID 更新并核对召回，随后删除。若发现残留会暂停该类写入。知识库检查发布说明中的预期内容。未执行项不计为通过，时长包含重试和异步等待。</p>
-        <p>下方为截至 2026 年 12 月 21 日的 UAT 文档记录，与本地巡检分开统计。</p>
+        <p>版本与联调验证记录汇总截至 2026 年 12 月 23 日 16:05 的双环境联调记录。</p>
       </details>
     </section>
     <!-- evaluation -->
@@ -75,10 +75,12 @@
       <div class="content-width">
         <div class="hero-top">
           <div class="hero-copy">
-            <p class="eyebrow" id="hero-eyebrow">验证阶段 · UAT · 1.0.8</p>
+            <p class="eyebrow" id="hero-eyebrow">验证阶段 · UAT · 1.0.10</p>
             <h2 id="page-title">对接记录</h2>
             <p class="lede" id="page-lead"></p>
             <nav class="hero-meta" aria-label="近期对接记录">
+              <a class="chip" href="#retest-1223">12 月 23 日 · 双环境巡检 ↗</a>
+              <a class="chip" href="#retest-1222">12 月 22 日 · 1.0.9 巡检 ↗</a>
               <a class="chip" href="#meeting-1218">12 月 18 日 · 接入端架构会议 ↗</a>
               <a class="chip" href="#retest-1221">12 月 21 日 · UAT 追加测评 ↗</a>
             </nav>
@@ -87,7 +89,7 @@
           <div class="hero-badge" aria-hidden="true">
             <span class="badge-ring"></span>
             <strong>UAT</strong>
-            <span>1.0.8</span>
+            <span>1.0.10</span>
           </div>
         </div>
 
@@ -187,10 +189,10 @@
       <div class="content-width">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">05 / 版本沿革与验证节奏</p>
-            <h2>版本与时间线</h2>
+            <p class="eyebrow">05 / 镜像版本与测评时间线</p>
+            <h2>版本与联调验证记录</h2>
           </div>
-          <p>Chatbot 镜像与联调历史按当时的验证结果记录。看板功能更新见<a href="#iterations">站点迭代记录</a>。</p>
+          <p>版本日期按首次联调记录标注。看板功能更新见<a href="#iterations">站点迭代记录</a>。</p>
         </div>
         <div class="version-layout">
           <div class="version-list" id="version-list"></div>

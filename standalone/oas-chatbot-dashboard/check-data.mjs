@@ -17,7 +17,7 @@ const data = context.window.OAS_DASHBOARD_DATA
 assert.ok(data && data.meta, 'missing dashboard data')
 assert.equal(data.meta.updatedAt, data.timeline.at(-1).date)
 const sections = data.chapters.find(c => c.id === 'chapter-8').sections
-for (const [date, id] of [['2026-12-18', 'meeting-1218'], ['2026-12-21', 'retest-1221']]) {
+for (const [date, id] of [['2026-12-18', 'meeting-1218'], ['2026-12-21', 'retest-1221'], ['2026-12-22', 'retest-1222'], ['2026-12-23', 'retest-1223']]) {
   assert.ok(data.timeline.some(item => item.date === date))
   assert.ok(sections.some(section => section.id === id))
   assert.ok(html.includes('href="#' + id + '"'))
@@ -26,6 +26,9 @@ assert.equal(sections.find(section => section.id === 'meeting-1218').bullets.len
 assert.ok(!data.versions.some(item => item.date === '2026-12-18'))
 assert.equal(data.tests.filter(item => item.group.startsWith('12 月 21 日')).length, 4)
 assert.equal(data.services.find(item => item.id === 'gateway').status, 'passed')
+assert.equal(data.versions.find(item => item.status === 'current').version, '1.0.10')
+assert.equal(data.timeline.at(-1).date, '2026-12-23')
+assert.equal(data.services.find(item => item.id === 'llm').status, 'passed')
 assert.equal(data.checklist.length, 10)
 assert.equal(data.chapters.length, 9)
 assert.equal(data.risks.length, 2)
@@ -75,9 +78,9 @@ console.log('oas-chatbot-dashboard data check passed', {
   timeline: data.timeline.length,
 })
 
-// Follow both links into the collapsed chapter using the real rendering code.
+// Follow the links into the collapsed chapter using the real rendering code.
 const app = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8')
-for (const id of ['meeting-1218', 'retest-1221']) {
+for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223']) {
   const nodes = {}
   const chapter = { open: false }
   let scrolled = false
@@ -94,7 +97,10 @@ for (const id of ['meeting-1218', 'retest-1221']) {
     requests.push([url, options.method])
     return { ok: true, json: async () => ({ pv: 5, uv: 2 }) }
   }
+  const charts = new Map()
+  const echarts = { init: node => ({ setOption: option => charts.set(node, option) }) }
   vm.runInNewContext(app, { document, fetch, window: {
+    echarts,
     OAS_DASHBOARD_DATA: data, location: { hash: '#' + id }, addEventListener() {},
   } })
   await new Promise(resolve => setImmediate(resolve))
@@ -102,7 +108,16 @@ for (const id of ['meeting-1218', 'retest-1221']) {
   assert.match(nodes['#daily-visits'].textContent, /（PV）5 .*（UV）2/)
   assert.equal(nodes['#daily-visits'].hidden, false)
   assert.ok(chapter.open && scrolled)
+  const chart = charts.get(nodes['#timeline-chart'])
+  const dates = chart.xAxis.data
+  assert.equal(new Set(dates).size, dates.length)
+  assert.equal(dates.at(-1), '12-23')
+  assert.equal(chart.series[0].data[dates.indexOf('12-22')], 2)
+  assert.match(chart.tooltip.formatter([{ dataIndex: dates.indexOf('12-22') }]), /1\.0\.9.*1\.0\.10/)
   assert.match(nodes['#timeline-list'].innerHTML, /接入端架构会议/)
+  assert.match(nodes['#timeline-list'].innerHTML, /12-23[\s\S]*UAT 1\.0\.10/)
+  assert.match(nodes['#version-list'].innerHTML, /version-card current[\s\S]*1\.0\.10/)
+  assert.match(nodes['#test-groups'].innerHTML, /12 月 23 日｜正式入口/)
   assert.match(nodes['#chapter-list'].innerHTML, /300 路并发/)
   assert.match(nodes['#test-groups'].innerHTML, /自定义与事实记忆覆盖/)
 }

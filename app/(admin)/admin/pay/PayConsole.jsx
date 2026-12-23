@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { IconRefresh, IconReceipt2, IconCoin, IconBook2, IconBallpen } from '@tabler/icons-react'
 
 import { displayNameForUserId } from '../../../../lib/auth/userDisplayName'
@@ -76,6 +76,38 @@ function StatusCell({ status }) {
     <StatusPill tone={meta.tone} size="sm">
       {meta.label}
     </StatusPill>
+  )
+}
+
+function OrderDetailDialog({ orderNo, onClose, children }) {
+  const dialog = useRef(null)
+
+  useEffect(() => {
+    dialog.current.showModal()
+  }, [])
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-label="订单详情"
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) dialog.current.close()
+      }}
+      className="m-auto max-h-[90dvh] w-[calc(100%_-_1.5rem)] max-w-3xl overflow-y-auto overscroll-contain rounded-xl bg-transparent p-0 text-inherit shadow-2xl backdrop:bg-black/45"
+    >
+      <Section
+        title="订单详情"
+        description={`订单号 ${orderNo}`}
+        actions={
+          <AdminButton size="sm" onClick={() => dialog.current.close()}>
+            关闭
+          </AdminButton>
+        }
+      >
+        {children}
+      </Section>
+    </dialog>
   )
 }
 
@@ -397,6 +429,7 @@ export default function PayConsole() {
           <button
             type="button"
             className="text-[12px] text-blue-700 hover:underline dark:text-blue-400"
+            aria-haspopup="dialog"
             onClick={() => setDetailOrder(row)}
           >
             详情
@@ -533,15 +566,7 @@ export default function PayConsole() {
           </Section>
 
           {detailOrder ? (
-            <Section
-              title="订单详情"
-              description={`订单号 ${detailOrder.out_trade_no}`}
-              actions={
-                <AdminButton size="sm" onClick={() => setDetailOrder(null)}>
-                  关闭
-                </AdminButton>
-              }
-            >
+            <OrderDetailDialog orderNo={detailOrder.out_trade_no} onClose={() => setDetailOrder(null)}>
               <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-[13px] md:grid-cols-2">
                 <div>
                   <dt className="text-[#82847a] dark:text-gray-500">用户</dt>
@@ -620,7 +645,7 @@ export default function PayConsole() {
                   </dd>
                 </div>
               </dl>
-            </Section>
+            </OrderDetailDialog>
           ) : null}
         </div>
       ) : null}

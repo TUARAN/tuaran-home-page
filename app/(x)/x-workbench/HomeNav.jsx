@@ -3,14 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { pickBookSection } from '../../(site)/components/book-reader/navigation.mjs'
-import { WORKBENCH_PLATFORMS } from '../../../lib/x/workbench/platforms.mjs'
 import { homeSections } from './homeSections.mjs'
 import s from './homeNav.module.css'
 
 const ACTIVATION_LINE = 164
 
 /** 首页侧边目录：桌面吸附在左侧，窄屏变成顶栏下方可横滑的一行。 */
-export default function HomeNav({ platform, onPlatformChange }) {
+export default function HomeNav({ platform }) {
   const sections = useMemo(() => homeSections(platform), [platform])
   const [activeId, setActiveId] = useState(sections[0].id)
   const listRef = useRef(null)
@@ -62,21 +61,6 @@ export default function HomeNav({ platform, onPlatformChange }) {
             >
               {section.label}
             </a>
-            {section.id === 'platforms' ? (
-              <div className={s.platforms} role="group" aria-label="切换平台">
-                {WORKBENCH_PLATFORMS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={s.platform}
-                    aria-pressed={item.id === platform}
-                    onClick={() => onPlatformChange(item.id)}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
           </li>
         ))}
       </ul>

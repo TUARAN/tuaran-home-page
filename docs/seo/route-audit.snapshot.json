@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 285,
+    "routes": 283,
     "redirects": 26,
-    "private": 79,
+    "private": 77,
     "registeredStatic": 132,
     "indexable": 151,
     "canonical": 177,
@@ -680,22 +680,6 @@
       }
     },
     {
-      "path": "/admin/daily-writing",
-      "file": "app/(admin)/admin/daily-writing/page.jsx",
-      "kind": "private",
-      "registered": false,
-      "indexable": false,
-      "sitemap": false,
-      "signals": {
-        "canonical": false,
-        "canonicalValues": [],
-        "noindex": "inherited",
-        "openGraph": false,
-        "jsonLd": false,
-        "ogUrls": []
-      }
-    },
-    {
       "path": "/admin/data",
       "file": "app/(admin)/admin/data/page.jsx",
       "kind": "redirect",
@@ -795,22 +779,6 @@
     {
       "path": "/admin/festival-banners",
       "file": "app/(admin)/admin/festival-banners/page.jsx",
-      "kind": "private",
-      "registered": false,
-      "indexable": false,
-      "sitemap": false,
-      "signals": {
-        "canonical": false,
-        "canonicalValues": [],
-        "noindex": "inherited",
-        "openGraph": false,
-        "jsonLd": false,
-        "ogUrls": []
-      }
-    },
-    {
-      "path": "/admin/frontend-weekly",
-      "file": "app/(admin)/admin/frontend-weekly/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,

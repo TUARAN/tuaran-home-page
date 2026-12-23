@@ -20,6 +20,10 @@ test('one book owns all four parts and every navigation target', () => {
     }
   }
   assert.deepEqual(BOOK_GROUPS.filter(group => ['method', 'practice', 'production', 'review'].includes(group.id)).map(group => group.heading), ['第一篇 · 方法', '第二篇 · 实践', '第三篇 · 内容生产线', '第四篇 · 复盘'])
+  const schedule = BOOK_GROUPS.flatMap(group => group.items).find(item => item.id === 'schedule-order')
+  const frequency = BOOK_GROUPS.flatMap(group => group.items).find(item => item.id === 'agent-frequency')
+  assert.equal(schedule?.label, '第九章 排班排序')
+  assert.equal(frequency?.label, '第十章 频率与设置')
   assert.equal(RESOURCE_BOOKS.filter(book => /大互动/.test(book.title)).length, 1)
 })
 

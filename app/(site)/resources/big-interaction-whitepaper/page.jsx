@@ -101,12 +101,12 @@ const keepSources = [
 ]
 
 const plates = [
-  { src: '/resources/big-interaction-whitepaper/social-interaction.png', width: 1199, height: 1312, title: '社交互动', viewpoint: '先了解对方，再决定怎样互动。', caption: '感知、表态、对话、传播、连接、创作、收束。读一读对方的主页，给感兴趣的内容留言，也可以在需要时取消关注，划清边界。' },
   { src: '/resources/big-interaction-whitepaper/04.jpg', width: 1122, height: 1402, title: '三层递进', viewpoint: '先照顾好身体，再走向更大的世界。', caption: '大睡、大水、大互动组成台阶。互动一层里的小循环是互相鼓励、观点碰撞、认识自我、调整行动。' },
   { src: '/resources/big-interaction-whitepaper/02.jpg', width: 688, height: 1024, title: '走出封闭', viewpoint: '主动走出去，让陌生的观点进入生活。', caption: '独处可以保留。下一步收成走出封闭、互动真诚、持续修正，并指向新朋友、新视角和新机会。' },
   { src: '/resources/big-interaction-whitepaper/03.jpg', width: 941, height: 1656, title: '行动循环', viewpoint: '接近边界，接收反馈，再修正行动。', caption: '理解边界、逼近极限、获得反馈、修正行为、突破边界。' },
   { src: '/resources/big-interaction-whitepaper/01.jpg', width: 1024, height: 1516, title: '互动质量', viewpoint: '每一次互动，都值得认真对待。', caption: '用次数、深度、对象、内容价值与持续性复盘。一边清理无效来源，一边留下能双向交流的人。' },
   { src: '/resources/big-interaction-whitepaper/05.webp', width: 1024, height: 1529, title: '持续练习', viewpoint: '选择能持续的行动，认真交流并根据反馈调整。', caption: '每日练习画成 1000 条评论、2000 个点赞、200 个关注和 200 条发帖。这些是画面设定，具体执行以账号当前能承受的节奏为准。' },
+  { src: '/resources/big-interaction-whitepaper/social-interaction.png', width: 1199, height: 1312, title: '社交互动', viewpoint: '先了解对方，再决定怎样互动。', caption: '感知、表态、对话、传播、连接、创作、收束。读一读对方的主页，给感兴趣的内容留言，也可以在需要时取消关注，划清边界。' },
 ]
 
 const jsonLd = {

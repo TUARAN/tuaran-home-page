@@ -1,5 +1,6 @@
 (function (root) {
   "use strict";
+  const taxonomy = root.InteractionTaxonomy || (typeof require === "function" ? require("../actionTaxonomy.js") : null);
   const FEED_INTERVAL = 10 * 60000;
   const FEED_LIMIT = 10;
   const FEED_TASKS = [
@@ -8,7 +9,7 @@
     ["pinLike", "首页沸点点赞", "pin", "like", "feed-pin-like"],
     ["pinComment", "首页沸点评论", "pin", "comment", "feed-pin-comment"]
   ].map(([id, label, kind, action, receipt]) => ({
-    id, label, kind, action, receipt, category: "互动", hasPace: false,
+    id, label, kind, action, receipt, category: taxonomy.labelOf("juejin", receipt), hasPace: false,
     ruleId: "juejin-" + receipt
   }));
   const feedTask = id => FEED_TASKS.find(item => item.id === id);
@@ -19,9 +20,9 @@
     article: "https://juejin.cn/editor/drafts/new?v=2"
   };
   const TASKS = [
-    { id: "checkin", category: "签到", label: "签到补签", ruleId: "juejin-checkin", hasPace: false },
-    { id: "pin", category: "发帖", label: "发布沸点", ruleId: "juejin-pin", hasPace: true },
-    { id: "article", category: "发帖", label: "写文章草稿", ruleId: "juejin-article", hasPace: true },
+    { id: "checkin", category: taxonomy.labelOf("juejin", "checkin"), label: "签到补签", ruleId: "juejin-checkin", hasPace: false },
+    { id: "pin", category: taxonomy.labelOf("juejin", "pin"), label: "发布沸点", ruleId: "juejin-pin", hasPace: true },
+    { id: "article", category: taxonomy.labelOf("juejin", "article"), label: "写文章草稿", ruleId: "juejin-article", hasPace: true },
     ...FEED_TASKS
   ];
   const PROFILES = {

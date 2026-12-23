@@ -634,7 +634,22 @@
     const handle = String(accountHandle || "").replace(/^@+/u, "").trim().slice(0, 40);
     const normalized = normalizeAccountProfile(profile);
     if (!handle || !normalized) return { ok: false, skipped: true };
-    return postPayload({ events: [], accountHandle: handle, accountProfile: normalized });
+    const key = "xrcAccountProfileSyncV1";
+    const chrome = root.chrome;
+    const now = Date.now();
+    let state = {};
+    try { state = (await chrome?.storage?.local?.get(key))?.[key] || {}; } catch (error) { state = {}; }
+    if (state[handle.toLowerCase()] && now - Number(state[handle.toLowerCase()]) < 24 * 60 * 60 * 1000) {
+      return { ok: true, skipped: true };
+    }
+    const posted = await postPayload({ events: [], accountHandle: handle, accountProfile: normalized });
+    if (posted.ok && !posted.skipped) {
+      try {
+        const latest = (await chrome?.storage?.local?.get(key))?.[key] || {};
+        await chrome?.storage?.local?.set({ [key]: { ...latest, [handle.toLowerCase()]: now } });
+      } catch (error) {}
+    }
+    return posted;
   }
 
   /** Monitor-only POST: runtime + command poll, do not flush action queue. */

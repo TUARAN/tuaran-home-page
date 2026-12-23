@@ -5,7 +5,8 @@
 
   try { if (sessionStorage.getItem("xrcContextTab") === "1") return; } catch (error) {}
 
-  if (location.pathname === "/i/chat" && location.hash === "#xrc-reply-dm") {
+  const replyDmQuery = new URLSearchParams(location.search).get("xrcAssistant") === "reply-dm";
+  if (/^\/i\/chat\/?$/u.test(location.pathname) && (location.hash === "#xrc-reply-dm" || replyDmQuery)) {
     globalThis.XrcDirectMessages.mount();
     return;
   }
@@ -30,7 +31,7 @@
 
   const PANEL_ID = "x-reply-clipboard-panel";
   const TASK_MODE_LABELS = {
-    timeline: "评论首页", notifications: "评论回复", kol: "评论大V",
+    timeline: "评论首页", notifications: "评论回复", "reply-dm": "回复私信", kol: "评论大V",
     "likes-posts": "点赞帖子", "likes-replies": "点赞评论",
     "mutual-unfollow": "清理未回关", "mutual-unfollowNonSc": "清理非简中", "mutual-followBack": "回关粉丝",
     "mutual-targetFollow": "关注候选", poster: "发布热点帖", "poster-en": "发布英文帖", "poster-premium": "发布文字图片帖", "poster-x": "发布X主题帖", "poster-mutual": "发布互关帖", "poster-xhs": "发布文字图片帖",
@@ -289,7 +290,7 @@
     "xrc-docs-releases": "releases"
   };
   const REPLY_EDITOR_SELECTOR = '[data-testid^="tweetTextarea_"][contenteditable="true"][role="textbox"]';
-  const ASSISTANT_MODES = new Set(["timeline", "notifications", "kol", "likes-posts", "likes-replies", "mutual", "poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "poster-xhs", "article", "site-forward", "community-share", "community-copy", "prune-posts", "prune-replies"]);
+  const ASSISTANT_MODES = new Set(["timeline", "notifications", "reply-dm", "kol", "likes-posts", "likes-replies", "mutual", "poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "poster-xhs", "article", "site-forward", "community-share", "community-copy", "prune-posts", "prune-replies"]);
   const ZH_ONLY_POSTER_TASKS = Object.freeze(["poster", "poster-mutual", "poster-x", "poster-premium"]);
 
   const state = {
@@ -2429,6 +2430,7 @@
     if (key.startsWith("mutual-")) return "mutual";
     if (key === "poster" || key === "poster-en" || key === "poster-premium" || key === "poster-x" || key === "poster-xhs" || key === "article" || key === "site-forward" || key === "community-share" || key === "community-copy" || key === "prune-posts" || key === "prune-replies") return resolvePosterTaskMode(key);
     if (key === "kol") return "kol";
+    if (key === "reply-dm") return "reply-dm";
     return key === "notifications" ? "notifications" : "timeline";
   }
 
@@ -2654,7 +2656,7 @@
     return taskActionBusy.has(String(mode || ""));
   }
   const FLOW_TASKS = Object.freeze([
-    ["notifications", "评论回复"], ["timeline", "评论首页"], ["kol", "评论大V"],
+    ["notifications", "评论回复"], ["reply-dm", "回复私信"], ["timeline", "评论首页"], ["kol", "评论大V"],
 
     ["poster-premium", "发布文字图片帖"], ["poster", "发布热点帖"], ["poster-en", "发布英文帖"], ["poster-x", "发布X主题帖"], ["poster-mutual", "发布互关帖"], ["article", "写文章"], ["site-forward", "转发站长帖"], ["community-share", "分发社群帖"], ["community-copy", "发送社群问候"], ["prune-posts", "清理低质帖"], ["prune-replies", "清理差评论"],
 
@@ -4057,9 +4059,9 @@
         library.append(section);
       }
       let count = 0;
-      const libraryTasks = [...ordered, { mode: "reply-dm", label: "回复私信", manualOnly: true }];
+      const libraryTasks = [...ordered];
       for (const task of libraryTasks) {
-        const enabled = !task.manualOnly && (scheduleRuleEnabled(task.mode, task.rule) || taskSchedule.manualFocusMode === task.mode);
+        const enabled = scheduleRuleEnabled(task.mode, task.rule) || taskSchedule.manualFocusMode === task.mode;
         if (enabled || task.mode === nowMode) count++;
         const category = taskCategory(task.mode);
         const groupList = category ? library.querySelector(`[data-xrc-library-group="${category.id}"] ul`) : library;
@@ -4091,16 +4093,12 @@
           enter.title = "查看" + task.label;
           groupList.append(card);
         }
-        card.draggable = !task.manualOnly && task.mode !== nowMode;
+        card.draggable = task.mode !== nowMode;
         card.querySelector("[data-xrc-library-name]").textContent = task.label;
         const checkbox = card.querySelector("input");
-        checkbox.checked = enabled; checkbox.disabled = task.manualOnly || task.mode === nowMode;
+        checkbox.checked = enabled; checkbox.disabled = task.mode === nowMode;
         checkbox.setAttribute("aria-label", `${task.label}参与排班`);
-        if (task.manualOnly) {
-          checkbox.setAttribute("aria-label", "回复私信须在个人会话页单独启动");
-          card.querySelector(".xrc-schedule-item-status").textContent = "手动启动";
-        }
-        card.querySelector("small").textContent = task.manualOnly ? "仅个人会话 · 可每 10 分钟检查" : formatScheduleCardNote(task, null);
+        card.querySelector("small").textContent = formatScheduleCardNote(task, null);
         card.dataset.selected = String(enabled);
         card.hidden = Boolean(enabled || task.mode === nowMode);
       }
@@ -4479,9 +4477,6 @@
     const track = panel?.querySelector("[data-xrc-schedule-track]");
     if (!track) return;
     const models = listHomeScheduleCardModels();
-    // 私信单独启动，不能被公开互动的“全部启动”自动选中。
-    models.push({ key: "reply-dm", title: "回复私信", status: "个人会话", phase: "off",
-      phaseLabel: "手动启动", category: taskCategory("notifications") });
     const keep = new Set(models.map((item) => item.key));
     for (const stale of [...track.querySelectorAll(".xrc-home-schedule-card")]) {
       if (!keep.has(stale.dataset.mode || stale.dataset.key)) stale.remove();
@@ -9303,7 +9298,7 @@
   }
 
   function defaultSchedulePriority(mode) {
-    return mode === "timeline" || mode === "notifications" || mode === "kol" || mode === "poster-premium" ? 8
+    return mode === "timeline" || mode === "notifications" || mode === "reply-dm" || mode === "kol" || mode === "poster-premium" ? 8
       : mode === "poster" || (mode === "poster-x" || mode === "poster-mutual" || mode === "poster-xhs") || mode === "article" || mode === "site-forward" || mode === "community-share" || mode === "community-copy" ? 7
       : ["likes-posts", "likes-replies"].includes(mode) ? 6
       : mode === "mutual-followBack" ? 7
@@ -9315,7 +9310,7 @@
 
   function scheduleRuleEnabled(mode, rule) {
     if (typeof rule?.enabled === "boolean") return rule.enabled;
-    return !["mutual-unfollow", "mutual-unfollowNonSc", "prune-posts", "prune-replies", "poster", "poster-premium", "poster-x", "poster-mutual", "poster-xhs", "article", "site-forward", "community-share", "community-copy"].includes(mode);
+    return !["reply-dm", "mutual-unfollow", "mutual-unfollowNonSc", "prune-posts", "prune-replies", "poster", "poster-premium", "poster-x", "poster-mutual", "poster-xhs", "article", "site-forward", "community-share", "community-copy"].includes(mode);
   }
 
   function syncScheduleCardRuleControls(row, mode) {

@@ -1,12 +1,13 @@
 (function (root) {
   "use strict";
+  const taxonomy = root.InteractionTaxonomy || (typeof require === "function" ? require("../actionTaxonomy.js") : null);
 
   const SETTINGS_KEY = "xhsiaTasks";
   const STATE_KEY = "xhsiaTaskState";
   const SCHEDULER_KEY = "xhsiaScheduler";
   const TASKS = [
     {
-      id: "comment", category: "互动",
+      id: "comment", category: taxonomy.labelOf("xiaohongshu", "comment"),
       label: "评论推荐页",
       ruleId: "xhs-comment",
       page: "https://www.xiaohongshu.com/explore",
@@ -14,7 +15,7 @@
       defaultPace: "medium"
     },
     {
-      id: "poster", category: "发帖",
+      id: "poster", category: taxonomy.labelOf("xiaohongshu", "poster"),
       label: "发布笔记",
       ruleId: "xhs-poster",
       page: "https://creator.xiaohongshu.com/publish/publish?from=menu&target=image",
@@ -22,7 +23,7 @@
       defaultPace: "medium"
     },
     {
-      id: "private", category: "管理",
+      id: "private", category: taxonomy.labelOf("xiaohongshu", "private"),
       label: "调整笔记可见",
       ruleId: "xhs-private",
       page: "https://creator.xiaohongshu.com/new/note-manager",

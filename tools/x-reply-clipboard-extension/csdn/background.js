@@ -1,45 +1,10 @@
 "use strict";
-/* core.js 与 receipt.js 由父 service worker importScripts 加载 */
-
-let csdnSchedulerQueue = Promise.resolve();
-
-function serializeCsdnScheduler(work) {
-  const result = csdnSchedulerQueue.then(work);
-  csdnSchedulerQueue = result.catch(() => {});
-  return result;
-}
+/* platformScheduler.js、core.js 与 receipt.js 由父 service worker importScripts 加载 */
 
 function csdnTaskCore() {
   const core = globalThis.CsdnInteractionCore;
   if (!core) throw new Error("CSDN 任务清单没有加载");
   return core;
-}
-
-async function readCsdnSchedulerStorage() {
-  const core = csdnTaskCore();
-  const stored = await chrome.storage.local.get([core.SETTINGS_KEY, core.STATE_KEY, core.SCHEDULER_KEY]);
-  return {
-    settings: core.normalizeSettings(stored[core.SETTINGS_KEY], stored[core.STATE_KEY]),
-    state: core.normalizeState(stored[core.STATE_KEY]),
-    scheduler: stored[core.SCHEDULER_KEY] && typeof stored[core.SCHEDULER_KEY] === "object" ? stored[core.SCHEDULER_KEY] : {}
-  };
-}
-
-async function writeCsdnScheduler(patch) {
-  const core = csdnTaskCore();
-  const stored = await chrome.storage.local.get(core.SCHEDULER_KEY);
-  const previous = stored[core.SCHEDULER_KEY] && typeof stored[core.SCHEDULER_KEY] === "object" ? stored[core.SCHEDULER_KEY] : {};
-  const next = { ...previous, ...patch };
-  await chrome.storage.local.set({ [core.SCHEDULER_KEY]: next });
-  return next;
-}
-
-async function existingCsdnSchedulerTab(scheduler) {
-  if (!Number.isInteger(scheduler?.tabId)) return null;
-  try {
-    const tab = await chrome.tabs.get(scheduler.tabId);
-    return isCsdnTab(tab) ? tab : null;
-  } catch { return null; }
 }
 
 function isCsdnTab(tab) {
@@ -67,101 +32,45 @@ const CSDN_TAB_URLS = [
   "https://im.csdn.net/*"
 ];
 
-async function openCsdnTabs() {
-  try {
-    const tabs = await chrome.tabs.query({ url: CSDN_TAB_URLS });
-    return Array.isArray(tabs) ? tabs.filter(isCsdnTab) : [];
-  } catch { return []; }
-}
+// 队列、占用核对、派发与重试由 platformScheduler.js 统一处理，这里只声明 CSDN 的差异。
+// 页面脚本没有活动探测：各步请求都有超时，执行超过 10 分钟按失联释放。
+const csdnScheduler = (globalThis.createPlatformScheduler || require("../platformScheduler.js"))({
+  keys: () => ({ settings: csdnTaskCore().SETTINGS_KEY, state: csdnTaskCore().STATE_KEY, scheduler: csdnTaskCore().SCHEDULER_KEY }),
+  normalizeSettings: (raw, state) => csdnTaskCore().normalizeSettings(raw, state),
+  normalizeState: (raw) => csdnTaskCore().normalizeState(raw),
+  tabUrls: CSDN_TAB_URLS,
+  isTab: isCsdnTab,
+  taskIds: () => csdnTaskCore().TASKS.map((item) => item.id),
+  taskLabel: (id) => csdnTaskCore().taskById(id)?.label,
+  // 群发待核对或没有绑定账号时不排。
+  nextDue: ({ settings, state, now, prefer }) => csdnTaskCore().nextDueTask({
+    settings: {
+      ...settings,
+      enabled: { ...settings.enabled, broadcast: Boolean(settings.enabled.broadcast && !state.broadcast.needsReview && settings.username) }
+    },
+    state, now, prefer
+  }),
+  pageFor: (id) => csdnTaskCore().feedUrlFor(id),
+  samePage: (tabUrl, page) => new URL(tabUrl).href.split(/[?#]/)[0].replace(/\/$/, "") === page.replace(/\/$/, ""),
+  message: (task) => ({ type: "csdnia-run-task", task }),
+  text: { unknown: "未知 CSDN 任务", openFirst: "请先打开 CSDN 页面", closed: "未打开 CSDN 页面，打开后自动运行" }
+});
 
-async function sendCsdnRunMessage(tabId, task) {
-  if (!Number.isInteger(tabId) || !task) return false;
-  try {
-    await chrome.tabs.sendMessage(tabId, { type: "csdnia-run-task", task });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function ensureCsdnSchedulerTab(task, { focus = false, adoptTabId = null } = {}) {
-  const core = csdnTaskCore();
-  if (!core.taskById(task)) throw new Error("未知 CSDN 任务");
-  const { scheduler } = await readCsdnSchedulerStorage();
-  let tab = await existingCsdnSchedulerTab(scheduler);
-  if (!tab && Number.isInteger(adoptTabId)) {
-    try {
-      const candidate = await chrome.tabs.get(adoptTabId);
-      if (candidate && isCsdnTab(candidate)) tab = candidate;
-    } catch { tab = null; }
-  }
-  if (!tab) {
-    const openTabs = await openCsdnTabs();
-    tab = openTabs.find((entry) => Number.isInteger(entry?.id) && entry.id > 0) || null;
-  }
-  if (!tab) throw new Error("请先打开 CSDN 页面");
-  const feedUrl = core.feedUrlFor(task);
-  let same = true;
-  if (feedUrl) {
-    try {
-      same = new URL(tab.url || "").href.split(/[?#]/)[0].replace(/\/$/, "") === feedUrl.replace(/\/$/, "");
-    } catch { same = false; }
-    if (!same) {
-      const updated = await chrome.tabs.update(tab.id, { url: feedUrl, ...(focus ? { active: true } : {}) });
-      tab = updated && Number.isInteger(updated.id) ? updated : { ...tab, url: feedUrl };
-    } else if (focus) {
-      const updated = await chrome.tabs.update(tab.id, { active: true });
-      if (updated && Number.isInteger(updated.id)) tab = updated;
-    }
-  } else if (focus) {
-    const updated = await chrome.tabs.update(tab.id, { active: true });
-    if (updated && Number.isInteger(updated.id)) tab = updated;
-  }
-  await writeCsdnScheduler({ tabId: tab.id, activeTask: task, dispatchedAt: Date.now(), waiting: "" });
-  if (same) await sendCsdnRunMessage(tab.id, task);
-  return tab;
-}
-
-async function kickCsdnScheduler({ prefer = "", adoptTabId = null } = {}) {
-  const { settings, state, scheduler } = await readCsdnSchedulerStorage();
-  if (scheduler.running) {
-    if (Date.now() - (scheduler.activeAt || 0) < 10 * 60000) return { ok: true, skipped: "running" };
-    // All network steps have bounded timeouts. The durable reservation still blocks an uncertain POST.
-    await writeCsdnScheduler({ running: false, activeTask: "", activeAt: 0, dispatchedAt: 0 });
-  }
-  const now = Date.now();
-  if (scheduler.activeTask && scheduler.dispatchedAt && now - scheduler.dispatchedAt < 120000) {
-    const tab = await existingCsdnSchedulerTab(scheduler);
-    if (tab) return { ok: true, skipped: "dispatched" };
-  }
-  const effective = {
-    ...settings,
-    enabled: {
-      ...settings.enabled,
-      broadcast: Boolean(settings.enabled.broadcast && !state.broadcast.needsReview && settings.username)
-    }
-  };
-  const task = csdnTaskCore().nextDueTask({ settings: effective, state, now, prefer });
-  if (!task) {
-    await writeCsdnScheduler({ activeTask: "", dispatchedAt: 0, waiting: "" });
-    return { ok: true, task: "" };
-  }
-  const openTabs = await openCsdnTabs();
-  if (!openTabs.length) {
-    await writeCsdnScheduler({ activeTask: "", dispatchedAt: 0, waiting: "未打开 CSDN 页面，打开后自动运行" });
-    return { ok: true, task: "", waiting: "site-closed" };
-  }
-  await ensureCsdnSchedulerTab(task, { adoptTabId: adoptTabId || openTabs[0]?.id });
-  return { ok: true, task, waiting: "" };
-}
+function serializeCsdnScheduler(work) { return csdnScheduler.serialize(work); }
+function readCsdnSchedulerStorage() { return csdnScheduler.read(); }
+function writeCsdnScheduler(patch) { return csdnScheduler.write(patch); }
+function openCsdnTabs() { return csdnScheduler.openTabs(); }
+function ensureCsdnSchedulerTab(task, options) { return csdnScheduler.ensureTab(task, options); }
+function kickCsdnScheduler(options) { return csdnScheduler.kick(options); }
 
 async function runCsdnTaskNow(task, { focus = true, adoptTabId = null } = {}) {
   const core = csdnTaskCore();
   if (!core.taskById(task)) throw new Error("未知 CSDN 任务");
   const openTabs = await openCsdnTabs();
   if (!openTabs.length) throw new Error("请先打开 CSDN 页面");
-  const stored = await chrome.storage.local.get(core.STATE_KEY);
-  const state = core.normalizeState(stored[core.STATE_KEY]);
+  const { state, scheduler: stored } = await readCsdnSchedulerStorage();
+  const scheduler = await csdnScheduler.reconcile(stored);
+  if (scheduler.running) throw new Error(csdnScheduler.busyError(scheduler));
   if (state[task].needsReview) throw new Error("上次结果待核对，请先核对后再执行");
   if (core.feedTask(task) && core.dailyCount(task, state) >= core.dailyLimit(task)) throw new Error("今日已达上限");
   state[task].nextAt = 0;
@@ -170,19 +79,19 @@ async function runCsdnTaskNow(task, { focus = true, adoptTabId = null } = {}) {
   return { ok: true, tabId: tab?.id || null, task };
 }
 
-async function updateCsdnTaskActivity(message) {
+async function updateCsdnTaskActivity(message, sender) {
   const task = String(message?.task || "");
   if (!csdnTaskCore().taskById(task)) return;
   if (message.running) {
     const { scheduler } = await readCsdnSchedulerStorage();
     if (scheduler.running) throw new Error("已有任务正在执行，请勿重复提交");
-    await writeCsdnScheduler({ activeTask: task, running: true, activeAt: Date.now() });
+    // 记下执行页签，页面关掉或失联时才能核对并释放。
+    const tabId = sender?.tab?.id;
+    await writeCsdnScheduler({ activeTask: task, running: true, activeAt: Date.now(), ...(Number.isInteger(tabId) ? { tabId } : {}) });
     return;
   }
   await writeCsdnScheduler({ running: false, activeTask: "", activeAt: 0 });
-  setTimeout(() => {
-    serializeCsdnScheduler(() => kickCsdnScheduler()).catch(() => {});
-  }, 1500);
+  csdnScheduler.kickLater(1500);
 }
 
 // Reserve before POST without changing the user's scheduling preference.
@@ -283,9 +192,7 @@ async function completeCsdnTaskCycle(message) {
   }
   await chrome.storage.local.set({ [core.SETTINGS_KEY]: settings, [core.STATE_KEY]: state });
   await writeCsdnScheduler({ running: false, activeTask: "", activeAt: 0, ...(task === core.TASK_ID ? {} : { dispatchedAt: 0 }) });
-  setTimeout(() => {
-    serializeCsdnScheduler(() => kickCsdnScheduler()).catch(() => {});
-  }, 1200);
+  csdnScheduler.kickLater(1200);
   return { ok: true, state, enabled: settings.enabled[task] };
 }
 
@@ -372,28 +279,7 @@ async function generateCsdnComment(message) {
   return { ok: true, comment };
 }
 
-if (typeof chrome !== "undefined" && chrome.alarms?.create) {
-  chrome.alarms.create("csdnia-schedule", { periodInMinutes: 1 });
-  chrome.alarms.onAlarm.addListener((alarm) => {
-    if (alarm?.name === "csdnia-schedule") serializeCsdnScheduler(() => kickCsdnScheduler()).catch(() => {});
-  });
-}
-if (typeof chrome !== "undefined" && chrome.tabs?.onRemoved) {
-  chrome.tabs.onRemoved.addListener((tabId) => {
-    serializeCsdnScheduler(async () => {
-      const { scheduler } = await readCsdnSchedulerStorage();
-      if (scheduler.tabId === tabId) await writeCsdnScheduler({ tabId: null, activeTask: "", running: false, dispatchedAt: 0 });
-    }).catch(() => {});
-  });
-  chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
-    if (changeInfo.status !== "complete") return;
-    serializeCsdnScheduler(async () => {
-      const { scheduler } = await readCsdnSchedulerStorage();
-      if (scheduler.tabId !== tabId || !scheduler.activeTask || scheduler.running) return;
-      await sendCsdnRunMessage(tabId, scheduler.activeTask);
-    }).catch(() => {});
-  });
-}
+csdnScheduler.install("csdnia-schedule");
 
 async function readCsdnArticles(username) {
   const core = csdnTaskCore();
@@ -489,7 +375,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
       return true;
     }
     if (message?.type === "csdnia-task-activity") {
-      serializeCsdnScheduler(() => updateCsdnTaskActivity(message))
+      serializeCsdnScheduler(() => updateCsdnTaskActivity(message, sender))
         .then(() => sendResponse({ ok: true }))
         .catch((error) => sendResponse({ ok: false, error: error?.message || "任务状态保存失败" }));
       return true;
@@ -541,7 +427,6 @@ if (typeof module === "object" && module.exports) {
     CSDN_TAB_URLS,
     isCsdnTab,
     openCsdnTabs,
-    sendCsdnRunMessage,
     ensureCsdnSchedulerTab,
     kickCsdnScheduler,
     reserveCsdnFeed,

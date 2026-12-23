@@ -1111,9 +1111,11 @@
     // 先挂面板，再读后台状态；后台模型探测慢或失败也不影响面板出现。
     try { renderPanel(); } catch (error) { /* 页面还未就绪 */ }
     const saved = readSession();
+    let settingsLoaded = false;
     loadSettings().then(() => {
       renderPanel();
       if (restoreSession(saved)) runLoop();
+      settingsLoaded = true;
     }).catch(() => {
       try { renderPanel(); } catch (error) { /* 保留已有面板 */ }
     });
@@ -1124,6 +1126,13 @@
       return { ok: true, shown: globalThis.XrcPanelShell.restore(panel) };
     });
     globalThis.XhsCommunityReceipt?.startPageHeartbeat?.();
+    chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
+      if (message?.type !== "xhsia-activity-probe" || message.task !== "comment") return undefined;
+      // 会话恢复前不作答，避免把正在续跑的任务误报为空闲。
+      if (!settingsLoaded) return undefined;
+      sendResponse({ task: "comment", running: state.running });
+      return false;
+    });
     chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
       if (message?.type !== "xhsia-run-task" || message.task !== "comment") return undefined;
       startCommentTask().then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));

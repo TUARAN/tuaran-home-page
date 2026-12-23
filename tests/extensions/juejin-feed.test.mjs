@@ -23,7 +23,7 @@ function fixture() {
   }
   const ctx = vm.createContext({ chrome, URL, clock, crypto: { randomUUID }, clearTimeout, setTimeout() {}, JuejinCommunityReceipt: { install() {} } })
   vm.runInContext('Date.now = () => clock.now', ctx)
-  for (const file of ['platformBoard.js', 'juejin/core.js', 'juejin/background.js']) vm.runInContext(read(file), ctx)
+  for (const file of ['platformBoard.js', 'actionTaxonomy.js', 'platformScheduler.js', 'juejin/core.js', 'juejin/background.js']) vm.runInContext(read(file), ctx)
   const core = ctx.JuejinInteractionCore
   storage.jjiaSettings.enabled = Object.fromEntries(core.TASKS.map(t => [t.id, false]))
   const sender = { tab: { id: 1 }, url: 'https://juejin.cn/' }

@@ -25,6 +25,8 @@ test('图版改为多张连续滚动并支持点击放大', () => {
   assert.doesNotMatch(component, /setInterval|exhibitionControls|exhibitionProgress|target="_blank"/)
   assert.match(css, /\.exhibitionRail \{[^}]*animation: exhibitionScroll/)
   assert.match(css, /\.exhibitionTrack:hover \.exhibitionRail/)
+  assert.match(css, /\.exhibitImage \{ display: block; aspect-ratio: 3 \/ 4; overflow: hidden;/)
+  assert.match(css, /\.exhibitImage img \{[^}]*object-fit: cover;[^}]*\}/)
   assert.match(css, /\.exhibitCard \{[^}]*flex: 0 0 220px/)
   assert.match(css, /\.exhibitCard \{ flex-basis: 160px/)
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/)

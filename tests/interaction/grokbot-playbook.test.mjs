@@ -110,7 +110,8 @@ test('grokbot chapter is embedded in theory practice and legacy route redirects'
     readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/grokbot/page.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/grokbot/GrokbotPlaybook.jsx', import.meta.url), 'utf8'),
   ])
-  assert.match(page, /redirect\(\x27\/theory#grokbot\x27\)/)
+  assert.match(page, /meta httpEquiv="refresh" content="0;url=\/theory#grokbot"/)
+  assert.doesNotMatch(page, /GrokbotPlaybook/)
   assert.match(theory, /id="grokbot" number=\{20\}/)
   assert.match(theory, /GrokbotPlaybook/)
   assert.match(theory, /loadGrokbotBotCodeSections/)
@@ -129,6 +130,10 @@ test('grokbot chapter is embedded in theory practice and legacy route redirects'
   assert.doesNotMatch(client, /x\.com\/grokbot/)
   assert.doesNotMatch(client, /打开 @grokbot/)
   assert.doesNotMatch(client, /下方为|打开页面时|以下为截至|截至 2026/)
+  assert.doesNotMatch(client, /type="checkbox"|SelectableTable|syncLeft|syncRight|勾选|右侧指令|恢复默认勾选/)
+  assert.doesNotMatch(await readFile(new URL('../../lib/interaction/grokbotPromptBuilder.js', import.meta.url), 'utf8'), /勾选/)
+  assert.match(client, /恢复默认参数/)
+  assert.match(client, /syncSection/)
 })
 
 test('grokbot mobile styles constrain overflow and stack controls', async () => {
@@ -136,8 +141,10 @@ test('grokbot mobile styles constrain overflow and stack controls', async () => 
     new URL('../../app/(site)/resources/big-interaction-whitepaper/grokbot/grokbot.module.css', import.meta.url),
     'utf8',
   )
-  assert.match(css, /\.syncShell\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s)
-  assert.match(css, /\.syncLeft,\s*\.syncRight/)
+  assert.match(css, /\.syncShell\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column/s)
+  assert.doesNotMatch(css, /\.syncLeft|\.syncRight|grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(320px/)
+  assert.doesNotMatch(css, /\.checkCell|\.rowOff/)
+  assert.match(css, /\.syncSection\s*\{/)
   assert.match(css, /\.promptPreview\s*\{[^}]*overflow-wrap:\s*anywhere/s)
   assert.match(css, /\.optionsBar\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s)
   assert.match(css, /@media \(max-width: 640px\)/)

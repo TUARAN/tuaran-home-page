@@ -8422,6 +8422,7 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(docsPage, /id="flow"/)
   assert.match(docsPage, /跑完一次回到队尾/)
   assert.match(docsPage, /TaskShelf/)
+  assert.doesNotMatch(docsPage, /下载派生清单|deriveTaskBundle|派生清单/)
   assert.match(docsPage, /id="states"/)
   assert.match(docsPage, /id="risk"/)
   assert.match(docsPage, /id="tasks"/)

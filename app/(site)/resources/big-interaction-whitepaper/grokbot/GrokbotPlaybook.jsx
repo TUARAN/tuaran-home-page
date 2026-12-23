@@ -17,14 +17,6 @@ import {
   buildGrokbotFollowFriendPrompt,
   buildGrokbotFollowingPrompt,
   buildGrokbotPostPrompt,
-  friendSelectionFromSet,
-  friendSelectionSetFromGroups,
-  GROKBOT_DEFAULT_FRIEND_SELECTION,
-  GROKBOT_DEFAULT_SELECTION,
-  grokbotFriendSelectionKey,
-  grokbotSelectionKey,
-  selectionFromSet,
-  selectionSetFromGroups,
 } from '../../../../../lib/interaction/grokbotPromptBuilder.js'
 import styles from './grokbot.module.css'
 
@@ -70,44 +62,6 @@ function experimentFieldsFor(record) {
   return experimentFieldMeta.filter(({ key }) => record[key] != null && record[key] !== '')
 }
 
-function useUnfollowSelection(initial = GROKBOT_DEFAULT_SELECTION) {
-  const [set, setSet] = useState(() => selectionSetFromGroups(initial))
-  function toggle(group, id) {
-    const key = grokbotSelectionKey(group, id)
-    setSet((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
-  }
-  function resetDefaults() {
-    setSet(selectionSetFromGroups(GROKBOT_DEFAULT_SELECTION))
-  }
-  const selection = useMemo(() => selectionFromSet(set), [set])
-  const isOn = (group, id) => set.has(grokbotSelectionKey(group, id))
-  return { selection, toggle, resetDefaults, isOn }
-}
-
-function useFriendSelection(initial = GROKBOT_DEFAULT_FRIEND_SELECTION) {
-  const [set, setSet] = useState(() => friendSelectionSetFromGroups(initial))
-  function toggle(id) {
-    const key = grokbotFriendSelectionKey(id)
-    setSet((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
-  }
-  function resetDefaults() {
-    setSet(friendSelectionSetFromGroups(GROKBOT_DEFAULT_FRIEND_SELECTION))
-  }
-  const selection = useMemo(() => friendSelectionFromSet(set), [set])
-  const isOn = (id) => set.has(grokbotFriendSelectionKey(id))
-  return { selection, toggle, resetDefaults, isOn }
-}
-
 function GeneratedCommandPanel({ prompt, onReset, kicker, title, lead }) {
   const [copied, setCopied] = useState(false)
   async function copy() {
@@ -132,62 +86,11 @@ function GeneratedCommandPanel({ prompt, onReset, kicker, title, lead }) {
           </button>
           {onReset ? (
             <button type="button" className={styles.resetBtn} onClick={onReset}>
-              恢复默认勾选
+              恢复默认参数
             </button>
           ) : null}
         </div>
       </div>
-    </div>
-  )
-}
-
-function SelectableTable({
-  caption,
-  group,
-  columns,
-  rows,
-  getKey,
-  isOn,
-  onToggle,
-  singleGroup,
-}) {
-  return (
-    <div className={styles.tableWrap}>
-      <table className={styles.matrix}>
-        <caption className={styles.caption}>{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">选用</th>
-            {columns.map((col) => (
-              <th key={col.key} scope="col">{col.label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const id = getKey(row)
-            const on = singleGroup ? isOn(id) : isOn(group, id)
-            return (
-              <tr key={id} className={on ? '' : styles.rowOff}>
-                <td>
-                  <label className={styles.checkCell}>
-                    <input
-                      type="checkbox"
-                      checked={on}
-                      onChange={() => (singleGroup ? onToggle(id) : onToggle(group, id))}
-                      aria-label={`${id} ${row.signal || row.cue || row.item || row.step || row.name}`}
-                    />
-                    <span className={styles.srOnly}>{id}</span>
-                  </label>
-                </td>
-                {columns.map((col) => (
-                  <td key={col.key}>{col.render(row)}</td>
-                ))}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
     </div>
   )
 }
@@ -239,17 +142,15 @@ function ExperimentRecordItem({ record }) {
 }
 
 function FollowCategoryPanel() {
-  const { selection, toggle, resetDefaults, isOn } = useFriendSelection()
   const [listLimit, setListLimit] = useState(30)
   const [exclude, setExclude] = useState('')
 
   const prompt = useMemo(
-    () => buildGrokbotFollowFriendPrompt({ selection, listLimit, exclude }),
-    [selection, listLimit, exclude],
+    () => buildGrokbotFollowFriendPrompt({ listLimit, exclude }),
+    [listLimit, exclude],
   )
 
   function handleReset() {
-    resetDefaults()
     setListLimit(30)
     setExclude('')
   }
@@ -263,8 +164,8 @@ function FollowCategoryPanel() {
         </p>
 
         <div className={styles.syncShell}>
-          <div className={styles.syncLeft}>
-            <h3 className={styles.syncHeading}>勾选入选信号与参数</h3>
+          <div className={styles.syncSection}>
+            <h3 className={styles.syncHeading}>信号与参数</h3>
             <div className={styles.optionsBar}>
               <label>
                 清单上限
@@ -287,11 +188,8 @@ function FollowCategoryPanel() {
               </label>
             </div>
 
-            <SelectableTable
-              singleGroup
-              caption="入选信号（FF）· 勾选写入右侧指令"
-              isOn={isOn}
-              onToggle={toggle}
+            <StaticTable
+              caption="入选信号（FF）"
               columns={[
                 { key: 'id', label: '编号', render: (r) => <code>{r.id}</code> },
                 { key: 'signal', label: '信号', render: (r) => r.signal },
@@ -302,15 +200,13 @@ function FollowCategoryPanel() {
             />
           </div>
 
-          <div className={styles.syncRight}>
-            <GeneratedCommandPanel
-              prompt={prompt}
-              onReset={handleReset}
-              kicker="生成指令"
-              title="勾选左侧信号后，右侧指令实时更新；复制整段交给 Grokbot 筛清单"
-              lead="仅出名单，不执行关注或取关；确认前不代发帖。"
-            />
-          </div>
+          <GeneratedCommandPanel
+            prompt={prompt}
+            onReset={handleReset}
+            kicker="生成指令"
+            title="复制整段交给 Grokbot 筛清单"
+            lead="只出名单，不执行关注或取关；确认前不代发帖。修改上方参数后，指令会自动更新。"
+          />
         </div>
       </section>
 
@@ -320,25 +216,23 @@ function FollowCategoryPanel() {
 }
 
 function UnfollowArchiveGenerator() {
-  const { selection, toggle, resetDefaults, isOn } = useUnfollowSelection()
   const [batchLimit, setBatchLimit] = useState(50)
   const [whitelist, setWhitelist] = useState('')
 
   const prompt = useMemo(
-    () => buildGrokbotFollowingPrompt({ selection, batchLimit, whitelist, listOnly: false }),
-    [selection, batchLimit, whitelist],
+    () => buildGrokbotFollowingPrompt({ batchLimit, whitelist, listOnly: false }),
+    [batchLimit, whitelist],
   )
 
   function handleReset() {
-    resetDefaults()
     setBatchLimit(50)
     setWhitelist('')
   }
 
   return (
     <div className={styles.syncShell}>
-      <div className={styles.syncLeft}>
-        <h3 className={styles.syncHeading}>勾选规则与参数</h3>
+      <div className={styles.syncSection}>
+        <h3 className={styles.syncHeading}>规则与参数</h3>
         <div className={styles.optionsBar}>
           <label>
             单批取关上限
@@ -363,11 +257,8 @@ function UnfollowArchiveGenerator() {
 
         <section className={styles.compactSection} aria-labelledby="grokbot-unfollow-sync">
           <h4 id="grokbot-unfollow-sync">取关规则（UF）</h4>
-          <SelectableTable
-            group="uf"
-            caption="取关规则 · 勾选写入右侧指令"
-            isOn={isOn}
-            onToggle={toggle}
+          <StaticTable
+            caption="取关规则（UF）"
             columns={[
               { key: 'id', label: '编号', render: (r) => <code>{r.id}</code> },
               { key: 'signal', label: '信号', render: (r) => r.signal },
@@ -380,11 +271,8 @@ function UnfollowArchiveGenerator() {
 
         <section className={styles.compactSection} aria-labelledby="grokbot-retain-sync">
           <h4 id="grokbot-retain-sync">保留规则（RT）</h4>
-          <SelectableTable
-            group="rt"
-            caption="保留规则 · 勾选写入右侧指令"
-            isOn={isOn}
-            onToggle={toggle}
+          <StaticTable
+            caption="保留规则（RT）"
             columns={[
               { key: 'id', label: '编号', render: (r) => <code>{r.id}</code> },
               { key: 'signal', label: '信号', render: (r) => r.signal },
@@ -397,11 +285,8 @@ function UnfollowArchiveGenerator() {
 
         <section className={styles.compactSection} aria-labelledby="grokbot-gray-sync">
           <h4 id="grokbot-gray-sync">灰区（GZ）</h4>
-          <SelectableTable
-            group="gz"
-            caption="灰区 · 勾选写入右侧指令"
-            isOn={isOn}
-            onToggle={toggle}
+          <StaticTable
+            caption="灰区（GZ）"
             columns={[
               { key: 'id', label: '编号', render: (r) => <code>{r.id}</code> },
               { key: 'cue', label: '场景', render: (r) => r.cue },
@@ -414,11 +299,8 @@ function UnfollowArchiveGenerator() {
 
         <section className={styles.compactSection} aria-labelledby="grokbot-qc-sync">
           <h4 id="grokbot-qc-sync">质检（QC）</h4>
-          <SelectableTable
-            group="qc"
-            caption="质检项 · 勾选写入右侧指令"
-            isOn={isOn}
-            onToggle={toggle}
+          <StaticTable
+            caption="质检项（QC）"
             columns={[
               { key: 'id', label: '编号', render: (r) => <code>{r.id}</code> },
               { key: 'item', label: '项', render: (r) => r.item },
@@ -430,15 +312,13 @@ function UnfollowArchiveGenerator() {
         </section>
       </div>
 
-      <div className={styles.syncRight}>
-        <GeneratedCommandPanel
-          prompt={prompt}
-          onReset={handleReset}
-          kicker="归档 · 取关指令"
-          title="连续执行 following 取关（历史主路径，非现行推荐）"
-          lead="仅处理 following、不动 followers；确认前不代发帖。默认 UF-01 口径为快照下「没回关就取关」。"
-        />
-      </div>
+      <GeneratedCommandPanel
+        prompt={prompt}
+        onReset={handleReset}
+        kicker="归档 · 取关指令"
+        title="连续执行 following 取关（历史主路径，非现行推荐）"
+        lead="仅处理 following、不动 followers；确认前不代发帖。默认 UF-01 口径为快照下「没回关就取关」。"
+      />
     </div>
   )
 }
@@ -580,46 +460,39 @@ function PostCategoryPanel() {
             getKey={(r) => r.slot}
           />
 
-          <div className={styles.postForm}>
-            <label>
-              本稿侧重渠道
-              <select value={channel} onChange={(e) => setChannel(e.target.value)}>
-                {(selected.channels || []).map((name) => (
-                  <option key={name} value={name}>{name}</option>
-                ))}
-              </select>
-            </label>
-            <label className={styles.paraphraseField}>
-              转述要点预填（可选，会写入右侧指令）
-              <textarea
-                value={paraphraseDraft}
-                rows={4}
-                placeholder={selected.paraphraseHint}
-                onChange={(e) => setParaphraseDraft(e.target.value)}
-              />
-            </label>
-          </div>
-
           <div className={styles.syncShell}>
-            <div className={styles.syncLeft}>
-              <h3 className={styles.syncHeading}>渠道与预填</h3>
+            <div className={styles.syncSection}>
+              <h3 className={styles.syncHeading}>渠道与转述要点</h3>
               <p className={styles.compactLead}>
-                左侧选渠道、写转述要点；右侧生成给 Grokbot 的观察与发帖类指令。发布动作在站长确认后走自动分发任务台。
+                选好本稿渠道、写上要转述的要点，下方指令会自动更新。发布动作在站长确认后走自动分发任务台。
               </p>
-              <ul className={styles.channelList}>
-                {(selected.channels || []).map((name) => (
-                  <li key={name}>{name}</li>
-                ))}
-              </ul>
+              <div className={styles.postForm}>
+                <label>
+                  本稿侧重渠道
+                  <select value={channel} onChange={(e) => setChannel(e.target.value)}>
+                    {(selected.channels || []).map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className={styles.paraphraseField}>
+                  转述要点预填（可选，会写入下方指令）
+                  <textarea
+                    value={paraphraseDraft}
+                    rows={4}
+                    placeholder={selected.paraphraseHint}
+                    onChange={(e) => setParaphraseDraft(e.target.value)}
+                  />
+                </label>
+              </div>
             </div>
-            <div className={styles.syncRight}>
-              <GeneratedCommandPanel
-                prompt={prompt}
-                kicker="生成指令"
-                title="复制整段交给 Grokbot；确认前不代发，也不在页上填写任务令牌"
-                lead={selected.paraphraseHint}
-              />
-            </div>
+
+            <GeneratedCommandPanel
+              prompt={prompt}
+              kicker="生成指令"
+              title="复制整段交给 Grokbot；确认前不代发，也不在页上填写任务令牌"
+              lead={selected.paraphraseHint}
+            />
           </div>
         </section>
       ) : null}

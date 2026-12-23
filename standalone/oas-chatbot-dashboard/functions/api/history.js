@@ -1,3 +1,24 @@
+import { groups } from './summary.js'
+
+export function cleanReport(raw, environment) {
+  const report = JSON.parse(raw)
+  const clean = {}
+  for (const key of [...groups[environment], ...(environment === 'uat' ? ['volume'] : [])]) {
+    const item = report?.[key]
+    if (!['ok', 'fail', 'partial', 'skip'].includes(item?.status)) continue
+    const entry = (clean[key] = { status: item.status })
+    if (Number.isSafeInteger(item.ms) && item.ms >= 0) entry.ms = item.ms
+    if (
+      typeof item.code === 'string' &&
+      /^(http[45]\d\d|redirect|auth|dns|network|tls|timeout|unexpected|rpc|tool|pending|cleanup|stale|limit|missing|nohit|irrelevant|duplicate|empty)$/.test(
+        item.code,
+      )
+    )
+      entry.code = item.code
+  }
+  return clean
+}
+
 import { getD1 } from '../../lib/db/d1.js'
 export async function onRequestGet({ env, request }) {
   const params = new URL(request.url).searchParams
@@ -16,7 +37,12 @@ export async function onRequestGet({ env, request }) {
     .bind(...sources, since)
     .all()
   return Response.json(
-    results.map((row) => ({ ...row, report: JSON.parse(row.report) || {} })),
+    results.map((row) => ({
+      started: row.started,
+      finished: row.finished,
+      source: row.source,
+      report: cleanReport(row.report, environment),
+    })),
     { headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } },
   )
 }

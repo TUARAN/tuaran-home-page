@@ -1,9 +1,15 @@
+import { privateAssets } from '../lib/assets.js'
 const cookie = '__Host-oas-session'
 const seconds = 12 * 60 * 60
 const bytes = (s) => new TextEncoder().encode(s)
 const headers = {
   'Cache-Control': 'private, no-store',
-  'X-Robots-Tag': 'noindex, nofollow',
+  'X-Robots-Tag': 'noindex, nofollow, noarchive',
+  'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Content-Security-Policy':
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
 }
@@ -20,10 +26,10 @@ small{font-weight:700;color:#17677e;letter-spacing:.13em}h1{margin:10px 0 26px;f
 input,button{display:block;font:inherit;padding:12px;width:100%;border:1px solid #bccbd8;border-radius:9px;margin:7px 0 18px}
 button{background:#17677e;color:white;font-weight:600;border:0;margin:25px 0 0;cursor:pointer}p{color:#a33a34}
 </style></head><body><form action="/login" method="post">
-<small>OAS × CHATBOT　/　UAT</small><h1>登录服务巡检看板</h1>
+<small>OAS × CHATBOT　/　联调详情</small><h1>登录查看联调详情</h1>
 <label>账号<input name="username" autocomplete="username" maxlength="100" required></label>
 <label>密码<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label>
-${failed ? '<p role="alert">账号或密码不正确</p>' : ''}<button>登录</button></form></body></html>`,
+${failed ? '<p role="alert">账号或密码不正确</p>' : ''}<button>登录</button><a href="/">返回公开概览</a></form></body></html>`,
     {
       status: failed ? 401 : 200,
       headers: {
@@ -41,15 +47,58 @@ function redirect(token = '') {
     status: 303,
     headers: {
       ...headers,
-      Location: '/',
+      Location: token ? '/details' : '/',
       'Set-Cookie':
         cookie + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + (token ? seconds : 0),
     },
   })
 }
 
-export async function onRequest({ request, env, next }) {
+// Fixed windows. Persist only short-lived, keyed buckets, never raw addresses.
+async function limited(env, request, sign, kind) {
+  const now = Date.now()
+  const period = kind === 'login' ? 600000 : 60000
+  const end = (Math.floor(now / period) + 1) * period
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown'
+  const bucket = btoa(
+    String.fromCharCode(...new Uint8Array(await sign('limit:' + kind + ':' + end + ':' + ip))),
+  )
+  const db = env.HEALTH
+  const [, result] = await db.batch([
+    db.prepare('DELETE FROM dashboard_limits WHERE until_ms <= ?').bind(now),
+    db
+      .prepare(
+        `INSERT INTO dashboard_limits VALUES (?, ?, 1)
+      ON CONFLICT(bucket) DO UPDATE SET hits = hits + 1 RETURNING hits`,
+      )
+      .bind(bucket, end),
+  ])
+  return result.results[0].hits > (kind === 'login' ? 10 : 60)
+}
+
+export async function onRequest(context) {
+  try {
+    return await route(context)
+  } catch {
+    return new Response(null, { status: 503, headers })
+  }
+}
+
+async function route({ request, env, next }) {
   const url = new URL(request.url)
+  const path = url.pathname
+  const read = ['GET', 'HEAD'].includes(request.method)
+  if (
+    read &&
+    ['/', '/index.html', '/overview.css', '/overview.js', '/robots.txt', '/api/summary'].includes(path)
+  ) {
+    const res = await next()
+    const out = new Response(res.body, res)
+    for (const [key, value] of Object.entries(headers)) {
+      if (key !== 'Cache-Control' && key !== 'Content-Security-Policy') out.headers.set(key, value)
+    }
+    return out
+  }
   if (!env.DASH_AUTH) return new Response('Login unavailable', { status: 503, headers })
   const { login, key } = JSON.parse(env.DASH_AUTH)
   if (!login?.includes(':') || !key || key.length < 32) return new Response(null, { status: 503, headers })
@@ -62,7 +111,20 @@ export async function onRequest({ request, env, next }) {
   const visit = request.method === 'POST' && url.pathname === '/api/visit'
   if (request.method === 'POST' && request.headers.get('Origin') !== url.origin)
     return new Response(null, { status: 403, headers })
-  if (request.method === 'POST' && !visit) {
+  if (visit || (request.method === 'POST' && path === '/login')) {
+    if (
+      visit &&
+      (url.search ||
+        Number(request.headers.get('content-length') || 0) !== 0 ||
+        request.headers.has('transfer-encoding') ||
+        request.headers.has('content-type'))
+    )
+      return new Response(null, { status: 400, headers })
+    if (await limited(env, request, sign, visit ? 'visit' : 'login'))
+      return new Response(null, { status: 429, headers })
+    if (visit) return next()
+  }
+  if (request.method === 'POST') {
     if (url.pathname === '/logout') return redirect()
     if (
       url.pathname !== '/login' ||
@@ -90,7 +152,7 @@ export async function onRequest({ request, env, next }) {
       expires + '.' + btoa(String.fromCharCode(...new Uint8Array(await sign(session(expires))))),
     )
   }
-  if (!visit && !['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers })
+  if (!read) return new Response(null, { status: 405, headers })
   const raw =
     request.headers
       .get('cookie')
@@ -108,13 +170,20 @@ export async function onRequest({ request, env, next }) {
       bytes(session(parts[1])),
     ))
   ) {
-    if (['/', '/login', '/index.html'].includes(url.pathname)) return form()
+    if (['/details', '/login'].includes(path)) return form()
     return new Response(null, { status: 401, headers })
   }
-  if (url.pathname === '/login')
-    return new Response(null, { status: 303, headers: { ...headers, Location: '/' } })
-  const res = await next()
-  const out = new Response(res.body, res)
-  for (const [k, v] of Object.entries(headers)) out.headers.set(k, v)
-  return out
+  if (path === '/login')
+    return new Response(null, { status: 303, headers: { ...headers, Location: '/details' } })
+  if (path === '/api/history') {
+    const res = await next()
+    const out = new Response(res.body, res)
+    for (const [key, value] of Object.entries(headers)) out.headers.set(key, value)
+    return out
+  }
+  const asset = privateAssets.get(path)
+  if (!asset) return new Response(null, { status: 404, headers })
+  return new Response(request.method === 'HEAD' ? null : asset[1], {
+    headers: { ...headers, 'Content-Type': asset[0] + '; charset=utf-8' },
+  })
 }

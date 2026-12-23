@@ -431,7 +431,7 @@
       const response = await fetch('/api/visit', { method: 'POST' });
       if (!response.ok) return;
       const { pv, uv } = await response.json();
-      footer.textContent = `今日浏览量（PV）${pv} · 独立访客（UV）${uv} · 北京时间`;
+      footer.textContent = `累计浏览量（PV）${pv} · 独立访客（UV）${uv} · 旧版 UV 跨日可能重复`;
       footer.hidden = false;
     } catch {
       // Keep the dashboard usable when analytics is unavailable.

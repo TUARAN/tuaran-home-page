@@ -5,6 +5,7 @@ import test from 'node:test'
 import vm from 'node:vm'
 
 const require = createRequire(import.meta.url)
+const taxonomy = require('../../tools/x-reply-clipboard-extension/actionTaxonomy.js')
 const loop = require('../../tools/x-reply-clipboard-extension/loop.js')
 const mutual = require('../../tools/x-reply-clipboard-extension/mutual.js')
 const poster = require('../../tools/x-reply-clipboard-extension/poster.js')
@@ -1000,8 +1001,7 @@ test('flow detail dialog lists all seven tasks using the overview statuses', asy
   const details = source.match(/  function paintFlowDetails\(panel = document\.getElementById\(PANEL_ID\)\) \{[\s\S]*?\n  \}/)?.[0]
   const schedulePreview = source.match(/  function schedulePreview\(now = Date\.now\(\)\) \{[\s\S]*?\n  \}/)?.[0]
   const taskActionCount = source.match(/  function taskActionCount\(mode, count\) \{[\s\S]*?\n  \}/)?.[0]
-  const taskCategories = source.match(/  const TASK_CATEGORIES = Object\.freeze\(\[[\s\S]*?\n  \]\);/)?.[0]
-  const taskCategoryByMode = source.match(/  const TASK_CATEGORY_BY_MODE = Object\.freeze\(\{[\s\S]*?\n  \}\);/)?.[0]
+  const taskCategories = source.match(/  const TAXONOMY = [^\n]+\n  const TASK_CATEGORIES = [^\n]+/)?.[0]
   const todayTasks = source.match(/  const TODAY_TASKS = \[[\s\S]*?\n  \];/)?.[0]
   const taskCategory = source.match(/  function taskCategory\(mode\) \{[\s\S]*?\n  \}/)?.[0]
   const scheduleBoard = source.match(/  function paintScheduleBoard\(dialog\) \{[\s\S]*?\n  \}/)?.[0]
@@ -1014,7 +1014,7 @@ test('flow detail dialog lists all seven tasks using the overview statuses', asy
     source.match(/  function defaultSchedulePriority\(mode\) \{[\s\S]*?\n  \}/)?.[0],
     source.match(/  function syncScheduleCardRuleControls\(row, mode\) \{[\s\S]*?\n  \}/)?.[0],
   ].join('\n')
-  assert.ok(overview && readable && cardNoteHelpers.includes('formatScheduleCardNote') && waitInfo && readiness && details && schedulePreview && taskActionCount && taskCategories && taskCategoryByMode && todayTasks && taskCategory && scheduleBoard && scheduleDesk && schedulePulse)
+  assert.ok(overview && readable && cardNoteHelpers.includes('formatScheduleCardNote') && waitInfo && readiness && details && schedulePreview && taskActionCount && taskCategories && todayTasks && taskCategory && scheduleBoard && scheduleDesk && schedulePulse)
   assert.doesNotMatch(source, /data-xrc-schedule-config-open/)
   assert.match(source, /data-xrc-task-schedule-config/)
   assert.match(source, /xrc-task-section-head/)
@@ -1210,6 +1210,7 @@ test('flow detail dialog lists all seven tasks using the overview statuses', asy
   } }
   const now = Date.now()
   const context = vm.createContext({
+    InteractionTaxonomy: taxonomy,
     FLOW_TASKS: [['notifications', '回复评论'], ['timeline', '评论帖子'], ['poster-premium', '精品发帖'], ['poster', '纯文字帖'], ['likes-posts', '点赞帖子'], ['likes-replies', '点赞评论'], ['mutual-followBack', '回关粉丝'], ['mutual-targetFollow', '关注候选'], ['mutual-unfollow', '清理未回关']],
     FLOW_STALE_MS: 90000,
     TASK_MODE_LABELS: { timeline: '评论帖子', notifications: '回复评论', 'mutual-targetFollow': '关注候选' },
@@ -1246,7 +1247,7 @@ test('flow detail dialog lists all seven tasks using the overview statuses', asy
       },
     },
   })
-  vm.runInContext(`${USER_STATE_HELPERS}\n${overview}\n${readable}\n${cardNoteHelpers}\n${waitInfo}\n${focusDeferred}\n${readiness}\n${schedulePreview}\n${taskActionCount}\n${taskCategories}\n${taskCategoryByMode}\n${todayTasks}\n${taskCategory}\n${schedulePulse}\n${scheduleCardHelpers}\n${scheduleBoard}\n${scheduleDesk}\n${details}\nglobalThis.paint = paintFlowDetails; globalThis.countLabel = taskActionCount`, context)
+  vm.runInContext(`${USER_STATE_HELPERS}\n${overview}\n${readable}\n${cardNoteHelpers}\n${waitInfo}\n${focusDeferred}\n${readiness}\n${schedulePreview}\n${taskActionCount}\n${taskCategories}\n${todayTasks}\n${taskCategory}\n${schedulePulse}\n${scheduleCardHelpers}\n${scheduleBoard}\n${scheduleDesk}\n${details}\nglobalThis.paint = paintFlowDetails; globalThis.countLabel = taskActionCount`, context)
   // USER_STATE_HELPERS stubs soonestWaitMs to 0; desk countdown needs a real wait.
   context.soonestWaitMs = () => 451000
   assert.equal(context.countLabel('timeline', 12), '12 条回复')
@@ -3080,7 +3081,7 @@ test('main flow keeps only the start and details controls', async () => {
   assert.doesNotMatch(source, /data-xrc-home-detail-label/)
   assert.match(source, /data-xrc-today-plate[\s\S]*data-xrc-today-tab="\$\{category\.id\}"[\s\S]*data-xrc-today-tasks/)
   assert.match(source, /function syncHomeTodayTabs\(/)
-  assert.match(source, /homeTodayCategory = "comment"/)
+  assert.match(source, /homeTodayCategory = "talk"/)
   assert.doesNotMatch(source, /plateHead\("01", "今日大互动"\)|plateHead\("02", "任务详情数据"\)/)
   assert.match(source, /data-xrc-live-tab="now"[^>]*>当前正在执行<\/button>[\s\S]*data-xrc-live-tab="next"[^>]*>下一个待执行<\/button>[\s\S]*plateHead\("03", "排班与设置"\)[\s\S]*plateHead\("04", "执行报警"\)/)
   assert.match(source, /function homeLiveModes\(/)
@@ -7891,7 +7892,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.equal(manifest.manifest_version, 3)
   assert.equal(manifest.name, '大互动智能体')
   const { X_EXTENSION_LATEST_VERSION } = await import('../../lib/community/xExtensionVersion.js')
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.46.0')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.47.0')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.match(content, /\$\{score\}分/)
   assert.match(backgroundSource, /SCHEDULE_PRIORITY_HINT = "按队列轮转；旧优先级分数不影响排班"/)
@@ -7911,14 +7912,14 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.deepEqual(manifest.content_scripts[0].js, ['threadProof.js', 'draftFill.js', 'vendor/x-article/main-world.js'])
   assert.deepEqual(manifest.content_scripts[1].js, ['vendor/x-article/format-core.js', 'vendor/x-article/site-content.js'])
   assert.deepEqual(manifest.content_scripts[2].js, ['interactionAgentHandles.js', 'context.js'])
-  assert.deepEqual(manifest.content_scripts[3].js, ['vendor/x-article/format-core.js', 'vendor/x-article/x-content.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'receipt.js', 'phrases.js', 'loop.js', 'timer.js', 'postImage.js', 'vendor/xhs-textcard/bundle.js', 'poster.js', 'kolMarketSources.js', 'leaderboard.js', 'interactionAgentPool.js', 'marketProfile.js', 'mutual.js', 'tweetPdf.js', 'autoLike.js', 'prunePosts.js', 'outcomeObserver.js', 'articleDraft.js', 'communityShare.js', 'communityCopy.js', 'kolRoster.js', 'workbenchCollector.js', 'extensionContext.js', 'bigInteractionArchive.js', 'interactionRecap.js', 'postPageMarks.js', 'panelTheme.js', 'idleTaskWindowAlert.js', 'agentPlanner.js', 'agentChat.js', 'statusLight.js', 'directMessages.js', 'content.js', 'experiments.js'])
+  assert.deepEqual(manifest.content_scripts[3].js, ['vendor/x-article/format-core.js', 'vendor/x-article/x-content.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'actionTaxonomy.js', 'receipt.js', 'phrases.js', 'loop.js', 'timer.js', 'postImage.js', 'vendor/xhs-textcard/bundle.js', 'poster.js', 'kolMarketSources.js', 'leaderboard.js', 'interactionAgentPool.js', 'marketProfile.js', 'mutual.js', 'tweetPdf.js', 'autoLike.js', 'prunePosts.js', 'outcomeObserver.js', 'articleDraft.js', 'communityShare.js', 'communityCopy.js', 'kolRoster.js', 'workbenchCollector.js', 'extensionContext.js', 'bigInteractionArchive.js', 'interactionRecap.js', 'postPageMarks.js', 'panelTheme.js', 'idleTaskWindowAlert.js', 'agentPlanner.js', 'agentChat.js', 'statusLight.js', 'directMessages.js', 'content.js', 'experiments.js'])
   assert.deepEqual(manifest.permissions, ['storage', 'offscreen', 'alarms', 'tabs', 'unlimitedStorage', 'debugger', 'nativeMessaging'])
-  assert.deepEqual(manifest.content_scripts[4].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'receipt.js', 'juejin/receipt.js', 'juejin/core.js', 'juejin/feed.js', 'juejin/content.js'])
-  assert.deepEqual(manifest.content_scripts[6].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/content.js'])
+  assert.deepEqual(manifest.content_scripts[4].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'receipt.js', 'actionTaxonomy.js', 'platformReceipt.js', 'juejin/receipt.js', 'juejin/core.js', 'juejin/feed.js', 'juejin/content.js'])
+  assert.deepEqual(manifest.content_scripts[6].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'actionTaxonomy.js', 'platformReceipt.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/content.js'])
   assert.equal(manifest.content_scripts[7].world, 'MAIN')
   assert.deepEqual(manifest.content_scripts[7].js, ['xhs/creator-main.js'])
-  assert.deepEqual(manifest.content_scripts[8].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/creator.js', 'xhs/manager-core.js', 'xhs/manager.js'])
-  assert.deepEqual(manifest.content_scripts[9].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'csdn/core.js', 'csdn/receipt.js', 'csdn/content.js'])
+  assert.deepEqual(manifest.content_scripts[8].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'actionTaxonomy.js', 'platformReceipt.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/creator.js', 'xhs/manager-core.js', 'xhs/manager.js'])
+  assert.deepEqual(manifest.content_scripts[9].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'actionTaxonomy.js', 'platformReceipt.js', 'csdn/core.js', 'csdn/receipt.js', 'csdn/content.js'])
   assert.ok(manifest.content_scripts[9].matches.includes('https://blog.csdn.net/*'))
   assert.ok(manifest.content_scripts[9].matches.includes('https://msg.csdn.net/*'))
   assert.ok(manifest.host_permissions.includes('https://2aran.com/*'))
@@ -8072,13 +8073,9 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.match(content, /data-xrc-hub-open aria-label="设置中心"/)
   assert.match(content, /data-xrc-hub hidden aria-label="设置中心"/)
   const todaySummary = content.match(/<div class="xrc-today-strip"[^>]*>([\s\S]*?)<\/section>\s*<\/div>\s*<section class="xrc-hub"/)?.[1] || ''
-  const taskCategories = content.match(/const TASK_CATEGORIES = Object\.freeze\(\[[\s\S]*?\]\);/)?.[0] || ''
-  for (const category of ['comment', 'follow', 'post', 'clean']) {
-    assert.ok(taskCategories.includes(`"${category}"`), `task categories should include ${category}`)
-  }
-  for (const merged of ['like', 'community']) {
-    assert.ok(!taskCategories.includes(`id: "${merged}"`), `${merged} is folded into the four intents`)
-  }
+  const xCategories = new Set(Object.values(taxonomy.TASKS.x))
+  assert.deepEqual(taxonomy.CATEGORIES.map(({ id }) => id).filter((id) => xCategories.has(id)), ['express', 'talk', 'spread', 'connect', 'create', 'close'])
+  assert.match(content, /TAXONOMY\.CATEGORIES\.filter/)
   assert.match(todaySummary, /data-xrc-today-plate/)
   assert.match(todaySummary, /TASK_CATEGORIES\.map/)
   assert.match(todaySummary, /data-xrc-today-tab/)
@@ -8192,9 +8189,6 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.match(content, /wakeScheduledWait\?\.\(\)/)
   assert.doesNotMatch(content, /当前 AI 回复/)
   assert.doesNotMatch(content, /读取原帖后自动生成/)
-  assert.ok(content.indexOf('id: "comment"') < content.indexOf('id: "post"'))
-  assert.ok(content.indexOf('id: "post"') < content.indexOf('id: "follow"'))
-  assert.ok(content.indexOf('id: "follow"') < content.indexOf('id: "clean"'))
   assert.match(content, /NOTIFICATION_HISTORY_KEY = "xrcNotificationProcessedIds"/)
   assert.doesNotMatch(content, /最近 2 小时/)
   assert.match(content, /state\.assistantMode !== "notifications"/)
@@ -8496,7 +8490,7 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(docsPage, /完成本次全部轮次后才让出共享执行页签|完成本次全部轮次后让出共享页签/)
   assert.match(docsPage, /运行中[\s\S]*等待中[\s\S]*需处理[\s\S]*已停止/)
   assert.match(docsPage, /绿边表示运行，黄边表示等待，红边表示已停止或需处理/)
-  assert.match(docsPage, /左侧「已排班」列出已加入的任务[\s\S]*右侧「未排班」按评论、点赞、关注、发帖、社群、清理分组/)
+  assert.match(docsPage, /左侧「已排班」列出已加入的任务[\s\S]*右侧「未排班」按表态、对话、传播、连接、创作、收束分组/)
   assert.match(docsPage, /首页 04「执行报警」只显示最近一条摘要[\s\S]*按系统超限、重试耗尽、发送失败、结果未确认、记录失败归类/)
   assert.match(docsPage, /顶部圆点与整框状态边同色/)
   assert.match(docsPage, /红 &gt; 黄 &gt; 绿 &gt; 灰/)
@@ -8605,7 +8599,7 @@ test('today totals keep big category cards with filtered task rows and place the
   assert.match(content, /function syncHomeTodayTabs\(/)
   assert.match(content, /data-xrc-today-tab="\$\{category\.id\}"/)
   assert.match(content, /class="xrc-today-category/)
-  assert.match(content, /homeTodayCategory = "comment"/)
+  assert.match(content, /homeTodayCategory = "talk"/)
   assert.match(content, /strip\.removeAttribute\("title"\)/)
   assert.match(styles, /\.xrc-today-plate \.xrc-today-report \{/)
   assert.match(styles, /\.xrc-today-category\.is-active/)

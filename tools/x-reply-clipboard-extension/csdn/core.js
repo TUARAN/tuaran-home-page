@@ -1,5 +1,6 @@
 (function (root) {
   "use strict";
+  const taxonomy = root.InteractionTaxonomy || (typeof require === "function" ? require("../actionTaxonomy.js") : null);
 
   const PLATFORM = "csdn";
   const SETTINGS_KEY = "csdniaSettings";
@@ -30,7 +31,7 @@
   const TASKS = [
     {
       id: TASK_ID,
-      category: "私信",
+      category: taxonomy.labelOf("csdn", TASK_NAME),
       label: "群发粉丝私信",
       ruleId: "csdn-broadcast",
       hasPace: false,
@@ -39,7 +40,7 @@
     },
     {
       id: ARTICLE_LIKE_TASK,
-      category: "互动",
+      category: taxonomy.labelOf("csdn", ARTICLE_LIKE_TASK),
       label: "点赞文章",
       ruleId: "csdn-article-like",
       hasPace: true,
@@ -49,7 +50,7 @@
     },
     {
       id: ARTICLE_COMMENT_TASK,
-      category: "互动",
+      category: taxonomy.labelOf("csdn", ARTICLE_COMMENT_TASK),
       label: "评论文章",
       ruleId: "csdn-article-comment",
       hasPace: true,

@@ -336,18 +336,21 @@ test('automation groups task desks and preserves shared pages and tab filters', 
   assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/automation'], undefined)
   const hub = getWorkspaceHubProps('/admin/automation')
   assert.deepEqual(hub.sections.map(({ title, items }) => [title, ...items.map(item => item.title)]), [
+    ['任务总览', '任务台账'],
     ['自动采集', '东尼抓取'],
     ['自动创作', 'A 股研究', '加密资产研究', '每日生文', '前端周刊'],
     ['自动分发', '内容分发', 'X 自动发布'],
     ['自动运营', '运营任务', '站内互动'],
-    ['运行监控', '任务台账', '运行记录', '模型调用'],
+    ['运行监控', '运行记录', '模型调用'],
   ])
   for (const [url, parent, child] of [
+    ['/admin/daily-writing', '自动化中心', '每日生文'],
+    ['/admin/frontend-weekly', '自动化中心', '前端周刊'],
     ['/admin/ops?tab=calls&provider=deepseek', '自动化中心', '模型调用'],
     ['/admin/ops?tab=runs&task=frontend-weekly-sync', '自动化中心', '运行记录'],
-    ['/admin/ops?task=frontend-weekly-sync', '自动化中心', '前端周刊'],
-    ['/admin/ops?task=frontend-weekly-medium-translate', '自动化中心', '前端周刊'],
-    ['/admin/ops?task=grokbot-daily-writing', '自动化中心', '每日生文'],
+    ['/admin/ops?task=frontend-weekly-sync', '自动化中心', '任务台账'],
+    ['/admin/ops?task=frontend-weekly-medium-translate', '自动化中心', '任务台账'],
+    ['/admin/ops?task=grokbot-daily-writing', '自动化中心', '任务台账'],
     ['/admin/ops?task=other', '自动化中心', '任务台账'],
     ['/admin/community-actions?tab=cloud&panel=x-publish', '自动化中心', 'X 自动发布'],
     ['/admin/article-distribution?contentKey=abc', '自动化中心', '内容分发'],

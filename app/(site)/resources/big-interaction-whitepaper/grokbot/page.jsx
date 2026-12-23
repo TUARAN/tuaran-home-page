@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 
 export const metadata = {
-  alternates: { canonical: 'https://x.2aran.com/theory#grokbot' },
+  alternates: { canonical: 'https://x.2aran.com/theory' },
   robots: { index: false, follow: true },
 }
 export const runtime = 'edge'

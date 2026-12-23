@@ -88,15 +88,15 @@
     const counts = countByStatus(items);
     $('#status-chart-note').textContent = `${data.meta.updatedAt} 快照`;
     $('#summary-passed').textContent =
-      '12 月 21 日，UAT 1.0.8 健康检查与登录通过。记忆按原 ID 更新成功，沙箱独立调用和文件往返通过。应用内沙箱调用仍待验证。';
+      '1.0.10 登录、模型直连、实例内模型调试、对话查记忆和沙箱独立执行各通过 9/9。';
     $('#summary-blocker').textContent =
-      `建设台账仍有 ${counts.blocked || 0} 项阻塞。模型请求上游返回 401，知识库域名解析失败。12 月 18 日会议提出的共享存储和多租户隔离方案仍需验证。`;
+      `10 项能力中有 ${counts.blocked || 0} 项阻塞。知识库域名解析和网盘 TLS 连接均未通过，记忆检索仍有重复和误召回。`;
     $('#summary-tags').innerHTML = [
-      '入口恢复',
+      'UAT 1.0.10',
       '记忆误召回',
-      '模型 401',
-      '知识库 ENOTFOUND',
-      '网盘 401（12 月 17 日）',
+      '模型调用通过',
+      '知识库 DNS',
+      '网盘 TLS',
       '持久化待验证',
     ]
       .map((tag) => `<span>${esc(tag)}</span>`)
@@ -360,8 +360,13 @@
     });
     charts.push(statusChart);
 
-    const dates = data.timeline.map((event) => event.date.slice(5));
-    const values = data.timeline.map(() => 1);
+    const eventsByDate = new Map();
+    for (const event of data.timeline) {
+      if (!eventsByDate.has(event.date)) eventsByDate.set(event.date, []);
+      eventsByDate.get(event.date).push(event.title);
+    }
+    const dates = [...eventsByDate.keys()];
+    const values = dates.map((date) => eventsByDate.get(date).length);
     const timelineChart = window.echarts.init($('#timeline-chart'), null, { renderer: 'canvas' });
     timelineChart.setOption({
       animationDuration: 500,
@@ -374,16 +379,16 @@
         textStyle: { color: dark ? '#eaf2f8' : '#172533' },
         formatter: (params) => {
           const item = params[0];
-          const event = data.timeline[item.dataIndex];
-          return `${event.date} · ${event.title}`;
+          const date = dates[item.dataIndex];
+          return [date, ...eventsByDate.get(date)].map(esc).join('<br>');
         },
       },
       xAxis: {
         type: 'category',
-        data: dates,
+        data: dates.map((date) => date.slice(5)),
         axisLine: { lineStyle: { color: axisColor } },
         axisTick: { show: false },
-        axisLabel: { color: textColor, fontSize: 10 },
+        axisLabel: { color: textColor, fontSize: 10, showMaxLabel: true },
       },
       yAxis: {
         type: 'value',

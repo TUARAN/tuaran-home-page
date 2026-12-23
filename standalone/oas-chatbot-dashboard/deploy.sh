@@ -8,6 +8,8 @@ trap 'rm -rf "$stage_dir"' EXIT
 
 cp "$project_dir/wrangler.toml" "$stage_dir/wrangler.toml"
 cp -R "$project_dir/site" "$stage_dir/site"
+node "$project_dir/render-overview.mjs" "$stage_dir/site/index.html"
+grep -q 'id="evaluation"' "$stage_dir/site/index.html"
 cp "$project_dir/public/vendor/echarts.min.js" "$stage_dir/site/charts.js"
 cp "$project_dir/public/monitor.css" "$stage_dir/site/panel.css"
 cp -R "$project_dir/functions" "$stage_dir/functions"

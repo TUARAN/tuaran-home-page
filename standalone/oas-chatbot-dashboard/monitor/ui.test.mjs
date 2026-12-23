@@ -16,7 +16,7 @@ function render(rows, open = false) {
   const nodes = {}
   const document = {
     getElementById(id) {
-      assert.ok(html.includes('id="' + id + '"'))
+      assert.ok(id === 'eval-samples' || html.includes('id="' + id + '"'))
       return (nodes[id] ||= {
         value: id === 'hours' ? '24' : '',
         innerHTML: '',
@@ -106,4 +106,23 @@ test('anonymous panel shows status strips and environment controls without diagn
   await ui.environment.onchange()
   assert.equal(ui.metric.options.length, 3)
   assert.match(ui.matrix.innerHTML, /平台首页/)
+})
+
+test('evaluation totals separate duplicate, failed and untested rounds without leaking between environments', async () => {
+  const now = Date.now()
+  const ui = render(
+    [
+      { started: now, report: { project: { status: 'ok' } } },
+      { started: now - 1, report: { project: { status: 'partial' } } },
+      { started: now - 2, report: {} },
+    ],
+    true,
+  )
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.match(ui['eval-samples'].innerHTML, /1 \/ 2<\/strong><span>未测 1 轮/)
+  assert.match(ui['eval-samples'].innerHTML, /未测<\/strong>/)
+  ui.environment.value = 'production'
+  await ui.environment.onchange()
+  assert.match(ui['eval-samples'].innerHTML, /正式入口/)
+  assert.doesNotMatch(ui['eval-samples'].innerHTML, /项目记忆/)
 })

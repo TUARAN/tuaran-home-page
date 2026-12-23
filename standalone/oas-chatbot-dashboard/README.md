@@ -73,3 +73,7 @@ Pages 的生产、预览环境都要单独设置加密变量 `DASH_AUTH`，JSON 
 看板按环境查询同一个 D1 的 checks。默认 environment=uat 只查 local 和 mac，environment=production 只查 mac-prod。下方人工验收记录仍属于 UAT。停止正式任务可用 `launchctl bootout gui/$(id -u)/com.tuaran.oas-hourly-prod`。
 
 UAT 安装时可在本机凭证 JSON 加入 `UAT_MODEL_KEY`。每轮使用该凭证直连 UAT GLM-5.3，只有回复匹配 UAT-OK 才通过。未配置时显示未测。原有 model 指标继续反映 Chatbot 实例的调试请求。不要将密钥写入仓库或命令参数。
+
+## 专项测评
+
+`lib/evaluation.mjs` 维护按日期复核的 12 项验收说明。部署时通过 `render-overview.mjs` 和 `package-assets.mjs` 分别生成公开首页和需要登录的详情页。公开页只使用优先级、名称、进度和范围，方法、指标与实测依据仅写入受保护的详情 HTML。仓库公开，提交前仍须脱敏。专项进度与定时巡检相互独立，新增计划不自动注册任务。

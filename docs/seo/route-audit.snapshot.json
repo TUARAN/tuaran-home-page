@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 281,
+    "routes": 282,
     "redirects": 27,
-    "private": 75,
+    "private": 76,
     "registeredStatic": 131,
     "indexable": 150,
     "canonical": 176,
@@ -989,6 +989,22 @@
     {
       "path": "/admin/personal-profile",
       "file": "app/(admin)/admin/personal-profile/page.jsx",
+      "kind": "private",
+      "registered": false,
+      "indexable": false,
+      "sitemap": false,
+      "signals": {
+        "canonical": false,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": false,
+        "jsonLd": false,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/admin/personal/protal-resources",
+      "file": "app/(admin)/admin/personal/protal-resources/page.jsx",
       "kind": "private",
       "registered": false,
       "indexable": false,

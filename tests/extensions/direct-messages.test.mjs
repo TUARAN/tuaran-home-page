@@ -142,3 +142,22 @@ test('切换会话后页面仍显示旧对话时不调用模型', async () => {
   assert.match(await f.api.scan('12', () => true, () => {}), /无法确认 1/)
   assert.equal(f.calls.length, 0)
 })
+
+
+test('回复私信支持进入排班：自动挂载、回报启停并让出共享页签', () => {
+  const content = src('content.js')
+  const dm = src('directMessages.js')
+  const background = src('background.js')
+  assert.match(content, /const replyDmQuery = new URLSearchParams\(location\.search\)\.get\("xrcAssistant"\) === "reply-dm"/)
+  assert.match(dm, /const scheduled = params\.get\("xrcAssistant"\) === "reply-dm"/)
+  assert.match(dm, /const autoStart = scheduled && params\.get\("xrcStart"\) === "1"/)
+  assert.match(dm, /type: "xrc-runtime-task-state"/)
+  assert.match(dm, /type: "xrc-reply-dm-finished"/)
+  assert.match(dm, /type === "xrc-task-start"/)
+  assert.match(dm, /type === "xrc-task-state-probe"/)
+  assert.match(dm, /xrc-task-suspend/)
+  assert.match(dm, /if \(autoStart\)/)
+  assert.match(background, /type === "xrc-reply-dm-finished"/)
+  assert.match(background, /async function completeReplyDm\(sender, message\)/)
+  assert.match(background, /REPLY_DM_GAP_MS = 10 \* 60 \* 1000/)
+})

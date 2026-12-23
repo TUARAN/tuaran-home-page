@@ -129,3 +129,42 @@ test('rate limits login and visit independently', async () => {
   for (let i = 0; i < 60; i++) assert.equal((await page('/api/visit', { origin }, 'POST')).status, 200)
   assert.equal((await page('/api/visit', { origin }, 'POST')).status, 429)
 })
+
+import { onRequestGet as statusTimeline } from '../functions/api/status.js'
+test('anonymous history only publishes bounded status and coarse timing', async () => {
+  const now = Date.now()
+  const report = JSON.stringify({
+    model: { status: 'fail', code: 'auth', ms: 1311 },
+    project: { status: 'fail', code: 'duplicate' },
+    other: { status: 'ok', token: 'secret' },
+  })
+  db.prepare('INSERT INTO checks VALUES (?,?,?,?)').run(now, now + 3501, 'mac', report)
+  const call = async (query) =>
+    onRequest({
+      request: new Request(origin + '/api/status?' + query),
+      env,
+      next: () =>
+        statusTimeline({
+          request: new Request(origin + '/api/status?' + query),
+          env: {
+            HEALTH: {
+              prepare: (sql) => ({
+                bind: (...args) => ({ all: () => HEALTH.prepare(sql).bind(...args)() }),
+              }),
+            },
+          },
+        }),
+    })
+  const r = await call('hours=24&environment=uat')
+  const start = Math.floor(now / 60000) * 60000
+  assert.deepEqual(await r.json(), [
+    {
+      started: start,
+      finished: start + 3500,
+      report: { model: { status: 'fail', ms: 1300 }, project: { status: 'partial' } },
+    },
+  ])
+  assert.deepEqual(await (await call('environment=production')).json(), [])
+  assert.equal((await call('hours=900')).status, 400)
+  assert.equal((await call('environment=unknown')).status, 400)
+})

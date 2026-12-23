@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { IconAdjustmentsHorizontal, IconAlertTriangle, IconChevronRight, IconClipboard, IconExternalLink, IconNote, IconRefresh, IconSearch, IconTrash, IconX } from '@tabler/icons-react'
+import { IconAdjustmentsHorizontal, IconAlertTriangle, IconCalendarTime, IconChevronRight, IconClipboard, IconExternalLink, IconNote, IconPlayerPause, IconPlayerPlay, IconRefresh, IconSearch, IconTrash, IconX } from '@tabler/icons-react'
 
 import { RESULT_STATUS_LABELS } from '../../../../lib/distribution/harness'
 import { CONTENT_SHAPE_FILTER_OPTIONS, contentShapeLabel, platformModeLabel } from '../../../../lib/distribution/shapes'
@@ -84,8 +84,23 @@ function toDatetimeLocal(value) {
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  const pad = (part) => String(part).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date)
+  const pick = (type) => parts.find((part) => part.type === type)?.value || ''
+  return `${pick('year')}-${pick('month')}-${pick('day')}T${pick('hour')}:${pick('minute')}`
+}
+
+function datetimeLocalToMs(value) {
+  const text = String(value || '').trim()
+  if (!text) return NaN
+  return Date.parse(`${text.length === 16 ? `${text}:00` : text}+08:00`)
 }
 
 function plannedAtOf(job) {
@@ -98,6 +113,10 @@ function hasText(value) {
 
 function isActive(job) {
   return job.status === 'pending' || job.status === 'claimed'
+}
+
+function isPaused(job) {
+  return job.status === 'paused'
 }
 
 function resultLabel(result, cancelled) {
@@ -329,12 +348,107 @@ function JobPlannedAtSection({ job, busy, onSave }) {
           type="button"
           size="sm"
           disabled={busy || !dirty || !draft}
-          onClick={() => onSave(new Date(draft).getTime())}
+          onClick={() => onSave(datetimeLocalToMs(draft))}
         >
           保存时间
         </AdminButton>
       </div>
     </section>
+  )
+}
+
+function JobPlannedAtDialog({ job, busy, onClose, onSave }) {
+  const saved = toDatetimeLocal(plannedAtOf(job))
+  const [draft, setDraft] = useState(saved)
+  useEffect(() => {
+    setDraft(saved)
+  }, [job.id, saved])
+  useEffect(() => {
+    function onKey(event) {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-3 sm:items-center sm:p-4" role="presentation" onClick={onClose}>
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="distribution-planned-at-title"
+        className="w-full max-w-md rounded-xl border border-[#d8dad0] bg-white shadow-2xl dark:border-[#2d3744] dark:bg-[#10161f]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <header className="flex items-start justify-between gap-3 border-b border-[#e2e3da] px-5 py-4 dark:border-[#1e2733]">
+          <div className="min-w-0">
+            <h3 id="distribution-planned-at-title" className="m-0 text-base font-semibold text-[#15140f] dark:text-gray-100">设置计划执行时间</h3>
+            <p className="m-0 mt-1 line-clamp-2 text-[12px] text-[#67695d] dark:text-gray-400">{job.title}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭"
+            className="rounded-md border border-[#d8dad0] p-1 text-[#53554d] hover:border-[#818472] dark:border-[#2d3744] dark:text-gray-300"
+          >
+            <IconX size={15} />
+          </button>
+        </header>
+        <div className="space-y-3 px-5 py-4 text-[13px] text-[#3f4039] dark:text-gray-200">
+          <input
+            type="datetime-local"
+            aria-label="计划执行时间"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            className="w-full rounded-lg border border-[#d8dad0] bg-white px-3 py-2 text-[13px] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:bg-[#0c1118]"
+          />
+          <p className="m-0 text-[11px] text-[#82847a] dark:text-gray-500">按北京时间显示与保存。写入列表和领取指令，接口不拦截提前领取。</p>
+        </div>
+        <footer className="flex flex-col-reverse gap-2 border-t border-[#e2e3da] px-4 py-3 sm:flex-row sm:justify-end sm:px-5 dark:border-[#1e2733]">
+          <AdminButton type="button" size="sm" variant="ghost" disabled={busy} onClick={onClose}>取消</AdminButton>
+          <AdminButton type="button" size="sm" disabled={busy || !draft || draft === saved} onClick={() => onSave(datetimeLocalToMs(draft))}>
+            <IconCalendarTime size={15} /> 保存时间
+          </AdminButton>
+        </footer>
+      </section>
+    </div>
+  )
+}
+
+function JobRowActions({ job, busy, onDetail, onAct, onPlannedAt }) {
+  const open = isActive(job)
+  const paused = isPaused(job)
+  const canDelete = !open && !job.hasCoveredPlan
+  const linkClass = 'inline-flex min-h-7 items-center whitespace-nowrap py-0.5 text-[11px] font-medium transition hover:underline disabled:cursor-not-allowed disabled:opacity-40 sm:text-xs'
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-0.5">
+      <button type="button" onClick={onDetail} aria-label={`查看分发详情：${job.title}`} className={`${linkClass} text-[var(--admin-ink)]`}>
+        详情<IconChevronRight size={13} aria-hidden="true" />
+      </button>
+      {paused ? (
+        <button type="button" onClick={() => onAct(job, 'resume')} disabled={busy} className={`${linkClass} text-emerald-700 dark:text-emerald-300`}>
+          启动
+        </button>
+      ) : open ? (
+        <button type="button" onClick={() => onAct(job, 'pause')} disabled={busy} className={`${linkClass} text-[var(--admin-ink)]`}>
+          暂停
+        </button>
+      ) : null}
+      {open || paused ? (
+        <button type="button" onClick={() => onPlannedAt(job)} disabled={busy} className={`${linkClass} text-[var(--admin-ink)]`}>
+          设置时间
+        </button>
+      ) : null}
+      {open || paused ? (
+        <button type="button" onClick={() => onAct(job, 'cancel')} disabled={busy} className={`${linkClass} text-amber-700 dark:text-amber-300`}>
+          取消
+        </button>
+      ) : null}
+      {canDelete ? (
+        <button type="button" onClick={() => onAct(job, 'delete')} disabled={busy} className={`${linkClass} text-rose-600 dark:text-rose-300`}>
+          删除
+        </button>
+      ) : null}
+    </div>
   )
 }
 
@@ -485,6 +599,9 @@ function JobDetailDialog({ job, busy, onClose, onAct, onCopyPass, onSaveNote, on
                 <AdminButton type="button" size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => onAct(job, 'cancel')} disabled={busy}>
                   <IconX size={15} /> 取消任务
                 </AdminButton>
+                <AdminButton type="button" size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => onAct(job, 'pause')} disabled={busy}>
+                  <IconPlayerPause size={15} /> 暂停任务
+                </AdminButton>
                 {job.passCount > 1 ? (
                   <p className="m-0 w-full text-center text-[11px] text-[#82847a] sm:mr-auto sm:w-auto sm:text-left dark:text-gray-500">
                     多批任务请在上方「各批执行」中按批次复制领取指令。
@@ -494,6 +611,20 @@ function JobDetailDialog({ job, busy, onClose, onAct, onCopyPass, onSaveNote, on
                     <IconClipboard size={15} /> 复制领取指令
                   </AdminButton>
                 )}
+              </>
+            ) : job.status === 'paused' ? (
+              <>
+                {job.hasCoveredPlan ? null : (
+                  <AdminButton type="button" size="sm" variant="danger" className="w-full sm:w-auto" onClick={() => onAct(job, 'delete')} disabled={busy}>
+                    <IconTrash size={15} /> 删除任务
+                  </AdminButton>
+                )}
+                <AdminButton type="button" size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => onAct(job, 'cancel')} disabled={busy}>
+                  <IconX size={15} /> 取消任务
+                </AdminButton>
+                <AdminButton type="button" size="sm" className="w-full sm:w-auto" onClick={() => onAct(job, 'resume')} disabled={busy}>
+                  <IconPlayerPlay size={15} /> 启动任务
+                </AdminButton>
               </>
             ) : job.hasCoveredPlan ? null : (
               <AdminButton type="button" size="sm" variant="danger" className="w-full sm:w-auto" onClick={() => onAct(job, 'delete')} disabled={busy}>
@@ -554,6 +685,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
   const [selectedIds, setSelectedIds] = useState(() => new Set())
   const [filters, setFilters] = useState({ ...DEFAULT_FILTERS, shape: initialShape })
   const [detailId, setDetailId] = useState('')
+  const [plannedJobId, setPlannedJobId] = useState('')
   const selectAllRef = useRef(null)
 
   const load = useCallback(async () => {
@@ -625,12 +757,14 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
   }, [load, filters.query, dashboard])
 
   const detailJob = jobs.find((job) => job.id === detailId) || null
+  const plannedJob = jobs.find((job) => job.id === plannedJobId) || null
   const closeDetail = useCallback(() => setDetailId(''), [])
+  const closePlannedAt = useCallback(() => setPlannedJobId(''), [])
 
   const pageJobIds = useMemo(() => jobs.map((job) => job.id), [jobs])
   const selection = visibleSelectionState(selectedIds, pageJobIds)
   const selectedActiveCount = useMemo(
-    () => jobs.filter((job) => selectedIds.has(job.id) && isActive(job)).length,
+    () => jobs.filter((job) => selectedIds.has(job.id) && (isActive(job) || isPaused(job))).length,
     [jobs, selectedIds],
   )
   const selectedDeletableCount = useMemo(
@@ -651,7 +785,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
   }, [selection.some, state.loading])
 
   async function batchCancel() {
-    const ids = jobs.filter((job) => selectedIds.has(job.id) && isActive(job)).map((job) => job.id)
+    const ids = jobs.filter((job) => selectedIds.has(job.id) && (isActive(job) || isPaused(job))).map((job) => job.id)
     if (!ids.length) return
     if (!window.confirm(`取消选中的 ${ids.length} 个任务？已发出的领取指令随之失效。`)) return
     setBatchBusy(true)
@@ -765,6 +899,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
       await refreshList.current?.()
+      setPlannedJobId((current) => (current === job.id ? '' : current))
       setState((current) => ({ ...current, notice: '计划执行时间已保存。', error: '' }))
     } catch (error) {
       setState((current) => ({ ...current, error: error.message }))
@@ -833,6 +968,7 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
   }
 
   async function act(job, action) {
+    if (action === 'pause' && !window.confirm(`暂停任务「${job.title}」？暂停后不会被自动领取，已发出的领取指令随之失效。`)) return
     if (action === 'cancel' && !window.confirm(`取消任务「${job.title}」？已发出的领取指令随之失效。`)) return
     if (action === 'delete' && !window.confirm(`删除任务「${job.title}」？回报、复盘与拒绝事件将一并清除，且不可恢复。`)) return
     setBusyId(job.id)
@@ -848,8 +984,16 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
         })
         const data = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`)
-        notice = action === 'delete' ? '任务已删除。' : '任务已取消。'
-        if (action === 'delete') setDetailId('')
+        notice = {
+          delete: '任务已删除。',
+          cancel: '任务已取消。',
+          pause: '任务已暂停。',
+          resume: '任务已启动。',
+        }[action] || '任务已更新。'
+        if (action === 'delete') {
+          setDetailId('')
+          setPlannedJobId((current) => (current === job.id ? '' : current))
+        }
       }
       await refreshList.current?.()
       setState((current) => ({ ...current, notice }))
@@ -977,13 +1121,17 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
     {
       key: 'actions',
       header: '操作',
-      width: '4.25rem',
+      width: '15rem',
       align: 'right',
+      thClassName: 'max-sm:!w-[7.5rem]',
       render: (job) => (
-        <button type="button" onClick={() => setDetailId(job.id)} aria-label={`查看分发详情：${job.title}`}
-          className="inline-flex min-h-10 items-center gap-0.5 whitespace-nowrap text-xs font-medium text-[var(--admin-ink)] hover:underline">
-          详情<IconChevronRight size={13} aria-hidden="true" />
-        </button>
+        <JobRowActions
+          job={job}
+          busy={busyId === job.id}
+          onDetail={() => setDetailId(job.id)}
+          onAct={act}
+          onPlannedAt={(target) => setPlannedJobId(target.id)}
+        />
       ),
     },
   ]
@@ -1188,6 +1336,14 @@ export default function DistributionJobsPanel({ className = '', initialShape = '
           <JobsPagination page={jobsPage} total={listTotal} pageSize={JOBS_PAGE_SIZE} onChange={setJobsPage} />
         ) : null}
       </div>
+      {plannedJob ? (
+        <JobPlannedAtDialog
+          job={plannedJob}
+          busy={busyId === plannedJob.id}
+          onClose={closePlannedAt}
+          onSave={(plannedAt) => savePlannedAt(plannedJob, plannedAt)}
+        />
+      ) : null}
       {detailJob ? (
         <JobDetailDialog
           job={detailJob}

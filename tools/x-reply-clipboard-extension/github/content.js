@@ -90,7 +90,7 @@
     show("chat");
     discover(selected, { force: true });
   };
-  let countdown, blockedRepo;
+  let countdown, autoAttemptedRepo;
   const jobs = node("div");
   jobs.className = "ghia-jobs";
   const confirmTitle = node("strong", "需要你确认");
@@ -123,6 +123,7 @@
   }
   async function skipCandidate() {
     stopCountdown();
+    autoAttemptedRepo = null;
     if (login && editing?.repo && selected === "repo-star") {
       try { await chrome.runtime.sendMessage({ type: "ghia-record-metric", login, metric: "star-skipped" }); } catch { /* ignore */ }
     }
@@ -138,7 +139,7 @@
     if (login !== currentLogin()) return refresh();
     const repo = editing.repo;
     stopCountdown();
-    blockedRepo = repo;
+    if (confirmed) autoAttemptedRepo = null;
     busy.add("repo-star");
     confirm.disabled = pause.disabled = next.disabled = true;
     setNotice("正在核对 " + repo + " 的 Star 状态…");
@@ -147,9 +148,12 @@
       if (result?.error) throw new Error(result.error);
       if (!result?.ok) throw new Error("未收到执行结果，请核对仓库");
       if (result.pending) setNotice(repo + " · " + (result.status || "正在通过网页执行"));
-      else if (result.status) setNotice(repo + " · " + result.status);
-      else throw new Error("未收到执行结果，请核对仓库");
+      else if (result.status) {
+        autoAttemptedRepo = null;
+        setNotice(repo + " · " + result.status);
+      } else throw new Error("未收到执行结果，请核对仓库");
     } catch (error) {
+      autoAttemptedRepo = repo;
       setNotice("Star 未确认 · " + (error?.message || "请核对仓库"));
     } finally {
       busy.delete("repo-star");
@@ -164,7 +168,7 @@
     if (!issueTitle || !issueBody) { setNotice("请填写 Issue 标题和正文"); return; }
     const repo = editing.repo;
     stopCountdown();
-    blockedRepo = repo;
+    if (confirmed) autoAttemptedRepo = null;
     busy.add("issue-create");
     confirm.disabled = pause.disabled = next.disabled = true;
     setNotice("正在核对 " + repo + " 的 Issue 草稿…");
@@ -173,11 +177,13 @@
         type: "ghia-add", task: "issue-create", repo, title: issueTitle, body: issueBody, login, immediate: true
       });
       if (result?.error) throw new Error(result.error);
+      autoAttemptedRepo = null;
       drafts.delete(login + "/" + repo);
       editing = null;
       form.hidden = true;
       setNotice(confirmed ? "已加入执行队列，正在打开网页…" : "倒计时结束，正在通过网页创建 Issue…");
     } catch (error) {
+      autoAttemptedRepo = repo;
       setNotice("Issue 未创建 · " + (error?.message || "请核对仓库"));
     } finally {
       busy.delete("issue-create");
@@ -256,12 +262,14 @@
       stopCountdown();
       pause.hidden = true;
       countdownLine.textContent = "正在通过 GitHub 网页执行…";
-    } else if (blockedRepo === item.repo && busy.has(selected)) {
+    } else if (autoConfirm && confirmVisible() && !locked && autoAttemptedRepo !== item.repo) {
+      if (countdown?.repo !== item.repo || countdown?.task !== selected) startCountdown(item);
+    } else if (autoAttemptedRepo === item.repo && !locked) {
       stopCountdown();
       pause.hidden = false;
-      countdownLine.textContent = "正在处理…";
-    } else if (autoConfirm && confirmVisible() && !locked && blockedRepo !== item.repo) {
-      if (countdown?.repo !== item.repo || countdown?.task !== selected) startCountdown(item);
+      countdownLine.textContent = issue
+        ? "自动未创建，可点「立即创建」或「换一个」"
+        : "自动未确认，可点「立即确认」或「换一个」";
     } else if (autoConfirm && countdown?.repo === item.repo && countdown?.task === selected) {
       // A background refresh must not discard pause state.
       return;
@@ -311,7 +319,7 @@
     try {
       const seq = ++revision;
       const user = currentLogin();
-      if (login !== user) { drafts.clear(); blockedRepo = null; editing = null; form.hidden = true; setNotice(""); stopCountdown(); }
+      if (login !== user) { drafts.clear(); autoAttemptedRepo = null; editing = null; form.hidden = true; setNotice(""); stopCountdown(); }
       login = user;
       const state = await chrome.runtime.sendMessage({ type: "ghia-status", login });
       if (seq !== revision) return;

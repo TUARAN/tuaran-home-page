@@ -493,7 +493,7 @@ export function PracticeChapters() {
               <TaskBlock id="juejin-tasks" badge="掘" title="掘金 · 七项" summary="签到补签 · 发布沸点 · 写文章草稿 · 首页文章和沸点的点赞与评论">
                 <ul className="list-disc space-y-2 pl-5">
                   <li id="juejin-checkin" className="scroll-mt-24"><strong>签到补签</strong>　每天在签到页确认今日签到，再通过日历逐个补签。只点击页面提供的入口与确认弹窗。签到未确认时等待 15 分钟再检查。</li>
-                  <li id="juejin-pin" className="scroll-mt-24"><strong>发布沸点</strong>　在沸点编辑页用 AI 资讯写一条技术沸点并发布。默认中档，每次间隔约 25～35 分钟，每天最多 2 条。</li>
+                  <li id="juejin-pin" className="scroll-mt-24"><strong>发布沸点</strong>　在沸点编辑页用 AI 资讯写一条技术沸点并发布。像刷到消息后随口说一句：讲清最抓人的事实，最多补一句自然反应；没有新信息就收尾，不写「从标题看」「具体效果如何」「仍需更多信息」「有待观察」等套话和凑字数分析。默认中档，每次间隔约 25～35 分钟，每天最多 2 条。</li>
                   <li id="juejin-article" className="scroll-mt-24"><strong>写文章草稿</strong>　在文章编辑页生成技术文章，只保存到草稿箱，发布由你决定。每天最多保存 1 篇。保存未确认时先核对草稿箱。</li>
                   <li id="juejin-feed-article-like" className="scroll-mt-24"><strong>首页文章点赞</strong>　从首页推荐流选一篇文章，跳过自己的内容和已点赞的文章，点击后核对点赞状态。</li>
                   <li id="juejin-feed-article-comment" className="scroll-mt-24"><strong>首页文章评论</strong>　打开文章详情，针对正文的一个细节写一句短评，最多 30 字，不提问、不引导互动。对话里显示确认卡，10 秒无操作自动发送。可提前确认或点「跳过」取消。</li>
@@ -504,7 +504,7 @@ export function PracticeChapters() {
               </TaskBlock>
               <TaskBlock id="xhs-tasks" badge="红" title="小红书 · 三项" summary="评论推荐页 · 发布笔记 · 调整笔记可见">
                 <ul className="list-disc space-y-2 pl-5">
-                  <li id="xhs-comment" className="scroll-mt-24"><strong>评论推荐页</strong>　在推荐页打开别人的笔记，读标题、正文和已有评论后写 12～40 字评论。跳过自己的、没有文字的和已经评论过的笔记。</li>
+                  <li id="xhs-comment" className="scroll-mt-24"><strong>评论推荐页</strong>　在推荐页打开别人的笔记，读标题、正文和已有评论后写 12～40 字评论。参考 X 的自然回帖口吻：短、口语、有网感，针对具体内容接一句；禁止「不是 A 而是 B」这类假对比，不写客服腔、小作文或互动钩子。跳过自己的、没有文字的和已经评论过的笔记。</li>
                   <li id="xhs-poster" className="scroll-mt-24"><strong>发布笔记</strong>　在创作服务平台发文页用当天或最近 48 小时的 AI 资讯写图文笔记并发布。标题不超过 20 字，不自动加话题。</li>
                   <li id="xhs-private" className="scroll-mt-24"><strong>调整笔记可见</strong>　在笔记管理页按所选时间范围扫描。评论超过 10 条的设为公开可见，其余点赞不足 100 的设为仅自己可见。无法确认评论数时不设为私密。跳过已符合目标的笔记，保存后重新打开弹窗核验。</li>
                   <li><strong className="text-[var(--site-ink)]">运行界面</strong>：评论推荐页在 xiaohongshu.com 推荐页和笔记详情；发布笔记在创作服务平台（creator.xiaohongshu.com）发文页；调整笔记可见在创作服务平台笔记管理页。面板在这些页面右侧，看板里勾选任务、改频率、看今日次数。</li>

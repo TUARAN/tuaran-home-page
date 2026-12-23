@@ -31,7 +31,7 @@ test('project portfolio and AI planning are embedded in the unified project cent
   const maintenance = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/projects')
   assert.deepEqual(
     listWorkspaceChildren(maintenance).filter((item) => item.href === '/admin/ops').map((item) => [item.href, item.label]),
-    [['/admin/ops', '任务中心']],
+    [],
   )
   assert.equal(getWorkspaceHubProps('/admin/projects').title, '站点维护')
 })

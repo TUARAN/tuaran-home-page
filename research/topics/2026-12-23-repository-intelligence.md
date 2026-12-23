@@ -37,7 +37,7 @@ README 描述的分析结果默认写入 **`docs/codebase-context/`**，典型�
 
 技能约定：**只在该目录写入**；不改业务代码、不跑服务、不碰数据；若要改 `.gitignore` 或 `AGENTS.md` 须先询问。[1]
 
-![GitHub 仓库 README 截图：含 architectural memory、Analyze my repository 提示与 docs/codebase-context 目录名](/research-media/2026-12-23-repository-intelligence/02-github-readme-top.png)
+![GitHub 仓库 README 局部：architectural memory、Analyze my repository 提示与安装说明](/research-media/2026-12-23-repository-intelligence/02-github-readme-top.png)
 
 ## 证据标签是什么意思
 

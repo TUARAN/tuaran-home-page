@@ -1,5 +1,6 @@
 import { getOptionalRequestContext } from '@cloudflare/next-on-pages'
 
+import { writingDayFiles } from '../../../../lib/admin/creationDesks'
 import { getOwnerOrReject } from '../../../../lib/admin/adminAuth'
 import { revertDraftPreflightResponse } from '../../../../lib/admin/adminRoutes'
 import { resolveReservedArticleSlug } from '../../../../lib/article/articleReservedSlugs'
@@ -63,6 +64,10 @@ export async function GET(req) {
         await listStoredResearch(getD1()),
         { refresh: url.searchParams.get('refresh') === '1' },
       )
+      const writingDate = url.searchParams.get('writingDate')
+      if (writingDate && url.searchParams.get('queue') === '1') {
+        return Response.json({ items: writingDayFiles(queue, writingDate) }, { headers })
+      }
       if (url.searchParams.get('published') === '1') {
         return Response.json({
           repo: queue.repo,

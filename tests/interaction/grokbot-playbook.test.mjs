@@ -103,15 +103,18 @@ test('experiment records include 2026-12-04 run (#818)', () => {
   assert.match(novRun.window, /107 批/)
 })
 
-test('grokbot page uses category tabs and follow-first builders', async () => {
-  const [page, client] = await Promise.all([
+test('grokbot chapter is embedded in theory practice and legacy route redirects', async () => {
+  const [page, theory, legacy, client] = await Promise.all([
+    readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/grokbot/page.jsx', import.meta.url), 'utf8'),
+    readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/page.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/grokbot/page.jsx', import.meta.url), 'utf8'),
     readFile(new URL('../../app/(site)/resources/big-interaction-whitepaper/grokbot/GrokbotPlaybook.jsx', import.meta.url), 'utf8'),
   ])
-  assert.match(page, /GrokbotPlaybook/)
-  assert.match(page, /loadGrokbotBotCodeSections/)
-  assert.match(page, /关注类/)
-  assert.doesNotMatch(page, /GROKBOT_PLAYBOOK_VERSION/)
+  assert.match(page, /redirect\(\x27\/theory#grokbot\x27\)/)
+  assert.match(theory, /id="grokbot" number=\{20\}/)
+  assert.match(theory, /GrokbotPlaybook/)
+  assert.match(theory, /loadGrokbotBotCodeSections/)
+  assert.doesNotMatch(theory, /GROKBOT_PLAYBOOK_VERSION/)
   assert.match(client, /复制指令/)
   assert.match(client, /categoryNav/)
   assert.match(client, /关注类/)

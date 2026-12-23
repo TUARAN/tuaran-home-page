@@ -423,13 +423,21 @@
       return grouped;
     }).join("\n\n");
   }
+  const PIN_FILLER_RE = /从标题看|文章标题(?:直白地)?点出主题|内容应涉及|这类(?:问题|[^。！？!?]{0,16}(?:价值|意义|核心|关键))|具体效果如何|哪些环节(?:真正)?省心|仍需(?:看|要)?更多?信息|仍需看原文|目前只能确认|有待观察|值得(?:继续)?观察|后续(?:表现)?值得关注|还需(?:进一步)?(?:验证|观察)|尚需验证|才能真正判断|才能判断|而非停留在/u;
+  function stripPinFiller(value) {
+    return String(value || "").split(/\n+/).map((paragraph) => {
+      const sentences = paragraph.match(/[^。！？!?]+[。！？!?]*/g) || [paragraph];
+      return sentences.filter((sentence) => !PIN_FILLER_RE.test(sentence)).join("").trim();
+    }).filter(Boolean).join("\n\n");
+  }
   function cleanGenerated(raw, task) {
     let parsed;
     try { parsed = JSON.parse(String(raw || "").replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch { throw new Error("模型没有返回有效 JSON"); }
     const title = String(parsed.title || "").trim().slice(0, 80);
-    const body = String(parsed.body || "").trim();
+    let body = String(parsed.body || "").trim();
     const sourceUrl = String(parsed.sourceUrl || "").trim();
     if (!/^https:\/\//.test(sourceUrl)) throw new Error("缺少资讯来源链接");
+    if (task === "pin") body = stripPinFiller(body);
     if (task === "pin" && (body.length < 40 || body.length > 900)) throw new Error("沸点长度不合适");
     if (task === "pin" && /(?:https?:\/\/|www\.|(?:[a-z0-9-]+\.)+(?:com|cn|org|net|io|ai|dev|app)(?:\/|\b))/i.test(body)) throw new Error("沸点正文不能包含链接");
     if (task === "article" && (!title || body.length < 400)) throw new Error("文章内容不完整");
@@ -443,7 +451,7 @@
     listMakeupDayElements, makeupPendingOnPage, pickMakeupDayElement, pickMakeupActivateTargets, checkinReward, makeupModalVisible,
     pickMakeupConfirmButton, pickMakeupSuccessDismiss, pickMakeupDismissButton, makeupBlockedText,
     makeupStepDelayMs, activateElement, activateElementInPage,
-    reportDays, recordDay, completedState, draftSavedStatus, formatPinBody, cleanGenerated
+    reportDays, recordDay, completedState, draftSavedStatus, formatPinBody, stripPinFiller, cleanGenerated
   };
   root.JuejinInteractionCore = api;
   if (typeof module === "object" && module.exports) module.exports = api;

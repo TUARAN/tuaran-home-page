@@ -1,12 +1,12 @@
 // 公开导航：产品入口 + 读本。运营工具在登录后的 /x-workbench/ops。
-// short 用在顶栏（品牌已是 X大互动，不再逐项重复「大互动」）；label 用在页头与上一页 / 下一页。
+// short 用在顶栏；label 用在页头与上一页 / 下一页。产品入口统一叫「大互动智能体」。
 // 顶栏只露出每个分组的首个入口；读本内的二级入口在 XPage 的读本导航里切换。
 export const WORKBENCH_MENU_GROUPS = [
   {
     id: 'product',
     label: '产品',
     items: [
-      { id: 'agents', label: '大互动智能体', short: '智能体', href: '/x-workbench#agents' },
+      { id: 'agents', label: '大互动智能体', short: '大互动智能体', href: '/x-workbench#agents' },
     ],
   },
   {

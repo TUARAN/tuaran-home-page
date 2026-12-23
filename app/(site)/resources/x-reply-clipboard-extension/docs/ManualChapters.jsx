@@ -98,7 +98,7 @@ const VERSION_ERAS = [
 ]
 
 const PLATFORM_ROWS = [
-  ['X', 'x.com 任意页面右侧', '评论 3、点赞 2、关注 4、发帖 6、社群 2、清理 2，共 19 项', '同账号一个共享执行页签，十九项按队列轮班', '高频：按任务分档，日上限与冷却见第六章', '时间线、通知和社群里持续有回应；每日报告按任务计数'],
+  ['X', 'x.com 任意页面右侧', '评论 3、点赞 2、关注 4、发帖 6、社群 2、清理 2，共 19 项', '同账号一个共享执行页签，十九项按队列轮班', '高频：按任务分档，日上限与冷却见第十章', '时间线、通知和社群里持续有回应；每日报告按任务计数'],
   ['掘金', 'juejin.cn 页面右侧', '签到补签、发布沸点、写文章草稿和四项首页互动，共 7 项', '签到页、沸点发布页、文章编辑页、首页及详情页', '每天最多发布 2 条沸点、保存 1 篇文章草稿', '签到补签，文章进草稿箱等你审'],
   ['小红书', 'xiaohongshu.com 推荐页与创作服务平台右侧', '评论推荐页、发布笔记、调整笔记可见，共 3 项', '推荐页笔记详情、创作平台发文页、笔记管理页', '评论默认中档，每轮 12～20 条、轮间休息 90～150 分钟；笔记默认 25～35 分钟一篇', '别人的笔记下留 12～40 字评论；AI 资讯图文笔记；低互动旧笔记自动收为仅自己可见'],
   ['GitHub', 'github.com 右侧面板', 'Star 仓库、创建 Issue', '公开仓库', '每 30 分钟发现，逐项确认', '看板显示执行结果'],
@@ -234,10 +234,10 @@ export function PracticeChapters() {
               </table>
             </div>
             <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">跨平台发长文不在插件的主路线上：步骤长、平台差异大的发布交给 ego lite 上的浏览器智能体，插件负责高频、动作短的页面内互动。分派规则与原因见<a href="#executor-review" className="underline underline-offset-2">第二十二章 发文章交给浏览器，互动留在插件</a>。</p>
-            <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">「十九项」「共享执行页签」「排班排序」只指 X。掘金、小红书、CSDN 各有自己的任务清单，规则、运行界面与效果预期分别写在第四章对应小节。效果预期是任务按默认设置跑满时能看到的结果，不代表涨粉或阅读量承诺。</p>
+            <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">「十九项」只指 X；「共享执行页签」「排班排序」「频率与设置」是各平台共用的调度模型。各平台的任务清单、默认值、运行界面与效果预期分别写在第四章对应小节。效果预期是任务按默认设置跑满时能看到的结果，不代表涨粉或阅读量承诺。</p>
             <h3 className="text-[14px] font-semibold text-[var(--site-ink)]">频率分层</h3>
             <ul className="list-disc space-y-2 pl-5">
-              <li><strong>X</strong>：多任务队列、日上限与冷却以本章「频率与设置」为准；六个智能体账号由 ego 分配置文件登录，站点汇总日报。</li>
+              <li><strong>X</strong>：多任务队列、日上限与冷却以本章「频率与设置」的 X 小节为准；六个智能体账号由 ego 分配置文件登录，站点汇总日报。</li>
               <li><strong>掘金</strong>：签到页打开后自动尝试今日签到与待补签；补签只通过日历点击与弹窗确认（约 3～5 秒一步），不经公开签到 API。面板为对话式智能体（芯片「签到并补签」与自然语言），模型与 X 共用社区邀请码。按北京时间每天最多发布 2 条沸点、保存 1 篇文章草稿；沸点默认中档（约 25～35 分钟），文章默认慢档（约 50～70 分钟）。到期任务只在当前活动标签页属于掘金时开页执行。</li>
               <li><strong>小红书</strong>：推荐页按面板频率打开别人的笔记，读标题、正文和已有评论，由默认模型或自定义模型写 12～40 字评论；评论推荐页默认中档（每轮 12～20 条，成功后等待 8～16 秒，轮间休息 90～150 分钟），已经评论过、没有文字或属于本人的笔记会跳过。发布笔记在创作服务平台发文页用当天或最近 48 小时的 AI 资讯写图文笔记，默认中档（发布成功后等待 25～35 分钟），不自动填写话题。调整笔记可见在创作平台笔记管理页按最近 7 天、1 个月、3 个月或全部笔记（默认 1 个月）扫描当前已加载卡片：评论数大于 10 设为公开可见，其余点赞低于 100 设为仅自己可见，每篇保存后重新打开权限弹窗核验。模型与社区邀请码与 X、掘金共用；调整笔记可见的权限下拉框需要 Chrome debugger 发送真实鼠标事件，仅在该页使用、单次点击后解除附加。</li>
               <li><strong>CSDN</strong>：通过 CSDN 官方「粉丝群发」的私信通道推送新文章，默认预置参考文案与两篇文章链接，群发对象可选全部粉丝、活跃粉丝或已购买专栏粉丝；看板显示粉丝数与本周剩余群发次数，文案可在「我的」修改（最多 300 字）。发送成功后自动暂停排班，避免重复推送同一批文章；修改新文案后可重新开启。沿用统一扩展的社区回执密钥。</li>
@@ -262,8 +262,8 @@ export function PracticeChapters() {
             <p className="text-[12px] leading-6 text-[var(--site-faint)]">工程细则见仓库 <code className="text-[11px]">docs/specs/big-interaction-multi-platform.md</code>。</p>
           </Section>
 
-          <Section id="flow" index="六" title="运行与任务窗口" summary="结构图与 X 的共享执行页签、排班台；其他平台的运行界面见第四章">
-            <p className="m-0 text-[13px] leading-6">四个平台共用同一套面板外壳、模型设置与回执链路。本章的执行页签、排班台和十九项队列以 X 为准；掘金、小红书、CSDN 每个平台只维护一个执行页签，一次跑一个任务，任务在哪个页面跑、面板上看什么，写在第四章各平台小节。</p>
+          <Section id="flow" index="六" title="运行与任务窗口" summary="结构图与 X 的共享执行页签、排班台；各平台共用同一调度模型，运行界面见第四章">
+            <p className="m-0 text-[13px] leading-6">四个平台共用同一套面板外壳、模型设置与回执链路。本章的执行页签、排班台和队列先以 X 为例说明；X、掘金、小红书、CSDN、GitHub 各自维护一个执行页签和一个任务队列，一次跑一个任务，任务在哪个页面跑、面板上看什么，写在第四章各平台小节。</p>
             <div id="system-architecture" className="scroll-mt-24 space-y-5 rounded-2xl border border-[var(--site-line)] bg-[var(--site-panel)] p-4 md:p-5">
               <div id="system-architecture-v5" className="scroll-mt-24 space-y-3">
                 <h3 className="m-0 text-[15px] font-semibold text-[var(--site-ink)]">系统结构图 · v5 智能体 Harness</h3>
@@ -380,10 +380,10 @@ export function PracticeChapters() {
             </p>
           </Section>
 
-          <Section id="tasks" index="八" title="各平台任务规则" summary="X 十九项 · 掘金七项 · 小红书三项 · CSDN 一项">
+          <Section id="tasks" index="八" title="各平台任务规则" summary="X 十九项 · 掘金七项 · 小红书三项 · CSDN 一项 · GitHub 两项">
             <p>每个平台的任务卡都放在面板「看板」里：勾选加入排班，或点「立即执行」。下面按平台分节，每节依次写任务、运行界面、频率与上限、效果预期和边界。X 任务最多，细则也最长；其他平台先打开对应网站，面板才会出现，任务才会跑。</p>
             <h3 id="x-tasks" className="scroll-mt-24 m-0 pt-1 text-[16px] font-semibold text-[var(--site-ink)]">X · 十九项</h3>
-            <p className="m-0">面板在 x.com 任意页面右侧。十九项共用同一账号的一个执行页签，按第五章的队列轮班；频率与日上限见第六章，风控冷却见第八章。效果预期：时间线和通知里持续有回应，关注与回关按小批次推进，每日报告和站长后台按任务计数。</p>
+            <p className="m-0">面板在 x.com 任意页面右侧。十九项共用同一账号的一个执行页签，按第九章的队列轮班；频率与日上限见第十章，风控冷却见第十二章。效果预期：时间线和通知里持续有回应，关注与回关按小批次推进，每日报告和站长后台按任务计数。</p>
             <div id="task-shelf" className="scroll-mt-24 space-y-3">
               <h3 className="m-0 text-[15px] font-semibold text-[var(--site-ink)]">任务货架</h3>
               <p>能运行的任务按队列上，跑完一次回到队尾。还没到时间的先跳过，跳过时不挪位置。这句只在任务货架说明，任务页底部不再重复。</p>
@@ -425,8 +425,8 @@ export function PracticeChapters() {
                   <li>三项评论任务共用上面的递增冷却；排班开着时会先让出执行页签，到期后先执行评论回复，直到有一条评论成功再按原队列轮换。普通轮次和周期等待可“立即开始”，风控冷却不能跳过。</li>
                 </ul>
               </TaskBlock>
-              <TaskBlock id="reply-dm" badge="信" title="回复私信" summary="个人会话 · 手动启动">
-                <p>在任务卡点「打开私信」，再点「开始检查并回复」。只检查列表前 10 个个人会话，跳过群聊。最近最多 8 条文字会交给已配置的模型，自动回复问候和简单问题。打开会话可能标为已读。勾选「每 10 分钟检查」可重复执行，检查时请勿同时操作会话。</p>
+              <TaskBlock id="reply-dm" badge="信" title="回复私信" summary="个人会话 · 默认不排班">
+                <p>勾选任务卡左侧加入排班后，后台按队列复用共享执行页签打开私信页；每轮检查完让出页签，约 10 分钟后再次排班。只检查列表前 10 个个人会话，跳过群聊。最近最多 8 条文字会交给已配置的模型，自动回复问候和简单问题。打开会话可能标为已读。默认不进排班；不勾选时仍可点「打开私信」手动启动，在页面内勾选「每 10 分钟检查」可重复执行，检查时请勿同时操作会话。</p>
               </TaskBlock>
               <TaskBlock id="likes" badge="赞" title="点赞管理" summary="点赞帖子 · 点赞评论">
                 <ul className="list-disc space-y-2 pl-5">
@@ -530,12 +530,30 @@ export function PracticeChapters() {
             </div>
           </Section>
 
-          <Section id="schedule-order" index="九" title="排序（X）" summary="X 侧空档出现时，谁先拿到共享页签；其他平台按到期先后，一次一个">
-            <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">空档出现时，只在已经可以跑的任务里按队列往后排。可以跑的条件：已参与排班，没有手动停止，自己的冷却和间隔已经到点。转发站长帖当天已经发过不再入队。发布文字图片帖只在所选每天条数对应的北京时间档位的 15 分钟内入队。发送社群问候只在 08:00 / 12:00 / 22:00 各 15 分钟内入队。点「立即开启」可以跳过普通等待；共享关注冷却和发布文字图片帖档位不能靠手动跳过。</p>
+          <Section id="schedule-order" index="九" title="排班排序" summary="所有平台共用单执行页签、到期轮换和手动优先；各平台只排自己的任务队列">
+            <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">所有平台共用同一套排班模型：每个平台只维护自己站点的一个执行页签，按到期顺序一次只跑一个任务。X、掘金、小红书、CSDN、GitHub 各自保存任务、队列、冷却与上限，不同平台的排队和额度互不占用。对应站点没有打开页签时只等待，不自动开新页签或窗口；已有站点页签时，后台复用它并切到任务页。</p>
+            <div className="rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] px-4 py-3 text-[13px] leading-6">
+              <strong className="text-[var(--site-ink)]">所有平台共用的三步：</strong>
+              <ol className="mt-2 list-decimal space-y-2 pl-5">
+                <li><strong>排队：</strong>只在当前平台已经可以跑的任务里按队列往后排。可以跑的条件是已参与排班、没有手动停止、自己的冷却、间隔和入队窗口已经到点，且没有超过每日或每周上限。点过「立即开启」或手动执行的任务优先；轮到一项并完成一轮、一篇或一次确认成功后，它回到该平台队尾。未到时间、未排班、被手动停止或受冷却/上限限制的任务先跳过，跳过时留在原位。</li>
+                <li><strong>让位：</strong>手动启动会先安全停止当前占用并保存进度，再切到所选任务；启动未确认时先等待确认并按失败次数重试，连续失败后停止自动重试。共享关注冷却、平台每日/每周额度、平台风控和单任务冷却都不能靠手动跳过。</li>
+                <li><strong>恢复：</strong>每个平台一次只跑一个任务；成功、完成本轮或需要等待时把执行页签交回队列，其他已排班且到期的任务继续。受限、未确认或失败时保存原因、下次重试时间和进度，冷却期间其他可运行任务照常轮换。</li>
+              </ol>
+            </div>
+            <h3 className="m-0 text-[15px] font-semibold text-[var(--site-ink)]">各平台队列范围</h3>
+            <ul className="list-disc space-y-2 pl-5 text-[13px] leading-6 text-[var(--site-ink)]">
+              <li><strong>X</strong>：同一 X 登录账号共用一个执行页签。评论三项、回复私信、点赞两项、关注四项、发帖与清理等任务进入同一队列；固定开局顺序和默认值见下方 X 小节。</li>
+              <li><strong>掘金</strong>：一个掘金执行页签。签到补签、发布沸点、写文章草稿、首页文章和首页沸点的点赞与评论按任务清单到期轮换；签到补签和发布类任务跑完即让出，其他任务等待自己的间隔。首页四项互动分别计时，至少间隔 10 分钟，每天各最多提交 10 次。</li>
+              <li><strong>小红书</strong>：一个共享执行页签，推荐页和创作服务平台按任务切换页面。评论推荐页、发布笔记、调整笔记可见按到期顺序一次一项；发布笔记和调整可见可能需要重新装载页面后继续。</li>
+              <li><strong>CSDN</strong>：一个 CSDN 执行页签，当前只有群发粉丝私信一项。剩余次数、文案和群发对象一并处理；发送成功后自动暂停排班，修改文案后可再次开启。</li>
+              <li><strong>GitHub</strong>：GitHub 的发现与确认队列独立于 X 队列。Star 需要你在首页对话确认（10 秒倒计时可不操作自动执行），创建 Issue 也需确认；确认后的 Issue 队列每分钟最多执行一项，浏览器会话结束后待执行队列清空。</li>
+            </ul>
+            <h3 className="m-0 text-[15px] font-semibold text-[var(--site-ink)]">X 的队列细节</h3>
+            <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">X 侧空档出现时，只在已经可以跑的任务里按队列往后排。可以跑的条件：已参与排班，没有手动停止，自己的冷却和间隔已经到点。转发站长帖当天已经发过不再入队。发布文字图片帖只在所选每天条数对应的北京时间档位的 15 分钟内入队。发送社群问候只在 08:00 / 12:00 / 22:00 各 15 分钟内入队。点「立即开启」可以跳过普通等待；共享关注冷却和发布文字图片帖档位不能靠手动跳过。</p>
             <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">队列按三步走。</p>
             <ol className="list-decimal space-y-2 pl-5 text-[13px] leading-6 text-[var(--site-ink)]">
 
-              <li>开局顺序固定：评论回复、评论首页、评论大V、发布文字图片帖在前；接着是发布热点帖、发布X主题帖、发布小红书帖、写文章、转发站长帖、分发社群帖、发送社群问候、回关粉丝、关注候选；然后是点赞帖子、点赞评论；最后是清理未回关、清理非简中、清理低质帖、清理差评论。任务卡片不显示分数。新装上的队列按这个先后排开。一项跑完就移到队尾，之后按当时的队列走。</li>
+              <li>开局顺序固定：评论回复、回复私信、评论首页、评论大V、发布文字图片帖在前；接着是发布热点帖、发布X主题帖、发布小红书帖、写文章、转发站长帖、分发社群帖、发送社群问候、回关粉丝、关注候选；然后是点赞帖子、点赞评论；最后是清理未回关、清理非简中、清理低质帖、清理差评论。任务卡片不显示分数。新装上的队列按这个先后排开。一项跑完就移到队尾，之后按当时的队列走。</li>
 
               <li>点过「立即开启」的任务排到队首。</li>
               <li>轮到一项并且它能运行，就跑一次，然后回到队尾。还没到时间、被手动停止或未参与排班的先跳过，跳过时留在原位。</li>
@@ -543,7 +561,38 @@ export function PracticeChapters() {
             <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">排班台右上角「开始」开启整条队列。正在进行的评论计划占住页签，直到本次计划做完并进入休息。进入「启停与设置」点「立即开启当前任务」会安全停止当前操作，随后切换到手动选择的任务；启动确认中的旧任务也会让位。手动任务仍占用执行位或有有效启动请求时优先；进入冷却、启动重试等待或完成本轮并让出执行位后，其他已勾选且到期的任务可以运行。评论任务的风险冷却结束后可恢复有效的手动请求；已结束的手动任务不再锁住队列。手动停止这项任务后恢复自动排班；手动开启另一项会改以新任务为准。若要整条队列重新自动轮换，可先「暂停全部」，再点「启动已选任务」。共享关注冷却、风控和平台限制仍需遵守。</p>
           </Section>
 
-          <Section id="agent-frequency" index="十" title="频率与设置（X）" summary="X 的默认值、修改位置和一天大约能做多少；其他平台的频率写在第四章">
+          <Section id="agent-frequency" index="十" title="频率与设置" summary="所有平台共用的频率原则、默认值与设置入口；X 的详细日量和速度表见 X 小节">
+            <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">频率是每个平台、每个任务自己的属性：包括默认速度、最小间隔、每日或每周上限、允许运行的时间窗口、失败重试和冷却。各平台的统计、额度和冷却分开计算；在 X 用完额度不会减少掘金、小红书、CSDN 或 GitHub 的额度，反之亦然。</p>
+            <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">运行前会检查：已参与排班、未手动停止、自己的间隔和冷却已到、仍在计数上限和入队窗口内。普通等待可以用「立即执行」跳过；平台每日或每周上限、共享关注冷却、平台风控冷却和未确认重试不能靠手动跳过。失败、未确认或受限时，按各平台规则保存原因与下次重试时间；成功后按任务规则回到队尾或等待下次排班。</p>
+            <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">模型、提示词、账号人格和外观在所有平台共用一套，可在「我的」按平台覆盖模型设置；各平台任务频率在对应看板的任务卡修改，具体页面和任务说明见第四章各平台小节。下表汇总各平台常用默认值与设置入口。</p>
+            <div id="platform-frequency" className={`scroll-mt-24 ${tableStyles.frame}`}>
+              <table data-table-style="custom" className={`${tableStyles.table} min-w-[720px]`}>
+                <caption className="px-4 py-3 text-left text-[14px] font-semibold text-[var(--site-ink)]">各平台常用频率、上限与设置入口</caption>
+                <thead className="bg-[var(--site-panel)] text-[var(--site-faint)]">
+                  <tr>
+                    <th className="px-4 py-2 font-semibold text-left">平台</th>
+                    <th className="px-4 py-2 font-semibold text-left">常用默认频率与上限</th>
+                    <th className="px-4 py-2 font-semibold text-left">在哪里设置或查看</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ['X', '评论三项共用每天 900～1100 条额度；回复私信每轮后约 10 分钟；点赞、发帖、关注、清理按各自速度档和上限；回关粉丝和关注候选一次 5、10 或 15 人', '看板任务卡「查看」展开后的设置区（X 称「启停与设置」）；回复私信和模型等见「我的」；X 的详细日量和速度表见下方 X 小节'],
+                    ['掘金', '每日签到补签；发布沸点默认中档约 25～35 分钟、每天最多 2 条；写文章草稿默认慢档约 50～70 分钟、每天最多 1 篇；首页文章和沸点的点赞、评论每项至少间隔 10 分钟、每天最多 10 次', '看板任务卡频率下拉；模型与邀请码在「我的」；运行页面见第四章掘金小节'],
+                    ['小红书', '评论推荐页默认中档（每轮 12～20 条，成功后等 8～16 秒，轮间 90～150 分钟）；发布笔记默认中档（发布成功后等 25～35 分钟）；调整笔记可见按所选时间范围扫描', '看板任务卡频率；模型与邀请码在「我的」；运行页面见第四章小红书小节'],
+                    ['CSDN', '群发次数由 CSDN 官方粉丝群发的每周剩余次数决定；文案最多 300 字；发送成功后自动暂停排班', '看板查看粉丝数与本周剩余次数；文案和群发对象在「我的」；详见第四章 CSDN 小节'],
+                    ['GitHub', '发现仓库默认每 30 分钟；Star 确认卡倒计时 10 秒；Issue 确认后约 1 分钟入队，每分钟最多执行一项；失败不自动重试', '「对话」确认卡与「看板」暂停/查看；运行页面和边界见第四章 GitHub 小节'],
+                  ].map(([platform, frequency, where]) => (
+                    <tr key={platform} className="border-t border-[var(--site-line)]">
+                      <td className="px-4 py-2 text-[var(--site-ink)] align-top font-semibold">{platform}</td>
+                      <td className="px-4 py-2 text-[var(--site-ink)] align-top">{frequency}</td>
+                      <td className="px-4 py-2 text-[var(--site-ink)] align-top">{where}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <h3 className="m-0 pt-2 text-[15px] font-semibold text-[var(--site-ink)]">X 详细日量与速度表</h3>
             <div id="daily-volume" className={`scroll-mt-24 ${tableStyles.frame}`}>
               <table data-table-style="custom" className={`${tableStyles.table} min-w-[520px]`}>
                 <caption className="px-4 py-3 text-left text-[14px] font-semibold text-[var(--site-ink)]">一个账号全天排班、没有碰到 X 限制时，一天大约能做多少</caption>

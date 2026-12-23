@@ -2,6 +2,12 @@
 /* core.js and receipt.js loaded by parent service worker importScripts */
 
 const NEWS_URL = "https://hn.algolia.com/api/v1/search_by_date?tags=story&query=AI&hitsPerPage=30";
+const PIN_PROMPT = [
+  "根据给出的资讯标题和链接，写一条中文技术沸点。",
+  "写法：像刷到消息后随口说一句。先用一两句把新闻里最抓人的事实说清楚，最多再补一句自己的自然反应或判断；没有新的具体信息就收尾，不硬凑第二段。风格参考（不要照抄）：有报道指出，AI 正在改动人类原创的设计，并且让不少人感到愤怒。报道提到节日贺卡、Canva 和 Vistaprint 等场景。",
+  "不要写得中规中矩或像摘要稿。不要用“从标题看”“这类问题在于”“具体效果如何”“哪些环节真正省心”“仍需看原文细节才能判断”“仍需更多信息”“目前只能确认”“有待观察”“后续值得关注”这类套话、免责声明和凑字数分析。没有素材明确指出的内容就不要说；不编造数据、人物、经历或结论。不要反问，不要总结行业价值或趋势。",
+  "只写标题和摘要能确认的事实及一句自然看法。正文 40～180 字，分成 1～3 个短段落，段落之间用两个换行符分隔，不要包含来源链接、网址或域名。返回 JSON：{\"title\":\"\",\"body\":\"\",\"sourceUrl\":\"\"}。sourceUrl 仅作为校验字段原样返回，不要写入 body。"
+].join("\n");
 const SCHEDULER_KEY = "jjiaScheduler";
 let claimQueue = Promise.resolve();
 let schedulerQueue = Promise.resolve();
@@ -121,7 +127,7 @@ async function generate(task) {
   const item = items.find((candidate) => !used.has(String(candidate.objectID))) || items[0];
   if (used.has(String(item.objectID))) throw new Error("资讯已经用完，请稍后再试");
   const system = task === "pin"
-    ? "根据给出的资讯标题和链接，写一条中文技术沸点。只写可从标题确认的事实和自己的观察，不编造细节。正文 80～180 字，分成 2～3 个短段落，段落之间用两个换行符分隔，不要包含来源链接、网址或域名。返回 JSON：{\"title\":\"\",\"body\":\"\",\"sourceUrl\":\"\"}。sourceUrl 仅作为校验字段原样返回，不要写入 body。"
+    ? PIN_PROMPT
     : "根据给出的资讯标题和链接，写一篇中文技术文章，至少 500 字。仅把标题可确认的内容写成事实；其余写明确的分析、实践方法或待核实问题。不要编造数据、引言或产品功能。返回 JSON：{\"title\":\"\",\"body\":\"Markdown 正文\",\"sourceUrl\":\"\"}。sourceUrl 原样返回。";
   const result = await chat({
     messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({ title: item.title, sourceUrl: item.url }) }],

@@ -889,7 +889,7 @@ test('GitHub 自动发现候选，公共面板展示可编辑的 Issue，不要�
   ctx.setInterval = () => {}
   const requests = []
   ctx.chrome = {
-    runtime: { getManifest: () => ({ version: '5.44.0' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
+    runtime: { getManifest: () => ({ version: '5.44.1' }), sendMessage: async msg => { requests.push(msg); return { jobs: [] } } },
     storage: { onChanged: { addListener() {} }, local: { get: async () => ({
       'ghiaDiscover:alice:issue-create': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
     }) } }
@@ -934,7 +934,7 @@ test('GitHub 确认失败保留候选，后台刷新不会误报成功或重新�
   ctx.clearTimeout = fn => timers.delete(fn)
   let changed
   ctx.chrome = {
-    runtime: { getManifest: () => ({ version: '5.44.0' }), sendMessage: async msg => { requests.push(msg); return msg.type === 'ghia-star' ? { error: '账号不一致' } : { jobs: [] } } },
+    runtime: { getManifest: () => ({ version: '5.44.1' }), sendMessage: async msg => { requests.push(msg); return msg.type === 'ghia-star' ? { error: '账号不一致' } : { jobs: [] } } },
     storage: { onChanged: { addListener(fn) { changed = fn } }, local: { get: async () => ({
       'ghiaDiscover:alice:repo-star': { candidate: { repo: 'someone/project', stars: 0, title: 'Broken link', body: 'Steps' } }
     }) } }

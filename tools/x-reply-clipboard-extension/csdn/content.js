@@ -55,6 +55,23 @@
     return core.normalizeUsername(readCookie("UserName"));
   }
 
+  function profileCount(label, root) {
+    const item = [...document.querySelectorAll(root)] .map((node) => (node.textContent || "").trim()).find((text) => text.endsWith(" " + label));
+    const digits = item ? item.replace(/[^\d]/g, "") : "";
+    return digits ? Number(digits) : null;
+  }
+
+  function accountProfile() {
+    const handle = loginName();
+    if (!handle) return null;
+    const nameNode = document.querySelector(".user-profile-head-name");
+    const displayName = (nameNode?.querySelector("div")?.textContent || nameNode?.textContent || "").split(/\s+/)[0].trim();
+    const followers = profileCount("粉丝", ".user-profile-head-info-r-c li");
+    const following = profileCount("关注", ".user-profile-head-info-r-c li");
+    if (!displayName && followers === null && following === null) return null;
+    return { displayName, profileUrl: `https://blog.csdn.net/${encodeURIComponent(handle)}`, followers, following };
+  }
+
   function formatTime(value) {
     const time = Number(value) || 0;
     if (!time) return "—";
@@ -1109,7 +1126,7 @@
     }).catch(() => {});
     if (receipt?.heartbeat) {
       const reportLogin = () => {
-        if (loginName()) receipt.heartbeat(loginName());
+        if (loginName()) receipt.heartbeat(loginName(), accountProfile());
       };
       reportLogin();
       setInterval(reportLogin, 120000);

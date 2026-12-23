@@ -325,7 +325,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
   if (message?.type === "jjia-community-event" || message?.type === "jjia-community-heartbeat") {
     const pending = message.type === "jjia-community-heartbeat"
-      ? JuejinCommunityReceipt.heartbeatFromBackground(message.accountHandle)
+      ? JuejinCommunityReceipt.heartbeatFromBackground(message.accountHandle, message.profile)
       : JuejinCommunityReceipt.accept(message.event);
     pending.then(sendResponse).catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;

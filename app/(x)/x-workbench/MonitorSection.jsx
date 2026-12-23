@@ -30,6 +30,32 @@ const RESULT_LABEL = { success: '成功', failed: '失败', skipped: '跳过', l
 const RESULT_CLASS = { success: u.chipOk, failed: u.chipBad, skipped: u.chipMuted, limited: u.chipWarn }
 
 const todayInShanghai = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+
+function formatProfileCount(value) {
+  return value == null ? '未采集' : new Intl.NumberFormat('zh-CN').format(value)
+}
+
+function AccountProfiles({ profiles }) {
+  if (!profiles.length) return <p className={u.hint}>还没有账号上报资料与粉丝、关注数。</p>
+  return (
+    <ul className={s.deviceList}>
+      {profiles.map((profile) => (
+        <li key={profile.accountHandle} className={u.card}>
+          <div className={s.deviceHead}>
+            <span className={s.deviceWho}>{profile.displayName || '@' + profile.accountHandle}</span>
+            <span className={u.hint}>@{profile.accountHandle}</span>
+          </div>
+          <div className={s.deviceMeta}>
+            <span>粉丝 {formatProfileCount(profile.followers)}</span>
+            <span>关注 {formatProfileCount(profile.following)}</span>
+            {profile.observedAt ? <span>采集 {ago(profile.observedAt)}</span> : null}
+          </div>
+          {profile.profileUrl ? <a className={u.hint} href={profile.profileUrl} target="_blank" rel="noreferrer noopener">账号主页 ↗</a> : null}
+        </li>
+      ))}
+    </ul>
+  )
+}
 const adjacentDate = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
 
 function EventLine({ label, event }) {
@@ -154,6 +180,16 @@ export default function MonitorSection({ platform = 'x' }) {
 
   return (
     <section id="monitor" className={u.section}>
+      {platform !== 'x' ? (
+        <div className={s.accountScene}>
+          <div className={u.sectionHead}>
+            <span className={u.sectionMark} aria-hidden="true" />
+            <h2 className={u.sectionTitle}>账号现场</h2>
+            <p className={u.sectionQ}>{platformLabel} 账号资料、粉丝数与关注数</p>
+          </div>
+          <AccountProfiles profiles={data?.accountProfiles || []} />
+        </div>
+      ) : null}
       <div className={u.sectionHead}>
         <span className={u.sectionMark} aria-hidden="true" />
         <h2 className={u.sectionTitle}>插件现场</h2>
@@ -213,6 +249,11 @@ export default function MonitorSection({ platform = 'x' }) {
         ) : null}
       </div>
 
+      <div className={u.sectionHead}>
+        <span className={u.sectionMark} aria-hidden="true" />
+        <h2 className={u.sectionTitle}>互动现场</h2>
+        <p className={u.sectionQ}>任务回执、近 14 天趋势与单日动作</p>
+      </div>
       <div className={`${u.card} ${u.flush} ${s.calendarPanel}`}>
         <button
           type="button"

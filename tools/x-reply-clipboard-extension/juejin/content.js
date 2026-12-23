@@ -970,7 +970,7 @@
       const account = await globalThis.JuejinFeed?.currentUser?.();
       if (revision !== loginRevision || !account) return;
       sessionUser = account;
-      receipt?.heartbeat?.(account);
+      receipt?.heartbeat?.(account, globalThis.JuejinFeed?.currentUserProfile?.());
     } catch { /* 登录态未确认时不续期 */ }
   }
   async function start() {

@@ -6,6 +6,7 @@
   const text = node => node?.textContent?.trim() || "";
   const send = (step, data = {}) => chrome.runtime.sendMessage({ type: "jjia-feed", step, ...data });
   let busy = false;
+  let lastProfile = null;
 
   async function until(read, timeout = 8000) {
     const end = Date.now() + timeout;
@@ -24,7 +25,17 @@
     const result = await response.json();
     const id = result?.data?.user_id;
     if (!response.ok || result.err_no !== 0 || !/^[1-9]\d+$/.test(id)) throw new Error("无法确认掘金登录账号");
+    lastProfile = {
+      displayName: String(result.data?.user_name || id).trim().slice(0, 60),
+      profileUrl: `https://juejin.cn/user/${id}`,
+      followers: Number.isSafeInteger(result.data?.follower_count) ? result.data.follower_count : null,
+      following: Number.isSafeInteger(result.data?.followee_count) ? result.data.followee_count : null
+    };
     return String(id);
+  }
+
+  function currentUserProfile() {
+    return lastProfile;
   }
 
   function candidates(spec) {
@@ -162,5 +173,5 @@
   chrome.runtime.onMessage.addListener(message => {
     if (message?.type === "jjia-feed-run") void resume();
   });
-  globalThis.JuejinFeed = { resume, currentUser };
+  globalThis.JuejinFeed = { resume, currentUser, currentUserProfile };
 })();

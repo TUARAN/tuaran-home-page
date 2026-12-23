@@ -196,6 +196,7 @@ export default function MonitorSection({ platform = 'x' }) {
             <h2 className={u.sectionTitle}>账号现场</h2>
             <p className={u.sectionQ}>{platformLabel} 账号资料、粉丝数与关注数</p>
           </div>
+          <p className={s.sectionNote}>资料更新：头像、昵称、简介、粉丝数、关注数约每 24 小时刷新一次。</p>
           <AccountProfiles profiles={data?.accountProfiles || []} />
         </section>
       ) : null}
@@ -205,6 +206,7 @@ export default function MonitorSection({ platform = 'x' }) {
         <h2 className={u.sectionTitle}>插件现场</h2>
         <p className={u.sectionQ}>{platformLabel} 账号的实时状态与历史</p>
       </div>
+      <p className={s.sectionNote}>心跳更新：插件约 1–2 分钟上报一次，5 分钟内无心跳算离线；动作成功后上报回执。</p>
 
       {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}
 
@@ -266,6 +268,7 @@ export default function MonitorSection({ platform = 'x' }) {
         <h2 className={u.sectionTitle}>互动现场</h2>
         <p className={u.sectionQ}>任务回执、近 14 天趋势与单日动作</p>
       </div>
+      <p className={s.sectionNote}>统计更新：X 日报约每小时汇总；非 X 动作回执成功后计入当日统计。</p>
       <div className={`${u.card} ${u.flush} ${s.calendarPanel}`}>
         <button
           type="button"

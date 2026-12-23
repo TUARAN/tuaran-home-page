@@ -27,7 +27,7 @@ const RESERVED_X_PATHS = new Set([
   "home", "i", "explore", "notifications", "messages", "settings", "compose",
   "search", "hashtag", "login", "logout", "signup", "intent", "share", "jobs"
 ]);
-const TASK_MODES = new Set(["timeline", "notifications", "kol", "likes-posts", "likes-replies", "poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "article", "site-forward", "community-share", "community-copy", "prune-posts", "prune-replies", "mutual-unfollow", "mutual-unfollowNonSc", "mutual-followBack", "mutual-targetFollow"]);
+const TASK_MODES = new Set(["timeline", "notifications", "reply-dm", "kol", "likes-posts", "likes-replies", "poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "article", "site-forward", "community-share", "community-copy", "prune-posts", "prune-replies", "mutual-unfollow", "mutual-unfollowNonSc", "mutual-followBack", "mutual-targetFollow"]);
 let runtimeMutation = Promise.resolve();
 let executionAlertWork = Promise.resolve();
 let resetPromise = null;
@@ -1520,6 +1520,7 @@ function taskPath(mode, { start = false, accountHandle = "", currentUrl = "", ta
     return picked ? `/${picked}` : "";
   }
   if (selected === "community-copy") return "/home";
+  if (selected === "reply-dm") return "/i/chat";
   if (selected === "community-share") return handle ? `/${handle}` : "/home";
   if (selected === "poster" || selected === "poster-en" || selected === "poster-premium" || ["poster-x", "poster-mutual", "poster-xhs"].includes(selected)) return "/home";
   if (selected === "article" || selected === "site-forward") return "/compose/articles";
@@ -1798,6 +1799,7 @@ const TASK_TITLE_LABELS = {
   timeline: "评论首页",
   kol: "评论大V",
   notifications: "评论回复",
+  "reply-dm": "回复私信",
   "likes-posts": "点赞帖子",
   "likes-replies": "点赞评论",
   poster: "发布热点帖",
@@ -2308,8 +2310,10 @@ async function focusScheduledTask(mode, sender, { start = true, accountHandle = 
   return { ok: true, mode, tabId, reused: false };
 }
 
-const FLOW_TASKS = ["notifications", "timeline", "kol", "poster-premium", "poster", "poster-en", "poster-x", "poster-mutual", "article", "site-forward", "community-share", "community-copy", "prune-posts", "prune-replies", "likes-posts", "likes-replies", "mutual-followBack", "mutual-targetFollow", "mutual-unfollow", "mutual-unfollowNonSc"];
+const FLOW_TASKS = ["notifications", "reply-dm", "timeline", "kol", "poster-premium", "poster", "poster-en", "poster-x", "poster-mutual", "article", "site-forward", "community-share", "community-copy", "prune-posts", "prune-replies", "likes-posts", "likes-replies", "mutual-followBack", "mutual-targetFollow", "mutual-unfollow", "mutual-unfollowNonSc"];
 const REPLY_TASKS = ["timeline", "notifications", "kol"];
+const REPLY_DM_GAP_MS = 10 * 60 * 1000;
+const REPLY_DM_SLICE_MS = 10 * 60 * 1000;
 const POST_TASKS = ["poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "article", "site-forward"];
 const COMMUNITY_TASKS = ["community-share", "community-copy"];
 const QUEUED_TASKS = [...FLOW_TASKS];
@@ -3012,6 +3016,7 @@ function sliceMsForMode(mode, plan) {
   if (mode === "article") return Math.max(base, ARTICLE_SLICE_MS);
   if (mode === "site-forward") return Math.max(base, SITE_FORWARD_SLICE_MS);
   if (mode === "community-share" || mode === "community-copy") return Math.max(base, COMMUNITY_SHARE_SLICE_MS);
+  if (mode === "reply-dm") return Math.max(base, REPLY_DM_SLICE_MS);
   return base;
 }
 
@@ -3047,6 +3052,7 @@ function defaultTaskPriority(mode) {
   if (["likes-posts", "likes-replies"].includes(mode)) return 6;
   if (mode === "mutual-followBack") return 7;
   if (mode === "mutual-targetFollow") return 7;
+  if (mode === "reply-dm") return 8;
   if (mode === "mutual-unfollow" || mode === "mutual-unfollowNonSc") return 3;
   if (mode === "prune-posts" || mode === "prune-replies") return 2;
   return 1;
@@ -3116,7 +3122,7 @@ function communityCopySlotOpen(now = Date.now()) {
 
 function defaultTaskRules() {
   return Object.fromEntries(QUEUED_TASKS.map((mode) => [mode, {
-    enabled: !["mutual-unfollow", "mutual-unfollowNonSc", "prune-posts", "prune-replies", "poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "article", "site-forward", "community-share", "community-copy"].includes(mode),
+    enabled: !["reply-dm", "mutual-unfollow", "mutual-unfollowNonSc", "prune-posts", "prune-replies", "poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "article", "site-forward", "community-share", "community-copy"].includes(mode),
     priority: defaultTaskPriority(mode),
     pace: ["prune-posts", "prune-replies", "mutual-unfollow", "mutual-unfollowNonSc"].includes(mode) ? "slow" : mode === "timeline" ? "boundary"
       : mode === "mutual-targetFollow" || mode === "mutual-followBack" ? "fast"
@@ -3124,7 +3130,8 @@ function defaultTaskRules() {
       : mode === "kol" || mode === "poster" || mode === "poster-en" || (mode === "poster-x" || mode === "poster-mutual" || mode === "poster-xhs") || mode === "article" || mode === "community-share" || mode === "community-copy" || ["likes-posts", "likes-replies"].includes(mode) ? "slow"
       : "medium",
     window: mode === "poster-premium" ? "day" : "all",
-      minGapMs: mode === "site-forward" ? SITE_FORWARD_RETRY_MS
+      minGapMs: mode === "reply-dm" ? REPLY_DM_GAP_MS
+      : mode === "site-forward" ? SITE_FORWARD_RETRY_MS
       : mode === "community-share" || mode === "community-copy" ? COMMUNITY_SHARE_RETRY_MS
       : mode === "article" ? articleMinGapMs("slow")
       : mode === "prune-posts" || mode === "prune-replies" ? PRUNE_MIN_GAP_MS
@@ -3145,7 +3152,7 @@ function normalizedTaskRules(value) {
       ? "slow"
       : ["slow", "medium", "fast", "turbo", "boundary"].includes(rule.pace) ? rule.pace : defaults[mode].pace;
     const likeMode = ["likes-posts", "likes-replies"].includes(mode);
-    const fallbackGap = mode === "article" ? articleMinGapMs(pace) : mode === "site-forward" ? SITE_FORWARD_RETRY_MS : mode === "community-share" || mode === "community-copy" ? COMMUNITY_SHARE_RETRY_MS : likeMode ? likeMinGapMs(pace) : (Number(defaults[mode].minGapMs) || 0);
+    const fallbackGap = mode === "reply-dm" ? REPLY_DM_GAP_MS : mode === "article" ? articleMinGapMs(pace) : mode === "site-forward" ? SITE_FORWARD_RETRY_MS : mode === "community-share" || mode === "community-copy" ? COMMUNITY_SHARE_RETRY_MS : likeMode ? likeMinGapMs(pace) : (Number(defaults[mode].minGapMs) || 0);
     const requestedGap = Number(rule.minGapMs);
     const legacyLikeGap = likeMode && requestedGap === LEGACY_LIKE_GAP_MS;
     const legacyPruneGap = mode === "prune-posts" && requestedGap === LEGACY_PRUNE_GAP_MS;
@@ -3156,7 +3163,8 @@ function normalizedTaskRules(value) {
       window: ["all", "day", "peak", "overnight"].includes(rule.window) ? rule.window : defaults[mode].window,
       // Unfollow stays on the weekly constant. Pace segments apply to post/reply cleanup only.
       // Follow-back and target-follow share the short session gap.
-      minGapMs: mode === "mutual-unfollow" || mode === "mutual-unfollowNonSc" ? UNFOLLOW_MIN_GAP_MS
+      minGapMs: mode === "reply-dm" ? REPLY_DM_GAP_MS
+        : mode === "mutual-unfollow" || mode === "mutual-unfollowNonSc" ? UNFOLLOW_MIN_GAP_MS
         : ["prune-posts", "prune-replies"].includes(mode) ? cleanupMinGapMs(pace)
         : mode === "mutual-followBack" || mode === "mutual-targetFollow" ? TARGET_FOLLOW_MIN_GAP_MS
         : mode === "site-forward"
@@ -5238,7 +5246,7 @@ async function verifyTaskRuntime(runtime, now = Date.now()) {
 }
 
 const RUNTIME_REPORT_MODES = Object.freeze([
-  "notifications", "timeline", "kol", "poster-premium", "poster", "poster-x", "poster-mutual", "article", "site-forward", "community-share",
+  "notifications", "reply-dm", "timeline", "kol", "poster-premium", "poster", "poster-x", "poster-mutual", "article", "site-forward", "community-share",
   "likes-posts", "likes-replies",
   "mutual-followBack", "mutual-targetFollow", "mutual-unfollow", "mutual-unfollowNonSc",
   "prune-posts", "prune-replies"
@@ -5689,6 +5697,37 @@ async function completeCommunityShare(sender, status, mode = "community-share") 
       await saveTaskSchedule(plan);
     }
     await updatePluginRuntime({ mode: taskMode, active: false }, sender);
+    return { ok: true };
+  });
+  scheduleWork = work.catch(() => {});
+  const result = await work;
+  tickTaskSchedule().catch(() => {});
+  return result;
+}
+
+async function completeReplyDm(sender, message) {
+  const tabId = Number(sender?.tab?.id);
+  const work = scheduleWork.then(async () => {
+    const plan = await readTaskSchedule();
+    if (plan.enabled && plan.current === "reply-dm" && Number(plan.workTabId) === tabId) {
+      const now = Date.now();
+      const reason = String(message?.status || "回复私信本轮已结束").slice(0, 160);
+      recordScheduleSegment(plan, "reply-dm", reason, now);
+      rotateScheduleQueue(plan, "reply-dm");
+      plan.items["reply-dm"] = {
+        ...(plan.items["reply-dm"] || {}),
+        lastRunAt: now,
+        resumeAt: now + REPLY_DM_GAP_MS,
+        manualStopped: false,
+        blocked: false,
+        reason: `等待下次私信检查（约 ${Math.round(REPLY_DM_GAP_MS / 60000)} 分钟后）`
+      };
+      plan.current = "";
+      plan.startedAt = 0;
+      if (plan.manualFocusMode === "reply-dm") plan.manualFocusMode = "";
+      await saveTaskSchedule(plan);
+    }
+    await updatePluginRuntime({ mode: "reply-dm", active: false }, sender);
     return { ok: true };
   });
   scheduleWork = work.catch(() => {});
@@ -6710,6 +6749,12 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
           } else if (message.active && message.phase === "paused") tickTaskSchedule().catch(() => {});
         })
         .catch((error) => sendResponse({ ok: false, error: error?.message || "运行状态保存失败" }));
+      return true;
+    }
+    if (message?.type === "xrc-reply-dm-finished") {
+      completeReplyDm(sender, message)
+        .then(sendResponse)
+        .catch((error) => sendResponse({ ok: false, error: error?.message || "回复私信结束状态保存失败" }));
       return true;
     }
     if (message?.type === "xrc-community-share-finished") {

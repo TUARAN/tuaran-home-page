@@ -160,7 +160,7 @@ function OverviewPanel({ onOpenMode }) {
         description="Chrome 扩展已全部归档；新任务走智能体。"
         actions={<AdminButton size="sm" variant="primary" onClick={() => onOpenMode('extension')}>归档引导</AdminButton>}
       >
-        <p className="m-0 text-[13px] leading-6 text-[#5f6156] dark:text-gray-300">分发走 内容分发 → 自动分发任务台；X 互动走 x.2aran.com 工作台运维。本页在内容消费：去别的平台点赞、回复和使用智能体。</p>
+        <p className="m-0 text-[13px] leading-6 text-[#5f6156] dark:text-gray-300">多平台发稿请前往「自动化中心 → 内容分发」。X 互动请前往 x.2aran.com 工作台。</p>
         <ul className="mb-0 mt-4 grid gap-2 p-0 text-[13px] leading-6 text-[#5f6156] dark:text-gray-300">
           <li>AI 分发大师 → 自动分发任务台（长文 / 短文多平台）</li>
           <li>X 大互动智能体 → X 站智能体后台（评论、点赞、排班）</li>

@@ -12,18 +12,22 @@ import { PracticeChapters, ReviewChapters, AppendixChapters } from '../x-reply-c
 import DocsHashNavigation from '../x-reply-clipboard-extension/docs/DocsHashNavigation'
 import ProductionChapters from './ProductionChapters'
 import PlateExhibition from './PlateExhibition'
+import { ChapterSection, ChapterGroup } from './ChapterSection'
+import GrokbotPlaybook from './grokbot/GrokbotPlaybook'
+import { loadGrokbotBotCodeSections } from '../../../../lib/interaction/grokbotBotCode.js'
 import styles from './whitepaper.module.css'
 
 export const dynamic = 'force-static'
 
 const chapters = BOOK_GROUPS
+const botCodeSections = loadGrokbotBotCodeSections()
 
 const path = '/theory'
 const url = 'https://x.2aran.com/theory'
 const shareUrl = 'https://x.2aran.com/theory'
 const title = '大互动理论'
 const bookTitle = '大互动理论'
-const description = '从真实交流到内容生产线：方法、实践、内容生产线、复盘四篇，涵盖互动质量、插件运行、东尼分发、Grokbot、消费闭环与持续迭代。'
+const description = '从真实交流到内容生产线：方法论、实践、复盘三篇，涵盖互动质量、插件运行、东尼分发、Grokbot、消费闭环与持续迭代。'
 const published = '2026-10-20'
 const updated = '2026-12-18'
 const archiveImageCount = archive.posts.reduce((count, post) => count + (Array.isArray(post.images) ? post.images.length : 0), 0)
@@ -127,8 +131,10 @@ const jsonLd = {
   })),
 }
 
-function BookPart({ id, number, title, description }) {
-  return <header id={id} className={styles.partHeading}><p>{number ? `第${number}篇` : '附录'}</p><h2>{title}</h2><p>{description}</p></header>
+function BookPart({ id }) {
+  const part = BOOK_GROUPS.find((group) => group.id === id)
+  if (!part) return null
+  return <header id={part.id} className={styles.partHeading}><p>{part.part ? `第${part.part}篇` : '附录'}</p><h2>{part.title}</h2><p>{part.description}</p></header>
 }
 
 export default function BigInteractionWhitepaperPage() {
@@ -141,7 +147,7 @@ export default function BigInteractionWhitepaperPage() {
         <>
           <time dateTime={published}>{published}</time>
           <span>更新 {updated}</span>
-          <span>四篇 · 二十一章 · 四则附录</span>
+          <span>三篇 · 二十三章 · 四则附录</span>
           <ContentPvBeacon category="resource" slug="big-interaction-whitepaper" display prefix="·" />
         </>
       )}
@@ -165,10 +171,8 @@ export default function BigInteractionWhitepaperPage() {
 
             <PlateExhibition plates={plates} />
 
-            <BookPart id="method" number="一" title="方法" description="先判断交流是否有价值，再决定用什么工具、投入多少精力。" />
-            <section id="framework" className={styles.section}>
-              <p className={styles.sectionIndex}>CHAPTER 01 / 第一章</p>
-              <h2>走向互动之前</h2>
+            <BookPart id="method" />
+            <ChapterSection id="framework" number={1} title="走向互动之前">
               <p className={styles.lead}>留出精力，才能把注意力放到别人身上，也能在讨论之后继续思考。</p>
               <h3 id="care">1.1 三层台阶</h3>
               <p>睡眠、饮水和互动可以排成一天的三个台阶：先恢复精力和情绪，再进入需要回应的交流。大吃大喝和长时间娱乐多半只是短暂补偿，不能替代休息和基本照顾。</p>
@@ -205,11 +209,9 @@ export default function BigInteractionWhitepaperPage() {
                 ))}
               </div>
               <p>「该吃吃、该喝喝」管的是情绪：把生活照常过下去，不让一两句话占满一整天。饮水仍以少喝含糖饮料、按需补水为准。</p>
-            </section>
+            </ChapterSection>
 
-            <section id="mechanism" className={styles.section}>
-              <p className={styles.sectionIndex}>CHAPTER 02 / 第二章</p>
-              <h2>互动怎样形成反馈</h2>
+            <ChapterSection id="mechanism" number={2} title="互动怎样形成反馈">
               <p className={styles.lead}>一次交流会留下新的事实、分歧或合作机会。把它们带入下一次行动，互动才开始积累。</p>
               <div className={styles.flow} aria-label="大互动行动循环">
                 {outerCycle.map((item, index) => (
@@ -227,11 +229,9 @@ export default function BigInteractionWhitepaperPage() {
               <h3 id="revise">2.3 带走一次修正</h3>
               <p>交流结束后记下一个新信息、一处尚未解决的疑问，以及下一步能验证的小行动。反馈可能带来支持，也可能暴露表达问题。修正发生在后续的表达、判断和行动里，不发生在当时的情绪上。</p>
               <p>第三张图把这个过程画成五个路标，底下还有一句：「一个人的世界有多大，取决于他敢于与多大的世界互动。」敢于的前提是还能回来。原图下半部的购书信息是推广，不参与这套循环。</p>
-            </section>
+            </ChapterSection>
 
-            <section id="quality" className={styles.section}>
-              <p className={styles.sectionIndex}>CHAPTER 03 / 第三章</p>
-              <h2>判断互动的质量</h2>
+            <ChapterSection id="quality" number={3} title="判断互动的质量">
               <p className={styles.lead}>次数能说明接触机会。深度、对象、内容与持续性，用来看这次交流留下了什么。</p>
               <p>第四张图把同一句话写了两遍：每一次互动、每一个维度的数据，都该用心管理；好的互动关系看真实程度。五个维度是自己复盘的线索。</p>
               <div className={styles.dimensionGrid}>
@@ -271,11 +271,9 @@ export default function BigInteractionWhitepaperPage() {
               <h3 id="value">3.4 内容价值</h3>
               <p>问自己：这次交流是否让问题、对方或自己变得更清楚？一条可靠的事实、一个有用的方法、一句诚实的提醒，都可能比大量礼貌回应更有价值。</p>
               <p className={styles.smallNote}>五个维度和两份名单都是个人复盘线索，不用来给别人打分，也不衡量人的价值。</p>
-            </section>
+            </ChapterSection>
 
-            <section id="boundaries" className={styles.section}>
-              <p className={styles.sectionIndex}>CHAPTER 04 / 第四章</p>
-              <h2>边界与局限</h2>
+            <ChapterSection id="boundaries" number={4} title="边界与局限">
               <h3 id="choice">4.1 自愿与退出</h3>
               <p>互动需要自愿、尊重和时间边界。独处、拒绝无效交流、暂停高消耗关系，都是合理的选择。面对冒犯或骚扰，结束接触优先于「继续互动」。</p>
               <h3 id="limit-reading">4.2 怎么理解逼近极限</h3>
@@ -285,25 +283,27 @@ export default function BigInteractionWhitepaperPage() {
               <p>互动机会受到工作、照护责任、健康和资源条件影响。评论、点赞、关注和发帖不能衡量人的价值或关系质量。</p>
               <p>持续练习那张图里的 1000 条评论、2000 个点赞、200 个关注和 200 条发帖是画面设定，不作为每日目标。用 X 大互动智能体时，一个账号一天大约能做多少、各项上限和冷却怎么定，以<Link href="#daily-volume">实践篇「频率与设置」</Link>为准；X 页面提示限制时停下等待，不为凑数调高上限或缩短冷却。</p>
               <p>这套方法适合自我观察与小范围实践。目前没有足以证明它具有普遍因果效果的研究数据。睡好、喝够、多互动之间也不存在可照搬的医学顺序。</p>
-            </section>
+            </ChapterSection>
 
-            <BookPart id="practice" number="二" title="实践" description="把一次具体交流落到任务、排班与运行记录。频率与恢复以当前插件规则为准。" />
+            <BookPart id="practice" />
+            <ChapterGroup id="practice-start" heading="入门与运行" />
             <PracticeChapters />
-            <BookPart id="production" number="三" title="内容生产线" description="从一条内容被写出来，到分发、运营、消费，再回到下一轮迭代。" />
+            <ChapterGroup id="production" heading="内容生产线" />
             <ProductionChapters />
-            <BookPart id="review" number="四" title="复盘" description="分别看原创、评论、净增粉与运行稳定性；保留样本量、观察窗口和下一次修改的依据。" />
+            <ChapterSection id="grokbot" number={20} title="Grokbot 秘籍" summary="按关注类或发帖类选用指令，复制整段交给 Grokbot；确认前不代发。">
+              <GrokbotPlaybook botCodeSections={botCodeSections} />
+            </ChapterSection>
+            <BookPart id="review" />
             <ReviewChapters />
-            <section id="growth-review" className={styles.section}>
-              <p className={styles.sectionIndex}>CHAPTER 21 / 第二十一章 · 2026-12-15 阶段记录</p>
-              <h2>万粉后的停滞与再出发</h2>
-              <h3>21.1 自动运行之后，增长没有继续</h3>
+            <ChapterSection id="growth-review" number={22} note="2026-12-15 阶段记录" title="万粉后的停滞与再出发">
+              <h3>22.1 自动运行之后，增长没有继续</h3>
               <p>按我的阶段回顾，粉丝达到约 10500 后，账号运营基本交给智能体插件与 Grokbot。随后近一个月没有增长，反而回落约 200，来到约 10300。发帖内容的缺口仍然明显，互动运行不够稳定，反馈与迭代的速度也降了下来。</p>
               <p>这些是运营者在 2026 年 12 月 15 日提供的回顾，尚无完整的逐日粉丝曲线佐证。当天核对矿工阿三 <a href="https://x.com/tarsixseveneig1" target="_blank" rel="noopener noreferrer">@tarsixseveneig1 的公开主页</a>，页面显示 10.3K Followers，与约 10300 的量级相符；缩写读数不能证明精确人数，也不能单独验证历史峰值和净流失。</p>
-              <h3>21.2 最近发帖的可见样本</h3>
+              <h3>22.2 最近发帖的可见样本</h3>
               <p>以下为 2026 年 12 月 15 日访问主页时，除置顶外加载出的四条近期帖文。发布时间采用当时页面的相对时间，数字来自帖子可访问性标签；浏览量会继续变化。这组样本只有数小时观察期，不代表近一个月的平均表现。</p>
               <div className={styles.archiveTableWrap}>
                 <table className={styles.archiveTable}>
-                  <caption>表 21-1 · 近期非置顶发帖的公开读数</caption>
+                  <caption>表 22-1 · 近期非置顶发帖的公开读数</caption>
                   <thead><tr><th>主题与原帖</th><th>发布距采集</th><th>浏览</th><th>回复</th><th>点赞</th><th>转发</th></tr></thead>
                   <tbody>{[
                     ['2132752498188595564', '制造业与招工', '约 1 小时', 21, 2, 0, 0],
@@ -316,10 +316,10 @@ export default function BigInteractionWhitepaperPage() {
                 </table>
               </div>
               <p>这四条帖文在采集时只有数十次浏览，提醒我继续检查原创内容能否让读者停留。它们不能证明账号被限流，也不能证明自动化造成了掉粉。要比较改进效果，需要为同类原创帖固定 24 小时和 7 日观察窗，分别记录浏览、回复、主页访问和新增关注；读不到的字段保持缺失。</p>
-              <h3>21.3 两个账号的 5M，是阶段成果，也是新的问题</h3>
+              <h3>22.3 两个账号的 5M，是阶段成果，也是新的问题</h3>
               <p>同期，矿工阿三（@tarsixseveneig1）与矿长阿富（@TuaranX）两个智能体运营账号，各自在一个月内突破 5M 浏览量。按我的补充观察，这些流量大多来自评论，原创帖的浏览量仍有明显缺口。这是评论参与获得曝光的阶段成果，尚不能据此声称原创内容已经形成稳定吸引力，或粉丝与收益会持续增长。具体起止日期、Analytics 统计口径和评论流量占比仍待补充；账号、量级及主要流量来源由运营者确认，5M 尚未独立核实。</p>
               <p>现阶段的判断是：自动化已经能承担大量执行工作，但原创内容的吸引力、互动稳定性和自反馈、自迭代的稳定性仍需验证。曝光、粉丝净增长与商业转化应分别观察；一种指标突破，不能代替另外两种指标。</p>
-              <h3>21.4 深蹲为了起跳，修正要落到记录上</h3>
+              <h3>22.4 深蹲为了起跳，修正要落到记录上</h3>
               <p>“深蹲还是为了起跳”是我继续投入的态度，不是对下一轮增长的保证。停滞和回落也要留在记录里：持续互动提供接触机会，能否形成长期关注，还取决于内容质量、可靠执行和根据结果作出的修正。</p>
               <ul>
                 <li><strong>原创内容：</strong>每周检查原创帖数量、固定观察窗内的浏览与有效回应；将原创、回复、转发分开，先改善一个内容主题或表达变量。</li>
@@ -328,19 +328,17 @@ export default function BigInteractionWhitepaperPage() {
                 <li><strong>迭代稳定性：</strong>每次只改一个变量，留存版本、假设、样本量与观察期限。两周基线和 A/B 分组只是起点；自动周复盘与确认发布新策略的完整流程仍未完成。</li>
               </ul>
               <p>后续每周保留一次相同口径的复盘：先说明数据是否齐，再比较内容与执行结果，最后决定继续观察、保留改动或撤回。具体查看入口见<Link href="#outcome-loop">复盘篇：效果与自迭代</Link>。等 Analytics 记录齐备，再补充两个账号的统计窗口、评论与原创帖浏览占比，以及曝光之后的关注变化。</p>
-            </section>
+            </ChapterSection>
 
-            <section id="executor-review" className={styles.section}>
-              <p className={styles.sectionIndex}>CHAPTER 22 / 第二十二章 · 2026-12-22 阶段记录</p>
-              <h2>发文章交给浏览器，互动留在插件</h2>
-              <h3 id="executor-why">22.1 插件发文为什么不稳</h3>
+            <ChapterSection id="executor-review" number={23} note="2026-12-22 阶段记录" title="发文章交给浏览器，互动留在插件">
+              <h3 id="executor-why">23.1 插件发文为什么不稳</h3>
               <p>大互动智能体最早以浏览器插件的形态做互动：评论、点赞、关注、签到，每个动作短，页面结构相对固定，按站点切换适配层就能覆盖。我曾想顺着这条路，把发文章也交给插件。实际跑下来，各平台的发文流程差异太大：编辑器结构、图片上传、排版格式、发布前的确认步骤都不一样，后台界面一改，插件里按页面结构写好的步骤就会失效，发出来的效果并不好。</p>
               <p>后来改用另一种方式：定时任务按时唤起智能体，由它在 ego lite 窗口里像人一样看着页面操作浏览器，完成登录态下的编辑和发布（流程见<Link href="#distribution-skill">15.1 东尼分发 Skill</Link>）。按我目前的观察，这条路线发文基本稳定。这是运营者的阶段判断，两条路线还没有按同一口径统计成功率。</p>
-              <h3 id="executor-split">22.2 两种执行者的分工</h3>
+              <h3 id="executor-split">23.2 两种执行者的分工</h3>
               <p>这样一来，形态上出现了不一致：大互动智能体靠插件运行，发文章却靠浏览器智能体。我的判断是执行层不必硬归一。两类任务的约束不同，插件发文效果差、浏览器智能体做高频互动又没法分发给别人，强行合并只会让两边都变差。</p>
               <div className={styles.archiveTableWrap}>
                 <table className={styles.archiveTable}>
-                  <caption>表 22-1 · 两种执行者各管什么</caption>
+                  <caption>表 23-1 · 两种执行者各管什么</caption>
                   <thead><tr><th>维度</th><th>大互动插件</th><th>ego lite + 定时任务</th></tr></thead>
                   <tbody>{[
                     ['适合的任务', '高频、动作短的页面内互动：回复、点赞、关注、签到、短帖', '低频、步骤长的跨平台发布：长文、配图、排版、各家后台'],
@@ -354,7 +352,7 @@ export default function BigInteractionWhitepaperPage() {
                 </table>
               </div>
               <p>新任务按一条规则分派：动作短而稳定、需要在别人的浏览器里运行的，放进插件；步骤长、平台差异大、只在站长环境里运行的，交给 ego lite 上的浏览器智能体。插件现有的发文类任务（掘金写文章、小红书发布笔记）仍按<Link href="#tasks">第四章</Link>的现行规则说明；保留、降级还是下线，等两条路线有同口径回执后再定。</p>
-              <h3 id="executor-unify">22.3 归一到哪一层</h3>
+              <h3 id="executor-unify">23.3 归一到哪一层</h3>
               <p>插件智能体本身的运营迭代，目前也由 T3 调度智能体操作 ego lite 完成：按<Link href="#agent-principles">原则与优先级</Link>巡检、收集问题，再迭代插件。所以运营层已经是同一套，分成两种形态的只有执行层。读本此前把「大互动智能体」等同于插件，现在改用更完整的定义：大互动智能体由原则、台账和执行者组成，插件和浏览器智能体都是执行者。</p>
               <ul>
                 <li><strong>统一定义：</strong>对外仍叫大互动智能体；按任务类型说明由哪种执行者完成，不再把插件当作智能体的全部。</li>
@@ -362,15 +360,13 @@ export default function BigInteractionWhitepaperPage() {
                 <li><strong>统一复盘分类：</strong><Link href="#loop-retro">18.3</Link> 的复盘分类目前以插件执行为主；编辑器改版、图片未上传、格式丢失这类发文失败应进入同一套分类，与互动失败分开计数。</li>
                 <li><strong>执行代码不合并：</strong>不把发文流程移回插件，也不把插件的互动任务搬到 ego lite。</li>
               </ul>
-              <h3 id="executor-boundary">22.4 边界与待验证</h3>
+              <h3 id="executor-boundary">23.4 边界与待验证</h3>
               <p>ego lite 路线依赖站长的电脑在线、Profile 保持登录、定时任务按时触发，适合作为站长自己的运营管线，不作为读者可安装的能力介绍；读者能直接使用的仍是插件和公开的分发 Skill。「插件发文不稳、ego lite 发文稳定」目前来自运营观察，后续需要用同一回执口径记录两条路线的发布次数、成功次数和人工返工次数，数据齐备后再修订这条分工。</p>
-            </section>
+            </ChapterSection>
 
-            <BookPart id="appendices" title="版本与原始记录" description="历史版本与阶段观察供追溯；执行规则以实践篇的现行说明为准。" />
+            <BookPart id="appendices" />
             <AppendixChapters />
-            <section id="archive" className={styles.section}>
-              <p className={styles.sectionIndex}>SOURCE ARCHIVE / 来源资料</p>
-              <h2>X 原帖归档</h2>
+            <ChapterSection id="archive" appendix="D" title="X 原帖归档">
               <p className={styles.lead}>@{archive.account} 的原帖归档共 {archive.posts.length} 条，时间从 2026-07-05 23:40 到 2026-11-05 14:24（Asia/Shanghai）。每条保留原帖链接、采集文字和配图。{archiveImageCount} 张配图使用本站文件。{archivePostsWithoutImages} 条原帖没有配图，这些帖子本身不带图片。</p>
               <p>第一次收录从主页检查 319 条帖子，留下 15 条，最早到 2026-10-24。第二次按「大互动」「大互动理论」「关注突破」「破鼎」检索，命中 32 个不重复帖子，留下 30 条，最早到 2026-10-02。这次补上「互关」「交朋友」「交友」「互相关注」「浇友」，以及关注里程碑（N000关注、即将N、破鼎、破粉），再加入 45 条。核对日期为 {archive.checked}，记下这次扩展关键词检索的唯一 ID 数量。主页扫描另行检查过 319 条。</p>
               <p>正文不含这些词的帖子不会出现在这几次检索结果里。这组关键词再往 2026-07-05 之前翻页，结果已经为空。该账号仍可能有尚未收录的帖子。「待复核」表示主题关联较弱。标有「文字可能截断」的条目，以 X 原帖为准。</p>
@@ -387,7 +383,7 @@ export default function BigInteractionWhitepaperPage() {
                   ))}</tbody>
                 </table>
               </div>
-            </section>
+            </ChapterSection>
           </article>
         </div>
 

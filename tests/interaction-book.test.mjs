@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { BOOK_GROUPS, BOOK_URL, legacyDocsTarget } from '../lib/interaction/interactionBook.mjs'
+import { BOOK_APPENDIX_COUNT, BOOK_CHAPTER_COUNT, BOOK_GROUPS, BOOK_URL, legacyDocsTarget } from '../lib/interaction/interactionBook.mjs'
 import { RESOURCE_BOOKS } from '../lib/content/resourceBooks.mjs'
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -12,16 +12,23 @@ const components = ['PlateExhibition.jsx', 'ProductionChapters.jsx'].map(file =>
 const content = `${theory}\n${manual}\n${components}`
 const ids = [...content.matchAll(/\bid="([^"]+)"/g)].map(match => match[1])
 
-test('one book owns all four parts and every navigation target', () => {
+test('one book owns three parts, unnumbered practice groups and every navigation target', () => {
   assert.equal(new Set(ids).size, ids.length, 'book must not contain colliding section IDs')
   for (const group of BOOK_GROUPS) {
-    for (const id of [group.id, ...group.items.map(item => item.id)].filter(Boolean)) {
+    const items = group.groups ? group.groups.flatMap((item) => [item, ...(item.items || [])]) : group.items
+    for (const id of [group.id, ...items.map(item => item.id)].filter(Boolean)) {
       assert.ok(ids.includes(id), `missing section: ${id}`)
     }
   }
-  assert.deepEqual(BOOK_GROUPS.filter(group => ['method', 'practice', 'production', 'review'].includes(group.id)).map(group => group.heading), ['第一篇 · 方法', '第二篇 · 实践', '第三篇 · 内容生产线', '第四篇 · 复盘'])
+  assert.deepEqual(BOOK_GROUPS.filter(group => ['method', 'practice', 'review'].includes(group.id)).map(group => group.heading), ['第一篇 · 方法论', '第二篇 · 实践', '第三篇 · 复盘'])
+  const practice = BOOK_GROUPS.find(group => group.id === 'practice')
+  assert.deepEqual(practice.groups.map(group => group.heading), ['入门与运行', '任务与规则', '内容生产线'])
+  assert.ok(practice.groups.every(group => group.id && group.heading))
+  assert.equal(BOOK_CHAPTER_COUNT, 23)
+  assert.equal(BOOK_APPENDIX_COUNT, 4)
   const schedule = BOOK_GROUPS.flatMap(group => group.items).find(item => item.id === 'schedule-order')
   const frequency = BOOK_GROUPS.flatMap(group => group.items).find(item => item.id === 'agent-frequency')
+  assert.equal(BOOK_GROUPS.flatMap(group => group.items).find(item => item.id === 'grokbot')?.label, '第二十章 Grokbot 秘籍')
   assert.equal(schedule?.label, '第九章 排班排序')
   assert.equal(frequency?.label, '第十章 频率与设置')
   assert.equal(RESOURCE_BOOKS.filter(book => /大互动/.test(book.title)).length, 1)

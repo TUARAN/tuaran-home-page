@@ -1,6 +1,8 @@
 /* 公开看板（/x-workbench 首页）：智能体账号卡、插件现场、日历。
    卡片外框、按钮、标签、分区标题一律用 ui.module.css，这里只写看板特有的内部排布。 */
 
+.cadenceNote { margin: 10px 2px 0; color: var(--faint); font-size: 11.5px; line-height: 1.55; }
+
 /* 平台切换：平台分段卡片，当前平台用白底 + 蓝色高亮边框。 */
 .platformPicker {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr)); gap: 10px;

@@ -447,22 +447,126 @@
       }
     }
   }
-  async function articlePost(claimId) {
+  function escapeArticleHtml(value) {
+    return String(value || "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+  }
+  function articleInlineMarkdown(value) {
+    return escapeArticleHtml(value)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>');
+  }
+  function markdownToHtml(markdown) {
+    const lines = String(markdown || "").replace(/\r\n?/g, "\n").split("\n");
+    const blocks = [];
+    let paragraph = [], quote = [], list = null, code = null;
+    const flushParagraph = () => {
+      if (!paragraph.length) return;
+      blocks.push("<p>" + paragraph.map(articleInlineMarkdown).join("<br>") + "</p>");
+      paragraph = [];
+    };
+    const flushQuote = () => {
+      if (!quote.length) return;
+      blocks.push("<blockquote><p>" + quote.map(articleInlineMarkdown).join("<br>") + "</p></blockquote>");
+      quote = [];
+    };
+    const flushList = () => {
+      if (!list) return;
+      blocks.push("<" + list.tag + ">" + list.items.map(item => "<li>" + articleInlineMarkdown(item) + "</li>").join("") + "</" + list.tag + ">");
+      list = null;
+    };
+    for (const line of lines) {
+      if (code) {
+        if (/^```/.test(line.trim())) {
+          blocks.push("<pre><code>" + escapeArticleHtml(code.join("\n")) + "</code></pre>");
+          code = null;
+        } else code.push(line);
+        continue;
+      }
+      if (/^```/.test(line.trim())) { flushParagraph(); flushQuote(); flushList(); code = []; continue; }
+      if (!line.trim()) { flushParagraph(); flushQuote(); flushList(); continue; }
+      const heading = /^(#{1,6})\s+(.*)$/.exec(line.trim());
+      if (heading) {
+        flushParagraph(); flushQuote(); flushList();
+        const level = heading[1].length;
+        blocks.push(`<h${level}>${articleInlineMarkdown(heading[2])}</h${level}>`);
+        continue;
+      }
+      const quoted = /^>\s?(.*)$/.exec(line.trim());
+      if (quoted) { flushParagraph(); flushList(); quote.push(quoted[1]); continue; }
+      const unordered = /^\s*[-*+]\s+(.*)$/.exec(line);
+      const ordered = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+      if (unordered || ordered) {
+        flushParagraph(); flushQuote();
+        const tag = unordered ? "ul" : "ol";
+        if (!list || list.tag !== tag) { flushList(); list = { tag, items: [] }; }
+        list.items.push((unordered || ordered)[1]);
+        continue;
+      }
+      flushQuote(); flushList();
+      paragraph.push(line.trim());
+    }
+    if (code) blocks.push("<pre><code>" + escapeArticleHtml(code.join("\n")) + "</code></pre>");
+    flushParagraph(); flushQuote(); flushList();
+    return blocks.join("\n");
+  }
+  function articleEditorSnapshot() {
     const title = q("input.title-input[placeholder='输入文章标题...']");
-    if (!title) throw new Error("没有找到文章标题框");
-    if (title.value.trim() || q(".CodeMirror")?.CodeMirror?.getValue?.().trim()) throw new Error("文章编辑器已有内容，已暂停避免覆盖");
+    if (!title) return null;
+    const markdown = q(".CodeMirror")?.CodeMirror;
+    if (markdown && typeof markdown.getValue === "function") return { title, markdown, rich: null };
+    const rich = q(".rich-text-editor-content");
+    if (rich && (rich.isContentEditable || rich.getAttribute?.("data-medium-editor-element") !== null)) return { title, markdown: null, rich };
+    return null;
+  }
+  function articleEditorText(editor) {
+    if (editor?.markdown) return String(editor.markdown.getValue() || "").trim();
+    return String(editor?.rich?.textContent || "").trim();
+  }
+  async function waitArticleEditor() {
+    for (let index = 0; index < 80; index += 1) {
+      const editor = articleEditorSnapshot();
+      if (editor) return editor;
+      await wait(250);
+    }
+    return null;
+  }
+  async function setRichText(markdown) {
+    const root = q(".rich-text-editor-content");
+    if (!root || !(root.isContentEditable || root.getAttribute?.("data-medium-editor-element") !== null)) return false;
+    if ((root.textContent || "").trim()) return false;
+    const html = markdownToHtml(markdown);
+    if (!html) return false;
+    root.innerHTML = html;
+    try {
+      root.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: markdown }));
+    } catch {
+      root.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    root.dispatchEvent(new Event("keyup", { bubbles: true }));
+    await wait(450);
+    return Boolean((root.textContent || "").trim());
+  }
+  async function articlePost(claimId) {
+    const editor = await waitArticleEditor();
+    if (!editor) throw new Error("文章编辑器尚未就绪，已暂停");
+    if (editor.title.value.trim() || articleEditorText(editor)) throw new Error("文章编辑器已有内容，已暂停避免覆盖");
     const draft = await generate("article");
     const currentSettings = (await load()).settings;
     if (!currentSettings.enabled.article) return;
     if (!await isSiteActive()) return;
-    setInput(title, draft.title);
-    if (!await setMarkdown(draft.body)) throw new Error("Markdown 编辑器未写入，已暂停");
+    const active = await waitArticleEditor();
+    if (!active) throw new Error("文章编辑器已关闭，已暂停");
+    if (active.title.value.trim() || articleEditorText(active)) throw new Error("文章编辑器已有内容，已暂停避免覆盖");
+    const written = active.markdown ? await setMarkdown(draft.body) : await setRichText(draft.body);
+    if (!written || !articleEditorText(active)) throw new Error(active.markdown ? "Markdown 编辑器未写入，已暂停" : "富文本编辑器未写入，已暂停");
     await updateBackground({ type: "jjia-mark-pending", task: "article", claimId, sourceId: draft.sourceId, marker: draft.title });
+    setInput(active.title, draft.title);
     status("文章已写入，等待掘金自动保存草稿");
     await wait(3000);
     for (let index = 0; index < 54; index += 1) {
       const saveText = q(".editor-header .status-text")?.textContent?.trim() || "";
-      if (title.value.trim() === draft.title && core.draftSavedStatus(saveText)) {
+      if (active.title.value.trim() === draft.title && articleEditorText(active) && core.draftSavedStatus(saveText)) {
         await finishTask("article", "saved-draft");
         status("文章已保存至草稿箱，未发布");
         location.assign("https://juejin.cn/editor/drafts?v=2");
@@ -649,18 +753,17 @@
     const { model, frame } = light.siteFrame(scheduler, { scheduleEnabled: enabledCount > 0, labels: TASK_LABELS });
     light.paintFrame(panel, frame, model.reason);
   }
-  function noteJuejinActivity(snapshot, running, enabledCount) {
+  function noteJuejinActivity(snapshot, enabledCount) {
     if (!activity?.note) return;
     const { settings, state, scheduler } = snapshot;
-    const statusLine = statusNode?.textContent?.trim() || "";
     const enabledIds = core.TASKS.filter(item => settings.enabled[item.id]).map(item => item.id);
-    const active = scheduler?.activeTask && scheduler?.running ? scheduler.activeTask : (running && task ? task : "");
+    const active = scheduler?.activeTask && scheduler?.running ? scheduler.activeTask : "";
     const review = core.TASKS.find(item => state[item.id + "NeedsReview"] || Boolean(state[item.id + "Pending"]?.sourceId));
     const failed = core.TASKS.find(item => state[item.id + "Failed"]);
     let entry;
     if (active) {
       entry = { key: `run:${active}`, state: "running", task: active,
-        text: `正在执行「${TASK_LABELS[active] || active}」${running && task === active && statusLine ? " · " + statusLine : ""}` };
+        text: `正在执行「${TASK_LABELS[active] || active}」` };
     } else if (review) {
       entry = { key: `review:${review.id}`, state: "waiting", task: review.id,
         text: `「${review.label}」待核对上次结果，请确认后再继续` };
@@ -711,7 +814,7 @@
     XrcPanelShell.liveMessage(ui.agentThread, running
       ? (task === "checkin" && statusLine || `我正在执行「${TASK_LABELS[task] || "掘金任务"}」。`)
       : XrcPanelShell.taskSentence(scheduler, TASK_LABELS, enabledCount, summary));
-    noteJuejinActivity(snapshot, running, enabledCount);
+    noteJuejinActivity(snapshot, enabledCount);
     if (ui.footerNote) {
       ui.footerNote.hidden = Boolean(statusLine);
       ui.footerNote.textContent = state.checkinDay === core.dayKey() && !makeupCount ? "今日签到补签已完成" : "对话里可直接说「签到补签」";

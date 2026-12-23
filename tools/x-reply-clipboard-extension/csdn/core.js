@@ -8,11 +8,24 @@
   const API_BASE = "https://msg.csdn.net";
   const TASK_ID = "broadcast";
   const TASK_NAME = "fan-broadcast";
+  const ARTICLE_LIKE_TASK = "article-like";
+  const ARTICLE_COMMENT_TASK = "article-comment";
   const DEFAULT_CONTENT = `新文两篇，欢迎互三，各位大佬方便的话帮忙投投票
 {{文章列表}}
 
 消息是群发的，如有打扰，请各位大佬多见谅。三完之后可以私聊发一个"13" 以免看掉了，这段时间比较忙，之前没回完的后续都会一起回的`;
   const MAX_CONTENT_LENGTH = 300;
+  const FEED_URL = "https://blog.csdn.net/";
+  const FEED_DAILY_LIMIT = 50;
+  const RETRY_MS = 15 * 60000;
+  const LIMIT_RETRY_MS = 6 * 60 * 60000;
+  const PROFILES = {
+    slow: [50, 70],
+    medium: [25, 35],
+    fast: [12, 18],
+    turbo: [6, 10]
+  };
+  const PACE_NAMES = { slow: "慢", medium: "中", fast: "快", turbo: "超快" };
 
   const TASKS = [
     {
@@ -20,9 +33,36 @@
       category: "私信",
       label: "群发粉丝私信",
       ruleId: "csdn-broadcast",
-      hasPace: false
+      hasPace: false,
+      receipt: TASK_NAME,
+      action: "broadcast"
+    },
+    {
+      id: ARTICLE_LIKE_TASK,
+      category: "互动",
+      label: "点赞文章",
+      ruleId: "csdn-article-like",
+      hasPace: true,
+      defaultPace: "medium",
+      receipt: "article-like",
+      action: "like"
+    },
+    {
+      id: ARTICLE_COMMENT_TASK,
+      category: "互动",
+      label: "评论文章",
+      ruleId: "csdn-article-comment",
+      hasPace: true,
+      defaultPace: "medium",
+      receipt: "article-comment",
+      action: "comment"
     }
   ];
+  const FEED_TASKS = TASKS.filter((task) => task.action === "like" || task.action === "comment");
+  const FEED_PATHS = {
+    [ARTICLE_LIKE_TASK]: FEED_URL,
+    [ARTICLE_COMMENT_TASK]: FEED_URL
+  };
 
   const AUDIENCES = [
     { id: "all", label: "全部粉丝", taskType: 0, countKey: "allFansCount", remainKey: "allFansRemain" },
@@ -81,13 +121,36 @@
 
   function defaultSettings() {
     return {
-      enabled: { broadcast: true },
+      enabled: Object.fromEntries(TASKS.map((task) => [task.id, true])),
+      pace: Object.fromEntries(FEED_TASKS.map((task) => [task.id, task.defaultPace || "medium"])),
       audience: "all",
       username: "",
       content: DEFAULT_CONTENT,
       panelCollapsed: false,
       panelExpanded: false
     };
+  }
+
+  function normalizePace(value) {
+    return PROFILES[value] ? value : "medium";
+  }
+
+  function dayKey(now = Date.now()) {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  }
+
+  function intervalMs(pace, random = Math.random) {
+    const [min, max] = PROFILES[normalizePace(pace)];
+    const pick = Math.max(0, Math.min(0.999999, Number(random()) || 0));
+    return (min + Math.floor(pick * (max - min + 1))) * 60000;
+  }
+
+  function nextFeedAt(settings, task, now = Date.now(), random = Math.random) {
+    return now + intervalMs(normalizeSettings(settings).pace?.[task], random);
+  }
+
+  function retryAt(now = Date.now(), code = "") {
+    return now + (code === "quota" || code === "limited" ? LIMIT_RETRY_MS : RETRY_MS);
   }
 
   function normalizeSettings(raw, state) {
@@ -100,10 +163,16 @@
     const previous = state?.broadcast;
     const recover = !value.scheduleVersion && value.username && ["failed", "limited"].includes(previous?.lastResult)
       && previous.lastError?.startsWith("未提交：");
+    const enabled = Object.fromEntries(TASKS.map((task) => {
+      if (task.id === TASK_ID) return [task.id, !legacy && (value.enabled?.[task.id] !== false || Boolean(recover))];
+      return [task.id, value.enabled?.[task.id] !== false];
+    }));
+    const pace = Object.fromEntries(FEED_TASKS.map((task) => [task.id, normalizePace(value.pace?.[task.id])]));
     return {
       ...value,
       scheduleVersion: 1,
-      enabled: { broadcast: !legacy && (value.enabled?.broadcast !== false || Boolean(recover)) },
+      enabled,
+      pace,
       audience: audienceById(value.audience).id,
       username: normalizeUsername(value.username),
       content: legacy ? base.content : saved,
@@ -112,10 +181,36 @@
     };
   }
 
+  function normalizeFeedState(raw) {
+    const task = raw && typeof raw === "object" ? raw : {};
+    const pending = task.pending && typeof task.pending === "object" && /^\d+$/.test(String(task.pending.targetId || ""))
+      ? {
+          targetId: String(task.pending.targetId),
+          account: normalizeUsername(task.pending.account),
+          at: Math.max(0, Number(task.pending.at) || 0)
+        }
+      : null;
+    return {
+      needsReview: Boolean(task.needsReview),
+      nextAt: Math.max(0, Number(task.nextAt) || 0),
+      lastRunAt: Math.max(0, Number(task.lastRunAt) || 0),
+      lastResult: String(task.lastResult || ""),
+      lastError: String(task.lastError || ""),
+      lastTarget: String(task.lastTarget || ""),
+      ...(task.history?.days ? { history: task.history } : {}),
+      total: Math.max(0, Number(task.total) || 0),
+      daily: {
+        day: /^\d{4}-\d{2}-\d{2}$/.test(String(task.daily?.day || "")) ? String(task.daily.day) : "",
+        count: Math.max(0, Number(task.daily?.count) || 0)
+      },
+      ...(pending ? { pending } : {})
+    };
+  }
+
   function normalizeState(raw) {
     const value = raw && typeof raw === "object" ? raw : {};
     const task = value.broadcast && typeof value.broadcast === "object" ? value.broadcast : {};
-    return {
+    const state = {
       broadcast: {
         needsReview: Boolean(task.needsReview ?? (task.lastResult === "failed" && task.nextAt && !task.lastError?.startsWith("未提交："))),
         nextAt: Math.max(0, Number(task.nextAt) || 0),
@@ -131,6 +226,36 @@
           : Math.max(0, Number(task.lastRemain) || 0)
       }
     };
+    for (const feedTask of FEED_TASKS) state[feedTask.id] = normalizeFeedState(value[feedTask.id]);
+    if (value.feedSeen && typeof value.feedSeen === "object") state.feedSeen = value.feedSeen;
+    return state;
+  }
+
+  function feedTask(id) {
+    return FEED_TASKS.find((task) => task.id === id) || null;
+  }
+
+  function feedUrlFor(task) {
+    return FEED_PATHS[task] || "";
+  }
+
+  function dailyLimit(task) {
+    return feedTask(task) ? FEED_DAILY_LIMIT : Infinity;
+  }
+
+  function dailyCount(task, state, now = Date.now()) {
+    const daily = state?.[task]?.daily;
+    if (!daily || daily.day !== dayKey(now)) return 0;
+    return Math.max(0, Number(daily.count) || 0);
+  }
+
+  function shouldRun(task, settings, state, now = Date.now()) {
+    const definition = taskById(task);
+    if (!definition || !settings?.enabled?.[task]) return false;
+    const current = normalizeState(state)[task];
+    if (current.needsReview || now < current.nextAt) return false;
+    if (feedTask(task)) return dailyCount(task, state, now) < dailyLimit(task);
+    return true;
   }
 
   function taskById(id) {
@@ -139,11 +264,9 @@
 
   function nextDueTask({ settings, state, now = Date.now(), prefer = "" } = {}) {
     const normalized = normalizeSettings(settings, state);
-    const taskState = normalizeState(state);
     const ids = TASKS.map((task) => task.id);
-    const isDue = (id) => normalized.enabled[id] && !taskState[id].needsReview && now >= taskState[id].nextAt;
-    if (prefer && ids.includes(prefer) && isDue(prefer)) return prefer;
-    return ids.find(isDue) || "";
+    if (prefer && ids.includes(prefer) && shouldRun(prefer, normalized, state, now)) return prefer;
+    return ids.find((id) => shouldRun(id, normalized, state, now)) || "";
   }
 
   function fanBroadcastPayload(input, articles = []) {
@@ -187,6 +310,10 @@
     return taskById(id)?.label || id;
   }
 
+  function taskName(id) {
+    return taskById(id)?.receipt || TASK_NAME;
+  }
+
   const api = {
     PLATFORM,
     SETTINGS_KEY,
@@ -195,13 +322,34 @@
     API_BASE,
     TASK_ID,
     TASK_NAME,
+    ARTICLE_LIKE_TASK,
+    ARTICLE_COMMENT_TASK,
     DEFAULT_CONTENT,
     ARTICLE_SLOT,
+    FEED_URL,
+    FEED_DAILY_LIMIT,
+    FEED_TASKS,
+    FEED_PATHS,
+    PROFILES,
+    PACE_NAMES,
+    RETRY_MS,
+    LIMIT_RETRY_MS,
     blogUrl,
     articleList,
     MAX_CONTENT_LENGTH,
     TASKS,
     AUDIENCES,
+    normalizePace,
+    dayKey,
+    intervalMs,
+    nextFeedAt,
+    retryAt,
+    feedTask,
+    feedUrlFor,
+    dailyLimit,
+    dailyCount,
+    shouldRun,
+    taskName,
     normalizeUsername,
     normalizeContent,
     audienceById,

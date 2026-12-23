@@ -14,10 +14,22 @@ test('public and private evaluation sections have different disclosure levels', 
   execFileSync(process.execPath, [fileURLToPath(new URL('../render-overview.mjs',import.meta.url)),home])
   const html = readFileSync(home,'utf8')
   assert.match(html,/id="eval-samples"/)
+  assert.ok(html.includes(readFileSync(new URL("../lib/iterations.html", import.meta.url), "utf8")))
+  assert.match(html, /href="#iterations"/)
   assert.equal((html.match(/class="eval-line"/g)||[]).length,12)
   assert.doesNotMatch(html,/验证方法|判定指标|TLS|1\.0\.10|\/api\/history|执行回执|12 轮实测依据/)
   const details = new Map(bundle()).get('/details')[1]
   assert.equal((details.match(/<b>验证方法/g)||[]).length,12)
   assert.equal((details.match(/<b>判定指标/g)||[]).length,12)
   assert.match(details,/12 轮实测依据/)
+})
+
+test('both pages link to the same dated dashboard updates, separate from image versions', () => {
+  const details = new Map(bundle()).get('/details')[1]
+  const log = readFileSync(new URL('../lib/iterations.html', import.meta.url), 'utf8')
+  assert.equal((log.match(/datetime="2026-12-23T/g) || []).length, 5)
+  assert.doesNotMatch(log, /https?:|\/api\/|密钥|密码|请求 ID/)
+  assert.ok(details.includes(log))
+  assert.ok(details.indexOf(log) < details.indexOf('id="versions"'))
+  assert.match(details, /href="#iterations"/)
 })

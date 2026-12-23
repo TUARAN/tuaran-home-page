@@ -429,3 +429,36 @@ details[open] > summary .eval-open::after {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+#iterations {
+  scroll-margin-top: 20px;
+  margin-block: 24px 40px;
+  padding: clamp(16px, 3vw, 28px);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  background: var(--surface);
+}
+#iterations h2 { margin: 0; font-size: 22px; }
+#iterations small { color: var(--muted); font-size: 13px; }
+#iterations ol { margin: 16px 0 0; padding: 0; list-style: none; }
+#iterations li {
+  display: grid;
+  grid-template-columns: 4em 1fr;
+  gap: 10px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+  font-size: 15px;
+  line-height: 1.6;
+}
+#iterations li:last-child { padding-bottom: 0; }
+#iterations li time {
+  color: var(--accent);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#iterations h3 { margin: 0; font-size: 16px; }
+#iterations p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+@media (max-width: 540px) {
+  #iterations li { grid-template-columns: 1fr; gap: 2px; }
+}

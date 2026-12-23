@@ -6786,7 +6786,14 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
         ? store.recordObservation(message.observation || {})
         : store.knownResultIds(message.accountHandle).then((ids) => ({ ok: true, ids }));
       pending
-        .then(sendResponse)
+        .then(async (ack) => {
+          if (message.type === "xrc-outcome-observation" && message.observation?.profile) {
+            try {
+              await globalThis.XrcCommunityReceipt?.reportAccountProfile?.(message.observation.accountHandle, message.observation.profile);
+            } catch (error) {}
+          }
+          sendResponse(ack);
+        })
         .catch((error) => sendResponse({ ok: false, error: error?.message || "回查数据暂存失败" }));
       return true;
     }

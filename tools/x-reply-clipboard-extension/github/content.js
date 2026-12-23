@@ -144,8 +144,11 @@
     setNotice("正在核对 " + repo + " 的 Star 状态…");
     try {
       const result = await chrome.runtime.sendMessage({ type: "ghia-star", login, repo, confirmed });
-      if (!result?.ok || !result.status) throw new Error(result?.error || "未收到执行结果，请核对仓库");
-      setNotice(repo + " · " + result.status);
+      if (result?.error) throw new Error(result.error);
+      if (!result?.ok) throw new Error("未收到执行结果，请核对仓库");
+      if (result.pending) setNotice(repo + " · " + (result.status || "正在通过网页执行"));
+      else if (result.status) setNotice(repo + " · " + result.status);
+      else throw new Error("未收到执行结果，请核对仓库");
     } catch (error) {
       setNotice("Star 未确认 · " + (error?.message || "请核对仓库"));
     } finally {
@@ -153,23 +156,60 @@
       await refresh();
     }
   }
+  async function runIssue(confirmed) {
+    if (!login || !editing?.repo || editing.login !== login || editing.task !== "issue-create" ||
+        selected !== "issue-create" || busy.has("issue-create") || !confirmVisible()) return;
+    if (login !== currentLogin()) return refresh();
+    const issueTitle = title.value.trim(), issueBody = body.value.trim();
+    if (!issueTitle || !issueBody) { setNotice("请填写 Issue 标题和正文"); return; }
+    const repo = editing.repo;
+    stopCountdown();
+    blockedRepo = repo;
+    busy.add("issue-create");
+    confirm.disabled = pause.disabled = next.disabled = true;
+    setNotice("正在核对 " + repo + " 的 Issue 草稿…");
+    try {
+      const result = await chrome.runtime.sendMessage({
+        type: "ghia-add", task: "issue-create", repo, title: issueTitle, body: issueBody, login, immediate: true
+      });
+      if (result?.error) throw new Error(result.error);
+      drafts.delete(login + "/" + repo);
+      editing = null;
+      form.hidden = true;
+      setNotice(confirmed ? "已加入执行队列，正在打开网页…" : "倒计时结束，正在通过网页创建 Issue…");
+    } catch (error) {
+      setNotice("Issue 未创建 · " + (error?.message || "请核对仓库"));
+    } finally {
+      busy.delete("issue-create");
+      await refresh();
+    }
+  }
   function startCountdown(item) {
     stopCountdown();
-    if (!item?.repo || selected !== "repo-star") return;
-    const state = countdown = { repo: item.repo, remaining: 10000, paused: false };
-    chrome.runtime.sendMessage({ type: "ghia-record-metric", login, metric: "star-recommended", id: "rec:" + login + ":" + item.repo }).catch(() => {});
+    if (!item?.repo) return;
+    const task = selected;
+    if (task !== "repo-star" && task !== "issue-create") return;
+    const state = countdown = { repo: item.repo, task, remaining: 10000, paused: false };
+    if (task === "repo-star") {
+      chrome.runtime.sendMessage({ type: "ghia-record-metric", login, metric: "star-recommended", id: "rec:" + login + ":" + item.repo }).catch(() => {});
+    }
+    const runDefault = () => (task === "repo-star" ? runStar(false) : runIssue(false));
+    const countdownHint = task === "repo-star"
+      ? " 秒后默认 Star（gh CLI 或当前网页登录）"
+      : " 秒后默认创建 Issue（当前网页登录）";
     function tick() {
       if (countdown !== state || state.paused) return;
-      if (!confirmVisible() || busy.has("repo-star")) {
+      if (!confirmVisible() || busy.has(task)) {
         state.timer = setTimeout(tick, 1000);
         return;
       }
-      if (state.remaining <= 0) return runStar(false);
-      countdownLine.textContent = Math.ceil(state.remaining / 1000) + " 秒后默认 Star（GitHub CLI）";
+      if (state.remaining <= 0) return runDefault();
+      countdownLine.textContent = Math.ceil(state.remaining / 1000) + countdownHint;
       state.remaining -= 1000;
       state.timer = setTimeout(tick, 1000);
     }
     pause.textContent = "暂停";
+    pause.hidden = false;
     pause.onclick = event => {
       if (!event.isTrusted || countdown !== state) return;
       state.paused = !state.paused;
@@ -180,7 +220,11 @@
     };
     tick();
   }
-  confirm.onclick = event => { if (event.isTrusted) runStar(true); };
+  confirm.onclick = event => {
+    if (!event.isTrusted) return;
+    if (selected === "repo-star") runStar(true);
+    else if (selected === "issue-create") runIssue(true);
+  };
   next.onclick = event => { if (event.isTrusted) skipCandidate(); };
   function renderCandidate(item, executing) {
     if (editing?.task === "issue-create") drafts.set(editing.login + "/" + editing.repo, { title: title.value, body: body.value });
@@ -200,41 +244,30 @@
     title.hidden = body.hidden = !issue;
     title.required = body.required = issue;
     const star = selected === "repo-star";
-    countdownLine.hidden = !star;
-    confirm.hidden = pause.hidden = !star;
-    submit.hidden = star;
-    submit.textContent = issue ? "确认创建 Issue" : "";
-    const locked = busy.has(selected) || (star && executing);
-    next.disabled = locked || (star && busy.has("repo-star"));
-    confirm.disabled = pause.disabled = locked || busy.has("repo-star");
-    submit.disabled = locked;
-    if (star && (item.manualOnly || blockedRepo === item.repo || executing)) {
+    const autoConfirm = star || issue;
+    countdownLine.hidden = !autoConfirm;
+    confirm.hidden = pause.hidden = !autoConfirm;
+    confirm.textContent = issue ? "立即创建" : "立即确认";
+    submit.hidden = true;
+    const locked = busy.has(selected) || executing;
+    next.disabled = locked || busy.has(selected);
+    confirm.disabled = pause.disabled = locked || busy.has(selected);
+    if (executing) {
       stopCountdown();
       pause.hidden = true;
-      countdownLine.textContent = executing ? "正在通过 GitHub 网页执行…" : "自动执行已停止，可手动确认或换一个";
-    } else if (star && confirmVisible() && !locked) {
-      if (countdown?.repo !== item.repo) startCountdown(item);
-    } else if (star && countdown?.repo === item.repo) {
+      countdownLine.textContent = "正在通过 GitHub 网页执行…";
+    } else if (blockedRepo === item.repo && busy.has(selected)) {
+      stopCountdown();
+      pause.hidden = false;
+      countdownLine.textContent = "正在处理…";
+    } else if (autoConfirm && confirmVisible() && !locked && blockedRepo !== item.repo) {
+      if (countdown?.repo !== item.repo || countdown?.task !== selected) startCountdown(item);
+    } else if (autoConfirm && countdown?.repo === item.repo && countdown?.task === selected) {
       // A background refresh must not discard pause state.
       return;
     } else stopCountdown();
   }
-  form.onsubmit = async event => {
-    event.preventDefault();
-    if (!event.isTrusted || !login || submit.disabled || selected !== "issue-create") return;
-    if (login !== currentLogin() || editing?.login !== login || editing.task !== selected) return refresh();
-    const msg = { type: "ghia-add", task: selected, repo: editing.repo, title: title.value, body: body.value, login };
-    submit.disabled = true;
-    try {
-      const result = await chrome.runtime.sendMessage(msg);
-      if (result.error) { setNotice(result.error); return; }
-      drafts.delete(msg.login + "/" + msg.repo);
-      editing = null;
-      form.hidden = true;
-      setNotice("已加入排班。执行前可取消。");
-      await refresh();
-    } finally { submit.disabled = !login; }
-  };
+  form.onsubmit = event => event.preventDefault();
   function noteActivity(state, data, enabled, busy) {
     if (!activity?.note) return;
     const labels = Object.fromEntries(tasks.map(task => [task.id, task.label]));
@@ -287,7 +320,7 @@
       const data = task => login && stored[key(task)] || {};
       const entry = data(selected);
       const candidate = entry.enabled === false ? null : entry.candidate;
-      const executing = state.jobs.some(j => j.task === "repo-star" && j.repo === candidate?.repo && !j.result);
+      const executing = candidate && state.jobs.some(j => j.task === selected && j.repo === candidate.repo && !j.result);
       renderCandidate(candidate, executing);
       more.hidden = !login || selected !== "repo-star" || entry.enabled === false || !!candidate ||
         busy.has(selected) || !entry.pool?.length;
@@ -326,7 +359,7 @@
         const id = task.id, entry = data(id);
         const job = pending.find(j => j.task === id);
         return { status: job ? job.status || "等待执行" : status(id), note: job?.repo || (enabled[id]
-          ? (id === "repo-star" ? "每 30 分钟查找 · 10 秒倒计时默认 Star（gh CLI）" : "每 30 分钟查找 · 逐项确认")
+          ? (id === "repo-star" ? "每 30 分钟查找 · 10 秒倒计时默认 Star" : "每 30 分钟查找 · 10 秒倒计时默认创建 Issue")
           : ""),
           disabled: !login || busy.has(id), running: busy.has(id) || !!job?.status, failed: !!entry.error,
           runLabel: entry.candidate ? "查看候选" : "立即查找",

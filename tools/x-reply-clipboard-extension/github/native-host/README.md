@@ -1,6 +1,6 @@
 # GitHub CLI 本地桥接
 
-GitHub 面板在倒计时结束后优先通过本机已登录的 [GitHub CLI](https://cli.github.com/)（`gh`）执行 Star，并在执行前后用 `gh api` 核对账号与仓库。若未安装或未连接本机桥接，扩展会改用当前浏览器里已登录的 GitHub 网页提交 Star 表单并核对结果。浏览器扩展无法直接启动 `gh`，因此 CLI 路径需要注册 Chrome **Native Messaging** 主机。
+GitHub 面板执行 Star 时会在浏览器里打开仓库页并点击 **Star 按钮**，在页面上核对已 Star 状态；不写 `gh api` Star，也不提交 Star 表单。可选的本机 [GitHub CLI](https://cli.github.com/) 桥接仅用于**发现**阶段排除已 Star 的仓库（`gh api` 只读）。浏览器扩展无法直接启动 `gh`，因此该能力需要注册 Chrome **Native Messaging** 主机。
 
 ## 前置条件
 

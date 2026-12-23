@@ -14,33 +14,17 @@
     await chrome.storage.local.set({ ghiaHistory: { ...records, ...totals } });
   }
 
-  async function executeStar({ login, repo, confirmed }, state) {
+  async function executeStar({ login, repo }, state) {
     const repoName = String(repo || "").trim();
     if (!/^[a-z0-9][a-z0-9-]{0,38}$/i.test(login || "")) throw new Error("请先登录 GitHub");
     if (!/^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}$/i.test(repoName) || /\/\.{1,2}$/.test(repoName)) {
       throw new Error("仓库无效");
     }
     if (repoName.split("/")[0].toLowerCase() === login.toLowerCase()) throw new Error("不能 Star 自己的仓库");
-    let ghLogin;
-    try {
-      ghLogin = await GhiaGhCli.whoami();
-    } catch {
-      if (state.jobs.some(row => row.tabId)) throw new Error("执行页正忙，请稍后重试");
-      await schedule(state, { login, repo: repoName, task: "repo-star" }, true);
-      await tick();
-      return { pending: true, status: "正在通过 GitHub 网页执行…" };
-    }
-    if (ghLogin.toLowerCase() !== login.toLowerCase()) {
-      throw new Error("gh 登录为 @" + ghLogin + "，与当前 GitHub 页面 @" + login + " 不一致");
-    }
-    if (await GhiaGhCli.isStarred(repoName)) return { status: "此前已 Star", duplicate: true };
-    await GhiaGhCli.star(repoName, login);
-    if (!await GhiaGhCli.isStarred(repoName)) throw new Error("Star 后回查失败");
-    const eventId = crypto.randomUUID();
-    if (confirmed) await recordMetric(login, "star-confirmed", eventId + ":confirm");
-    await recordMetric(login, "repo-star", eventId);
-    void receipt.accept({ accountHandle: login, task: "repo-star", result: "success", targetId: repoName }).catch(() => {});
-    return { status: "已 Star" };
+    if (state.jobs.some(row => row.tabId)) throw new Error("执行页正忙，请稍后重试");
+    await schedule(state, { login, repo: repoName, task: "repo-star" }, true);
+    await tick();
+    return { pending: true, status: "正在通过 GitHub 网页执行…" };
   }
 
   async function schedule(state, input, immediate = false) {

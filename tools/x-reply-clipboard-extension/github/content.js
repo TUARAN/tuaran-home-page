@@ -201,7 +201,7 @@
     }
     const runDefault = () => (task === "repo-star" ? runStar(false) : runIssue(false));
     const countdownHint = task === "repo-star"
-      ? " 秒后默认 Star（gh CLI 或当前网页登录）"
+      ? " 秒后默认点击页面 Star 按钮"
       : " 秒后默认创建 Issue（当前网页登录）";
     function tick() {
       if (countdown !== state || state.paused) return;

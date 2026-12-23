@@ -43,28 +43,32 @@
       if (!visible(button) || !check()) throw new Error("页面内容已变化，请核对");
       button.click();
     }
-    async function submit(form, check) {
-      guard(job);
-      const response = await send("ghia-before-click");
-      if (!response?.ok) throw new Error(response?.error || "任务已过期");
-      guard(job);
-      if (!check()) throw new Error("页面内容已变化，请核对");
-      form.submit();
-    }
     try {
       guard(job);
       const repo = "/" + job.repo.toLowerCase();
       if (job.task === "repo-star") {
         const starForm = () => formFor(repo + "/star");
         const unstarForm = () => formFor(repo + "/unstar");
+        const starButton = () => {
+          if (unstarForm()) return null;
+          const form = starForm();
+          if (form) {
+            const inForm = [...form.querySelectorAll("button")].find(visible);
+            if (inForm) return inForm;
+          }
+          return [...document.querySelectorAll("button[aria-label]")].find(button => {
+            const label = (button.getAttribute("aria-label") || "").trim();
+            return visible(button) && /star/i.test(label) && !/unstar/i.test(label);
+          });
+        };
         if (verify) {
           await waitFor(() => unstarForm() || starForm(), "未确认 Star 结果");
           if (!unstarForm()) throw new Error("Star 未生效，请核对仓库");
           return done("已 Star");
         }
         if (unstarForm()) return done("此前已 Star");
-        const form = await waitFor(starForm, "未找到 Star 表单");
-        await submit(form, () => location.pathname.toLowerCase() === repo && !unstarForm() && Boolean(starForm()));
+        const button = await waitFor(starButton, "未找到 Star 按钮");
+        await click(button, () => location.pathname.toLowerCase() === repo && starButton() === button);
         await waitFor(unstarForm, "未确认 Star 结果");
         return done("已 Star");
       }

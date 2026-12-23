@@ -12,7 +12,7 @@ test('上一页 / 下一页按导航顺序串起智能体与读本入口，圆�
   assert.equal(xPageNeighbors('/docs').group.label, '读本')
   assert.equal(xPageNeighbors('/docs').next, null)
   assert.equal(xPageNeighbors('/theory').group.label, '读本')
-  assert.equal(xPageNeighbors('/theory').prev.href, '/x-workbench#agents')
+  assert.equal(xPageNeighbors('/theory').prev.href, '/x-workbench')
   assert.equal(xPageNeighbors('/theory').next, null)
   assert.equal(xPageNeighbors('/calendar').group.label, '产品')
   assert.equal(xPageNeighbors('/calendar').next.href, '/theory')

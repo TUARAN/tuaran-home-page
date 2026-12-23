@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 
+import { normalizeOpsTaskId } from '../../../../lib/admin/adminRoutes'
 import { automationFocusTarget, countAutomationFacet, filterAutomationRegistry } from '../../../../lib/admin/adminOpsRegistry'
 import { AdminButton, AdminPage, StatusPill } from '../../components/ui'
 
@@ -117,7 +118,7 @@ const REVIEW_OPTIONS = [
 
 function OpsConsoleClient({ embedded = false }) {
   const searchParams = useSearchParams()
-  const focusTask = String(searchParams.get('task') || '').trim()
+  const focusTask = normalizeOpsTaskId(searchParams.get('task'))
   const appliedFocus = useRef('')
   const scrolledFocus = useRef('')
   const [status, setStatus] = useState(null)
@@ -235,8 +236,12 @@ function OpsConsoleClient({ embedded = false }) {
   )
 
   useEffect(() => {
-    if (!focusTask || loading) return
-    if (appliedFocus.current === focusTask) return
+    if (!focusTask) {
+      appliedFocus.current = ''
+      scrolledFocus.current = ''
+      return
+    }
+    if (loading || appliedFocus.current === focusTask) return
     appliedFocus.current = focusTask
     if (!focus) return
     setFilters(EMPTY_FILTERS)
@@ -247,11 +252,11 @@ function OpsConsoleClient({ embedded = false }) {
   useEffect(() => {
     if (!focusTask || loading) return
     if (scrolledFocus.current === focusTask) return
-    const node = document.getElementById('ops-failure')
+    const node = document.getElementById('ops-failure') || document.getElementById('ops-task-details')
     if (!node) return
     scrolledFocus.current = focusTask
     node.scrollIntoView({ block: 'center' })
-  }, [focusTask, loading, focusedItem])
+  }, [focusTask, loading, focusedItem, openId, registryPage])
 
   function changeFilter(key, value) {
     setFilters((current) => ({ ...current, [key]: value }))
@@ -292,7 +297,7 @@ function OpsConsoleClient({ embedded = false }) {
           复制失败：{copyError}
         </div>
       ) : null}
-      {focusTask && !loading && !error ? <FailureFocus item={focusedItem} taskId={focusTask} /> : null}
+      {focusTask && !loading && !error && (!focusedItem || focusedItem.incident) ? <FailureFocus item={focusedItem} taskId={focusTask} /> : null}
 
       <section className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="自动化总数" value={loading ? '—' : stats.totalTasks ?? '—'} />
@@ -448,7 +453,7 @@ function FailureFocus({ item, taskId }) {
   if (!item) {
     return (
       <section id="ops-failure" className="scroll-mt-24 mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-        台账里没有任务 <code className="font-mono">{taskId}</code>，所以这次通知对不上具体记录。
+        台账里没有任务 <code className="font-mono">{taskId}</code>，请核对任务链接。
       </section>
     )
   }
@@ -500,7 +505,7 @@ function FragmentRow({ item, open, focused, toggling, copied, onToggle, onCopy, 
       <tr
         onClick={onOpen}
         className={`cursor-pointer transition ${
-          focused
+          focused && item.incident
             ? 'bg-rose-50 dark:bg-rose-950/30'
             : open
               ? 'bg-[#f4f5ee] dark:bg-[#151d29]'
@@ -527,7 +532,7 @@ function FragmentRow({ item, open, focused, toggling, copied, onToggle, onCopy, 
         </td>
       </tr>
       {open ? (
-        <tr className="bg-[#fafbf6] dark:bg-[#0f1722]">
+        <tr id={focused ? 'ops-task-details' : undefined} className="bg-[#fafbf6] dark:bg-[#0f1722]">
           <td colSpan={7} className="border-b border-[#e6e7df] px-4 py-3 dark:border-[#263142]">
             <div className="grid gap-3 lg:grid-cols-[1fr_auto]">
               <div className="min-w-0">
@@ -547,6 +552,9 @@ function FragmentRow({ item, open, focused, toggling, copied, onToggle, onCopy, 
                 </div>
               </div>
               <div className="flex flex-wrap items-start gap-2">
+                {item.outputHref ? (
+                  <AdminButton href={item.outputHref} target="_blank" rel="noreferrer" size="sm">阅读周刊</AdminButton>
+                ) : null}
                 {item.adminHref ? (
                   <AdminButton href={item.adminHref} size="sm">进入管理</AdminButton>
                 ) : null}

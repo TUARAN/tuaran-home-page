@@ -1,3 +1,4 @@
+import { writingDayFiles } from '../../lib/admin/creationDesks.js'
 import { prepareContentIndexUpsert } from '../../lib/content/contentIndexStatements.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -186,6 +187,7 @@ test('Owner approval API lists GitHub pending docs and publishes from sourcePath
     publishResearchSnapshot:h.publishResearchSnapshot,
     resolveReservedArticleSlug:async()=>({reserved:false}),
     ResearchGitHubError:class extends Error{constructor(code,message,status=500){super(message);this.code=code;this.status=status}},
+    writingDayFiles,
     buildResearchApprovalQueue:async(_env,_documents,options={})=>{seenRefresh=options;return queued},
     paginatePublishedResearch:(queue)=>({items:queue.files,total:queue.files.length,page:1,pageSize:40,hasMore:false}),
     fetchGitHubResearchFile:async()=>({category:'topics',filename:'2026-09-10-sample.md',slug:'sample',sourcePath:'research/topics/2026-09-10-sample.md',raw:'ignored'}),
@@ -198,6 +200,8 @@ test('Owner approval API lists GitHub pending docs and publishes from sourcePath
   const queueBody=await queue.json()
   assert.deepEqual(queueBody.pending[0].reason,'new')
   assert.equal(queueBody.files,undefined)
+  const day=await api.GET(new Request('https://example.com/api/admin/research-documents?queue=1&writingDate=2026-09-10'))
+  assert.deepEqual((await day.json()).items,[{sourcePath:queued.files[0].sourcePath,title:'sample',reason:'new'}])
   const library=await api.GET(new Request('https://example.com/api/admin/research-documents?published=1&page=1&pageSize=40'))
   const libraryBody=await library.json()
   assert.equal(libraryBody.items.length,1)

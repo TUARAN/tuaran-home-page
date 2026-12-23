@@ -143,6 +143,7 @@ const nextConfig = {
   },
   async redirects() {
     return [
+      { source: '/gpt/go', destination: 'https://xiaoyaoshijie.com/r/E14D31', permanent: false },
       { source: '/checkin/publishing', destination: '/checkin', permanent: false },
       { source: '/checkin/publishing/:path*', destination: '/checkin', permanent: false },
       {

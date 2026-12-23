@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.44.1"; } catch { return "5.44.1"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.44.2"; } catch { return "5.44.2"; }
   })();
 
   let panel;
@@ -340,14 +340,10 @@
   function noteCsdnActivity() {
     if (!activity?.note) return;
     const pending = taskState.broadcast;
-    const active = running || Boolean(scheduler?.running && scheduler?.activeTask === TASK_ID);
+    const active = Boolean(scheduler?.running && scheduler?.activeTask === TASK_ID);
     let entry;
-    if (pendingConfirm) {
-      entry = { key: `confirm:broadcast:${pendingConfirm.revision}`, state: "waiting", task: "broadcast",
-        text: `等待你确认手动群发 · @${pendingConfirm.plan.username || "未识别"} 向${audienceLabel()}` };
-    } else if (active) {
-      entry = { key: "run:broadcast", state: "running", task: "broadcast",
-        text: running ? "正在核对账号和额度，处理粉丝群发" : "正在执行「群发粉丝私信」" };
+    if (active) {
+      entry = { key: "run:broadcast", state: "running", task: "broadcast", text: "正在执行「群发粉丝私信」" };
     } else if (pending.needsReview) {
       entry = { key: "review:broadcast", state: "waiting", task: "broadcast", text: "上次群发结果还没确认，请先核对 CSDN 发送记录" };
     } else if (!settings.enabled.broadcast) {
@@ -658,6 +654,10 @@
       return { ok: false, error: "当前无法显示确认卡" };
     }
     showView("chat");
+    void activity?.note?.({
+      key: `confirm:broadcast:${revision}`, state: "waiting", task: "broadcast",
+      text: `等待你确认手动群发 · @${plan.username || "未识别"} 向${audienceLabel()}`
+    });
     void refreshPanel();
     return { ok: true, pending: true };
   }

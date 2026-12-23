@@ -59,7 +59,44 @@ window.mountMonitor = ({ uat, production, scope, origin, reasons, endpoint }) =>
       ],
     })
   }
+  function showSamples() {
+    const box = $('eval-samples')
+    if (!box) return
+    const prod = groups === production
+    const keys = prod
+      ? ['portal', 'script', 'style']
+      : ['chat', 'project', 'negative', 'knowledge', 'sandbox', 'disk']
+    const period = { 24: '24 小时', 168: '7 天', 720: '30 天' }[$('hours').value]
+    if (!runs.length) {
+      box.textContent = '所选范围暂无可统计的巡检记录'
+      return
+    }
+    const samples = keys.map((key) => {
+      const results = runs.map((row) => state(row.report[key]))
+      const passed = results.filter((s) => s === 'ok').length
+      const tested = results.filter((s) => s !== 'skip').length
+      const ratio = tested ? passed + ' / ' + tested : '未测'
+      return (
+        '<div><span>' +
+        items[key][0] +
+        '</span><strong>' +
+        ratio +
+        '</strong><span>未测 ' +
+        (runs.length - tested) +
+        ' 轮</span></div>'
+      )
+    })
+    box.innerHTML =
+      '<h3>' +
+      (prod ? '正式入口' : '测试环境') +
+      ' · 近 ' +
+      period +
+      ' · 通过轮次 / 已测轮次</h3><div class="eval-counts">' +
+      samples.join('') +
+      '</div><p>随上方环境和历史范围更新。异常不计通过，未测不计入分母。以下专项进度为人工核对记录。</p>'
+  }
   function draw() {
+    showSamples()
     const run = runs.find((x) => x.started === Number($('round').value)) || runs[0]
     const counts = { ok: 0, fail: 0, partial: 0, skip: 0 }
     const groupsHtml = Object.entries(groups)

@@ -1,6 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { insertEvaluation } from './lib/evaluation.mjs'
+
 const files = [
   'index.html',
   'app.js',
@@ -11,10 +13,15 @@ const files = [
   'vendor/echarts.min.js',
 ]
 const types = { html: 'text/html', js: 'text/javascript', css: 'text/css' }
+function readAsset(file) {
+  const source = readFileSync(new URL('public/' + file, import.meta.url), 'utf8')
+  return file === 'index.html' ? insertEvaluation(source, true) : source
+}
+
 export function bundle() {
   return files.map((file) => [
     file === 'index.html' ? '/details' : '/' + file,
-    [types[file.split('.').pop()], readFileSync(new URL('public/' + file, import.meta.url), 'utf8')],
+    [types[file.split('.').pop()], readAsset(file)],
   ])
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

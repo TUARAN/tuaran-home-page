@@ -36,13 +36,13 @@ test('自动运营任务台记录 Grokbot 的 ego lite 操作汇总与口径', (
   assert.doesNotMatch(JSON.stringify([...OPERATION_TASK_RECORDINGS, ...OPERATION_TASK_HANDOVER_NOTES]), /今天/)
 })
 
-test('自动运营任务台只读展示记录并接入内容运营导航', async () => {
+test('自动运营任务台只读展示记录并接入自动化中心', async () => {
   assert.deepEqual(
     OPERATION_TASK_HANDOVER_NOTES.map((note) => note.area),
     ['恢复方法', '动手主动性', '页签管理', '不该做的操作']
   )
   const routes = await readFile(new URL('../lib/admin/adminRoutes.js', import.meta.url), 'utf8')
-  assert.match(routes, /href: '\/admin\/operation-tasks', label: '自动运营任务台'/)
+  assert.match(routes, /href: '\/admin\/operation-tasks', label: '运营任务'/)
   const page = await readFile(new URL('../app/(admin)/admin/operation-tasks/page.jsx', import.meta.url), 'utf8')
   assert.match(page, /label="自动运营任务台"/)
   const desk = await readFile(new URL('../app/(admin)/admin/operation-tasks/OperationTasksDesk.jsx', import.meta.url), 'utf8')

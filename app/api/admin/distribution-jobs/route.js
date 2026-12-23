@@ -16,6 +16,8 @@ import {
   listDistributionJobs,
   mergePendingJobsIntoCatchup,
   NO_STORE,
+  pauseDistributionJob,
+  resumeDistributionJob,
   reissueDistributionJobToken,
   summarizeDistributionExecutors,
   sweepStaleDistributionJobs,
@@ -144,6 +146,8 @@ export async function POST(req) {
         { status: 201, headers: NO_STORE },
       )
     }
+    if (action === 'pause') return Response.json(await pauseDistributionJob(db, id), { headers: NO_STORE })
+    if (action === 'resume') return Response.json(await resumeDistributionJob(db, id), { headers: NO_STORE })
     if (action === 'cancel') return Response.json(await cancelDistributionJob(db, id), { headers: NO_STORE })
     if (action === 'cancel_batch') {
       return Response.json(await cancelDistributionJobs(db, body?.ids), { headers: NO_STORE })

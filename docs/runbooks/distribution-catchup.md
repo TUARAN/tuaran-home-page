@@ -48,7 +48,7 @@ done
 1. **先** POST `{"action":"claim_pending","claimedBy":"t3_schedule"}`（或 `grokbot_schedule`）。服务器在普通 `pending` 队列（`catchup_order IS NULL`）中，按 `planned_at`（缺省则 `created_at`）**到期**先后认领最早的一条，**不限制**建单时的 `invoked_by`。返回含 `job`、`token`、`tokenExpiresAt`；`job.invokedBy` / `job.createdBy` 保留建单者，`job.claimedBy` 为本次认领方。`job: null` 表示没有可到期的普通排队单。
 2. 仅当 `claim_pending` 返回 `job: null` 时，再 POST `{"action":"claim_catchup"}`。补发专用，不与普通排队混用。
 3. 当天正常两篇按上述两个时段分开发布；补发另计一篇，由早间任务在普通单领完后走 `claim_catchup` 领取，下午任务只续跑当天已领取且未完成的同一篇，不另领新稿。
-4. `claim_catchup`：服务器按上海日期，在**最早尚未完结的补发任务批次**内，选择 `catchup_order` 最前、计划时间已到、未完成且此前未领取过的补稿。可选传 `catchupBatchId` 只在该批次内领取。每日主键保证重复、并发调用都只能取得同一篇；当天完成也不能再领下一篇。未完成不自动续跑，次日直接领取下一篇未领取的补稿，旧稿留在记录中。返回 `job: null` 时没有到期补稿；响应含 `batchId`。
+4. `claim_catchup`：服务器按上海日期，在**最早尚未完结的补发任务批次**内，选择 `catchup_order` 最前、计划时间已到、未完成、未暂停且此前未领取过的补稿。可选传 `catchupBatchId` 只在该批次内领取。每日主键保证重复、并发调用都只能取得同一篇；当天完成也不能再领下一篇。未完成不自动续跑，次日直接领取下一篇未领取的补稿，旧稿留在记录中。返回 `job: null` 时没有到期补稿；响应含 `batchId`。
 5. 使用返回 `job.remaining`（补发）或认领到的 `platformIds`（普通）作为允许处理的平台。先到平台核验是否已有成稿；没有台账记录不能当作从未发布。已发布及审核中的已有证据会从 remaining 排除。跳过/取消为本轮终态，需要人工恢复时先调整计划，不自动重发。
 6. 补发场景下，对领取的文章仍可通过现有 `create` 管理 API 建本轮执行任务（remaining 平台），服务器再次检查当天名额、剔除历史成功平台。普通排队在 `claim_pending` 已返回 token 时，**不要**再对同一内容重复 `create`。
 7. 按 token 走现有 agent API 领取、回报、复盘、收尾；不要直接 SQL 写结果。计划行和本轮任务按文章归并。失败和草稿不自动续跑；平台收稿即报 `published`，附成稿或回执链接，备注写明投稿凭据和审核反馈。审核中、审核未通过都不重发。仅点击、草稿或提交前拦截不计发布。
@@ -64,6 +64,11 @@ done
 | `claim_catchup` | 仅补发计划；按日、批次与批次内顺序；可选 `catchupBatchId` |
 | `merge_pending_catchup` | 将指定 `ids` 的普通 `pending` 单并入补发任务（写入 `catchup_batch_id` 与批次内 `catchup_order`），不取消。须新建时传 `catchupBatchTitle`，追加时传 `catchupBatchId`。同一篇文章若有多条平台批，只给最早一批的锚定任务写入 `catchup_order`；同篇其余批保留为 `pending` 执行批、备注指向锚定任务，且不再被 `claim_pending` 领取。多篇则各占批次内一个补发顺序。 |
 | `import_catchup` | 导入补发计划行；`order` 在批次内唯一，可省略以自动追加；可带 `catchupBatchId` / `catchupBatchTitle` |
+| `pause` | 暂停待处理或执行中的任务；清空领取 token 与领取占位，普通排队和补发计划都不再领取 |
+| `resume` | 启动已暂停任务，恢复为 `pending`，到计划时间后可再次被领取 |
+| `set_planned_at` | 修改计划执行时间（毫秒或 ISO 8601），同步同篇任务 |
+| `cancel` / `cancel_batch` | 取消待处理、执行中或已暂停的任务，原领取 token 失效 |
+| `delete` / `delete_batch` | 删除已取消、已完成或已暂停的任务；待处理和执行中须先取消 |
 
 后台任务台（非补发筛选）可多选普通 `pending` 任务，点「并入补发任务」，选择新建补发任务或追加到进行中任务，等价于 `merge_pending_catchup`。
 

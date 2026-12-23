@@ -37,8 +37,10 @@
       const following = count(raw.following);
       const displayName = String(raw.displayName || "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 60);
       const profileUrl = String(raw.profileUrl || "").trim().slice(0, 300);
-      if (!displayName && !/^https?:\/\//i.test(profileUrl) && followers === null && following === null) return null;
-      return { displayName, profileUrl: /^https?:\/\//i.test(profileUrl) ? profileUrl : "", followers, following };
+      const avatarUrl = String(raw.avatarUrl || "").trim().slice(0, 500);
+      const bio = String(raw.bio || "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 160);
+      if (!displayName && !/^https?:\/\//i.test(profileUrl) && !/^https?:\/\//i.test(avatarUrl) && !bio && followers === null && following === null) return null;
+      return { displayName, profileUrl: /^https?:\/\//i.test(profileUrl) ? profileUrl : "", avatarUrl: /^https?:\/\//i.test(avatarUrl) ? avatarUrl : "", bio, followers, following };
     }
 
     function normalizeEvent(raw) {

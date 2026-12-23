@@ -11,6 +11,7 @@ import {
   IconArchive,
   IconBolt,
   IconBuildingSkyscraper,
+  IconCreditCard,
   IconBulb,
   IconCalendarEvent,
   IconCloud,
@@ -112,6 +113,7 @@ const HOME_EXPLORE_GROUPS = [
     labelEn: 'Works & resources',
     tone: 'works',
     items: [
+      { id: 'gpt', href: '/gpt', title: 'GPT 充值', titleEn: 'GPT Plus top-up', desc: 'ChatGPT Plus 国内开通与代充', descEn: 'ChatGPT Plus access from China', icon: IconCreditCard },
       { id: 'codex-reset', href: '/codex-reset', title: 'Codex 重置', titleEn: 'Codex reset', desc: '额度重置与发卡日历', descEn: 'Quota reset and credit calendar', icon: IconCalendarEvent },
       { id: 'skill-center', href: '/skill-center', title: '智能应用中心', titleEn: 'App center', desc: 'Skill、MCP、Prompt 与 WorkBuddy', descEn: 'Skills, MCP, prompts and WorkBuddy', icon: IconBraces },
       { id: 'aran-distributor', href: '/tools/aran-distributor', title: '东尼分发 Skill', titleEn: 'Tony Distributor', desc: syncblogSite.desc, descEn: syncblogSite.descEn, icon: IconShare3 },

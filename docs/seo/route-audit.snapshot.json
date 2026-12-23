@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 282,
+    "routes": 283,
     "redirects": 26,
     "private": 77,
-    "registeredStatic": 131,
-    "indexable": 150,
-    "canonical": 176,
-    "openGraph": 105,
-    "jsonLd": 75,
+    "registeredStatic": 132,
+    "indexable": 151,
+    "canonical": 177,
+    "openGraph": 106,
+    "jsonLd": 76,
     "errors": 8,
     "warnings": 139
   },
@@ -2439,6 +2439,22 @@
         "canonical": true,
         "canonicalValues": [],
         "noindex": "inherited",
+        "openGraph": true,
+        "jsonLd": true,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/gpt",
+      "file": "app/(site)/gpt/page.jsx",
+      "kind": "static",
+      "registered": true,
+      "indexable": true,
+      "sitemap": true,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [],
+        "noindex": "index",
         "openGraph": true,
         "jsonLd": true,
         "ogUrls": []

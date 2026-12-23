@@ -104,16 +104,29 @@ export default function WorkbenchClient() {
         <HomeNav platform={platform} onPlatformChange={setPlatform} />
         <div className={h.content}>
           <section id="promo" className={u.section} aria-label="大互动智能体宣传片">
-            <video
-              className={h.promo}
-              controls
-              playsInline
-              preload="none"
-              poster="/resources/big-interaction-promo/poster.jpg"
-              aria-label="大互动智能体宣传片，50 秒，有配乐，无旁白"
-            >
-              <source src="/resources/big-interaction-promo/big-interaction-agent-1080p.mp4" type="video/mp4" />
-            </video>
+            <div className={h.promoHead}>
+              <div>
+                <p className={h.promoKicker}>PROMO / 50 秒</p>
+                <h2 className={h.promoTitle}>50 秒看懂大互动智能体</h2>
+                <p className={h.promoLead}>把评论、点赞、关注与发帖排进本机浏览器工作台；多平台执行，回执汇总。</p>
+              </div>
+              <ul className={h.promoKeywords} aria-label="宣传片关键词">
+                {['浏览器扩展', '自动排班', '多平台', '本地运行'].map((keyword) => <li key={keyword}>{keyword}</li>)}
+              </ul>
+            </div>
+            <div className={h.promoFrame}>
+              <video
+                className={h.promo}
+                controls
+                playsInline
+                preload="none"
+                poster="/resources/big-interaction-promo/poster.jpg"
+                aria-label="大互动智能体宣传片，50 秒，有配乐，无旁白"
+              >
+                <source src="/resources/big-interaction-promo/big-interaction-agent-1080p.mp4" type="video/mp4" />
+              </video>
+            </div>
+            <p className={h.promoCredit}>来源于 opus5.6 代码生视频</p>
           </section>
           <section id="platforms" className={u.section} aria-label="平台">
             <PlatformPicker platform={platform} onChange={setPlatform} />

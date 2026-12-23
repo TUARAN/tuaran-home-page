@@ -32,3 +32,15 @@ test('宣传片点击后才加载，文件在 Cloudflare Pages 单文件 25 MiB 
     assert.ok(size > 0 && size < 25 * 1024 * 1024, path)
   }
 })
+
+
+test('宣传片保留点击加载并补充标题、关键词与来源备注', async () => {
+  const source = await read('app/(x)/x-workbench/WorkbenchClient.jsx')
+  const css = await read('app/(x)/x-workbench/homeNav.module.css')
+  assert.match(source, /50 秒看懂大互动智能体/)
+  assert.match(source, /宣传片关键词/)
+  for (const keyword of ['浏览器扩展', '自动排班', '多平台', '本地运行']) assert.ok(source.includes(keyword))
+  assert.match(source, /来源于 opus5\.6 代码生视频/)
+  assert.match(css, /\.promoFrame \{[^}]*max-width: 680px/)
+  assert.match(css, /\.promoCredit \{/)
+})

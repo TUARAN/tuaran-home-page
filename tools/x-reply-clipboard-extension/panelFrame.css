@@ -171,6 +171,8 @@
 }
 .iaf-model-key:read-only { background: rgba(120, 130, 140, 0.08); }
 .iaf-model-message:empty { display: none; }
+.iaf-doc-link { justify-self: start; color: inherit; opacity: 0.72; font-size: 11px; line-height: 1.5; text-decoration: underline; text-underline-offset: 2px; }
+.iaf-doc-link:hover { opacity: 1; }
 .iaf-model-save {
   justify-self: start;
   min-height: 30px;
@@ -200,7 +202,6 @@
 .iaf-profile-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .iaf-profile-title { font-size: 13px; }
 .iaf-profile-account { min-width: 0; opacity: 0.68; font-size: 11px; overflow-wrap: anywhere; }
-.iaf-profile-hint { margin: 0; opacity: 0.68; font-size: 11px; line-height: 1.5; }
 .iaf-profile-fold { padding: 8px 9px; border: 1px solid rgba(120, 130, 140, 0.22); border-radius: 8px; }
 .iaf-profile-fold > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; list-style: none; }
 .iaf-profile-fold > summary::-webkit-details-marker { display: none; }

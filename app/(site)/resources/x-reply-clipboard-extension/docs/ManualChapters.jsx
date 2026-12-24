@@ -612,7 +612,7 @@ export function PracticeChapters() {
           <Section id="agent-frequency" number={10} title="频率与设置" summary="所有平台共用的频率原则、默认值与设置入口；X 的详细日量和速度表见 X 小节">
             <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">频率是每个平台、每个任务自己的属性：包括默认速度、最小间隔、每日或每周上限、允许运行的时间窗口、失败重试和冷却。各平台的统计、额度和冷却分开计算；在 X 用完额度不会减少掘金、小红书、CSDN 或 GitHub 的额度，反之亦然。</p>
             <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">运行前会检查：已参与排班、未手动停止、自己的间隔和冷却已到、仍在计数上限和入队窗口内。普通等待可以用「立即执行」跳过；平台每日或每周上限、共享关注冷却、平台风控冷却和未确认重试不能靠手动跳过。失败、未确认或受限时，按各平台规则保存原因与下次重试时间；成功后按任务规则回到队尾或等待下次排班。</p>
-            <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">模型、提示词、账号人格和外观在所有平台共用一套，可在「我的」按平台覆盖模型设置；各平台任务频率在对应看板的任务卡修改，具体页面和任务说明见第四章各平台小节。下表汇总各平台常用默认值与设置入口。</p>
+            <p className="m-0 text-[13px] leading-6 text-[var(--site-ink)]">模型、提示词和外观共用一套，可在「我的」按平台覆盖模型设置；账号人格与记忆按平台和当前登录账号分别保存，目前 X、掘金、CSDN 面板可编辑，其中掘金、CSDN 在「我的」里填写角色、目标和说话方式并增删记忆，切换账号后自动读取对应账号的设置。各平台任务频率在对应看板的任务卡修改，具体页面和任务说明见第四章各平台小节。下表汇总各平台常用默认值与设置入口。</p>
             <div id="platform-frequency" className={`scroll-mt-24 ${tableStyles.frame}`}>
               <table data-table-style="custom" className={`${tableStyles.table} min-w-[720px]`}>
                 <caption className="px-4 py-3 text-left text-[14px] font-semibold text-[var(--site-ink)]">各平台常用频率、上限与设置入口</caption>

@@ -102,7 +102,7 @@
     element.dispatchEvent(new Event("change", { bubbles: true }));
   }
   async function generate(name) {
-    const result = await chrome.runtime.sendMessage({ type: "jjia-generate", task: name });
+    const result = await chrome.runtime.sendMessage({ type: "jjia-generate", task: name, account: accountHandle(), displayName: globalThis.JuejinFeed?.currentUserProfile?.()?.displayName || "" });
     if (!result?.ok) throw new Error(result?.error || "内容生成失败");
     return result.draft;
   }
@@ -270,7 +270,7 @@
       return;
     }
     try {
-      const result = await chrome.runtime.sendMessage({ type: "jjia-agent-harness", text: value, facts: await buildAgentFacts() });
+      const result = await chrome.runtime.sendMessage({ type: "jjia-agent-harness", text: value, facts: await buildAgentFacts(), account: accountHandle(), displayName: globalThis.JuejinFeed?.currentUserProfile?.()?.displayName || "" });
       if (result?.action === "run_checkin") await handleAgentChip("checkin");
       else if (result?.action === "start_pin") return await scheduleWritingTask("pin");
       else if (result?.action === "start_article") return await scheduleWritingTask("article");
@@ -666,13 +666,19 @@
     if (next === "board") {
       renderBoardData().catch(() => ui.board.error("本机日报读取失败，请刷新页面。"));
     }
-    if (next === "mine") refreshModelReady().then(() => refreshPanel()).catch(() => {});
+    if (next === "mine") {
+      if (typeof ui !== "undefined") ui.profileCard?.refresh?.().catch?.(() => {});
+      refreshModelReady().then(() => refreshPanel()).catch(() => {});
+    }
   }
   function showSettings(open) {
     if (!open) pendingStart = "";
     if (open && panel) panel.dataset.collapsed = "false";
     showView(open ? "mine" : "chat");
-    if (open) ui.modelCard?.refresh().catch(() => {});
+    if (open) {
+      if (typeof ui !== "undefined") ui.profileCard?.refresh?.().catch?.(() => {});
+      ui.modelCard?.refresh().catch(() => {});
+    }
   }
   function taskStatusText(name, settings, state) {
     if (core.feedTask(name)) {
@@ -814,6 +820,7 @@
     XrcPanelShell.liveMessage(ui.agentThread, running
       ? (task === "checkin" && statusLine || `我正在执行「${TASK_LABELS[task] || "掘金任务"}」。`)
       : XrcPanelShell.taskSentence(scheduler, TASK_LABELS, enabledCount, summary));
+    if (typeof ui !== "undefined" && activeView === "mine") ui.profileCard?.refresh?.().catch?.(() => {});
     noteJuejinActivity(snapshot, enabledCount);
     if (ui.footerNote) {
       ui.footerNote.hidden = Boolean(statusLine);
@@ -907,6 +914,17 @@
     const settingsTitle = element("div"); settingsTitle.append(element("small", "", "MINE"), element("strong", "", "我的"));
     const back = element("button", "jjia-icon-button", "×"); back.type = "button"; back.setAttribute("aria-label", "返回对话"); back.onclick = () => showView("chat");
     settingsHeader.append(settingsTitle, back); ui.settingsPane.append(settingsHeader);
+    ui.profileCard = globalThis.XrcPanelShell?.profileCard?.("juejin", {
+      getAccount: () => accountHandle(),
+      getDisplayName: () => globalThis.JuejinFeed?.currentUserProfile?.()?.displayName || "",
+      getAccountLabel: () => {
+        const id = accountHandle();
+        if (!id) return "";
+        const profile = globalThis.JuejinFeed?.currentUserProfile?.();
+        return profile?.displayName ? `${profile.displayName} · ${id}` : id;
+      }
+    });
+    if (ui.profileCard) ui.settingsPane.append(ui.profileCard.element);
     ui.modelCard = globalThis.XrcPanelShell?.modelCard?.("juejin", {
       onStatus: (result) => {
         modelReady = result?.ready === true;
@@ -970,6 +988,7 @@
       const account = await globalThis.JuejinFeed?.currentUser?.();
       if (revision !== loginRevision || !account) return;
       sessionUser = account;
+      if (typeof ui !== "undefined") ui.profileCard?.refresh?.().catch?.(() => {});
       receipt?.heartbeat?.(account, globalThis.JuejinFeed?.currentUserProfile?.());
     } catch { /* 登录态未确认时不续期 */ }
   }

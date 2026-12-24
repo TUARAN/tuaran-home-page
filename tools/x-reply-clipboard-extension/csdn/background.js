@@ -256,7 +256,12 @@ async function generateCsdnComment(message) {
   const title = String(message?.title || "").trim().slice(0, 120);
   const text = String(message?.text || "").trim().slice(0, 4000);
   if (title.length + text.length < 12) throw new Error("文章内容不足，本轮跳过");
-  const scene = "CSDN 技术文章。站在读者角度，针对文章里一个具体做法、结论或边界补一句自然的中文评论。像技术读者留言，短、口语、有信息量；没有新内容就跳过。";
+  let profile = "";
+  try { profile = await globalThis.XrcPlatformProfile?.promptFor?.("csdn", message?.account, undefined, message?.displayName || "") || ""; } catch { profile = ""; }
+  const scene = [
+    "CSDN 技术文章。站在读者角度，针对文章里一个具体做法、结论或边界补一句自然的中文评论。像技术读者留言，短、口语、有信息量；没有新内容就跳过。",
+    profile
+  ].filter(Boolean).join("\n\n");
   const draft = await askCsdnCommentModel(scene +
     "直接对作者说一句，含标点最多 40 字。不提问、不反问、不用互动钩子。" +
     "不要用第三人称转述、概括原文、泛泛夸赞或编造个人经历。禁止链接和营销。只输出 JSON 对象，字段 comment。", { title, text });

@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.47.0"; } catch { return "5.47.0"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.48.0"; } catch { return "5.48.0"; }
   })();
 
   let panel;
@@ -439,6 +439,7 @@
     if (activeView === "mine") {
       settingsDirty = false;
       renderSettingsFields();
+      if (typeof ui !== "undefined") ui.profileCard?.refresh?.().catch?.(() => {});
       ui.modelCard?.refresh().catch(() => {});
     }
   }
@@ -519,6 +520,7 @@
     renderBoardSummary();
     renderTaskCard();
     renderSettingsFields();
+    if (typeof ui !== "undefined" && activeView === "mine") ui.profileCard?.refresh?.().catch?.(() => {});
     paintFrame();
     const waiting = scheduler?.waiting || "";
     ui.footerNote.textContent = waiting || (core.TASKS.some((task) => settings.enabled?.[task.id]) ? "排班开启后，只在已打开的 CSDN 页面执行。" : "在「我的」修改群发文案与对象；看板可立即执行任务。");
@@ -583,6 +585,17 @@
     mineTitle.append(element("small", "", "MINE"), element("strong", "", "我的"));
     ui.mineView.append(mineTitle, element("p", "csdnia-hint", "群发通过 CSDN 官方「粉丝群发」的私信通道发送，每周可用次数由平台决定。文案最多 300 字。"));
     ui.accountHint = element("p", "csdnia-hint");
+    ui.profileCard = globalThis.XrcPanelShell?.profileCard?.("csdn", {
+      getAccount: () => loginName(),
+      getDisplayName: () => accountProfile()?.displayName || "",
+      getAccountLabel: () => {
+        const login = loginName();
+        if (!login) return "";
+        const profile = accountProfile();
+        return profile?.displayName ? `${profile.displayName} · ${login}` : login;
+      }
+    });
+    if (ui.profileCard) ui.mineView.append(ui.profileCard.element);
     const audienceField = element("label", "csdnia-field");
     audienceField.append(element("strong", "", "群发对象"));
     ui.audienceSelect = document.createElement("select");
@@ -1122,7 +1135,7 @@
       let comment = "";
       if (spec.action === "comment") {
         setStatus(`正在为《${target.title.slice(0, 20)}》生成评论…`);
-        const draft = await runtimeMessage({ type: "csdnia-generate-comment", title: target.title, text: target.summary || target.title });
+        const draft = await runtimeMessage({ type: "csdnia-generate-comment", title: target.title, text: target.summary || target.title, account: username, displayName: accountProfile()?.displayName || "" });
         if (!draft?.ok) throw Object.assign(new Error(draft?.error || "评论生成失败"), { code: "model" });
         comment = String(draft.comment || "").trim();
         if (!comment) throw new Error("评论生成结果为空");

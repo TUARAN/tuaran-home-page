@@ -317,6 +317,255 @@
     return { element: card, refresh };
   }
 
+  function profileCard(platform, options = {}) {
+    const profile = root.XrcPlatformProfile;
+    const doc = options.document || root.document || (typeof document !== "undefined" ? document : null);
+    if (!profile || !doc) return null;
+    const make = (tag, name = "", text = "") => {
+      const node = doc.createElement(tag);
+      if (name) node.className = name;
+      if (text) node.textContent = text;
+      return node;
+    };
+    const card = make("section", "iaf-profile-card");
+    card.setAttribute("aria-label", "角色、人格与记忆");
+    const head = make("div", "iaf-profile-head");
+    head.append(make("strong", "iaf-profile-title", "角色、人格与记忆"));
+    const accountLabel = make("small", "iaf-profile-account", "未登录");
+    head.append(accountLabel);
+    const hint = make("p", "iaf-profile-hint", "按当前登录账号保存：角色定位、人格目标与说话方式，以及账号记忆。切换账号互不串用。");
+    card.append(head, hint);
+
+    const fold = make("details", "iaf-profile-fold");
+    const summary = make("summary", "iaf-profile-summary");
+    summary.append(make("span", "", "编辑人格"));
+    const statePill = make("span", "iaf-profile-state", "未设置");
+    summary.append(statePill);
+    fold.append(summary);
+    const fieldsWrap = make("div", "iaf-profile-fields");
+    const fields = {};
+    for (const [field, label, placeholder] of [
+      ["role", "角色 / 账号定位", "例如：技术作者，主写 AI 工具与开发实践"],
+      ["goal", "当前目标", "例如：这周先把技术文章评论做稳"],
+      ["tone", "说话方式", "例如：先给结论，一两句话说清"]
+    ]) {
+      const labelNode = make("label");
+      labelNode.append(make("span", "", label));
+      const input = make("textarea", "iaf-profile-input");
+      input.rows = 2;
+      input.maxLength = profile.PERSONA_LIMITS[field];
+      input.placeholder = placeholder;
+      input.oninput = () => {
+        dirty = true;
+        paintState();
+      };
+      fields[field] = input;
+      labelNode.append(input);
+      fieldsWrap.append(labelNode);
+    }
+    const actions = make("div", "iaf-profile-actions");
+    const note = make("small", "iaf-profile-note", "");
+    note.setAttribute("role", "status");
+    const save = make("button", "iaf-profile-save", "保存人格");
+    save.type = "button";
+    actions.append(note, save);
+    fold.append(fieldsWrap, actions);
+    card.append(fold);
+
+    const memory = make("div", "iaf-profile-memory");
+    const memoryHead = make("div", "iaf-profile-memory-head");
+    memoryHead.append(make("strong", "", "记忆"));
+    const memoryCount = make("small", "iaf-profile-memory-count", "0/" + profile.MAX_MEMORY);
+    memoryHead.append(memoryCount);
+    const memoryList = make("ul", "iaf-profile-memory-list");
+    const add = make("div", "iaf-profile-memory-add");
+    const typeSelect = make("select", "iaf-profile-memory-type");
+    typeSelect.setAttribute("aria-label", "记忆类型");
+    for (const [value, label] of Object.entries(profile.MEMORY_TYPES)) {
+      const option = make("option", "", label);
+      option.value = value;
+      typeSelect.append(option);
+    }
+    const memoryInput = make("input", "iaf-profile-memory-input");
+    memoryInput.type = "text";
+    memoryInput.maxLength = profile.MEMORY_TEXT;
+    memoryInput.placeholder = "例如：这个号主要写技术实践";
+    memoryInput.setAttribute("aria-label", "记住的内容");
+    const addButton = make("button", "iaf-profile-add", "记住");
+    addButton.type = "button";
+    add.append(typeSelect, memoryInput, addButton);
+    memory.append(memoryHead, memoryList, add);
+    card.append(memory);
+
+    let account = "";
+    let current = null;
+    let dirty = false;
+    let saving = false;
+    let revision = 0;
+
+    const setNote = (text, error = false) => {
+      note.textContent = text || "";
+      note.dataset.error = error ? "true" : "false";
+    };
+    const fieldValues = () => ({
+      role: fields.role.value,
+      goal: fields.goal.value,
+      tone: fields.tone.value
+    });
+    const paintState = () => {
+      const filled = ["role", "goal", "tone"].filter((field) => fields[field].value.trim()).length;
+      statePill.textContent = filled ? `已填 ${filled}/3` : "未设置";
+      const memorySize = current?.memory?.length || 0;
+      memoryCount.textContent = `${memorySize}/${profile.MAX_MEMORY}`;
+      const disabled = !account || saving;
+      for (const input of Object.values(fields)) input.disabled = disabled;
+      save.disabled = disabled;
+      typeSelect.disabled = disabled || memorySize >= profile.MAX_MEMORY;
+      memoryInput.disabled = disabled || memorySize >= profile.MAX_MEMORY;
+      addButton.disabled = disabled || memorySize >= profile.MAX_MEMORY;
+    };
+    const paintMemory = () => {
+      const items = [];
+      if (!account) {
+        items.push(make("li", "iaf-profile-empty", "登录后按当前账号保存。"));
+      } else if (!current?.memory?.length) {
+        items.push(make("li", "iaf-profile-empty", "还没有记忆。写一句想让它长期记住的事。"));
+      } else {
+        for (const item of current.memory) {
+          const row = make("li", "iaf-profile-memory-item");
+          row.append(make("span", "iaf-profile-memory-tag", profile.MEMORY_TYPES[item.type] || profile.MEMORY_TYPES.account));
+          row.append(make("span", "iaf-profile-memory-text", item.text));
+          const remove = make("button", "iaf-profile-forget", "忘掉");
+          remove.type = "button";
+          remove.dataset.profileMemory = item.id;
+          remove.onclick = () => removeMemory(item.id);
+          row.append(remove);
+          items.push(row);
+        }
+      }
+      memoryList.replaceChildren(...items);
+    };
+    const paintFields = () => {
+      const persona = current?.persona || { role: "", goal: "", tone: "" };
+      for (const [field, input] of Object.entries(fields)) input.value = persona[field] || "";
+      dirty = false;
+    };
+    const paintAccount = () => {
+      const label = account ? (options.getAccountLabel?.() || `@${account}`) : "未登录";
+      accountLabel.textContent = label;
+      paintState();
+      paintMemory();
+    };
+
+    async function loadInto(forceFields = false) {
+      if (!card.isConnected) return current;
+      if (saving) return current;
+      const nextAccount = profile.accountKey(options.getAccount?.());
+      const id = ++revision;
+      if (nextAccount !== account) {
+        account = nextAccount;
+        dirty = false;
+        setNote("");
+      }
+      if (!account) {
+        current = null;
+        paintFields();
+        paintAccount();
+        return current;
+      }
+      try {
+        const store = await profile.loadProfiles();
+        if (id !== revision || saving) return current;
+        const displayName = options.getDisplayName?.() || options.getAccountLabel?.() || "";
+        const seeded = profile.seedDefault?.(store, platform, account, displayName);
+        if (seeded) await profile.saveProfiles(store);
+        if (id !== revision || saving) return current;
+        current = profile.profileOf(store, platform, account, displayName);
+        if (forceFields || !dirty) paintFields();
+        paintAccount();
+        if (seeded) setNote("已填入默认人格，可按当前账号修改。");
+      } catch {
+        if (id !== revision) return current;
+        paintAccount();
+        setNote("读取人格与记忆失败，请稍后重试。", true);
+      }
+      return current;
+    }
+
+    save.onclick = async () => {
+      if (saving || !account) return;
+      saving = true;
+      paintState();
+      try {
+        const store = await profile.loadProfiles();
+        const result = profile.savePersona(store, platform, account, fieldValues());
+        if (!result.ok) { setNote(result.error || "保存失败", true); return; }
+        await profile.saveProfiles(store);
+        current = profile.profileOf(store, platform, account);
+        dirty = false;
+        paintFields();
+        setNote(`已保存，只用于当前${profile.PLATFORM_LABELS[platform] || "平台"}账号。`);
+      } catch {
+        setNote("保存失败，请重试。", true);
+      } finally {
+        saving = false;
+        paintState();
+      }
+    };
+
+    addButton.onclick = () => addMemory();
+    memoryInput.onkeydown = (event) => {
+      if (event.isComposing || event.key !== "Enter") return;
+      event.preventDefault();
+      addMemory();
+    };
+    async function addMemory() {
+      if (saving || !account) return;
+      const text = memoryInput.value.trim();
+      if (!text) { setNote("先写一句要记住的事。", true); return; }
+      saving = true;
+      paintState();
+      try {
+        const store = await profile.loadProfiles();
+        const result = profile.addMemory(store, platform, account, { type: typeSelect.value, text });
+        if (!result.ok) { setNote(result.error || "保存失败", true); return; }
+        await profile.saveProfiles(store);
+        current = profile.profileOf(store, platform, account);
+        memoryInput.value = "";
+        setNote(result.duplicate ? "已经记着这一条。" : "已记住，只用于当前账号。");
+        paintAccount();
+      } catch {
+        setNote("保存失败，请重试。", true);
+      } finally {
+        saving = false;
+        paintState();
+      }
+    }
+    async function removeMemory(id) {
+      if (saving || !account) return;
+      saving = true;
+      paintState();
+      try {
+        const store = await profile.loadProfiles();
+        const result = profile.forgetMemory(store, platform, account, id);
+        if (!result.ok) { setNote(result.error || "删除失败", true); return; }
+        await profile.saveProfiles(store);
+        current = profile.profileOf(store, platform, account);
+        setNote("已忘掉这条记忆。");
+        paintAccount();
+      } catch {
+        setNote("删除失败，请重试。", true);
+      } finally {
+        saving = false;
+        paintState();
+      }
+    }
+
+    const refresh = () => loadInto(false);
+    void refresh();
+    return { element: card, refresh };
+  }
+
   const TABS = [["对话", "chat", "thread"], ["看板", "board", "board"], ["我的", "mine", "persona"]];
   function navigation(prefix, label, onChange) {
     const tabs = document.createElement("nav");
@@ -656,7 +905,7 @@
     return { element: card, confirm: okButton, cancel: cancelButton, auto: runConfirm, skip: runCancel };
   }
 
-  const api = { createActivity, chatConfirm, FRAME_KEY, FRAME_DEFAULT, FRAME_MIN, clampFrame, applyFrame, bindFrame, TABS, sizeButton, liveMessage, taskSentence, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard };
+  const api = { createActivity, chatConfirm, FRAME_KEY, FRAME_DEFAULT, FRAME_MIN, clampFrame, applyFrame, bindFrame, TABS, sizeButton, liveMessage, taskSentence, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard, profileCard };
   root.XrcPanelShell = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

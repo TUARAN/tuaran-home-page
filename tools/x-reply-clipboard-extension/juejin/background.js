@@ -93,6 +93,10 @@ async function updateState(message) {
   return { ok: true };
 }
 
+async function profileContext(account, displayName = "") {
+  try { return await globalThis.XrcPlatformProfile?.promptFor?.("juejin", account, undefined, displayName) || ""; } catch { return ""; }
+}
+
 async function runJuejinHarness(message) {
   const chat = globalThis.xrcChatCompletion;
   if (typeof chat !== "function") throw new Error("模型接口未就绪，请重载扩展");
@@ -102,8 +106,9 @@ async function runJuejinHarness(message) {
     "你是掘金侧大互动智能体规划器（Harness）。只根据 facts 说明状态，并返回 JSON：",
     '{"say":"给用户的一句话","action":"" | "run_checkin" | "start_pin" | "start_article" | "open_settings"}',
     "用户明确要签到或补签时用 run_checkin；发布沸点用 start_pin，生成文章草稿用 start_article。文章只能存草稿，不能自动发布；要配密钥时用 open_settings。",
-    "不编造数量；facts.makeupPending 为 false 时不要说还有待补签。"
-  ].join("\n");
+    "不编造数量；facts.makeupPending 为 false 时不要说还有待补签。",
+    await profileContext(message?.account, message?.displayName)
+  ].filter(Boolean).join("\n");
   const result = await chat({
     messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({ userText, facts }) }],
     max_tokens: 320,
@@ -113,7 +118,7 @@ async function runJuejinHarness(message) {
   return { ok: true, say: String(parsed.say || "").trim() || "已收到。", action: String(parsed.action || "").trim() };
 }
 
-async function generate(task) {
+async function generate(task, account = "", displayName = "") {
   const chat = globalThis.xrcChatCompletion;
   if (typeof chat !== "function") throw new Error("模型接口未就绪，请更新大互动扩展");
   const { jjiaSettings = {}, jjiaState = {} } = await chrome.storage.local.get(["jjiaSettings", "jjiaState"]);
@@ -125,9 +130,10 @@ async function generate(task) {
   const used = new Set([...(jjiaSettings.usedSources || []), jjiaState.pinPending?.sourceId, jjiaState.articlePending?.sourceId].filter(Boolean));
   const item = items.find((candidate) => !used.has(String(candidate.objectID))) || items[0];
   if (used.has(String(item.objectID))) throw new Error("资讯已经用完，请稍后再试");
-  const system = task === "pin"
+  const baseSystem = task === "pin"
     ? PIN_PROMPT
     : "根据给出的资讯标题和链接，写一篇中文技术文章，至少 500 字。仅把标题可确认的内容写成事实；其余写明确的分析、实践方法或待核实问题。不要编造数据、引言或产品功能。返回 JSON：{\"title\":\"\",\"body\":\"Markdown 正文\",\"sourceUrl\":\"\"}。sourceUrl 原样返回。";
+  const system = [baseSystem, await profileContext(account, displayName)].filter(Boolean).join("\n\n");
   const result = await chat({
     messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({ title: item.title, sourceUrl: item.url }) }],
     max_tokens: task === "pin" ? 500 : 2200
@@ -185,7 +191,7 @@ async function advanceJuejinFeed(message, sender) {
   if (message.step === "select" && onList && run.phase === "list") {
     const target = core.pickFeedTarget(spec, message.candidates, state, message.account);
     if (!target) return { ok: false, error: "没有符合条件的新内容" };
-    Object.assign(run, { target: target.id, account: message.account, phase: spec.action === "like" ? "like" : "navigate" });
+    Object.assign(run, { target: target.id, account: message.account, accountName: String(message.displayName || "").slice(0, 60), phase: spec.action === "like" ? "like" : "navigate" });
     state[task + "Note"] = spec.action === "like" ? "准备点赞" : "正在读取详情";
     await save();
     return { ok: true, target: run.target };
@@ -242,9 +248,10 @@ async function draftJuejinComment(message, sender) {
   const text = String(message.text || "").trim().slice(0, 4500);
   if (text.length < 12) throw new Error("正文不足，本轮跳过");
   const pin = JuejinInteractionCore.feedTask(run.task).kind === "pin";
-  const scene = pin
+  const sceneBase = pin
     ? "掘金沸点。像在和发帖人聊天，顺着具体场景和情绪接一句。玩笑可以接梗，烦恼别说教，严肃话题别硬抖机灵。"
     : "掘金文章。围绕一个具体做法补充正文没讲的适用条件、实际影响或边界。没把握就跳过。";
+  const scene = [sceneBase, await profileContext(run.account, run.accountName)].filter(Boolean).join("\n\n");
   const draft = await askJuejinCommentModel(scene +
     "直接对发帖人说一句简短自然的中文，含标点最多 30 字。不提问、不反问、不用互动钩子。" +
     "不要用第三人称转述、概括原文、泛泛夸赞或编造个人经历。禁止链接和营销。" +
@@ -331,7 +338,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
   if (message?.type === "jjia-generate" && ["pin", "article"].includes(message.task)) {
-    generate(message.task).then((draft) => sendResponse({ ok: true, draft })).catch((error) => sendResponse({ ok: false, error: error.message }));
+    generate(message.task, message.account, message.displayName).then((draft) => sendResponse({ ok: true, draft })).catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
   }
   if (message?.type === "jjia-is-site-active") {

@@ -11,6 +11,7 @@
   const TASK_NAME = "fan-broadcast";
   const ARTICLE_LIKE_TASK = "article-like";
   const ARTICLE_COMMENT_TASK = "article-comment";
+  const FOLLOW_TASK = "follow";
   const DEFAULT_CONTENT = `新文两篇，欢迎互三，各位大佬方便的话帮忙投投票
 {{文章列表}}
 
@@ -18,6 +19,8 @@
   const MAX_CONTENT_LENGTH = 300;
   const FEED_URL = "https://blog.csdn.net/";
   const FEED_DAILY_LIMIT = 50;
+  const FOLLOW_DAILY_LIMIT = 5;
+  const FOLLOW_INTERVAL = 30 * 60 * 1000;
   const RETRY_MS = 15 * 60000;
   const LIMIT_RETRY_MS = 6 * 60 * 60000;
   const PROFILES = {
@@ -57,12 +60,22 @@
       defaultPace: "medium",
       receipt: "article-comment",
       action: "comment"
+    },
+    {
+      id: FOLLOW_TASK,
+      category: taxonomy.labelOf("csdn", FOLLOW_TASK),
+      label: "关注博主",
+      ruleId: "csdn-follow-blogger",
+      hasPace: false,
+      receipt: "follow-blogger",
+      action: "follow"
     }
   ];
-  const FEED_TASKS = TASKS.filter((task) => task.action === "like" || task.action === "comment");
+  const FEED_TASKS = TASKS.filter((task) => ["like", "comment", "follow"].includes(task.action));
   const FEED_PATHS = {
     [ARTICLE_LIKE_TASK]: FEED_URL,
-    [ARTICLE_COMMENT_TASK]: FEED_URL
+    [ARTICLE_COMMENT_TASK]: FEED_URL,
+    [FOLLOW_TASK]: FEED_URL
   };
 
   const AUDIENCES = [
@@ -147,6 +160,7 @@
   }
 
   function nextFeedAt(settings, task, now = Date.now(), random = Math.random) {
+    if (task === FOLLOW_TASK) return now + FOLLOW_INTERVAL;
     return now + intervalMs(normalizeSettings(settings).pace?.[task], random);
   }
 
@@ -182,11 +196,13 @@
     };
   }
 
-  function normalizeFeedState(raw) {
+  function normalizeFeedState(raw, taskId = "") {
     const task = raw && typeof raw === "object" ? raw : {};
-    const pending = task.pending && typeof task.pending === "object" && /^\d+$/.test(String(task.pending.targetId || ""))
+    const target = String(task.pending?.targetId || "");
+    const validTarget = taskId === FOLLOW_TASK ? /^[a-z0-9_-]{1,80}$/i.test(target) : /^\d+$/.test(target);
+    const pending = task.pending && typeof task.pending === "object" && validTarget
       ? {
-          targetId: String(task.pending.targetId),
+          targetId: target,
           account: normalizeUsername(task.pending.account),
           at: Math.max(0, Number(task.pending.at) || 0)
         }
@@ -227,7 +243,7 @@
           : Math.max(0, Number(task.lastRemain) || 0)
       }
     };
-    for (const feedTask of FEED_TASKS) state[feedTask.id] = normalizeFeedState(value[feedTask.id]);
+    for (const feedTask of FEED_TASKS) state[feedTask.id] = normalizeFeedState(value[feedTask.id], feedTask.id);
     if (value.feedSeen && typeof value.feedSeen === "object") state.feedSeen = value.feedSeen;
     return state;
   }
@@ -241,6 +257,7 @@
   }
 
   function dailyLimit(task) {
+    if (task === FOLLOW_TASK) return FOLLOW_DAILY_LIMIT;
     return feedTask(task) ? FEED_DAILY_LIMIT : Infinity;
   }
 
@@ -325,10 +342,13 @@
     TASK_NAME,
     ARTICLE_LIKE_TASK,
     ARTICLE_COMMENT_TASK,
+    FOLLOW_TASK,
     DEFAULT_CONTENT,
     ARTICLE_SLOT,
     FEED_URL,
     FEED_DAILY_LIMIT,
+    FOLLOW_DAILY_LIMIT,
+    FOLLOW_INTERVAL,
     FEED_TASKS,
     FEED_PATHS,
     PROFILES,

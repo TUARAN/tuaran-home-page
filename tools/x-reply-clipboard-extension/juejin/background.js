@@ -100,8 +100,8 @@ async function runJuejinHarness(message) {
   const userText = String(message?.text || "").trim().slice(0, 500);
   const system = [
     "你是掘金侧大互动智能体规划器（Harness）。只根据 facts 说明状态，并返回 JSON：",
-    '{"say":"给用户的一句话","action":"" | "run_checkin" | "start_pin" | "start_article" | "open_settings"}',
-    "用户明确要签到或补签时用 run_checkin；发布沸点用 start_pin，生成文章草稿用 start_article。文章只能存草稿，不能自动发布；要配密钥时用 open_settings。",
+    '{"say":"给用户的一句话","action":"" | "run_checkin" | "start_pin" | "start_article" | "start_follow" | "open_settings"}',
+    "用户明确要签到或补签时用 run_checkin；发布沸点用 start_pin，生成文章草稿用 start_article，关注作者用 start_follow。文章只能存草稿，不能自动发布；要配密钥时用 open_settings。",
     "不编造数量；facts.makeupPending 为 false 时不要说还有待补签。"
   ].join("\n");
   const result = await chat({
@@ -159,7 +159,7 @@ async function advanceJuejinFeed(message, sender) {
     } else {
       if (!onList || !core.shouldRun(task, settings, state, now)) return { ok: false };
       run = state.feedRun = { task, dispatch: scheduler.dispatchedAt, token: crypto.randomUUID(), phase: "list" };
-      state[task + "NextAt"] = now + core.FEED_INTERVAL;
+      state[task + "NextAt"] = now + core.feedInterval(task);
       state[task + "NeedsReview"] = false;
       state[task + "Note"] = "正在读取信息流";
     }
@@ -185,18 +185,19 @@ async function advanceJuejinFeed(message, sender) {
   if (message.step === "select" && onList && run.phase === "list") {
     const target = core.pickFeedTarget(spec, message.candidates, state, message.account);
     if (!target) return { ok: false, error: "没有符合条件的新内容" };
-    Object.assign(run, { target: target.id, account: message.account, phase: spec.action === "like" ? "like" : "navigate" });
-    state[task + "Note"] = spec.action === "like" ? "准备点赞" : "正在读取详情";
+    Object.assign(run, { target: target.id, account: message.account,
+      phase: spec.action === "like" ? "like" : spec.action === "follow" ? "follow" : "navigate" });
+    state[task + "Note"] = spec.action === "like" ? "准备点赞" : spec.action === "follow" ? "准备关注作者" : "正在读取详情";
     await save();
     return { ok: true, target: run.target };
   }
   if (message.step !== "reserve" || run.account !== message.account || run.target !== message.target
-    || !(run.phase === "like" && onList || run.phase === "detail" && url.pathname === "/" + spec.kind + "/" + run.target)
-    || core.dailyCount(task, state, now) >= core.FEED_LIMIT) return { ok: false };
+    || !(run.phase === "like" && onList || run.phase === "follow" && onList || run.phase === "detail" && url.pathname === "/" + spec.kind + "/" + run.target)
+    || core.dailyCount(task, state, now) >= core.dailyLimit(task)) return { ok: false };
   // Reserve before clicking. A closed tab or an ambiguous response must not trigger another submission.
   run.phase = "submitted";
   run.at = now;
-  state[task + "NextAt"] = now + core.FEED_INTERVAL;
+  state[task + "NextAt"] = now + core.feedInterval(task);
   state[task + "Daily"] = { day: core.dayKey(now), count: core.dailyCount(task, state, now) + 1 };
   const seen = (state.feedSeen ||= {});
   const account = (seen[run.account] ||= {});

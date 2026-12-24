@@ -97,7 +97,7 @@ test('CSDN 以接口结果核对会话，提交前持久化防重标记，结果
 })
 
 test('CSDN 旧版结果不明保留勾选等待核对，重新排班后清除旧倒计时', async () => {
-  const data = { csdniaSettings: { enabled: { broadcast: true, 'article-like': false, 'article-comment': false } }, csdniaState: { broadcast: { lastResult: 'failed', nextAt: Date.now() + 900000, total: 4 } } }
+  const data = { csdniaSettings: { enabled: { broadcast: true, 'article-like': false, 'article-comment': false, follow: false } }, csdniaState: { broadcast: { lastResult: 'failed', nextAt: Date.now() + 900000, total: 4 } } }
   const ctx = { CsdnInteractionCore: csdn, chrome: { storage: { local: {
     get: async () => structuredClone(data),
     set: async patch => Object.assign(data, patch)
@@ -497,7 +497,7 @@ test('CSDN 额度不足延后检查，明确未提交的旧失败可恢复，取
 
 test('CSDN 调度完成保留勾选，重试时间生效，结果不明或已提交都不能自动重复群发', async () => {
   const ctx = fixture()
-  const data = { csdniaSettings: { username: 'writer', enabled: { broadcast: true, 'article-like': false, 'article-comment': false } } }
+  const data = { csdniaSettings: { username: 'writer', enabled: { broadcast: true, 'article-like': false, 'article-comment': false, follow: false } } }
   ctx.CsdnInteractionCore = csdn
   ctx.setTimeout = () => {}
   ctx.chrome = { storage: { local: { get: async () => structuredClone(data), set: async patch => Object.assign(data, patch) } } }

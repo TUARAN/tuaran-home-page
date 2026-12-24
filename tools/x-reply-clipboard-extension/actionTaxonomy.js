@@ -33,6 +33,7 @@
     juejin: byTask({
       express: ["articleLike", "pinLike", "feed-article-like", "feed-pin-like"],
       talk: ["articleComment", "pinComment", "feed-article-comment", "feed-pin-comment"],
+      connect: ["follow", "user-follow"],
       create: ["pin", "article", "pin-post", "article-post"],
       maintain: ["checkin", "makeupCheckin", "daily-checkin", "checkin-makeup"],
     }),
@@ -44,6 +45,7 @@
     csdn: byTask({
       express: ["article-like"],
       talk: ["broadcast", "fan-broadcast", "article-comment"],
+      connect: ["follow", "follow-blogger"],
     }),
     github: byTask({
       express: ["repo-star"],

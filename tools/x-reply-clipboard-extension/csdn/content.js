@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.47.0"; } catch { return "5.47.0"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.48.0"; } catch { return "5.48.0"; }
   })();
 
   let panel;
@@ -371,7 +371,9 @@
           ? `上次 ${formatTime(itemState.lastRunAt)} · ${itemState.lastResult === "success" ? "成功" : (itemState.lastError || itemState.lastResult || "未完成")}`
           : task.id === core.ARTICLE_LIKE_TASK
             ? "从 CSDN 首页文章列表选择一篇，调用点赞接口并核对结果；每天最多 50 次。"
-            : "从 CSDN 首页文章列表选择一篇，结合标题和摘要生成一句自然评论；每天最多 50 次。",
+            : task.id === core.FOLLOW_TASK
+              ? "从 CSDN 首页文章选择一位未关注的博主，关注后核对已关注列表；每约 30 分钟最多 1 人，每天最多 5 人。"
+              : "从 CSDN 首页文章列表选择一篇，结合标题和摘要生成一句自然评论；每天最多 50 次。",
         runLabel: active ? "执行中…" : label,
         async onRun() {
           setStatus(`准备执行：${label}`);
@@ -515,7 +517,7 @@
       XrcPanelShell.taskSentence(scheduler, Object.fromEntries(core.TASKS.map((task) => [task.id, task.label])), settings.enabled.broadcast || feedEnabled.length > 0, withFeed));
     noteCsdnActivity();
     panel.dataset.running = running || Boolean(feedRunning) || core.TASKS.some((task) => settings.enabled?.[task.id]) ? "true" : "false";
-    if (ui.boardHint) ui.boardHint.textContent = `看板：排班与数据。当前对象：${audienceLabel()}；文章互动每天各 50 次，剩余名额以 CSDN 平台为准。`;
+    if (ui.boardHint) ui.boardHint.textContent = `看板：排班与数据。当前对象：${audienceLabel()}；文章互动每天各 50 次，关注每天 5 人，剩余名额以 CSDN 平台为准。`;
     renderBoardSummary();
     renderTaskCard();
     renderSettingsFields();
@@ -714,6 +716,12 @@
     if (/评论文章|文章评论/.test(value)) {
       appendAgentMessage("assistant", "准备执行「评论文章」。");
       const result = await runtimeMessage({ type: "csdnia-task-run-now", task: core.ARTICLE_COMMENT_TASK });
+      if (!result?.ok) appendAgentMessage("assistant", result?.error || "任务启动失败");
+      return;
+    }
+    if (/关注博主|关注/.test(value)) {
+      appendAgentMessage("assistant", "准备执行「关注博主」。");
+      const result = await runtimeMessage({ type: "csdnia-task-run-now", task: core.FOLLOW_TASK });
       if (!result?.ok) appendAgentMessage("assistant", result?.error || "任务启动失败");
       return;
     }
@@ -1010,6 +1018,47 @@
     return saved;
   }
 
+  async function readFollowing(username) {
+    const url = "https://mp-action.csdn.net/interact/wrapper/pc/fans/v1/api/getFollowOffsetList?pageSize=9999&username=" + encodeURIComponent(username);
+    const response = await fetch(url, {
+      credentials: "include", cache: "no-store", signal: AbortSignal.timeout(12000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    const code = Number(payload?.code ?? 0);
+    const list = payload?.data?.list;
+    if (!response.ok || code && ![0, 200].includes(code) || !Array.isArray(list)) {
+      const message = String(payload?.msg || payload?.message || "读取已关注博主失败");
+      throw Object.assign(new Error(message), {
+        code: /登录|鉴权|token|未授权/i.test(message) ? "auth" : "api-error",
+        rejected: response.status >= 400 && response.status < 500
+      });
+    }
+    return new Set(list.map((item) => String(item?.username || item?.user_name || item?.userName || "").trim().toLowerCase()).filter(Boolean));
+  }
+
+  async function postCsdnFollow(username, followUser) {
+    let response;
+    try {
+      response = await fetch("https://mp-action.csdn.net/interact/wrapper/pc/fans/v1/api/follow", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json;charset=UTF-8" },
+        body: JSON.stringify({ username, follow: followUser, source: "ME", fromType: "pc", detailSourceName: "个人主页" }),
+        signal: AbortSignal.timeout(20000)
+      });
+    } catch (error) {
+      throw Object.assign(new Error(error?.message || "网络请求失败"), { code: "network", rejected: false });
+    }
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw csdnResponseError(response, payload);
+    const code = Number(payload?.code ?? payload?.status ?? 0);
+    const message = String(payload?.msg || payload?.message || payload?.error || "");
+    const resultValue = Number(payload?.result ?? 0);
+    const explicitFailure = payload?.success === false || (code && ![0, 200].includes(code) && resultValue !== 1);
+    if (explicitFailure) throw csdnResponseError(response, payload);
+    return payload;
+  }
+
   async function runArticleTask(task, { manual = false } = {}) {
     const spec = core.feedTask(task);
     if (!spec) return { ok: false, error: "未知 CSDN 任务" };
@@ -1042,8 +1091,36 @@
       setStatus("正在读取 CSDN 首页文章列表…");
       const rows = await waitForArticleRows(8000);
       if (!rows.length) throw new Error("没有读到可互动的文章");
-      const seen = new Set(taskState?.feedSeen?.[username]?.[task] || []);
-      const pool = rows.filter((row) => !seen.has(row.id) && row.author.toLowerCase() !== username.toLowerCase());
+      const seen = new Set((taskState?.feedSeen?.[username]?.[task] || []).map((value) => String(value).toLowerCase()));
+      if (spec.action === "follow") {
+        setStatus("正在读取 CSDN 首页作者…");
+        const authors = [...new Map(rows
+          .filter((row) => row.author && row.author.toLowerCase() !== username.toLowerCase())
+          .map((row) => [row.author.toLowerCase(), row.author])).values()];
+        if (!authors.length) throw new Error("没有可关注的博主");
+        const following = await readFollowing(username);
+        const pool = authors.filter((author) => !seen.has(author.toLowerCase()) && !following.has(author.toLowerCase()));
+        if (!pool.length) throw new Error("没有新的博主可关注");
+        const author = pool[Math.floor(Math.random() * pool.length)];
+        target = { id: author, author, title: author };
+        setStatus(`正在关注博主 ${author}…`);
+        const reservation = await runtimeMessage({ type: "csdnia-feed-reserve", task, account: username, targetId: author });
+        if (!reservation.ok) throw new Error(reservation.error || "未能保存提交状态");
+        reserved = true;
+        await postCsdnFollow(username, author);
+        const updated = await readFollowing(username);
+        if (!updated.has(author.toLowerCase())) throw new Error("关注未生效，请核对博主主页");
+        const saved = await finishArticleCycle({ task, username, targetId: author, result: "success", eventId });
+        if (!saved.ok) {
+          setStatus("已提交，但本机记录保存失败，请先核对 CSDN 后再继续。");
+          return { ok: true, recorded: false };
+        }
+        completed = true;
+        setStatus("CSDN 已关注博主");
+        appendAgentMessage("assistant", `已关注 CSDN 博主 ${author}。`);
+        return { ok: true };
+      }
+      const pool = rows.filter((row) => !seen.has(String(row.id).toLowerCase()) && row.author.toLowerCase() !== username.toLowerCase());
       if (!pool.length) throw new Error("没有新的文章可互动");
       target = pool[Math.floor(Math.random() * pool.length)];
       let path;
@@ -1090,8 +1167,9 @@
         });
         completed = Boolean(saved?.ok);
       } catch { /* Keep the page-local failure if the background is unavailable. */ }
+      const targetLabel = spec.action === "follow" ? "博主主页" : "文章";
       const feedback = needsReview
-        ? `提交未确认：${reason}。请先核对 CSDN 文章，避免重复提交。`
+        ? `提交未确认：${reason}。请先核对 CSDN ${targetLabel}，避免重复提交。`
         : result === "skipped" ? `已跳过：${reason}` : `未完成：${reason}`;
       setStatus(feedback);
       appendAgentMessage("assistant", feedback);

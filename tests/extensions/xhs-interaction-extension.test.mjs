@@ -478,7 +478,7 @@ test('platform task cards pick one due task at a time and keep chat as the defau
   assert.equal(tasks.nextDueTask({ settings, state, now: 2500 }), 'comment')
   assert.equal(tasks.nextDueTask({ settings, state, now: 2500, prefer: 'poster' }), 'poster')
   const juejin = requireTask('../../tools/x-reply-clipboard-extension/juejin/core.js')
-  assert.deepEqual(juejin.TASKS.map((task) => task.id), ['checkin', 'pin', 'article', 'articleLike', 'articleComment', 'pinLike', 'pinComment'])
+  assert.deepEqual(juejin.TASKS.map((task) => task.id), ['checkin', 'pin', 'article', 'articleLike', 'articleComment', 'pinLike', 'pinComment', 'follow'])
   assert.equal(juejin.nextDueTask({}, {}), '')
   const juejinContent = await readFile(new URL('../../tools/x-reply-clipboard-extension/juejin/content.js', import.meta.url), 'utf8')
   const studio = await readFile(new URL('../../tools/x-reply-clipboard-extension/xhs/studio.js', import.meta.url), 'utf8')

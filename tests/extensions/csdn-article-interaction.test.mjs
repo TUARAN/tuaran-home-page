@@ -48,10 +48,10 @@ function backgroundFixture({ tabs = [{ id: 1, url: 'https://blog.csdn.net/' }], 
   return { ctx, storage, tabs, updates, sent, onUpdated }
 }
 
-test('CSDN 新增两张默认勾选的文章互动任务，独立频率与每日 50 次上限', () => {
+test('CSDN 新增三张默认勾选的首页互动任务，点赞评论 50 次、关注 5 人上限', () => {
   const tasks = core.TASKS
-  assert.deepEqual(tasks.map((task) => task.label), ['群发粉丝私信', '点赞文章', '评论文章'])
-  assert.deepEqual(core.FEED_TASKS.map((task) => task.receipt), ['article-like', 'article-comment'])
+  assert.deepEqual(tasks.map((task) => task.label), ['群发粉丝私信', '点赞文章', '评论文章', '关注博主'])
+  assert.deepEqual(core.FEED_TASKS.map((task) => task.receipt), ['article-like', 'article-comment', 'follow-blogger'])
   const defaults = core.defaultSettings()
   for (const task of tasks) assert.equal(defaults.enabled[task.id], true)
   assert.equal(defaults.pace[core.ARTICLE_LIKE_TASK], 'medium')
@@ -64,11 +64,17 @@ test('CSDN 新增两张默认勾选的文章互动任务，独立频率与每日
   assert.equal(core.normalizeSettings({ pace: { [core.ARTICLE_LIKE_TASK]: 'fast' } }).pace[core.ARTICLE_COMMENT_TASK], 'medium')
   assert.equal(core.dailyLimit(core.ARTICLE_LIKE_TASK), 50)
   assert.equal(core.dailyLimit(core.ARTICLE_COMMENT_TASK), 50)
+  assert.equal(core.dailyLimit(core.FOLLOW_TASK), 5)
   assert.equal(core.dailyLimit(core.TASK_ID), Infinity)
   const now = Date.parse('2026-12-23T15:59:00Z')
   assert.equal(core.dayKey(now), '2026-12-23')
   assert.equal(core.dayKey(now + 60000), '2026-12-24')
-  const state = core.normalizeState({ [core.ARTICLE_LIKE_TASK]: { daily: { day: '2026-12-23', count: 49 } } })
+  const state = core.normalizeState({ [core.ARTICLE_LIKE_TASK]: { daily: { day: '2026-12-23', count: 49 } }, [core.FOLLOW_TASK]: { daily: { day: '2026-12-23', count: 4 } } })
+  const nowFollow = Date.parse('2026-12-23T04:00:00Z')
+  assert.equal(core.nextFeedAt(migrated, core.FOLLOW_TASK, nowFollow, () => 0), nowFollow + 30 * 60000)
+  assert.equal(core.shouldRun(core.FOLLOW_TASK, migrated, state, nowFollow), true)
+  state[core.FOLLOW_TASK].daily.count = 5
+  assert.equal(core.shouldRun(core.FOLLOW_TASK, migrated, state, nowFollow), false)
   assert.equal(core.dailyCount(core.ARTICLE_LIKE_TASK, state, now), 49)
   assert.equal(core.shouldRun(core.ARTICLE_LIKE_TASK, migrated, state, now), true)
   state[core.ARTICLE_LIKE_TASK].daily.count = 50
@@ -87,20 +93,20 @@ test('CSDN 新增两张默认勾选的文章互动任务，独立频率与每日
 })
 
 test('CSDN 文章互动回执接受新任务并保留白名单', async () => {
-  for (const task of ['article-like', 'article-comment']) {
+  for (const task of ['article-like', 'article-comment', 'follow-blogger']) {
     assert.equal(receipt.normalizeEvent({ id: 'event-csdn-0004', task, result: 'success', targetId: '123', accountHandle: '@writer' }).task, task)
   }
   assert.equal(receipt.normalizeEvent({ id: 'event-csdn-0005', task: 'note-post', result: 'success' }), null)
   const { COMMUNITY_ACTION_TASKS, COMMUNITY_ACTION_PLATFORMS, normalizeCommunityActionReport } = await import('../../lib/community/communityActions.js')
-  assert.deepEqual(COMMUNITY_ACTION_TASKS.filter((item) => item.platform === 'csdn').map((item) => item.task), ['fan-broadcast', 'article-like', 'article-comment'])
+  assert.deepEqual(COMMUNITY_ACTION_TASKS.filter((item) => item.platform === 'csdn').map((item) => item.task), ['fan-broadcast', 'article-like', 'article-comment', 'follow-blogger'])
   assert.ok(COMMUNITY_ACTION_PLATFORMS.includes('csdn'))
   const now = Date.parse('2026-12-23T03:00:00.000Z')
   const report = normalizeCommunityActionReport({
     deviceId: 'device-csdn-0001', platform: 'csdn', extensionVersion: '5.46.0', accountHandle: 'writer',
-    events: ['article-like', 'article-comment'].map((task, index) => ({ id: 'event-csdn-000' + index, task, result: 'success', targetId: '123', occurredAt: now }))
+    events: ['article-like', 'article-comment', 'follow-blogger'].map((task, index) => ({ id: 'event-csdn-000' + index, task, result: 'success', targetId: '123', occurredAt: now }))
   }, now)
   assert.equal(report.ok, true)
-  assert.deepEqual(report.events.map((event) => event.task), ['article-like', 'article-comment'])
+  assert.deepEqual(report.events.map((event) => event.task), ['article-like', 'article-comment', 'follow-blogger'])
 })
 
 test('CSDN 文章任务复用已打开页签并切到首页，不新建标签页', async () => {
@@ -169,6 +175,35 @@ test('CSDN 点赞与评论任务预留提交、原子完成和每日上限计数
   assert.equal(f.storage.csdniaState['article-comment'].needsReview, false)
   assert.ok(f.storage.csdniaState['article-comment'].nextAt > Date.now())
   assert.equal(f.storage.csdniaState['article-comment'].history.days[core.dayKey()].failed, 1)
+})
+
+test('CSDN 关注任务校验博主、30 分钟一次、每日 5 人上限与核对回执', async () => {
+  const f = backgroundFixture({
+    settings: { username: 'writer', enabled: { broadcast: false, 'article-like': false, 'article-comment': false, follow: true } },
+    state: { follow: { daily: { day: core.dayKey(), count: 4 } } }
+  })
+  await f.ctx.updateCsdnTaskActivity({ task: core.FOLLOW_TASK, running: true })
+  await assert.rejects(f.ctx.reserveCsdnFeed({ task: core.FOLLOW_TASK, account: 'other', targetId: 'other' }), /账号不一致/)
+  await assert.rejects(f.ctx.reserveCsdnFeed({ task: core.FOLLOW_TASK, account: 'writer', targetId: 'writer' }), /不能关注自己/)
+  await assert.rejects(f.ctx.reserveCsdnFeed({ task: core.FOLLOW_TASK, account: 'writer', targetId: 'bad name' }), /目标博主无效/)
+  const reserved = await f.ctx.reserveCsdnFeed({ task: core.FOLLOW_TASK, account: 'writer', targetId: 'other' })
+  assert.equal(reserved.ok, true)
+  assert.equal(f.storage.csdniaState.follow.needsReview, true)
+  assert.equal(f.storage.csdniaState.follow.pending.targetId, 'other')
+  assert.equal(f.storage.csdniaState.feedSeen.writer.follow[0], 'other')
+  const nextAt = f.storage.csdniaState.follow.nextAt
+  assert.ok(nextAt >= Date.now() + 29 * 60000 && nextAt <= Date.now() + 31 * 60000)
+  await assert.rejects(f.ctx.reserveCsdnFeed({ task: core.FOLLOW_TASK, account: 'writer', targetId: 'another' }), /待核对/)
+  const completed = await f.ctx.completeCsdnTaskCycle({
+    task: core.FOLLOW_TASK, username: 'writer', targetId: 'other', result: 'success', eventId: 'follow-event-0001', occurredAt: Date.now()
+  })
+  assert.equal(completed.ok, true)
+  assert.equal(f.storage.csdniaState.follow.daily.count, 5)
+  assert.equal(f.storage.csdniaState.follow.needsReview, false)
+  assert.equal(f.storage.csdniaState.follow.total, 1)
+  assert.equal(f.storage.csdniaState.follow.history.days[core.dayKey()].success, 1)
+  assert.equal(f.storage.csdniaState.follow.pending, undefined)
+  await assert.rejects(f.ctx.runCsdnTaskNow(core.FOLLOW_TASK), /今日已达上限/)
 })
 
 test('CSDN 切换账号会暂停全部旧排班，重新排班清除待核对', async () => {
@@ -251,11 +286,12 @@ test('CSDN 内容脚本点赞与评论调用站内接口并处理核对与去重
   const rows = [{
     id: '152077604', author: 'other', title: 'Python 数据科学基础', summary: 'NumPy、Pandas 和 Matplotlib 的入门说明。'
   }]
+  const following = new Set()
   let fetchResponse = { ok: true, status: 200, text: async () => JSON.stringify({ code: 200, msg: 'success' }) }
   let generate = { ok: true, comment: '三套库的分工写得很清楚，先打好数据处理的底子更有帮助。' }
   const source = read('csdn/content.js')
     .replace('  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });\n  else start();', '  globalThis.runArticleTask = runArticleTask; globalThis.runBroadcast = runBroadcast;')
-  const storage = { csdniaSettings: { username: 'writer', enabled: { broadcast: false, 'article-like': true, 'article-comment': true }, pace: { 'article-like': 'medium', 'article-comment': 'medium' } }, csdniaState: {} }
+  const storage = { csdniaSettings: { username: 'writer', enabled: { broadcast: false, 'article-like': true, 'article-comment': true, follow: true }, pace: { 'article-like': 'medium', 'article-comment': 'medium' } }, csdniaState: {} }
   const articleNode = {
     closest: () => null,
     querySelector(selector) {
@@ -292,6 +328,11 @@ test('CSDN 内容脚本点赞与评论调用站内接口并处理核对与去重
     fetch: async (url, options) => {
       requests.push({ url, options })
       if (String(url).includes('/community-actions/')) return { ok: true, json: async () => ({ ok: true }) }
+      if (String(url).includes('getFollowOffsetList')) return { ok: true, json: async () => ({ code: 200, data: { list: Array.from(following, (username) => ({ username })) } }) }
+      if (String(url).includes('/fans/v1/api/follow')) {
+        following.add(JSON.parse(options.body).follow)
+        return { ok: true, json: async () => ({ code: 200, msg: 'success' }) }
+      }
       return fetchResponse
     },
     receipt: { report: (event) => reports.push(event) },
@@ -331,6 +372,22 @@ test('CSDN 内容脚本点赞与评论调用站内接口并处理核对与去重
   assert.match(commentCall.options.body, /content=/)
   assert.ok(runtime.some((m) => m.type === 'csdnia-generate-comment'))
   assert.equal(reports.at(-1).task, 'article-comment')
+  const follow = await ctx.runArticleTask(core.FOLLOW_TASK, { manual: true })
+  assert.equal(follow.ok, true)
+  const followListCall = requests.find((item) => item.url.includes('getFollowOffsetList'))
+  assert.ok(followListCall)
+  assert.match(followListCall.url, /username=writer/)
+  const followCall = requests.find((item) => item.url.includes('/fans/v1/api/follow'))
+  assert.ok(followCall)
+  assert.equal(followCall.options.method, 'POST')
+  assert.equal(followCall.options.credentials, 'include')
+  assert.deepEqual(JSON.parse(followCall.options.body), { username: 'writer', follow: 'other', source: 'ME', fromType: 'pc', detailSourceName: '个人主页' })
+  assert.ok(following.has('other'))
+  assert.ok(runtime.some((m) => m.type === 'csdnia-task-activity' && m.task === core.FOLLOW_TASK && m.running === true))
+  assert.ok(runtime.some((m) => m.type === 'csdnia-feed-reserve' && m.task === core.FOLLOW_TASK && m.targetId === 'other'))
+  assert.ok(runtime.some((m) => m.type === 'csdnia-task-cycle-complete' && m.task === core.FOLLOW_TASK && m.result === 'success'))
+  assert.equal(reports.at(-1).task, 'follow-blogger')
+  assert.equal(reports.at(-1).result, 'success')
   // API error with a definite response is failed without review.
   fetchResponse = { ok: true, status: 200, text: async () => JSON.stringify({ code: 400, msg: '请先登录' }) }
   const failed = await ctx.runArticleTask(core.ARTICLE_LIKE_TASK, { manual: true })

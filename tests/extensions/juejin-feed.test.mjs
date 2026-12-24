@@ -60,25 +60,31 @@ test('沸点两条、文章草稿一篇独立限额，手动执行不清空排�
   for (const task of ['pin', 'article']) assert.equal(core.shouldRun(task, settings, storage.jjiaState), true)
 })
 
-test('掘金四张首页任务卡独立限频，发文模式及北京时间零点不会绕过冷却', () => {
+test('掘金五张首页任务卡独立限频，发文模式及北京时间零点不会绕过冷却', () => {
   const { core, clock, storage } = fixture()
   const settings = storage.jjiaSettings
-  assert.deepEqual(Array.from(core.FEED_TASKS, t => t.label), ['首页文章点赞', '首页文章评论', '首页沸点点赞', '首页沸点评论'])
+  assert.deepEqual(Array.from(core.FEED_TASKS, t => t.label), ['首页文章点赞', '首页文章评论', '首页沸点点赞', '首页沸点评论', '关注作者'])
   for (const { id } of core.FEED_TASKS) {
     assert.equal(core.shouldRun(id, settings, {}), false)
     settings.enabled[id] = true
   }
   for (const { id } of core.FEED_TASKS) {
+    const limit = id === core.FOLLOW_TASK ? core.FOLLOW_LIMIT : core.FEED_LIMIT
+    assert.equal(core.dailyLimit(id), limit)
     const midnight = Date.parse('2026-12-21T16:00:00Z')
-    const state = { [id + 'Daily']: { day: core.dayKey(clock.now), count: 10 }, [id + 'NextAt']: midnight + 300000 }
+    const late = id === core.FOLLOW_TASK ? 1800000 : 600000
+    const state = { [id + 'Daily']: { day: core.dayKey(clock.now), count: limit }, [id + 'NextAt']: midnight + late }
     for (const mode of ['classic', 'daily']) {
       settings.mode = mode
       assert.equal(core.shouldRun(id, settings, { ...state, [id + 'NextAt']: 0 }, clock.now), false)
-      assert.equal(core.shouldRun(id, settings, state, midnight + 299999), false)
-      assert.equal(core.shouldRun(id, settings, state, midnight + 300000), true)
+      assert.equal(core.shouldRun(id, settings, state, midnight + late - 1), false)
+      assert.equal(core.shouldRun(id, settings, state, midnight + late), true)
       assert.ok(core.nextDueTask(settings, state, { now: clock.now, prefer: id }) !== id)
     }
   }
+  assert.equal(core.FOLLOW_LIMIT, 5)
+  assert.equal(core.feedInterval(core.FOLLOW_TASK), 30 * 60000)
+  assert.equal(core.feedInterval('pinComment'), 10 * 60000)
 })
 
 test('选材排除广告、自己、已赞和重复动作，点赞评论可分开也可同条', () => {
@@ -134,10 +140,60 @@ test('后台串行占位，跨页核验账号和目标，只有确认成功才�
     assert.equal((await step('finish', { ...args, confirmed })).ok, false)
     const state = storage.jjiaState
     assert.equal(core.dailyCount(id, state), 1)
-    assert.equal(state[id + 'NextAt'], clock.now + 600000)
+    assert.equal(state[id + 'NextAt'], clock.now + (id === core.FOLLOW_TASK ? 1800000 : 600000))
     assert.equal(state.reportDays[core.dayKey()].accounts['@12'][id], confirmed ? 1 : undefined)
     assert.equal((await ctx.runJuejinTaskNow(id)).ok, false)
   }
+})
+
+
+test('掘金关注作者走后台关注阶段，30 分钟一次，成功后计入日报', async () => {
+  const { core, storage, clock, step, dispatch, sender } = fixture()
+  dispatch(core.FOLLOW_TASK)
+  const { run } = await step('start')
+  assert.equal(storage.jjiaState.followNextAt, clock.now + 30 * 60000)
+  assert.equal((await step('select', { token: run.token, account: '12', candidates: [{ id: '56', author: '56' }] })).target, '56')
+  assert.equal(storage.jjiaState.feedRun.phase, 'follow')
+  assert.equal((await step('reserve', { token: run.token, account: '12', target: '56' })).ok, true)
+  assert.equal(storage.jjiaState.followNextAt, clock.now + 30 * 60000)
+  assert.equal((await step('finish', { token: run.token, confirmed: true })).ok, true)
+  assert.equal(core.dailyCount(core.FOLLOW_TASK, storage.jjiaState), 1)
+  assert.equal(storage.jjiaState.reportDays[core.dayKey()].accounts['@12'][core.FOLLOW_TASK], 1)
+  for (let index = 1; index < 5; index += 1) {
+    clock.now += core.feedInterval(core.FOLLOW_TASK)
+    dispatch(core.FOLLOW_TASK)
+    const next = (await step('start')).run
+    const target = String(56 + index)
+    assert.equal((await step('select', { token: next.token, account: '12', candidates: [{ id: target, author: target }] })).target, target)
+    assert.equal((await step('reserve', { token: next.token, account: '12', target })).ok, true)
+    assert.equal((await step('finish', { token: next.token, confirmed: true })).ok, true)
+  }
+  assert.equal(core.dailyCount(core.FOLLOW_TASK, storage.jjiaState), 5)
+  assert.equal(core.shouldRun(core.FOLLOW_TASK, { enabled: { [core.FOLLOW_TASK]: true } }, storage.jjiaState), false)
+  assert.equal(sender.url, 'https://juejin.cn/')
+})
+
+test('掘金关注接口读取已关注状态、取得校验令牌并提交关注', async () => {
+  const source = read('juejin/feed.js')
+  const calls = []
+  const ctx = vm.createContext({
+    URL, AbortSignal,
+    async fetch(url, options = {}) {
+      calls.push([String(url), options.method || 'GET', options])
+      if (options.method === 'HEAD') return { ok: true, headers: new Map([['x-ware-csrf-token', '0,token-123,60000,ok']]) }
+      if (String(url).includes('/follow/isfollowed')) return { ok: true, json: async () => ({ err_no: 0, data: { '56': true } }) }
+      if (String(url).includes('/follow/do')) return { ok: true, json: async () => ({ err_no: 0, data: true }) }
+      throw new Error('unexpected')
+    }
+  })
+  vm.runInContext(source.slice(source.indexOf('  function followStatus('), source.indexOf('  function candidates(')), ctx)
+  assert.deepEqual(Array.from(await ctx.followedSet(['56', '57'])), ['56'])
+  await ctx.followAuthor('56')
+  assert.equal(calls[0][0], 'https://api.juejin.cn/user_api/v1/follow/isfollowed?type=1&ids=56&ids=57')
+  assert.equal(calls[1][1], 'HEAD')
+  assert.equal(calls[2][0], 'https://api.juejin.cn/interact_api/v1/follow/do')
+  assert.equal(calls[2][2].headers['x-secsdk-csrf-token'], 'token-123')
+  assert.deepEqual(JSON.parse(calls[2][2].body), { id: '56', type: 1 })
 })
 
 test('沸点拦截原帖摘要，独立审核语境，只有明确通过才进入预览', async () => {

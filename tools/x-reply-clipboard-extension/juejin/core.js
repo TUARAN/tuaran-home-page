@@ -3,11 +3,15 @@
   const taxonomy = root.InteractionTaxonomy || (typeof require === "function" ? require("../actionTaxonomy.js") : null);
   const FEED_INTERVAL = 10 * 60000;
   const FEED_LIMIT = 10;
+  const FOLLOW_TASK = "follow";
+  const FOLLOW_INTERVAL = 30 * 60000;
+  const FOLLOW_LIMIT = 5;
   const FEED_TASKS = [
     ["articleLike", "首页文章点赞", "post", "like", "feed-article-like"],
     ["articleComment", "首页文章评论", "post", "comment", "feed-article-comment"],
     ["pinLike", "首页沸点点赞", "pin", "like", "feed-pin-like"],
-    ["pinComment", "首页沸点评论", "pin", "comment", "feed-pin-comment"]
+    ["pinComment", "首页沸点评论", "pin", "comment", "feed-pin-comment"],
+    [FOLLOW_TASK, "关注作者", "post", "follow", "user-follow"]
   ].map(([id, label, kind, action, receipt]) => ({
     id, label, kind, action, receipt, category: taxonomy.labelOf("juejin", receipt), hasPace: false,
     ruleId: "juejin-" + receipt
@@ -33,7 +37,11 @@
   function dailyLimit(task) {
     if (task === "pin") return 2;
     if (task === "article") return 1;
+    if (task === FOLLOW_TASK) return FOLLOW_LIMIT;
     return feedTask(task) ? FEED_LIMIT : Infinity;
+  }
+  function feedInterval(task) {
+    return task === FOLLOW_TASK ? FOLLOW_INTERVAL : FEED_INTERVAL;
   }
   const TASK_NAMES = {
     ...Object.fromEntries(FEED_TASKS.map(item => [item.id, item.receipt])),
@@ -445,7 +453,7 @@
     return { title, body: task === "pin" ? formatPinBody(body) : `${body}\n\n来源：${sourceUrl}`, sourceUrl };
   }
   const api = {
-    FEED_TASKS, FEED_INTERVAL, FEED_LIMIT, feedTask, pickFeedTarget,
+    FEED_TASKS, FEED_INTERVAL, FEED_LIMIT, FOLLOW_TASK, FOLLOW_INTERVAL, FOLLOW_LIMIT, feedTask, feedInterval, pickFeedTarget,
     PATHS, TASKS, PROFILES, STORAGE_KEY, STATE_KEY, dailyLimit, TASK_NAMES, normalizeSettings, dayKey, intervalMs, taskFromPath,
     hasApiKey, makeupCheckinEnabled, shouldRunMakeup, dailyCount, shouldRun, nextDueTask, isVisibleElement, elementText,
     signinDayContainer, parseSigninMonth, makeupDayKeyFromElement, shanghaiDayUnixSeconds, requestMakeupSupplement,

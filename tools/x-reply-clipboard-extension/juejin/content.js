@@ -242,8 +242,8 @@
       appendAgentMessage("assistant", `签到页：${facts.onSigninPage ? "是" : "否"}；待补签：${facts.makeupCount} 天；今日已签：${facts.checkinDay === facts.today ? "是" : "否"}；模型：${facts.modelReady ? "就绪" : "模型未就绪"}。`);
       return;
     }
-    if (action === "pin" || action === "article") {
-      appendAgentMessage("user", action === "pin" ? "发布沸点" : "写文章草稿");
+    if (action === "pin" || action === "article" || action === core.FOLLOW_TASK) {
+      appendAgentMessage("user", action === "pin" ? "发布沸点" : action === "article" ? "写文章草稿" : "关注作者");
       await scheduleWritingTask(action);
     }
   }
@@ -269,11 +269,16 @@
       await handleAgentChip("status");
       return;
     }
+    if (/关注/.test(value)) {
+      await handleAgentChip("follow");
+      return;
+    }
     try {
       const result = await chrome.runtime.sendMessage({ type: "jjia-agent-harness", text: value, facts: await buildAgentFacts(), account: accountHandle(), displayName: globalThis.JuejinFeed?.currentUserProfile?.()?.displayName || "" });
       if (result?.action === "run_checkin") await handleAgentChip("checkin");
       else if (result?.action === "start_pin") return await scheduleWritingTask("pin");
       else if (result?.action === "start_article") return await scheduleWritingTask("article");
+      else if (result?.action === "start_follow") return await scheduleWritingTask(core.FOLLOW_TASK);
       else if (result?.action === "open_settings") showSettings(true);
       appendAgentMessage("assistant", result?.say || result?.error || "暂时无法规划，请点下方「签到补签」。");
     } catch (error) {
@@ -683,10 +688,11 @@
   function taskStatusText(name, settings, state) {
     if (core.feedTask(name)) {
       const used = core.dailyCount(name, state);
+      const limit = core.dailyLimit(name);
       const next = state[name + "NextAt"] || 0;
-      const phase = !settings.enabled[name] ? "未加入排班" : used >= core.FEED_LIMIT ? "今日已达上限"
+      const phase = !settings.enabled[name] ? "未加入排班" : used >= limit ? "今日已达上限"
         : next > Date.now() ? "下次 " + timeLeft(next) : "待执行";
-      return "今日已提交 " + used + "/" + core.FEED_LIMIT + " · " + phase;
+      return (name === core.FOLLOW_TASK ? "今日已关注 " : "今日已提交 ") + used + "/" + limit + " · " + phase;
     }
     if (!settings.enabled?.[name]) return "未加入排班";
     if (name === "checkin") {
@@ -829,7 +835,7 @@
   }
   async function setTaskEnabled(name, enabled) {
     const { settings } = await load();
-    if (enabled && name !== "checkin" && core.feedTask(name)?.action !== "like" && !modelReady) {
+    if (enabled && name !== "checkin" && !["like", "follow"].includes(core.feedTask(name)?.action) && !modelReady) {
       pendingStart = name;
       showSettings(true);
       status("模型未就绪，请在「我的」展开模型状态查看原因");
@@ -891,7 +897,7 @@
     ui.agentThread = chat.thread;
     ui.chips = chat.chips;
     globalThis.JuejinAgentConfirmComment = commentConfirm;
-    for (const [label, action] of [["签到补签", "checkin"], ["今日状态", "status"], ["发布沸点", "pin"], ["写文章草稿", "article"], ["看板", "board"]]) {
+    for (const [label, action] of [["签到补签", "checkin"], ["今日状态", "status"], ["发布沸点", "pin"], ["写文章草稿", "article"], ["关注作者", "follow"], ["看板", "board"]]) {
       const chip = element("button", "jjia-chip", label);
       chip.type = "button";
       if (action === "board") chip.onclick = () => showView("board");

@@ -11,7 +11,7 @@
   async function until(read, timeout = 8000) {
     const end = Date.now() + timeout;
     do {
-      const found = read();
+      const found = await read();
       if (found) return found;
       await wait(300);
     } while (Date.now() < end);
@@ -38,6 +38,62 @@
 
   function currentUserProfile() {
     return lastProfile;
+  }
+
+  function followStatus(data, id) {
+    const target = String(id);
+    if (data === true) return true;
+    if (Array.isArray(data)) {
+      if (data.length === 1 && (data[0] === true || data[0] === 1)) return true;
+      return data.some(item => {
+        if (item && typeof item === "object") {
+          const itemId = item.id ?? item.user_id ?? item.uid ?? item.userId;
+          if (itemId !== undefined && String(itemId) === target) {
+            return Boolean(item.followed ?? item.is_followed ?? item.isFollowed ?? item.is_following ?? item.following ?? true);
+          }
+          return followStatus(item, id);
+        }
+        return String(item) === target;
+      });
+    }
+    if (data && typeof data === "object") {
+      if (Object.prototype.hasOwnProperty.call(data, target)) return Boolean(data[target]);
+      for (const key of ["data", "list", "ids", "result"]) {
+        if (key in data && followStatus(data[key], id)) return true;
+      }
+    }
+    return false;
+  }
+
+  async function followedSet(ids) {
+    const unique = [...new Set(ids.map(String))];
+    if (!unique.length) return [];
+    const query = unique.map(id => "ids=" + encodeURIComponent(id)).join("&");
+    const response = await fetch("https://api.juejin.cn/user_api/v1/follow/isfollowed?type=1&" + query, {
+      credentials: "include", cache: "no-store", signal: AbortSignal.timeout(10000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || Number(payload?.err_no) !== 0) throw new Error(payload?.err_msg || "关注状态读取失败");
+    return unique.filter(id => followStatus(payload.data, id));
+  }
+
+  async function followAuthor(id) {
+    const tokenResponse = await fetch("https://api.juejin.cn/interact_api/v1/follow/do", {
+      method: "HEAD", credentials: "include",
+      headers: { "x-secsdk-csrf-request": "1", "x-secsdk-csrf-version": "1.2.10" },
+      signal: AbortSignal.timeout(10000)
+    });
+    const token = String(tokenResponse.headers.get("x-ware-csrf-token") || "").split(",")[1] || "";
+    if (!tokenResponse.ok || !token) throw new Error("无法取得关注校验，请刷新掘金页面后重试");
+    const response = await fetch("https://api.juejin.cn/interact_api/v1/follow/do", {
+      method: "POST", credentials: "include",
+      headers: { "content-type": "application/json", "x-secsdk-csrf-token": token },
+      body: JSON.stringify({ id: String(id), type: 1 }),
+      signal: AbortSignal.timeout(10000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || Number(payload?.err_no) !== 0) throw new Error(payload?.err_msg || "关注失败，请稍后重试");
+    return payload;
   }
 
   function candidates(spec) {
@@ -115,11 +171,24 @@
       account = user;
       let action;
       if (run.phase === "list") {
-        const rows = await until(() => {
+        let rows = await until(() => {
           const list = candidates(spec);
           return list.length && list;
         });
         if (!rows) throw new Error("没有可识别的首页内容");
+        if (spec.action === "follow") {
+          const authors = [...new Map(rows
+            .filter(row => /^\d+$/.test(String(row.author || "")) && String(row.author) !== String(account))
+            .map(row => [String(row.author), { id: String(row.author), author: String(row.author), liked: false }])).values()];
+          if (!authors.length) throw new Error("没有可关注的作者");
+          let unfollowed = authors;
+          try {
+            const followed = await followedSet(authors.map(row => row.id));
+            unfollowed = authors.filter(row => !followed.includes(row.id));
+          } catch { /* 状态读取失败时由平台拒绝重复关注 */ }
+          if (!unfollowed.length) throw new Error("候选作者都已关注");
+          rows = unfollowed;
+        }
         const choice = await send("select", { token, account, displayName: globalThis.JuejinFeed?.currentUserProfile?.()?.displayName || "", candidates: rows.map(({ id, author, liked }) => ({ id, author, liked })) });
         if (!choice?.ok) throw new Error(choice?.error || "本轮没有可用目标");
         target = choice.target;
@@ -128,12 +197,20 @@
           leaving = true;
           return;
         }
-        const { like } = rows.find(item => item.id === target);
-        action = {
-          valid: () => candidates(spec).some(item => item.id === target && item.like === like && !item.liked),
-          click: () => like.click(),
-          verify: () => candidates(spec).some(item => item.id === target && item.liked)
-        };
+        if (spec.action === "follow") {
+          action = {
+            valid: () => location.origin === "https://juejin.cn" && String(target) !== String(account),
+            click: () => followAuthor(target),
+            verify: () => followedSet([target]).then(list => list.includes(String(target))).catch(() => false)
+          };
+        } else {
+          const { like } = rows.find(item => item.id === target);
+          action = {
+            valid: () => candidates(spec).some(item => item.id === target && item.like === like && !item.liked),
+            click: () => like.click(),
+            verify: () => candidates(spec).some(item => item.id === target && item.liked)
+          };
+        }
       } else {
         action = await prepareComment(spec, run);
       }
@@ -141,7 +218,7 @@
       const reserved = await send("reserve", { token, target, account });
       if (!reserved?.ok || !action.valid()) throw new Error("任务已暂停、超时或目标已变化");
       submitted = true;
-      action.click();
+      await action.click();
       confirmed = Boolean(await until(action.verify));
       if (confirmed && spec.action === "like") {
         await wait(1000);

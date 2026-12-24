@@ -45,7 +45,12 @@ test('login is fail-closed on missing configuration and protects assets and APIs
   for (const path of ['/data.js', '/api/history', '/monitor.js', '/vendor/echarts.min.js']) {
     assert.equal((await page(path)).status, 401)
   }
+  for (const path of ['/login', '/details']) {
+    assert.equal((await page(path)).headers.get('Referrer-Policy'), 'same-origin')
+  }
   assert.equal((await login('bad')).status, 401)
+  assert.equal((await login('fixture', 'null')).status, 403)
+  assert.equal((await page('/login', {}, 'POST')).status, 403)
   assert.equal((await login('fixture', 'https://other.test')).status, 403)
 })
 test('host-only session validates signature, expiry, logout and cache policy', async () => {
@@ -65,6 +70,9 @@ test('host-only session validates signature, expiry, logout and cache policy', a
     (await page('/api/history', { cookie: cookie.replace(/\d{13}/, '1000000000000') })).status,
     401,
   )
+  const details = await page('/details', { cookie })
+  assert.equal(details.headers.get('Referrer-Policy'), 'same-origin')
+  assert.equal((await page('/logout', { origin: 'null', cookie }, 'POST')).status, 403)
   const logout = await page('/logout', { origin, cookie }, 'POST')
   assert.match(logout.headers.get('set-cookie'), /Max-Age=0/)
 })

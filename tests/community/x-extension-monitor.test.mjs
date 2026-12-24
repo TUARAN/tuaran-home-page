@@ -277,7 +277,7 @@ test('ext-update remote command normalizes and enqueues without a mode', async (
 
 test('monitor latest extension version tracks manifest and site constant', () => {
   const manifest = JSON.parse(readFileSync(fileURLToPath(new URL('../../tools/x-reply-clipboard-extension/manifest.json', import.meta.url)), 'utf8'))
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.48.0')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.49.0')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.equal(isExtensionVersionOutdated('3.32.0'), true)
   assert.equal(isExtensionVersionOutdated(X_EXTENSION_LATEST_VERSION), false)
@@ -435,7 +435,7 @@ test('monitor scopes Juejin devices, receipts and trend to one platform', async 
   const result = await readExtensionMonitor(db, { platform: 'juejin', date: '2026-10-17', now: NOW })
   assert.equal(result.platform, 'juejin')
   assert.equal(result.devices[0].phase, 'online')
-  assert.deepEqual(result.tasks.map((task) => task.task), ['daily-checkin', 'checkin-makeup', 'pin-post', 'article-post', 'feed-article-like', 'feed-article-comment', 'feed-pin-like', 'feed-pin-comment'])
+  assert.deepEqual(result.tasks.map((task) => task.task), ['daily-checkin', 'checkin-makeup', 'pin-post', 'article-post', 'feed-article-like', 'feed-article-comment', 'feed-pin-like', 'feed-pin-comment', 'user-follow'])
   assert.equal(result.tasks.find((task) => task.task === 'article-post').failed, 2)
   assert.equal(result.trend.at(-2).failed, 2)
   assert.equal(result.events[0].targetId, 'draft-1')

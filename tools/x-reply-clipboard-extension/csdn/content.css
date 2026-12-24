@@ -84,12 +84,7 @@
 .csdnia-mine-title strong { display: block; font-size: 15px; }
 .csdnia-field { display: flex; flex-direction: column; gap: 4px; }
 .csdnia-field strong { font-size: 12px; }
-.csdnia-field small { color: #667085; font-size: 11px; }
-.csdnia-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.csdnia-char-count { color: #98a2b3; font-size: 11px; }
-.csdnia-field input,
-.csdnia-field select,
-.csdnia-field textarea {
+.csdnia-field select {
   width: 100%;
   border: 1px solid #d0d5dd;
   border-radius: 9px;
@@ -98,15 +93,13 @@
   color: #1f2328;
   outline: none;
 }
-.csdnia-field textarea { resize: vertical; line-height: 1.55; }
-.csdnia-field input:focus,
-.csdnia-field select:focus,
-.csdnia-field textarea:focus { border-color: #fc5531; box-shadow: 0 0 0 2px rgba(252, 85, 49, 0.12); }
+.csdnia-field select:focus { border-color: #fc5531; box-shadow: 0 0 0 2px rgba(252, 85, 49, 0.12); }
 .csdnia-save { border: 0; border-radius: 9px; background: #1f2328; color: #fff; padding: 8px 12px; font-weight: 700; }
 .csdnia-save:hover { background: #344054; }
+.csdnia-doc-link { align-self: flex-start; color: #d9431f; font-size: 12px; text-decoration: none; }
+.csdnia-doc-link:hover { text-decoration: underline; }
 .csdnia-official-link { color: #d9431f; font-size: 12px; text-decoration: none; }
 .csdnia-official-link:hover { text-decoration: underline; }
-.csdnia-mine-note { margin: 0; color: #667085; font-size: 11px; }
 
 .csdnia-footer { flex: 0 0 auto; padding: 6px 12px; border-top: 1px solid #eef0f2; background: #fbfcfd; }
 .csdnia-footer small { display: block; color: #667085; font-size: 11px; }

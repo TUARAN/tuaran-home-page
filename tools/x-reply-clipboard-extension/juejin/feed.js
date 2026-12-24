@@ -120,7 +120,7 @@
           return list.length && list;
         });
         if (!rows) throw new Error("没有可识别的首页内容");
-        const choice = await send("select", { token, account, candidates: rows.map(({ id, author, liked }) => ({ id, author, liked })) });
+        const choice = await send("select", { token, account, displayName: globalThis.JuejinFeed?.currentUserProfile?.()?.displayName || "", candidates: rows.map(({ id, author, liked }) => ({ id, author, liked })) });
         if (!choice?.ok) throw new Error(choice?.error || "本轮没有可用目标");
         target = choice.target;
         if (spec.action === "comment") {

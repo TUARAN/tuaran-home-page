@@ -2635,6 +2635,9 @@
   animation: none;
 }
 #x-reply-clipboard-panel .xrc-agent-drawer.xrc-agent-mine > .xrc-docs-head { flex: none; }
+#x-reply-clipboard-panel .xrc-agent-mine-doc-links { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0 4px; }
+#x-reply-clipboard-panel .xrc-agent-mine-doc { color: var(--xrc-muted); font-size: var(--xrc-fs-xs, 11px); line-height: 1.5; text-decoration: underline; text-underline-offset: 2px; }
+#x-reply-clipboard-panel .xrc-agent-mine-doc:hover { color: var(--xrc-text); }
 #x-reply-clipboard-panel .xrc-agent-mine-body {
   display: grid;
   align-content: start;

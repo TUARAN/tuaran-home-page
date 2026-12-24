@@ -1577,7 +1577,8 @@
   function mineGroup(title, note, ...sections) {
     const group = el("div", "xrc-agent-mine-group");
     const label = el("div", "xrc-agent-mine-group-label");
-    label.append(el("strong", "", title), el("span", "", note));
+    label.append(el("strong", "", title));
+    if (note) label.append(el("span", "", note));
     const card = el("div", "xrc-agent-mine-card");
     card.append(...sections);
     group.append(label, card);
@@ -1603,19 +1604,18 @@
     const who = mineSection("account", "当前账号", "", "persona").section;
     who.append(chromeReadout("xrc-agent-menu-meta"));
 
-    const personaBlock = mineSection("profile", "人格", "只作用于当前账号", "spark");
+    const personaBlock = mineSection("profile", "人格", "", "spark");
     const persona = personaBlock.section;
     const fields = el("div", "xrc-agent-mine-fields");
-    for (const [field, label, hint] of [
-      ["role", "账号定位", "例如：中文 AI 工具圈，主做开发者互动"],
-      ["goal", "当前目标", "例如：这周先把评论回复做稳"],
-      ["tone", "说话方式", "例如：先给结论，一两句话，少用感叹号"]
+    for (const [field, label] of [
+      ["role", "账号定位"],
+      ["goal", "当前目标"],
+      ["tone", "说话方式"]
     ]) {
       const row = el("label", "xrc-agent-profile-field");
       const input = el("textarea", "xrc-agent-profile-input");
       input.setAttribute("data-xrc-agent-persona", field);
       input.rows = 2;
-      input.placeholder = hint;
       input.maxLength = PERSONA_LIMITS[field];
       row.append(el("span", "", label), input);
       fields.append(row);
@@ -1631,7 +1631,6 @@
     persona.append(mineFold("编辑人格", fields, actions));
 
     const memory = mineSection("memory", "记忆", "", "prompts");
-    memory.small.textContent = "对话里让它记住的事";
     const count = el("span", "xrc-agent-mine-pill", "");
     count.setAttribute("data-xrc-agent-memory-count", "");
     memory.head.append(count);
@@ -1639,7 +1638,7 @@
     list.setAttribute("data-xrc-agent-memory-list", "");
     memory.section.append(list);
 
-    const model = mineSection("model", "模型", "默认开箱即用，可换成自己的接口", "model").section;
+    const model = mineSection("model", "模型", "", "model").section;
     const slot = el("div", "xrc-agent-mine-model");
     slot.setAttribute("data-xrc-agent-mine-model", "");
     // Replaced by the real model form once the host mounts it.
@@ -1659,9 +1658,21 @@
     }
     theme.append(choices);
 
+    const docLinks = el("p", "xrc-agent-mine-doc-links");
+    for (const [label, anchor] of [
+      ["人格与记忆说明 ↗", "agent-persona-memory"],
+      ["模型与邀请码说明 ↗", "model-invite"]
+    ]) {
+      const link = el("a", "xrc-agent-mine-doc", label);
+      link.href = "https://x.2aran.com/theory#" + anchor;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      docLinks.append(link);
+    }
     body.append(
-      mineGroup("账号", "智能体以谁的身份说话、记住了什么", who, persona, memory.section),
-      mineGroup("偏好", "用哪个模型、长什么样", model, theme)
+      docLinks,
+      mineGroup("账号", "", who, persona, memory.section),
+      mineGroup("偏好", "", model, theme)
     );
     page.append(head, body);
     return page;

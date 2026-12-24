@@ -293,7 +293,7 @@
     const username = normalizeUsername(input?.username ?? settings.username);
     const content = settings.content;
     if (!username) throw new Error("请先填写 CSDN 用户名");
-    if (!content) throw new Error("请先填写群发文案");
+    if (!content) throw new Error("群发文案不可用");
     return {
       username,
       taskType: audience.taskType,

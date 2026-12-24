@@ -360,7 +360,7 @@ test('CSDN 未配置时回显登录账号，切号后仅显示当前会话，保
     if (document.readyState`)
   vm.runInNewContext(source, ctx)
   const ui = ctx.ui
-  Object.assign(ui, { accountHint: {}, audienceSelect: {}, contentInput: {}, statusLine: {} })
+  Object.assign(ui, { accountHint: {}, audienceSelect: {}, statusLine: {} })
   await ctx.loadState()
   ctx.renderSettingsFields()
   assert.equal(ui.accountHint.textContent, '当前登录：aifs2025')

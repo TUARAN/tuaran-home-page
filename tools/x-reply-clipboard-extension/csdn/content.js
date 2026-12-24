@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.49.0"; } catch { return "5.49.0"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.50.0"; } catch { return "5.50.0"; }
   })();
 
   let panel;
@@ -319,10 +319,10 @@
           failed: !sessionChanged() && taskState.broadcast.lastResult === "failed",
           disabled: running,
           runDisabled: taskState.broadcast.needsReview,
-          meta: `群发对象：${audienceLabel()} · 文案 ${core.normalizeContent(settings.content).length}/${core.MAX_CONTENT_LENGTH} 字`,
+          meta: `群发对象：${audienceLabel()}`,
           note: sessionChanged() ? taskStatus() : running && ui.statusLine?.textContent || (taskState.broadcast.lastRunAt
             ? `上次 ${formatTime(taskState.broadcast.lastRunAt)} · ${taskState.broadcast.lastResult === "success" ? "成功" : (taskState.broadcast.lastError || "未完成")}`
-            : "还没有群发记录。发送成功后会自动暂停排班。"),
+            : "还没有群发记录"),
           runLabel: running ? "群发中…" : "群发粉丝私信",
           onRun: () => runBroadcast({ manual: true }),
           async onToggle(enabled) {
@@ -414,11 +414,9 @@
     const focused = document.activeElement;
     const login = loginName();
     ui.accountHint.textContent = login
-      ? "当前登录：" + login + (sessionChanged() ? " · 请核对文案与对象，保存后重新排班。" : "")
+      ? "当前登录：" + login + (sessionChanged() ? " · 请核对群发对象，保存后重新排班。" : "")
       : "请先登录 CSDN。";
     if (!settingsDirty && focused !== ui.audienceSelect) ui.audienceSelect.value = settings.audience;
-    if (!settingsDirty && focused !== ui.contentInput) ui.contentInput.value = settings.content;
-    if (ui.charCount) ui.charCount.textContent = `${core.normalizeContent(ui.contentInput.value).length}/${core.MAX_CONTENT_LENGTH}`;
   }
 
   function showView(view) {
@@ -481,7 +479,7 @@
         ? { key: `done:broadcast:${pending.lastRunAt || ""}`, state: "ok", task: "broadcast", text: "上次粉丝群发已提交，排班已暂停" }
         : { key: "idle:off", state: "unknown", text: "粉丝群发没有开启排班" };
     } else if (!settings.username) {
-      entry = { key: "bind", state: "paused", text: "请确认群发文案和对象后排班" };
+      entry = { key: "bind", state: "paused", text: "请确认群发对象后排班" };
     } else if (pending.lastError) {
       entry = { key: `error:${pending.lastError}`, state: "failed", task: "broadcast", text: `上次群发没有完成：${pending.lastError}` };
     } else if (scheduler?.waiting) {
@@ -509,7 +507,7 @@
     const feedSummary = feedEnabled.map((task) => `${task.label} ${core.dailyCount(task.id, taskState)}/${core.dailyLimit(task.id)}`).join("、");
     const summary = sessionChanged() ? taskStatus() : pending.needsReview ? "上次群发结果还没确认，请先核对 CSDN 发送记录。"
       : !settings.enabled.broadcast ? (pending.lastResult === "success" ? "上次粉丝群发已提交，排班已暂停。" : "我在待命，粉丝群发没有开启排班。")
-      : !settings.username ? "请确认群发文案和对象后排班。"
+      : !settings.username ? "请确认群发对象后排班。"
       : pending.lastError ? `上次群发没有完成。原因是${pending.lastError}`
       : pending.nextAt > Date.now() ? `粉丝群发已排班，我会在 ${formatTime(pending.nextAt)} 再检查。`
       : "我在等待粉丝群发任务执行。";
@@ -518,14 +516,14 @@
       XrcPanelShell.taskSentence(scheduler, Object.fromEntries(core.TASKS.map((task) => [task.id, task.label])), settings.enabled.broadcast || feedEnabled.length > 0, withFeed));
     noteCsdnActivity();
     panel.dataset.running = running || Boolean(feedRunning) || core.TASKS.some((task) => settings.enabled?.[task.id]) ? "true" : "false";
-    if (ui.boardHint) ui.boardHint.textContent = `看板：排班与数据。当前对象：${audienceLabel()}；文章互动每天各 50 次，关注每天 5 人，剩余名额以 CSDN 平台为准。`;
+    if (ui.boardHint) ui.boardHint.textContent = `看板：排班与数据。当前群发对象：${audienceLabel()}。`;
     renderBoardSummary();
     renderTaskCard();
     renderSettingsFields();
     if (typeof ui !== "undefined" && activeView === "mine") ui.profileCard?.refresh?.().catch?.(() => {});
     paintFrame();
     const waiting = scheduler?.waiting || "";
-    ui.footerNote.textContent = waiting || (core.TASKS.some((task) => settings.enabled?.[task.id]) ? "排班开启后，只在已打开的 CSDN 页面执行。" : "在「我的」修改群发文案与对象；看板可立即执行任务。");
+    ui.footerNote.textContent = waiting || (core.TASKS.some((task) => settings.enabled?.[task.id]) ? "排班开启后，只在已打开的 CSDN 页面执行。" : "群发规则与默认文案见《大互动理论》。");
   }
 
   function render() {
@@ -575,7 +573,7 @@
     ui.chips = chips;
 
     ui.boardView = element("div", "csdnia-view csdnia-board-view");
-    ui.boardHint = element("p", "csdnia-hint", "看板：排班与数据。发送前请确认群发对象与文案。");
+    ui.boardHint = element("p", "csdnia-hint", "看板：排班与数据。");
     ui.board = PlatformBoard.create({ metrics: [["success", "成功提交"], ["failed", "失败或未确认"], ["limited", "额度受限"], ["skipped", "已跳过"]] });
     ui.boardSummary = element("div", "csdnia-board-summary");
     ui.quotaNote = element("p", "csdnia-quota-note", "");
@@ -585,7 +583,11 @@
     ui.mineView = element("div", "csdnia-view csdnia-mine-view");
     const mineTitle = element("div", "csdnia-mine-title");
     mineTitle.append(element("small", "", "MINE"), element("strong", "", "我的"));
-    ui.mineView.append(mineTitle, element("p", "csdnia-hint", "群发通过 CSDN 官方「粉丝群发」的私信通道发送，每周可用次数由平台决定。文案最多 300 字。"));
+    const docs = element("a", "csdnia-doc-link", "群发规则与默认文案 ↗");
+    docs.href = "https://x.2aran.com/theory#csdn-broadcast";
+    docs.target = "_blank";
+    docs.rel = "noopener noreferrer";
+    ui.mineView.append(mineTitle, docs);
     ui.accountHint = element("p", "csdnia-hint");
     ui.profileCard = globalThis.XrcPanelShell?.profileCard?.("csdn", {
       getAccount: () => loginName(),
@@ -609,33 +611,10 @@
     }
     ui.audienceSelect.onchange = () => {
       settingsDirty = true;
-      if (ui.contentInput) renderSettingsFields();
+      renderSettingsFields();
       renderBoardSummary();
     };
-    audienceField.append(ui.audienceSelect, element("small", "", "官方粉丝群发支持全部粉丝、活跃粉丝和已购买专栏粉丝。"));
-    const contentField = element("label", "csdnia-field");
-    const contentHead = element("span", "csdnia-field-head");
-    contentHead.append(element("strong", "", "群发文案"), ui.charCount = element("small", "csdnia-char-count", `${core.DEFAULT_CONTENT.length}/${core.MAX_CONTENT_LENGTH}`));
-    ui.contentInput = document.createElement("textarea");
-    ui.contentInput.rows = 8;
-    ui.contentInput.maxLength = core.MAX_CONTENT_LENGTH;
-    ui.contentInput.spellcheck = false;
-    ui.contentInput.oninput = () => {
-      settingsDirty = true;
-      if (ui.charCount) ui.charCount.textContent = `${core.normalizeContent(ui.contentInput.value).length}/${core.MAX_CONTENT_LENGTH}`;
-    };
-    contentField.append(contentHead, ui.contentInput, element("small", "", "{{文章列表}} 会在执行时填入当前登录账号公开列表的前两篇文章。修改后请保存。"));
-    const preview = element("button", "csdnia-save", "读取文章并预览");
-    preview.type = "button";
-    preview.onclick = async () => {
-      preview.disabled = true;
-      const username = loginName();
-      try {
-        const payload = await prepareBroadcast({ username, content: ui.contentInput.value });
-        window.alert("预览 · " + username + "\n\n" + payload.content);
-      } catch (error) { setStatus(error.message); }
-      finally { preview.disabled = false; }
-    };
+    audienceField.append(ui.audienceSelect);
     const save = element("button", "csdnia-save", "保存设置");
     save.type = "button";
     save.onclick = saveSettingsFromForm;
@@ -643,7 +622,7 @@
     link.href = "https://mp.csdn.net/mp_others/tools/fanService/fanadd";
     link.target = "_blank";
     link.rel = "noreferrer noopener";
-    ui.mineView.append(ui.accountHint, audienceField, contentField, preview, save, link, element("p", "csdnia-mine-note", "发送成功后会自动暂停排班，避免重复推送同一批文章；修改新文案后可重新开启。"));
+    ui.mineView.append(ui.accountHint, audienceField, save, link);
     ui.modelCard = globalThis.XrcPanelShell?.modelCard?.("csdn");
     if (ui.modelCard) ui.mineView.append(ui.modelCard.element);
 
@@ -675,13 +654,13 @@
 
   async function saveSettingsFromForm() {
     const username = loginName();
-    const content = core.normalizeContent(ui.contentInput.value);
+    const content = core.normalizeContent(settings.content);
     if (!username) {
       setStatus("请先登录 CSDN。");
       return;
     }
     if (!content) {
-      setStatus("群发文案不能为空。");
+      setStatus("群发文案不可用，请刷新扩展后重试。");
       return;
     }
     const changed = Boolean(settings.username) && settings.username.toLowerCase() !== username.toLowerCase();
@@ -717,7 +696,7 @@
     }
     if (/我的|设置|文案|配置/.test(value)) {
       showView("mine");
-      appendAgentMessage("assistant", "已打开「我的」，可以预览当前账号的文章和修改群发设置。");
+      appendAgentMessage("assistant", "已打开「我的」，可以核对当前账号和群发对象。");
       return;
     }
     if (/点赞文章|文章点赞/.test(value)) {
@@ -747,7 +726,7 @@
       appendAgentMessage("assistant", statusSentence());
       return;
     }
-    appendAgentMessage("assistant", "可以问「状态」、打开「看板」，或直接说「群发粉丝私信」。文案和对象在「我的」修改。");
+    appendAgentMessage("assistant", "可以问「状态」、打开「看板」，或直接说「群发粉丝私信」。群发对象在「我的」调整，规则与默认文案见《大互动理论》。");
   }
 
   async function runBroadcast({ manual = false } = {}) {
@@ -850,7 +829,7 @@
     let submitting = false;
     let completed = false;
     try {
-      if (!username || !content) throw new Error("请登录 CSDN 并填写群发文案");
+      if (!username || !content) throw new Error("请登录 CSDN，群发文案不可用");
       payload ??= await prepareBroadcast(plan);
       setStatus("正在核对 CSDN 账号、群发额度和粉丝数…");
       const { counts, reminds } = await readAudience(username);

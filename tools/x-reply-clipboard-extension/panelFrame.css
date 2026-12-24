@@ -186,6 +186,71 @@
 .iaf-model-save:disabled { opacity: 0.5; cursor: progress; }
 .iaf-model-message { min-height: 1em; opacity: 0.8; }
 
+/* 角色、人格与记忆卡（Juejin / CSDN「我的」共用）：按当前账号保存，不混用。 */
+.iaf-profile-card {
+  display: grid;
+  gap: 9px;
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid rgba(120, 130, 140, 0.28);
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.iaf-profile-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.iaf-profile-title { font-size: 13px; }
+.iaf-profile-account { min-width: 0; opacity: 0.68; font-size: 11px; overflow-wrap: anywhere; }
+.iaf-profile-hint { margin: 0; opacity: 0.68; font-size: 11px; line-height: 1.5; }
+.iaf-profile-fold { padding: 8px 9px; border: 1px solid rgba(120, 130, 140, 0.22); border-radius: 8px; }
+.iaf-profile-fold > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; list-style: none; }
+.iaf-profile-fold > summary::-webkit-details-marker { display: none; }
+.iaf-profile-state { margin-left: auto; opacity: 0.68; font-size: 11px; font-weight: 500; }
+.iaf-profile-fields { display: grid; gap: 8px; margin-top: 9px; }
+.iaf-profile-fields label { display: grid; gap: 4px; color: inherit; font-size: 11.5px; font-weight: 600; }
+.iaf-profile-fields textarea,
+.iaf-profile-memory-add input,
+.iaf-profile-memory-add select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid rgba(120, 130, 140, 0.36);
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.iaf-profile-fields textarea { min-height: 44px; resize: vertical; line-height: 1.5; }
+.iaf-profile-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.iaf-profile-note { flex: 1 1 100%; min-height: 0; margin: 0; opacity: 0.78; font-size: 11px; }
+.iaf-profile-note:empty { display: none; }
+.iaf-profile-note[data-error="true"] { color: #b42318; opacity: 1; }
+.iaf-profile-save,
+.iaf-profile-add {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #1f2937;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.iaf-profile-save:disabled,
+.iaf-profile-add:disabled { opacity: 0.5; cursor: not-allowed; }
+.iaf-profile-memory { display: grid; gap: 6px; }
+.iaf-profile-memory-head { display: flex; align-items: baseline; gap: 6px; }
+.iaf-profile-memory-head small { margin-left: auto; opacity: 0.65; font-size: 11px; }
+.iaf-profile-memory-list { display: grid; gap: 4px; max-height: 150px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.iaf-profile-memory-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 6px; padding: 4px 2px; }
+.iaf-profile-memory-tag { padding: 1px 5px; border-radius: 5px; background: rgba(120, 130, 140, 0.15); font-size: 10px; white-space: nowrap; }
+.iaf-profile-memory-text { overflow-wrap: anywhere; }
+.iaf-profile-forget { padding: 0; border: 0; background: transparent; color: inherit; opacity: 0.65; font: inherit; font-size: 11px; text-decoration: underline; cursor: pointer; }
+.iaf-profile-empty { opacity: 0.65; font-size: 11px; padding: 3px 2px; }
+.iaf-profile-memory-add { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.iaf-profile-memory-add select { width: 100%; }
+
 /* PlatformBoard — keep host styles out of the calendar and use the panel theme. */
 #x-reply-clipboard-panel .ia-board { --board-accent: var(--xrc-text, #182131); --board-line: var(--xrc-line); --board-muted: var(--xrc-muted); --board-columns: 4; }
 #jjia-panel .ia-board { --board-accent: var(--jjia-accent); --board-line: var(--jjia-line); }

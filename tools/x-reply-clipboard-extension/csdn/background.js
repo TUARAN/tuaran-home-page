@@ -121,8 +121,11 @@ async function reserveCsdnFeed(message) {
   }
   if (state[task].needsReview) throw new Error("上次结果待核对，不能重复提交");
   if (core.dailyCount(task, state) >= core.dailyLimit(task)) throw new Error("今日已达上限");
-  const target = String(message.targetId || "");
-  if (!/^\d+$/.test(target)) throw new Error("目标文章无效");
+  const target = String(message.targetId || "").trim();
+  if (task === core.FOLLOW_TASK) {
+    if (!/^[a-z0-9_-]{1,80}$/i.test(target)) throw new Error("目标博主无效");
+    if (target.toLowerCase() === account.toLowerCase()) throw new Error("不能关注自己");
+  } else if (!/^\d+$/.test(target)) throw new Error("目标文章无效");
   const now = Date.now();
   if (!settings.username) settings.username = account;
   state[task].needsReview = true;

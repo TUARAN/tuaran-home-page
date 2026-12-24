@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.48.0"; } catch { return "5.48.0"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.49.0"; } catch { return "5.49.0"; }
   })();
 
   let panel;
@@ -441,6 +441,7 @@
     if (activeView === "mine") {
       settingsDirty = false;
       renderSettingsFields();
+      if (typeof ui !== "undefined") ui.profileCard?.refresh?.().catch?.(() => {});
       ui.modelCard?.refresh().catch(() => {});
     }
   }
@@ -521,6 +522,7 @@
     renderBoardSummary();
     renderTaskCard();
     renderSettingsFields();
+    if (typeof ui !== "undefined" && activeView === "mine") ui.profileCard?.refresh?.().catch?.(() => {});
     paintFrame();
     const waiting = scheduler?.waiting || "";
     ui.footerNote.textContent = waiting || (core.TASKS.some((task) => settings.enabled?.[task.id]) ? "排班开启后，只在已打开的 CSDN 页面执行。" : "在「我的」修改群发文案与对象；看板可立即执行任务。");
@@ -585,6 +587,17 @@
     mineTitle.append(element("small", "", "MINE"), element("strong", "", "我的"));
     ui.mineView.append(mineTitle, element("p", "csdnia-hint", "群发通过 CSDN 官方「粉丝群发」的私信通道发送，每周可用次数由平台决定。文案最多 300 字。"));
     ui.accountHint = element("p", "csdnia-hint");
+    ui.profileCard = globalThis.XrcPanelShell?.profileCard?.("csdn", {
+      getAccount: () => loginName(),
+      getDisplayName: () => accountProfile()?.displayName || "",
+      getAccountLabel: () => {
+        const login = loginName();
+        if (!login) return "";
+        const profile = accountProfile();
+        return profile?.displayName ? `${profile.displayName} · ${login}` : login;
+      }
+    });
+    if (ui.profileCard) ui.mineView.append(ui.profileCard.element);
     const audienceField = element("label", "csdnia-field");
     audienceField.append(element("strong", "", "群发对象"));
     ui.audienceSelect = document.createElement("select");
@@ -967,6 +980,77 @@
     return payload;
   }
 
+  function waitFor(check, timeout = 8000, interval = 200) {
+    return new Promise((resolve) => {
+      const end = Date.now() + timeout;
+      const tick = () => {
+        try { if (check()) return resolve(true); } catch { /* page may still be loading */ }
+        if (Date.now() >= end) return resolve(false);
+        setTimeout(tick, interval);
+      };
+      tick();
+    });
+  }
+
+  // On article page use real DOM clicks (same-origin hidden frame), not direct API POST.
+  async function performArticlePageAction(spec, target, comment) {
+    if (!/^https:\/\/blog\.csdn\.net\/[^/]+\/article\/details\/\d+/.test(target.url)) {
+      throw Object.assign(new Error("文章地址无效"), { code: "page-error", rejected: true });
+    }
+    const frame = document.createElement("iframe");
+    frame.setAttribute("aria-hidden", "true");
+    frame.style.cssText = "display:none";
+    try {
+      const loaded = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("文章页面加载超时")), 15000);
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve(); }, { once: true });
+      });
+      frame.src = target.url;
+      document.body.append(frame);
+      await loaded;
+      const doc = frame.contentDocument;
+      const win = frame.contentWindow;
+      if (!doc || !win) throw Object.assign(new Error("无法读取文章页面"), { code: "page-error", rejected: true });
+
+      if (spec.action === "comment") {
+        const input = doc.querySelector("#comment_content");
+        const submit = doc.querySelector("input.btn-comment, .btn-comment");
+        if (!input || !submit) throw Object.assign(new Error("文章页评论框不可用，请先登录 CSDN"), { code: "page-error", rejected: true });
+        const setter = Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, "value")?.set;
+        if (setter) setter.call(input, comment); else input.value = comment;
+        input.dispatchEvent(new win.Event("input", { bubbles: true }));
+        input.dispatchEvent(new win.Event("change", { bubbles: true }));
+        submit.click();
+        const confirmed = await waitFor(() => {
+          const value = String(input.value || "").trim();
+          const body = String(doc.body?.innerText || "");
+          return value === "" || body.includes(comment) || /评论成功|发表成功/.test(body);
+        }, 10000);
+        if (!confirmed) throw Object.assign(new Error("点击评论后页面未确认提交"), { code: "unconfirmed", attempted: true });
+        return;
+      }
+
+      const like = doc.querySelector("#sidebar-like");
+      if (!like) throw Object.assign(new Error("文章页点赞按钮不可用，请先登录 CSDN"), { code: "page-error", rejected: true });
+      const activeImg = like.querySelector("img.active");
+      const active = Boolean(activeImg && win.getComputedStyle(activeImg).display !== "none");
+      if (active || /取消点赞/.test(like.getAttribute("title") || "")) {
+        throw Object.assign(new Error("已经点赞过了"), { code: "already", rejected: true });
+      }
+      const countNode = like.querySelector("#sidebar-likeCount");
+      const before = String(countNode?.textContent || "").trim();
+      like.click();
+      const confirmed = await waitFor(() => {
+        const img = like.querySelector("img.active");
+        const activeNow = Boolean(img && win.getComputedStyle(img).display !== "none");
+        return activeNow || String(countNode?.textContent || "").trim() !== before || /取消点赞/.test(like.getAttribute("title") || "");
+      }, 8000);
+      if (!confirmed) throw Object.assign(new Error("点击点赞后页面未确认结果"), { code: "unconfirmed", attempted: true });
+    } finally {
+      frame.remove();
+    }
+  }
+
   function articleCandidates() {
     const account = loginName();
     const rows = [];
@@ -1128,7 +1212,7 @@
       let comment = "";
       if (spec.action === "comment") {
         setStatus(`正在为《${target.title.slice(0, 20)}》生成评论…`);
-        const draft = await runtimeMessage({ type: "csdnia-generate-comment", title: target.title, text: target.summary || target.title });
+        const draft = await runtimeMessage({ type: "csdnia-generate-comment", title: target.title, text: target.summary || target.title, account: username, displayName: accountProfile()?.displayName || "" });
         if (!draft?.ok) throw Object.assign(new Error(draft?.error || "评论生成失败"), { code: "model" });
         comment = String(draft.comment || "").trim();
         if (!comment) throw new Error("评论生成结果为空");
@@ -1141,8 +1225,12 @@
       const reservation = await runtimeMessage({ type: "csdnia-feed-reserve", task, account: username, targetId: target.id });
       if (!reservation.ok) throw new Error(reservation.error || "未能保存提交状态");
       reserved = true;
-      setStatus(spec.action === "comment" ? `正在提交评论《${target.title.slice(0, 20)}》…` : `正在点赞《${target.title.slice(0, 20)}》…`);
-      await postCsdnAction(path, fields);
+      setStatus(spec.action === "comment" ? `正在页面上评论《${target.title.slice(0, 20)}》…` : `正在页面上点赞《${target.title.slice(0, 20)}》…`);
+      if (typeof document.createElement === "function" && document.body && typeof document.body.append === "function") {
+        await performArticlePageAction(spec, target, comment);
+      } else {
+        await postCsdnAction(path, fields);
+      }
       const saved = await finishArticleCycle({ task, username, targetId: target.id, result: "success", eventId });
       if (!saved.ok) {
         setStatus("已提交，但本机记录保存失败，请先核对 CSDN 后再继续。");
@@ -1159,7 +1247,7 @@
       const result = code === "already" ? "skipped" : (code === "quota" || code === "limited" ? "limited" : "failed");
       const needsReview = reserved && !error?.rejected && code !== "already";
       const reason = error?.message || "请求失败";
-      const nextAt = core.retryAt(Date.now(), code);
+      const nextAt = core.retryAt(Date.now(), code === "unconfirmed" ? "network" : code);
       let saved = { ok: false };
       try {
         saved = await finishArticleCycle({

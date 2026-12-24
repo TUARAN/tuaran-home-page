@@ -186,6 +186,16 @@
     return true;
   }
 
+  function docsLink(anchor, label, className = "iaf-doc-link", doc = root.document) {
+    const link = doc.createElement("a");
+    if (className) link.className = className;
+    link.textContent = label;
+    link.href = "https://x.2aran.com/theory#" + anchor;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    return link;
+  }
+
   // 本机配置可独立读取，后台重启时无需等待消息回调。
   function modelCard(platform, options = {}) {
     const access = root.XrcModelAccess;
@@ -212,7 +222,7 @@
     const message = make("small", "iaf-model-message");
     message.setAttribute("role", "status");
     row.append(field, action);
-    card.append(label, row, message);
+    card.append(label, row, message, docsLink("model-invite", "模型与邀请码说明 ↗", "iaf-model-doc"));
 
     let current = null;
     let editing = false;
@@ -333,8 +343,7 @@
     head.append(make("strong", "iaf-profile-title", "角色、人格与记忆"));
     const accountLabel = make("small", "iaf-profile-account", "未登录");
     head.append(accountLabel);
-    const hint = make("p", "iaf-profile-hint", "按当前登录账号保存：角色定位、人格目标与说话方式，以及账号记忆。切换账号互不串用。");
-    card.append(head, hint);
+    card.append(head, docsLink("agent-persona-memory", "角色、人格与记忆说明 ↗", "iaf-profile-doc", doc));
 
     const fold = make("details", "iaf-profile-fold");
     const summary = make("summary", "iaf-profile-summary");
@@ -344,17 +353,16 @@
     fold.append(summary);
     const fieldsWrap = make("div", "iaf-profile-fields");
     const fields = {};
-    for (const [field, label, placeholder] of [
-      ["role", "角色 / 账号定位", "例如：技术作者，主写 AI 工具与开发实践"],
-      ["goal", "当前目标", "例如：这周先把技术文章评论做稳"],
-      ["tone", "说话方式", "例如：先给结论，一两句话说清"]
+    for (const [field, label] of [
+      ["role", "角色 / 账号定位"],
+      ["goal", "当前目标"],
+      ["tone", "说话方式"]
     ]) {
       const labelNode = make("label");
       labelNode.append(make("span", "", label));
       const input = make("textarea", "iaf-profile-input");
       input.rows = 2;
       input.maxLength = profile.PERSONA_LIMITS[field];
-      input.placeholder = placeholder;
       input.oninput = () => {
         dirty = true;
         paintState();
@@ -905,7 +913,7 @@
     return { element: card, confirm: okButton, cancel: cancelButton, auto: runConfirm, skip: runCancel };
   }
 
-  const api = { createActivity, chatConfirm, FRAME_KEY, FRAME_DEFAULT, FRAME_MIN, clampFrame, applyFrame, bindFrame, TABS, sizeButton, liveMessage, taskSentence, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, modelCard, profileCard };
+  const api = { createActivity, chatConfirm, FRAME_KEY, FRAME_DEFAULT, FRAME_MIN, clampFrame, applyFrame, bindFrame, TABS, sizeButton, liveMessage, taskSentence, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, docsLink, modelCard, profileCard };
   root.XrcPanelShell = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

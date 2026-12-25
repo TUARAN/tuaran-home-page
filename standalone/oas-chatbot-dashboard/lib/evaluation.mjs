@@ -128,7 +128,13 @@ export function evaluation(privateView = false) {
     .join('')
   return `<section id="evaluation" class="content-width" aria-labelledby="eval-title">
     <div class="pulse-head"><h2 id="eval-title">AgentScope 专项测评</h2><span>验收进度 · 2026 年 12 月 23 日</span></div>
-    <p>优先核实智能体是否真的调用工具、回答能否追溯到知识来源、记忆修改和删除后是否仍准确。正式环境仅做入口只读检查。</p>
+    <p>优先核实智能体是否真的调用工具、回答能否追溯到知识来源、记忆修改和删除后是否仍准确。12 项专项进度对应测试环境。</p>
+    <div class="eval-plan" id="production-review" hidden>
+      <h3>正式环境 · 12 月 25 日人工核验</h3>
+      <p><b>入口通过</b> 截至 11:41，6 轮定时巡检和 1 轮手动补测均通过 3 项检查。</p>
+      <p><b>控制台通过</b> 已登录会话可查看资源状态。<b>业务联调阻塞</b> 应用与服务条件尚未就绪，模型对话、检索、沙箱和存储待实测。</p>
+      ${privateView ? '<p><a href="#retest-1225">查看资源核验与复测顺序 ↗</a></p>' : ''}
+    </div>
     <div id="eval-samples" class="eval-samples" aria-live="polite"></div>
     <div class="eval-states">${states.map((s, i) => `<span class="eval-state eval-s${i}">${s} · ${topics.filter((t) => t[2] === s).length} 项</span>`).join('')}</div>
     <p>已接入巡检表示部分指标定时采集，单项已验证仅覆盖列明的场景。12 项专项按验证进度分类，不计入上方巡检通过率。</p>

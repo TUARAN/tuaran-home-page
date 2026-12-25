@@ -59,6 +59,7 @@ window.mountMonitor = ({ uat, production, scope, origin, reasons, endpoint }) =>
     groups = prod ? production : uat
     items = Object.assign({}, ...Object.values(groups))
     $('scope').textContent = scope(prod)
+    $('production-review').hidden = !prod
     $('metric').replaceChildren(...Object.entries(items).map(([key, [name]]) => new Option(name, key)))
     $('metric').value = prod ? 'portal' : 'model'
     runs = []

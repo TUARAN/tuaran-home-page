@@ -14,6 +14,8 @@ test('public and private evaluation sections have different disclosure levels', 
   execFileSync(process.execPath, [fileURLToPath(new URL('../render-overview.mjs',import.meta.url)),home])
   const html = readFileSync(home,'utf8')
   assert.match(html,/id="eval-samples"/)
+  assert.match(html, /id="production-review" hidden/)
+  assert.doesNotMatch(html, /未订购|企业 ID|模型 Key|retest-1225/)
   assert.ok(html.includes(readFileSync(new URL("../lib/iterations.html", import.meta.url), "utf8")))
   assert.match(html, /href="#iterations"/)
   assert.equal((html.match(/class="eval-line"/g)||[]).length,12)

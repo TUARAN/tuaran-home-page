@@ -17,7 +17,7 @@ function render(rows, open = false) {
   const document = {
     createElement: () => ({}),
     getElementById(id) {
-      assert.ok(id === 'eval-samples' || html.includes('id="' + id + '"'))
+      assert.ok(id === 'eval-samples' || id === 'production-review' || html.includes('id="' + id + '"'))
       return (nodes[id] ||= {
         value: id === 'hours' ? '24' : '',
         innerHTML: '',
@@ -90,11 +90,13 @@ test('environment switch clears UAT results and changes the metric list', async 
   await loading
   assert.equal(ui.metric.value, 'portal')
   assert.equal(ui.metric.options.length, 3)
-  assert.match(ui.scope.textContent, /业务能力未测/)
+  assert.equal(ui['production-review'].hidden, false)
+  assert.match(ui.scope.textContent, /已核验控制台，业务联调阻塞/)
   assert.match(ui.matrix.innerHTML, /平台首页/)
   ui.environment.value = 'uat'
   await ui.environment.onchange()
   assert.equal(ui.metric.value, 'model')
+  assert.equal(ui["production-review"].hidden, true)
 })
 
 test('anonymous panel shows status strips and environment controls without diagnostic text', async () => {
@@ -108,9 +110,11 @@ test('anonymous panel shows status strips and environment controls without diagn
   assert.match(ui.matrix.innerHTML, /请登录查看详情/)
   assert.doesNotMatch(ui.matrix.innerHTML, /上游鉴权|401|GLM|Mac|MCP/)
   assert.match(ui.timing.textContent, /300 ms/)
+  assert.equal(ui['production-review'].hidden, true)
   ui.environment.value = 'production'
   await ui.environment.onchange()
   assert.equal(ui.metric.options.length, 3)
+  assert.equal(ui['production-review'].hidden, false)
   assert.match(ui.matrix.innerHTML, /平台首页/)
 })
 

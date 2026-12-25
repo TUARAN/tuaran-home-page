@@ -70,7 +70,7 @@ Pages 的生产、预览环境都要单独设置加密变量 `DASH_AUTH`，JSON 
 
 在独立看板目录运行 `./monitor/install-mac.sh --production /绝对路径/wrangler`。Mac 按北京时间（系统时区为上海）双数小时第 5 分钟启动 com.tuaran.oas-hourly-prod。专用目录为 `~/Library/Application Support/oas-hourly-prod/`，无需 UAT 凭证。仅 GET 正式平台首页和同源 /assets/ 下的主脚本、样式表，检查 HTTP、内容类型与响应内容。登录和业务调用不计入这三项。上传失败保留本地待传文件。
 
-看板按环境查询同一个 D1 的 checks。默认 environment=uat 只查 local 和 mac，environment=production 只查 mac-prod。下方人工验收记录仍属于 UAT。停止正式任务可用 `launchctl bootout gui/$(id -u)/com.tuaran.oas-hourly-prod`。
+看板按环境查询同一个 D1 的 checks。默认 environment=uat 只查 local 和 mac，environment=production 只查 mac-prod。正式环境的控制台人工核验单独显示在专项测评和验证记录中，不写入 checks。10 项能力台账及 12 项 AgentScope 专项进度仍属于 UAT。停止正式任务可用 `launchctl bootout gui/$(id -u)/com.tuaran.oas-hourly-prod`。
 
 UAT 安装时可在本机凭证 JSON 加入 `UAT_MODEL_KEY`。每轮使用该凭证直连 UAT GLM-5.3，只有回复匹配 UAT-OK 才通过。未配置时显示未测。原有 model 指标继续反映 Chatbot 实例的调试请求。不要将密钥写入仓库或命令参数。
 

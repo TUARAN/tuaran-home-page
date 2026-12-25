@@ -25,6 +25,16 @@ test('public and private evaluation sections have different disclosure levels', 
   assert.equal((html.match(/class="eval-line"/g)||[]).length,12)
   assert.doesNotMatch(html,/验证方法|判定指标|TLS|1\.0\.10|\/api\/history|执行回执|12 轮实测依据/)
   const details = new Map(bundle()).get('/details')[1]
+  for (const page of [html, details]) {
+    const table = page.match(/<table class="demo-access" id="message-access">([\s\S]*?)<\/table>/)?.[1]
+    assert.ok(table)
+    assert.match(page, /href="#message-access"/)
+    assert.match(table, /Channel 插件方式[\s\S]*当前 API 直连方式/)
+    assert.match(table, /未绑定[\s\S]*已接入/)
+    assert.deepEqual([...table.matchAll(/<th scope="row">([^<]+)</g)].map(m => m[1]),
+      ['验证进度', '鉴权', '消息接收', '消息回复', '主动发送', 'OpenClaw 镜像', '适配逻辑'])
+    assert.doesNotMatch(table, /https?:|1[3-9]\d{9}|(?:ak_|app_)[a-zA-Z0-9]+|[a-f0-9]{24,}/)
+  }
   assert.equal((details.match(/<b>验证方法/g)||[]).length,12)
   assert.equal((details.match(/<b>判定指标/g)||[]).length,12)
   assert.match(details,/12 轮实测依据/)

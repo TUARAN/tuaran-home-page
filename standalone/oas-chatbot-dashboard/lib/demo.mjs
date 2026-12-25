@@ -17,12 +17,27 @@ export function renderDemo(privateView) {
   return `<section class="content-width" id="openclaw-demo" aria-labelledby="demo-title">
     <div class="demo-top"><span>演示专题　/　2026 年 12 月 25 日</span><b>回复已受理 · 终端待确认</b></div>
     <h2 id="demo-title">芒果卡智能体演示验证</h2>
-    <p>用户在手机短信应用里打开芒果卡智能体会话，即可向 OAS 上的 OpenClaw 提问。接入采用订阅号开发者接口，无需新消息 Channel 插件。</p>
+    <p>用户在手机短信应用里打开芒果卡智能体会话，即可向 OAS 上的 OpenClaw 提问。当前通过订阅号开发者 API 直连，保留平台关键词回复。</p>
     <ol class="demo-flow">${cards}</ol>
     <div class="demo-proof"><strong>12 月 25 日 · 手机实测</strong>
       <p>手机上行「38 加 58」和「你是谁」，智能体分别生成「96」和自我介绍。平台已受理两条回复，手机端是否收到仍待确认。</p>
       <p>另测主动问候，平台已受理发送请求。主动发送与会话回复分开验收，均不计入自动巡检通过率。</p>
     </div>
+    <table class="demo-access" id="message-access">
+      <caption>两种消息接入方式对比</caption>
+      <thead>
+        <tr><th scope="col">对比项</th><th scope="col">Channel 插件方式</th><th scope="col">当前 API 直连方式</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">验证进度</th><td>插件已安装，未绑定，收发待验证</td><td>已接入，手机上行和模型对话通过，回复已受理</td></tr>
+        <tr><th scope="row">鉴权</th><td>Channel API Key</td><td>AppID + AppSecret 换取访问令牌</td></tr>
+        <tr><th scope="row">消息接收</th><td>WebSocket 长连接</td><td>订阅号平台通过 HTTP 回调推送</td></tr>
+        <tr><th scope="row">消息回复</th><td>由 Channel 插件回复</td><td>调用订阅号开发者 API，关联原消息回复</td></tr>
+        <tr><th scope="row">主动发送</th><td>通过插件封装的发送功能</td><td>直接调用订阅号发送接口</td></tr>
+        <tr><th scope="row">OpenClaw 镜像</th><td>OAS 官方基础镜像</td><td>OAS 官方基础镜像</td></tr>
+        <tr><th scope="row">适配逻辑</th><td>平台提供插件</td><td>自行开发 HTTP 回调扩展，处理消息解析、去重和会话隔离</td></tr>
+      </tbody>
+    </table>
     <details><summary>演示任务与通过标准</summary>
       <ol>
         <li><b>新消息侧</b>　核对手机端收到的内容和原会话，分别记录 5G 消息送达与普通短信回落结果。补测长文本、并发去重和卡片回传。</li>
@@ -32,7 +47,7 @@ export function renderDemo(privateView) {
       <p>验收时保留脱敏的消息上行、工具调用、业务结果与消息下行记录。答复须与业务结果一致，超时须明确提示，不能产生订单。</p>
       <p>后续扩展至图片、文件、音视频及租户配额、计费和版本回退验证。</p>
     </details>
-    <details><summary>两种资源部署方式</summary>
+    <details><summary>芒果业务资源的两种部署方式</summary>
       <p><b>A · 部署到 OAS</b>　将审核后的产品知识、物料、接口适配器和配置随版本部署。</p>
       <p><b>B · 调用芒果平台</b>　使用 MCP 或函数查询实时数据。两种方式可组合，均需核验业务授权。</p>
     </details>

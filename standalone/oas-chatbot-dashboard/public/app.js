@@ -49,7 +49,6 @@
 
   function renderHero() {
     const { meta } = data;
-    document.title = '服务巡检 · OAS × Chatbot';
     $('#hero-eyebrow').textContent = `${meta.phase} · ${meta.environment}`;
     $('#page-title').textContent = '历史对接记录 · '+meta.updatedAt;
     $('#page-lead').textContent = meta.lead;
@@ -305,22 +304,33 @@
     });
   }
 
-  function openChapterFromHash() {
-    if (!window.location.hash) return;
+  function showWorkspace() {
     const target = document.getElementById(window.location.hash.slice(1));
-    const parent = target?.closest('details');
-    if (parent) {
-      parent.open = true;
-      target.scrollIntoView({ block: 'start' });
-    }
+    const view = target?.closest('[data-view]')?.dataset.view || 'monitor';
+    document.querySelectorAll('[data-view]').forEach((pane) => {
+      pane.hidden = pane.dataset.view !== view;
+    });
+    document.querySelector('.query-bar').hidden = !['monitor', 'evaluation'].includes(view);
+    document.querySelectorAll('.workspace-nav a').forEach((link) => {
+      if (link.hash === '#' + view) {
+        link.setAttribute('aria-current', 'page');
+        document.title = link.textContent + ' · OAS 联调工作台';
+      } else link.removeAttribute('aria-current');
+    });
+    $('#back-top').href = '#' + view;
+    const chapter = target?.closest('details');
+    if (chapter) chapter.open = true;
+    // Restore chart dimensions after showing a previously hidden workspace.
+    window.dispatchEvent(new Event('resize'));
+    const destination = !target || target.id === view ? $('#top') : target;
+    destination.scrollIntoView({ block: 'start', behavior: 'instant' });
   }
 
   function initCharts() {
     if (!window.echarts || !document.querySelector('#status-chart')) return;
-    const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const textColor = dark ? '#9db0c1' : '#5b7083';
-    const splitColor = dark ? '#2c3d4c' : '#d8e2ea';
-    const axisColor = dark ? '#3d5263' : '#bccbd8';
+    const textColor = '#9db0c1';
+    const splitColor = '#2c3d4c';
+    const axisColor = '#3d5263';
 
     const counts = countByStatus(data.checklist);
     const order = ['passed', 'partial', 'blocked', 'untested'];
@@ -331,9 +341,9 @@
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-        backgroundColor: dark ? '#1d2c38' : '#ffffff',
+        backgroundColor: '#23243b',
         borderColor: splitColor,
-        textStyle: { color: dark ? '#eaf2f8' : '#172533' },
+        textStyle: { color: '#eaf2f8' },
         formatter: (params) => {
           const item = params[0];
           return `${statusLabel(item.seriesName)}：${item.value} 项`;
@@ -374,9 +384,9 @@
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
-        backgroundColor: dark ? '#1d2c38' : '#ffffff',
+        backgroundColor: '#23243b',
         borderColor: splitColor,
-        textStyle: { color: dark ? '#eaf2f8' : '#172533' },
+        textStyle: { color: '#eaf2f8' },
         formatter: (params) => {
           const item = params[0];
           const date = dates[item.dataIndex];
@@ -401,7 +411,7 @@
           type: 'bar',
           data: values,
           barWidth: 22,
-          itemStyle: { color: dark ? '#6fc3dc' : '#17677e', borderRadius: [4, 4, 0, 0] },
+          itemStyle: { color: '#ab9aff', borderRadius: [4, 4, 0, 0] },
           label: { show: true, position: 'top', color: textColor, fontSize: 10 },
         },
       ],
@@ -426,7 +436,16 @@
     renderTests();
     renderChapters();
     initCharts();
-    openChapterFromHash();
+    // A repeated fragment click does not emit hashchange.
+    document.addEventListener('click', (event) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest('a[href^="#"]');
+      if (link && link.hash === window.location.hash) {
+        event.preventDefault();
+        showWorkspace();
+      }
+    });
+    showWorkspace();
   }
 
   async function recordDashboardVisit() {
@@ -448,5 +467,5 @@
   } else {
     renderAll();
   }
-  window.addEventListener('hashchange', openChapterFromHash);
+  window.addEventListener('hashchange', showWorkspace);
 })();

@@ -46,7 +46,8 @@ test('both pages link to the same dated dashboard updates, separate from image v
   assert.equal((log.match(/datetime="2026-12-23T/g) || []).length, 5)
   assert.doesNotMatch(log, /https?:|\/api\/|密钥|密码|请求 ID/)
   assert.ok(details.includes(log))
-  assert.ok(details.indexOf(log) < details.indexOf('id="versions"'))
+  assert.ok(details.indexOf(log) > details.indexOf('id="chapters"'))
+  assert.ok(details.indexOf(log) < details.indexOf('<footer'))
   assert.match(details, /href="#iterations"/)
 })
 

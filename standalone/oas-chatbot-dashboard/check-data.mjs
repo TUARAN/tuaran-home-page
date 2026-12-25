@@ -80,16 +80,36 @@ console.log('oas-chatbot-dashboard data check passed', {
 
 // Follow the links into the collapsed chapter using the real rendering code.
 const app = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8')
-for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223']) {
+const views = [...html.matchAll(/data-view="([^"]+)"/g)].map(match => match[1])
+assert.deepEqual(views, ['monitor', 'openclaw-demo', 'evaluation', 'overview', 'versions'])
+for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223', 'retest-1225']) {
+  const panes = views.map(view => ({ dataset: { view } }))
+  const links = views.map(view => ({
+    hash: '#' + view,
+    setAttribute(key, value) { this[key] = value },
+    removeAttribute(key) { delete this[key] },
+  }))
+  const location = { hash: '#' + id }
+  const handlers = {}
   const nodes = {}
   const chapter = { open: false }
   let scrolled = false
   const document = {
-    querySelector: key => nodes[key] ??= { addEventListener() {} },
-    querySelectorAll: () => [],
+    addEventListener(name, handler) { handlers[name] = handler },
+    querySelector: key => nodes[key] ??= { addEventListener() {}, scrollIntoView() {} },
+    querySelectorAll: selector => {
+      if (selector === '[data-view]') return panes
+      if (selector === '.workspace-nav a') return links
+      return []
+    },
     getElementById(key) {
-      assert.ok(nodes['#chapter-list'].innerHTML.includes('id="' + key + '"'))
-      return { closest: () => chapter, scrollIntoView() { scrolled = true } }
+      if (!key) return null
+      if (key === id) assert.ok(nodes['#chapter-list'].innerHTML.includes('id="' + key + '"'))
+      const group = key === id ? 'versions' : key === 'message-access' ? 'openclaw-demo' : key
+      return {
+        closest: selector => selector === 'details' ? (key === id ? chapter : null) : panes[views.indexOf(group)],
+        scrollIntoView() { scrolled = true },
+      }
     },
   }
   const requests = []
@@ -98,16 +118,30 @@ for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223']) 
     return { ok: true, json: async () => ({ pv: 5, uv: 2 }) }
   }
   const charts = new Map()
-  const echarts = { init: node => ({ setOption: option => charts.set(node, option) }) }
-  vm.runInNewContext(app, { document, fetch, window: {
+  const echarts = { init: node => ({ resize() {}, setOption: option => charts.set(node, option) }) }
+  vm.runInNewContext(app, { document, fetch, Event, window: {
     echarts,
-    OAS_DASHBOARD_DATA: data, location: { hash: '#' + id }, addEventListener() {},
+    OAS_DASHBOARD_DATA: data, location,
+    addEventListener(name, handler) { handlers[name] = handler },
+    dispatchEvent(event) { handlers[event.type]() },
   } })
   await new Promise(resolve => setImmediate(resolve))
   assert.deepEqual(requests, [['/api/visit', 'POST']])
   assert.match(nodes['#daily-visits'].textContent, /（PV）5 .*（UV）2/)
   assert.equal(nodes['#daily-visits'].hidden, false)
   assert.ok(chapter.open && scrolled)
+  chapter.open = false
+  handlers.click({ target: { closest: () => ({ hash: location.hash }) }, preventDefault() {} })
+  assert.ok(chapter.open)
+  for (const [hash, active] of [[location.hash, 'versions'], ['#message-access', 'openclaw-demo'],
+    ['#evaluation', 'evaluation'], ['#overview', 'overview'], ['', 'monitor']]) {
+    location.hash = hash
+    handlers.hashchange()
+    assert.deepEqual(panes.filter(pane => !pane.hidden).map(pane => pane.dataset.view), [active])
+    assert.deepEqual(links.filter(link => link['aria-current']).map(link => link.hash), ['#' + active])
+    assert.equal(nodes['.query-bar'].hidden, !['monitor', 'evaluation'].includes(active))
+    assert.equal(nodes['#back-top'].href, '#' + active)
+  }
   const chart = charts.get(nodes['#timeline-chart'])
   const dates = chart.xAxis.data
   assert.equal(new Set(dates).size, dates.length)

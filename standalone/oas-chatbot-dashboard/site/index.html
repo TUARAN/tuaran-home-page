@@ -12,17 +12,30 @@
     <script defer src="/overview.js"></script>
   </head>
   <body>
-    <header>
-      <strong>OAS <span>×</span> Chatbot</strong><a href="/login">登录查看详情 ↗</a>
-    </header>
+    <aside class="directory" aria-label="页面目录">
+      <div class="directory-head">
+        <a href="#intro" class="brand"><span aria-hidden="true">O</span>OAS × Chatbot</a>
+        <button type="button" id="menu-toggle" aria-controls="directory-links" aria-expanded="false">目录</button>
+      </div>
+      <nav id="directory-links" aria-label="联调看板">
+        <a href="#intro" aria-current="location"><span>01</span>联调概览</a>
+        <a href="#monitor"><span>02</span>服务巡检</a>
+        <a href="#history" class="sub-link">服务状态与历史</a>
+        <a href="#response-time" class="sub-link">响应耗时</a>
+        <a href="#openclaw-demo"><span>03</span>智能消息演示</a>
+        <a href="#evaluation"><span>04</span>专项测评</a>
+        <a href="#iterations"><span>05</span>站点迭代记录</a>
+        <a href="#visits"><span>06</span>访问统计</a>
+      </nav>
+      <a class="login-link" href="/login">登录查看详情 ↗</a>
+    </aside>
     <main>
-      <section class="intro">
+      <section class="intro" id="intro">
         <h1>智能体联调概览</h1>
         <p>
           联调基于 OAS 智能体平台和采用 AgentScope 框架的 Chatbot，在 OAS 平台运行多个镜像，验证模型对话、记忆与知识检索、沙箱和存储等能力。
         </p>
         <p>公开结果已脱敏，展示巡检状态、耗时趋势与专项验收进度。实例标识、接口地址和排障记录不对外展示。</p>
-        <p><a href="#monitor">服务巡检 ↓</a>　<a href="#openclaw-demo">智能消息演示 ↓</a>　<a href="#evaluation">12 项专项测评 ↓</a>　<a href="#iterations">站点迭代记录 ↓</a></p>
         <p>如有问题，请联系 <a href="tel:19802021453">19802021453</a></p>
       </section>
       <section class="content-width" id="monitor" aria-labelledby="monitor-title">
@@ -52,7 +65,7 @@
         </div>
         <p id="freshness" role="status" aria-atomic="true">正在读取最近一轮…</p>
         <div id="stats"></div>
-        <article class="panel pulse-panel">
+        <article id="history" class="panel pulse-panel">
           <div class="pulse-head">
             <h2>服务状态与历史</h2>
             <label
@@ -64,7 +77,7 @@
           <div id="matrix"></div>
           <p id="coverage"></p>
         </article>
-        <article class="panel pulse-panel">
+        <article id="response-time" class="panel pulse-panel">
           <div class="pulse-head">
             <h2>响应耗时</h2>
             <select aria-label="选择耗时曲线" id="metric"></select>

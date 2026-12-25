@@ -17,7 +17,7 @@ test('task shelf lists the same tasks the extension schedules', () => {
   const ids = X_EXTENSION_TASK_SHELF.map((task) => task.id)
   assert.equal(new Set(ids).size, ids.length)
   assert.deepEqual(new Set(ids), background.TASK_MODES)
-  assert.equal(listedShelfTasks().length, 21)
+  assert.equal(listedShelfTasks().length, 22)
   assert.equal(taskShelfById('community-copy')?.label, '发送社群问候')
   assert.equal(taskShelfById('community-copy')?.group, 'talk')
   assert.equal(taskShelfById('community-copy')?.queueDefault, false)

@@ -2336,7 +2336,7 @@ test('all seven task panels show the same blocked state with a readable reason',
   const restart = context.notice('timeline')
   assert.match(restart.title, /启动未确认/)
   assert.doesNotMatch(restart.title, /连续受限/)
-  assert.equal((source.match(/data-xrc-button-note hidden/g) || []).length, 12)
+  assert.equal((source.match(/data-xrc-button-note hidden/g) || []).length, 13)
   assert.doesNotMatch(source, /data-xrc-task-schedule-notice/)
   assert.match(source, /info\.status !== "waiting"/)
   assert.match(source, /paintTaskScheduleNotice\(panel\)/)
@@ -7892,7 +7892,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.equal(manifest.manifest_version, 3)
   assert.equal(manifest.name, '大互动智能体')
   const { X_EXTENSION_LATEST_VERSION } = await import('../../lib/community/xExtensionVersion.js')
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.50.0')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.51.0')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.match(content, /\$\{score\}分/)
   assert.match(backgroundSource, /SCHEDULE_PRIORITY_HINT = "按队列轮转；旧优先级分数不影响排班"/)
@@ -8120,7 +8120,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.doesNotMatch(content, /data-xrc-report-page|data-xrc-monitor-current|data-xrc-limit-entries|如何处理异常|限制观察/)
   assert.match(content, /class="xrc-board-data" aria-label="数据统计"/)
   assert.match(content, /data-xrc-report-open>打开看板/)
-  assert.match(content, /aria-label="看板：排班与数据。十九项任务由后台排班，共用一个执行页签"/)
+  assert.match(content, /aria-label="看板：排班与数据。二十项任务由后台排班，共用一个执行页签"/)
   assert.match(content, /<small>BOARD<\/small>\s*<strong>看板<\/strong>/)
   assert.doesNotMatch(content, /功能导航/)
   assert.doesNotMatch(content, /当前助手/)
@@ -8175,7 +8175,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.match(content, /rootSettled: false/)
   assert.match(content, /ownPost: null,\s*reply: \{ id: tweet\.id, authorHandle: tweet\.authorHandle, text: replyText \}/)
   assert.match(content, /requestedLaunch/)
-  assert.match(content, /十九项任务由后台排班，共用一个执行页签/)
+  assert.match(content, /二十项任务由后台排班，共用一个执行页签/)
   assert.match(content, /设置中心/)
   assert.match(content, /xrc-hub/)
   assert.match(content, /data-xrc-target-follow-handles/)
@@ -9111,7 +9111,7 @@ test('default schedule ranks frequent actions first and allows follow-back all d
   assert.equal(background.sliceMsForMode('mutual-targetFollow', { sliceSeconds: 30 }), background.TARGET_FOLLOW_SLICE_MS)
   assert.deepEqual(background.normalizeTargetFollowHandles('@Foo\n@bar ,foo'), ['Foo', 'bar'])
   assert.deepEqual(background.dueTaskModes({ enabledAt: now - 60000, rules: {}, items: {} }, now), [
-    'notifications', 'timeline', 'kol', 'mutual-followBack', 'mutual-targetFollow',
+    'notifications', 'timeline', 'kol', 'mutual-followBack', 'mutual-targetFollow', 'mutual-searchFollow',
     'likes-posts', 'likes-replies',
   ])
   const recent = { enabledAt: now - 60000, rules: {}, items: { 'mutual-followBack': { lastRunAt: now - 23 * 60 * 60 * 1000 } } }
@@ -9702,7 +9702,7 @@ test('a waiting schedule keeps its shared tab and reuses it when the next task i
   const now = Date.parse('2026-10-28T13:00:00+08:00')
   let clock = now
   Date.now = () => clock
-  const otherModes = ['kol', 'article', 'prune-posts', 'prune-replies', 'poster-x', 'timeline', 'notifications', 'likes-posts', 'likes-replies', 'poster-premium', 'poster-x', 'mutual-followBack', 'mutual-targetFollow', 'mutual-unfollow']
+  const otherModes = ['kol', 'article', 'prune-posts', 'prune-replies', 'poster-x', 'timeline', 'notifications', 'likes-posts', 'likes-replies', 'poster-premium', 'poster-x', 'mutual-followBack', 'mutual-targetFollow', 'mutual-searchFollow', 'mutual-unfollow']
   const local = { xrcTaskSchedule: {
     enabled: true, strategyVersion: 4, current: '', workTabId: 11, startedAt: 0,
     priorityOrderVersion: 1, followBackNightVersion: 1, likeDetectionVersion: 2, replyRiskVersion: 1,
@@ -10622,7 +10622,7 @@ test('a counted reload keeps its count while the page is idle during the boot ho
         notifications: { reloadAttempts: 1, resumeAt: now + 50_000, reason: '已重启 1 次，已在同一页签重新装载', lastStartError: '执行页没有回报启动结果' },
         timeline: { blocked: true }, kol: { blocked: true },
         'likes-posts': { blocked: true }, 'likes-replies': { blocked: true },
-        'mutual-followBack': { blocked: true }, 'mutual-targetFollow': { blocked: true },
+        'mutual-followBack': { blocked: true }, 'mutual-targetFollow': { blocked: true }, 'mutual-searchFollow': { blocked: true },
       },
     },
     xrcPluginRuntime: {
@@ -10701,7 +10701,7 @@ test('a finished notification scan reports stopped instead of staying on 启动�
         notifications: { reloadAttempts: 1, lastStartError: '执行页没有回报启动结果' },
         timeline: { blocked: true }, kol: { blocked: true },
         'likes-posts': { blocked: true }, 'likes-replies': { blocked: true },
-        'mutual-followBack': { blocked: true }, 'mutual-targetFollow': { blocked: true },
+        'mutual-followBack': { blocked: true }, 'mutual-targetFollow': { blocked: true }, 'mutual-searchFollow': { blocked: true },
       },
     },
     xrcPluginRuntime: {

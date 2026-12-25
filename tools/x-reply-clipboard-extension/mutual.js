@@ -14,6 +14,17 @@
   const FOLLOW_MAX_PER_RUN = 400;
   const FOLLOW_DAILY_LIMIT = 400;
   const RATE_LIMIT_COOLDOWN_MS = 30 * 60 * 1000;
+  const SEARCH_FOLLOW_QUERY = "#互关";
+  const SEARCH_FOLLOW_PATH = "/search?q=%23%E4%BA%92%E5%85%B3&src=typed_query&f=live";
+  const SEARCH_FOLLOW_TARGET = 15;
+  const SEARCH_FOLLOW_COLLECT = 30;
+  const SEARCH_FOLLOW_QUEUE_KEY = "xrcSearchFollowQueue";
+  const SEARCH_FOLLOW_MAX_SCANS = 3;
+  const SEARCH_FOLLOW_RESERVED_PATHS = new Set([
+    "home", "i", "explore", "notifications", "messages", "settings", "compose",
+    "search", "hashtag", "login", "logout", "signup", "intent", "share", "jobs",
+    "bookmarks", "lists", "communities", "premium", "verified", "tos", "privacy"
+  ]);
   const RESCAN_INTERVAL_MS = 30 * 60 * 1000;
   const FOLLOW_BACK_LIST_GAP_MS = 5 * 60 * 1000;
   const TARGET_SEED_REFRESH_MS = 6 * 60 * 60 * 1000;
@@ -128,7 +139,7 @@
   function startNow() {
     if (!state.running || state.stopping) return false;
     if (state.riskCooldownUntil > Date.now()) return false;
-    if (["followBack", "targetFollow"].includes(state.mode) && state.cooldownUntil > Date.now()) return false;
+    if (["followBack", "targetFollow", "searchFollow"].includes(state.mode) && state.cooldownUntil > Date.now()) return false;
     state.cooldownUntil = 0;
     state.wakeRequested = true;
     state.wakeResolver?.();
@@ -195,7 +206,9 @@
         ? "mutual-follow-back"
         : mode === "targetFollow"
           ? "mutual-target-follow"
-          : "";
+          : mode === "searchFollow"
+            ? "mutual-search-follow"
+            : "";
     if (!task) return;
     try {
       globalThis.XrcCommunityReceipt?.report({
@@ -253,6 +266,335 @@
     const a = cleanHandle(left).toLowerCase();
     const b = cleanHandle(right).toLowerCase();
     return Boolean(a) && a === b;
+  }
+
+  function searchFollowQueueKey() {
+    // Session storage is already scoped to the shared execution tab/account.
+    // Keep the key stable across search -> profile navigations while X's
+    // navigator is still hydrating.
+    return SEARCH_FOLLOW_QUEUE_KEY;
+  }
+
+  function readSearchFollowQueue() {
+    let raw = null;
+    try { raw = globalThis.sessionStorage?.getItem?.(searchFollowQueueKey()); } catch (error) { raw = null; }
+    let value = null;
+    try { value = raw ? JSON.parse(raw) : null; } catch (error) { value = null; }
+    const handles = [];
+    for (const item of Array.isArray(value?.handles) ? value.handles : []) {
+      const handle = cleanHandle(item);
+      if (handle && !handles.some((itemHandle) => sameHandle(itemHandle, handle))) handles.push(handle);
+    }
+    const seen = [];
+    for (const item of Array.isArray(value?.seen) ? value.seen : []) {
+      const handle = cleanHandle(item);
+      if (handle && !seen.some((itemHandle) => sameHandle(itemHandle, handle))) seen.push(handle);
+    }
+    const index = Math.max(0, Math.min(handles.length, Number(value?.index) || 0));
+    return {
+      handles,
+      index,
+      followed: Math.max(0, Math.min(SEARCH_FOLLOW_TARGET, Number(value?.followed) || 0)),
+      skipped: Math.max(0, Number(value?.skipped) || 0),
+      scans: Math.max(0, Number(value?.scans) || 0),
+      seen,
+      at: Number(value?.at) || 0
+    };
+  }
+
+  function writeSearchFollowQueue(queue) {
+    try {
+      globalThis.sessionStorage?.setItem?.(searchFollowQueueKey(), JSON.stringify({
+        handles: (queue?.handles || []).map(cleanHandle).filter(Boolean),
+        index: Math.max(0, Number(queue?.index) || 0),
+        followed: Math.max(0, Math.min(SEARCH_FOLLOW_TARGET, Number(queue?.followed) || 0)),
+        skipped: Math.max(0, Number(queue?.skipped) || 0),
+        scans: Math.max(0, Number(queue?.scans) || 0),
+        seen: (queue?.seen || []).map(cleanHandle).filter(Boolean),
+        at: Date.now()
+      }));
+    } catch (error) {}
+  }
+
+  function clearSearchFollowQueue() {
+    try { globalThis.sessionStorage?.removeItem?.(searchFollowQueueKey()); } catch (error) {}
+  }
+
+  function searchFollowProfileFromPath(pathname = pagePath()) {
+    const path = String(pathname || "").replace(/\/+$/u, "") || "/";
+    const match = path.match(/^\/([A-Za-z0-9_]{1,15})$/u);
+    if (!match) return "";
+    const handle = match[1];
+    if (SEARCH_FOLLOW_RESERVED_PATHS.has(handle.toLowerCase())) return "";
+    let self = "";
+    try { self = currentAccountHandle(); } catch (error) { self = ""; }
+    if (self && sameHandle(handle, self)) return "";
+    return handle;
+  }
+
+  function isSearchFollowProfilePage(pathname = pagePath()) {
+    return Boolean(searchFollowProfileFromPath(pathname));
+  }
+
+  function isSearchFollowSearchPage() {
+    if (pagePath() !== "/search") return false;
+    try {
+      const search = String(globalThis.location?.search || "");
+      const query = new URLSearchParams(search).get("q") || "";
+      return /(?:^|\s)#互关(?:\s|$)/u.test(query) || query.trim() === "互关";
+    } catch (error) {
+      return /(?:%23|#)互关/u.test(String(globalThis.location?.search || ""));
+    }
+  }
+
+  // Authors of visible search results. Use the primary tweet author in the
+  // User-Name block; quoted-tweet links and non-profile routes are ignored.
+  function searchFollowAuthorHandles(scope = document) {
+    const handles = [];
+    const cards = Array.from(scope?.querySelectorAll?.('[data-testid="tweet"]') || []);
+    for (const card of cards) {
+      const nameNode = card.querySelector?.('[data-testid="User-Name"]') || card;
+      for (const link of Array.from(nameNode.querySelectorAll?.('a[href]') || [])) {
+        const href = String(link.getAttribute?.("href") || link.href || "");
+        let path = href;
+        try { path = new URL(href, "https://x.com").pathname; } catch (error) { path = href; }
+        const match = String(path).match(/^\/([A-Za-z0-9_]{1,15})\/?$/u);
+        if (!match) continue;
+        const handle = match[1];
+        if (SEARCH_FOLLOW_RESERVED_PATHS.has(handle.toLowerCase())) continue;
+        let self = "";
+        try { self = currentAccountHandle(); } catch (error) { self = ""; }
+        if (self && sameHandle(handle, self)) continue;
+        if (!handles.some((item) => sameHandle(item, handle))) handles.push(handle);
+        break;
+      }
+    }
+    return handles;
+  }
+
+  async function collectSearchFollowCandidates(seen = []) {
+    const known = new Set(seen.map((item) => String(item || "").toLowerCase()).filter(Boolean));
+    const handles = [];
+    let stalled = 0;
+    for (let step = 0; step < 24 && handles.length < SEARCH_FOLLOW_COLLECT && !state.stopping; step += 1) {
+      for (const handle of searchFollowAuthorHandles(document)) {
+        const key = handle.toLowerCase();
+        if (known.has(key)) continue;
+        known.add(key);
+        handles.push(handle);
+        if (handles.length >= SEARCH_FOLLOW_COLLECT) break;
+      }
+      if (handles.length >= SEARCH_FOLLOW_COLLECT) break;
+      const before = Number(globalThis.scrollY) || 0;
+      try {
+        globalThis.scrollBy?.({ top: Math.max(600, Math.floor((Number(globalThis.innerHeight) || 800) * 0.9)), behavior: "auto" });
+      } catch (error) {}
+      await sleepActive(700);
+      const after = Number(globalThis.scrollY) || 0;
+      if (after <= before + 2) stalled += 1;
+      else stalled = 0;
+      if (stalled >= 3) break;
+    }
+    return { handles, seen: [...known] };
+  }
+
+  function nextSearchFollowProfile(queue) {
+    while (queue.index < queue.handles.length) {
+      const handle = cleanHandle(queue.handles[queue.index]);
+      if (handle) return handle;
+      queue.index += 1;
+    }
+    return "";
+  }
+
+  function searchFollowTarget() {
+    return SEARCH_FOLLOW_TARGET;
+  }
+
+  function finishSearchFollow(status, { clear = false } = {}) {
+    state.running = false;
+    state.stopping = false;
+    state.cooldownUntil = 0;
+    state.riskCooldownUntil = 0;
+    state.mode = "";
+    if (clear) clearSearchFollowQueue();
+    emit(status);
+    return { error: status, attempts: Math.max(1, Number(state.errors) || 0) };
+  }
+
+  function leaveSearchFollowFor(pathname, status) {
+    state.running = false;
+    state.stopping = false;
+    state.mode = "";
+    emit(status);
+    return { navigate: pathname };
+  }
+
+  async function runSearchFollow(onUpdate, options = {}) {
+    if (state.running) return false;
+    await loadSharedFollowRate({ applyBatchCooldown: true });
+    await reset("searchFollow", onUpdate);
+    const initialQueue = readSearchFollowQueue();
+    state.targetFollowed = initialQueue.followed || 0;
+    state.skipped = initialQueue.skipped || 0;
+    if (!(await waitForSharedCooldown())) {
+      state.running = false;
+      state.stopping = false;
+      emit("已停止；共享暂停时间仍会保留");
+      return true;
+    }
+    if (state.sharedDailyFollowed >= FOLLOW_DAILY_LIMIT) {
+      return finishSearchFollow("今日关注额度已用完（400），明天再继续");
+    }
+    if (rateLimitVisible()) {
+      reportMutualAction("searchFollow", "", "limited", "rate-limited");
+      return finishSearchFollow(`已关注 ${state.targetFollowed} 人，X 提示超过限制，本次结束`);
+    }
+    if (automationWarningVisible()) {
+      coolDownForRisk();
+      return finishSearchFollow("X 提示疑似自动化，本次先停下");
+    }
+    if (isSearchFollowSearchPage()) {
+      let queue = initialQueue;
+      if (queue.followed >= SEARCH_FOLLOW_TARGET) {
+        clearSearchFollowQueue();
+        return finishSearchFollow(`本次已关注 ${queue.followed} 人`);
+      }
+      if (!queue.handles.length || queue.index >= queue.handles.length) {
+        if (queue.scans >= SEARCH_FOLLOW_MAX_SCANS) {
+          clearSearchFollowQueue();
+          return finishSearchFollow(queue.followed > 0
+            ? `本批已看完，本次已关注 ${queue.followed} 人`
+            : "本批已看完，搜索 #互关 列表里没有可关注的新账号");
+        }
+        emit("正在扫描 #互关 搜索结果，找未关注的账号…");
+        await waitUntil(() => searchFollowAuthorHandles(document).length > 0, 5000);
+        const scan = await collectSearchFollowCandidates(queue.seen);
+        queue = {
+          handles: scan.handles,
+          index: 0,
+          followed: queue.followed,
+          skipped: queue.skipped,
+          scans: queue.scans + 1,
+          seen: scan.seen,
+          at: Date.now()
+        };
+      }
+      const handle = nextSearchFollowProfile(queue);
+      if (!handle) {
+        clearSearchFollowQueue();
+        return finishSearchFollow(queue.followed > 0
+          ? `本批已看完，本次已关注 ${queue.followed} 人`
+          : "本批已看完，搜索 #互关 列表里没有可关注的新账号");
+      }
+      writeSearchFollowQueue(queue);
+      state.targetFollowed = queue.followed;
+      state.skipped = queue.skipped;
+      return leaveSearchFollowFor(`/${handle}`, `正在关注搜索候选 @${handle}`);
+    }
+    const profileHandle = searchFollowProfileFromPath();
+    if (!profileHandle) {
+      return leaveSearchFollowFor(SEARCH_FOLLOW_PATH, "正在打开 #互关 搜索列表…");
+    }
+    const queue = readSearchFollowQueue();
+    if (!queue.handles.length) {
+      return leaveSearchFollowFor(SEARCH_FOLLOW_PATH, "正在打开 #互关 搜索列表…");
+    }
+    if (!sameHandle(profileHandle, queue.handles[queue.index])) {
+      const found = queue.handles.findIndex((item) => sameHandle(item, profileHandle));
+      if (found < 0) {
+        return leaveSearchFollowFor(SEARCH_FOLLOW_PATH, "当前资料不是本批候选，回到 #互关 搜索结果");
+      }
+      queue.index = found;
+    }
+    const handle = cleanHandle(queue.handles[queue.index]);
+    state.targetFollowed = queue.followed;
+    state.skipped = queue.skipped;
+    emit(`正在核对 @${handle} 的关注状态`);
+    const scope = document.querySelector('[data-testid="primaryColumn"]') || document;
+    const advance = async (statusText = "") => {
+      queue.index += 1;
+      const next = nextSearchFollowProfile(queue);
+      writeSearchFollowQueue(queue);
+      state.targetFollowed = queue.followed;
+      state.skipped = queue.skipped;
+      if (queue.followed >= SEARCH_FOLLOW_TARGET) {
+        clearSearchFollowQueue();
+        return finishSearchFollow(`本次已关注 ${queue.followed} 人`);
+      }
+      if (queue.followed >= 1 && state.sharedDailyFollowed >= FOLLOW_DAILY_LIMIT) {
+        clearSearchFollowQueue();
+        return finishSearchFollow(`今日关注额度已用完，本次已关注 ${queue.followed} 人`);
+      }
+      if (next) return leaveSearchFollowFor(`/${next}`, statusText || `下一个 @${next}`);
+      if (queue.scans < SEARCH_FOLLOW_MAX_SCANS) {
+        return leaveSearchFollowFor(SEARCH_FOLLOW_PATH, "本批候选已检查，继续搜索新的互关帖");
+      }
+      clearSearchFollowQueue();
+      return finishSearchFollow(queue.followed > 0
+        ? `本批已看完，本次已关注 ${queue.followed} 人`
+        : "本批已看完，搜索列表里没有可关注的账号");
+    };
+    emit(`正在核对 @${handle}`);
+    const table = await waitUntil(() => {
+      if (state.stopping) return "stopped";
+      if (rateLimitVisible()) return "rate-limited";
+      if (automationWarningVisible()) return "automation";
+      const following = findFollowingButton(scope);
+      if (following) return { kind: "following", button: following };
+      const follow = findPlainFollowButton(scope);
+      if (follow) return { kind: "follow", button: follow };
+      return null;
+    }, 9000);
+    if (table === "stopped" || state.stopping) return { error: "已停止" };
+    if (table === "rate-limited") {
+      reportMutualAction("searchFollow", handle, "limited", "rate-limited");
+      return finishSearchFollow(`已关注 ${state.targetFollowed} 人，X 提示超过限制，本次结束`);
+    }
+    if (table === "automation") {
+      coolDownForRisk();
+      return finishSearchFollow("X 提示疑似自动化，本次先停下");
+    }
+    if (!table) {
+      queue.skipped += 1;
+      return advance(`@${handle} 没有可用的关注按钮，跳过`);
+    }
+    if (table.kind === "following") {
+      queue.skipped += 1;
+      return advance(`@${handle} 已经关注，跳过`);
+    }
+    if (rateLimitVisible()) {
+      reportMutualAction("searchFollow", handle, "limited", "rate-limited");
+      return finishSearchFollow(`已关注 ${state.targetFollowed} 人，X 提示超过限制，本次结束`);
+    }
+    emit(`正在关注 @${handle}`);
+    realClick(table.button);
+    const changed = await waitUntil(() => {
+      if (state.stopping) return "stopped";
+      if (rateLimitVisible()) return "rate-limited";
+      if (automationWarningVisible()) return "automation";
+      if (findFollowingButton(scope) || !findPlainFollowButton(scope)) return "done";
+      return null;
+    }, 6000);
+    if (changed === "stopped" || state.stopping) return { error: "已停止" };
+    if (changed === "rate-limited") {
+      reportMutualAction("searchFollow", handle, "limited", "rate-limited");
+      return finishSearchFollow(`已关注 ${state.targetFollowed} 人，X 提示超过限制，本次结束`);
+    }
+    if (changed === "automation") {
+      coolDownForRisk();
+      return finishSearchFollow("X 提示疑似自动化，本次先停下");
+    }
+    if (changed !== "done") {
+      state.errors += 1;
+      queue.skipped += 1;
+      return advance(`@${handle} 的关注结果没有确认，跳过`);
+    }
+    queue.followed += 1;
+    state.targetFollowed = queue.followed;
+    await recordSharedFollow();
+    reportMutualAction("searchFollow", handle, "success");
+    return advance();
   }
 
   function targetScanKey() {
@@ -690,10 +1032,12 @@
       try { self = currentAccountHandle(); } catch (error) { self = ""; }
       return !sameHandle(handle, self);
     }
+    if (mode === "searchFollow") return isSearchFollowSearchPage() || isSearchFollowProfilePage();
     return false;
   }
 
   function targetPath(mode) {
+    if (mode === "searchFollow") return SEARCH_FOLLOW_PATH;
     if (mode === "targetFollow") {
       const handle = targetFollowHandleFromPath() || pickTargetFollowHandle();
       return handle ? `/${handle}/followers` : "";
@@ -1429,6 +1773,7 @@
   }
 
   async function runWithStorage(mode, onUpdate, options = {}) {
+    if (mode === "searchFollow") return runSearchFollow(onUpdate, options);
     const cleaning = mode === "unfollow" || mode === "unfollowNonSc";
     if (state.running) return false;
     if (cleaning && !isFollowingPage()) return { navigate: targetPath(mode), error: "请打开自己的 Following 页面" };
@@ -1816,6 +2161,12 @@
     },
     targetPath,
     listReady,
+    searchFollowTarget,
+    isSearchFollowSearchPage,
+    isSearchFollowProfilePage,
+    searchFollowAuthorHandles,
+    readSearchFollowQueue,
+    writeSearchFollowQueue,
     isFollowingPath,
     isFollowersPath,
     isFollowingPage,
@@ -1861,6 +2212,12 @@
       TARGET_SEED_REFRESH_MS,
       TARGET_EXPANSION_LIMIT,
       TARGET_SOURCE_IDLE_MS,
+      SEARCH_FOLLOW_QUERY,
+      SEARCH_FOLLOW_PATH,
+      SEARCH_FOLLOW_TARGET,
+      SEARCH_FOLLOW_COLLECT,
+      SEARCH_FOLLOW_MAX_SCANS,
+      SEARCH_FOLLOW_QUEUE_KEY,
       TARGET_FOLLOW_LIVE_KEY,
       get TARGET_FOLLOW_HANDLES() { return [...TARGET_FOLLOW_HANDLES]; }
     }

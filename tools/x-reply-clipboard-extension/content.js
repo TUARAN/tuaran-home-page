@@ -34,7 +34,7 @@
     timeline: "评论首页", notifications: "评论回复", "reply-dm": "回复私信", kol: "评论大V",
     "likes-posts": "点赞帖子", "likes-replies": "点赞评论",
     "mutual-unfollow": "清理未回关", "mutual-unfollowNonSc": "清理非简中", "mutual-followBack": "回关粉丝",
-    "mutual-targetFollow": "关注候选", poster: "发布热点帖", "poster-en": "发布英文帖", "poster-premium": "发布文字图片帖", "poster-x": "发布X主题帖", "poster-mutual": "发布互关帖", "poster-xhs": "发布文字图片帖",
+    "mutual-targetFollow": "关注候选", "mutual-searchFollow": "搜索互关", poster: "发布热点帖", "poster-en": "发布英文帖", "poster-premium": "发布文字图片帖", "poster-x": "发布X主题帖", "poster-mutual": "发布互关帖", "poster-xhs": "发布文字图片帖",
 
     article: "写文章", "site-forward": "转发站长帖", "community-share": "分发社群帖", "community-copy": "发送社群问候",
     "prune-posts": "清理低质帖", "prune-replies": "清理差评论"
@@ -50,6 +50,7 @@
     "mutual-unfollowNonSc": ["xrc-docs-mutual-unfollow-non-sc", "查看清理非简中说明"],
     "mutual-followBack": ["xrc-docs-mutual-followback", "查看回关粉丝说明"],
     "mutual-targetFollow": ["xrc-docs-mutual-target", "查看关注候选说明"],
+    "mutual-searchFollow": ["xrc-docs-mutual-search", "查看搜索互关说明"],
     poster: ["xrc-docs-poster-normal", "查看发布热点帖说明"],
     "poster-mutual": ["xrc-docs-poster-mutual", "查看发布互关帖说明"],
     "poster-xhs": ["xrc-docs-poster-xhs", "查看发布小红书帖说明"],
@@ -275,6 +276,7 @@
     "xrc-docs-mutual-unfollow-non-sc": "mutual-unfollow-non-sc",
     "xrc-docs-mutual-followback": "mutual-followback",
     "xrc-docs-mutual-target": "mutual-target",
+    "xrc-docs-mutual-search": "mutual-search",
     "xrc-docs-poster": "poster",
     "xrc-docs-poster-normal": "poster-normal",
     "xrc-docs-poster-wave": "poster-wave",
@@ -1516,7 +1518,7 @@
   const TODAY_TASKS = [
     ["notifications", "评论回复", "notificationComments"], ["timeline", "评论首页", "timelineComments"], ["kol", "评论大V", "kolComments"],
     ["likes-posts", "点赞帖子"], ["likes-replies", "点赞评论"],
-    ["mutual-followBack", "回关粉丝", "followBacks"], ["mutual-targetFollow", "关注候选", "follows"],
+    ["mutual-followBack", "回关粉丝", "followBacks"], ["mutual-targetFollow", "关注候选", "follows"], ["mutual-searchFollow", "搜索互关", "follows"],
     ["mutual-unfollow", "清理未回关", "unfollows"], ["mutual-unfollowNonSc", "清理非简中", "unfollows"],
     ["poster-premium", "发布文字图片帖"], ["poster", "发布热点帖"], ["poster-en", "发布英文帖"], ["poster-x", "发布X主题帖"], ["poster-mutual", "发布互关帖"], ["article", "写文章", "articleDrafts"], ["site-forward", "转发站长帖", "siteForwards"],
     ["community-share", "分发社群帖"],
@@ -1824,7 +1826,7 @@
 
   function validTaskKey(value) {
     if (value === "mutual") return "mutual-unfollow";
-    if (value === "mutual-unfollow" || value === "mutual-unfollowNonSc" || value === "mutual-followBack" || value === "mutual-targetFollow") return value;
+    if (value === "mutual-unfollow" || value === "mutual-unfollowNonSc" || value === "mutual-followBack" || value === "mutual-targetFollow" || value === "mutual-searchFollow") return value;
     return validAssistantMode(value);
   }
 
@@ -1873,7 +1875,7 @@
 
   function launchFromMode(mode, start) {
     if (mode === "likes") mode = "likes-posts";
-    if (mode === "mutual-unfollow" || mode === "mutual-unfollowNonSc" || mode === "mutual-followBack" || mode === "mutual-targetFollow") {
+    if (mode === "mutual-unfollow" || mode === "mutual-unfollowNonSc" || mode === "mutual-followBack" || mode === "mutual-targetFollow" || mode === "mutual-searchFollow") {
       return { assistantMode: "mutual", mutualMode: mode.slice("mutual-".length), taskKey: mode, start: Boolean(start) };
     }
     if (ASSISTANT_MODES.has(mode)) return { assistantMode: mode, mutualMode: "", taskKey: mode, start: Boolean(start) };
@@ -2650,7 +2652,7 @@
     ["poster-premium", "发布文字图片帖"], ["poster", "发布热点帖"], ["poster-en", "发布英文帖"], ["poster-x", "发布X主题帖"], ["poster-mutual", "发布互关帖"], ["article", "写文章"], ["site-forward", "转发站长帖"], ["community-share", "分发社群帖"], ["community-copy", "发送社群问候"], ["prune-posts", "清理低质帖"], ["prune-replies", "清理差评论"],
 
     ["likes-posts", "点赞帖子"], ["likes-replies", "点赞评论"],
-    ["mutual-followBack", "回关粉丝"], ["mutual-targetFollow", "关注候选"], ["mutual-unfollow", "清理未回关"], ["mutual-unfollowNonSc", "清理非简中"]
+    ["mutual-followBack", "回关粉丝"], ["mutual-targetFollow", "关注候选"], ["mutual-searchFollow", "搜索互关"], ["mutual-unfollow", "清理未回关"], ["mutual-unfollowNonSc", "清理非简中"]
   ]);
   function flowTasksForAccount() {
     return posterTasksForAccount(FLOW_TASKS);
@@ -3108,7 +3110,7 @@
     const DEFAULT_SCHEDULE_PRIORITY = Object.freeze({
     notifications: 8, timeline: 8, kol: 8, "poster-premium": 8, poster: 7, "poster-en": 7, "poster-x": 7, "poster-mutual": 7, article: 7,
     "likes-posts": 6, "likes-replies": 6, "mutual-followBack": 7,
-    "mutual-targetFollow": 7, "mutual-unfollow": 3, "mutual-unfollowNonSc": 3
+    "mutual-targetFollow": 7, "mutual-searchFollow": 7, "mutual-unfollow": 3, "mutual-unfollowNonSc": 3
   });
 
   function schedulePriorityFor(mode, rule) {
@@ -3261,7 +3263,7 @@
     if (/疑似自动化|账号受限|操作受限|次数受限|日发帖上限|rate.limit|风控|限制冷却|X 限制/iu.test(reason)) {
       return { kind: "cooldown", label: /日发帖上限/u.test(reason) ? "X 日发帖上限" : "X 限制冷却", detail: "到期自动重试", remaining };
     }
-    if (remaining && ["mutual-followBack", "mutual-targetFollow"].includes(mode) && /批次冷却|共享.*冷却|共享频率限制|每确认 (?:15|100) 个|关注满 100 个|回关.*冷却/iu.test(reason)) {
+    if (remaining && ["mutual-followBack", "mutual-targetFollow", "mutual-searchFollow"].includes(mode) && /批次冷却|共享.*冷却|共享频率限制|每确认 (?:15|100) 个|关注满 100 个|回关.*冷却/iu.test(reason)) {
       return { kind: "cooldown", label: "关注批次冷却", detail: "每确认 100 个后按速度档休息", remaining };
     }
     if (remaining && ["poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "poster-xhs"].includes(mode) && /等待下一条发布|等待发帖|下一条发帖/iu.test(reason)) {
@@ -3647,7 +3649,7 @@
       : 30;
     const currentSliceMs = ["timeline", "notifications", "kol"].includes(current) ? 0
       : ["likes-posts", "likes-replies"].includes(current) ? Math.max(sliceSeconds * 1000, 3 * 60 * 1000)
-      : ["mutual-unfollow", "mutual-unfollowNonSc", "mutual-followBack", "mutual-targetFollow"].includes(current)
+      : ["mutual-unfollow", "mutual-unfollowNonSc", "mutual-followBack", "mutual-targetFollow", "mutual-searchFollow"].includes(current)
       ? Math.max(sliceSeconds * 1000, 10 * 60 * 1000)
       : sliceSeconds * 1000;
     const switchAt = current && currentSliceMs && Number(taskSchedule.startedAt) > 0 ? Number(taskSchedule.startedAt) + currentSliceMs : 0;
@@ -4861,7 +4863,7 @@
   }
 
   function validMutualMode(value) {
-    if (value === "followBack" || value === "targetFollow" || value === "unfollowNonSc") return value;
+    if (value === "followBack" || value === "targetFollow" || value === "searchFollow" || value === "unfollowNonSc") return value;
     return "unfollow";
   }
 
@@ -9291,6 +9293,7 @@
       : ["likes-posts", "likes-replies"].includes(mode) ? 6
       : mode === "mutual-followBack" ? 7
       : mode === "mutual-targetFollow" ? 7
+      : mode === "mutual-searchFollow" ? 7
       : mode === "mutual-unfollow" || mode === "mutual-unfollowNonSc" ? 3
       : isPruneMode(mode) ? 2
       : 1;
@@ -9316,6 +9319,7 @@
     if (!next.window) next.window = mode === "poster-premium" ? "day" : "all";
     if (!next.pace) {
       next.pace = mode === "timeline" ? "boundary"
+        : mode === "mutual-searchFollow" ? "fast"
         : ["kol", "likes-posts", "likes-replies", "poster", "poster-x", "poster-mutual", "poster-xhs"].includes(mode) ? "slow" : "medium";
     }
     if (mode === "poster-premium") next.dailyQuota = postApi?.normalizeCardDailyQuota?.(next.dailyQuota ?? state.cardDailyQuota) || state.cardDailyQuota || 3;
@@ -10135,7 +10139,7 @@
             <div class="xrc-alerts-groups" data-xrc-alerts-groups></div>
           </div>
         </div>
-        <div class="xrc-body xrc-schedule-desk" data-xrc-schedule-desk hidden aria-label="看板：排班与数据。十九项任务由后台排班，共用一个执行页签">
+        <div class="xrc-body xrc-schedule-desk" data-xrc-schedule-desk hidden aria-label="看板：排班与数据。二十项任务由后台排班，共用一个执行页签">
           <header class="xrc-docs-head xrc-page-head xrc-subpage-head xrc-schedule-subnav" data-xrc-schedule-subnav>
             <div>
               <small>BOARD</small>
@@ -10192,6 +10196,7 @@
             <div class="xrc-subtask-slot"><button type="button" role="tab" data-xrc-mutual-tab="unfollowNonSc"><b>02</b><span>清理非简中</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
             <div class="xrc-subtask-slot"><button type="button" role="tab" data-xrc-mutual-tab="followBack"><b>03</b><span>回关粉丝</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
             <div class="xrc-subtask-slot"><button type="button" role="tab" data-xrc-mutual-tab="targetFollow"><b>04</b><span>关注候选</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
+            <div class="xrc-subtask-slot"><button type="button" role="tab" data-xrc-mutual-tab="searchFollow"><b>05</b><span>搜索互关</span></button><button class="xrc-task-tab-close" type="button" data-xrc-task-close>×</button></div>
           </div>
           <div class="xrc-mutual-actions">
             <section class="xrc-mutual-card" data-xrc-mutual-card="unfollow">
@@ -10256,6 +10261,19 @@
                 </div>
               </div>
               ${taskScheduleConfigMarkup("mutual-targetFollow", "关注候选")}
+            </section>
+            <section class="xrc-mutual-card" data-xrc-mutual-card="searchFollow">
+              <div><b>05</b><span><strong>搜索互关</strong></span></div>
+              <div class="xrc-task-section">
+                ${taskSectionHead("运行", "人数与启停")}
+                <p class="xrc-pace-now">搜索 #互关 标签推文，每次最多关注 15 人</p>
+                <div class="xrc-flow-end">
+                  <div class="xrc-mutual-stats" data-xrc-mutual-stats="searchFollow">本次关注 0/15 · 今日关注 0/300 目标（上限 400）</div>
+                  <p class="xrc-button-note" data-xrc-button-note hidden><strong></strong><span></span></p>
+                  <button class="xrc-inline-start" type="button" data-xrc-mutual-action="searchFollow">已停止 · 点击启动</button>
+                </div>
+              </div>
+              ${taskScheduleConfigMarkup("mutual-searchFollow", "搜索互关")}
             </section>
           </div>
           <div class="xrc-status" role="status" data-xrc-mutual-status hidden></div>
@@ -11492,7 +11510,8 @@
           ? `待人工核对 ${nonScCount} 个 · 约每周一次`
           : `已取消 ${mutual.unfollowed} · 每次间隔 2 秒 · 异常 ${mutual.errors}`,
         followBack: `本次回关 ${mutual.followedBack}/${mutualApi?.followBackQuota?.(currentFollowPace()) || 15} · 今日关注 ${mutual.sharedDailyFollowed || 0}/300 目标（上限 400）`,
-        targetFollow: `本次关注 ${mutual.targetFollowed}/${mutualApi?.targetFollowQuota?.(currentTargetFollowPace()) || 15} · 今日关注 ${mutual.sharedDailyFollowed || 0}/300 目标（上限 400） · 跳过 ${mutual.skipped} · 异常 ${mutual.errors}`
+        targetFollow: `本次关注 ${mutual.targetFollowed}/${mutualApi?.targetFollowQuota?.(currentTargetFollowPace()) || 15} · 今日关注 ${mutual.sharedDailyFollowed || 0}/300 目标（上限 400） · 跳过 ${mutual.skipped} · 异常 ${mutual.errors}`,
+        searchFollow: `本次关注 ${mutual.targetFollowed}/${mutualApi?.searchFollowTarget?.() || 15} · 今日关注 ${mutual.sharedDailyFollowed || 0}/300 目标（上限 400） · 跳过 ${mutual.skipped} · 异常 ${mutual.errors}`
       };
       for (const [mode, text] of Object.entries(stats)) {
         const node = panel.querySelector(`[data-xrc-mutual-stats="${mode}"]`);
@@ -12051,13 +12070,14 @@
   }
 
   const ACCOUNT_TITLE_RE = /^@[A-Za-z0-9_]{1,40} · /u;
-  const TASK_TITLE_RE = /^(?:评论首页|评论回复|回复评论|评论大V|评论通知|首页互动|通知互动|点赞帖子|点赞评论|首页帖子|帖子评论|自动点赞|时间线回复|通知回复|定时发帖|普通发帖|热点发帖|纯文字帖|卡片发帖|精品发帖|X主题发帖|普通发文|站长转发|社群分发|社群问安|社群文案|清理低质帖|清理低质评论|清理差评论|推文浇给|清理未回关|回关粉丝|关注候选|发布热点帖|发布英文帖|发布文字图片帖|发布X主题帖|发布互关帖|发布定时帖|写文章|转发站长帖|分发社群帖|发送社群问候)(?: · |$)/u;
+  const TASK_TITLE_RE = /^(?:评论首页|评论回复|回复评论|评论大V|评论通知|首页互动|通知互动|点赞帖子|点赞评论|首页帖子|帖子评论|自动点赞|时间线回复|通知回复|定时发帖|普通发帖|热点发帖|纯文字帖|卡片发帖|精品发帖|X主题发帖|普通发文|站长转发|社群分发|社群问安|社群文案|清理低质帖|清理低质评论|清理差评论|推文浇给|清理未回关|回关粉丝|关注候选|搜索互关|发布热点帖|发布英文帖|发布文字图片帖|发布X主题帖|发布互关帖|发布定时帖|写文章|转发站长帖|分发社群帖|发送社群问候)(?: · |$)/u;
 
 
   function taskWindowLabel() {
     if (state.assistantMode === "mutual") {
       if (state.mutualMode === "followBack") return "回关粉丝";
       if (state.mutualMode === "targetFollow") return "关注候选";
+      if (state.mutualMode === "searchFollow") return "搜索互关";
       return "清理未回关";
     }
     if (state.assistantMode === "notifications") return "评论回复";

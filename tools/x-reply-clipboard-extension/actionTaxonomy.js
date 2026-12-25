@@ -26,7 +26,7 @@
       express: ["likes-posts", "likes-replies", "post-like", "reply-like"],
       talk: ["timeline", "notifications", "reply-dm", "kol", "community-copy", "timeline-reply", "notification-reply", "kol-reply"],
       spread: ["site-forward", "community-share"],
-      connect: ["mutual-followBack", "mutual-targetFollow", "mutual-follow-back", "mutual-target-follow"],
+      connect: ["mutual-followBack", "mutual-targetFollow", "mutual-searchFollow", "mutual-follow-back", "mutual-target-follow", "mutual-search-follow"],
       create: ["poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "poster-xhs", "article", "tweet-post", "article-draft"],
       close: ["mutual-unfollow", "mutual-unfollowNonSc", "prune-posts", "prune-replies", "mutual-unfollow-non-sc", "post-prune", "reply-prune"],
     }),

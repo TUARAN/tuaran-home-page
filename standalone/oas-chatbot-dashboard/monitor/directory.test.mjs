@@ -10,7 +10,11 @@ const nav = html.match(/<nav id="directory-links"[^>]*>([\s\S]*?)<\/nav>/)[1]
 const ids = Array.from(nav.matchAll(/href="#([^"]+)"/g), match => match[1])
 
 test('public directory links to each rendered section exactly once and in reading order', () => {
-  assert.deepEqual(ids, ['intro', 'monitor', 'history', 'response-time', 'openclaw-demo', 'evaluation', 'iterations', 'visits'])
+  assert.deepEqual(ids, ['intro', 'monitor', 'history', 'response-time', 'openclaw-demo', 'evaluation', 'iterations'])
+  assert.match(html, /id="visits"/)
+  assert.deepEqual([...nav.matchAll(/<span>0[1-5]<\/span>([^<]+)/g)].map(m => m[1]), [
+    '联调概览', '正式线/测试线服务巡检', '芒果卡智能体演示验证', 'AgentScope 专项测评', '站点更新日志',
+  ])
   let previous = -1
   for (const id of ids) {
     const marker = 'id="' + id + '"'
@@ -42,7 +46,7 @@ test('directory tracks scroll and bottom links, closes on selection and Escape',
     mountMonitor() {},
   }
   const document = {
-    ...node(), documentElement: { scrollHeight: 3000 },
+    ...node(), documentElement: { scrollHeight: 2600 },
     querySelector: () => menu,
     getElementById: id => id === 'menu-toggle' ? toggle : {
       getBoundingClientRect: () => ({ top: ids.indexOf(id) * 400 - window.scrollY }),
@@ -57,12 +61,12 @@ test('directory tracks scroll and bottom links, closes on selection and Escape',
   window.scrollY = 1540
   handlers.scroll()
   assert.deepEqual(current(), ['#openclaw-demo'])
-  window.scrollY = 2200
+  window.scrollY = 1800
   handlers.scroll()
-  assert.deepEqual(current(), ['#visits'])
-  window.location.hash = '#iterations'
-  handlers.hashchange()
   assert.deepEqual(current(), ['#iterations'])
+  window.location.hash = '#evaluation'
+  handlers.hashchange()
+  assert.deepEqual(current(), ['#evaluation'])
   toggle.click()
   assert.equal(toggle['aria-expanded'], 'true')
   menu.click({ target: { closest: () => links[1] } })

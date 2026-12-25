@@ -2,9 +2,9 @@
 // are part of the end-to-end demo acceptance criteria.
 export function renderDemo(privateView) {
   const stages = [
-    ['消息入口', '新消息 Channel', '待接入', '短信与 RCS 上下行', '识别用户、路由会话，向原会话返回文本或卡片。'],
-    ['智能体', 'OAS · OpenClaw', '对话通过', '理解问题与调用工具', '模型对话、上下文和流式回复已验证。业务工具待联调。'],
-    ['业务资源', '芒果平台', '待接入', '查询套餐与升级资格', '提供权益、产品素材及实时业务结果，作为答复依据。'],
+    ['消息入口', '新消息订阅号', '上行通过', '接收手机会话消息', '命中关键词时由平台回复，其他文本通过开发者接口推送至 OAS。'],
+    ['智能体', 'OAS · OpenClaw', '对话通过', '按发送人区分会话', '官方基础镜像中的芒果卡智能体生成答复，通过订阅号接口回复原会话。'],
+    ['业务资源', '芒果平台', '待接入', '查询套餐与升级资格', '真实套餐、权益和升级资格仍需接入授权查询接口。'],
   ]
   const cards = stages.map(([role, title, state, task, summary], index) => {
     const arrow = index === 0 ? ['提问', '回复'] : ['查询', '结果']
@@ -15,17 +15,17 @@ export function renderDemo(privateView) {
     </li>`
   }).join('')
   return `<section class="content-width" id="openclaw-demo" aria-labelledby="demo-title">
-    <div class="demo-top"><span>演示专题　/　2026 年 12 月 25 日</span><b>端到端待验证</b></div>
-    <h2 id="demo-title">智能消息 × OpenClaw</h2>
-    <p>演示目标是让用户通过新消息询问「我的套餐还能升级吗？」。智能体在授权范围内查询套餐，将结果返回原会话，全程只读。</p>
+    <div class="demo-top"><span>演示专题　/　2026 年 12 月 25 日</span><b>回复已受理 · 终端待确认</b></div>
+    <h2 id="demo-title">芒果卡智能体演示验证</h2>
+    <p>用户在手机短信应用里打开芒果卡智能体会话，即可向 OAS 上的 OpenClaw 提问。接入采用订阅号开发者接口，无需新消息 Channel 插件。</p>
     <ol class="demo-flow">${cards}</ol>
-    <div class="demo-proof"><strong>已验证 · 无业务数据场景</strong>
-      <p>智能体明确答复无法确认升级资格。第二轮追问时，流式回复正确返回了上轮的案例编号。</p>
-      <p>测试从智能体侧发起，尚未通过短信收发或查询真实套餐。专题单独验收，不计入巡检通过率。</p>
+    <div class="demo-proof"><strong>12 月 25 日 · 手机实测</strong>
+      <p>手机上行「38 加 58」和「你是谁」，智能体分别生成「96」和自我介绍。平台已受理两条回复，手机端是否收到仍待确认。</p>
+      <p>另测主动问候，平台已受理发送请求。主动发送与会话回复分开验收，均不计入自动巡检通过率。</p>
     </div>
     <details><summary>演示任务与通过标准</summary>
       <ol>
-        <li><b>新消息侧</b>　绑定一个接收实例，核验白名单身份、分片重组、长文本和并发去重，检查文本与卡片回传。</li>
+        <li><b>新消息侧</b>　核对手机端收到的内容和原会话，分别记录 5G 消息送达与普通短信回落结果。补测长文本、并发去重和卡片回传。</li>
         <li><b>智能体侧</b>　核验权限、会话隔离、工具调用和审计脱敏，复查重启后配置与资源版本。</li>
         <li><b>芒果侧</b>　提供测试数据，验证可升级、不可升级和超时三种情况，核对返回内容与时延。</li>
       </ol>
@@ -37,9 +37,9 @@ export function renderDemo(privateView) {
       <p><b>B · 调用芒果平台</b>　使用 MCP 或函数查询实时数据。两种方式可组合，均需核验业务授权。</p>
     </details>
     ${privateView ? `<details><summary>正式环境实测与实例分工</summary>
-      <p><b>平台基础镜像</b>　DeepSeek-V4.1-Flash-1017 直连及 OpenClaw 对话通过，流式追问正确返回 XM725。实例释放后已重装新消息插件，尚未配置通道凭证。</p>
+      <p><b>平台基础镜像</b>　DeepSeek-V4.1-Flash-1017 直连及 OpenClaw 对话通过，流式追问正确返回 XM725。订阅号通过 HTTP 回调接入独立智能体。模拟重复上行两次，均返回 204，仅生成一条答复。</p>
       <p><b>自定义镜像</b>　已验证单端口网页、存活和就绪检查。未授权对话返回 401，已鉴权但未配置模型时返回 503。仅在本地用模拟模型跑通对话。</p>
-      <p>消息只路由至指定接收实例。两种镜像用于对照部署，不等同于上面的资源部署方式。</p>
+      <p>仅官方基础镜像接收订阅号消息。当前实例未配置持久化存储，实例释放前需备份配置并安排回调迁移。</p>
     </details>` : '<a href="/details#openclaw-demo">登录查看两种镜像的实测记录 ↗</a>'}
   </section>`
 }

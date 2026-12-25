@@ -19,7 +19,7 @@
   const ACTION_DONE_MODES = Object.freeze(["poster", "poster-premium", "poster-x", "poster-xhs", "article", "site-forward", "community-copy"]);
   const PRUNE_MODES = Object.freeze(["prune-posts", "prune-replies"]);
   const WEEKLY_CLEANUP_MODES = Object.freeze(["prune-posts", "prune-replies", "mutual-unfollow", "mutual-unfollowNonSc"]);
-  const SHARED_FOLLOW_MODES = Object.freeze(["mutual-followBack", "mutual-targetFollow"]);
+  const SHARED_FOLLOW_MODES = Object.freeze(["mutual-followBack", "mutual-targetFollow", "mutual-searchFollow"]);
   const RESTART_LIMIT = 3;
 
   function num(value) {
@@ -208,6 +208,7 @@
       if (mode === "mutual-unfollow" && minGapMs) return "等待每周清理";
       if (mode === "mutual-targetFollow" && followTurnCapped) return "本批已看完，下次排班再换五个新人";
       if (mode === "mutual-targetFollow" && minGapMs) return "关注候选等待下次扫描或共享关注冷却";
+      if (mode === "mutual-searchFollow" && minGapMs) return "搜索互关等待下次扫描或共享关注冷却";
       if ((mode === "likes-posts" || mode === "likes-replies") && minGapMs) return "点赞短轮已结束，等待间隔后再排";
       if (mode === "mutual-followBack" && followTurnCapped) return "粉丝列表已检查，下次排班再回关";
       if (mode === "mutual-followBack" && minGapMs) return "回关粉丝等待下次扫描或共享关注冷却";

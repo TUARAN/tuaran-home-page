@@ -128,7 +128,7 @@ test('runtime groups follow the task shelf, with idle fill-ins', () => {
     ['community-copy', 'idle', 7],
   ])
   assert.deepEqual(express.tasks.map((task) => task.mode), ['likes-posts', 'likes-replies'])
-  assert.deepEqual(connect.tasks.map((task) => task.mode), ['mutual-followBack', 'mutual-targetFollow'])
+  assert.deepEqual(connect.tasks.map((task) => task.mode), ['mutual-followBack', 'mutual-targetFollow', 'mutual-searchFollow'])
   assert.deepEqual(close.tasks.map((task) => task.mode), ['prune-posts', 'prune-replies', 'mutual-unfollow', 'mutual-unfollowNonSc'])
   assert.equal(close.tasks[2].detail, '风控等待中')
   assert.equal(close.tasks[2].waitUntil, NOW + 600000)
@@ -277,7 +277,7 @@ test('ext-update remote command normalizes and enqueues without a mode', async (
 
 test('monitor latest extension version tracks manifest and site constant', () => {
   const manifest = JSON.parse(readFileSync(fileURLToPath(new URL('../../tools/x-reply-clipboard-extension/manifest.json', import.meta.url)), 'utf8'))
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.50.0')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.51.0')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.equal(isExtensionVersionOutdated('3.32.0'), true)
   assert.equal(isExtensionVersionOutdated(X_EXTENSION_LATEST_VERSION), false)

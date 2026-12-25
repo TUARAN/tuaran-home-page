@@ -27,7 +27,7 @@ const RESERVED_X_PATHS = new Set([
   "home", "i", "explore", "notifications", "messages", "settings", "compose",
   "search", "hashtag", "login", "logout", "signup", "intent", "share", "jobs"
 ]);
-const TASK_MODES = new Set(["timeline", "notifications", "reply-dm", "kol", "likes-posts", "likes-replies", "poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "article", "site-forward", "community-share", "community-copy", "prune-posts", "prune-replies", "mutual-unfollow", "mutual-unfollowNonSc", "mutual-followBack", "mutual-targetFollow"]);
+const TASK_MODES = new Set(["timeline", "notifications", "reply-dm", "kol", "likes-posts", "likes-replies", "poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "article", "site-forward", "community-share", "community-copy", "prune-posts", "prune-replies", "mutual-unfollow", "mutual-unfollowNonSc", "mutual-followBack", "mutual-targetFollow", "mutual-searchFollow"]);
 let runtimeMutation = Promise.resolve();
 let executionAlertWork = Promise.resolve();
 let resetPromise = null;
@@ -1468,12 +1468,36 @@ function isNotificationsPathname(pathname) {
   return /^\/notifications(?:\/|$)/iu.test(String(pathname || ""));
 }
 
+const SEARCH_FOLLOW_QUERY = "#互关";
+const SEARCH_FOLLOW_PATH = "/search?q=%23%E4%BA%92%E5%85%B3&src=typed_query&f=live";
+
+function isSearchFollowSearchUrl(url) {
+  try {
+    const parsed = new URL(String(url || ""), "https://x.com");
+    if (parsed.pathname.replace(/\/+$/u, "") !== "/search") return false;
+    const query = parsed.searchParams.get("q") || "";
+    return /(?:^|\s)#互关(?:\s|$)/u.test(query) || query.trim() === "互关";
+  } catch (error) {
+    return false;
+  }
+}
+
+function isSearchFollowProfilePath(pathname) {
+  const path = String(pathname || "").replace(/\/+$/u, "") || "/";
+  const match = path.match(/^\/([A-Za-z0-9_]{1,15})$/u);
+  return Boolean(match && !RESERVED_X_PATHS.has(match[1].toLowerCase()));
+}
+
 function pathsMatchTask(mode, expectedPath, actualPath) {
   const expected = String(expectedPath || "").replace(/\/+$/u, "") || "/";
   const actual = String(actualPath || "").replace(/\/+$/u, "") || "/";
   if (!expected || !actual) return false;
   const selected = validTaskMode(mode);
   // X often redirects /notifications → /notifications/mentions (or similar).
+  if (selected === "mutual-searchFollow") {
+    if (expected === "/search") return actual === "/search";
+    return isSearchFollowProfilePath(actual) && actual.toLowerCase() === expected.toLowerCase();
+  }
   if (selected === "notifications" || expected === "/notifications") return isNotificationsPathname(actual);
   if (expected === "/home") return actual === "/home" || actual === "/";
   if (selected === "kol") {
@@ -1495,6 +1519,7 @@ function taskPath(mode, { start = false, accountHandle = "", currentUrl = "", ta
   const handle = accountHandleFrom(accountHandle);
   const current = pathnameOf(currentUrl);
   if (selected === "notifications") return "/notifications";
+  if (selected === "mutual-searchFollow") return "/search";
   if (selected === "mutual-unfollow" || selected === "mutual-unfollowNonSc") return handle ? `/${handle}/following` : "";
   if (selected === "prune-posts" || selected === "prune-replies") {
     if (current === "/search") return "/search";
@@ -1528,6 +1553,9 @@ function taskPath(mode, { start = false, accountHandle = "", currentUrl = "", ta
 }
 
 function onTaskPath(mode, url, options = {}) {
+  if (validTaskMode(mode) === "mutual-searchFollow") {
+    return isSearchFollowSearchUrl(url) || isSearchFollowProfilePath(pathnameOf(url));
+  }
   const expected = taskPath(mode, { ...options, currentUrl: url || "" });
   if (!expected) return false;
   const current = pathnameOf(url);
@@ -1536,6 +1564,7 @@ function onTaskPath(mode, url, options = {}) {
 }
 
 function taskPageUrl(mode, sourceUrl = "https://x.com/home", options = {}) {
+  if (validTaskMode(mode) === "mutual-searchFollow") return `${pageOrigin(sourceUrl)}${SEARCH_FOLLOW_PATH}`;
   const pathname = taskPath(mode, options);
   if (!pathname) return "";
   return `${pageOrigin(sourceUrl)}${pathname}`;
@@ -1589,6 +1618,9 @@ async function readPruneSearchStart() {
 function taskTabUrl(mode, sourceUrl = "https://x.com/home", options = {}) {
   const selected = validTaskMode(mode);
   const autostart = options.start ? "&xrcStart=1" : "";
+  if (selected === "mutual-searchFollow") {
+    return `${pageOrigin(sourceUrl)}${SEARCH_FOLLOW_PATH}&xrcAssistant=${selected}${autostart}`;
+  }
   if (selected === "prune-posts" || selected === "prune-replies") {
     try {
       const current = new URL(options.currentUrl || sourceUrl, "https://x.com");
@@ -1814,7 +1846,8 @@ const TASK_TITLE_LABELS = {
   "mutual-unfollow": "清理未回关",
   "mutual-unfollowNonSc": "清理非简中",
   "mutual-followBack": "回关粉丝",
-  "mutual-targetFollow": "关注候选"
+  "mutual-targetFollow": "关注候选",
+  "mutual-searchFollow": "搜索互关"
 };
 
 async function findUnregisteredTaskTab(mode, tabs) {
@@ -2310,7 +2343,7 @@ async function focusScheduledTask(mode, sender, { start = true, accountHandle = 
   return { ok: true, mode, tabId, reused: false };
 }
 
-const FLOW_TASKS = ["notifications", "reply-dm", "timeline", "kol", "poster-premium", "poster", "poster-en", "poster-x", "poster-mutual", "article", "site-forward", "community-share", "community-copy", "prune-posts", "prune-replies", "likes-posts", "likes-replies", "mutual-followBack", "mutual-targetFollow", "mutual-unfollow", "mutual-unfollowNonSc"];
+const FLOW_TASKS = ["notifications", "reply-dm", "timeline", "kol", "poster-premium", "poster", "poster-en", "poster-x", "poster-mutual", "article", "site-forward", "community-share", "community-copy", "prune-posts", "prune-replies", "likes-posts", "likes-replies", "mutual-followBack", "mutual-targetFollow", "mutual-searchFollow", "mutual-unfollow", "mutual-unfollowNonSc"];
 const REPLY_TASKS = ["timeline", "notifications", "kol"];
 const REPLY_DM_GAP_MS = 10 * 60 * 1000;
 const REPLY_DM_SLICE_MS = 10 * 60 * 1000;
@@ -3009,7 +3042,7 @@ function sliceMsForMode(mode, plan) {
   // Likes only take a short burst, then yield so replies/posts can reclaim the tab.
   if (["likes-posts", "likes-replies"].includes(mode)) return Math.max(base, LIKE_SLICE_MS);
   if (mode === "mutual-followBack") return Math.max(base, FOLLOW_BACK_SLICE_MS);
-  if (mode === "mutual-targetFollow") return Math.max(base, TARGET_FOLLOW_SLICE_MS);
+  if (mode === "mutual-targetFollow" || mode === "mutual-searchFollow") return Math.max(base, TARGET_FOLLOW_SLICE_MS);
   // Weekly unfollow / target-follow passes need longer occupancy than short reply/like slices.
   if (mode === "mutual-unfollow" || mode === "mutual-unfollowNonSc") return Math.max(base, UNFOLLOW_SLICE_MS);
   if (mode === "prune-posts" || mode === "prune-replies") return Math.max(base, PRUNE_SLICE_MS);
@@ -3035,7 +3068,7 @@ async function readTaskUnlimitedMap() {
 function taskUnlimitedEnabled(mode, map = {}) {
   if (mode === "poster" || mode === "poster-en" || (mode === "poster-x" || mode === "poster-mutual" || mode === "poster-xhs")) return false;
   if (["prune-posts", "prune-replies", "mutual-unfollow", "mutual-unfollowNonSc"].includes(mode)) return false;
-  if (mode === "mutual-followBack" || mode === "mutual-targetFollow") return false;
+  if (mode === "mutual-followBack" || mode === "mutual-targetFollow" || mode === "mutual-searchFollow") return false;
   return map?.[mode] === true;
 }
 
@@ -3050,8 +3083,7 @@ function defaultTaskPriority(mode) {
   if (mode === "timeline" || mode === "notifications" || mode === "kol" || mode === "poster-premium") return 8;
   if (mode === "poster" || mode === "poster-en" || (mode === "poster-x" || mode === "poster-mutual" || mode === "poster-xhs") || mode === "article" || mode === "site-forward" || mode === "community-share" || mode === "community-copy") return 7;
   if (["likes-posts", "likes-replies"].includes(mode)) return 6;
-  if (mode === "mutual-followBack") return 7;
-  if (mode === "mutual-targetFollow") return 7;
+  if (mode === "mutual-followBack" || mode === "mutual-targetFollow" || mode === "mutual-searchFollow") return 7;
   if (mode === "reply-dm") return 8;
   if (mode === "mutual-unfollow" || mode === "mutual-unfollowNonSc") return 3;
   if (mode === "prune-posts" || mode === "prune-replies") return 2;
@@ -3125,7 +3157,7 @@ function defaultTaskRules() {
     enabled: !["reply-dm", "mutual-unfollow", "mutual-unfollowNonSc", "prune-posts", "prune-replies", "poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "article", "site-forward", "community-share", "community-copy"].includes(mode),
     priority: defaultTaskPriority(mode),
     pace: ["prune-posts", "prune-replies", "mutual-unfollow", "mutual-unfollowNonSc"].includes(mode) ? "slow" : mode === "timeline" ? "boundary"
-      : mode === "mutual-targetFollow" || mode === "mutual-followBack" ? "fast"
+      : mode === "mutual-targetFollow" || mode === "mutual-followBack" || mode === "mutual-searchFollow" ? "fast"
       : mode === "notifications" ? "boundary"
       : mode === "kol" || mode === "poster" || mode === "poster-en" || (mode === "poster-x" || mode === "poster-mutual" || mode === "poster-xhs") || mode === "article" || mode === "community-share" || mode === "community-copy" || ["likes-posts", "likes-replies"].includes(mode) ? "slow"
       : "medium",
@@ -3137,7 +3169,7 @@ function defaultTaskRules() {
       : mode === "prune-posts" || mode === "prune-replies" ? PRUNE_MIN_GAP_MS
       : mode === "mutual-unfollow" || mode === "mutual-unfollowNonSc" ? UNFOLLOW_MIN_GAP_MS
       : mode === "mutual-followBack" ? FOLLOW_BACK_MIN_GAP_MS
-      : mode === "mutual-targetFollow" ? followSessionGapMs("medium")
+      : mode === "mutual-targetFollow" || mode === "mutual-searchFollow" ? followSessionGapMs("medium")
       : ["likes-posts", "likes-replies"].includes(mode) ? LIKE_MIN_GAP_MS
       : 0,
     ...(mode === "poster-premium" ? { dailyQuota: DEFAULT_CARD_DAILY_QUOTA } : {})
@@ -3166,7 +3198,7 @@ function normalizedTaskRules(value) {
       minGapMs: mode === "reply-dm" ? REPLY_DM_GAP_MS
         : mode === "mutual-unfollow" || mode === "mutual-unfollowNonSc" ? UNFOLLOW_MIN_GAP_MS
         : ["prune-posts", "prune-replies"].includes(mode) ? cleanupMinGapMs(pace)
-        : mode === "mutual-followBack" || mode === "mutual-targetFollow" ? TARGET_FOLLOW_MIN_GAP_MS
+        : mode === "mutual-followBack" || mode === "mutual-targetFollow" || mode === "mutual-searchFollow" ? TARGET_FOLLOW_MIN_GAP_MS
         : mode === "site-forward"
         ? SITE_FORWARD_RETRY_MS
         : mode === "community-share" || mode === "community-copy"
@@ -4766,8 +4798,8 @@ function tickTaskSchedule() {
   return work;
 }
 
-const EVENT_TASK_MODES = { "timeline-reply": "timeline", "notification-reply": "notifications", "kol-reply": "kol", "post-like": "likes-posts", "reply-like": "likes-replies", "mutual-unfollow": "mutual-unfollow", "mutual-unfollow-non-sc": "mutual-unfollowNonSc", "mutual-follow-back": "mutual-followBack", "tweet-post": "poster", "article-draft": "article", "site-forward": "site-forward", "community-share": "community-share", "community-copy": "community-copy", "reply-prune": "prune-replies" };
-const SHARED_FOLLOW_MODES = ["mutual-followBack", "mutual-targetFollow"];
+const EVENT_TASK_MODES = { "timeline-reply": "timeline", "notification-reply": "notifications", "kol-reply": "kol", "post-like": "likes-posts", "reply-like": "likes-replies", "mutual-unfollow": "mutual-unfollow", "mutual-unfollow-non-sc": "mutual-unfollowNonSc", "mutual-follow-back": "mutual-followBack", "mutual-search-follow": "mutual-searchFollow", "tweet-post": "poster", "article-draft": "article", "site-forward": "site-forward", "community-share": "community-share", "community-copy": "community-copy", "reply-prune": "prune-replies" };
+const SHARED_FOLLOW_MODES = ["mutual-followBack", "mutual-targetFollow", "mutual-searchFollow"];
 
 function shouldShareFollowWait(reason) {
   // A checked candidate list is source-specific; it is not an account-wide X restriction.
@@ -5248,7 +5280,7 @@ async function verifyTaskRuntime(runtime, now = Date.now()) {
 const RUNTIME_REPORT_MODES = Object.freeze([
   "notifications", "reply-dm", "timeline", "kol", "poster-premium", "poster", "poster-x", "poster-mutual", "article", "site-forward", "community-share",
   "likes-posts", "likes-replies",
-  "mutual-followBack", "mutual-targetFollow", "mutual-unfollow", "mutual-unfollowNonSc",
+  "mutual-followBack", "mutual-targetFollow", "mutual-searchFollow", "mutual-unfollow", "mutual-unfollowNonSc",
   "prune-posts", "prune-replies"
 ]);
 const RUNTIME_REPORT_STALE_MS = 90 * 1000;

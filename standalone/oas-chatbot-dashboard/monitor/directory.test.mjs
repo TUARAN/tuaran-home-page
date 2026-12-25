@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import vm from 'node:vm'
+import { renderDashboard } from '../lib/render-dashboard.mjs'
+
+const source = name => readFileSync(new URL('../site/' + name, import.meta.url), 'utf8')
+const html = renderDashboard(source('index.html'), false)
+const nav = html.match(/<nav id="directory-links"[^>]*>([\s\S]*?)<\/nav>/)[1]
+const ids = Array.from(nav.matchAll(/href="#([^"]+)"/g), match => match[1])
+
+test('public directory links to each rendered section exactly once and in reading order', () => {
+  assert.deepEqual(ids, ['intro', 'monitor', 'history', 'response-time', 'openclaw-demo', 'evaluation', 'iterations', 'visits'])
+  let previous = -1
+  for (const id of ids) {
+    const marker = 'id="' + id + '"'
+    assert.equal(html.split(marker).length, 2)
+    assert.ok(html.indexOf(marker) > previous)
+    previous = html.indexOf(marker)
+  }
+  assert.match(html, /href="\/login"/)
+})
+
+test('directory tracks scroll and bottom links, closes on selection and Escape', () => {
+  const handlers = {}
+  function node() {
+    return {
+      setAttribute(key, value) { this[key] = value },
+      removeAttribute(key) { delete this[key] },
+      getAttribute(key) { return this[key] },
+      addEventListener(key, fn) { this[key] = fn },
+    }
+  }
+  const links = ids.map(id => ({ ...node(), hash: '#' + id }))
+  links[0]['aria-current'] = 'location'
+  const current = () => links.filter(link => link['aria-current']).map(link => link.hash)
+  const menu = { ...node(), querySelectorAll: () => links }
+  const toggle = { ...node(), focus() { this.focused = true } }
+  const window = {
+    scrollY: 0, innerHeight: 800, location: { hash: '' },
+    addEventListener(name, fn) { handlers[name] = fn },
+    mountMonitor() {},
+  }
+  const document = {
+    ...node(), documentElement: { scrollHeight: 3000 },
+    querySelector: () => menu,
+    getElementById: id => id === 'menu-toggle' ? toggle : {
+      getBoundingClientRect: () => ({ top: ids.indexOf(id) * 400 - window.scrollY }),
+    },
+  }
+  vm.runInNewContext(source('overview.js'), {
+    window, document, AbortSignal, fetch: async () => ({ ok: false }),
+    matchMedia: () => ({ ...node(), matches: true }),
+    requestAnimationFrame: fn => fn(), ResizeObserver: class { observe() {} },
+  })
+  handlers.DOMContentLoaded()
+  window.scrollY = 1540
+  handlers.scroll()
+  assert.deepEqual(current(), ['#openclaw-demo'])
+  window.scrollY = 2200
+  handlers.scroll()
+  assert.deepEqual(current(), ['#visits'])
+  window.location.hash = '#iterations'
+  handlers.hashchange()
+  assert.deepEqual(current(), ['#iterations'])
+  toggle.click()
+  assert.equal(toggle['aria-expanded'], 'true')
+  menu.click({ target: { closest: () => links[1] } })
+  assert.equal(toggle['aria-expanded'], 'false')
+  toggle.click()
+  document.keydown({ key: 'Escape' })
+  assert.equal(toggle['aria-expanded'], 'false')
+  assert.ok(toggle.focused)
+})

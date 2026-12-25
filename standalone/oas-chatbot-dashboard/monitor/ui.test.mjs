@@ -91,7 +91,7 @@ test('environment switch clears UAT results and changes the metric list', async 
   assert.equal(ui.metric.value, 'portal')
   assert.equal(ui.metric.options.length, 3)
   assert.equal(ui['production-review'].hidden, false)
-  assert.match(ui.scope.textContent, /已核验控制台，业务联调阻塞/)
+  assert.match(ui.scope.textContent, /已核验控制台，OpenClaw 模型对话通过/)
   assert.match(ui.matrix.innerHTML, /平台首页/)
   ui.environment.value = 'uat'
   await ui.environment.onchange()

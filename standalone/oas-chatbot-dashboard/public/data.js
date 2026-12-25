@@ -6,8 +6,8 @@ window.OAS_DASHBOARD_DATA = {
     environment: 'UAT · 1.0.10',
     updatedAt: '2026-12-25',
     sourceLabel: '联调记录与双环境巡检',
-    sourceNote: '正式环境核验截至 12 月 25 日 11:41（北京时间）。能力台账与 AgentScope 专项进度对应 UAT，后续轮次见巡检面板。',
-    lead: 'UAT 已切换至 Chatbot 1.0.10（AgentScope 2.0.13）。正式环境入口 7 轮均通过，已登录控制台可访问。当前租户缺少运行实例与模型授权，业务联调阻塞。',
+    sourceNote: '正式环境核验截至 12 月 25 日 15:23（北京时间）。能力台账与 AgentScope 专项进度对应 UAT，后续轮次见巡检面板。',
+    lead: 'UAT 已切换至 Chatbot 1.0.10（AgentScope 2.0.13）。正式环境已部署两种 OpenClaw 镜像，基础镜像的模型对话和流式追问通过。新消息和芒果平台待接入。',
     footer: '仅用于联调进展同步。能力结论以实际接口、控制台记录与复测结果为准；本看板不替代原始文档与验收记录。',
   },
   statusMeta: {
@@ -420,11 +420,32 @@ window.OAS_DASHBOARD_DATA = {
     {
       date: '2026-12-25',
       title: '正式环境控制台核验与入口复测',
-      detail: '6 轮定时巡检和 11:41 手动补测均通过。已核对正式租户资源，应用与模型联调阻塞。',
+      detail: '6 轮定时巡检和 11:41 手动补测均通过。上午核验时尚无运行实例。下午已部署两种 OpenClaw 镜像并验证基础镜像的模型对话。',
       tone: 'test',
     },
   ],
   tests: [
+    {
+      group: '12 月 25 日｜智能消息演示',
+      name: 'OpenClaw 基础镜像',
+      result: 'passed',
+      resultText: '模型对话通过',
+      detail: '模型直连与智能体调用通过。虚构案例中，智能体未编造升级资格，第二轮流式返回了正确的案例编号。',
+    },
+    {
+      group: '12 月 25 日｜智能消息演示',
+      name: '自定义镜像',
+      result: 'partial',
+      resultText: '入口通过',
+      detail: '单端口网页与两项探测正常。未配置正式模型，模拟模型对话仅在本地验证。',
+    },
+    {
+      group: '12 月 25 日｜智能消息演示',
+      name: '消息与套餐查询',
+      result: 'untested',
+      resultText: '待验证',
+      detail: '通道凭证预留，芒果业务接口待接入。尚未验证白名单用户从提问到收到查询结果的完整流程。',
+    },
     {
       group: '12 月 25 日｜正式环境',
       name: '首页、主脚本和样式表',
@@ -444,7 +465,7 @@ window.OAS_DASHBOARD_DATA = {
       name: 'Chatbot 与 AgentScope 业务联调',
       result: 'blocked',
       resultText: '阻塞',
-      detail: '未见智能体，模型未订购。两库、沙箱和网络磁盘未开通。未发起业务调用，未计入入口巡检。',
+      detail: '正式环境尚无 Chatbot 实例。OpenClaw 的模型结果单列，不能代替 AgentScope 验收。',
     },
     {
       group: '12 月 23 日｜UAT 1.0.10',
@@ -901,9 +922,9 @@ window.OAS_DASHBOARD_DATA = {
           title: '12 月 25 日｜正式环境资源与复测顺序',
           paragraphs: ['当前租户可查看控制台。入口巡检与应用验收分开统计，UAT 结果不计入正式环境。'],
           bullets: [
-            '运行时列表为空，未见本地存储卷或可用服务凭证。模型套餐未订购，启用的模型 Key 为 0。',
+            '上午运行时列表为空。下午已开通基础版，OpenClaw 基础镜像使用专属凭证调用 DeepSeek-V4.1-Flash-1017。',
             '知识库、记忆库、沙箱和网络磁盘均未开通。通信能力提示企业关联或企业 ID 条件未满足。模型围栏暂无会话样本，拦截效果待验证。',
-            '确认租户与授权后，先核对镜像、健康检查及应用登录，再验证模型对话、流式响应、工具调用、两库检索、存储读写和租户隔离。',
+            '下一步核对通道与业务授权，验证同会话回复、异常提示和租户隔离。部署 Chatbot 后再执行 AgentScope 验收。',
           ],
         },
       ],

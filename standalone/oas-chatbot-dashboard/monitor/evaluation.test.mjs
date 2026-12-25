@@ -15,6 +15,10 @@ test('public and private evaluation sections have different disclosure levels', 
   const html = readFileSync(home,'utf8')
   assert.match(html,/id="eval-samples"/)
   assert.match(html, /id="production-review" hidden/)
+  assert.match(html, /id="openclaw-demo"/)
+  assert.match(html, /端到端待验证/)
+  assert.equal((html.match(/class="demo-stage"/g) || []).length, 3)
+  assert.doesNotMatch(html, /XM725|DeepSeek-V4|订阅号 ID|cmcc-newmsg|APP_ACCESS_TOKEN/)
   assert.doesNotMatch(html, /未订购|企业 ID|模型 Key|retest-1225/)
   assert.ok(html.includes(readFileSync(new URL("../lib/iterations.html", import.meta.url), "utf8")))
   assert.match(html, /href="#iterations"/)
@@ -34,4 +38,13 @@ test('both pages link to the same dated dashboard updates, separate from image v
   assert.ok(details.includes(log))
   assert.ok(details.indexOf(log) < details.indexOf('id="versions"'))
   assert.match(details, /href="#iterations"/)
+})
+
+test('OpenClaw demo distinguishes model replies from business verification and keeps details private', () => {
+  const details = new Map(bundle()).get('/details')[1]
+  assert.match(details, /id="openclaw-demo"/)
+  assert.match(details, /DeepSeek-V4\.1-Flash-1017/)
+  assert.match(details, /XM725/)
+  assert.match(details, /尚未配置通道凭证/)
+  assert.match(details, /未授权对话返回 401/)
 })

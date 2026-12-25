@@ -3,67 +3,67 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="googlebot" content="noindex, nofollow, noarchive">
   <meta name="description" content="OAS × Chatbot 智能体对接记录可视化看板：对接要点、建设状态、版本时间线与验证记录。">
-  <meta name="theme-color" content="#eef3f7">
-  <title>OAS × Chatbot 智能体对接看板</title>
+  <meta name="theme-color" content="#10111b">
+  <title>OAS × Chatbot 联调工作台</title>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/monitor.css">
 </head>
 <body>
-  <aside class="side-nav" aria-label="页面目录">
-    <a class="side-brand" href="#top"><span class="brand-mark" aria-hidden="true">O</span><span><strong>OAS × Chatbot</strong><small>对接看板</small></span></a>
-    <p class="side-label">看板导航</p>
-    <nav>
-      <a href="#monitor"><span>●</span>正式线/测试线服务巡检</a>
-      <a href="#openclaw-demo"><span>◇</span>芒果卡智能体演示验证</a>
-      <a href="#evaluation"><span>◎</span>AgentScope 专项测评</a>
-      <a href="#overview"><span>01</span>历史总览</a>
-      <a href="#risks"><span>02</span>优先风险</a>
-      <a href="#checklist"><span>03</span>建设状态</a>
-      <a href="#topology"><span>04</span>服务拓扑</a>
-      <a href="#iterations"><span>◷</span>站点更新日志</a>
-      <a href="#versions"><span>05</span>版本与联调验证记录</a>
-      <a href="#tests"><span>06</span>验证记录</a>
-      <a href="#chapters"><span>07</span>原始对接记录</a>
-    </nav>
-    <p class="side-label side-label-secondary">章节</p>
-    <nav id="chapter-nav" class="chapter-nav" aria-label="正文章节目录"></nav>
-    <p class="side-note">禁止搜索引擎收录<br>敏感标识已脱敏</p>
-  </aside>
-
+  <header class="workspace-bar">
+    <div class="content-width workspace-row">
+      <strong class="workspace-name"><span>OAS</span> 联调工作台</strong>
+      <nav class="workspace-nav" aria-label="工作区">
+        <a href="#monitor">服务巡检</a>
+        <a href="#openclaw-demo">芒果卡演示</a>
+        <a href="#evaluation">专项测评</a>
+        <a href="#overview">能力验收</a>
+        <a href="#versions">联调档案</a>
+      </nav>
+      <div class="session">
+        <a href="/">公开看板 ↗</a>
+        <form action="/logout" method="post"><button>退出登录</button></form>
+      </div>
+    </div>
+  </header>
   <main id="top">
+    <div class="content-width query-bar">
+      <strong>巡检数据</strong>
+      <div class="controls">
+        <label>环境 <select id="environment"><option value="uat">测试环境 UAT</option><option value="production">正式环境</option></select></label>
+        <label>历史范围 <select id="hours"><option value="24">24 小时</option><option value="168">7 天</option><option value="720">30 天</option></select></label>
+        <button id="reload" type="button">刷新</button>
+      </div>
+    </div>
+    <div data-view="monitor">
     <section class="content-width" id="monitor" aria-labelledby="monitor-title">
       <div class="pulse-head">
-        <div><p class="eyebrow">OAS × CHATBOT</p>
+        <div><p class="eyebrow">01 / 服务巡检</p>
           <h1 id="monitor-title">正式线/测试线服务巡检</h1>
           <p id="scope"></p>
-        </div>
-        <div class="controls">
-          <label>环境 <select id="environment"><option value="uat">测试环境 UAT</option><option value="production">正式环境</option></select></label>
-          <label>历史范围 <select id="hours"><option value="24">24 小时</option><option value="168">7 天</option><option value="720">30 天</option></select></label>
-          <button id="reload" type="button">刷新</button>
-          <form action="/logout" method="post"><button>退出登录</button></form>
         </div>
       </div>
       <p id="freshness" role="status" aria-atomic="true">正在读取最近一轮…</p>
       <div id="stats"></div>
-      <article class="panel pulse-panel">
-        <div class="pulse-head">
-          <h2>服务状态与历史</h2>
-          <label>查看轮次 <select id="round" aria-label="查看巡检轮次"></select></label>
-        </div>
-        <div id="legend">每 2 小时本地执行 · 北京时间 · 页面每分钟刷新</div>
-        <div id="matrix"></div>
-        <p id="coverage"></p>
-      </article>
-      <article class="panel pulse-panel">
-        <div class="pulse-head"><h2>响应耗时</h2><select aria-label="选择耗时曲线" id="metric"></select></div>
-        <div id="latency" role="img" aria-label="所选巡检项目各次耗时"></div>
-        <p id="timing"></p>
-      </article>
+      <div class="monitor-grid">
+        <article class="panel pulse-panel">
+          <div class="pulse-head">
+            <h2>服务状态与历史</h2>
+            <label>查看轮次 <select id="round" aria-label="查看巡检轮次"></select></label>
+          </div>
+          <div id="legend">每 2 小时本地执行 · 北京时间 · 页面每分钟刷新</div>
+          <div id="matrix"></div>
+          <p id="coverage"></p>
+        </article>
+        <article class="panel pulse-panel">
+          <div class="pulse-head"><h2>响应耗时</h2><select aria-label="选择耗时曲线" id="metric"></select></div>
+          <div id="latency" role="img" aria-label="所选巡检项目各次耗时"></div>
+          <p id="timing"></p>
+        </article>
+      </div>
       <details class="pulse-panel panel"><summary>巡检口径与边界</summary>
         <p>正式环境在双数小时第 5 分钟只读检查 oas.139.com 首页、主脚本及样式表。入口可用不代表登录、模型、记忆、知识库、沙箱或存储已通过验证。</p>
         <p>UAT 在 Mac 本地双数整点执行，网站只展示同步后的结果。Mac 休眠或离线可能导致缺测或延迟同步。12 月 22 日 12:00 起，健康检查核对 Chatbot 1.0.10 和 AgentScope 2.0.13，校验通过后检查登录和应用接口。GLM-5.3 直连使用 Mac 上的独立模型凭证，Chatbot 模型调试使用运行中实例的凭证。两项分别计时。沙箱使用 MCP 上传、执行、下载并释放临时实例，不经过模型。网络磁盘检查空间列表权限，本地持久卷未接入。</p>
@@ -71,8 +71,14 @@
         <p>版本与联调验证记录汇总截至 2026 年 12 月 23 日 16:05 的双环境联调记录。</p>
       </details>
     </section>
-    <!-- openclaw-demo -->
-      <!-- evaluation -->
+    </div>
+    <div data-view="openclaw-demo"><!-- openclaw-demo --></div>
+    <div data-view="evaluation"><!-- evaluation --></div>
+    <div data-view="overview">
+      <nav class="content-width subnav" aria-label="能力验收">
+        <a href="#overview">历史总览</a><a href="#risks">优先风险</a>
+        <a href="#checklist">建设状态</a><a href="#topology">服务拓扑</a>
+      </nav>
     <section class="hero" id="overview">
       <div class="content-width">
         <div class="hero-top">
@@ -88,11 +94,6 @@
               <a class="chip" href="#retest-1221">12 月 21 日 · UAT 追加测评 ↗</a>
             </nav>
             <div class="hero-meta" id="hero-meta"></div>
-          </div>
-          <div class="hero-badge" aria-hidden="true">
-            <span class="badge-ring"></span>
-            <strong>UAT</strong>
-            <span>1.0.10</span>
           </div>
         </div>
 
@@ -187,7 +188,12 @@
       </div>
     </section>
 
-    <div class="content-width"><!-- iterations --></div>
+    </div>
+    <div data-view="versions">
+      <nav class="content-width subnav" aria-label="联调档案">
+        <a href="#versions">版本与联调验证记录</a><a href="#tests">验证记录</a>
+        <a href="#chapters">原始对接记录</a><a href="#iterations">站点更新日志</a>
+      </nav>
     <section class="section" id="versions">
       <div class="content-width">
         <div class="section-heading">
@@ -236,10 +242,13 @@
           </div>
           <p>九章正文完整保留，点击章节展开阅读。资源 ID、实例路径与凭证已脱敏。</p>
         </div>
+        <nav id="chapter-nav" aria-label="正文章节目录"></nav>
         <div class="chapter-list" id="chapter-list"></div>
       </div>
     </section>
 
+    <div class="content-width"><!-- iterations --></div>
+    </div>
     <footer class="site-footer">
       <div class="content-width footer-inner">
         <div>
@@ -248,7 +257,7 @@
           <p id="footer-disclaimer"></p>
           <p id="daily-visits" hidden></p>
         </div>
-        <a href="#top">回到顶部 ↑</a>
+        <a href="#monitor" id="back-top">回到顶部 ↑</a>
       </div>
     </footer>
   </main>

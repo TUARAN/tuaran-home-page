@@ -27,6 +27,7 @@
     "likes-replies": "点赞评论",
     "mutual-followBack": "回关粉丝",
     "mutual-targetFollow": "关注候选",
+    "mutual-searchFollow": "搜索互关",
     "mutual-unfollow": "清理未回关",
     "mutual-unfollowNonSc": "清理非简中"
   });

@@ -490,6 +490,30 @@ details[open] > summary .eval-open::after {
 .demo-arrow i { font: bold 17px/1.5 system-ui; }
 .demo-proof { border-left: 3px solid var(--pass); padding: 4px 16px; margin: 16px 0 22px; }
 .demo-proof strong { color: var(--pass); }
+.demo-access {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 20px 0 24px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.demo-access caption { text-align: left; font-size: 18px; font-weight: 700; padding-bottom: 10px; }
+.demo-access :is(th,td) {
+  padding: 10px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+.demo-access thead { background: var(--bg-soft); }
+.demo-access thead th:first-child { width: 21%; }
+.demo-access thead th:last-child { width: 45%; color: var(--pass); background: var(--pass-bg); }
+.demo-access tbody tr:first-child td:last-child { color: var(--pass); font-weight: 600; }
+@media (max-width: 600px) {
+  .demo-access { font-size: 13px; line-height: 1.5; }
+  .demo-access :is(th,td) { padding: 8px 5px; }
+  .demo-access thead th:first-child { width: 24%; }
+}
 #openclaw-demo details { border-top: 1px solid var(--border); padding-block: 12px; }
 #openclaw-demo summary, #openclaw-demo a { color: var(--accent); cursor: pointer; font-weight: 650; }
 #openclaw-demo details ol { padding-left: 22px; }

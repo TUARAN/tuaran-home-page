@@ -185,6 +185,15 @@
       void accountProfile(msg.login).then(profile => receipt.heartbeatFromBackground(msg.login, profile)).catch(() => receipt.heartbeatFromBackground(msg.login));
       if (immediate) await tick();
     }
+    if (msg.type === "ghia-heartbeat") {
+      const login = String(msg.login || "");
+      if (/^[a-z0-9][a-z0-9-]{0,38}$/i.test(login)) {
+        void accountProfile(login)
+          .then(profile => receipt.heartbeatFromBackground(login, profile))
+          .catch(() => receipt.heartbeatFromBackground(login));
+      }
+      return { ok: true };
+    }
     if (msg.type === "ghia-remove") {
       state.jobs = state.jobs.filter(row => row.id !== msg.id || row.tabId || row.login !== msg.login);
       await save(state);

@@ -4,8 +4,8 @@
   "use strict";
 
   const STORAGE_KEY = "xrcPlatformProfilesV1";
-  const PLATFORMS = Object.freeze(["juejin", "csdn"]);
-  const PLATFORM_LABELS = Object.freeze({ juejin: "掘金", csdn: "CSDN" });
+  const PLATFORMS = Object.freeze(["juejin", "csdn", "zhihu", "toutiao"]);
+  const PLATFORM_LABELS = Object.freeze({ juejin: "掘金", csdn: "CSDN", zhihu: "知乎", toutiao: "今日头条" });
   const PERSONA_LIMITS = Object.freeze({ role: 120, goal: 120, tone: 80 });
   const PERSONA_FIELDS = Object.freeze([
     ["role", "账号定位"],

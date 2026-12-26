@@ -165,6 +165,18 @@ export default function WorkbenchClient() {
               <MonitorSection platform="csdn" />
             </section>
           ) : null}
+          {platform === 'zhihu' ? (
+            <section className={u.section}>
+              <p className={u.hint}>知乎侧展示插件现场与任务回执。在已登录的知乎页面打开统一大互动插件，完成点赞、评论或关注后，状态会出现在下方。</p>
+              <MonitorSection platform="zhihu" />
+            </section>
+          ) : null}
+          {platform === 'toutiao' ? (
+            <section className={u.section}>
+              <p className={u.hint}>今日头条侧展示插件现场与任务回执。在已登录的今日头条页面打开统一大互动插件，完成点赞、评论或关注后，状态会出现在下方。</p>
+              <MonitorSection platform="toutiao" />
+            </section>
+          ) : null}
       {platform === 'x' ? <section id="agents" className={u.section}>
         <div className={u.sectionHead}>
           <span className={u.sectionMark} aria-hidden="true" />

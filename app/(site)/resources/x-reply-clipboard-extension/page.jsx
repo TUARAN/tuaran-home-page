@@ -42,9 +42,14 @@ const shareText = '大互动智能体：X、掘金、小红书、CSDN、知乎�
 const VERSION_HISTORY = [
   {
     version: SOURCE_VERSION,
+    title: 'v5.52.2 本地测试：补齐社区平台迁移并修复知乎资料与刷新',
+    description: '补齐线上 D1 的 0174 社区回执迁移，设备表允许知乎、今日头条并让日计数触发器覆盖两个新平台；修复知乎账号资料显示 undefined，优先使用头部真实 /people/<token> 主页链接并丢弃 undefined/null 占位昵称；平台回执在资料变化时立即补报，不再被 24 小时节流挡住。重新加载扩展后刷新已打开的知乎、今日头条和 GitHub 页面。尚未打包。',
+    current: true,
+  },
+  {
+    version: '5.52.1',
     title: 'v5.52.1 本地测试：修复知乎、今日头条与 GitHub 账号心跳上报',
     description: '修复工作台多个平台没有账号上报：知乎从 #js-initialData 读取当前用户，并以头部头像与主页链接兜底，不再误取信息流作者；今日头条从头部账号链接、登录 cookie 与昵称识别当前账号；资讯流面板启动后对延迟加载的登录信息做短间隔重试并按两分钟续报心跳；GitHub 打开页面后发送心跳并补报资料。重新加载扩展后刷新已打开的知乎、今日头条和 GitHub 页面。尚未打包。',
-    current: true,
   },
   {
     version: '5.52.0',

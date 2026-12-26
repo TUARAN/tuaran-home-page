@@ -128,7 +128,7 @@
     const panelId = config.panelId || `${core.PREFIX}-panel`;
     const receipt = root[config.receiptGlobal || core.RECEIPT_GLOBAL] || null;
     const version = (() => {
-      try { return root.chrome?.runtime?.getManifest?.().version || config.versionFallback || "5.52.0"; } catch { return config.versionFallback || "5.52.0"; }
+      try { return root.chrome?.runtime?.getManifest?.().version || config.versionFallback || "5.52.1"; } catch { return config.versionFallback || "5.52.1"; }
     })();
     const labels = Object.fromEntries(core.TASKS.map((task) => [task.id, task.label]));
     const metrics = [["success", "成功"], ["failed", "失败或未确认"], ["limited", "额度受限"], ["skipped", "已跳过"]];
@@ -730,8 +730,12 @@
         const reportLogin = () => {
           const account = currentAccount();
           if (account) receipt.heartbeat(account, currentProfile());
+          return Boolean(account);
         };
         reportLogin();
+        // SPA 头部与登录数据可能比 DOMContentLoaded 晚一点；前几次稍后重试，之后每两分钟续心跳。
+        setTimeout(reportLogin, 3000);
+        setTimeout(reportLogin, 10000);
         setInterval(reportLogin, 120000);
       }
       setInterval(() => { refreshPanel().catch(() => {}); }, 2000);

@@ -50,17 +50,32 @@
     const node = avatarImage();
     const alt = String(node?.alt || "").trim();
     const match = alt.match(/^点击打开(.+)的主页$/);
-    return (match ? match[1] : alt).trim().slice(0, 40);
+    const name = (match ? match[1] : alt).trim();
+    if (!name || /^(?:undefined|null)$/i.test(name) || name === "个人中心") return "";
+    return name.slice(0, 40);
+  }
+
+  function ownProfileLink() {
+    const anchor = document.querySelector('a.AppHeader-profileEntry[href*="/people/"], a.AppHeader-profileAvatar[href*="/people/"]');
+    const raw = anchor?.getAttribute?.("href") || anchor?.href || "";
+    try {
+      const url = new URL(raw, location.origin);
+      const match = url.pathname.match(/\/people\/([^/?#]+)/i);
+      if (match && /^https?:\/\//i.test(url.href)) return { handle: cleanHandle(decodeURIComponent(match[1])), url: url.href.split(/[?#]/)[0] };
+    } catch { /* fall back below */ }
+    return null;
   }
 
   function identity() {
     const user = initialUser() || {};
     const avatar = avatarImage();
-    let handle = cleanHandle(user.urlToken || user.url_token || user.id || user.uid || "");
+    const own = ownProfileLink();
+    const initialHandle = cleanHandle(user.urlToken || user.url_token || user.id || user.uid || "");
+    let handle = initialHandle || own?.handle || "";
     const name = String(user.name || user.displayName || user.display_name || "").trim().slice(0, 40);
-    let display = name || altDisplayName();
+    let display = (name && !/^(?:undefined|null)$/i.test(name) ? name : "") || altDisplayName();
     const avatarUrl = String(user.avatarUrl || user.avatar_url || user.avatarUrlTemplate || avatar?.src || "").trim();
-    let profileUrl = handle ? `https://www.zhihu.com/people/${encodeURIComponent(handle)}` : "";
+    let profileUrl = own?.url || (initialHandle ? `https://www.zhihu.com/people/${encodeURIComponent(initialHandle)}` : "");
     if (!handle) {
       const anchor = headerAnchor();
       const raw = anchor?.getAttribute?.("href") || anchor?.href || "";
@@ -266,7 +281,7 @@
     panelId: "zhia-panel",
     brandMark: "知",
     accent: "#1772f6",
-    versionFallback: "5.52.1",
+    versionFallback: "5.52.2",
     accountHandle,
     displayName,
     accountProfile,

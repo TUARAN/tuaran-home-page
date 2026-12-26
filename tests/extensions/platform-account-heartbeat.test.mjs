@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import test from 'node:test'
 import vm from 'node:vm'
 
+const require = createRequire(import.meta.url)
 const root = new URL('../../tools/x-reply-clipboard-extension/', import.meta.url)
 const read = (file) => readFileSync(new URL(file, root), 'utf8')
 
@@ -60,11 +62,12 @@ function captureContent(platform, document) {
   return captured
 }
 
-function zhihuDocument({ initialData = null, avatar = null, header = null } = {}) {
+function zhihuDocument({ initialData = null, avatar = null, header = null, ownLink = null } = {}) {
   return {
     cookie: '',
     querySelector(selector) {
       if (selector === '#js-initialData') return initialData ? node({ textContent: initialData }) : null
+      if (selector.includes('a.AppHeader-profileEntry') || selector.includes('a.AppHeader-profileAvatar')) return ownLink
       if (selector.includes('profileEntry img') || selector.includes('profileAvatar') || selector.includes('header img')) return avatar
       if (selector === "header, [role='banner'], .AppHeader") return header
       return null
@@ -117,6 +120,15 @@ test('知乎从 js-initialData 识别当前登录账号，不误取信息流作�
   assert.equal(fallback.displayName(), '代码ai弗森')
   assert.equal(fallback.accountProfile().profileUrl, '')
   assert.notEqual(fallback.accountHandle(), 'some-author')
+
+  const hydrated = JSON.stringify({ initialState: { currentUser: 'internal-id', entities: { users: { 'internal-id': { uid: 'internal-id', id: 'internal-id', userType: 'people' } } } } })
+  const ownLink = node({ href: 'https://www.zhihu.com/people/tu-tu-tu-tu-tu-25-1' })
+  const avatar = node({ alt: '点击打开undefined的主页', src: 'https://pic.example/me.jpg' })
+  const page = captureContent('zhihu', zhihuDocument({ initialData: hydrated, ownLink, avatar }))
+  assert.equal(page.accountHandle(), 'internal-id')
+  assert.equal(page.displayName(), '')
+  assert.equal(page.accountProfile().displayName, '')
+  assert.equal(page.accountProfile().profileUrl, 'https://www.zhihu.com/people/tu-tu-tu-tu-tu-25-1')
 })
 
 test('今日头条从头部账号链接与登录 cookie 识别当前账号，忽略信息流作者', () => {
@@ -153,6 +165,45 @@ test('资讯流内容脚本在启动后重试心跳，覆盖 SPA 延迟加载的
   assert.match(shared, /setTimeout\(reportLogin, 3000\)/)
   assert.match(shared, /setTimeout\(reportLogin, 10000\)/)
   assert.match(shared, /setInterval\(reportLogin, 120000\)/)
+})
+
+test('平台回执在资料变化时立即补报，资料未变才按 24 小时节流', async () => {
+  const previousChrome = globalThis.chrome
+  const previousFetch = globalThis.fetch
+  const previousAccess = globalThis.XrcModelAccess
+  const storage = { zhiaCommunityReport: { secret: 'secret-value', deviceId: 'device-12345678', queue: [] } }
+  const bodies = []
+  globalThis.XrcModelAccess = undefined
+  globalThis.chrome = {
+    storage: { local: {
+      async get(key) { return { [key]: structuredClone(storage[key]) } },
+      async set(patch) { Object.assign(storage, structuredClone(patch)) }
+    } },
+    runtime: { getManifest: () => ({ version: '5.52.2' }) }
+  }
+  globalThis.fetch = async (_url, options) => {
+    bodies.push(JSON.parse(options.body))
+    return { ok: true }
+  }
+  try {
+    delete require.cache[require.resolve('../../tools/x-reply-clipboard-extension/platformReceipt.js')]
+    const createReceipt = require('../../tools/x-reply-clipboard-extension/platformReceipt.js')
+    const receipt = createReceipt('zhihu', 'zhia', ['zhihu-like'])
+    await receipt.heartbeatFromBackground('writer', { displayName: '', profileUrl: 'https://www.zhihu.com/people/writer' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await receipt.heartbeatFromBackground('writer', { displayName: '', profileUrl: 'https://www.zhihu.com/people/writer' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await receipt.heartbeatFromBackground('writer', { displayName: '三十而立方', profileUrl: 'https://www.zhihu.com/people/writer' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    assert.equal(bodies.length, 3)
+    assert.equal(bodies[0].accountProfile.displayName, '')
+    assert.equal(bodies[1].accountProfile, null)
+    assert.equal(bodies[2].accountProfile.displayName, '三十而立方')
+  } finally {
+    globalThis.chrome = previousChrome
+    globalThis.fetch = previousFetch
+    globalThis.XrcModelAccess = previousAccess
+  }
 })
 
 test('GitHub 页面打开后发送账号心跳并补报账号资料', () => {

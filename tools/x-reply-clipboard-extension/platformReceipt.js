@@ -110,8 +110,9 @@
       const version = root.chrome?.runtime?.getManifest?.().version || "";
       const profileKey = String(accountHandle || "").toLowerCase();
       let accountProfile = normalizeProfile(profile);
+      const profileSignature = accountProfile ? JSON.stringify(accountProfile) : "";
       if (accountProfile && config.profileAt && String(config.profileHandle || "").toLowerCase() === profileKey
-        && Date.now() - Number(config.profileAt) < PROFILE_REFRESH_MS) accountProfile = null;
+        && config.profileSignature === profileSignature && Date.now() - Number(config.profileAt) < PROFILE_REFRESH_MS) accountProfile = null;
       let response;
       try {
         response = await fetch(REPORT_URL, {
@@ -136,6 +137,7 @@
       if (accountProfile) {
         config.profileAt = Date.now();
         config.profileHandle = profileKey;
+        config.profileSignature = profileSignature;
       }
       config.queue = [];
       await storageSet(config);

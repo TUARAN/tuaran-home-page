@@ -1,8 +1,7 @@
 {
   "manifest_version": 3,
   "name": "大互动智能体",
-  "version": "5.51.0",
-
+  "version": "5.52.0",
   "description": "在 Chrome 本地运行：X 评论、回复个人私信、点赞、互关与发帖；掘金签到补签、发布沸点与写文章；小红书评论推荐页、发布笔记与调整笔记可见；CSDN 群发粉丝私信；GitHub Star 仓库与创建 Issue。按当前站点切换任务。",
   "icons": {
     "16": "icons/icon16.png",
@@ -51,7 +50,10 @@
     "https://2aran.com/*",
     "https://x.2aran.com/*",
     "https://aihot.news/*",
+    "https://toutiao.com/*",
     "https://www.toutiao.com/*",
+    "https://zhihu.com/*",
+    "https://zhuanlan.zhihu.com/*",
     "https://www.zhihu.com/*",
     "https://hn.algolia.com/*",
     "https://feeds.bbci.co.uk/*",
@@ -151,33 +153,103 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://juejin.cn/*", "https://*.juejin.cn/*"],
-      "js": ["statusLight.js", "panelShell.js", "platformBoard.js", "modelAccess.js", "platformProfile.js", "receipt.js", "actionTaxonomy.js", "platformReceipt.js", "juejin/receipt.js", "juejin/core.js", "juejin/feed.js", "juejin/content.js"],
-      "css": ["juejin/content.css", "panelFrame.css"],
+      "matches": [
+        "https://juejin.cn/*",
+        "https://*.juejin.cn/*"
+      ],
+      "js": [
+        "statusLight.js",
+        "panelShell.js",
+        "platformBoard.js",
+        "modelAccess.js",
+        "platformProfile.js",
+        "receipt.js",
+        "actionTaxonomy.js",
+        "platformReceipt.js",
+        "juejin/receipt.js",
+        "juejin/core.js",
+        "juejin/feed.js",
+        "juejin/content.js"
+      ],
+      "css": [
+        "juejin/content.css",
+        "panelFrame.css"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://juejin.cn/editor/drafts/new*"],
-      "js": ["juejin/editor-main.js"],
+      "matches": [
+        "https://juejin.cn/editor/drafts/new*"
+      ],
+      "js": [
+        "juejin/editor-main.js"
+      ],
       "world": "MAIN",
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://www.xiaohongshu.com/*", "https://xiaohongshu.com/*"],
-      "js": ["statusLight.js", "panelShell.js", "platformBoard.js", "modelAccess.js", "actionTaxonomy.js", "platformReceipt.js", "xhs/tasks.js", "xhs/receipt.js", "xhs/note.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/content.js"],
-      "css": ["xhs/content.css", "xhs/studio.css", "panelFrame.css"],
+      "matches": [
+        "https://www.xiaohongshu.com/*",
+        "https://xiaohongshu.com/*"
+      ],
+      "js": [
+        "statusLight.js",
+        "panelShell.js",
+        "platformBoard.js",
+        "modelAccess.js",
+        "actionTaxonomy.js",
+        "platformReceipt.js",
+        "xhs/tasks.js",
+        "xhs/receipt.js",
+        "xhs/note.js",
+        "xhs/poster.js",
+        "xhs/docs.js",
+        "xhs/studio.js",
+        "xhs/content.js"
+      ],
+      "css": [
+        "xhs/content.css",
+        "xhs/studio.css",
+        "panelFrame.css"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://creator.xiaohongshu.com/*"],
-      "js": ["xhs/creator-main.js"],
+      "matches": [
+        "https://creator.xiaohongshu.com/*"
+      ],
+      "js": [
+        "xhs/creator-main.js"
+      ],
       "world": "MAIN",
       "run_at": "document_start"
     },
     {
-      "matches": ["https://creator.xiaohongshu.com/*"],
-      "js": ["statusLight.js", "panelShell.js", "platformBoard.js", "modelAccess.js", "actionTaxonomy.js", "platformReceipt.js", "xhs/tasks.js", "xhs/receipt.js", "xhs/note.js", "xhs/poster.js", "xhs/docs.js", "xhs/studio.js", "xhs/creator.js", "xhs/manager-core.js", "xhs/manager.js"],
-      "css": ["xhs/content.css", "xhs/studio.css", "panelFrame.css"],
+      "matches": [
+        "https://creator.xiaohongshu.com/*"
+      ],
+      "js": [
+        "statusLight.js",
+        "panelShell.js",
+        "platformBoard.js",
+        "modelAccess.js",
+        "actionTaxonomy.js",
+        "platformReceipt.js",
+        "xhs/tasks.js",
+        "xhs/receipt.js",
+        "xhs/note.js",
+        "xhs/poster.js",
+        "xhs/docs.js",
+        "xhs/studio.js",
+        "xhs/creator.js",
+        "xhs/manager-core.js",
+        "xhs/manager.js"
+      ],
+      "css": [
+        "xhs/content.css",
+        "xhs/studio.css",
+        "panelFrame.css"
+      ],
       "run_at": "document_idle"
     },
     {
@@ -191,14 +263,93 @@
         "https://i.csdn.net/*",
         "https://im.csdn.net/*"
       ],
-      "js": ["statusLight.js", "panelShell.js", "platformBoard.js", "modelAccess.js", "platformProfile.js", "actionTaxonomy.js", "platformReceipt.js", "csdn/core.js", "csdn/receipt.js", "csdn/content.js"],
-      "css": ["csdn/content.css", "panelFrame.css"],
+      "js": [
+        "statusLight.js",
+        "panelShell.js",
+        "platformBoard.js",
+        "modelAccess.js",
+        "platformProfile.js",
+        "actionTaxonomy.js",
+        "platformReceipt.js",
+        "csdn/core.js",
+        "csdn/receipt.js",
+        "csdn/content.js"
+      ],
+      "css": [
+        "csdn/content.css",
+        "panelFrame.css"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://github.com/*"],
-      "js": ["statusLight.js", "panelShell.js", "platformBoard.js", "modelAccess.js", "github/execute.js", "github/content.js"],
-      "css": ["github/content.css", "panelFrame.css"],
+      "matches": [
+        "https://github.com/*"
+      ],
+      "js": [
+        "statusLight.js",
+        "panelShell.js",
+        "platformBoard.js",
+        "modelAccess.js",
+        "github/execute.js",
+        "github/content.js"
+      ],
+      "css": [
+        "github/content.css",
+        "panelFrame.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.zhihu.com/*",
+        "https://zhihu.com/*",
+        "https://zhuanlan.zhihu.com/*"
+      ],
+      "js": [
+        "statusLight.js",
+        "panelShell.js",
+        "platformBoard.js",
+        "modelAccess.js",
+        "platformProfile.js",
+        "receipt.js",
+        "actionTaxonomy.js",
+        "platformReceipt.js",
+        "feedPlatform.js",
+        "feedPlatformContent.js",
+        "zhihu/core.js",
+        "zhihu/receipt.js",
+        "zhihu/content.js"
+      ],
+      "css": [
+        "feedPlatform.css",
+        "panelFrame.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.toutiao.com/*",
+        "https://toutiao.com/*"
+      ],
+      "js": [
+        "statusLight.js",
+        "panelShell.js",
+        "platformBoard.js",
+        "modelAccess.js",
+        "platformProfile.js",
+        "receipt.js",
+        "actionTaxonomy.js",
+        "platformReceipt.js",
+        "feedPlatform.js",
+        "feedPlatformContent.js",
+        "toutiao/core.js",
+        "toutiao/receipt.js",
+        "toutiao/content.js"
+      ],
+      "css": [
+        "feedPlatform.css",
+        "panelFrame.css"
+      ],
       "run_at": "document_idle"
     }
   ],

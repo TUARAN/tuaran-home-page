@@ -1,15 +1,15 @@
 // 平台共用的模型与邀请码入口。
 // 默认全部跟随统一设置：邀请码存在 xrcCommunityReport.secret，模型存在 xrcAiSettings。
-// 掘金、小红书、CSDN 可在 xrcModelOverrides 里单独设置；留空的字段仍沿用统一设置。
+// 掘金、小红书、CSDN、GitHub、知乎、今日头条可在 xrcModelOverrides 里单独设置；留空的字段仍沿用统一设置。
 (function initModelAccess(root) {
   "use strict";
 
   const SHARED_KEY = "xrcCommunityReport";
   const AI_SETTINGS_KEY = "xrcAiSettings";
   const OVERRIDES_KEY = "xrcModelOverrides";
-  const PLATFORM_KEYS = Object.freeze({ juejin: "jjiaCommunityReport", xhs: "xhsiaCommunityReport", csdn: "csdniaCommunityReport", github: "ghiaCommunityReport" });
+  const PLATFORM_KEYS = Object.freeze({ juejin: "jjiaCommunityReport", xhs: "xhsiaCommunityReport", csdn: "csdniaCommunityReport", github: "ghiaCommunityReport", zhihu: "zhiaCommunityReport", toutiao: "tiaCommunityReport" });
   const OVERRIDABLE = Object.freeze(Object.keys(PLATFORM_KEYS));
-  const PLATFORM_LABELS = Object.freeze({ x: "X", juejin: "掘金", xhs: "小红书", csdn: "CSDN", github: "GitHub" });
+  const PLATFORM_LABELS = Object.freeze({ x: "X", juejin: "掘金", xhs: "小红书", csdn: "CSDN", github: "GitHub", zhihu: "知乎", toutiao: "今日头条" });
   const STATUS_MESSAGE = "xrc-model-status";
   const OVERRIDE_MESSAGE = "xrc-model-override";
 

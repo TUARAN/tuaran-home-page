@@ -6,52 +6,96 @@
   if (!core || !content) return;
   const { isVisible, textOf, findActionButton, fillEditable } = content.helpers;
 
-  function readCookie(name) {
-    const part = String(document.cookie || "").split(/;\s*/u).find((item) => item.startsWith(`${name}=`));
-    if (!part) return "";
-    const raw = part.slice(name.length + 1);
-    try { return decodeURIComponent(raw); } catch { return raw; }
+  function cleanHandle(value) {
+    return String(value || "").replace(/[\u0000-\u001f]/g, "").trim().replace(/^@+/u, "").replace(/\s+/g, "").slice(0, 80);
   }
 
-  function profileAnchor() {
-    const anchors = [...document.querySelectorAll('.AppHeader-profileEntry, .AppHeader-userInfo a[href*="/people/"], a[href^="/people/"], a[href*="zhihu.com/people/"]')];
-    return anchors.find((node) => {
-      const href = node.getAttribute?.("href") || node.href || "";
-      return /\/people\/[^/?#]+/i.test(href) && isVisible(node);
-    }) || anchors.find((node) => /\/people\/[^/?#]+/i.test(node.getAttribute?.("href") || node.href || "")) || null;
+  // 知乎当前用户挂在 #js-initialData 的 initialState 里；头像本身只是 AppHeader-profileEntry 按钮，不含主页链接。
+  function initialUser() {
+    const node = document.querySelector("#js-initialData");
+    if (!node) return null;
+    let state;
+    try { state = JSON.parse(node.textContent || "").initialState || null; } catch { return null; }
+    if (!state) return null;
+    const current = state.currentUser;
+    if (current && typeof current === "object") return current;
+    if (typeof current === "string" && current) {
+      const users = state.entities?.users;
+      if (users && typeof users === "object") {
+        if (users[current]) return users[current];
+        const found = Object.values(users).find((user) => user && [user.id, user.urlToken, user.url_token].some((value) => String(value || "") === current));
+        if (found) return found;
+      }
+      if (current !== "0") return { id: current };
+    }
+    const account = state.account?.accountInfo;
+    return account && typeof account === "object" ? account : null;
   }
 
-  function profileHandle() {
-    const node = profileAnchor();
-    const href = node?.getAttribute?.("href") || node?.href || "";
-    const match = String(href).match(/\/people\/([^/?#]+)/i);
-    if (!match) return "";
-    try { return decodeURIComponent(match[1]); } catch { return match[1]; }
+  function insideFeedCard(node) {
+    return Boolean(node?.closest?.('.FeedItem, .ContentItem, .TopstoryItem, .List-item, .List, article'));
+  }
+
+  function headerAnchor() {
+    const scope = document.querySelector("header, [role='banner'], .AppHeader");
+    if (!scope) return null;
+    return [...scope.querySelectorAll('a[href*="/people/"]')].find((node) => isVisible(node) && !insideFeedCard(node)) || null;
+  }
+
+  function avatarImage() {
+    return document.querySelector('.AppHeader-profileEntry img, img.AppHeader-profileAvatar, .AppHeader-profileAvatar img, header img[alt*="主页"]');
+  }
+
+  function altDisplayName() {
+    const node = avatarImage();
+    const alt = String(node?.alt || "").trim();
+    const match = alt.match(/^点击打开(.+)的主页$/);
+    return (match ? match[1] : alt).trim().slice(0, 40);
+  }
+
+  function identity() {
+    const user = initialUser() || {};
+    const avatar = avatarImage();
+    let handle = cleanHandle(user.urlToken || user.url_token || user.id || user.uid || "");
+    const name = String(user.name || user.displayName || user.display_name || "").trim().slice(0, 40);
+    let display = name || altDisplayName();
+    const avatarUrl = String(user.avatarUrl || user.avatar_url || user.avatarUrlTemplate || avatar?.src || "").trim();
+    let profileUrl = handle ? `https://www.zhihu.com/people/${encodeURIComponent(handle)}` : "";
+    if (!handle) {
+      const anchor = headerAnchor();
+      const raw = anchor?.getAttribute?.("href") || anchor?.href || "";
+      const match = String(raw).match(/\/people\/([^/?#]+)/i);
+      if (match) {
+        try { handle = cleanHandle(decodeURIComponent(match[1])); } catch { handle = cleanHandle(match[1]); }
+        profileUrl = handle ? `https://www.zhihu.com/people/${encodeURIComponent(handle)}` : "";
+      }
+      if (!display) display = textOf(anchor).replace(/^个人中心\s*/, "").slice(0, 40);
+    }
+    // 有登录态和名字但拿不到 urlToken 时，用名字兜底，至少让心跳能识别当前账号，避免工作台空着。
+    if (!handle && display) handle = cleanHandle(display);
+    return { handle, displayName: display, avatarUrl, profileUrl };
   }
 
   function accountHandle() {
-    return profileHandle();
+    return identity().handle;
   }
 
   function displayName() {
-    const node = document.querySelector(".AppHeader-userName, .AppHeader-profileEntry .AppHeader-userName, .AppHeader-profileEntry [class*='name'], .ProfileHeader-name");
-    const text = textOf(node);
-    if (text) return text.slice(0, 40);
-    const anchor = profileAnchor();
-    return textOf(anchor).replace(/^个人中心\s*/, "").slice(0, 40);
+    return identity().displayName;
   }
 
   function accountProfile() {
-    const handle = accountHandle();
-    if (!handle) return null;
-    const avatar = document.querySelector('.AppHeader-profileEntry img, .AppHeader-avatar img, header img[alt*="头像"]');
+    const id = identity();
+    if (!id.handle) return null;
+    const user = initialUser() || {};
+    const count = (value) => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : null;
     return {
-      displayName: displayName(),
-      profileUrl: `https://www.zhihu.com/people/${encodeURIComponent(handle)}`,
-      avatarUrl: avatar?.src || "",
-      bio: "",
-      followers: null,
-      following: null
+      displayName: id.displayName,
+      profileUrl: id.profileUrl,
+      avatarUrl: id.avatarUrl,
+      bio: String(user.headline || user.description || "").trim().slice(0, 160),
+      followers: count(user.followerCount ?? user.follower_count),
+      following: count(user.followingCount ?? user.following_count)
     };
   }
 
@@ -222,7 +266,7 @@
     panelId: "zhia-panel",
     brandMark: "知",
     accent: "#1772f6",
-    versionFallback: "5.52.0",
+    versionFallback: "5.52.1",
     accountHandle,
     displayName,
     accountProfile,

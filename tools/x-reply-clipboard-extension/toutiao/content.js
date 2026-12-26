@@ -6,38 +6,89 @@
   if (!core || !content) return;
   const { isVisible, textOf, findActionButton, fillEditable } = content.helpers;
 
+  function readCookie(name) {
+    const part = String(document.cookie || "").split(/;\s*/u).find((item) => item.startsWith(`${name}=`));
+    if (!part) return "";
+    const raw = part.slice(name.length + 1);
+    try { return decodeURIComponent(raw); } catch { return raw; }
+  }
+
+  function cleanHandle(value) {
+    return String(value || "").replace(/[\u0000-\u001f]/g, "").trim().replace(/^@+/u, "").replace(/\s+/g, "").slice(0, 80);
+  }
+
   function tokenFrom(href) {
-    const match = String(href || "").match(/\/(?:c\/)?user\/token\/([^/?#]+)/i);
-    if (!match) return "";
+    const raw = String(href || "");
+    const match = raw.match(/\/(?:c\/)?user\/token\/([^/?#]+)/i) || raw.match(/\/c\/user\/([^/?#]+)/i);
+    if (!match || /^token$/i.test(match[1])) return "";
     let token = match[1];
     try { token = decodeURIComponent(token); } catch { /* keep raw */ }
-    return token.replace(/[^\w.-]/g, "").slice(0, 40);
+    return cleanHandle(token).replace(/[^\w.-]/g, "");
+  }
+
+  function insideFeedCard(node) {
+    return Boolean(node?.closest?.('article, main, .feed-card, .article-item, .ToutiaoCard, [data-testid="feed-item"], .feed-item, li'));
+  }
+
+  function accountScope() {
+    return document.querySelector("header, [role='banner'], .header, [class*='header'], nav") || null;
   }
 
   function profileAnchor() {
-    const links = [...document.querySelectorAll('a[href*="/c/user/token/"], a[href*="/user/token/"], .user-info a[href*="/user/"], .user-name')];
-    return links.find((node) => tokenFrom(node.getAttribute?.("href") || node.href || "") && isVisible(node)) || null;
+    const scope = accountScope();
+    const selector = 'a[href*="/c/user/"], a[href*="/user/token/"], a[href*="/user/"]';
+    const valid = (node) => !insideFeedCard(node) && isVisible(node) && tokenFrom(node.getAttribute?.("href") || node.href || "");
+    const scoped = scope ? [...scope.querySelectorAll(selector)].find(valid) : null;
+    if (scoped) return scoped;
+    return [...document.querySelectorAll(selector)]
+      .filter((node) => valid(node) && (node.getBoundingClientRect?.().top ?? 999) < 240)
+      .sort((left, right) => (left.getBoundingClientRect?.().top ?? 999) - (right.getBoundingClientRect?.().top ?? 999))[0] || null;
+  }
+
+  function headerDisplayNode() {
+    const scope = accountScope() || document;
+    return [...scope.querySelectorAll('.user-name, .userInfo-name, .user-info .name, .userName, [class*="userName"], [class*="user-name"], [class*="nickname"]')]
+      .find((node) => isVisible(node) && !insideFeedCard(node)) || null;
+  }
+
+  function headerAvatar() {
+    const scope = accountScope() || document;
+    return [...scope.querySelectorAll('.user-avatar img, .user-info img, .avatar img, [class*="avatar"] img, header img')]
+      .find((node) => !insideFeedCard(node) && node.src) || null;
+  }
+
+  function identity() {
+    const anchor = profileAnchor();
+    let handle = anchor ? tokenFrom(anchor.getAttribute?.("href") || anchor.href || "") : "";
+    let profileUrl = handle ? `https://www.toutiao.com/c/user/token/${encodeURIComponent(handle)}/` : "";
+    if (!handle) {
+      // 今日头条登录后可能只把账号放在 uid_tt 这类 cookie 里，或者头部只渲染昵称。
+      for (const name of ["uid_tt", "sso_uid_tt", "uid_tt_ss"]) {
+        const value = cleanHandle(readCookie(name));
+        if (value) { handle = value; break; }
+      }
+    }
+    const display = (textOf(headerDisplayNode()) || textOf(anchor)).replace(/^(你好|Hi)[，,！!\s]*/i, "").slice(0, 40);
+    if (!handle && display) handle = cleanHandle(display);
+    const avatar = headerAvatar();
+    return { handle, displayName: display, avatarUrl: avatar?.src || "", profileUrl };
   }
 
   function accountHandle() {
-    const anchor = profileAnchor();
-    return anchor ? tokenFrom(anchor.getAttribute?.("href") || anchor.href || "") : "";
+    return identity().handle;
   }
 
   function displayName() {
-    const node = document.querySelector('.user-name, .userInfo-name, .user-info .name, .userName');
-    const anchor = profileAnchor();
-    return (textOf(node) || textOf(anchor)).replace(/^(你好|Hi)[，,！!\s]*/i, "").slice(0, 40);
+    return identity().displayName;
   }
 
   function accountProfile() {
-    const handle = accountHandle();
-    if (!handle) return null;
-    const avatar = document.querySelector('.user-info img, .user-avatar img, .avatar img, header img[alt*="头像"]');
+    const id = identity();
+    if (!id.handle) return null;
     return {
-      displayName: displayName(),
-      profileUrl: `https://www.toutiao.com/c/user/token/${encodeURIComponent(handle)}/`,
-      avatarUrl: avatar?.src || "",
+      displayName: id.displayName,
+      profileUrl: id.profileUrl,
+      avatarUrl: id.avatarUrl,
       bio: "",
       followers: null,
       following: null
@@ -211,7 +262,7 @@
     panelId: "tia-panel",
     brandMark: "头",
     accent: "#f04142",
-    versionFallback: "5.52.0",
+    versionFallback: "5.52.1",
     accountHandle,
     displayName,
     accountProfile,

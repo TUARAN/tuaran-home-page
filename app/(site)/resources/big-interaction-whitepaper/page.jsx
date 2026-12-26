@@ -29,7 +29,7 @@ const title = '大互动理论'
 const bookTitle = '大互动理论'
 const description = '从真实交流到内容生产线：方法论、实践、复盘三篇，涵盖互动质量、插件运行、东尼分发、Grokbot、消费闭环与持续迭代。'
 const published = '2026-10-20'
-const updated = '2026-12-18'
+const updated = '2026-12-26'
 const archiveImageCount = archive.posts.reduce((count, post) => count + (Array.isArray(post.images) ? post.images.length : 0), 0)
 const archivePostsWithoutImages = archive.posts.filter((post) => !post.images?.length).length
 

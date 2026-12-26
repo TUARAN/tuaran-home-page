@@ -47,6 +47,8 @@ const PLATFORM_COPY = {
   xhs: { mark: '红', detail: '评论推荐页 · 发布笔记 · 调整笔记可见' },
   github: { mark: 'GH', detail: 'Star 仓库 · 创建 Issue' },
   csdn: { mark: 'C', detail: '群发粉丝私信' },
+  zhihu: { mark: '知', detail: '点赞 · 评论 · 关注' },
+  toutiao: { mark: '头', detail: '点赞 · 评论 · 关注' },
 }
 
 export default function PlatformPicker({ platform, onChange }) {

@@ -140,6 +140,8 @@ test('首页在智能体卡片之后渲染插件现场，日历默认展开并�
   assert.match(home, /<MonitorSection platform="juejin" \/>/)
   assert.match(home, /<MonitorSection platform="xhs" \/>/)
   assert.match(home, /<MonitorSection platform="csdn" \/>/)
+  assert.match(home, /<MonitorSection platform="zhihu" \/>/)
+  assert.match(home, /<MonitorSection platform="toutiao" \/>/)
   assert.match(section, /workbenchPlatform\(platform\).label/)
   assert.ok(home.includes('<MonitorSection platform="github" />'))
   assert.match(section, /useState\(true\)/) // calendarOpen 默认展开

@@ -277,7 +277,7 @@ test('ext-update remote command normalizes and enqueues without a mode', async (
 
 test('monitor latest extension version tracks manifest and site constant', () => {
   const manifest = JSON.parse(readFileSync(fileURLToPath(new URL('../../tools/x-reply-clipboard-extension/manifest.json', import.meta.url)), 'utf8'))
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.51.0')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.52.0')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.equal(isExtensionVersionOutdated('3.32.0'), true)
   assert.equal(isExtensionVersionOutdated(X_EXTENSION_LATEST_VERSION), false)
@@ -514,7 +514,7 @@ test('non-x community center reads each platform through the time index', async 
   } } }
   const result = await readCommunityActionCenter(db, 100)
   assert.equal(calls.some((call) => call.sql.includes('!=')), false)
-  assert.deepEqual(calls.filter((call) => call.sql.includes('community_action_events')).map((call) => call.values[0]).sort(), ['csdn', 'github', 'juejin', 'xhs'])
+  assert.deepEqual(calls.filter((call) => call.sql.includes('community_action_events')).map((call) => call.values[0]).sort(), ['csdn', 'github', 'juejin', 'toutiao', 'xhs', 'zhihu'])
   assert.equal(result.recent[0].platform, 'xhs')
   assert.equal(result.devices[0].platform, 'juejin')
 })

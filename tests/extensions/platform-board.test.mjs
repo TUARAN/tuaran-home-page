@@ -183,12 +183,12 @@ test('共用月历能跨年、切日、回到今天，自动刷新保留日期�
 test('各平台共用看板入口和导航可用', () => {
   const { PlatformBoard, XrcPanelShell } = fixture()
   const entries = JSON.parse(read('manifest.json')).content_scripts.filter(entry => entry.js.includes('panelShell.js'))
-  assert.equal(entries.length, 6)
+  assert.equal(entries.length, 8)
   for (const entry of entries) {
     assert.ok(entry.js.includes('platformBoard.js'))
     assert.ok(entry.js.some(file => read(file).includes('PlatformBoard.create(')))
   }
-  for (const prefix of ['jjia', 'csdnia', 'xhsia', 'ghia']) {
+  for (const prefix of ['jjia', 'csdnia', 'xhsia', 'ghia', 'zhia', 'tia']) {
     let view
     const nav = XrcPanelShell.navigation(prefix, '测试', next => { view = next })
     assert.deepEqual(nav.children.map(tab => tab.textContent), ['对话', '看板', '我的'])

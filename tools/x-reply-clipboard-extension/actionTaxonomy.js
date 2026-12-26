@@ -51,6 +51,16 @@
       express: ["repo-star"],
       create: ["issue-create"],
     }),
+    zhihu: byTask({
+      express: ["like", "zhihu-like"],
+      talk: ["comment", "zhihu-comment"],
+      connect: ["follow", "zhihu-follow"],
+    }),
+    toutiao: byTask({
+      express: ["like", "toutiao-like"],
+      talk: ["comment", "toutiao-comment"],
+      connect: ["follow", "toutiao-follow"],
+    }),
   });
 
   const ALL = Object.freeze([...CATEGORIES, MAINTAIN]);

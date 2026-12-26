@@ -32,6 +32,8 @@
 .platformTab[data-platform="xhs"] .platformMark { background: linear-gradient(135deg, #e11d48, #fb7185); }
 .platformTab[data-platform="github"] .platformMark { background: #24292f; }
 .platformTab[data-platform="csdn"] .platformMark { background: linear-gradient(135deg, #fc5531, #f97316); }
+.platformTab[data-platform="zhihu"] .platformMark { background: linear-gradient(135deg, #1772f6, #0ea5e9); }
+.platformTab[data-platform="toutiao"] .platformMark { background: linear-gradient(135deg, #f04142, #fb923c); }
 .platformTabOn .platformMark { box-shadow: 0 8px 20px -8px rgba(37, 99, 235, .55); }
 .platformCopy { min-width: 0; flex: 1; display: grid; gap: 3px; }
 .platformName { display: flex; align-items: center; gap: 6px; color: inherit; font-size: 15px; font-weight: 800; line-height: 1.25; }

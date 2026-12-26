@@ -58,6 +58,7 @@
   ] });
   const cards = node("div");
   let login, selected = "repo-star", editing, revision = 0;
+  let heartbeatLogin = "", lastHeartbeatAt = 0;
   const busy = new Set();
   const drafts = new Map();
   const key = task => "ghiaDiscover:" + login.toLowerCase() + ":" + task;
@@ -317,6 +318,7 @@
       const user = currentLogin();
       if (login !== user) { drafts.clear(); autoAttemptedRepo = null; editing = null; form.hidden = true; setNotice(""); stopCountdown(); }
       login = user;
+      reportHeartbeat(login);
       const state = await chrome.runtime.sendMessage({ type: "ghia-status", login });
       if (seq !== revision) return;
       const stored = await chrome.storage.local.get(["ghiaHistory", ...tasks.map(t => key(t.id))]);
@@ -381,6 +383,17 @@
   document.body.append(panel);
   shell.bindFrame(panel, "github");
   shell.onReopen(() => { shell.restore(panel); refresh(); return panel; });
+  function reportHeartbeat(handle, force = false) {
+    const account = String(handle || "");
+    if (!/^[a-z0-9][a-z0-9-]{0,38}$/i.test(account)) return;
+    const now = Date.now();
+    if (!force && heartbeatLogin === account && now - lastHeartbeatAt < 110000) return;
+    heartbeatLogin = account;
+    lastHeartbeatAt = now;
+    try {
+      chrome.runtime.sendMessage({ type: "ghia-heartbeat", login: account }, () => { void chrome.runtime.lastError; });
+    } catch { /* background unavailable */ }
+  }
   async function scan() {
     await refresh();
     if (login) await Promise.all(tasks.map(t => discover(t.id)));
@@ -388,6 +401,7 @@
   show("chat");
   if (login) tasks.forEach(t => discover(t.id));
   setInterval(scan, 30 * 60000);
+  setInterval(() => reportHeartbeat(login, true), 120000);
   chrome.storage.onChanged.addListener(changes => { if (changes.ghiaHistory || changes.ghiaQueueV1 || Object.keys(changes).some(k => k.startsWith("ghiaDiscover:"))) refresh(); });
   window.addEventListener("focus", refresh);
   document.addEventListener("visibilitychange", refresh);

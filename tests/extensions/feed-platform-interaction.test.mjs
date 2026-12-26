@@ -45,7 +45,7 @@ function backgroundFixture(core, { tabs = [], settings = {}, state = {}, schedul
       onUpdated: { addListener(fn) { onUpdated = fn } }
     },
     alarms: { create() {}, onAlarm: { addListener() {} } },
-    runtime: { onMessage: { addListener(fn) { listeners.push(fn) } }, getManifest: () => ({ version: '5.52.0' }) }
+    runtime: { onMessage: { addListener(fn) { listeners.push(fn) } }, getManifest: () => ({ version: '5.52.1' }) }
   }
   const ctx = vm.createContext({
     chrome: ctxChrome, URL, AbortSignal, console, setTimeout: () => {}, clearTimeout: () => {}, structuredClone,
@@ -134,7 +134,7 @@ test('知乎与今日头条回执、社区任务与平台白名单接通', async
   }
   const now = Date.parse('2026-12-23T03:00:00.000Z')
   const report = normalizeCommunityActionReport({
-    deviceId: 'device-zhihu-0001', platform: 'zhihu', extensionVersion: '5.52.0', accountHandle: 'writer',
+    deviceId: 'device-zhihu-0001', platform: 'zhihu', extensionVersion: '5.52.1', accountHandle: 'writer',
     events: [{ id: 'event-zhihu-0001', task: 'zhihu-like', result: 'success', targetId: 'question:1', occurredAt: now }]
   }, now)
   assert.equal(report.ok, true)

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "大互动智能体",
-  "version": "5.52.0",
+  "version": "5.52.1",
   "description": "在 Chrome 本地运行：X 评论、回复个人私信、点赞、互关与发帖；掘金签到补签、发布沸点与写文章；小红书评论推荐页、发布笔记与调整笔记可见；CSDN 群发粉丝私信；GitHub Star 仓库与创建 Issue。按当前站点切换任务。",
   "icons": {
     "16": "icons/icon16.png",

@@ -128,7 +128,7 @@
     const panelId = config.panelId || `${core.PREFIX}-panel`;
     const receipt = root[config.receiptGlobal || core.RECEIPT_GLOBAL] || null;
     const version = (() => {
-      try { return root.chrome?.runtime?.getManifest?.().version || config.versionFallback || "5.52.1"; } catch { return config.versionFallback || "5.52.1"; }
+      try { return root.chrome?.runtime?.getManifest?.().version || config.versionFallback || "5.52.2"; } catch { return config.versionFallback || "5.52.2"; }
     })();
     const labels = Object.fromEntries(core.TASKS.map((task) => [task.id, task.label]));
     const metrics = [["success", "成功"], ["failed", "失败或未确认"], ["limited", "额度受限"], ["skipped", "已跳过"]];

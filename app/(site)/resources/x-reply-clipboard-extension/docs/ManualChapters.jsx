@@ -12,6 +12,7 @@ import PromptVoteLedger from './PromptVoteLedger'
 import TaskShelf from './TaskShelf'
 import TaskWindowPlan from './TaskWindowPlan'
 import { ChapterSection, ChapterGroup } from '../../big-interaction-whitepaper/ChapterSection'
+import PlatformDataBoard from '../../big-interaction-whitepaper/PlatformDataBoard'
 import whitepaperStyles from '../../big-interaction-whitepaper/whitepaper.module.css'
 
 
@@ -237,6 +238,9 @@ export function PracticeChapters() {
             <p>大互动智能体从 X 专用助手演进为按平台切换的浏览器扩展：在 <code className="text-[12px]">x.com</code> 打开时运行现有评论、点赞、互关与发帖队列；在 <code className="text-[12px]">juejin.cn</code> 打开时运行掘金侧的签到、沸点与文章草稿；在 <code className="text-[12px]">xiaohongshu.com</code> 与 <code className="text-[12px]">creator.xiaohongshu.com</code> 打开时运行评论推荐页、发布笔记与调整笔记可见；在 <code className="text-[12px]">blog.csdn.net</code>、<code className="text-[12px]">mp.csdn.net</code> 等 CSDN 页面打开时运行文章点赞、评论与粉丝私信群发；在 <code className="text-[12px]">www.zhihu.com</code> 与 <code className="text-[12px]">www.toutiao.com</code> 打开时运行点赞内容、评论内容与关注作者。面板外壳、动作归类与模型设置共用一套；各平台共用同一套调度和回执，任务清单和执行页 DOM 分开实现。动作归类见<a href="#action-taxonomy">七类动作</a>。</p>
             <p><code className="text-[12px]">x.2aran.com</code> 品牌收束为「大互动」，域名不变。工作台与首页先选平台（X / 掘金 / 小红书 / CSDN / 知乎 / 今日头条 / GitHub），再查看该平台下的账号日报或插件现场。读本收录大互动理论与 Grokbot 秘籍；日历与圆桌收进智能体页，保留跨平台方法与互动记录。</p>
             <p>掘金、小红书、CSDN、知乎与今日头条同样按排班式任务卡运行：底部菜单保持「对话 / 看板 / 我的」三个入口；打开「看板」可以查看今日与累计数据、勾选任务加入排班或立即执行，社区邀请码、模型状态与群发对象放在「我的」；任务说明、默认文案和群发文案统一写在《大互动理论》，面板只保留引用跳转。后台为每个平台只维护一个执行页签，按到期顺序一次只跑一个任务；一轮或一篇结束后让出页签，等下次到期再切换，不再同时打开多个标签或窗口。各平台都只在对应网站已有打开页签时运行，不自动开页；没有打开网站时只等待，手动立即执行也要求先打开对应网站。</p>
+            <div id="platform-data-board" className="scroll-mt-24">
+              <PlatformDataBoard />
+            </div>
             <div id="platform-overview" className={`scroll-mt-24 ${tableStyles.frame}`}>
               <table data-table-style="custom" className={`${tableStyles.table} min-w-[860px]`}>
                 <caption className="px-4 py-3 text-left text-[14px] font-semibold text-[var(--site-ink)]">表 5-1 · 各平台一览：任务、运行界面与效果预期</caption>

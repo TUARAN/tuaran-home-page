@@ -216,17 +216,17 @@ test('没有更高版本可比时，离线实例留在主列表', () => {
 test('站点最新版本可排除旧版本离线实例；公开设备保留有限的异常分类', () => {
   const devices = [
     { id: 'old', phase: 'offline', extensionVersion: '5.10.1' },
-    { id: 'fresh-offline', phase: 'offline', extensionVersion: '5.53.1' },
-    { id: 'blocked', phase: 'online', extensionVersion: '5.53.1' },
+    { id: 'fresh-offline', phase: 'offline', extensionVersion: '5.53.2' },
+    { id: 'blocked', phase: 'online', extensionVersion: '5.53.2' },
   ]
-  const { current, stale } = splitStaleOfflineDevices(devices, '5.53.1')
+  const { current, stale } = splitStaleOfflineDevices(devices, '5.53.2')
   assert.deepEqual(stale.map((device) => device.id), ['old'])
   assert.deepEqual(current.map((device) => device.id), ['fresh-offline', 'blocked'])
   const payload = publicMonitorPayload({
     ...sample,
     devices: [{
       ...sample.devices[0],
-      extensionVersion: '5.53.1',
+      extensionVersion: '5.53.2',
       attention: 'account-access',
     }],
   })

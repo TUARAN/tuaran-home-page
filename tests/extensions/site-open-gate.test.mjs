@@ -56,6 +56,119 @@ test('X 排班在未打开 X 页面时等待，不创建新页签或窗口', asy
   }
 })
 
+test('X 执行页探针持续失联时看门狗把任务页送回首页并冷却', async () => {
+  const previousChrome = globalThis.chrome
+  const now = Date.now()
+  const updates = []
+  const createdWindows = []
+  const local = {
+    xrcTaskSchedule: {
+      enabled: true, strategyVersion: 4, current: 'mutual-targetFollow', workTabId: 7, startedAt: now - 120000,
+      accountHandle: 'tester', replyRiskVersion: 2,
+      priorityOrderVersion: background.PRIORITY_ORDER_VERSION,
+      priorityScoreVersion: background.PRIORITY_SCORE_VERSION,
+      followBackNightVersion: 1, sharedFollowCadenceVersion: 1,
+      likeDetectionVersion: 2, followSessionVersion: 1,
+      queue: background.scheduleQueue({}),
+      rules: { ...background.defaultTaskRules(), 'mutual-targetFollow': { ...(background.defaultTaskRules()['mutual-targetFollow'] || {}), enabled: true } },
+      items: { 'mutual-targetFollow': { resumeAt: 0 } },
+    },
+    xrcPluginRuntime: { startedAt: now - 120000, tasks: {
+      'mutual-targetFollow': { phase: 'running', tabId: 7, updatedAt: now - 120000, progressAt: now - 120000, probeMissedAt: now - 100000 },
+    }, flow: { phase: 'running', updatedAt: now } },
+  }
+  const tab = { id: 7, windowId: 1, url: 'https://x.com/someone/followers', active: true }
+  globalThis.chrome = {
+    storage: {
+      local: {
+        async get(key) {
+          if (Array.isArray(key)) return Object.fromEntries(key.map((name) => [name, local[name]]))
+          return { [key]: local[key] }
+        },
+        async set(value) { Object.assign(local, value) },
+      },
+      session: { async get() { return {} }, async set() {} },
+    },
+    tabs: {
+      async query() { return [tab] },
+      async create() { throw new Error('不该新建页签') },
+      async get(id) { if (Number(id) !== tab.id) throw new Error('没有页签'); return tab },
+      async update(id, patch) { updates.push({ id, patch }); Object.assign(tab, patch); return tab },
+      async sendMessage() { throw new Error('页面无响应') },
+    },
+    windows: {
+      async create() { createdWindows.push('window'); throw new Error('不该新建窗口') },
+      async update() {},
+    },
+    alarms: { async create() {}, async clear() {} },
+  }
+  try {
+    await background.runTaskSchedule()
+    assert.equal(createdWindows.length, 0)
+    assert.ok(updates.some((item) => item.id === 7 && item.patch.url === 'https://x.com/home'))
+    assert.equal(local.xrcTaskSchedule.current, '')
+    assert.match(local.xrcTaskSchedule.items['mutual-targetFollow'].reason, /任务页无响应/)
+    assert.ok(local.xrcTaskSchedule.items['mutual-targetFollow'].resumeAt > now)
+    assert.equal(local.xrcPluginRuntime.tasks['mutual-targetFollow'], undefined)
+  } finally {
+    globalThis.chrome = previousChrome
+  }
+})
+
+test('X 账号验证页命中看门狗时只释放排班，不刷新或跳转该页', async () => {
+  const previousChrome = globalThis.chrome
+  const now = Date.now()
+  const updates = []
+  const local = {
+    xrcTaskSchedule: {
+      enabled: true, strategyVersion: 4, current: 'mutual-targetFollow', workTabId: 8, startedAt: now - 120000,
+      accountHandle: 'tester', replyRiskVersion: 2,
+      priorityOrderVersion: background.PRIORITY_ORDER_VERSION,
+      priorityScoreVersion: background.PRIORITY_SCORE_VERSION,
+      followBackNightVersion: 1, sharedFollowCadenceVersion: 1,
+      likeDetectionVersion: 2, followSessionVersion: 1,
+      queue: background.scheduleQueue({}),
+      rules: { ...background.defaultTaskRules(), 'mutual-targetFollow': { ...(background.defaultTaskRules()['mutual-targetFollow'] || {}), enabled: true } },
+      items: { 'mutual-targetFollow': { resumeAt: 0 } },
+    },
+    xrcPluginRuntime: { startedAt: now - 120000, tasks: {
+      'mutual-targetFollow': { phase: 'running', tabId: 8, updatedAt: now - 120000, progressAt: now - 120000, probeMissedAt: now - 100000 },
+    }, flow: { phase: 'running', updatedAt: now } },
+  }
+  const tab = { id: 8, windowId: 1, url: 'https://x.com/account/access', active: true }
+  globalThis.chrome = {
+    storage: {
+      local: {
+        async get(key) {
+          if (Array.isArray(key)) return Object.fromEntries(key.map((name) => [name, local[name]]))
+          return { [key]: local[key] }
+        },
+        async set(value) { Object.assign(local, value) },
+      },
+      session: { async get() { return {} }, async set() {} },
+    },
+    tabs: {
+      async query() { return [tab] },
+      async create() { throw new Error('不该新建页签') },
+      async get(id) { if (Number(id) !== tab.id) throw new Error('没有页签'); return tab },
+      async update(id, patch) { updates.push({ id, patch }); Object.assign(tab, patch); return tab },
+      async sendMessage() { throw new Error('页面无响应') },
+    },
+    windows: { async create() { throw new Error('不该新建窗口') }, async update() {} },
+    alarms: { async create() {}, async clear() {} },
+  }
+  try {
+    await background.runTaskSchedule()
+    assert.equal(updates.length, 0, JSON.stringify(updates))
+    assert.equal(tab.url, 'https://x.com/account/access')
+    assert.equal(local.xrcTaskSchedule.current, '')
+    assert.match(local.xrcTaskSchedule.items['mutual-targetFollow'].reason, /账号验证页/)
+    assert.equal(local.xrcPluginRuntime.tasks['mutual-targetFollow'], undefined)
+  } finally {
+    globalThis.chrome = previousChrome
+  }
+})
+
 test('掘金与小红书后台只在已有站点页签时运行，不再自动开页', async () => {
   const juejin = await readFile(new URL('juejin/background.js', extensionDir), 'utf8')
   const xhs = await readFile(new URL('xhs/background.js', extensionDir), 'utf8')

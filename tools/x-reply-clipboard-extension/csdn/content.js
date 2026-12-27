@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.52.2"; } catch { return "5.52.2"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.53.0"; } catch { return "5.53.0"; }
   })();
 
   let panel;
@@ -1295,8 +1295,9 @@
         const username = loginName();
         const matches = username && username.toLowerCase() === message.username.toLowerCase()
           && (location.origin + location.pathname.replace(/\/$/, "")).toLowerCase() === core.blogUrl(username).toLowerCase();
-        const list = matches && document.querySelector(".article-list");
-        sendResponse({ articles: list ? core.articleList(list.outerHTML, username) : [] });
+        const nodes = matches ? document.querySelectorAll(".article-list, article.blog-list-box") : [];
+        const html = Array.from(nodes).map((node) => node.outerHTML).join("\n");
+        sendResponse({ articles: html ? core.articleList(html, username) : [] });
         return undefined;
       }
       if (message?.type !== "csdnia-run-task") return undefined;

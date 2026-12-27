@@ -102,15 +102,36 @@
   // Only title links in owner list rows. Ignore recommendations, comments and sidebar links.
   function articleList(html, username) {
     const owner = blogUrl(username);
-    const list = html.split(/<div\s+class=["']article-list["'][^>]*>/i)[1]?.split(/<\/main>/i)[0] || "";
-    const links = new Set();
+    const source = String(html || "");
+    const links = [];
+    const seen = new Set();
+    const add = (id) => {
+      if (!id) return;
+      const url = owner + "/article/details/" + id;
+      if (seen.has(url)) return;
+      seen.add(url);
+      links.push(url);
+    };
+    const list = source.split(/<div\s+class=["']article-list["'][^>]*>/i)[1]?.split(/<\/main>/i)[0] || "";
     for (const row of list.split(/<div\s+class=["']article-item-box\b/i).slice(1)) {
       const id = row.split(">")[0].match(/\bdata-articleid=["'](\d+)["']/i)?.[1];
       const href = row.match(/<h4\b[^>]*>\s*<a\s+[^>]*?\bhref=["']([^"'?#]+)/i)?.[1];
       const url = owner + "/article/details/" + id;
-      if (id && href?.toLowerCase() === url.toLowerCase()) links.add(url);
+      if (id && href?.toLowerCase() === url.toLowerCase()) add(id);
     }
-    return [...links];
+    if (links.length) return links;
+    // V5 CSDN profile pages render each article as <article class="blog-list-box">.
+    const blocks = source.split(/<article\b[^>]*class=["'][^"']*\bblog-list-box\b[^>]*>/i).slice(1);
+    for (const block of blocks) {
+      const match = block.match(/<a\b[^>]*?\bhref=["'](?:https?:)?\/\/(?:www\.)?blog\.csdn\.net\/([A-Za-z0-9_-]+)\/article\/details\/(\d+)[^"']*["']/i);
+      if (match && match[1].toLowerCase() === username.toLowerCase()) add(match[2]);
+    }
+    if (links.length) return links;
+    const linkRe = /<a\b[^>]*?\bhref=["'](?:https?:)?\/\/(?:www\.)?blog\.csdn\.net\/([A-Za-z0-9_-]+)\/article\/details\/(\d+)[^"']*["']/gi;
+    for (const match of source.matchAll(linkRe)) {
+      if (match[1].toLowerCase() === username.toLowerCase()) add(match[2]);
+    }
+    return links;
   }
 
   function resolveContent(template, articles, username) {

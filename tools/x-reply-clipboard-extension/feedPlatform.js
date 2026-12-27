@@ -512,7 +512,7 @@
             return true;
           }
           const pending = message.type === command("community-heartbeat")
-            ? receipt.heartbeatFromBackground(message.accountHandle, message.profile)
+            ? receipt.heartbeatFromBackground(message.accountHandle, message.profile, message.attention)
             : receipt.accept(message.event);
           pending.then(sendResponse).catch((error) => sendResponse({ ok: false, error: error?.message || "回执上传失败" }));
           return true;

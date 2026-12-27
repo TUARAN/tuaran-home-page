@@ -17,7 +17,7 @@ let auto = process.argv.includes('--auto')
 const html =
   '<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>东尼任务池</title><body style="margin:0;background:#f6f7f9"><div id="pool"></div><script type="module" src="/boot.js"></script></body></html>'
 const assets = { '/boot.js': "import {mount} from '/panel.mjs';mount(document.querySelector('#pool'),true)" }
-for (const name of ['panel.mjs', 'plan.mjs', 'theme.mjs'])
+for (const name of ['panel.mjs', 'plan.mjs', 'theme.mjs', 'followups.mjs'])
   assets['/' + name] = readFileSync(join(repo, 'lib/admin/taskPool', name), 'utf8')
 mkdirSync(dir, { recursive: true, mode: 0o700 })
 if (!existsSync(file)) writeFileSync(file, JSON.stringify(seed()), { mode: 0o600, flag: 'wx' })

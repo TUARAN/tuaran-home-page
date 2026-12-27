@@ -179,7 +179,7 @@ function TopicLead({ lead, badge }) {
   return (
     <Link
       href={lead.href}
-      className="group flex h-full flex-col rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] p-4 no-underline transition hover:-translate-y-0.5 hover:border-[var(--site-line-strong)] hover:shadow-[0_8px_22px_rgba(60,50,20,0.08)] hover:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-ink)]"
+      className="group flex h-full flex-col [overflow-wrap:anywhere] rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] p-4 no-underline transition hover:-translate-y-0.5 hover:border-[var(--site-line-strong)] hover:shadow-[0_8px_22px_rgba(60,50,20,0.08)] hover:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-ink)]"
     >
       <div className="mb-2 flex items-center gap-2 text-[11px] text-[var(--site-faint)]">
         {badge ? <span className="rounded-full bg-[var(--site-ink)] px-2 py-[1px] font-semibold text-[var(--site-panel)]">{badge}</span> : null}
@@ -200,13 +200,13 @@ function TopicLead({ lead, badge }) {
 
 function ChapterRow({ lead }) {
   return (
-    <Link href={lead.href} className="group block rounded-lg px-3 py-2.5 no-underline transition-colors hover:bg-[var(--site-panel)] hover:no-underline">
+    <Link href={lead.href} className="group block [overflow-wrap:anywhere] rounded-lg px-3 py-2.5 no-underline transition-colors hover:bg-[var(--site-panel)] hover:no-underline">
       <span className="flex items-center gap-2 text-[11px] text-[var(--site-faint)]">
         {lead.date ? <span className="font-mono">{lead.date}</span> : null}
         {lead.section ? <span>{lead.section}</span> : null}
       </span>
       <span className="mt-0.5 block text-[14.5px] font-semibold leading-snug text-[var(--site-ink)] group-hover:text-[var(--site-accent-strong)]">{lead.label}</span>
-      <span className="mt-0.5 block truncate text-[12.5px] text-[var(--site-muted)]">{lead.note}</span>
+      <span className="mt-0.5 line-clamp-2 md:line-clamp-1 text-[12.5px] text-[var(--site-muted)]">{lead.note}</span>
     </Link>
   )
 }
@@ -217,10 +217,10 @@ function ChapterSection({ chapter }) {
       <p className="mb-1 font-mono text-[11px] tracking-[0.14em] text-[var(--site-faint)]">第 {chapter.number} 章</p>
       <h2 id={`${chapter.anchor}-title`} className="mb-0 border-b-0 pb-0 text-[18px] font-bold text-[var(--site-ink)]">{chapter.title}</h2>
       <p className="mb-4 mt-1.5 max-w-3xl text-[14px] leading-7 text-[var(--site-muted)]">{chapter.conclusion}</p>
-      <div className={`grid gap-3 ${chapter.rest.length ? 'md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]' : ''}`}>
+      <div className={`grid grid-cols-1 gap-3 ${chapter.rest.length ? 'md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]' : ''}`}>
         <TopicLead lead={chapter.pick} badge="先读" />
         {chapter.rest.length ? (
-          <ul className="m-0 grid list-none content-start gap-0.5 p-0" aria-label={`${chapter.title}：延伸阅读`}>
+          <ul className="m-0 grid grid-cols-1 list-none content-start gap-0.5 p-0" aria-label={`${chapter.title}：延伸阅读`}>
             {chapter.rest.map((lead) => (
               <li key={lead.href}>
                 <ChapterRow lead={lead} />
@@ -243,7 +243,7 @@ function ExternalStrip({ items }) {
         <span className="ml-auto text-[12px] text-[var(--site-muted)] group-open:hidden">展开</span>
         <span className="ml-auto hidden text-[12px] text-[var(--site-muted)] group-open:inline">收起</span>
       </summary>
-      <ul className="m-0 mt-2 grid list-none gap-0.5 p-0 md:grid-cols-2">
+      <ul className="m-0 mt-2 grid grid-cols-1 list-none gap-0.5 p-0 md:grid-cols-2">
         {items.map((item) => (
           <li key={item.href}>
             <ChapterRow lead={{ ...item, section: '转译' }} />

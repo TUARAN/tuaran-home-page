@@ -417,7 +417,7 @@ function OpsConsoleClient({ embedded = false }) {
       notificationTargetReady={!loading && !error && !!status}
       actions={
         <div className="flex flex-wrap gap-2">
-          <AdminButton href="/admin/ops?tab=runs">运行记录</AdminButton>
+          {!embedded ? <AdminButton href="/admin/ops?tab=runs">运行记录</AdminButton> : null}
           <AdminButton href={status?.localUrl || 'http://localhost:4179'} target="_blank" rel="noreferrer">本机控制台</AdminButton>
           <AdminButton href={status?.externalUrl || 'https://ops.2aran.com/'} target="_blank" rel="noreferrer">Tunnel 入口</AdminButton>
           <AdminButton

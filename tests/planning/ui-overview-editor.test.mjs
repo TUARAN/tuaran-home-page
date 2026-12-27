@@ -223,7 +223,7 @@ test('overview and editor sources retain accessibility and workflow contracts', 
   assert.match(todoBoard, /记录会直接进入规划任务/)
 
   const treeHandler = center.match(/onOpenTree=\{\(\) => \{([\s\S]*?)\}\}/)?.[1] || ''
-  assert.match(treeHandler, /setActiveTab\('tree'\)/)
+  assert.match(treeHandler, /selectTab\('tree'\)/)
   assert.doesNotMatch(treeHandler, /setEditor\(null\)/)
 
   assert.match(modalFocus, /document\.activeElement/)

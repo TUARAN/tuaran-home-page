@@ -94,8 +94,8 @@ test('engineering workspace groups each tool by responsibility without repeated 
   const projects = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/projects')
   const titles = projects.sections.flatMap((section) => section.items.map((item) => item.label))
 
-  assert.deepEqual(titles, ['项目管理', '开发发布', '二级站点', '配置中心', '数据库管理', '对象存储', 'Supabase', '异常监控', '可用性探测', 'Mac 守护', '故障公告', '用量监控', '站点体检', '巡检看板', '安全自查', '逆向测试'])
-  assert.deepEqual(projects.sections.map((section) => section.label), ['规划与交付', '站点与配置', '数据存储', '现场运行', '检查与验证'])
+  assert.deepEqual(titles, ['开发发布', '二级站点', '配置中心', '数据库管理', '对象存储', 'Supabase', '异常监控', '可用性探测', 'Mac 守护', '故障公告', '用量监控', '站点体检', '巡检看板', '安全自查', '逆向测试'])
+  assert.deepEqual(projects.sections.map((section) => section.label), ['开发与配置', '数据存储', '现场运行', '检查与验证'])
   assert.deepEqual(
     projects.sections.filter((section) => section.items.length < 2).map((section) => section.label),
     [],
@@ -145,6 +145,7 @@ test('merged admin tools redirect in middleware without dedicated edge pages', a
       '/admin/self-regulation': '/admin/soft-sticker?tab=self-regulation',
       '/admin/long-compass': '/admin/soft-sticker?tab=notion',
       '/admin/system': '/admin/projects',
+      '/admin/task-pool': '/admin/planning',
       '/admin/portfolio': '/admin/planning?tab=portfolio',
       '/admin/integrations': '/admin/settings?tab=integrations',
       '/admin/deepseek-tasks': '/admin/settings?tab=models',
@@ -337,7 +338,7 @@ test('automation groups task desks and preserves shared pages and tab filters', 
   assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/automation'], undefined)
   const hub = getWorkspaceHubProps('/admin/automation')
   assert.deepEqual(hub.sections.map(({ title, items }) => [title, ...items.map(item => item.title)]), [
-    ['任务总览', '任务台账'],
+    ['任务总览', '东尼任务池', '任务台账'],
     ['自动采集', '东尼抓取'],
     ['自动创作', 'A 股研究', '加密资产研究', '每日生文', '前端周刊'],
     ['自动分发', '内容分发', 'X 自动发布'],
@@ -345,6 +346,7 @@ test('automation groups task desks and preserves shared pages and tab filters', 
     ['运行监控', '运行记录', '模型调用'],
   ])
   for (const [url, parent, child] of [
+    ['/admin/planning?tab=todo', '自动化中心', '东尼任务池'],
     ['/admin/daily-writing', '自动化中心', '每日生文'],
     ['/admin/frontend-weekly', '自动化中心', '前端周刊'],
     ['/admin/ops?tab=calls&provider=deepseek', '自动化中心', '模型调用'],

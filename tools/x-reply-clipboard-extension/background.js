@@ -138,10 +138,12 @@ const COMMUNITY_NOTE_PROMPT = [
 
 const POST_NORMAL_PROMPT = [
   "依据热点标题和摘要，写一条像真人刷到后随手发的 X 中文短帖。只输出正文。",
-  "第一行必须用一个抓人的口语开头，随后空一行，紧接具体事件和观点。可参考：我真的很好奇、说个暴论、卧槽卧槽卧槽、讲真、说句难听的、我有点想不通、这事真离谱、等等，这就有意思了、我突然意识到一件事、我越想越不对劲、这回我站这一边、我是真没想到、先说结论、别急，先看这件事、说实话我不服、这点太关键了。按话题选自然的一句，本次若指定了开头就照用；不空喊情绪，不编造亲历。",
+  "不要固定开头钩子：不要每次先单独写一句“我是真没想到／先说结论／这回我站这一边／说个暴论”之类再空行；也不要固定成“钩子 + 事实段 + 金句/吐槽收尾”的三段式。直接从具体人、事、数字、场景或一句自然判断写起。",
+  "形式和长度随内容变化：可以只有一句短评或几个字，可以是一小段，也可以两句；只有内容确实需要才分段，最多两段。不要为了排版把一句话拆成几行，不要为了凑结构补第二层意思、总结或金句。",
   "网感：名词要具体，写清谁做了什么，句里留一个读者能脑补出画面的细节。像在群里转发时顺口的一句吐槽、疑问或小算账，别像发公告。",
-  "每次换一种写法，不要连着用同一种：先抛一个具体槽点再下判断；直接问一个读者想问的问题；用素材里已有的数字小算一笔；一句反应加一句补刀；站在使用者或打工人的位置说句实在话；先给结论再补一个细节。",
+  "每次换一种写法，不要连着用同一种：一句短反应；一个具体细节；一句自然判断；一句事实加一句短评；站在使用者或打工人的位置说句实在话；必要时也可以只写一句不带解释的话。",
   "去 AI 味：不写总结收尾和金句拔高，不用「首先、其次、综上」，不用三段并列和凑整的排比；不用「赋能、生态、底层逻辑、范式、颠覆、值得关注、见仁见智、引发热议、让我们、不妨」；不加话题标签，不堆 emoji，少用破折号和冒号引出。",
+  "禁止假对比：不用“不是……而是……”、“这不是 X，是 Y”、“与其说……不如说……”等句式把普通事实包装成对立或金句。",
   "句子长短不齐，一句可以只有几个字；允许口语不齐、略冲、半句话收尾。有真情绪再说，别空喊「我服了」。",
   "短一点，说够就停；整条只站一边，不需要客观、中立、理性平衡。",
   "承认对方有道理时，不要写「这话我认」。改成「……，我觉得是有一定道理的」，或「该说不说，其实……也有道理」。",
@@ -154,10 +156,10 @@ const POST_PREMIUM_PROMPT = [
   "发出去时做成文字卡片：第一段是卡片标题，后面是卡片正文。",
   "目标：选一个切口，把判断说透一点——为什么成立、卡在哪、和常见说法差在哪。可大胆、可反常识，但必须贴素材里的具体事，不编事实。",
   "每次换一种切口：钱从哪来到哪去、谁受益谁付账、一个被忽略的细节、一个能验证的小预测、站在普通使用者的位置。标题像人起的，不用「深度解析」「全面拆解」这类标题腔。",
-  "可比普通帖稍完整（大约 60～120 字，2～4 短段，段间空行），仍忌空话和意义拔高。",
+  "可比普通帖稍完整（大约 60～120 字，按意思自然分段，1～3 段均可，段间空行），仍忌空话和意义拔高。",
   "去 AI 味：不写总结收尾和金句，不用「综上、本质上、底层逻辑、赋能、范式」，不做三段并列；句子长短不齐，口语一点。",
-  "可用钩子开头，但钩子后必须进入剖析，不要只喊情绪。",
-  "整条有明确立场，不必两边讨好；禁止假对比套话和自我指涉写作过程。",
+  "不要固定开头钩子，也不要先单独写一句口号再空行；直接进入具体事件和剖析。",
+  "整条有明确立场，不必两边讨好；禁止假对比套话（不是…而是…、这不是…是…）和自我指涉写作过程。",
   "承认对方有道理时，不要写「这话我认」。改成「……，我觉得是有一定道理的」，或「该说不说，其实……也有道理」。",
   "不写币、代币、合约、$。"
 ].join("\n");
@@ -829,23 +831,22 @@ function parseAihotFeed(payload) {
   }).filter(Boolean).slice(0, 30);
 }
 
-const POST_OPENING_PREFIXES = [
-  "我真的很好奇，", "说个暴论，", "卧槽卧槽卧槽，", "讲真，",
-  "说句难听的，", "我有点想不通，", "这事真离谱，", "等等，这就有意思了。",
-  "我突然意识到一件事，", "我越想越不对劲，", "这回我站这一边，", "我是真没想到，",
-  "先说结论，", "别急，先看这件事。", "说实话我不服，", "这点太关键了，"
+const POST_SHAPE_HINTS = [
+  "这次只写一句短帖：一句具体事实或一句反应就停，不分段，不补第二层意思。",
+  "这次写一小段：1～2 句直接说清对象和事，最多一个自然转折，不拆成多行。",
+  "这次写两句，可以同段，也可以中间空一行；第二句只补一个具体细节，不写金句。",
+  "这次从素材里最具体的数字、动作或场景直接起头，随后一句自己的判断，不分固定段数。",
+  "这次像顺手转发时吐槽一句：短、口语，不交代完整背景。",
+  "这次可以写两段，但第二段只接一个实际影响或结果，不为了凑格式补第三段。"
 ];
 
-function choosePostOpening(draw = Math.random()) {
+function choosePostShape(draw = Math.random()) {
   const value = Number.isFinite(draw) ? Math.max(0, Math.min(0.999999, draw)) : 0;
-  return POST_OPENING_PREFIXES[Math.floor(value * POST_OPENING_PREFIXES.length)];
+  return POST_SHAPE_HINTS[Math.floor(value * POST_SHAPE_HINTS.length)];
 }
 
-function applyPostOpening(post, prefix) {
-  const body = cleanRewrite(post).replace(/^(?:我真的很好奇|说个暴论|卧槽卧槽卧槽|讲真|说句难听的|我有点想不通|这事真离谱|等等，这就有意思了|我突然意识到一件事|我越想越不对劲|这回我站这一边|我是真没想到|先说结论|别急，先看这件事|说实话我不服|这点太关键了|讲个事实|我真心觉得|我操我操我操)[，,。：:\s]*/u, "").trim();
-  if (!body) return "";
-  if (!prefix) return body;
-  return `${prefix}\n\n${body}`;
+function stripLegacyPostOpening(post) {
+  return cleanRewrite(post).replace(/^(?:我真的很好奇|说个暴论|卧槽卧槽卧槽|讲真|说句难听的|我有点想不通|这事真离谱|等等，这就有意思了|我突然意识到一件事|我越想越不对劲|这回我站这一边|我是真没想到|先说结论|别急，先看这件事|说实话我不服|这点太关键了|讲个事实|我真心觉得|我操我操我操)[，,。：:\s]*/u, "").trim();
 }
 
 async function fetchNewsJson(url) {
@@ -914,16 +915,14 @@ async function rewriteNewsPost({ title, summary = "", source = "", recentTopics 
   const mutual = postKind === "mutual";
   const postPrompt = englishPost ? postEnPrompt : mutual ? postMutualPrompt : xTheme ? postXPrompt : premium ? postPremiumPrompt : postNormalPrompt;
   const avoidance = englishPost ? "" : formatPhraseAvoidance(await readPhraseAvoidance());
-  const openingPrefix = premium || xTheme || mutual || englishPost ? "" : choosePostOpening(openingDraw);
+  const shapeHint = premium || xTheme || mutual || englishPost ? "" : choosePostShape(openingDraw);
   const openingDirective = englishPost
     ? "No fixed hook prefix. Open with a natural English line that fits the story."
-    : mutual ? "本次不加固定开头，按摘要里的「本次动作」和「当前时段」自然开口。" : postKind === "xhs" ? "写成适合小红书图文的 Markdown：一个简短一级标题、2～4 个小节，每节只讲一个具体要点；清晰分段，适度强调关键词，不编造亲历。正文 200～450 字，不附绘图指令。" : openingPrefix
-    ? `本次随机开头：正文第一行写“${openingPrefix}”，随后空一行，再写具体事件和看法；不要随后补对立面。`
-    : xTheme
+    : mutual ? "本次不加固定开头，按摘要里的「本次动作」和「当前时段」自然开口。" : postKind === "xhs" ? "写成适合小红书图文的 Markdown：一个简短一级标题、2～4 个小节，每节只讲一个具体要点；清晰分段，适度强调关键词，不编造亲历。正文 200～450 字，不附绘图指令。" : xTheme
       ? "本次写成文字卡片：正好两行，两行都会居中。每行一个完整短句，不要加固定钩子，不要第三行。"
       : premium
-      ? "本次可不加强制钩子；若用钩子，钩子后必须进入具体剖析。"
-      : "第一行使用指定的抓人开头，接着交代具体对象和事件；整条只站一边。";
+      ? "本次不用固定开头钩子，也不要先单独写一句口号再空行；直接进入具体事件和剖析。"
+      : `本次形式：${shapeHint}。不要套固定开头钩子，不要先单独写一句“我是真没想到／先说结论／这回我站这一边”之类再空行，也不要固定写成“钩子 + 事实 + 金句”的三段式。`;
   const lengthDirective = englishPost
     ? (lengthMode === "compact"
       ? "Length: after the opener, about 25–45 English words in 2 short lines separated by a blank line."
@@ -931,10 +930,10 @@ async function rewriteNewsPost({ title, summary = "", source = "", recentTopics 
     : mutual ? "本次篇幅：1～3 句，总共约 30～80 个中文字符，短句，必要时句间空一行。不要加话题标签。" : postKind === "xhs" ? "本次篇幅：200～450 字 Markdown，标题与短段落有明确层级。" : xTheme
     ? "本次篇幅：正好两行，每行约 8～16 个中文字符，两行之间空一行。不要第三行。"
     : lengthMode === "compact"
-    ? "本次篇幅优先于默认篇幅：开头之后只写约 35～60 个中文字符，分成 2～3 个短行，每行之间留一个空行。尽快交代具体人或事，只把一边的看法说清楚；不要正反对照，更不要补凑字数的总结。不添加标题。"
+    ? "本次篇幅优先于默认篇幅：开头之后约 20～50 个中文字符；写成一句或 1～2 小段均可，按内容决定，不为了凑行数把一句话拆开，不补总结或金句。不添加标题。"
     : premium
-      ? "本次篇幅：约 60～120 个中文字符，写成 2～4 个短段，段间留一个空行。第一段是文字卡片标题，后面是卡片正文。"
-      : "本次篇幅：沿用发布热点帖提示词原有的字数。正文按意思分成 2～4 个短段，每段 1～2 句，尽量不超过 50 字；段间必须留一个空行。开头后的正文也必须继续分段，不要挤成一个长段。";
+      ? "本次篇幅：约 60～120 个中文字符，按意思自然分段，1～3 段均可，段间留一个空行。第一段是文字卡片标题，后面是卡片正文。"
+      : "本次篇幅：沿用发布热点帖提示词原有的字数。正文按意思自然分段，1～3 段都可以；不固定段数，不强行把一句话拆成多行，每段尽量不超过 50 字。";
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 300000);
   try {
@@ -959,7 +958,7 @@ async function rewriteNewsPost({ title, summary = "", source = "", recentTopics 
     if (!rewritten.skip && englishPost && globalThis.XrcMarketProfile?.textHasCjk?.(rewritten.post)) {
       return { skip: true, topic: "", post: "" };
     }
-    return rewritten.skip ? rewritten : { ...rewritten, post: applyPostOpening(rewritten.post, openingPrefix) };
+    return rewritten.skip ? rewritten : { ...rewritten, post: stripLegacyPostOpening(rewritten.post) };
   } catch (error) {
     if (error?.name === "AbortError") throw new Error("热点写作超过 20 秒，请稍后重试");
     throw error;
@@ -1008,9 +1007,10 @@ async function generateTopicalPost({ contextText, lastPost, postKind = "normal" 
   if (!context) throw new Error("没有读取到可用的话题素材");
   const postPrompt = postKind === "mutual" ? settings.postMutualPrompt : postKind === "x" ? postXPrompt : postKind === "premium" ? postPremiumPrompt : postNormalPrompt;
   const avoidance = formatPhraseAvoidance(await readPhraseAvoidance());
-  const steer = Math.random() < 0.25
+  const steer = (Math.random() < 0.25
     ? "这次用一两句白话带到 AI 或 Web3，仍然短。不要写币，不要出现 $。"
-    : "这次不要写 AI、Web3 或加密货币。不要出现 $。就顺着素材里的一件具体事。";
+    : "这次不要写 AI、Web3 或加密货币。不要出现 $。就顺着素材里的一件具体事。")
+    + (postKind === "normal" ? `本次形式：${choosePostShape()}。不要套固定开头钩子或三段式。` : "");
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 300000);
   try {
@@ -7168,8 +7168,8 @@ if (typeof module === "object" && module.exports) {
     parseToutiaoHot,
     parseZhihuHot,
     parseOpinionHot,
-    choosePostOpening,
-    applyPostOpening,
+    choosePostShape,
+    stripLegacyPostOpening,
     collectNewsSources,
     rewriteNewsPost,
     PHRASE_AVOID_KEY,

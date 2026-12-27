@@ -12,9 +12,9 @@ const planningCenterSource = await readFile(new URL('../../app/(admin)/admin/pla
 test('planning UI publishes the integrated todo and planning views and labels every planning status', async () => {
   const { PLANNING_STATUS_META, PLANNING_TABS } = await loadPlanningUi()
 
-  assert.deepEqual(PLANNING_TABS.map((tab) => tab.id), ['pool', 'todo', 'work', 'portfolio', 'overview', 'roadmap', 'tree', 'history', 'dispatch'])
+  assert.deepEqual(PLANNING_TABS.map((tab) => tab.id), ['pool', 'todo', 'work', 'portfolio'])
   assert.deepEqual(PLANNING_TABS.filter(tab => tab.group === 'schedule').map(tab => tab.id), ['pool', 'todo', 'work'])
-  assert.deepEqual(PLANNING_TABS.filter(tab => tab.group === 'projects').map(tab => tab.id), ['portfolio', 'overview', 'roadmap', 'tree', 'history', 'dispatch'])
+  assert.deepEqual(PLANNING_TABS.filter(tab => tab.group === 'projects').map(tab => tab.id), ['portfolio'])
   assert.match(planningCenterSource, /hidden=\{tab.group !== activeGroup\}/)
   for (const status of ['planned', 'active', 'paused', 'completed', 'archived', 'blocked', 'cancelled', 'doing', 'done', 'open', 'decided', 'superseded']) {
     assert.equal(typeof PLANNING_STATUS_META[status]?.label, 'string')
@@ -39,7 +39,7 @@ test('planning UI formats missing dates and sends safe request errors', async ()
 })
 
 test('planning shell mounts every tab panel and hides inactive panels', () => {
-  assert.match(planningCenterSource, /<ProjectPortfolioConsole embedded \/>/)
+  assert.match(planningCenterSource, /<ProjectDigest /)
   assert.match(
     planningCenterSource,
     /\{PLANNING_TABS\.map\(\(tab\) => \(\s*<div\s+id=\{`planning-panel-\$\{tab\.id\}`\}\s+role="tabpanel"/s,
@@ -62,8 +62,8 @@ test('planning import requires preview and explicit confirmation before apply', 
   assert.match(panelSource, /preview\.milestones[\s\S]*slice\(0, 5\)/)
   assert.match(panelSource, /preview\.events[\s\S]*slice\(0, 5\)/)
   assert.match(panelSource, /existingSourceKeyCounts/)
-  assert.match(planningCenterSource, /<PlanningImportPanel/)
-  assert.match(planningCenterSource, /onApplied=\{reload\}/)
+  assert.doesNotMatch(planningCenterSource, /<PlanningImportPanel/)
+
   for (const route of ['/admin/planning', '/api/admin/planning', '/api/admin/planning/import']) {
     assert.match(verifierSource, new RegExp(`['"]${route}['"]`))
   }
@@ -77,4 +77,33 @@ test('东尼任务池和项目待办共用看板与北京时间日程，保留�
   assert.equal(agendaForDay(snapshot,'2026-12-26').length,0)
   assert.equal(base.tasks.length,1)
   assert.equal(buildTodoBoardModel(snapshot).groups.planned.length,2)
+})
+
+test('old project links open the same form-free digest', async () => {
+  const { planningTab } = await loadPlanningUi()
+  for (const id of ['portfolio', 'overview', 'roadmap', 'tree', 'history', 'dispatch']) {
+    assert.equal(planningTab(id), 'portfolio')
+  }
+  assert.equal(planningTab('invalid'), 'pool')
+  const source = await readFile(new URL('../../app/(admin)/admin/planning/ProjectDigest.jsx', import.meta.url), 'utf8')
+  assert.doesNotMatch(source, /<(form|input|textarea|select)\b|contentEditable|prompt\(/)
+})
+
+test('project digest deduplicates next steps and surfaces blocked tasks before planned work', async () => {
+  const { projectGroups, stepAction } = await import('../../app/(admin)/admin/planning/projectDigest.mjs')
+  const base = { directionId: 'd', projectId: 'p' }
+  const groups = projectGroups({
+    projectCatalog: [{ id: 'p', name: '项目', next: '发布' }, { id: 'q', name: '独立项目' }],
+    projects: [base], directions: [{ id: 'd', title: '方向' }],
+    milestones: [{ ...base, id: 'a', title: '发布', status: 'planned' }, { ...base, id: 'b', status: 'active' }],
+    tasks: [{ milestoneId: 'b', status: 'blocked' }],
+  })
+  assert.equal(groups.length, 2)
+  const row = groups[0].rows[0]
+  assert.equal(row.next, null)
+  assert.equal(row.steps[0].id, 'b')
+  assert.equal(stepAction(row.steps[0]), null)
+  assert.deepEqual(stepAction(row.steps[1]), ['开始', 'active'])
+  assert.deepEqual(stepAction({ status: 'active', tasks: [{ status: 'done' }] }), ['完成', 'completed'])
+  assert.deepEqual(stepAction({ status: 'completed' }), ['重新打开', 'active'])
 })

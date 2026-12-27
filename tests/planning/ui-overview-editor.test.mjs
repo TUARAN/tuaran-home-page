@@ -206,12 +206,12 @@ test('overview and editor sources retain accessibility and workflow contracts', 
   assert.match(editor, /\['critical', '关键'\]/)
   assert.match(overview, /critical:\s*\{ label: '关键', tone: 'danger' \}/)
   const aran = await readFile(new URL('../../app/(admin)/components/Aran.jsx', import.meta.url), 'utf8')
-  assert.match(center, /aran:start/)
+  assert.doesNotMatch(center, /aran:start/)
   assert.doesNotMatch(center, /QuickAddChooser/)
   assert.match(center, /data-planning-modal-background/)
   assert.match(center, /\{PLANNING_TABS\.map\(\(tab\) => \(/)
   assert.match(center, /hidden=\{activeTab !== tab\.id\}/)
-  assert.match(center, /<ModelDispatchConsole embedded \/>/)
+  assert.match(center, /<ProjectDigest /)
   assert.match(center, /changeStatus/)
   assert.match(center, /<PlanningTodoBoard/)
   assert.match(aran, /action: 'create-task'/)
@@ -222,8 +222,8 @@ test('overview and editor sources retain accessibility and workflow contracts', 
   assert.match(center, /aran:planning/)
 
   const treeHandler = center.match(/onOpenTree=\{\(\) => \{([\s\S]*?)\}\}/)?.[1] || ''
-  assert.match(treeHandler, /selectTab\('tree'\)/)
-  assert.doesNotMatch(treeHandler, /setEditor\(null\)/)
+  assert.match(treeHandler, /selectTab\('portfolio'\)/)
+  assert.match(treeHandler, /setEditor\(null\)/)
 
   assert.match(modalFocus, /document\.activeElement/)
   assert.match(modalFocus, /initialFocusRef\.current\?\.focus\(\)/)

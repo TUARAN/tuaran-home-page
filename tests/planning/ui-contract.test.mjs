@@ -13,6 +13,9 @@ test('planning UI publishes the integrated todo and planning views and labels ev
   const { PLANNING_STATUS_META, PLANNING_TABS } = await loadPlanningUi()
 
   assert.deepEqual(PLANNING_TABS.map((tab) => tab.id), ['pool', 'todo', 'work', 'portfolio', 'overview', 'roadmap', 'tree', 'history', 'dispatch'])
+  assert.deepEqual(PLANNING_TABS.filter(tab => tab.group === 'schedule').map(tab => tab.id), ['pool', 'todo', 'work'])
+  assert.deepEqual(PLANNING_TABS.filter(tab => tab.group === 'projects').map(tab => tab.id), ['portfolio', 'overview', 'roadmap', 'tree', 'history', 'dispatch'])
+  assert.match(planningCenterSource, /hidden=\{tab.group !== activeGroup\}/)
   for (const status of ['planned', 'active', 'paused', 'completed', 'archived', 'blocked', 'cancelled', 'doing', 'done', 'open', 'decided', 'superseded']) {
     assert.equal(typeof PLANNING_STATUS_META[status]?.label, 'string')
     assert.equal(typeof PLANNING_STATUS_META[status]?.tone, 'string')

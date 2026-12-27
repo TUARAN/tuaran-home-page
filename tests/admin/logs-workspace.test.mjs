@@ -59,7 +59,8 @@ test('任务中心整合任务台账、最近运行和模型调用记录', () =>
 })
 
 test('模型服务归入配置中心，调用记录回到任务中心', () => {
-  assert.match(opsConsole, /自动化列表/)
+  assert.match(opsConsole, /title="任务台账"/)
+  assert.match(taskCenterClient, /<TaskNavigation activeGroup="execution"/)
   assert.doesNotMatch(opsConsole, /<h2[^>]*>最近运行/)
   assert.match(opsConsole, /href="\/admin\/ops\?tab=runs"/)
   assert.match(modelClient, /DeepSeek 密钥/)

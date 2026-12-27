@@ -91,8 +91,8 @@ function TreeNode({ node, depth, expanded, onToggle, onEdit, onArchive, onCreate
           </div>
           <div className="flex flex-wrap items-center gap-0.5 pl-8 xl:justify-end xl:pl-0">
             {capabilities.canLinkProject ? <NodeAction icon={IconLink} onClick={() => onLinkProject(node)}>关联项目</NodeAction> : null}
-            {capabilities.canAddMilestone ? <NodeAction icon={IconPlus} onClick={() => onCreate('milestone', { directionId: node.directionId, projectId: node.projectId })}>添加里程碑</NodeAction> : null}
-            {capabilities.canAddTask ? <NodeAction icon={IconPlus} onClick={() => onCreate('task', { directionId: node.directionId, projectId: node.projectId, milestoneId: node.id })}>添加任务</NodeAction> : null}
+            {capabilities.canAddMilestone ? <NodeAction icon={IconPlus} onClick={() => onCreate('milestone', { directionId: node.directionId, projectId: node.projectId })}>和阿燃定里程碑</NodeAction> : null}
+            {capabilities.canAddTask ? <NodeAction icon={IconPlus} onClick={() => onCreate('task', { directionId: node.directionId, projectId: node.projectId, milestoneId: node.id })}>让阿燃记待办</NodeAction> : null}
             {capabilities.canAddDependency ? <NodeAction icon={IconGitBranch} onClick={() => onCreateDependency(node)}>添加依赖</NodeAction> : null}
             <NodeAction icon={IconPencil} onClick={() => onEdit(node)}>编辑</NodeAction>
             <AdminButton type="button" size="sm" variant="ghost" className="text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40" onClick={() => onArchive(node)}>
@@ -185,7 +185,7 @@ export default function PlanningTree({ snapshot, onEdit, onArchive, onCreate, on
           icon={IconGitBranch}
           title="还没有规划树"
           description="先添加一个方向，再从方向节点关联项目。"
-          action={<AdminButton type="button" variant="primary" onClick={() => onCreate('direction')}>添加方向</AdminButton>}
+          action={<AdminButton type="button" variant="primary" onClick={() => onCreate('direction')}>告诉阿燃目标</AdminButton>}
         />
       )}
     </section>

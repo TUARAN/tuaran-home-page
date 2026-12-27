@@ -526,6 +526,10 @@
       .trim();
   }
 
+  function formatNaturalParagraphs(value) {
+    return preserveLines(value).split(/\n+/u).map((line) => line.trim()).filter(Boolean).join("\n\n");
+  }
+
   function formatEnPost(value) {
     const lines = preserveLines(value)
       .replace(/[$＄][A-Za-z][A-Za-z0-9]{0,20}/gu, "")
@@ -539,37 +543,12 @@
   }
 
   function formatShortPost(value) {
-    const original = preserveLines(value).split("\n").filter(Boolean);
-    const totalLength = Array.from(original.join("")).length;
-    const maxLineLength = totalLength > 48 ? 24 : 30;
-    const lines = [];
-    for (const line of original) {
-      if (Array.from(line).length <= maxLineLength) {
-        lines.push(line);
-        continue;
-      }
-      const clauses = line.match(/[^，,。！？!?；;]+[，,。！？!?；;]*/gu) || [line];
-      let current = "";
-      for (const clause of clauses) {
-        if (current && Array.from(current).length >= 10 && Array.from(current + clause).length > maxLineLength) {
-          lines.push(current);
-          current = "";
-        }
-        current += clause;
-        if (/[。！？!?；;]$/u.test(clause) && Array.from(current).length >= 12) {
-          lines.push(current);
-          current = "";
-        }
-      }
-      if (current) lines.push(current);
-    }
-    return lines.join("\n\n");
+    return formatNaturalParagraphs(value);
   }
 
   function simplifyPostRhetoric(value) {
-    const text = preserveLines(value);
-    const prefix = text.match(/^(?:说个暴论[，,]|讲个事实[，,]|我真心觉得)/u)?.[0] || "";
-    const body = text.slice(prefix.length)
+    const text = preserveLines(value).replace(/^(?:我真的很好奇|说个暴论|卧槽卧槽卧槽|讲真|说句难听的|我有点想不通|这事真离谱|等等，这就有意思了|我突然意识到一件事|我越想越不对劲|这回我站这一边|我是真没想到|先说结论|别急，先看这件事|说实话我不服|这点太关键了|讲个事实|我真心觉得|我操我操我操)[，,。：:\s]*/u, "").trim();
+    const body = text
       .replace(/(^|[。！？\n])(?:这|那|它|此事|这件事)?更像([^，,。！？\n]+?)[，,]\s*(?:而非|而不是)[^。！？\n]+/gu, "$1$2")
       .replace(/(^|[。！？\n])(?:这|那|它|此事|这件事)?不是[^，,。！？\n]+[，,]\s*而是([^。！？\n]+)/gu, "$1$2")
       .replace(/(^|[。！？\n])与其说[^，,。！？\n]+[，,]?\s*不如说([^。！？\n]+)/gu, "$1$2")
@@ -578,7 +557,7 @@
       .replace(/(^|[。！？\n，,])最(?:厉害|了不起|牛)的地方是[^。！？\n]+[。！？]/gu, "$1真厉害。")
       .replace(/[，,]这比[^。！？\n]+更能说明[^。！？\n]*分量([。！？])/gu, "，太有分量了$1")
       .replace(/[，,]这比[^。！？\n]+更能说明[^。！？\n]+([。！？])/gu, "$1");
-    const revised = `${prefix}${body}`;
+    const revised = body;
     const emptyCoda = revised.match(/(^|[。！？\n])[^。！？\n]*(?:最.{1,8}的那一环|先跑的就是|最后买单的还是)[^。！？\n]*[。！？]?$/u);
     if (!emptyCoda) return revised;
     const cutoff = emptyCoda.index + (/[。！？]/u.test(emptyCoda[1]) ? 1 : 0);
@@ -595,50 +574,11 @@
   }
 
   function formatModelPost(value) {
-    const text = preserveLines(value);
-    if (!text) return "";
-    return text.split(/\n+/u).flatMap((paragraph) => {
-      const sentences = paragraph.match(/[^。！？!?]+[。！？!?]+[”’」』]?|[^。！？!?]+$/gu) || [paragraph];
-      return sentences.flatMap((sentence) => {
-        if (Array.from(sentence).length <= 60) return [sentence.trim()];
-        const clauses = sentence.match(/[^，；,;]+[，；,;]?/gu) || [sentence];
-        const lines = [];
-        let line = "";
-        for (const clause of clauses) {
-          if (line && Array.from(line + clause).length > 50) {
-            lines.push(line.trim());
-            line = "";
-          }
-          line += clause;
-        }
-        if (line) lines.push(line.trim());
-        return lines;
-      });
-    }).filter(Boolean).join("\n\n");
+    return formatNaturalParagraphs(value);
   }
 
   function formatCompactPost(value) {
-    const text = preserveLines(value);
-    if (!text) return "";
-    const lines = text.split(/\n+/u).map((line) => line.trim()).filter(Boolean);
-    if (lines.length >= 2 && /^(?:我真的很好奇|说个暴论|卧槽卧槽卧槽|讲真|说句难听的|我有点想不通|这事真离谱|等等，这就有意思了|我突然意识到一件事|我越想越不对劲|这回我站这一边|我是真没想到|先说结论|别急，先看这件事|说实话我不服|这点太关键了)/u.test(lines[0])) return lines.join("\n\n");
-    if (lines.length >= 3 && lines.length <= 4) return lines.join("\n\n");
-    const characters = Array.from(lines.join(""));
-    if (characters.length < 24) return lines.join("\n\n");
-    const count = characters.length >= 56 ? 4 : 3;
-    const result = [];
-    let offset = 0;
-    for (let index = 0; index < count - 1; index += 1) {
-      const remaining = count - index;
-      const ideal = offset + Math.round((characters.length - offset) / remaining);
-      const nearPunctuation = Array.from({ length: 9 }, (_, n) => ideal - 4 + n)
-        .filter((position) => position > offset + 5 && position < characters.length - (remaining - 1) * 6 && /[，,。！？!?；;]/u.test(characters[position - 1]));
-      const split = nearPunctuation.sort((a, b) => Math.abs(a - ideal) - Math.abs(b - ideal))[0] || ideal;
-      result.push(characters.slice(offset, split).join(""));
-      offset = split;
-    }
-    result.push(characters.slice(offset).join(""));
-    return result.join("\n\n");
+    return formatNaturalParagraphs(value);
   }
 
   function normalized(value) {

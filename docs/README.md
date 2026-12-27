@@ -22,6 +22,7 @@
 | [resource-book-reader.md](specs/resource-book-reader.md) | 资源书籍阅读结构、目录与组件 |
 | [branch-management.md](specs/branch-management.md) | 分支命名、生命周期、数量上限、合并后清理与归档（后台 `/admin/books/branch-rules`） |
 | [admin-books.md](specs/admin-books.md) | 后台书籍式手册目录、正本与阅读入口（后台 `/admin/books`） |
+| [interaction-action-reuse.md](specs/interaction-action-reuse.md) | 大互动任务动作契约、平台适配与复用阶段记录 |
 
 ## runbooks
 

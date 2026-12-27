@@ -133,6 +133,7 @@ test('merged admin tools redirect in middleware without dedicated edge pages', a
     Object.fromEntries(Object.entries(ADMIN_LEGACY_REDIRECTS).filter(([path]) => path.startsWith('/admin/'))),
     {
       '/admin/ai-workspace': '/admin/projects',
+      '/admin/books/annual-review': '/changelog',
       '/admin/data': '/admin/operations',
       '/admin/access': '/admin/operations',
       '/admin/private-data': '/admin/personal',
@@ -211,7 +212,6 @@ test('handbook workspace groups writing, branch, design and site books', () => {
       '/admin/books/security-standards',
       '/admin/books/architecture',
       '/admin/books/memory',
-      '/admin/books/annual-review',
     ],
   )
   assert.deepEqual(books.sections.map((section) => section.label), ['现行规则', '站点认知'])

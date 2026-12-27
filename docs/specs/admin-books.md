@@ -42,7 +42,6 @@ AI 协作时，规则入口必须唯一。手册页散落在内容和工程工�
 | 安全规范 | `/admin/books/security-standards` | `lib/admin/securityStandards.js` |
 | 站点架构 | `/admin/books/architecture` | 页面数据 `app/(admin)/admin/books/architecture/data.js` |
 | 站点记忆 | `/admin/books/memory` | D1 `site_memory_versions`，经 `/api/admin/site-memory` 读取 |
-| 智能体年终述职 | `/admin/books/annual-review` | `docs/context/annual-review-2026.md` |
 
 旧地址：`/admin/research-methods`、`/admin/research-style`、`/admin/branch-rules`、`/admin/design`、`/admin/cloudflare-personal-site-map`、`/admin/context-memory`。
 

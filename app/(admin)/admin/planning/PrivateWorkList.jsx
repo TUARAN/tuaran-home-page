@@ -21,7 +21,7 @@ async function request(url, options) {
 
 const inputClass = 'w-full rounded-lg border bg-[var(--admin-surface)] px-3 py-2 text-sm text-[var(--admin-ink)]'
 
-export default function PrivateWorkList() {
+export default function PrivateWorkList({ renderAgenda }) {
   const [date, setDate] = useState(todayInShanghai)
   const [items, setItems] = useState([])
   const [draft, setDraft] = useState({ title: '', details: '' })
@@ -86,6 +86,7 @@ export default function PrivateWorkList() {
         </div>
       </div>
 
+      {renderAgenda?.(date)}
       {error ? <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800">{error}</p> : null}
       {loading ? <p className="text-sm text-[var(--admin-muted)]">正在加载工作清单…</p> : null}
 

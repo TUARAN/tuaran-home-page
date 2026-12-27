@@ -1,0 +1,154 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { seed } from '../lib/admin/taskPool/seed.mjs'
+import { valid, schedule, effort } from '../lib/admin/taskPool/plan.mjs'
+import { handlePool } from '../lib/admin/taskPool/store.mjs'
+import { snapshot } from '../scripts/task-pool/quota.mjs'
+const now = Date.now()
+const windowFor = (left, hrs = 12) => ({ left, at: now, reset: now + hrs * 3600000 })
+test('储备任务唯一、有验收要求且默认不执行', () => {
+  const data = seed()
+  assert.equal(data.tasks.length, 36)
+  assert.ok(valid(data))
+  assert.equal(schedule(data, [windowFor(100)], now, true).queue.length, 0)
+  data.tasks.push(data.tasks[0])
+  assert.equal(valid(data), false)
+})
+test('最低窗口、保留线与累计预算', () => {
+  const d = seed()
+  for (let left = 0; left <= 100; left++) {
+    const a = schedule(d, [windowFor(100), windowFor(left)], now)
+    assert.ok(a.queue.reduce((s, t) => s + effort[t.size], 0) <= Math.max(0, left - 20))
+    if (left <= 20) assert.equal(a.queue.length, 0)
+  }
+})
+test('临近重置只改变同优先级排序，不提前释放下周期预算', () => {
+  const d = seed()
+  assert.equal(schedule(d, [windowFor(94)], now).queue[0].size, '中')
+  assert.equal(schedule(d, [windowFor(94, 1)], now).queue[0].size, '小')
+  assert.deepEqual(schedule(d, [windowFor(100, 0)], now).queue, [])
+})
+test('手动余量、过期、缺失、非授权和其他模型不会触发无人值守', () => {
+  const d = seed()
+  d.tasks[0].auto = true
+  d.manual.Codex = windowFor(98)
+  assert.ok(schedule(d, [], now).queue.length)
+  for (const live of [[], [windowFor(20)], [{ ...windowFor(90), at: now - 16 * 60000 }]]) {
+    assert.deepEqual(schedule(d, live, now, true).queue, [])
+  }
+  assert.deepEqual(schedule(d, [windowFor(97)], now, true).queue, [d.tasks[0]])
+  d.tasks[0].model = 'Claude'
+  assert.equal(valid(d), false)
+  assert.equal(schedule(d, [windowFor(97)], now, true).queue.length, 0)
+})
+test('日志仅提取有效额度窗口', () => {
+  const r = {
+    limit_id: 'codex',
+    primary: { used_percent: 2.2, resets_at: 1900000000, window_minutes: 300 },
+    secondary: null,
+  }
+  const e = { timestamp: new Date(now).toISOString(), payload: { type: 'token_count', rate_limits: r } }
+  assert.deepEqual(snapshot(e), [{ left: 97, reset: 1900000000000, at: now, minutes: 300 }])
+  r.primary.used_percent = -1
+  assert.deepEqual(snapshot(e), [])
+})
+test('站长权限、同源、持久化、输入约束与版本冲突', async () => {
+  const db = new DatabaseSync(':memory:')
+  db.exec('CREATE TABLE site_settings(key TEXT PRIMARY KEY,value TEXT,updated_at INTEGER,updated_by TEXT)')
+  const deps = {
+    getOwnerOrReject: () => ({ ok: true, user: { login: 'test' } }),
+    getD1: () => ({
+      prepare(sql) {
+        const stmt = db.prepare(sql)
+        return {
+          bind: (...args) => ({ first: () => stmt.get(...args), run: () => ({ meta: stmt.run(...args) }) }),
+        }
+      },
+    }),
+  }
+  const url = 'https://test.invalid'
+  const post = (body, origin = url) =>
+    handlePool(
+      new Request(url, {
+        method: 'POST',
+        headers: { origin, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      deps,
+    )
+  const read = () => handlePool(new Request(url), deps)
+  const denied = await handlePool(new Request(url), {
+    getOwnerOrReject: () => ({ ok: false, response: new Response(null, { status: 403 }) }),
+  })
+  assert.equal(denied.status, 403)
+  const d = await (await read()).json()
+  assert.equal((await post(d, 'https://other.invalid')).status, 403)
+  assert.equal((await post({ ...d, reserve: 0 })).status, 400)
+  d.tasks[0].title = '修改任务'
+  assert.equal((await post(d)).status, 200)
+  assert.equal((await post(d)).status, 409)
+  const saved = await (await read()).json()
+  assert.equal(saved.revision, 1)
+  assert.equal(saved.tasks[0].title, '修改任务')
+  db.close()
+})
+
+test('开发预览不访问线上数据', async () => {
+  const response = await handlePool(new Request('http://localhost'), {
+    getOwnerOrReject: () => ({ ok: true, localPreview: true }),
+    getD1: () => {
+      throw Error('预览不能连接 D1')
+    },
+  })
+  const body = await response.json()
+  assert.equal(body.preview, true)
+  assert.ok(valid(body))
+})
+
+test('计划开始日之前不参与调度', () => {
+  const d = seed()
+  d.tasks = [{ ...d.tasks[0], day: '2026-12-28', auto: true }]
+  const at = Date.parse('2026-12-27T15:59:00Z')
+  const w = { left: 90, reset: at + 3600000, at }
+  assert.equal(schedule(d, [w], at, true).queue.length, 0)
+  assert.equal(schedule(d, [w], at + 60000, true).queue.length, 1)
+  d.tasks[0].day = '2026-02-30'
+  assert.equal(valid(d), false)
+})
+
+test('设备只写额度，拒绝无授权、额外字段和旧快照回滚', async () => {
+  const { writeQuota, readQuota } = await import('../lib/admin/taskPool/onlineQuota.mjs')
+  const { createHash, randomBytes } = await import('node:crypto')
+  const db = new DatabaseSync(':memory:')
+  db.exec('CREATE TABLE site_settings(key TEXT PRIMARY KEY,value TEXT,updated_at INTEGER,updated_by TEXT)')
+  const key = randomBytes(32).toString('hex')
+  db.prepare('INSERT INTO site_settings(key,value) VALUES(?,?)').run(
+    'private.tony-quota.writer-sha256',
+    createHash('sha256').update(key).digest('hex'),
+  )
+  const getD1 = () => ({
+    prepare(sql) {
+      const stmt = db.prepare(sql)
+      return { bind: (...args) => ({ first: () => stmt.get(...args), run: () => stmt.run(...args) }) }
+    },
+  })
+  const send = async (w, token = key) =>
+    (
+      await writeQuota(
+        new Request('https://example.org', {
+          method: 'PUT',
+          headers: { authorization: 'Bearer ' + token },
+          body: JSON.stringify([w]),
+        }),
+        getD1,
+      )
+    ).status
+  const w = { ...windowFor(77), minutes: 10080 }
+  assert.equal(await send(w, '0'.repeat(64)), 403)
+  assert.equal(await send({ ...w, content: 'x' }), 400)
+  assert.equal(await send(w), 204)
+  assert.equal(await send({ ...w, at: w.at - 10000, left: 34 }), 204)
+  assert.deepEqual(await readQuota(getD1()), [w])
+  db.close()
+})

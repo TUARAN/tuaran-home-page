@@ -166,7 +166,10 @@ test('知乎背景任务复用页签、切到信息流、预留并完成收到�
   assert.equal(f.storage.zhiaState.like.needsReview, true)
   assert.equal(f.storage.zhiaState.like.pending.targetId, 'question:1')
   assert.equal(f.storage.zhiaState.feedSeen.writer.like[0], 'question:1')
-  assert.ok(f.storage.zhiaState.like.nextAt >= Date.now() + 10 * 60000)
+  // 冷却时间从预留时刻开始，异步写入完成时可能已跨过毫秒边界。
+  const { pending, nextAt } = f.storage.zhiaState.like
+  assert.ok(Number.isFinite(pending.at) && pending.at > 0)
+  assert.ok(nextAt >= pending.at + 10 * 60000)
   await assert.rejects(f.ctx.reserveZhihuFeed({ task: 'like', account: 'writer', targetId: 'question:2' }), /待核对/)
   const completed = await f.ctx.completeZhihuTaskCycle({
     task: 'like', username: 'writer', targetId: 'question:1', result: 'success', eventId: 'zhihu-like-0001', occurredAt: Date.now()

@@ -222,7 +222,7 @@ test('overview and editor sources retain accessibility and workflow contracts', 
   assert.match(center, /aran:planning/)
 
   const treeHandler = center.match(/onOpenTree=\{\(\) => \{([\s\S]*?)\}\}/)?.[1] || ''
-  assert.match(treeHandler, /setActiveTab\('tree'\)/)
+  assert.match(treeHandler, /selectTab\('tree'\)/)
   assert.doesNotMatch(treeHandler, /setEditor\(null\)/)
 
   assert.match(modalFocus, /document\.activeElement/)

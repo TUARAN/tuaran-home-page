@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import TaskNavigation from './TaskNavigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { AdminButton, AdminPage } from '../../components/ui'
@@ -32,6 +32,7 @@ function errorMessage(error) {
 
 export default function PlanningCenter({ initialTab = 'overview' }) {
   const [activeTab, setActiveTab] = useState(() => PLANNING_TABS.some((item) => item.id === initialTab) ? initialTab : 'overview')
+  const activeGroup = PLANNING_TABS.find((tab) => tab.id === activeTab).group
   const [poolTasks, setPoolTasks] = useState([])
   const poolEditor = useRef(null)
   const acceptTasks = useCallback((tasks, edit) => {
@@ -216,8 +217,8 @@ export default function PlanningCenter({ initialTab = 'overview' }) {
       <div ref={backgroundRef} data-planning-modal-background data-planning-focus-fallback tabIndex={-1}>
         <AdminPage
       title="东尼任务池"
-      description="从收集想法到排期、执行与验收。看板与日历共用任务记录。"
-      actions={['pool','portfolio','work'].includes(activeTab) ? <Link href="/admin/ops" className="text-sm underline">自动化任务台账</Link> : (
+      description="按额度安排任务，在执行记录里查台账和日志，在项目规划里管理进度。"
+      actions={['pool','portfolio','work'].includes(activeTab) ? null : (
         <>
           <AdminButton type="button" onClick={() => setImportPanel(true)}>
             初始化数据
@@ -226,11 +227,13 @@ export default function PlanningCenter({ initialTab = 'overview' }) {
       )}
         >
           <div className="flex flex-col gap-4">
+        <TaskNavigation activeGroup={activeGroup} selectTab={selectTab} />
         <div role="tablist" aria-label="规划中心视图" className="flex flex-wrap gap-2">
           {PLANNING_TABS.map((tab) => (
             <button
               key={tab.id}
               id={`planning-tab-${tab.id}`}
+              hidden={tab.group !== activeGroup}
               type="button"
               role="tab"
               aria-selected={activeTab === tab.id}
@@ -321,7 +324,7 @@ export default function PlanningCenter({ initialTab = 'overview' }) {
           onSave={saveEditor}
           onClose={() => setEditor(null)}
           onOpenTree={() => {
-            setActiveTab('tree')
+            selectTab('tree')
           }}
         />
       ) : null}

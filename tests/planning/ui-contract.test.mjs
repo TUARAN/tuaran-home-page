@@ -12,7 +12,7 @@ const planningCenterSource = await readFile(new URL('../../app/(admin)/admin/pla
 test('planning UI publishes the integrated todo and planning views and labels every planning status', async () => {
   const { PLANNING_STATUS_META, PLANNING_TABS } = await loadPlanningUi()
 
-  assert.deepEqual(PLANNING_TABS.map((tab) => tab.id), ['portfolio', 'work', 'todo', 'overview', 'roadmap', 'tree', 'history', 'dispatch'])
+  assert.deepEqual(PLANNING_TABS.map((tab) => tab.id), ['pool', 'todo', 'work', 'portfolio', 'overview', 'roadmap', 'tree', 'history', 'dispatch'])
   for (const status of ['planned', 'active', 'paused', 'completed', 'archived', 'blocked', 'cancelled', 'doing', 'done', 'open', 'decided', 'superseded']) {
     assert.equal(typeof PLANNING_STATUS_META[status]?.label, 'string')
     assert.equal(typeof PLANNING_STATUS_META[status]?.tone, 'string')
@@ -64,4 +64,14 @@ test('planning import requires preview and explicit confirmation before apply', 
   for (const route of ['/admin/planning', '/api/admin/planning', '/api/admin/planning/import']) {
     assert.match(verifierSource, new RegExp(`['"]${route}['"]`))
   }
+})
+
+test('东尼任务池和项目待办共用看板与北京时间日程，保留各自编辑来源',async()=>{
+  const { unifiedPlanning, agendaForDay, buildTodoBoardModel }=await loadPlanningUi()
+  const base={tasks:[{id:'project-task',title:'项目任务',plannedAt:Date.parse('2026-12-26T16:00:00Z'),status:'planned'}],milestones:[],projects:[]}
+  const snapshot=unifiedPlanning(base,[{id:'abc',stage:'已准备',title:'模型任务',day:'2026-12-27',priority:2}])
+  assert.deepEqual(agendaForDay(snapshot,'2026-12-27').map(t=>t.id),['project-task','pool:abc'])
+  assert.equal(agendaForDay(snapshot,'2026-12-26').length,0)
+  assert.equal(base.tasks.length,1)
+  assert.equal(buildTodoBoardModel(snapshot).groups.planned.length,2)
 })

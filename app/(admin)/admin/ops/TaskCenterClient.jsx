@@ -2,6 +2,7 @@
 
 import { useSearchParams } from 'next/navigation'
 
+import TaskNavigation from '../planning/TaskNavigation'
 import AdminSubnav from '../../components/AdminSubnav'
 import { AdminPage } from '../../components/ui'
 import LogsClient from '../logs/LogsClient'
@@ -26,8 +27,9 @@ export default function TaskCenterClient() {
   }
 
   return (
-    <AdminPage title="任务中心" description="从任务登记到运行与调用记录，在同一处完成观测和排查。">
-      <AdminSubnav label="任务中心视图" items={TABS} activeId={activeTab} />
+    <AdminPage title="东尼任务池" description="从任务登记到运行与调用记录，在同一处完成观测和排查。">
+      <TaskNavigation activeGroup="execution" />
+      <AdminSubnav label="执行记录视图" items={TABS} activeId={activeTab} />
       {activeTab === 'tasks' ? <OpsConsoleClient embedded /> : null}
       {activeTab === 'runs' ? <LogsClient key="runs" initialTab="runs" embedded /> : null}
       {activeTab === 'calls' ? (

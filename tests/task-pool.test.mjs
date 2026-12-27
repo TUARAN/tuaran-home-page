@@ -116,3 +116,39 @@ test('计划开始日之前不参与调度', () => {
   d.tasks[0].day = '2026-02-30'
   assert.equal(valid(d), false)
 })
+
+test('设备只写额度，拒绝无授权、额外字段和旧快照回滚', async () => {
+  const { writeQuota, readQuota } = await import('../lib/admin/taskPool/onlineQuota.mjs')
+  const { createHash, randomBytes } = await import('node:crypto')
+  const db = new DatabaseSync(':memory:')
+  db.exec('CREATE TABLE site_settings(key TEXT PRIMARY KEY,value TEXT,updated_at INTEGER,updated_by TEXT)')
+  const key = randomBytes(32).toString('hex')
+  db.prepare('INSERT INTO site_settings(key,value) VALUES(?,?)').run(
+    'private.tony-quota.writer-sha256',
+    createHash('sha256').update(key).digest('hex'),
+  )
+  const getD1 = () => ({
+    prepare(sql) {
+      const stmt = db.prepare(sql)
+      return { bind: (...args) => ({ first: () => stmt.get(...args), run: () => stmt.run(...args) }) }
+    },
+  })
+  const send = async (w, token = key) =>
+    (
+      await writeQuota(
+        new Request('https://example.org', {
+          method: 'PUT',
+          headers: { authorization: 'Bearer ' + token },
+          body: JSON.stringify([w]),
+        }),
+        getD1,
+      )
+    ).status
+  const w = { ...windowFor(77), minutes: 10080 }
+  assert.equal(await send(w, '0'.repeat(64)), 403)
+  assert.equal(await send({ ...w, content: 'x' }), 400)
+  assert.equal(await send(w), 204)
+  assert.equal(await send({ ...w, at: w.at - 10000, left: 34 }), 204)
+  assert.deepEqual(await readQuota(getD1()), [w])
+  db.close()
+})

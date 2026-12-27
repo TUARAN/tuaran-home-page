@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { AdminButton, AdminPage } from '../../components/ui'
@@ -269,7 +270,7 @@ export default function PlanningCenter({ initialTab = 'overview' }) {
         <AdminPage
       title="东尼任务池"
       description="从收集想法到排期、执行与验收。看板与日历共用任务记录。"
-      actions={['pool','portfolio','work'].includes(activeTab) ? <a href="/admin/ops" className="text-sm underline">自动化任务台账</a> : (
+      actions={['pool','portfolio','work'].includes(activeTab) ? <Link href="/admin/ops" className="text-sm underline">自动化任务台账</Link> : (
         <>
           <AdminButton type="button" onClick={() => setImportPanel(true)}>
             初始化数据

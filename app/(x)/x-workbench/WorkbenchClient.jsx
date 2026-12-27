@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 
 import XPage from './XPage'
 import MonitorSection from './MonitorSection'
+import PlatformDataBoard from './PlatformDataBoard'
 import AgentRobotAvatar from './AgentRobotAvatar'
 import RoundtableHall from '../../(site)/resources/big-interaction-whitepaper/roundtable/RoundtableHall'
 import { call, compact } from './api'
@@ -132,6 +133,7 @@ export default function WorkbenchClient() {
               </div>
             </div>
           </section>
+          <PlatformDataBoard />
           <section id="platforms" className={u.section} aria-label="平台">
             <div className={u.sectionHead}>
         <span className={u.sectionMark} aria-hidden="true" />

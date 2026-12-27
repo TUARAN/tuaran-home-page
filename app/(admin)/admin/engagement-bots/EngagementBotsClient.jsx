@@ -5,7 +5,6 @@ import Link from 'next/link'
 import {
   IconCheck,
   IconPlayerPlay,
-  IconPlus,
   IconRefresh,
   IconTrash,
   IconX,
@@ -123,6 +122,8 @@ export default function EngagementBotsClient() {
 
   useEffect(() => {
     load()
+    window.addEventListener('aran:engagement-bots', load)
+    return () => window.removeEventListener('aran:engagement-bots', load)
   }, [load])
 
   const prefixText = useMemo(
@@ -182,7 +183,7 @@ export default function EngagementBotsClient() {
 
   async function saveBot(event) {
     event.preventDefault()
-    if (!form.displayName.trim() || !form.voicePrompt.trim() || (!form.id && !form.slug.trim())) {
+    if (!form.displayName.trim() || !form.voicePrompt.trim() || !form.id) {
       setError('人设需要标识、昵称和说话方式。')
       return
     }
@@ -191,7 +192,7 @@ export default function EngagementBotsClient() {
     setMessage('')
     try {
       const response = await fetch('/api/admin/engagement-bots', {
-        method: form.id ? 'PATCH' : 'POST',
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         body: JSON.stringify(form),
@@ -199,7 +200,7 @@ export default function EngagementBotsClient() {
       const data = await readJson(response)
       if (!response.ok) throw new Error(data?.error || `HTTP_${response.status}`)
       setForm(EMPTY_FORM)
-      setMessage(form.id ? '人设已更新。' : '人设已添加。')
+      setMessage('人设已更新。')
       await load()
     } catch (reason) {
       setError(reason?.message || 'SAVE_FAILED')
@@ -394,7 +395,7 @@ export default function EngagementBotsClient() {
             </form>
           </Section>
 
-          <Section title={form.id ? '编辑人设' : '新增人设'} description="昵称会出现在评论区。说话方式只给 DeepSeek，不对外展示。">
+          {form.id ? <Section title="编辑人设"  description="昵称会出现在评论区。说话方式只给 DeepSeek，不对外展示。">
             {form.id ? (
               <button type="button" onClick={() => setForm(EMPTY_FORM)} className="mb-3 text-xs text-[#858779]" aria-label="取消编辑">
                 <IconX size={14} className="mr-1 inline" />
@@ -402,20 +403,7 @@ export default function EngagementBotsClient() {
               </button>
             ) : null}
             <form onSubmit={saveBot} className="space-y-4">
-              {!form.id ? (
-                <Field label="标识（英文）">
-                  <input
-                    required
-                    maxLength={32}
-                    value={form.slug}
-                    onChange={(event) => setForm((current) => ({ ...current, slug: event.target.value }))}
-                    className={inputClass}
-                    placeholder="wanfeng"
-                  />
-                </Field>
-              ) : (
-                <p className="text-xs text-[#858779]">标识：{form.slug}</p>
-              )}
+              <p className="text-xs text-[#858779]">标识：{form.slug}</p>
               <Field label="昵称">
                 <input
                   required
@@ -446,11 +434,13 @@ export default function EngagementBotsClient() {
                 启用此人设
               </label>
               <AdminButton type="submit" variant="primary" disabled={saving || !persistent}>
-                {form.id ? <IconCheck size={15} /> : <IconPlus size={15} />}
-                {saving ? '保存中…' : form.id ? '保存人设' : '添加人设'}
+                <IconCheck size={15} />
+                {saving ? '保存中…' : '保存人设'}
               </AdminButton>
             </form>
-          </Section>
+          </Section> : <Section title="评论人设" description="告诉阿燃昵称、英文标识和说话方式。保存后默认停用。">
+            <AdminButton onClick={() => window.dispatchEvent(new CustomEvent('aran:start', { detail: '人设 ' }))}>和阿燃聊聊人设</AdminButton>
+          </Section>}
         </div>
 
         <div className="min-w-0">

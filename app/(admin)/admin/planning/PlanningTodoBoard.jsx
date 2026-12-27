@@ -1,15 +1,14 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   IconCheck,
   IconCircleCheck,
   IconGripVertical,
-  IconPlus,
   IconSearch,
 } from '@tabler/icons-react'
 
-import { AdminButton, EmptyState, StatusPill } from '../../components/ui'
+import { EmptyState, StatusPill } from '../../components/ui'
 import { buildTodoBoardModel, formatPlanningDate } from './planningUi'
 
 const COLUMNS = [
@@ -68,25 +67,14 @@ function TodoCard({ item, moving, onEdit, onMove, onDragStart, onDragEnd }) {
   )
 }
 
-export default function PlanningTodoBoard({ snapshot, onCreateTask, onEdit, onStatusChange }) {
-  const availableMilestones = useMemo(() => (snapshot.milestones || []).filter((item) => (
-    !['completed', 'cancelled', 'archived'].includes(item.status)
-  )), [snapshot.milestones])
-  const [milestoneId, setMilestoneId] = useState(availableMilestones[0]?.id || '')
-  const [title, setTitle] = useState('')
+export default function PlanningTodoBoard({ snapshot, onEdit, onStatusChange }) {
   const [query, setQuery] = useState('')
   const [projectId, setProjectId] = useState('all')
   const [includeCompleted, setIncludeCompleted] = useState(true)
-  const [creating, setCreating] = useState(false)
   const [draggingId, setDraggingId] = useState('')
   const [dropTarget, setDropTarget] = useState('')
   const [pendingMoves, setPendingMoves] = useState({})
 
-  useEffect(() => {
-    if (!availableMilestones.some((item) => item.id === milestoneId)) {
-      setMilestoneId(availableMilestones[0]?.id || '')
-    }
-  }, [availableMilestones, milestoneId])
 
   const effectiveSnapshot = useMemo(() => ({
     ...snapshot,
@@ -97,19 +85,6 @@ export default function PlanningTodoBoard({ snapshot, onCreateTask, onEdit, onSt
     projectId,
     includeCompleted,
   }), [effectiveSnapshot, includeCompleted, projectId, query])
-  async function submitQuickTask(event) {
-    event.preventDefault()
-    const cleanTitle = title.trim()
-    if (!cleanTitle || !milestoneId || creating) return
-    setCreating(true)
-    try {
-      const saved = await onCreateTask?.({ title: cleanTitle, milestoneId })
-      if (saved !== false) setTitle('')
-    } finally {
-      setCreating(false)
-    }
-  }
-
   async function moveTask(item, status) {
     if (item.status === status || pendingMoves[item.id]) return
     setPendingMoves((current) => ({ ...current, [item.id]: status }))
@@ -141,31 +116,6 @@ export default function PlanningTodoBoard({ snapshot, onCreateTask, onEdit, onSt
 
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl border bg-[var(--admin-surface)] p-4">
-        <form onSubmit={submitQuickTask} className="grid gap-2 lg:grid-cols-[minmax(240px,1fr)_minmax(220px,320px)_auto]">
-          <label className="relative block">
-            <span className="sr-only">新待办</span>
-            <IconPlus size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--admin-muted)]" />
-            <input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="记一件要做的事…"
-              className="w-full rounded-lg border bg-transparent py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[var(--admin-focus)]"
-            />
-          </label>
-          <select aria-label="待办所属里程碑" value={milestoneId} onChange={(event) => setMilestoneId(event.target.value)} className="rounded-lg border bg-transparent px-3 py-2.5 text-sm">
-            {!availableMilestones.length ? <option value="">请先在规划树中创建里程碑</option> : null}
-            {availableMilestones.map((milestone) => {
-              const project = (snapshot.projects || []).find((item) => item.projectId === milestone.projectId)
-              return <option key={milestone.id} value={milestone.id}>{project?.name || milestone.projectId} · {milestone.title}</option>
-            })}
-          </select>
-          <AdminButton type="submit" variant="primary" disabled={!title.trim() || !milestoneId || creating}>
-            {creating ? '添加中…' : '添加待办'}
-          </AdminButton>
-        </form>
-        <p className="mb-0 mt-2 text-xs text-[var(--admin-muted)]">记录会直接进入规划任务，无需再到其他地方同步。</p>
-      </section>
 
       <section className="flex flex-col gap-2 rounded-2xl border bg-[var(--admin-surface)] p-3 md:flex-row md:items-center">
         <label className="relative min-w-0 flex-1">

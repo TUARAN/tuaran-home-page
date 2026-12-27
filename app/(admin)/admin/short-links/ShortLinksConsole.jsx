@@ -33,13 +33,10 @@ export default function ShortLinksConsole() {
   const [items, setItems] = useState([])
   const [stats, setStats] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [submitting, setSubmitting] = useState(false)
   const [pendingId, setPendingId] = useState(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
-  const [url, setUrl] = useState('')
-  const [title, setTitle] = useState('')
   const [total, setTotal] = useState(0)
   const [offset, setOffset] = useState(0)
   const PAGE_SIZE = 20
@@ -74,36 +71,16 @@ export default function ShortLinksConsole() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  useEffect(() => {
+    const refresh = () => fetchData(search, 0)
+    window.addEventListener('aran:short-links', refresh)
+    return () => window.removeEventListener('aran:short-links', refresh)
+  }, [fetchData, search])
+
   async function handleSearch(e) {
     e.preventDefault()
     setLoading(true)
     await fetchData(search, 0)
-  }
-
-  async function handleCreate(e) {
-    e.preventDefault()
-    if (!url.trim()) return
-    setSubmitting(true)
-    setError('')
-    setNotice('')
-    try {
-      const res = await fetch('/api/admin/short-links', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ url: url.trim(), title: title.trim() }),
-      })
-      const data = await safeJson(res)
-      if (!res.ok || !data?.item) throw new Error(data?.error || `HTTP_${res.status}`)
-      setNotice(data.reused ? '已存在同 URL 短链，已复用。' : '短链已创建。')
-      setUrl('')
-      setTitle('')
-      await fetchData(search, 0)
-    } catch (e) {
-      setError(e?.message || 'CREATE_FAILED')
-    } finally {
-      setSubmitting(false)
-    }
   }
 
   async function handleDelete(id) {
@@ -139,7 +116,7 @@ export default function ShortLinksConsole() {
   return (
     <AdminPage
       title="短链管理"
-      description="全站短链映射表。同一个原始 URL 只复用一条短链；公开分享只允许站内链接自动转短，站长可在这里手动登记外部链接。"
+      description="全站短链映射表。同一个原始 URL 只复用一条短链；公开分享只允许站内链接自动转短，站长可让阿燃生成外部短链。"
     >
       {error ? (
         <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
@@ -159,32 +136,6 @@ export default function ShortLinksConsole() {
         <Stat label="最近访问" value={formatTime(stats?.latestClickedAt)} compact />
       </section>
 
-      <form onSubmit={handleCreate} className="mb-5 rounded-xl border border-[#d5d7cd] bg-white/70 p-4 dark:border-[#252e39] dark:bg-[#10161f]">
-        <h2 className="mb-3 text-sm font-semibold text-[#15140f] dark:text-gray-100">手动登记</h2>
-        <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_260px_auto]">
-          <input
-            type="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://example.com/very/long/url"
-            className="rounded-lg border border-[#caccc0] bg-white px-3 py-2 text-sm outline-none focus:border-[#a37b3c] dark:border-[#2d3744] dark:bg-[#0f141d] dark:text-gray-100"
-          />
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="标题，可选"
-            className="rounded-lg border border-[#caccc0] bg-white px-3 py-2 text-sm outline-none focus:border-[#a37b3c] dark:border-[#2d3744] dark:bg-[#0f141d] dark:text-gray-100"
-          />
-          <button
-            type="submit"
-            disabled={submitting || !url.trim()}
-            className="rounded-lg bg-[#15140f] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#323029] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-100 dark:text-[#10161f] dark:hover:bg-white"
-          >
-            {submitting ? '登记中…' : '生成短链'}
-          </button>
-        </div>
-      </form>
 
       <form onSubmit={handleSearch} className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <input

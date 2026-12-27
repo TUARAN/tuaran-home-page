@@ -69,7 +69,156 @@
   const categoryOf = (platform, task) => category(Object.hasOwn(TASKS[platform] || {}, task) ? TASKS[platform][task] : "");
   const labelOf = (platform, task) => categoryOf(platform, task)?.label || "";
 
-  const api = Object.freeze({ CATEGORIES, MAINTAIN, TASKS, category, categoryOf, labelOf });
+  // Canonical action contracts shared by platform task definitions and core policy.
+  // Platform adapters still own page/API differences; this table owns what an action means.
+  const ACTIONS = Object.freeze({
+    like: Object.freeze({ id: "like", categoryId: "express", label: "点赞", targetType: "content" }),
+    comment: Object.freeze({ id: "comment", categoryId: "talk", label: "评论", targetType: "content" }),
+    follow: Object.freeze({ id: "follow", categoryId: "connect", label: "关注", targetType: "account" }),
+    followBack: Object.freeze({ id: "followBack", categoryId: "connect", label: "回关", targetType: "account" }),
+    star: Object.freeze({ id: "star", categoryId: "express", label: "Star", targetType: "repo" }),
+    post: Object.freeze({ id: "post", categoryId: "create", label: "发布", targetType: "none" }),
+    article: Object.freeze({ id: "article", categoryId: "create", label: "写文章", targetType: "none" }),
+    checkin: Object.freeze({ id: "checkin", categoryId: "maintain", label: "签到", targetType: "none" }),
+    broadcast: Object.freeze({ id: "broadcast", categoryId: "talk", label: "群发", targetType: "audience" }),
+    prune: Object.freeze({ id: "prune", categoryId: "close", label: "清理", targetType: "content" }),
+    unfollow: Object.freeze({ id: "unfollow", categoryId: "close", label: "取关", targetType: "account" }),
+    issue: Object.freeze({ id: "issue", categoryId: "create", label: "提 Issue", targetType: "repo" }),
+  });
+
+  // Action/task definitions for the reusable feed actions (like/comment/follow).
+  // Values stay aligned with the existing per-platform limits; no policy is tightened or relaxed here.
+  const FEED_ACTION_SPECS = Object.freeze({
+    zhihu: Object.freeze([
+      { id: "like", action: "like", label: "点赞内容", receipt: "zhihu-like", ruleId: "zhihu-like", hasPace: false, dailyLimit: 10, intervalMs: 10 * 60 * 1000 },
+      { id: "comment", action: "comment", label: "评论内容", receipt: "zhihu-comment", ruleId: "zhihu-comment", hasPace: false, dailyLimit: 10, intervalMs: 10 * 60 * 1000 },
+      { id: "follow", action: "follow", label: "关注作者", receipt: "zhihu-follow", ruleId: "zhihu-follow", hasPace: false, dailyLimit: 5, intervalMs: 30 * 60 * 1000 },
+    ].map(Object.freeze)),
+    toutiao: Object.freeze([
+      { id: "like", action: "like", label: "点赞内容", receipt: "toutiao-like", ruleId: "toutiao-like", hasPace: false, dailyLimit: 10, intervalMs: 10 * 60 * 1000 },
+      { id: "comment", action: "comment", label: "评论内容", receipt: "toutiao-comment", ruleId: "toutiao-comment", hasPace: false, dailyLimit: 10, intervalMs: 10 * 60 * 1000 },
+      { id: "follow", action: "follow", label: "关注作者", receipt: "toutiao-follow", ruleId: "toutiao-follow", hasPace: false, dailyLimit: 5, intervalMs: 30 * 60 * 1000 },
+    ].map(Object.freeze)),
+    csdn: Object.freeze([
+      { id: "broadcast", action: "broadcast", label: "群发粉丝私信", receipt: "fan-broadcast", ruleId: "csdn-broadcast", hasPace: false, dailyLimit: Infinity },
+      { id: "article-like", action: "like", label: "点赞文章", receipt: "article-like", ruleId: "csdn-article-like", hasPace: true, defaultPace: "medium", dailyLimit: 50, targetPattern: /^\d+$/, targetError: "目标文章无效" },
+      { id: "article-comment", action: "comment", label: "评论文章", receipt: "article-comment", ruleId: "csdn-article-comment", hasPace: true, defaultPace: "medium", dailyLimit: 50, targetPattern: /^\d+$/, targetError: "目标文章无效" },
+      { id: "follow", action: "follow", label: "关注博主", receipt: "follow-blogger", ruleId: "csdn-follow-blogger", hasPace: false, dailyLimit: 5, intervalMs: 30 * 60 * 1000, targetPattern: /^[a-z0-9_-]{1,80}$/i, targetError: "目标博主无效", selfFollowError: "不能关注自己" },
+    ].map(Object.freeze)),
+    juejin: Object.freeze([
+      { id: "articleLike", action: "like", kind: "post", label: "首页文章点赞", receipt: "feed-article-like", ruleId: "juejin-feed-article-like", hasPace: false, dailyLimit: 10, intervalMs: 10 * 60 * 1000 },
+      { id: "articleComment", action: "comment", kind: "post", label: "首页文章评论", receipt: "feed-article-comment", ruleId: "juejin-feed-article-comment", hasPace: false, dailyLimit: 10, intervalMs: 10 * 60 * 1000 },
+      { id: "pinLike", action: "like", kind: "pin", label: "首页沸点点赞", receipt: "feed-pin-like", ruleId: "juejin-feed-pin-like", hasPace: false, dailyLimit: 10, intervalMs: 10 * 60 * 1000 },
+      { id: "pinComment", action: "comment", kind: "pin", label: "首页沸点评论", receipt: "feed-pin-comment", ruleId: "juejin-feed-pin-comment", hasPace: false, dailyLimit: 10, intervalMs: 10 * 60 * 1000 },
+      { id: "follow", action: "follow", kind: "post", label: "关注作者", receipt: "user-follow", ruleId: "juejin-user-follow", hasPace: false, dailyLimit: 5, intervalMs: 30 * 60 * 1000 },
+    ].map(Object.freeze)),
+  });
+
+  const EXTRA_ACTION_TASKS = Object.freeze({
+    x: {
+      like: ["post-like", "reply-like", "likes-posts", "likes-replies"],
+      comment: ["timeline-reply", "notification-reply", "kol-reply", "timeline", "notifications", "kol", "reply-dm"],
+      follow: ["mutual-target-follow", "mutual-search-follow", "mutual-targetFollow", "mutual-searchFollow"],
+      followBack: ["mutual-follow-back", "mutual-followBack"],
+      post: ["tweet-post", "poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "poster-xhs", "community-share", "community-copy", "site-forward"],
+      article: ["article-draft", "article"],
+      prune: ["post-prune", "reply-prune", "prune-posts", "prune-replies"],
+      unfollow: ["mutual-unfollow", "mutual-unfollow-non-sc", "mutual-unfollowNonSc"],
+    },
+    xiaohongshu: {
+      comment: ["comment", "recommend-comment"],
+      post: ["note-post", "poster"],
+      prune: ["private"],
+    },
+    github: {
+      star: ["repo-star"],
+      issue: ["issue-create"],
+    },
+  });
+
+  const actionTaskIndex = {};
+  for (const [platform, specs] of Object.entries(FEED_ACTION_SPECS)) {
+    const index = {};
+    for (const spec of specs) {
+      index[spec.id] = spec;
+      index[spec.receipt] = spec;
+    }
+    actionTaskIndex[platform] = index;
+  }
+  for (const [platform, groups] of Object.entries(EXTRA_ACTION_TASKS)) {
+    const index = actionTaskIndex[platform] ||= {};
+    for (const [action, tasks] of Object.entries(groups)) {
+      for (const task of tasks) {
+        if (!index[task]) index[task] = { id: task, action };
+      }
+    }
+  }
+  for (const index of Object.values(actionTaskIndex)) Object.freeze(index);
+  Object.freeze(actionTaskIndex);
+
+  const actionDefinition = (action) => ACTIONS[String(action || "")] || null;
+  const actionOf = (platform, task) => {
+    const index = actionTaskIndex[platform] || null;
+    return index && Object.hasOwn(index, task) ? index[task].action : "";
+  };
+  const taskSpec = (platform, task) => {
+    const specs = FEED_ACTION_SPECS[platform] || [];
+    return specs.find((spec) => spec.id === task) || null;
+  };
+  const taskPolicy = (platform, task) => {
+    const spec = taskSpec(platform, task);
+    if (!spec) return null;
+    return Object.freeze({
+      action: spec.action,
+      dailyLimit: spec.dailyLimit,
+      intervalMs: spec.intervalMs || 0,
+      hasPace: Boolean(spec.hasPace),
+      defaultPace: spec.defaultPace || "",
+    });
+  };
+
+  function buildActionTasks(platform, { fallbackSpecs = null, filter = null, labels = null, receipts = null } = {}) {
+    const specs = FEED_ACTION_SPECS[platform] || fallbackSpecs || [];
+    return specs.filter((spec) => typeof filter !== "function" || filter(spec)).map((spec) => {
+      const action = actionDefinition(spec.action);
+      const receipt = receipts?.[spec.action] || spec.receipt;
+      return {
+        id: spec.id,
+        category: labelOf(platform, receipt) || category(action?.categoryId)?.label || "",
+        label: labels?.[spec.action] || spec.label || action?.label || spec.id,
+        ruleId: spec.ruleId || `${platform}-${spec.id}`,
+        hasPace: Boolean(spec.hasPace),
+        ...(spec.defaultPace ? { defaultPace: spec.defaultPace } : {}),
+        ...(spec.kind ? { kind: spec.kind } : {}),
+        receipt,
+        action: spec.action,
+      };
+    });
+  }
+
+  function validateActionTarget(platform, task, account, rawTarget) {
+    const spec = taskSpec(platform, task);
+    const action = actionOf(platform, task);
+    const target = String(rawTarget || "").trim().slice(0, 120);
+    if (!target) return { ok: false, error: spec?.targetError || "目标内容无效" };
+    if (spec?.targetPattern && !spec.targetPattern.test(target)) return { ok: false, error: spec.targetError || "目标内容无效" };
+    const self = String(account || "").replace(/^@+/u, "").trim().toLowerCase();
+    if (["follow", "followBack", "unfollow"].includes(action) && self && target.toLowerCase() === self) {
+      return { ok: false, error: spec?.selfFollowError || "不能关注自己" };
+    }
+    return { ok: true, target };
+  }
+
+  function retryAt(now = Date.now(), errorCode = "", { retryMs = 15 * 60000, limitRetryMs = 6 * 60 * 60000 } = {}) {
+    const code = String(errorCode || "").toLowerCase();
+    return now + (code === "quota" || code === "limited" ? limitRetryMs : retryMs);
+  }
+
+  const api = Object.freeze({
+    CATEGORIES, MAINTAIN, TASKS, category, categoryOf, labelOf,
+    ACTIONS, FEED_ACTION_SPECS, actionDefinition, actionOf, taskSpec, taskPolicy,
+    buildActionTasks, validateActionTarget, retryAt,
+  });
   root.InteractionTaxonomy = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

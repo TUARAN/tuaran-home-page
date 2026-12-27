@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { WORKBENCH_PLATFORMS } from '../../../../lib/x/workbench/platforms.mjs'
-import { summarizePlatformDashboard, summarizePlatformMonitor } from '../../../../lib/x/workbench/platformDashboard.mjs'
+import { WORKBENCH_PLATFORMS } from '../../../lib/x/workbench/platforms.mjs'
+import { summarizePlatformDashboard, summarizePlatformMonitor } from '../../../lib/x/workbench/platformDashboard.mjs'
 import styles from './platformDataBoard.module.css'
 
 const API = '/api/x-workbench/monitor'
@@ -150,9 +150,9 @@ function PlatformActionChart({ rows }) {
       const { SVGRenderer } = renderers
       echarts.use([BarChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer])
       const style = getComputedStyle(node)
-      const ink = style.getPropertyValue('--site-ink').trim() || '#0f172a'
-      const muted = style.getPropertyValue('--site-muted').trim() || '#64748b'
-      const line = style.getPropertyValue('--site-line').trim() || 'rgba(148,163,184,.28)'
+      const ink = style.getPropertyValue('--ink').trim() || '#0f172a'
+      const muted = style.getPropertyValue('--sub').trim() || '#64748b'
+      const line = style.getPropertyValue('--edge').trim() || 'rgba(148,163,184,.28)'
       chart = echarts.init(node, null, { renderer: 'svg' })
       chart.setOption({
         animationDuration: 360,
@@ -261,11 +261,11 @@ export default function PlatformDataBoard() {
   const totalText = (value) => hasReady ? formatNumber(value) : '—'
 
   return (
-    <section id="platform-data-board-panel" className={styles.board} aria-label="全平台实时数据看板" aria-busy={allLoading}>
+    <section id="platform-data-board" className={styles.board} aria-label="全平台实时数据看板" aria-busy={allLoading}>
       <header className={styles.header}>
         <div>
           <p className={styles.kicker}><span className={styles.liveDot} aria-hidden="true" />PLATFORM PULSE / LIVE</p>
-          <h3 className={styles.title}>全平台实时数据看板</h3>
+          <h2 className={styles.title}>全平台实时数据看板</h2>
           <p className={styles.subtitle}>汇总七个平台的插件心跳、账号资料与今日动作回执。未上报显示「—」，不按 0 计算。</p>
         </div>
         <div className={styles.headerSide}>

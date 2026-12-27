@@ -50,18 +50,20 @@ test('平台看板投影保留未上报空值，并汇总账号、在线实例�
   assert.equal(summarizePlatformDashboard([missing]).ready, 0)
 })
 
-test('大互动理论在平台一览前接入全平台实时看板', async () => {
-  const [chapters, book, component, css] = await Promise.all([
+test('大互动智能体在平台目录前接入全平台实时看板，不放在大互动理论', async () => {
+  const [chapters, book, workbench, component, css] = await Promise.all([
     source('app/(site)/resources/x-reply-clipboard-extension/docs/ManualChapters.jsx'),
     source('lib/interaction/interactionBook.mjs'),
-    source('app/(site)/resources/big-interaction-whitepaper/PlatformDataBoard.jsx'),
-    source('app/(site)/resources/big-interaction-whitepaper/platformDataBoard.module.css'),
+    source('app/(x)/x-workbench/WorkbenchClient.jsx'),
+    source('app/(x)/x-workbench/PlatformDataBoard.jsx'),
+    source('app/(x)/x-workbench/platformDataBoard.module.css'),
   ])
-  assert.match(chapters, /import PlatformDataBoard from '\.\.\/\.\.\/big-interaction-whitepaper\/PlatformDataBoard'/)
-  assert.ok(chapters.indexOf('<PlatformDataBoard />') > 0)
-  assert.ok(chapters.indexOf('<PlatformDataBoard />') < chapters.indexOf('id="platform-overview"'))
-  assert.match(chapters, /id="platform-data-board"/)
-  assert.match(book, /id: 'platform-data-board', label: '5\.2\.1 全平台数据看板'/)
+  assert.doesNotMatch(chapters, /PlatformDataBoard|platform-data-board/)
+  assert.doesNotMatch(book, /platform-data-board|全平台数据看板/)
+  assert.match(workbench, /import PlatformDataBoard from '\.\/PlatformDataBoard'/)
+  assert.ok(workbench.indexOf('<PlatformDataBoard />') > 0)
+  assert.ok(workbench.indexOf('<PlatformDataBoard />') < workbench.indexOf('<section id="platforms"'))
+  assert.ok(workbench.indexOf('<PlatformDataBoard />') < workbench.indexOf('<PlatformPicker'))
   assert.match(component, /WORKBENCH_PLATFORMS/)
   assert.match(component, /\/api\/x-workbench\/monitor/)
   assert.match(component, /summarizePlatformDashboard/)
@@ -70,8 +72,12 @@ test('大互动理论在平台一览前接入全平台实时看板', async () =>
   assert.match(component, /未上报显示「—」，不按 0 计算/)
   assert.match(component, /fetch\(/)
   assert.match(component, /setInterval/)
+  assert.match(component, /id="platform-data-board"/)
   assert.match(component, /aria-label="全平台实时数据看板"/)
+  assert.match(component, /getPropertyValue\('--ink'\)/)
   assert.match(css, /\.totals[\s\S]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/)
+  assert.match(css, /var\(--ink\)/)
+  assert.doesNotMatch(css, /--site-/)
   assert.match(css, /@media \(max-width: 760px\)/)
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/)
 })

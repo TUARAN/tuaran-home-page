@@ -52,6 +52,7 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/access/grants').map((item) => item.label), ['内容运营', '授权管理'])
   assert.deepEqual(resolveAdminTrail('/admin/security-self-check').map((item) => item.label), ['站点维护', '安全自查'])
   assert.deepEqual(resolveAdminTrail('/admin/site-health').map((item) => item.label), ['站点维护', '异常监控'])
+  assert.deepEqual(resolveAdminTrail('/admin/site-health', 'tab=mac-guard').map((item) => item.label), ['站点维护', 'Mac 守护'])
   assert.deepEqual(resolveAdminTrail('/admin/site-health', 'tab=probe').map((item) => item.label), ['站点维护', '可用性探测'])
   assert.deepEqual(resolveAdminTrail('/admin/site-health', 'tab=incidents').map((item) => item.label), ['站点维护', '故障公告'])
   assert.deepEqual(resolveAdminTrail('/admin/site-health', 'tab=usage').map((item) => item.label), ['站点维护', '用量监控'])
@@ -93,7 +94,7 @@ test('engineering workspace groups each tool by responsibility without repeated 
   const projects = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/projects')
   const titles = projects.sections.flatMap((section) => section.items.map((item) => item.label))
 
-  assert.deepEqual(titles, ['项目管理', '开发发布', '二级站点', '配置中心', '数据库管理', '对象存储', 'Supabase', '异常监控', '可用性探测', '故障公告', '用量监控', '站点体检', '巡检看板', '安全自查', '逆向测试'])
+  assert.deepEqual(titles, ['项目管理', '开发发布', '二级站点', '配置中心', '数据库管理', '对象存储', 'Supabase', '异常监控', '可用性探测', 'Mac 守护', '故障公告', '用量监控', '站点体检', '巡检看板', '安全自查', '逆向测试'])
   assert.deepEqual(projects.sections.map((section) => section.label), ['规划与交付', '站点与配置', '数据存储', '现场运行', '检查与验证'])
   assert.deepEqual(
     projects.sections.filter((section) => section.items.length < 2).map((section) => section.label),
@@ -111,7 +112,7 @@ test('operations directory separates live tools from review records', () => {
   const groups = listOperationsDirectory()
 
   assert.deepEqual(groups.map((group) => group.label), ['现场运行', '检查记录'])
-  assert.deepEqual(groups[0].items.map((item) => item.label), ['异常监控', '可用性探测', '故障公告', '用量监控'])
+  assert.deepEqual(groups[0].items.map((item) => item.label), ['异常监控', '可用性探测', 'Mac 守护', '故障公告', '用量监控'])
   assert.deepEqual(groups[1].items.map((item) => item.label), ['站点体检', '巡检看板', '安全自查'])
   assert.equal(groups.flatMap((group) => group.items).some((item) => item.href === '/admin/subsites'), false)
 })

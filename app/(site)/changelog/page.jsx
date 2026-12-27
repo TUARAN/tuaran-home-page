@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import review from '../../../docs/context/annual-review-2026.md?raw'
+import { renderMarkdown } from '../../../lib/research/markdown'
 
 import PageContainer from '../components/PageContainer'
 import ChangelogTimelineClient from './ChangelogTimelineClient'
@@ -88,6 +90,21 @@ export default function ChangelogPage() {
           </Link>
         </div>
       </section>
+
+      <details id="annual-review-2026" className="group mb-8 rounded-2xl border border-[var(--site-line)] bg-[var(--site-panel)] px-4 sm:px-5">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-4 [&::-webkit-details-marker]:hidden">
+          <span>
+            <strong className="block text-base">2026 智能体年终述职</strong>
+            <span className="mt-1 block text-sm text-[var(--site-muted)]">工程、内容、读者与收入 · 数据截至 2026-12-11</span>
+          </span>
+          <span className="shrink-0 text-sm group-open:hidden">展开全文 ↓</span>
+          <span className="hidden shrink-0 text-sm group-open:inline">收起 ↑</span>
+        </summary>
+        <article
+          className="prose prose-sm max-w-none border-t border-[var(--site-line)] py-5 [overflow-wrap:anywhere] dark:prose-invert [&_.table-scroll]:overflow-x-auto [&_table]:min-w-[32rem]"
+          dangerouslySetInnerHTML={{ __html: renderMarkdown(review.replace(/^(#{1,3}) /gm, '#$1 ')) }}
+        />
+      </details>
 
       <ChangelogTimelineClient entries={changelog} />
     </PageContainer>

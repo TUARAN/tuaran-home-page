@@ -550,9 +550,9 @@ export function PracticeChapters() {
                   <li id="juejin-pin" className="scroll-mt-24"><strong>发布沸点</strong>　在沸点编辑页用 AI 资讯写一条技术沸点并发布。像刷到消息后随口说一句：讲清最抓人的事实，最多补一句自然反应；没有新信息就收尾，不写「从标题看」「具体效果如何」「仍需更多信息」「有待观察」等套话和凑字数分析。默认中档，每次间隔约 25～35 分钟，每天最多 2 条。</li>
                   <li id="juejin-article" className="scroll-mt-24"><strong>写文章草稿</strong>　在文章编辑页生成技术文章，只保存到草稿箱，发布由你决定。每天最多保存 1 篇。支持掘金 Markdown 和富文本两种编辑器：先等编辑器就绪并写好正文，再填标题触发保存；编辑器没就绪或正文没写进去时不会留下空草稿。保存未确认时先核对草稿箱。</li>
                   <li id="juejin-feed-article-like" className="scroll-mt-24"><strong>首页文章点赞</strong>　从首页推荐流选一篇文章，跳过自己的内容和已点赞的文章，点击后核对点赞状态。</li>
-                  <li id="juejin-feed-article-comment" className="scroll-mt-24"><strong>首页文章评论</strong>　打开文章详情，针对正文的一个细节写一句短评，最多 30 字，不提问、不引导互动。对话里显示确认卡，10 秒无操作自动发送。可提前确认或点「跳过」取消。</li>
+                  <li id="juejin-feed-article-comment" className="scroll-mt-24"><strong>首页文章评论</strong>　打开文章详情，针对正文的一个细节写一条短评，最多 30 字；形式随内容变化，可以只有几个字或一个短句，不固定先判断再补充的两段式，不提问、不引导互动。对话里显示确认卡，10 秒无操作自动发送。可提前确认或点「跳过」取消。</li>
                   <li id="juejin-feed-pin-like" className="scroll-mt-24"><strong>首页沸点点赞</strong>　从沸点列表选一条内容，跳过自己的内容和已点赞的沸点，点击后核对点赞状态。</li>
-                  <li id="juejin-feed-pin-comment" className="scroll-mt-24"><strong>首页沸点评论</strong>　打开沸点详情，针对沸点的一个细节写一句短评，最多 30 字，不提问、不引导互动。对话里显示确认卡，10 秒无操作自动发送。可提前确认或点「跳过」取消。</li>
+                  <li id="juejin-feed-pin-comment" className="scroll-mt-24"><strong>首页沸点评论</strong>　打开沸点详情，针对沸点的一个细节写一条短评，最多 30 字；形式随内容变化，可以只有几个字或一个短句，不固定先判断再补充的两段式，不提问、不引导互动。对话里显示确认卡，10 秒无操作自动发送。可提前确认或点「跳过」取消。</li>
                   <li id="juejin-user-follow" className="scroll-mt-24"><strong>关注作者</strong>　从掘金首页文章和沸点的作者里选择未关注、本轮没遇到过且不是自己的账号，调用关注接口并核对关注状态。大约 30 分钟一次，每天最多关注 5 人；已关注、重复或结果不明的账号不自动重试，遇到未登录、限流或账号变化就停下等待核对。</li>
                   <li>四项首页互动分别计时，每项至少间隔 10 分钟，每天最多提交 10 次。点赞和评论可以选择不同内容。已有自己的评论、账号变化或评论框有草稿时跳过。已尝试提交但结果未确认时保留额度占用，日报只统计确认成功的互动。关注作者单独计时，每天最多 5 人，未关注成功不计入关注次数。</li>
                 </ul>

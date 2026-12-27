@@ -115,19 +115,29 @@ test('后台串行占位，跨页核验账号和目标，只有确认成功才�
       sender.url = 'https://juejin.cn/' + kind + '/34#comment'
       assert.equal((await step('start')).run.phase, 'detail')
       args.text = '两个请求同时检查到数据库里没有记录，然后都插入了同一行。'
-      let prompt
+      let prompt, reviewPrompt
       for (const comment of ['这里如何避免并发写入？', '这难道不会重复写入吗', '大家怎么看。', '写得不错。欢迎交流。', '写'.repeat(31), '第一句。第二句。', '']) {
         ctx.xrcChatCompletion = async () => ({ content: JSON.stringify({ comment }) })
         assert.match((await step('draft', args)).error, /本轮跳过/)
       }
       ctx.xrcChatCompletion = async ({ messages }) => {
-        if (JSON.parse(messages[1].content).comment) return { content: '{"approve":true}' }
+        if (JSON.parse(messages[1].content).comment) {
+          reviewPrompt = messages[0].content
+          return { content: '{"approve":true}' }
+        }
         prompt = messages[0].content
         return { content: '{"comment":"唯一索引能防止并发重复写入。"}' }
       }
       assert.equal((await step('draft', args)).comment, '唯一索引能防止并发重复写入。')
       assert.match(prompt, /不提问、不反问/)
       assert.match(prompt, kind === 'pin' ? /掘金沸点/ : /掘金文章/)
+      assert.match(prompt, /可以只有几个字或一个短句/)
+      assert.match(prompt, /不要固定写成“先一句判断，逗号后再补一句”的两段式/)
+      assert.doesNotMatch(prompt, /围绕一个具体做法补充正文没讲的适用条件/)
+      assert.match(prompt, /这次/)
+      assert.match(reviewPrompt, /简短的一个短句或随口反应也可以/)
+      assert.match(reviewPrompt, /不要强求补充条件、影响、边界或凑成两段/)
+      assert.match(reviewPrompt, /机械结构/)
     }
     assert.equal((await step('reserve', { ...args, account: '99' })).ok, false)
     storage.jjiaSettings.enabled[id] = false

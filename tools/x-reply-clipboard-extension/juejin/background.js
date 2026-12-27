@@ -213,6 +213,22 @@ async function advanceJuejinFeed(message, sender) {
   return { ok: true };
 }
 
+const JUEJIN_COMMENT_FORM_HINTS = [
+  "这次尽量短：只写一个短句或几个字的反应，不加逗号凑第二层意思。",
+  "这次只接正文或沸点里的一个具体细节，说完就停，不补条件、影响或总结。",
+  "这次像顺手回帖，可以带一点口语或轻微吐槽，不做完整评价。",
+  "这次直接从你的判断、感受或反应开头，不要先肯定再转折或补充。",
+  "这次长度随内容，短的一句就够；不要固定成逗号前后两段。",
+  "这次可以写一个具体场景或实际影响，但只写一句，不列条件清单。"
+];
+
+function juejinCommentFormHint(seed) {
+  const value = String(seed || "");
+  let hash = 0;
+  for (const char of value) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+  return JUEJIN_COMMENT_FORM_HINTS[hash % JUEJIN_COMMENT_FORM_HINTS.length];
+}
+
 function repeatsJuejinText(text, comment) {
   const compact = value => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const source = compact(text);
@@ -250,12 +266,14 @@ async function draftJuejinComment(message, sender) {
   if (text.length < 12) throw new Error("正文不足，本轮跳过");
   const pin = JuejinInteractionCore.feedTask(run.task).kind === "pin";
   const sceneBase = pin
-    ? "掘金沸点。像在和发帖人聊天，顺着具体场景和情绪接一句。玩笑可以接梗，烦恼别说教，严肃话题别硬抖机灵。"
-    : "掘金文章。围绕一个具体做法补充正文没讲的适用条件、实际影响或边界。没把握就跳过。";
-  const scene = [sceneBase, await profileContext(run.account, run.accountName)].filter(Boolean).join("\n\n");
+    ? "掘金沸点。像刷到帖子后随口回一句，只接一个具体场景、情绪或梗即可。玩笑可以接梗，烦恼别说教，严肃话题别硬抖机灵。"
+    : "掘金文章。挑正文里一个具体点，用自己的话说一个判断、反应或实际补充。不用每次补适用条件、影响和边界，也别固定先评价再补充；没把握就跳过。";
+  const formHint = juejinCommentFormHint([run.task, run.account, text].join("|"));
+  const scene = [sceneBase, formHint, await profileContext(run.account, run.accountName)].filter(Boolean).join("\n\n");
   const draft = await askJuejinCommentModel(scene +
-    "直接对发帖人说一句简短自然的中文，含标点最多 30 字。不提问、不反问、不用互动钩子。" +
-    "不要用第三人称转述、概括原文、泛泛夸赞或编造个人经历。禁止链接和营销。" +
+    "写一条直接对发帖人说的自然中文短评，含标点最多 30 字。形式和长度随内容变化：可以只有几个字或一个短句，也可以自然写成一句；" +
+    "不要固定写成“先一句判断，逗号后再补一句”的两段式，也不要总是先肯定再转折或补充。" +
+    "不提问、不反问、不用互动钩子。不要用第三人称转述、概括原文、泛泛夸赞或编造个人经历。禁止链接和营销。" +
     "没有值得说的新内容就留空。只输出 JSON 对象，字段 comment。", { text });
   const comment = typeof draft?.comment === "string" ? draft.comment.trim() : "";
   const hook = /[?？]|(?:吗|么|呢|如何|对吧|对不对|怎么看|觉得怎样|你觉得|说说看)[。！!…~～]*$|难道|岂不|何尝|何必|有没有|是不是|欢迎.{0,5}(?:讨论|交流|留言)|评论区见/;
@@ -270,8 +288,9 @@ async function draftJuejinComment(message, sender) {
   }
   // 单独审读，不让生成时的自评决定是否进入自动发送倒计时。
   const review = await askJuejinCommentModel(scene +
-    "审核候选评论，不要代写。只有紧扣具体内容、语气自然、有原文之外的回应才可通过。" +
-    "换人称或同义改写、摘要、套话、无关玩笑、虚构经历、事实无依据或拿不准都拒绝。" +
+    "审核候选评论，不要代写。只有紧扣具体内容、语气自然、有原文之外的回应才可通过；简短的一个短句或随口反应也可以，" +
+    "不要因为只是简单一句就拒绝，也不要强求补充条件、影响、边界或凑成两段。" +
+    "固定套成“一句判断，逗号后再补一句”的机械结构、换人称或同义改写、摘要、套话、无关玩笑、虚构经历、事实无依据或拿不准都拒绝。" +
     "只输出 JSON 对象，字段 approve 为布尔值。", { text, comment });
   if (review?.approve !== true) throw new Error("评论缺少具体回应，本轮跳过");
   return { ok: true, comment };

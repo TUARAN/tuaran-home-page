@@ -358,7 +358,7 @@ export default function PlanningEditor({
                     {openTaskIds.length ? (
                       <>
                         <p className="mb-0 mt-2 text-xs">未完成任务：{openTaskIds.join('、')}</p>
-                        <AdminButton type="button" size="sm" className="mt-3" onClick={onOpenTree}>前往规划树处理</AdminButton>
+                        <AdminButton type="button" size="sm" className="mt-3" onClick={onOpenTree}>查看项目进度</AdminButton>
                       </>
                     ) : null}
                   </div>

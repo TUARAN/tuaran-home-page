@@ -13,7 +13,7 @@ const projectWorkspace = await readFile(
   'utf8'
 )
 
-test('project portfolio and AI planning are embedded in the unified project center', async () => {
+test('project views share one digest', async () => {
   const planningCenter = await readFile(
     new URL('../../app/(admin)/admin/planning/PlanningCenter.jsx', import.meta.url),
     'utf8'
@@ -21,9 +21,8 @@ test('project portfolio and AI planning are embedded in the unified project cent
 
   assert.match(projectWorkspace, /getWorkspaceHubProps\('\/admin\/projects'\)/)
   assert.doesNotMatch(projectWorkspace, /href: '\/admin\/model-dispatch'/)
-  assert.match(planningCenter, /ModelDispatchConsole/)
-  assert.match(planningCenter, /<ModelDispatchConsole embedded \/>/)
-  assert.match(planningCenter, /<ProjectPortfolioConsole embedded \/>/)
+  assert.match(planningCenter, /<ProjectDigest /)
+  assert.doesNotMatch(planningCenter, /ModelDispatchConsole|ProjectPortfolioConsole/)
   assert.doesNotMatch(projectWorkspace, /href: '\/admin\/ops'/)
   assert.doesNotMatch(projectWorkspace, /href: '\/admin\/deepseek-tasks'/)
   assert.doesNotMatch(projectWorkspace, /href: '\/admin\/ai-workspace'/)

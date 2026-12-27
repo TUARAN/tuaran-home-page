@@ -211,17 +211,9 @@ test('Task 7 views preserve contextual actions, append-only history, PATCH archi
     readFile(new URL('../../app/(admin)/admin/planning/PlanningHistory.jsx', import.meta.url), 'utf8'),
   ])
 
-  assert.match(center, /<PlanningRoadmap/)
-  assert.match(center, /<PlanningTree/)
-  assert.match(center, /<PlanningHistory/)
-  assert.match(center, /'project-profile': 'upsert-project-profile'/)
-  assert.match(center, /dependency: 'create-dependency'/)
+  assert.match(center, /<ProjectDigest /)
+  assert.doesNotMatch(center, /PlanningTree|PlanningRoadmap|PlanningHistory|create-dependency|upsert-project-profile/)
   assert.match(center, /method: 'PATCH'/)
-  assert.match(center, /planningStatus: 'archived'/)
-  assert.match(center, /status: 'archived'/)
-  const quickAddTypes = center.match(/const entityTypes = \[([\s\S]*?)\n\]/)?.[1] || ''
-  assert.doesNotMatch(quickAddTypes, /project-profile/)
-  assert.doesNotMatch(quickAddTypes, /dependency/)
   assert.match(editor, /DEPENDENCY_CYCLE/)
   assert.match(editor, /DEPENDENCY_TYPE_MISMATCH/)
   assert.match(editor, /usePlanningModal/)

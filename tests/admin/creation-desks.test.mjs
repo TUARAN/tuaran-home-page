@@ -4,9 +4,9 @@ import test from 'node:test'
 import { weeklyEdition, writingDayFiles } from '../../lib/admin/creationDesks.js'
 import { getWorkspaceHubProps } from '../../lib/admin/adminRoutes.js'
 
-test('自动化中心首项是任务台账，两项创作入口均有独立鉴权页面', async () => {
+test('自动化中心任务总览包含任务池与台账，两项创作入口均有独立鉴权页面', async () => {
   const links = getWorkspaceHubProps('/admin/automation').sections.flatMap(section => section.items)
-  assert.equal(links[0].href, '/admin/ops')
+  assert.deepEqual(links.slice(0, 2).map(item => item.href), ['/admin/planning', '/admin/ops'])
   for (const [name, slug] of [['每日生文', 'daily-writing'], ['前端周刊', 'frontend-weekly']]) {
     const path = '/admin/' + slug
     assert.equal(links.find(link => link.title === name).href, path)

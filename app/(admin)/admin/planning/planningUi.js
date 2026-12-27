@@ -14,9 +14,10 @@ export const PLANNING_STATUS_META = {
 }
 
 export const PLANNING_TABS = [
+  { id: 'pool', label: '额度排期' },
+  { id: 'todo', label: '任务看板' },
+  { id: 'work', label: '规划日历' },
   { id: 'portfolio', label: '项目组合' },
-  { id: 'work', label: '工作清单' },
-  { id: 'todo', label: '待办清单' },
   { id: 'overview', label: '执行总览' },
   { id: 'roadmap', label: '组合路线图' },
   { id: 'tree', label: '规划树' },
@@ -616,4 +617,31 @@ export async function planningRequest(path, options = {}) {
     throw error
   }
   return payload
+}
+
+// Project tasks and model tasks keep independent persistence and identifiers.
+export function unifiedPlanning(snapshot, pool) {
+  const modelTasks = pool.map(task => ({
+    id: 'pool:' + task.id, poolId: task.id, entityType: 'task',
+    title: task.title, projectId: 'tony-pool', milestoneId: 'pool:' + task.stage,
+    targetAt: task.day ? Date.parse(task.day + 'T00:00:00+08:00') : null,
+    status: ({ 执行中: 'doing', 待验收: 'doing', 已完成: 'done', 暂停: 'blocked' })[task.stage] || 'planned',
+    priority: ['normal', 'low', 'normal', 'high'][task.priority],
+  }))
+  return {
+    ...snapshot,
+    tasks: [...(snapshot.tasks || []), ...modelTasks],
+    projects: [...(snapshot.projects || []), { projectId: 'tony-pool', name: '东尼任务池' }],
+    milestones: [...(snapshot.milestones || []), ...Array.from(new Set(pool.map(t => t.stage)), stage => ({
+      id: 'pool:' + stage, title: stage, projectId: 'tony-pool', status: 'archived',
+    }))],
+  }
+}
+
+export function agendaForDay(snapshot, date) {
+  const midnight = Date.parse(date + 'T00:00:00+08:00')
+  return [...snapshot.tasks, ...snapshot.milestones.map(m => ({...m, entityType:'milestone'}))]
+    .filter(item => !['cancelled','archived'].includes(item.status))
+    .filter(item => [item.plannedAt, item.targetAt].some(at => at != null && at >= midnight && at < midnight + 86400000))
+    .map(item => ({ ...item, entityType: item.entityType || 'task' }))
 }

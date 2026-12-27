@@ -181,3 +181,25 @@ test('daily receipt counts backfill and continue updating for all plugin platfor
     db.close()
   }
 })
+
+test('device attention persists and clears without erasing the account handle', async () => {
+  const sqlite = new DatabaseSync(':memory:')
+  try {
+    sqlite.exec(migration('0109_community_actions.sql'))
+    sqlite.exec(migration('0175_community_action_device_attention.sql'))
+    const db = d1Adapter(sqlite)
+    const now = Date.parse('2026-10-18T08:00:00Z')
+    await recordCommunityActionReport(db, { deviceId: 'device-x-attn', platform: 'x', accountHandle: 'Tuaran', attention: 'account-access' }, now)
+    let row = sqlite.prepare('SELECT account_handle, attention FROM community_action_devices WHERE id = ?').get('device-x-attn')
+    assert.deepEqual({ ...row }, { account_handle: 'tuaran', attention: 'account-access' })
+    await recordCommunityActionReport(db, { deviceId: 'device-x-attn', platform: 'x', accountHandle: 'Tuaran', attention: '' }, now + 1000)
+    row = sqlite.prepare('SELECT account_handle, attention FROM community_action_devices WHERE id = ?').get('device-x-attn')
+    assert.deepEqual({ ...row }, { account_handle: 'tuaran', attention: '' })
+    await recordCommunityActionReport(db, { deviceId: 'device-xhs-login', platform: 'xhs', accountHandle: 'writer', attention: '' }, now)
+    await recordCommunityActionReport(db, { deviceId: 'device-xhs-login', platform: 'xhs', attention: 'login' }, now + 1000)
+    row = sqlite.prepare('SELECT account_handle, attention FROM community_action_devices WHERE id = ?').get('device-xhs-login')
+    assert.deepEqual({ ...row }, { account_handle: 'writer', attention: 'login' })
+  } finally {
+    sqlite.close()
+  }
+})

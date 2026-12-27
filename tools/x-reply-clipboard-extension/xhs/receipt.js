@@ -54,7 +54,10 @@
     startPageHeartbeat.bound = true;
     const reportLogin = () => {
       const account = root.XhsInteractionNote?.currentUserId?.(root.document);
-      if (!account) return false;
+      if (!account) {
+        receipt.heartbeat("", null, "login");
+        return false;
+      }
       void readProfile(account).then((profile) => { if (profile) receipt.heartbeat(account, profile); });
       receipt.heartbeat(account);
       return true;

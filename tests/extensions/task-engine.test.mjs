@@ -64,6 +64,15 @@ test('unknown needs 90 seconds of sustained silence before recovery', () => {
   assert.equal(verdictFor({ task: { phase: 'unknown', unknownSince: now - 95 * SEC } }), 'recover')
 })
 
+test('a task page that misses probes for the watchdog window returns home', () => {
+  const task = { phase: 'unknown', unknownSince: now - 95 * SEC, probeMissedAt: now - 95 * SEC }
+  assert.equal(flagsFor({ task }).watchdog, true)
+  assert.equal(engine.occupancyVerdict(flagsFor({ task }), { mode: 'mutual-targetFollow', item: {}, task, workTabId: 7 }), 'watchdog')
+  assert.equal(flagsFor({ task: { ...task, probeMissedAt: now - 30 * SEC } }).watchdog, false)
+  assert.equal(flagsFor({ task, item: { blocked: true } }).watchdog, false)
+  assert.equal(flagsFor({ task, item: { manualStopped: true }, stopIsWait: true }).watchdog, false)
+})
+
 test('starting on the task path or reporting idle can take the start before grace ends', () => {
   assert.equal(verdictFor({ task: { phase: 'starting' } }), 'hold')
   assert.equal(verdictFor({ task: { phase: 'starting' }, settledOnPath: true }), 'recover')

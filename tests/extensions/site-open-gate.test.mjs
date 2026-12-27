@@ -7,6 +7,18 @@ const require = createRequire(import.meta.url)
 const background = require('../../tools/x-reply-clipboard-extension/background.js')
 const extensionDir = new URL('../../tools/x-reply-clipboard-extension/', import.meta.url)
 
+test('执行页启动消息不回应时按超时释放，不永久卡住排班队列', async () => {
+  const previousChrome = globalThis.chrome
+  globalThis.chrome = { tabs: { sendMessage: () => new Promise(() => {}) } }
+  try {
+    const startedAt = Date.now()
+    await assert.rejects(background.sendTabMessageWithTimeout(7, { type: 'xrc-task-start' }, 30), /执行页消息超时/)
+    assert.ok(Date.now() - startedAt < 1000)
+  } finally {
+    globalThis.chrome = previousChrome
+  }
+})
+
 test('X 排班在未打开 X 页面时等待，不创建新页签或窗口', async () => {
   const previousChrome = globalThis.chrome
   const calls = []

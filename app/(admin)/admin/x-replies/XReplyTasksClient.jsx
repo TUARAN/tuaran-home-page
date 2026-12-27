@@ -52,11 +52,9 @@ function formatTime(value) {
 
 export default function XReplyTasksClient({ embedded = false } = {}) {
   const [tasks, setTasks] = useState([])
-  const [targetUrl, setTargetUrl] = useState('')
   const [replyText, setReplyText] = useState('')
   const [replySource, setReplySource] = useState('manual')
   const [loading, setLoading] = useState(true)
-  const [creating, setCreating] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [publishingId, setPublishingId] = useState(0)
   const [notice, setNotice] = useState('')
@@ -78,7 +76,11 @@ export default function XReplyTasksClient({ embedded = false } = {}) {
     }
   }, [])
 
-  useEffect(() => { refresh() }, [refresh])
+  useEffect(() => {
+    refresh()
+    window.addEventListener('aran:x-replies', refresh)
+    return () => window.removeEventListener('aran:x-replies', refresh)
+  }, [refresh])
 
   async function setAndCopy(text, source, successMessage = '已生成并复制到剪贴板。') {
     setReplyText(text)
@@ -112,29 +114,6 @@ export default function XReplyTasksClient({ embedded = false } = {}) {
       setError(ERROR_LABELS[generationError.message] || generationError.message || '模型生成失败。')
     } finally {
       setGenerating(false)
-    }
-  }
-
-  async function createTask(event) {
-    event.preventDefault()
-    setCreating(true); setError(''); setNotice('')
-    try {
-      const response = await fetch('/api/admin/x-replies', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'create', targetUrl, replyText, source: replySource }),
-      })
-      const payload = await safeJson(response)
-      if (!response.ok) throw new Error(payload?.error || `HTTP_${response.status}`)
-      setTasks((current) => [payload.task, ...current])
-      setTargetUrl('')
-      setReplyText('')
-      setReplySource('manual')
-      setNotice('回复任务已保存，发布前仍需人工确认。')
-    } catch (createError) {
-      setError(ERROR_LABELS[createError.message] || createError.message || '任务创建失败。')
-    } finally {
-      setCreating(false)
     }
   }
 
@@ -185,7 +164,7 @@ export default function XReplyTasksClient({ embedded = false } = {}) {
 
       <Section
         title="通用回复生成器"
-        description="短句库在浏览器本地随机抽取；模型按钮复用 X 自动发布的模型选择，并在 DeepSeek 不可用时回退到已启用的 NAS Ollama。两个按钮都会把结果写入下方回复框并尝试复制。"
+        description="短句库在浏览器本地随机抽取；模型按钮复用 X 自动发布的模型选择，并在 DeepSeek 不可用时回退到已启用的 NAS Ollama。两个按钮都会把结果显示在下方并尝试复制。"
         className="mb-4"
       >
         <div className="flex flex-wrap gap-2">
@@ -194,33 +173,11 @@ export default function XReplyTasksClient({ embedded = false } = {}) {
             {generating ? '模型生成中…' : '模型生成并复制'}
           </AdminButton>
         </div>
-      </Section>
-
-      <Section title="新建回复任务" description="可以输入完整 X 链接，也可以直接输入数字 Post ID。" className="mb-4">
-        <form onSubmit={createTask} className="space-y-4">
-          <label className="block">
-            <span className="mb-1.5 block text-sm font-medium text-[#44463d] dark:text-gray-200">目标帖子</span>
-            <input
-              value={targetUrl}
-              onChange={(event) => setTargetUrl(event.target.value)}
-              placeholder="https://x.com/username/status/1234567890"
-              className="w-full rounded-lg border border-[#d8dad0] bg-white px-3 py-2 text-sm outline-none focus:border-[#7f8372] dark:border-[#2d3744] dark:bg-[#10161f]"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1.5 block text-sm font-medium text-[#44463d] dark:text-gray-200">回复内容</span>
-            <textarea
-              value={replyText}
-              onChange={(event) => { setReplyText(event.target.value); setReplySource('manual') }}
-              rows={3}
-              maxLength={280}
-              placeholder="先生成一句，或直接输入回复。"
-              className="w-full resize-y rounded-lg border border-[#d8dad0] bg-white px-3 py-2 text-sm leading-6 outline-none focus:border-[#7f8372] dark:border-[#2d3744] dark:bg-[#10161f]"
-            />
-            <span className="mt-1 block text-right text-xs text-[#96988e]">{replyText.length} / 280</span>
-          </label>
-          <AdminButton type="submit" disabled={creating || Boolean(migrationRequired)}>{creating ? '保存中…' : '保存为待确认任务'}</AdminButton>
-        </form>
+        {replyText && <blockquote>{replyText}</blockquote>}
+        <AdminButton type="button" variant="ghost" disabled={Boolean(migrationRequired)}
+          onClick={() => window.dispatchEvent(new CustomEvent('aran:start', { detail: {
+            prefix: 'X 回复', context: { replyText, replySource },
+          } }))}>告诉阿燃要回复哪条帖子</AdminButton>
       </Section>
 
       <Section title="任务记录" description="只有“待确认”和明确失败的任务可以再次点击发布。">

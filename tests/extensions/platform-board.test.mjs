@@ -694,7 +694,7 @@ for (const [platform, name] of [['juejin', 'Juejin'], ['xhs', 'Xhs'], ['csdn', '
   })
 }
 
-test('小红书主站和创作页延迟加载本人入口后上报，退出后停止续期', () => {
+test('小红书主站和创作页延迟加载本人入口后上报，退出后上报登录失效', () => {
   for (const hostname of ['www.xiaohongshu.com', 'creator.xiaohongshu.com']) {
     let self = null
     const messages = []
@@ -711,12 +711,12 @@ test('小红书主站和创作页延迟加载本人入口后上报，退出后�
     vm.runInContext(read('xhs/note.js'), ctx)
     vm.runInContext(read('platformReceipt.js') + read('xhs/receipt.js'), ctx)
     ctx.XhsCommunityReceipt.startPageHeartbeat()
-    assert.equal(messages.length, 0)
+    assert.deepEqual(messages.map(m => [m.accountHandle, m.attention]), [['', 'login']])
     self = { closest: () => ({ getAttribute: () => '/user/profile/abc123' }) }
     retry()
     self = null
     tick()
-    assert.deepEqual(messages.map(m => m.accountHandle), ['abc123'])
+    assert.deepEqual(messages.map(m => [m.accountHandle, m.attention]), [['', 'login'], ['abc123', ''], ['', 'login']])
   }
 })
 

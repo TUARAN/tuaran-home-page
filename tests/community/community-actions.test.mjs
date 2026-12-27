@@ -7,8 +7,10 @@ import {
   COMMUNITY_ACTION_TASKS,
   communityActionAuthorized,
   normalizeCommunityActionReport,
+  normalizeCommunityAttention,
   normalizeXDailyReport,
   presentCommunityActionCenter,
+  presentExtensionMonitor,
   recordCommunityActionReport,
   shanghaiDayStart,
 } from '../../lib/community/communityActions.js'
@@ -177,6 +179,24 @@ test('authorization requires the stored report secret', () => {
   assert.deepEqual(communityActionAuthorized('nope', 'secret-value'), { ok: false, status: 401, error: 'UNAUTHORIZED' })
   assert.deepEqual(communityActionAuthorized('secret-value', 'secret-value'), { ok: true })
   assert.equal(COMMUNITY_ACTION_SECRET_HEADER, 'x-community-action-secret')
+})
+
+test('device attention only carries known login and account-access states', () => {
+  assert.equal(normalizeCommunityAttention(' Account-Access '), 'account-access')
+  assert.equal(normalizeCommunityAttention('login'), 'login')
+  assert.equal(normalizeCommunityAttention('offline'), '')
+  assert.equal(normalizeCommunityActionReport({ deviceId: 'device-x-001', platform: 'x', attention: 'login' }, NOW).attention, 'login')
+  assert.equal(normalizeCommunityActionReport({ deviceId: 'device-x-001', platform: 'x' }, NOW).attention, null)
+  const monitor = presentExtensionMonitor({
+    platform: 'x', now: NOW,
+    devices: [{ id: 'x-device', account_handle: 'writer', extension_version: '5.53.0', last_seen_at: NOW, attention: 'account-access' }],
+  })
+  assert.equal(monitor.devices[0].attention, 'account-access')
+  const center = presentCommunityActionCenter({
+    now: NOW,
+    devices: [{ id: 'xhs-device', platform: 'xhs', account_handle: 'writer', last_seen_at: NOW, attention: 'login' }],
+  })
+  assert.equal(center.devices[0].attention, 'login')
 })
 
 test('Juejin reports and devices retain their platform in the center', () => {

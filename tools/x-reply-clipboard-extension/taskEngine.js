@@ -30,6 +30,7 @@
     const startingGraceMs = num(config.startingGraceMs) || 90 * 1000;
     const unknownGraceMs = num(config.unknownGraceMs) || 90 * 1000;
     const stallReloadMs = num(config.stallReloadMs) || 3 * 60 * 1000;
+    const watchdogMs = num(config.watchdogMs) || 90 * 1000;
     const stoppingHoldMs = num(config.stoppingHoldMs) || 15 * 1000;
     const sliceYieldMs = num(config.sliceYieldMs) || 60 * 1000;
     const followTurnGapMs = num(config.followTurnGapMs) || 5 * 60 * 1000;
@@ -95,6 +96,8 @@
       const unknownAge = unknownTask ? now - (num(task.unknownSince) || now) : 0;
       const pageIdle = Boolean(task?.pageIdle);
       const held = Boolean(item.blocked || item.manualStopped);
+      const probeMissedAt = num(task?.probeMissedAt);
+      const watchdog = probeMissedAt > 0 && now - probeMissedAt >= watchdogMs && !held && !manualDue;
       const unresponsive = (
         (missingTask && occupancyAge >= startingGraceMs)
         || (unknownTask && unknownAge >= unknownGraceMs)
@@ -122,6 +125,7 @@
         unknownTask,
         startingTask,
         unknownAge,
+        watchdog,
         unresponsive,
         stalled,
         stoppingStuck,
@@ -133,6 +137,7 @@
     // `manualTried` is set after a manual start returned no confirmation; the
     // page then keeps settling like any other start.
     function occupancyVerdict(flags, { mode, item, task, manualFocusMode, workTabId, manualTried = false }) {
+      if (flags.watchdog) return "watchdog";
       if (flags.unresponsive || flags.stalled) return "recover";
       if (!manualTried && flags.startingTask && (num(item?.manualRequestedAt) > 0 || manualFocusMode === mode) && num(workTabId) > 0) {
         return "manual-start";

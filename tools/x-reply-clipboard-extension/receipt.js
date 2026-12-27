@@ -554,6 +554,7 @@
       extensionVersion: version,
       accountHandle: extra.accountHandle || config.accountHandle,
       ...(extra.accountProfile ? { accountProfile: extra.accountProfile } : {}),
+      ...(Object.prototype.hasOwnProperty.call(extra, "attention") ? { attention: String(extra.attention || "") } : {}),
       events: (Array.isArray(extra.events) ? extra.events : config.queue).slice(0, 40),
       ...(runtime ? { runtime } : {}),
       ...(Array.isArray(extra.commandResults) ? { commandResults: extra.commandResults } : {})
@@ -653,8 +654,8 @@
   }
 
   /** Monitor-only POST: runtime + command poll, do not flush action queue. */
-  async function postMonitorOnly() {
-    const posted = await postPayload({ events: [] });
+  async function postMonitorOnly(extra = {}) {
+    const posted = await postPayload({ events: [], ...extra });
     if (!posted.ok || posted.skipped) return posted;
     await handleRemoteCommands(posted.commands);
     return { ok: true, commands: posted.commands, mode: "monitor" };
@@ -896,6 +897,26 @@
   // A stored handle identifies past reports, not a live browser session.
   // null means no page answered (the scheduler may need to reopen it).
   // An empty string means the page answered without a signed-in identity.
+  function xPathAttention(url) {
+    try {
+      const pathname = new URL(String(url || "")).pathname.toLowerCase();
+      if (pathname.startsWith("/account/access")) return "account-access";
+      if (pathname === "/login" || pathname.startsWith("/login/") || pathname.startsWith("/i/flow/login")) return "login";
+    } catch (error) {}
+    return "";
+  }
+
+  async function pageAttention() {
+    const tabs = root.chrome?.tabs;
+    if (!tabs?.query) return "";
+    try {
+      const pages = await tabs.query({ url: ["https://x.com/*", "https://twitter.com/*"] });
+      const page = (pages || []).filter(tab => !tab.discarded && tab.id)
+        .sort((a, b) => Number(b.active) - Number(a.active) || (b.lastAccessed || 0) - (a.lastAccessed || 0))[0];
+      return xPathAttention(page?.url);
+    } catch (error) { return ""; }
+  }
+
   async function sessionHandle(accountHandle) {
     if (accountHandle !== undefined) return cleanHandle(accountHandle);
     const tabs = root.chrome?.tabs;
@@ -905,13 +926,25 @@
       const page = pages.filter(tab => !tab.discarded && tab.id)
         .sort((a, b) => Number(b.active) - Number(a.active) || (b.lastAccessed || 0) - (a.lastAccessed || 0))[0];
       if (!page) return null;
-      const live = await tabs.sendMessage(page.id, { type: "xrc-session-account" });
+      const live = typeof root.setTimeout === "function"
+        ? await Promise.race([
+          tabs.sendMessage(page.id, { type: "xrc-session-account" }).catch(() => null),
+          new Promise((resolve) => root.setTimeout(() => resolve(null), 1500))
+        ])
+        : await tabs.sendMessage(page.id, { type: "xrc-session-account" });
       return typeof live?.accountHandle === "string" ? cleanHandle(live.accountHandle) : null;
     } catch { return null; }
   }
 
   async function heartbeatFromBackground(accountHandle, options = {}) {
-    const handle = await sessionHandle(accountHandle);
+    const attention = await pageAttention();
+    let handle = await sessionHandle(accountHandle);
+    if (!handle && attention) {
+      try {
+        const stored = await root.chrome.storage.local.get(["xrcTaskSchedule", "xrcCommunityReport"]);
+        handle = cleanHandle(stored?.xrcTaskSchedule?.accountHandle || stored?.xrcCommunityReport?.accountHandle || "");
+      } catch (error) { handle = ""; }
+    }
     if (!handle) return { ok: true, skipped: true, mode: "monitor" };
     const force = Boolean(options?.force);
     const now = Date.now();
@@ -933,7 +966,7 @@
         && (!schedule.accountHandle || cleanHandle(schedule.accountHandle).toLowerCase() === observedHandle.toLowerCase())) {
         await ensureObservedDailyReport(observedHandle, now);
       }
-      return postMonitorOnly();
+      return postMonitorOnly({ attention });
     });
   }
 

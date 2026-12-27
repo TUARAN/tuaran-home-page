@@ -20,7 +20,12 @@ const emptyRow = (platform) => ({
   loading: true,
   accounts: null,
   devices: null,
+  staleDevices: null,
   online: null,
+  offline: null,
+  blocked: null,
+  login: null,
+  pending: null,
   success: null,
   failed: null,
   skipped: null,
@@ -51,15 +56,21 @@ const formatAge = (value) => {
 function statusText(row) {
   if (row.loading) return '读数中'
   if (!row.ok) return row.error || '读取失败'
-  if (row.online > 0) return `${row.online} 个在线`
-  if ((row.devices || 0) > 0) return '离线'
+  const needs = (row.blocked || 0) + (row.login || 0)
+  if (row.online > 0) return needs > 0 ? `${row.online} 在线 · ${needs} 需处理` : `${row.online} 个在线`
+  if (row.blocked > 0) return `账号验证 ${row.blocked}`
+  if (row.login > 0) return `登录失效 ${row.login}`
+  if ((row.offline || 0) > 0 || (row.devices || 0) > 0) return `离线 ${row.offline ?? row.devices}`
+  if ((row.pending || 0) > 0) return `未启动 ${row.pending}`
   return '暂无实例'
 }
 
 function statusTone(row) {
   if (row.loading) return 'loading'
   if (!row.ok) return 'error'
-  return row.online > 0 ? 'online' : 'offline'
+  if (row.online > 0) return 'online'
+  if ((row.blocked || 0) + (row.login || 0) + (row.pending || 0) > 0) return 'attention'
+  return 'offline'
 }
 
 function actionBar(row) {
@@ -100,6 +111,14 @@ function PlatformCard({ row }) {
             <div className={styles.stat}><small>在线实例</small><strong>{formatNumber(row.online)}<em>/{formatNumber(row.devices)}</em></strong></div>
             <div className={styles.stat}><small>今日确认</small><strong>{formatNumber(row.success)}</strong></div>
             <div className={styles.stat}><small>今日异常</small><strong>{formatNumber(row.failed + row.limited + row.skipped)}</strong></div>
+          </div>
+          <div className={styles.stateLine} aria-label="实例状态分类">
+            <span>在线 {formatNumber(row.online)}</span>
+            <span>离线 {formatNumber(row.offline)}</span>
+            <span data-tone="attention">账号验证 {formatNumber(row.blocked)}</span>
+            <span data-tone="attention">登录失效 {formatNumber(row.login)}</span>
+            <span>未启动 {formatNumber(row.pending)}</span>
+            {row.staleDevices > 0 ? <span data-tone="muted">旧版本离线 {formatNumber(row.staleDevices)} 已排除</span> : null}
           </div>
           {actionBar(row)}
           <div className={styles.cardFoot}>
@@ -278,7 +297,7 @@ export default function PlatformDataBoard() {
 
       <div className={styles.totals} aria-label="全平台汇总">
         <div><small>接入平台</small><strong>{totals.platforms}</strong><span>{totals.ready}/{totals.platforms} 已读到</span></div>
-        <div><small>在线实例</small><strong>{totalText(totals.online)}<em>/{totalText(totals.devices)}</em></strong><span>5 分钟内有心跳</span></div>
+        <div><small>在线实例</small><strong>{totalText(totals.online)}<em>/{totalText(totals.devices)}</em></strong><span>普通离线 {totalText(totals.offline)} · 账号验证 {totalText(totals.blocked)} · 登录失效 {totalText(totals.login)}</span></div>
         <div><small>今日确认成功</small><strong>{totalText(totals.success)}</strong><span>已确认动作回执</span></div>
         <div><small>今日异常</small><strong>{totalText(totals.failed + totals.limited + totals.skipped)}</strong><span>失败 {totalText(totals.failed)} · 受限 {totalText(totals.limited)} · 跳过 {totalText(totals.skipped)}</span></div>
       </div>
@@ -288,7 +307,7 @@ export default function PlatformDataBoard() {
       <div className={styles.grid}>
         {rows.map((row) => <PlatformCard key={row.platformId} row={row} />)}
       </div>
-      <p className={styles.footnote}>账号资料与粉丝、关注数约每 24 小时刷新；心跳约 1–2 分钟一次，5 分钟无心跳算离线。X 的账号按账号池展示，其他平台按当前登录账号展示。</p>
+      <p className={styles.footnote}>账号资料与粉丝、关注数约每 24 小时刷新；心跳约 1–2 分钟一次，5 分钟无心跳算离线。旧版本离线实例已从在线分母排除；账号验证、登录失效与普通离线分开统计。X 的账号按账号池展示，其他平台按当前登录账号展示。</p>
     </section>
   )
 }

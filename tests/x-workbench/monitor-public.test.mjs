@@ -213,6 +213,28 @@ test('没有更高版本可比时，离线实例留在主列表', () => {
   assert.deepEqual(splitStaleOfflineDevices(null), { current: [], stale: [] })
 })
 
+test('站点最新版本可排除旧版本离线实例；公开设备保留有限的异常分类', () => {
+  const devices = [
+    { id: 'old', phase: 'offline', extensionVersion: '5.10.1' },
+    { id: 'fresh-offline', phase: 'offline', extensionVersion: '5.53.0' },
+    { id: 'blocked', phase: 'online', extensionVersion: '5.53.0' },
+  ]
+  const { current, stale } = splitStaleOfflineDevices(devices, '5.53.0')
+  assert.deepEqual(stale.map((device) => device.id), ['old'])
+  assert.deepEqual(current.map((device) => device.id), ['fresh-offline', 'blocked'])
+  const payload = publicMonitorPayload({
+    ...sample,
+    devices: [{
+      ...sample.devices[0],
+      extensionVersion: '5.53.0',
+      attention: 'account-access',
+    }],
+  })
+  assert.equal(payload.devices[0].attention, 'account-access')
+  const invalid = publicMonitorPayload({ ...sample, devices: [{ ...sample.devices[0], attention: 'secret-code' }] })
+  assert.equal(invalid.devices[0].attention, '')
+})
+
 test('已登记的站长账号在首次心跳前可见，收到上报后不重复计数', () => {
   for (const [platform, handle] of [['xhs', '68b313f9000000001901d07e'], ['csdn', 'aifs2025'], ['juejin', '1521379823340792']]) {
     for (const owner of [true, false]) {

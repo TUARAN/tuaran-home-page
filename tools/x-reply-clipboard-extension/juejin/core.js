@@ -6,16 +6,7 @@
   const FOLLOW_TASK = "follow";
   const FOLLOW_INTERVAL = 30 * 60000;
   const FOLLOW_LIMIT = 5;
-  const FEED_TASKS = [
-    ["articleLike", "首页文章点赞", "post", "like", "feed-article-like"],
-    ["articleComment", "首页文章评论", "post", "comment", "feed-article-comment"],
-    ["pinLike", "首页沸点点赞", "pin", "like", "feed-pin-like"],
-    ["pinComment", "首页沸点评论", "pin", "comment", "feed-pin-comment"],
-    [FOLLOW_TASK, "关注作者", "post", "follow", "user-follow"]
-  ].map(([id, label, kind, action, receipt]) => ({
-    id, label, kind, action, receipt, category: taxonomy.labelOf("juejin", receipt), hasPace: false,
-    ruleId: "juejin-" + receipt
-  }));
+  const FEED_TASKS = taxonomy.buildActionTasks("juejin");
   const feedTask = id => FEED_TASKS.find(item => item.id === id);
   const PATHS = {
     ...Object.fromEntries(FEED_TASKS.map(item => [item.id, item.kind === "post" ? "https://juejin.cn/" : "https://juejin.cn/pins"])),
@@ -35,13 +26,16 @@
   const STORAGE_KEY = "jjiaSettings";
   const STATE_KEY = "jjiaState";
   function dailyLimit(task) {
+    const policy = taxonomy?.taskPolicy?.("juejin", task);
+    if (policy && (Number.isFinite(policy.dailyLimit) || policy.dailyLimit === Infinity)) return policy.dailyLimit;
     if (task === "pin") return 2;
     if (task === "article") return 1;
     if (task === FOLLOW_TASK) return FOLLOW_LIMIT;
     return feedTask(task) ? FEED_LIMIT : Infinity;
   }
   function feedInterval(task) {
-    return task === FOLLOW_TASK ? FOLLOW_INTERVAL : FEED_INTERVAL;
+    const policy = taxonomy?.taskPolicy?.("juejin", task);
+    return Number(policy?.intervalMs) > 0 ? policy.intervalMs : (task === FOLLOW_TASK ? FOLLOW_INTERVAL : FEED_INTERVAL);
   }
   const TASK_NAMES = {
     ...Object.fromEntries(FEED_TASKS.map(item => [item.id, item.receipt])),

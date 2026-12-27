@@ -31,46 +31,7 @@
   };
   const PACE_NAMES = { slow: "慢", medium: "中", fast: "快", turbo: "超快" };
 
-  const TASKS = [
-    {
-      id: TASK_ID,
-      category: taxonomy.labelOf("csdn", TASK_NAME),
-      label: "群发粉丝私信",
-      ruleId: "csdn-broadcast",
-      hasPace: false,
-      receipt: TASK_NAME,
-      action: "broadcast"
-    },
-    {
-      id: ARTICLE_LIKE_TASK,
-      category: taxonomy.labelOf("csdn", ARTICLE_LIKE_TASK),
-      label: "点赞文章",
-      ruleId: "csdn-article-like",
-      hasPace: true,
-      defaultPace: "medium",
-      receipt: "article-like",
-      action: "like"
-    },
-    {
-      id: ARTICLE_COMMENT_TASK,
-      category: taxonomy.labelOf("csdn", ARTICLE_COMMENT_TASK),
-      label: "评论文章",
-      ruleId: "csdn-article-comment",
-      hasPace: true,
-      defaultPace: "medium",
-      receipt: "article-comment",
-      action: "comment"
-    },
-    {
-      id: FOLLOW_TASK,
-      category: taxonomy.labelOf("csdn", FOLLOW_TASK),
-      label: "关注博主",
-      ruleId: "csdn-follow-blogger",
-      hasPace: false,
-      receipt: "follow-blogger",
-      action: "follow"
-    }
-  ];
+  const TASKS = taxonomy.buildActionTasks("csdn");
   const FEED_TASKS = TASKS.filter((task) => ["like", "comment", "follow"].includes(task.action));
   const FEED_PATHS = {
     [ARTICLE_LIKE_TASK]: FEED_URL,
@@ -186,7 +147,8 @@
   }
 
   function retryAt(now = Date.now(), code = "") {
-    return now + (code === "quota" || code === "limited" ? LIMIT_RETRY_MS : RETRY_MS);
+    return taxonomy?.retryAt?.(now, code, { retryMs: RETRY_MS, limitRetryMs: LIMIT_RETRY_MS })
+      ?? now + (code === "quota" || code === "limited" ? LIMIT_RETRY_MS : RETRY_MS);
   }
 
   function normalizeSettings(raw, state) {
@@ -278,8 +240,20 @@
   }
 
   function dailyLimit(task) {
+    const policy = taxonomy?.taskPolicy?.("csdn", task);
+    if (policy && (Number.isFinite(policy.dailyLimit) || policy.dailyLimit === Infinity)) return policy.dailyLimit;
     if (task === FOLLOW_TASK) return FOLLOW_DAILY_LIMIT;
     return feedTask(task) ? FEED_DAILY_LIMIT : Infinity;
+  }
+
+  function validateTarget(task, account, rawTarget) {
+    if (taxonomy?.validateActionTarget) return taxonomy.validateActionTarget(PLATFORM, task, account, rawTarget);
+    const target = String(rawTarget || "").trim();
+    if (task === FOLLOW_TASK) {
+      if (!/^[a-z0-9_-]{1,80}$/i.test(target)) return { ok: false, error: "目标博主无效" };
+      if (target.toLowerCase() === String(account || "").toLowerCase()) return { ok: false, error: "不能关注自己" };
+    } else if (!/^\d+$/.test(target)) return { ok: false, error: "目标文章无效" };
+    return { ok: true, target };
   }
 
   function dailyCount(task, state, now = Date.now()) {
@@ -389,6 +363,7 @@
     feedTask,
     feedUrlFor,
     dailyLimit,
+    validateTarget,
     dailyCount,
     shouldRun,
     taskName,

@@ -2,6 +2,7 @@
 // 平台差异由 core 配置与页面脚本提供；这里只处理清单、状态、调度、预占和完成。
 (function (root) {
   "use strict";
+  const taxonomy = root.InteractionTaxonomy || (typeof require === "function" ? require("./actionTaxonomy.js") : null);
 
   const FEED_INTERVAL = 10 * 60000;
   const FEED_LIMIT = 10;
@@ -24,11 +25,11 @@
   }
 
   function retryAt(now = Date.now(), code = "") {
-    return now + (code === "quota" || code === "limited" ? LIMIT_RETRY_MS : RETRY_MS);
+    return taxonomy?.retryAt?.(now, code, { retryMs: RETRY_MS, limitRetryMs: LIMIT_RETRY_MS })
+      ?? now + (code === "quota" || code === "limited" ? LIMIT_RETRY_MS : RETRY_MS);
   }
 
   function createCore(config = {}) {
-    const taxonomy = root.InteractionTaxonomy || (typeof require === "function" ? require("./actionTaxonomy.js") : null);
     const platform = String(config.platform || "").toLowerCase();
     if (!platform) throw new Error("feed platform requires platform");
     const prefix = config.prefix || platform.slice(0, 3) + "ia";
@@ -45,7 +46,17 @@
       follow: config.receipts?.follow || `${platform}-follow`
     };
     const actions = ["like", "comment", "follow"];
-    const TASKS = actions.map((action) => ({
+    const fallbackSpecs = actions.map((action) => ({
+      id: action,
+      action,
+      label: labels[action],
+      receipt: receipts[action],
+      ruleId: `${platform}-${action}`,
+      hasPace: false,
+      dailyLimit: action === "follow" ? FOLLOW_LIMIT : FEED_LIMIT,
+      intervalMs: action === "follow" ? FOLLOW_INTERVAL : FEED_INTERVAL
+    }));
+    const TASKS = taxonomy?.buildActionTasks?.(platform, { fallbackSpecs, labels, receipts }) || actions.map((action) => ({
       id: action,
       category: taxonomy?.labelOf?.(platform, receipts[action]) || "",
       label: labels[action],
@@ -133,6 +144,8 @@
 
     function dailyLimit(task) {
       if (!taskById(task)) return 0;
+      const policy = taxonomy?.taskPolicy?.(platform, task);
+      if (Number.isFinite(policy?.dailyLimit) || policy?.dailyLimit === Infinity) return policy.dailyLimit;
       return task === "follow" ? FOLLOW_LIMIT : FEED_LIMIT;
     }
 
@@ -143,7 +156,8 @@
     }
 
     function intervalFor(task) {
-      return task === "follow" ? FOLLOW_INTERVAL : FEED_INTERVAL;
+      const policy = taxonomy?.taskPolicy?.(platform, task);
+      return Number(policy?.intervalMs) > 0 ? policy.intervalMs : (task === "follow" ? FOLLOW_INTERVAL : FEED_INTERVAL);
     }
 
     function nextFeedAt(_settings, task, now = Date.now()) {
@@ -279,7 +293,11 @@
       }
       if (state[task].needsReview) throw new Error("上次结果待核对，不能重复提交");
       if (core.dailyCount(task, state) >= core.dailyLimit(task)) throw new Error("今日已达上限");
-      const target = cleanText(message.targetId, 120);
+      const checked = taxonomy?.validateActionTarget
+        ? taxonomy.validateActionTarget(core.PLATFORM, task, account, message.targetId)
+        : { ok: true, target: cleanText(message.targetId, 120) };
+      if (!checked.ok) throw new Error(checked.error);
+      const target = checked.target;
       if (!target) throw new Error("目标内容无效");
       if (task === "follow" && target.toLowerCase() === account.toLowerCase()) throw new Error("不能关注自己");
       const now = Date.now();

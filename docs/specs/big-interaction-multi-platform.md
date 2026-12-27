@@ -103,6 +103,7 @@
 - 签到、补签没有互动对象，单列「维护」`maintain`，不计入七类。
 - 收藏归表态：作者能看到收藏数或收到通知，可见程度因平台而异。不预设收藏与点赞的效果高低，按平台长期观察。
 - 新增任务先在 `TASKS[平台]` 登记类别，面板 id 与回执 id 不同时两个都登记。未登记的任务返回空，由测试拦下，不猜类别。
+- 动作契约、平台任务规格、目标校验与复用阶段见 [interaction-action-reuse.md](interaction-action-reuse.md)；平台核心从 `actionTaxonomy.js` 读取动作任务和策略，不复制另一套动作定义。
 - 归类只影响显示与汇总，任务 id、存储键、消息类型、频率和日上限不变。
 - X 日报的八个统计字段保留原名：`likes` 属表态，`comments` 属对话，`communityShares` 属传播，`follows`、`followBacks` 属连接，`posts` 属创作，`unfollows`、`prunes`、`replyPrunes` 属收束。社群问候与社群分发在旧日报里合记，无法拆分的部分留在传播。
 

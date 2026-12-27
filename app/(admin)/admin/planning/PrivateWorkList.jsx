@@ -24,7 +24,6 @@ const inputClass = 'w-full rounded-lg border bg-[var(--admin-surface)] px-3 py-2
 export default function PrivateWorkList({ renderAgenda }) {
   const [date, setDate] = useState(todayInShanghai)
   const [items, setItems] = useState([])
-  const [draft, setDraft] = useState({ title: '', details: '' })
   const [editing, setEditing] = useState(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -43,20 +42,11 @@ export default function PrivateWorkList({ renderAgenda }) {
 
   useEffect(() => { reload() }, [reload])
 
-  async function add(event) {
-    event.preventDefault()
-    if (!draft.title.trim() || busy) return
-    setBusy(true); setError('')
-    try {
-      await request('/api/admin/planning/work-items', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workDate: date, ...draft }),
-      })
-      setDraft({ title: '', details: '' })
-      await reload()
-    } catch (caught) { setError(caught.message) }
-    finally { setBusy(false) }
-  }
+  useEffect(() => {
+    const refresh = () => reload()
+    window.addEventListener('aran:planning/work-items', refresh)
+    return () => window.removeEventListener('aran:planning/work-items', refresh)
+  }, [reload])
 
   async function update(id, changes) {
     if (busy) return
@@ -119,12 +109,7 @@ export default function PrivateWorkList({ renderAgenda }) {
       </ol> : null}
       {!loading && !items.length ? <p className="text-sm text-[var(--admin-muted)]">这一天还没有记录。</p> : null}
 
-      <form onSubmit={add} className="space-y-2 rounded-2xl border bg-[var(--admin-surface)] p-4">
-        <h3 className="m-0 text-sm font-semibold">添加工作事项</h3>
-        <input aria-label="新事项标题" className={inputClass} placeholder="事项标题" value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} required />
-        <textarea aria-label="新事项说明" className={inputClass} placeholder="说明或等待的材料" rows={2} value={draft.details} onChange={(event) => setDraft({ ...draft, details: event.target.value })} />
-        <button type="submit" className="rounded-lg bg-[var(--admin-ink)] px-4 py-2 text-sm text-[var(--admin-surface)]" disabled={busy || !draft.title.trim()}>添加</button>
-      </form>
+      <button type="button" className="rounded-full border px-3 py-2 text-sm" onClick={() => window.dispatchEvent(new CustomEvent('aran:start', { detail: '工作事项 ' + date + ' ' }))}>告诉阿燃这天的工作</button>
     </section>
   )
 }

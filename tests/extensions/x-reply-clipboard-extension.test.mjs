@@ -132,8 +132,8 @@ test('scheduled post formats favor compact text and keep blank lines', async () 
   assert.equal(poster.formatCompactPost('具体事件发生了。\n自己的观点。\n一句短评。'), '具体事件发生了。\n\n自己的观点。\n\n一句短评。')
   const original = '这家店把常用商品价格又涨了一轮，附近不少老顾客开始换地方买，真没必要把熟客当成不会算账的人。'
   const compact = poster.formatCompactPost(original)
-  assert.equal(compact.split('\n\n').length, 3)
-  assert.equal(compact.replace(/\n/gu, ''), original)
+  assert.equal(compact, original)
+  assert.equal(compact.split('\n\n').length, 1)
   const source = await readFile(new URL('poster.js', extensionDir), 'utf8')
   assert.match(source, /imageStyle === "text-card"/)
   assert.match(source, /await attachPostImage\(existing, item\)/)
@@ -4727,20 +4727,20 @@ test('AI poster sends one post per turn and keeps the time-of-day interval', asy
   assert.ok(Array.from(poster.formatPost('内容'.repeat(300))).length <= 180)
 })
 
-test('scheduled post separates long drafts into paragraphs with blank lines', () => {
+test('scheduled post preserves natural paragraphs without forcing splits', () => {
   assert.equal(poster.formatShortPost('说句难听点的\n会不会搜东西，本质是能否把模糊需求拆成关键词。'), '说句难听点的\n\n会不会搜东西，本质是能否把模糊需求拆成关键词。')
   const singleParagraph = '贵州小伙零彩礼娶了俄罗斯姑娘。零彩礼这条，比身高差更值得琢磨。是真不在乎，还是本来就没这套规矩？'
-  assert.equal(poster.formatShortPost(singleParagraph), '贵州小伙零彩礼娶了俄罗斯姑娘。\n\n零彩礼这条，比身高差更值得琢磨。\n\n是真不在乎，还是本来就没这套规矩？')
+  assert.equal(poster.formatShortPost(singleParagraph), singleParagraph)
   assert.equal(poster.formatShortPost('我真的很好奇\n\n为什么要限制炒美股？'), '我真的很好奇\n\n为什么要限制炒美股？')
-  assert.equal(poster.formatModelPost('这项新规今天公布了。执行细节还没说清，我觉得先别急着夸。'), '这项新规今天公布了。\n\n执行细节还没说清，我觉得先别急着夸。')
+  assert.equal(poster.formatModelPost('这项新规今天公布了。执行细节还没说清，我觉得先别急着夸。'), '这项新规今天公布了。执行细节还没说清，我觉得先别急着夸。')
   assert.equal(poster.formatModelPost('这项新规今天公布了。\n\n执行细节还没说清，我觉得先别急着夸。'), '这项新规今天公布了。\n\n执行细节还没说清，我觉得先别急着夸。')
   assert.equal(poster.simplifyPostRhetoric('这更像客户在用脚投票，而非简单改版。'), '客户在用脚投票。')
-  assert.equal(poster.simplifyPostRhetoric('说个暴论，这更像客户在用脚投票，而非简单改版。\n\n新界面让老用户多走了两步。'), '说个暴论，客户在用脚投票。\n\n新界面让老用户多走了两步。')
+  assert.equal(poster.simplifyPostRhetoric('说个暴论，这更像客户在用脚投票，而非简单改版。\n\n新界面让老用户多走了两步。'), '客户在用脚投票。\n\n新界面让老用户多走了两步。')
   assert.equal(poster.simplifyPostRhetoric('这不是简单改版，而是客户在用脚投票。'), '客户在用脚投票。')
   assert.equal(poster.simplifyPostRhetoric('新界面让老用户多走了两步。\n\n这更像客户在用脚投票，而非简单改版。'), '新界面让老用户多走了两步。\n\n客户在用脚投票。')
   assert.equal(poster.simplifyPostRhetoric('游戏公司缩减了外部咨询预算。\n\n游戏公司砍掉这类外部咨询预算时，先跑的就是最挨骂的那一环。'), '游戏公司缩减了外部咨询预算。')
   assert.equal(poster.simplifyPostRhetoric('游戏公司缩减了外部咨询预算。具体项目的处理方式还要看公开公告。'), '游戏公司缩减了外部咨询预算。具体项目的处理方式还要看公开公告。')
-  assert.equal(poster.simplifyPostRhetoric('我真心觉得宋兴宇14岁辍学还能自学机械、飞控，花两个月做出载人飞行滑板飞越长江，最硬的地方是他把电影里的“绿魔”滑板真飞起来了。\n\n负债240万没挡住他继续试，这比飞越本身更能说明自学的分量。'), '我真心觉得宋兴宇14岁辍学还能自学机械、飞控，花两个月做出载人飞行滑板飞越长江，真硬啊。\n\n负债240万没挡住他继续试，太有分量了。')
+  assert.equal(poster.simplifyPostRhetoric('我真心觉得宋兴宇14岁辍学还能自学机械、飞控，花两个月做出载人飞行滑板飞越长江，最硬的地方是他把电影里的“绿魔”滑板真飞起来了。\n\n负债240万没挡住他继续试，这比飞越本身更能说明自学的分量。'), '宋兴宇14岁辍学还能自学机械、飞控，花两个月做出载人飞行滑板飞越长江，真硬啊。\n\n负债240万没挡住他继续试，太有分量了。')
 })
 
 test('used source IDs survive a fresh scheduled-post tab', async () => {
@@ -5084,7 +5084,9 @@ test('hot-topic parsers require current site data and keep stable source IDs', (
   assert.equal(background.parseOpinionHot({ source: 'd1', meta: { hasData: true, isStale: false }, events: [event] })[0].id, 'opinion:po_123')
   assert.equal(background.parseOpinionHot({ source: 'd1', meta: { hasData: true, isStale: false }, events: [event] })[0].sourcePageUrl, 'https://2aran.com/public-opinion')
   assert.equal(background.parseOpinionHot({ source: 'd1', meta: { hasData: true, isStale: false }, events: [{ ...event, latestAt: '2020-01-01T00:00:00Z' }] }).length, 0)
-  assert.match(background.POST_SYSTEM_PROMPT, /说个暴论/)
+  assert.match(background.POST_SYSTEM_PROMPT, /不要固定开头钩子/)
+  assert.match(background.POST_SYSTEM_PROMPT, /三段式/)
+  assert.match(background.POST_SYSTEM_PROMPT, /这不是 X，是 Y/)
   assert.match(background.POST_SYSTEM_PROMPT, /这话我认/)
   assert.match(background.POST_SYSTEM_PROMPT, /我觉得是有一定道理的/)
   assert.match(background.POST_SYSTEM_PROMPT, /该说不说/)
@@ -5147,7 +5149,7 @@ test('scheduled hot-topic rewrite uses the visible post prompt and migrates the 
     assert.doesNotMatch(requestBody.messages[0].content, /短的一行即可/)
     storedPostPrompt = '任务：依据给定热点的标题和摘要，写一条有明确立场的 X 中文短帖。只选 1 个判断，开头就表态。篇幅：目标 35～90 个中文字符。'
     await background.rewriteNewsPost({ title: '一个关于新工具使用方式的公开讨论' })
-    assert.match(requestBody.messages[0].content, /说个暴论/)
+    assert.match(requestBody.messages[0].content, /不要固定开头钩子/)
     assert.doesNotMatch(requestBody.messages[0].content, /开头就表态/)
     storedPostPrompt = '风格：标题党引子。第一句至少带出对象。素材适合时可写“真正值得注意的是”。写 3～5 个短段。'
     await background.rewriteNewsPost({ title: '一个关于新工具使用方式的公开讨论' })
@@ -5170,7 +5172,7 @@ test('scheduled hot-topic rewrite uses the visible post prompt and migrates the 
     assert.doesNotMatch(requestBody.messages[0].content, /两边都对的分析报告/)
     storedPostPrompt = '风格：更抓人的观点短帖。第一句用具体事件带出冲突，马上说出鲜明立场；可以犀利、惊讶、吐槽。'
     await background.rewriteNewsPost({ title: '一个关于新工具使用方式的公开讨论' })
-    assert.match(requestBody.messages[0].content, /说个暴论/)
+    assert.match(requestBody.messages[0].content, /不要固定开头钩子/)
     assert.doesNotMatch(requestBody.messages[0].content, /马上说出鲜明立场/)
     await background.rewriteNewsPost({ title: '一个关于新工具使用方式的公开讨论', postKind: 'premium' })
     assert.match(requestBody.messages[0].content, /观点精剖/)
@@ -5180,13 +5182,15 @@ test('scheduled hot-topic rewrite uses the visible post prompt and migrates the 
   }
 })
 
-test('post opening draw always chooses one of sixteen hooks', async () => {
-  assert.equal(background.choosePostOpening(0), '我真的很好奇，')
-  assert.equal(background.choosePostOpening(0.08), '说个暴论，')
-  assert.equal(background.choosePostOpening(0.15), '卧槽卧槽卧槽，')
-  assert.equal(background.choosePostOpening(0.999), '这点太关键了，')
-  assert.equal(background.applyPostOpening('讲个事实，别把配置表当成安全说明。', '说个暴论，'), '说个暴论，\n\n别把配置表当成安全说明。')
-  assert.equal(background.applyPostOpening('我真心觉得别把配置表当成安全说明。', ''), '别把配置表当成安全说明。')
+test('普通帖按内容选择形态提示，不再预置固定开头或强制三段', async () => {
+  assert.match(background.choosePostShape(0), /只写一句短帖/)
+  assert.match(background.choosePostShape(0.2), /写一小段/)
+  assert.match(background.choosePostShape(0.4), /写两句/)
+  assert.match(background.choosePostShape(0.6), /最具体的数字/)
+  assert.match(background.choosePostShape(0.8), /顺手转发时吐槽一句/)
+  assert.match(background.choosePostShape(0.999), /可以写两段/)
+  assert.equal(background.stripLegacyPostOpening('说个暴论，别把配置表当成安全说明。', 'x'), '别把配置表当成安全说明。')
+  assert.equal(background.stripLegacyPostOpening('我真心觉得别把配置表当成安全说明。'), '别把配置表当成安全说明。')
 
   const originalChrome = globalThis.chrome
   const originalFetch = globalThis.fetch
@@ -5198,14 +5202,18 @@ test('post opening draw always chooses one of sixteen hooks', async () => {
   }
   try {
     const selected = await background.rewriteNewsPost({ title: '车辆座椅配置说明引发讨论', openingDraw: 0.08 })
-    assert.match(requestBody.messages[0].content, /正文第一行写“说个暴论，”/)
-    assert.equal(selected.post, '说个暴论，\n\n别把配置表当成安全说明。')
+    assert.match(requestBody.messages[0].content, /本次形式：/)
+    assert.match(requestBody.messages[0].content, /不要套固定开头钩子/)
+    assert.doesNotMatch(requestBody.messages[0].content, /本次随机开头/)
+    assert.equal(selected.post, '别把配置表当成安全说明。')
     const ordinary = await background.rewriteNewsPost({ title: '车辆座椅配置说明引发讨论', openingDraw: 0.8 })
-    assert.match(requestBody.messages[0].content, /正文第一行写/)
-    assert.match(ordinary.post, /^先说结论，\n\n/)
+    assert.match(requestBody.messages[0].content, /不要固定写成“钩子 \+ 事实 \+ 金句”的三段式/)
+    assert.equal(ordinary.post, '别把配置表当成安全说明。')
     await background.rewriteNewsPost({ title: '车辆座椅配置说明引发讨论', lengthMode: 'compact', openingDraw: 0.8 })
-    assert.match(requestBody.messages[0].content, /约 35～60 个中文字符，分成 2～3 个短行/)
-    assert.match(requestBody.messages[0].content, /不要正反对照/)
+    assert.match(requestBody.messages[0].content, /20～50 个中文字符/)
+    assert.match(requestBody.messages[0].content, /写成一句或 1～2 小段均可/)
+    assert.doesNotMatch(requestBody.messages[0].content, /分成 2～3 个短行/)
+    assert.match(requestBody.messages[0].content, /不为了凑行数把一句话拆开/)
   } finally {
     globalThis.chrome = originalChrome
     globalThis.fetch = originalFetch
@@ -5249,7 +5257,8 @@ test('a completed hot-topic rewrite is queued without a style retry', async () =
   await api.buildPublishList()
   assert.equal(requests.length, 1)
   assert.equal(api.snapshot().publishQueue.length, 1)
-  assert.match(api.snapshot().publishQueue[0].text, /说个暴论/)
+  assert.doesNotMatch(api.snapshot().publishQueue[0].text, /说个暴论/)
+  assert.match(api.snapshot().publishQueue[0].text, /抽几管血/)
 })
 
 test('a longer successful hot-topic rewrite stays in the queue for publishing', async () => {
@@ -7892,7 +7901,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.equal(manifest.manifest_version, 3)
   assert.equal(manifest.name, '大互动智能体')
   const { X_EXTENSION_LATEST_VERSION } = await import('../../lib/community/xExtensionVersion.js')
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.53.1')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.53.2')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.match(content, /\$\{score\}分/)
   assert.match(backgroundSource, /SCHEDULE_PRIORITY_HINT = "按队列轮转；旧优先级分数不影响排班"/)
@@ -8657,12 +8666,12 @@ test('background worker keeps AI replies short and goes through one model call',
   assert.match(backgroundText, /phase: "stopped"/)
   assert.match(background.REPLY_SYSTEM_PROMPT, /短到几个字也可以/)
   assert.equal(background.cleanReply('回复：“这个角度很有意思\n值得继续观察👀”'), '这个角度很有意思 值得继续观察👀')
-  assert.match(background.POST_SYSTEM_PROMPT, /说个暴论/)
+  assert.match(background.POST_SYSTEM_PROMPT, /不要固定开头钩子/)
   assert.match(background.POST_SYSTEM_PROMPT, /不写币、代币、合约/)
   assert.doesNotMatch(background.POST_SYSTEM_PROMPT, /\$代币/)
   assert.equal(background.cleanPost('推文：第一行\n第二行\n\n第三行'), '第一行\n\n第二行\n\n第三行')
   assert.equal(background.cleanPost('听说东北以前一家子睡一个炕。\n$KAITO'), '听说东北以前一家子睡一个炕。')
-  assert.match(background.POST_PREMIUM_PROMPT, /2～4 短段/)
+  assert.match(background.POST_PREMIUM_PROMPT, /1～3 段/)
   assert.match(backgroundText, /https:\/\/2aran\.com\/api\/community-actions\/model-chat/)
   assert.doesNotMatch(backgroundText, /api\.deepseek\.com|api\.b\.ai|127\.0\.0\.1:8765/)
   assert.match(backgroundText, /delete payload\.thinking/)

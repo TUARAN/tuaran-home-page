@@ -5,6 +5,7 @@ import { renderMarkdown } from '../../../../lib/research/markdown'
 import report from '../../../../docs/context/site-health-audit.md?raw'
 import SiteStatusConsole from '../site-status/SiteStatusConsole'
 import BloggerEyeConsole from '../blogger-eye/BloggerEyeConsole'
+import MacGuardClient from './MacGuardClient'
 import ExceptionMonitorClient from './ExceptionMonitorClient'
 import CloudflareUsageClient from './CloudflareUsageClient'
 import usageIncidents from '../../../../docs/context/cloudflare-usage-incidents.md?raw'
@@ -44,6 +45,7 @@ export default async function AdminSiteHealthPage({ searchParams }) {
       <AdminPage title={entry?.label || '异常监控'} description={entry?.desc || ''}>
         <OperationsDirectory activeHref={activeHref} />
 
+        {tab === 'mac-guard' ? <MacGuardClient /> : null}
         {tab === 'exceptions' ? <ExceptionMonitorClient /> : null}
         {tab === 'audit' ? <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

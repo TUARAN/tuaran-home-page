@@ -4,8 +4,23 @@ import { useEffect, useRef, useState } from 'react'
 import { IconArrowUp, IconSparkles, IconX } from '@tabler/icons-react'
 import { milestones, sensitive } from '../../../lib/admin/aran.mjs'
 
+// Keep complete routes visible to the Pages build verifier.
+const endpoints = new Map([
+  ['aran', '/api/admin/aran'],
+  ['planning', '/api/admin/planning'],
+  ['planning/work-items', '/api/admin/planning/work-items'],
+  ['x-replies', '/api/admin/x-replies'],
+  ['engagement-bots', '/api/admin/engagement-bots'],
+  ['festival-banners', '/api/admin/festival-banners'],
+  ['rss-feeds', '/api/admin/rss-feeds'],
+  ['short-links', '/api/admin/short-links'],
+])
+
 async function request(path, body, method = body ? 'POST' : 'GET') {
-  const res = await fetch('/api/admin/' + path, {
+  const [tool, query] = path.split('?')
+  const endpoint = endpoints.get(tool)
+  if (!endpoint) throw Error('未注册的阿燃工具')
+  const res = await fetch(query ? endpoint + '?' + query : endpoint, {
     method, cache: 'no-store', headers: { 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   })

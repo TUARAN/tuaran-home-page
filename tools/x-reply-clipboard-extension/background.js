@@ -2061,7 +2061,7 @@ async function findReusableScheduledXTab(accountHandle = "") {
     const id = Number(tab?.id);
     if (!Number.isInteger(id) || id <= 0 || excluded.has(id)) continue;
     try {
-      const probe = await chrome.tabs.sendMessage(id, { type: "xrc-task-state-probe" });
+      const probe = await sendTabMessageWithTimeout(id, { type: "xrc-task-state-probe" });
       if (!probe?.ok || !probe.scheduleEnabled) continue;
       const actualHandle = accountHandleFrom(probe.accountHandle).toLowerCase();
       if (expectedHandle && actualHandle !== expectedHandle) continue;

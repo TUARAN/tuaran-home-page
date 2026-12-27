@@ -30,7 +30,6 @@ test('handbook pages live under admin/books and old directories are gone', async
     'books/security-standards/page.jsx',
     'books/architecture/page.jsx',
     'books/memory/page.jsx',
-    'books/annual-review/page.jsx',
   ]) {
     await access(path.join(adminRoot, rel))
   }
@@ -42,6 +41,7 @@ test('handbook pages live under admin/books and old directories are gone', async
     'design/page.jsx',
     'cloudflare-personal-site-map/page.jsx',
     'context-memory/page.jsx',
+    'books/annual-review/page.jsx',
   ]) {
     await assert.rejects(access(path.join(adminRoot, rel)))
   }
@@ -81,4 +81,11 @@ test('AGENTS.md and the spec name the handbook directory as the only reading ent
   assert.match(navigation, /BOOK_CONVENTION/)
   const hub = await readFile(path.join(booksRoot, 'page.jsx'), 'utf8')
   assert.match(hub, /getWorkspaceHubProps\('\/admin\/books'\)/)
+})
+
+test('annual review opens inline on the public changelog', async () => {
+  assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/books/annual-review'], '/changelog')
+  const page = await readFile(path.join(root, 'app/(site)/changelog/page.jsx'), 'utf8')
+  assert.match(page, /annual-review-2026\.md\?raw/)
+  assert.match(page, /<details[^>]*>[\s\S]*智能体年终述职[\s\S]*renderMarkdown\(review[\s\S]*<\/details>/)
 })

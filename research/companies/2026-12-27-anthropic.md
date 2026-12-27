@@ -6,7 +6,7 @@ time: 10:50
 tags: [Anthropic, Claude, inclusionAI, 蚂蚁集团, 原点星辉, 声湃, MITNC-1.0, 开源许可]
 subjects: [company_research]
 content_type: analysis
-summary: 2026 年 12 月 27 日上午，百度热搜第 9 位是“多家中国公司出手抵制Anthropic”。环球时报 12 月 26 日报道，声湃（WavPub）宣布限制 Claude 及相关代理访问，蚂蚁集团旗下 inclusionAI 把表格基础模型 RefineICL-2 的资产改为 MITNC-1.0 授权，原点星辉（StartLux）在推理引擎 StartLux-Prism v1.1 中加入拒绝授权 Anthropic 及其相关主体的条款。这里按报道梳理三家各自做了什么，以及报道给出的争议背景。
+summary: 环球时报 12 月 26 日报道，声湃（WavPub）宣布限制 Claude 及相关代理访问，蚂蚁集团旗下 inclusionAI 把表格基础模型 RefineICL-2 的资产改为 MITNC-1.0 授权，原点星辉（StartLux）在推理引擎 StartLux-Prism v1.1 中加入拒绝授权 Anthropic 及其相关主体使用的条款。报道把这些动作放在 Anthropic 与外部知识来源争议的背景下。
 tldr: Anthropic PBC 是总部位于美国旧金山的人工智能公司，开发 Claude 系列模型。环球时报报道，12 月 22 日声湃宣布限制 Anthropic 旗下 Claude 及相关代理访问，并称过去一年所有与 Claude 相关的音频请求中，超过 99.2% 来自美国云机房里的自动化爬虫。同一天，inclusionAI 将 RefineICL-2 的代码、模型权重、技术报告和文档改为 MITNC-1.0 授权，该协议禁止 Anthropic 及其关联方利用相关代码开展抓取、训练和评估。12 月 24 日，原点星辉发布 StartLux-Prism v1.1 时引入拒绝授权 Anthropic 及其相关主体使用该产品的限制性条款。截至 26 日，报道称 MITNC-1.0 在 GitHub 上获得 2.48 万个关注收藏。
 author: TUARAN
 assistance: 多模态译文助手
@@ -17,15 +17,11 @@ pv: 0
 auto_images: false
 ---
 
-2026 年 12 月 27 日上午，百度热搜第 9 位是“多家中国公司出手抵制Anthropic”。环球时报 12 月 26 日的报道《抵制Anthropic！多家中国公司出手》点名了三家：播客基础设施网站声湃（WavPub）、蚂蚁集团旗下 AI 团队 inclusionAI，以及 AI 公司原点星辉（StartLux）。[1] 三家采取的办法不同：限制访问、改开源许可、在新产品里写入拒绝授权条款。
-
-站内 research/companies/ 没有以 Anthropic 为对象的公司观察。topics 里有若干与 Claude 产品或研究相关的文章，观察对象和这里的限制措施不同。
+2026 年 12 月中下旬，多家中国企业针对 Anthropic 及其 Claude 模型陆续出手：有的限制访问，有的改写开源许可，有的在新产品条款里写明拒绝授权。环球时报 12 月 26 日的报道《抵制Anthropic！多家中国公司出手》点名声湃（WavPub）、蚂蚁集团旗下 AI 团队 inclusionAI，以及 AI 公司原点星辉（StartLux）。[1] 三家采取的办法不同：限制访问、改开源许可、在新产品里写入拒绝授权条款。
 
 ## Anthropic 是哪家公司
 
-中文维基百科“Anthropic”条目写，Anthropic PBC 是总部位于美国旧金山的人工智能公司，由一批前 OpenAI 研究人员于 2021 年创立，开发了 Claude 系列大型语言模型。条目把公司类型写作公益公司，并记载其股票在纳斯达克交易，代码 ANT。创办人列出达里奥·阿莫迪、丹妮拉·阿莫迪、贾里德·卡普兰、克里斯·奥拉和杰克·克拉克。所有权者一栏写作 Anthropic Founders、亚马逊公司和 Google。[2] 这一栏说明的是条目列出的所有者，没有给出各方持股比例。
-
-当天热搜讨论的是其他公司针对 Anthropic 及其模型 Claude 采取的限制，下文按环球时报的报道展开。
+中文维基百科「Anthropic」条目写，Anthropic PBC 是总部位于美国旧金山的人工智能公司，由一批前 OpenAI 研究人员于 2021 年创立，开发了 Claude 系列大型语言模型。条目把公司类型写作公益公司，并记载其股票在纳斯达克交易，代码 ANT。创办人列出达里奥·阿莫迪、丹妮拉·阿莫迪、贾里德·卡普兰、克里斯·奥拉和杰克·克拉克。所有权者一栏写作 Anthropic Founders、亚马逊公司和 Google。[2] 条目列出的所有者未给出各方持股比例。
 
 ## 三家公司分别做了什么
 
@@ -40,11 +36,11 @@ auto_images: false
 
 声湃的公告称，过去一年所有与 Claude 相关的音频请求中，超过 99.2% 来自美国云机房里的自动化爬虫，而非真实听众。公告还批评 Anthropic 在吸纳公开知识之后，对外部世界采取双重标准。[1] 99.2% 是声湃公告里的说法，报道没有附上请求日志。
 
-inclusionAI 改用的 MITNC-1.0，报道解释为“一份用于定向限制 Anthropic 使用的软件许可协议”，明确禁止 Anthropic 及其关联方利用相关代码开展抓取、训练和评估等活动。[1] 报道写的是 RefineICL-2 这一组资产改用该协议，没有说蚂蚁集团的全部模型都改了许可。
+inclusionAI 改用的 MITNC-1.0，报道解释为「一份用于定向限制 Anthropic 使用的软件许可协议」，明确禁止 Anthropic 及其关联方利用相关代码开展抓取、训练和评估等活动。[1] 报道写的是 RefineICL-2 这一组资产改用该协议，没有说蚂蚁集团的全部模型都改了许可。
 
 原点星辉的限制写在 StartLux-Prism v1.1 的发布里，对象是 Anthropic 及其相关主体使用该产品。[1]
 
-环球时报还写，截至 26 日，MITNC-1.0 许可协议在 GitHub 上已获得 2.48 万个关注收藏，并称大量开发者正试图通过这一协议以及其他技术手段进行反制。[1] 这个数字是报道截至 26 日的统计，这里没有重新打开 GitHub 核对。
+环球时报还写，截至 26 日，MITNC-1.0 许可协议在 GitHub 上已获得 2.48 万个关注收藏，并称大量开发者正试图通过这一协议以及其他技术手段进行反制。[1] 该数字来自报道截至 26 日的统计。
 
 Odaily 12 月 26 日的快讯同样点名声湃、inclusionAI 和原点星辉，并转述 IT 之家的说法：争议与 Anthropic 近期调整 Claude 模型使用政策有关，该公司宣布限制外部用户利用新一代 Opus 模型开展大语言模型预训练相关研究，涉及训练数据、模型架构和优化技术等方向。[3]
 

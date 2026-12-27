@@ -17,13 +17,13 @@ export const PLANNING_TABS = [
   { id: 'pool', group: 'schedule', label: '额度排期' },
   { id: 'todo', group: 'schedule', label: '任务看板' },
   { id: 'work', group: 'schedule', label: '规划日历' },
-  { id: 'portfolio', group: 'projects', label: '项目组合' },
-  { id: 'overview', group: 'projects', label: '执行总览' },
-  { id: 'roadmap', group: 'projects', label: '组合路线图' },
-  { id: 'tree', group: 'projects', label: '规划树' },
-  { id: 'history', group: 'projects', label: '历史与决策' },
-  { id: 'dispatch', group: 'projects', label: 'AI 规划分派' },
+  { id: 'portfolio', group: 'projects', label: '项目规划' },
 ]
+
+export function planningTab(id) {
+  if (['overview', 'roadmap', 'tree', 'history', 'dispatch'].includes(id)) return 'portfolio'
+  return PLANNING_TABS.some(tab => tab.id === id) ? id : 'pool'
+}
 
 export const PLANNING_WINDOWS = [
   { id: 'week', label: '本周' },

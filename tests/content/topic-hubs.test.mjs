@@ -247,3 +247,12 @@ test('recent updates keep full translations out of the author strip', async () =
   const runtimeSource = await readFile(new URL('../../lib/content/topicHubRecentRuntime.js', import.meta.url), 'utf8')
   assert.match(runtimeSource, /contentType: entry\.contentType/)
 })
+
+test('chapter cards and nested reading lists fit a single mobile column', () => {
+  const chapter = viewSource.split('function ChapterSection(')[1].split('function ')[0]
+  assert.match(chapter, /grid-cols-1.*md:grid-cols-/)
+  assert.match(chapter, /<ul className="[^"]*grid-cols-1/)
+  const row = viewSource.split('function ChapterRow(')[1].split('function ')[0]
+  assert.match(row, /line-clamp-2 md:line-clamp-1/)
+  assert.match(row, /overflow-wrap:anywhere/)
+})

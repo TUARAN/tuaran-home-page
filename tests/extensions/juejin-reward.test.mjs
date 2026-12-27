@@ -62,3 +62,24 @@ test('不把补签或其他弹窗认作普通签到成功', async () => {
     assert.deepEqual(page.actions, ['click', 'retry', 'failed'])
   }
 })
+test('Markdown 编辑器写入校验兼容 CodeMirror 的换行归一化', () => {
+  const source = readFileSync(new URL('../../tools/x-reply-clipboard-extension/juejin/editor-main.js', import.meta.url), 'utf8')
+  const messages = []
+  let listener
+  let current = ''
+  const editor = {
+    getValue: () => current,
+    setValue(value) { current = String(value).replace(/\r\n?/g, '\n') },
+  }
+  const window = { addEventListener: (type, handler) => { if (type === 'message') listener = handler }, postMessage: (message) => messages.push(message) }
+  vm.runInNewContext(source, {
+    window,
+    location: { origin: 'https://juejin.cn' },
+    document: { querySelector: (selector) => selector === '.CodeMirror' ? { CodeMirror: editor } : null },
+  })
+  listener({ source: window, data: { type: 'jjia-set-markdown', nonce: 'n1', markdown: '## 标题\r\n\r\n正文' } })
+  assert.equal(messages.length, 1)
+  assert.equal(messages[0].type, 'jjia-markdown-result')
+  assert.equal(messages[0].nonce, 'n1')
+  assert.equal(messages[0].ok, true)
+})

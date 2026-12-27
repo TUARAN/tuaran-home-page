@@ -4276,6 +4276,22 @@ function watchdogAccessPath(url) {
   return "";
 }
 
+async function navigateWorkTabToWatchdogHome(tabId) {
+  if (!Number.isInteger(tabId) || tabId <= 0 || !chrome.tabs?.update) return 0;
+  let timer;
+  try {
+    await Promise.race([
+      chrome.tabs.update(tabId, { url: "https://x.com/home", autoDiscardable: false }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("执行页跳转首页超时")), 3000); })
+    ]);
+    return tabId;
+  } catch (error) {
+    return 0;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function recoverWatchdogTask(plan, current, item, task, now) {
   const workTabId = Number(plan.workTabId) || 0;
   let liveUrl = "";
@@ -4311,14 +4327,7 @@ async function recoverWatchdogTask(plan, current, item, task, now) {
     noteEngine(current, "watchdog-attention", access);
     return ENGINE_AGAIN;
   }
-  if (workTabId > 0) {
-    try {
-      await chrome.tabs.update(workTabId, { url: "https://x.com/home", autoDiscardable: false });
-      homeTabId = workTabId;
-    } catch (error) {
-      homeTabId = 0;
-    }
-  }
+  if (workTabId > 0) homeTabId = await navigateWorkTabToWatchdogHome(workTabId);
   if (!homeTabId) homeTabId = await openWatchdogHomeTab();
   if (homeTabId > 0) plan.workTabId = homeTabId;
   recordScheduleSegment(plan, current, "任务页无响应，返回首页冷却", now);

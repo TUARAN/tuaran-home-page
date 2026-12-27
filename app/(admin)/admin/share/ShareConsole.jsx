@@ -1,5 +1,7 @@
 'use client'
 
+import { shareSettings } from '../../../../lib/admin/aran.mjs'
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { encryptPayload } from '../../../../lib/longCompass/crypto'
@@ -71,10 +73,9 @@ export default function ShareAdminClient({ embedded = false }) {
   const [listError, setListError] = useState('')
 
   // 创建表单
-  const [title, setTitle] = useState('')
+  const [instruction, setInstruction] = useState('')
   const [content, setContent] = useState('')
   const [password, setPassword] = useState('')
-  const [expiresInDays, setExpiresInDays] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [createError, setCreateError] = useState('')
   const [createdSlug, setCreatedSlug] = useState('')
@@ -104,8 +105,7 @@ export default function ShareAdminClient({ embedded = false }) {
     refresh()
   }, [refresh])
 
-  async function handleCreate(e) {
-    e.preventDefault()
+  async function handleCreate() {
     if (!content.trim()) {
       setCreateError('内容不能为空')
       return
@@ -118,13 +118,22 @@ export default function ShareAdminClient({ embedded = false }) {
       setCreateError(`内容过大，最多 ${Math.floor(SHARED_NOTE_MAX_CONTENT_LENGTH / 1000)} 万字符`)
       return
     }
+    let settings
+    try {
+      settings = shareSettings(instruction)
+    } catch (error) {
+      setCreateError(error.message)
+      return
+    }
+    const { title, days } = settings
+    const access = password ? '需要密码' : '持有链接即可阅读'
+    if (!window.confirm(`确认分享「${title || '无标题'}」？\n${days ? days + ' 天有效' : '永久有效'}，${access}。后台保存明文。`)) return
     setSubmitting(true)
     setCreateError('')
     setCreatedSlug('')
     try {
       // 生成公开分享用密文信封；后台同时保存明文，便于 owner 直接查看。
       const envelope = password ? await encryptPayload({ content }, password) : ''
-      const days = expiresInDays === '' ? null : Math.max(1, Math.min(3650, parseInt(expiresInDays, 10) || 0))
       const res = await fetch('/api/admin/share', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -141,9 +150,8 @@ export default function ShareAdminClient({ embedded = false }) {
       setCreatedSlug(data.slug)
       setCreatedPassword(password)
       setContent('')
-      setTitle('')
+      setInstruction('')
       setPassword('')
-      setExpiresInDays('')
       await refresh()
     } catch (e) {
       setCreateError(e?.message || 'CREATE_FAILED')
@@ -311,22 +319,12 @@ export default function ShareAdminClient({ embedded = false }) {
         )}
       </section>
 
-      {/* 创建新分享 */}
       <section className="rounded-xl border border-[#d5d7cd] bg-[#f6f8f3] p-5 dark:border-[#252e39] dark:bg-[#10161f]">
-        <h2 className="mb-4 text-base font-semibold text-[#15140f] dark:text-gray-100">新建分享</h2>
-        <form onSubmit={handleCreate} className="space-y-3">
+        <div className="space-y-3">
+          <h2 className="text-base font-semibold">阿燃 · 想分享什么？</h2>
+          <p className="text-xs">正文和密码不会发给模型。设置密码后，读者需要解锁才能阅读。</p>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-[#35362f] dark:text-gray-200">标题（明文，会显示在解锁前的标题位置）</span>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="例：2606 榴莲事件 · 夫妻共读复盘"
-              className="w-full rounded-lg border border-[#caccc0] bg-white px-3 py-2 text-sm outline-none focus:border-[#a37b3c] dark:border-[#344052] dark:bg-[#0d131b] dark:text-gray-100"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-[#35362f] dark:text-gray-200">正文 Markdown（后台保留明文副本，公开端加密）</span>
+            <span className="mb-1 block text-xs font-medium text-[#35362f] dark:text-gray-200">正文 Markdown（后台保留明文副本）</span>
             <textarea
               value={content}
               onChange={(e) => setContent(e.target.value)}
@@ -360,26 +358,17 @@ export default function ShareAdminClient({ embedded = false }) {
               </span>
             </div>
           </label>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <input aria-label="分享要求" className="w-full rounded-xl border bg-transparent p-3 text-sm"
+            value={instruction} onChange={event => setInstruction(event.target.value)}
+            placeholder="例如：叫春季行程，保留 7 天。不写天数则永久有效" />
+          <div>
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-[#35362f] dark:text-gray-200">密码（留空则不设，填写则至少 6 位）</span>
               <input
-                type="text"
+                type="password" autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="留空则打开链接就能阅读"
-                className="w-full rounded-lg border border-[#caccc0] bg-white px-3 py-2 text-sm outline-none focus:border-[#a37b3c] dark:border-[#344052] dark:bg-[#0d131b] dark:text-gray-100"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-[#35362f] dark:text-gray-200">有效天数（留空 = 永久）</span>
-              <input
-                type="number"
-                min="1"
-                max="3650"
-                value={expiresInDays}
-                onChange={(e) => setExpiresInDays(e.target.value)}
-                placeholder="如 30"
                 className="w-full rounded-lg border border-[#caccc0] bg-white px-3 py-2 text-sm outline-none focus:border-[#a37b3c] dark:border-[#344052] dark:bg-[#0d131b] dark:text-gray-100"
               />
             </label>
@@ -388,13 +377,13 @@ export default function ShareAdminClient({ embedded = false }) {
             <p className="text-sm text-[#a34f47] dark:text-[#b5a09b]">{createError}</p>
           ) : null}
           <button
-            type="submit"
+            type="button" onClick={handleCreate}
             disabled={submitting}
             className="rounded-lg bg-[#8b5a1f] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#734817] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#d7a85c] dark:text-[#1d160d] dark:hover:bg-[#9aa170]"
           >
             {submitting ? '保存中…' : '生成分享链接'}
           </button>
-        </form>
+        </div>
 
         {createdSlug ? (
           <div className="mt-4 rounded-lg border border-[#c7e0d2] bg-[#f1fbf4] p-4 text-sm dark:border-[#1f4533] dark:bg-[#10261c]">

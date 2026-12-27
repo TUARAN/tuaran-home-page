@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { IconCopy, IconDeviceFloppy, IconPlus, IconRefresh, IconTrash } from '@tabler/icons-react'
+import { IconCopy, IconDeviceFloppy, IconRefresh, IconTrash } from '@tabler/icons-react'
 
 import { AdminButton, AdminPage } from '../../components/ui'
 
@@ -92,7 +92,11 @@ export default function FestivalBannerConsole() {
     }
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    load()
+    window.addEventListener('aran:festival-banners', load)
+    return () => window.removeEventListener('aran:festival-banners', load)
+  }, [load])
 
   function update(field, value) {
     setDraft((current) => ({ ...current, [field]: value }))
@@ -100,6 +104,7 @@ export default function FestivalBannerConsole() {
   }
 
   async function save() {
+    if (draft.enabled && !window.confirm(`确认按排期公开「${draft.title}」？`)) return
     setSaving(true)
     setError('')
     try {
@@ -138,13 +143,13 @@ export default function FestivalBannerConsole() {
     <AdminPage
       title="节日横幅"
       description="管理首页固定节日提示位。每年保留独立记录，可复制上一年配置后调整并重新启用。"
-      actions={<><AdminButton onClick={load} disabled={loading}><IconRefresh size={15} />刷新</AdminButton><AdminButton variant="primary" onClick={save} disabled={saving}><IconDeviceFloppy size={15} />{saving ? '保存中…' : '保存横幅'}</AdminButton></>}
+      actions={<><AdminButton onClick={load} disabled={loading}><IconRefresh size={15} />刷新</AdminButton><AdminButton variant="primary" onClick={save} disabled={saving || (!draft.id && !draft.name)}><IconDeviceFloppy size={15} />{saving ? '保存中…' : '保存横幅'}</AdminButton></>}
     >
       {error ? <Notice tone="error">{error}</Notice> : null}
       {message ? <Notice tone="success">{message}</Notice> : null}
       <div className="grid gap-6 xl:grid-cols-[0.82fr_1.18fr]">
         <Panel title="历史与排期" description="时间重叠时，首页展示优先级最高的一条。">
-          <AdminButton onClick={() => setDraft(newBanner())}><IconPlus size={15} />新建横幅</AdminButton>
+
           <div className="mt-4 space-y-2">
             {items.map((item) => (
               <div key={item.id} className={`rounded-lg border p-3 ${draft.id === item.id ? 'border-[#8b7a43] bg-[#faf7ec] dark:border-[#877640] dark:bg-[#19170f]' : 'border-[#e1e2d8] dark:border-[#29333f]'}`}>
@@ -162,7 +167,9 @@ export default function FestivalBannerConsole() {
           </div>
         </Panel>
 
-        <Panel title={draft.id ? '编辑横幅' : '新建横幅'} description="图片可填写站内 /public 路径或 HTTPS 地址；建议使用透明 WebP。">
+        {!draft.id && !draft.name ? <Panel title="想在首页说什么？" description="告诉阿燃一句标题，先存为停用草稿，再选择图片和展示时间。">
+          <AdminButton onClick={() => window.dispatchEvent(new CustomEvent('aran:start', { detail: '横幅 ' }))}>和阿燃拟标题</AdminButton>
+        </Panel> : <Panel title="编辑横幅"  description="图片可填写站内 /public 路径或 HTTPS 地址；建议使用透明 WebP。">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="内部名称"><input className={inputClass} value={draft.name} onChange={(e) => update('name', e.target.value)} placeholder="例如：国庆节 2027" /></Field>
             <Field label="节日标识"><input className={inputClass} value={draft.festivalKey} onChange={(e) => update('festivalKey', e.target.value)} placeholder="national-day" /></Field>
@@ -181,7 +188,7 @@ export default function FestivalBannerConsole() {
             <Toggle title="启用横幅" description="关闭后即使处于时间范围也不展示。" checked={draft.enabled} onChange={(value) => update('enabled', value)} />
             <Toggle title="左图飘动" description="适合旗帜、丝带等动态素材。" checked={draft.animateLeft} onChange={(value) => update('animateLeft', value)} />
           </div>
-        </Panel>
+        </Panel>}
       </div>
     </AdminPage>
   )

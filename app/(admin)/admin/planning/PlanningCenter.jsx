@@ -16,7 +16,6 @@ import PlanningTree from './PlanningTree'
 import TriStateOverview from './TriStateOverview'
 import ModelDispatchConsole from '../model-dispatch/ModelDispatchConsole'
 import ProjectPortfolioConsole from '../portfolio/PortfolioConsole'
-import usePlanningModal from './planningModalFocus'
 import { PLANNING_TABS, planningRequest } from './planningUi'
 import { LoadingState } from '../../../components/loading/LoadingPrimitives'
 
@@ -29,43 +28,6 @@ function errorMessage(error) {
   if (error?.code === 'DB_UNAVAILABLE') return '规划数据暂时不可用，请稍后重试。'
   if (error?.code === 'INVALID_WINDOW') return '时间窗口无效，已保留当前页面数据。'
   return error?.message || '加载规划中心时出现问题，请重试。'
-}
-
-const entityTypes = [
-  { id: 'direction', label: '方向', description: '定义长期目标与本期北极星。' },
-  { id: 'milestone', label: '里程碑', description: '为项目创建可验证的阶段成果。' },
-  { id: 'task', label: '任务', description: '把下一步放入明确的里程碑。' },
-  { id: 'event', label: '历史事件', description: '补录已发生的节点、复盘或更正。' },
-  { id: 'decision', label: '决策', description: '保存背景、结论、理由与影响。' },
-]
-
-function QuickAddChooser({ backgroundRef, onChoose, onClose }) {
-  const dialogRef = useRef(null)
-  const initialFocusRef = useRef(null)
-  usePlanningModal({ dialogRef, initialFocusRef, backgroundRef, onClose })
-
-  return (
-    <div ref={dialogRef} className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-labelledby="planning-quick-add-title">
-      <button type="button" tabIndex={-1} className="absolute inset-0 bg-black/35" aria-label="关闭快速添加" onClick={onClose} />
-      <section className="absolute inset-x-0 bottom-0 rounded-t-2xl border bg-[var(--admin-surface)] p-4 shadow-2xl sm:bottom-auto sm:left-1/2 sm:right-auto sm:top-1/2 sm:w-[32rem] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="m-0 text-xs text-[var(--admin-muted)]">快速添加</p>
-            <h2 id="planning-quick-add-title" className="m-0 mt-1 font-serif text-xl font-semibold">要创建什么？</h2>
-          </div>
-          <button ref={initialFocusRef} type="button" className="rounded-lg border px-2.5 py-1.5 text-sm font-medium transition hover:bg-[var(--admin-surface-subtle)]" aria-label="关闭快速添加" onClick={onClose}>关闭</button>
-        </div>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          {entityTypes.map((item) => (
-            <button key={item.id} type="button" className="rounded-xl border p-3 text-left transition hover:border-[var(--admin-focus)] hover:bg-[var(--admin-surface-subtle)]" onClick={() => onChoose(item.id)}>
-              <span className="block text-sm font-medium">{item.label}</span>
-              <span className="mt-1 block text-xs leading-5 text-[var(--admin-muted)]">{item.description}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-    </div>
-  )
 }
 
 export default function PlanningCenter({ initialTab = 'overview' }) {
@@ -115,6 +77,12 @@ export default function PlanningCenter({ initialTab = 'overview' }) {
     reload()
   }, [reload])
 
+  useEffect(() => {
+    const refresh = () => reload()
+    window.addEventListener('aran:planning', refresh)
+    return () => window.removeEventListener('aran:planning', refresh)
+  }, [reload])
+
   const visibleSnapshot = snapshot || EMPTY_SNAPSHOT
   const combined = unifiedPlanning(visibleSnapshot, poolTasks)
   function editPool(id, target, date) {
@@ -148,13 +116,9 @@ export default function PlanningCenter({ initialTab = 'overview' }) {
   }
 
   const openCreate = useCallback((entity, context = {}) => {
-    setEditor({
-      mode: 'create',
-      entity,
-      context: { directionId: directionId || '', ...context },
-      initialValue: {},
-    })
-  }, [directionId])
+    const prefix = { direction: '方向', milestone: '里程碑', task: '待办' }[entity]
+    window.dispatchEvent(new CustomEvent('aran:start', { detail: { prefix, context } }))
+  }, [])
 
   const openEdit = useCallback((item) => {
     if (!['direction', 'project-profile', 'milestone', 'task'].includes(item.entityType)) return
@@ -243,23 +207,6 @@ export default function PlanningCenter({ initialTab = 'overview' }) {
     }
   }, [mutate])
 
-  const createQuickTask = useCallback(async (payload) => {
-    try {
-      await mutate('/api/admin/planning', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'create-task',
-          payload: { ...payload, status: 'planned', priority: 'normal' },
-        }),
-      })
-      return true
-    } catch (createError) {
-      setError(createError)
-      return false
-    }
-  }, [mutate])
-
   const changeDirection = useCallback((nextDirectionId) => {
     setDirectionId(nextDirectionId)
   }, [])
@@ -274,9 +221,6 @@ export default function PlanningCenter({ initialTab = 'overview' }) {
         <>
           <AdminButton type="button" onClick={() => setImportPanel(true)}>
             初始化数据
-          </AdminButton>
-          <AdminButton type="button" variant="primary" onClick={() => setEditor({ mode: 'choose' })}>
-            快速添加
           </AdminButton>
         </>
       )}
@@ -324,7 +268,6 @@ export default function PlanningCenter({ initialTab = 'overview' }) {
             {tab.id === 'todo' && activeTab === 'todo' ? (
               <PlanningTodoBoard
                 snapshot={combined}
-                onCreateTask={createQuickTask}
                 onEdit={editItem}
                 onStatusChange={moveItem}
               />
@@ -366,9 +309,6 @@ export default function PlanningCenter({ initialTab = 'overview' }) {
         />
       ) : null}
 
-      {editor?.mode === 'choose' ? (
-        <QuickAddChooser backgroundRef={backgroundRef} onChoose={(entity) => openCreate(entity)} onClose={() => setEditor(null)} />
-      ) : null}
       {editor?.entity ? (
         <PlanningEditor
           key={`${editor.mode}:${editor.entity}:${editor.initialValue?.id || 'new'}`}

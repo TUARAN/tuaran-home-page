@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 
+import Aran from './Aran'
 import AdminSidebar from './AdminSidebar'
 import AdminTopbar from './AdminTopbar'
 import { resolveAdminTrail } from '../../../lib/admin/adminRoutes'
@@ -130,6 +131,7 @@ export default function AdminShell({ children }) {
           onOpenMobile={() => setMobileOpen(true)}
         />
         <div className="admin-shell__content flex-1">{children}</div>
+        <Aran />
       </div>
     </div>
   )

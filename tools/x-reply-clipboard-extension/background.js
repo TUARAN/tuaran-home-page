@@ -1956,7 +1956,7 @@ async function focusTaskTab(mode, sender, { start = false, accountHandle = "", a
         && onTaskPath(selected, pageUrl, { accountHandle: handle })) {
         let reply = null;
         try {
-          reply = await chrome.tabs.sendMessage(existingId, { type: "xrc-task-start", mode: selected });
+          reply = await sendTabMessageWithTimeout(existingId, { type: "xrc-task-start", mode: selected });
         } catch (error) {
           // The content script may still be loading. The URL launch below retries it.
         }
@@ -2086,11 +2086,37 @@ function startSilenceCause(error) {
   return `执行页没有回复启动请求（${text.slice(0, 40) || "无错误信息"}）`;
 }
 
+// A hung content page must not leave the serialized schedule queue pending forever.
+function sendTabMessageWithTimeout(tabId, message, timeoutMs = 3000) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error("执行页消息超时"));
+    }, timeoutMs);
+    chrome.tabs.sendMessage(tabId, message).then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
+
 async function tryInPageTaskStart(tabId, mode, accountHandle = "", note = {}) {
   if (!chrome.tabs?.sendMessage || !Number.isInteger(tabId)) return null;
   let reply = null;
   try {
-    reply = await chrome.tabs.sendMessage(tabId, { type: "xrc-task-start", mode, accountHandle });
+    reply = await sendTabMessageWithTimeout(tabId, { type: "xrc-task-start", mode, accountHandle });
   } catch (error) {
     note.cause = startSilenceCause(error);
     return null;
@@ -7166,6 +7192,7 @@ if (typeof module === "object" && module.exports) {
     taskTabRole,
     closeTaskTab,
     focusTaskTab,
+    sendTabMessageWithTimeout,
     tryInPageTaskStart,
     openAllTasks,
     readTaskSchedule,

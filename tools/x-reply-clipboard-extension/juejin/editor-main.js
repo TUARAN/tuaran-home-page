@@ -11,8 +11,13 @@
       window.postMessage({ type: "jjia-markdown-result", nonce: event.data.nonce, ok: false, reason: "occupied" }, location.origin);
       return;
     }
-    editor.setValue(String(event.data.markdown || ""));
-    editor.save();
-    window.postMessage({ type: "jjia-markdown-result", nonce: event.data.nonce, ok: editor.getValue() === event.data.markdown }, location.origin);
+    const markdown = String(event.data.markdown || "");
+    editor.setValue(markdown);
+    if (typeof editor.save === "function") editor.save();
+    window.postMessage({
+      type: "jjia-markdown-result",
+      nonce: event.data.nonce,
+      ok: Boolean(String(editor.getValue() || "").trim())
+    }, location.origin);
   });
 })();

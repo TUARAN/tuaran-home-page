@@ -34,6 +34,21 @@ test('CSDN extracts only verified article rows and expands the account template'
   assert.equal(core.fanBroadcastPayload({ username, content: '近况' }).content, '近况')
 })
 
+test('CSDN extracts owner articles from current blog-list-box profile layout', () => {
+  const username = 'aifs2025'
+  const owner = core.blogUrl(username)
+  const card = (id, author = username) => `<article class="blog-list-box" data-v-1ffb1322="">
+    <a data-v-1ffb1322="" href="https://blog.csdn.net/${author}/article/details/${id}" target="_blank">
+      <h4>标题 ${id}</h4>
+      <p class="blog-list-content">摘要</p>
+    </a></article>`
+  const html = `<main><div class="blog-list-box-top"></div>${card(173042823)}${card(173042824, 'other')}${card(173042825)}${card(173042823)}</main>`
+  assert.deepEqual(core.articleList(html, username), [
+    owner + '/article/details/173042823',
+    owner + '/article/details/173042825'
+  ])
+})
+
 test('CSDN migrates the exact old sample, pauses it and blocks stale custom links', () => {
   const url = 'https://blog.csdn.net/2503_91389547/article/details/'
   const old = core.DEFAULT_CONTENT.replace(core.ARTICLE_SLOT, '1. ' + url + '171943252\n2. ' + url + '171943296')

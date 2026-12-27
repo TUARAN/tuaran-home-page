@@ -2953,6 +2953,10 @@ const STARTING_GRACE_MS = 90 * 1000;
 const UNKNOWN_GRACE_MS = 90 * 1000;
 /** A running task with no new action, status, or error for this long is refreshed in place. */
 const STALL_RELOAD_MS = 3 * 60 * 1000;
+/** A task page that stops answering probes returns to the home heartbeat page after this long. */
+const TASK_WATCHDOG_MS = 90 * 1000;
+const TASK_WATCHDOG_COOLDOWN_MS = 5 * 60 * 1000;
+const TASK_WATCHDOG_HOLD_MS = 30 * 1000;
 const TASK_SLICE_ALARM = "xrc-task-slice";
 let scheduleWork = Promise.resolve();
 let activateNextExecTab = false;
@@ -4115,6 +4119,7 @@ function scheduleEngine() {
       startingGraceMs: STARTING_GRACE_MS,
       unknownGraceMs: UNKNOWN_GRACE_MS,
       stallReloadMs: STALL_RELOAD_MS,
+      watchdogMs: TASK_WATCHDOG_MS,
       sliceYieldMs: SLICE_YIELD_COOLDOWN_MS,
       followTurnGapMs: TARGET_FOLLOW_MIN_GAP_MS,
       replyModes: REPLY_TASKS,
@@ -4219,6 +4224,107 @@ async function releaseCurrentTask(mode, reason, now) {
   return true;
 }
 
+async function openWatchdogHomeTab() {
+  if (!chrome.windows?.create || !chrome.tabs?.update) return 0;
+  try {
+    const createdWindow = await chrome.windows.create({ url: "about:blank", focused: false, type: "normal" });
+    let tabId = Number(createdWindow?.tabs?.[0]?.id);
+    if (!Number.isInteger(tabId) && Number.isInteger(createdWindow?.id)) {
+      const found = await chrome.tabs.query({ windowId: createdWindow.id, active: true });
+      tabId = Number(found?.[0]?.id);
+    }
+    if (!Number.isInteger(tabId) || tabId <= 0) return 0;
+    await chrome.tabs.update(tabId, { url: "https://x.com/home", autoDiscardable: false });
+    return tabId;
+  } catch (error) {
+    return 0;
+  }
+}
+
+function watchdogAccessPath(url) {
+  try {
+    const path = new URL(String(url || "")).pathname.toLowerCase();
+    if (path.startsWith("/account/access")) return "account-access";
+    if (path === "/login" || path.startsWith("/login/") || path.startsWith("/i/flow/login")) return "login";
+  } catch (error) {}
+  return "";
+}
+
+async function recoverWatchdogTask(plan, current, item, task, now) {
+  const workTabId = Number(plan.workTabId) || 0;
+  let liveUrl = "";
+  if (workTabId > 0) {
+    try { liveUrl = String((await chrome.tabs.get(workTabId))?.url || ""); } catch (error) { liveUrl = ""; }
+  }
+  const access = watchdogAccessPath(liveUrl);
+  let homeTabId = 0;
+  if (access) {
+    recordScheduleSegment(plan, current, access === "login" ? "登录失效，等待站长处理" : "账号验证页，等待站长处理", now);
+    plan.current = "";
+    plan.startedAt = 0;
+    plan.items = {
+      ...plan.items,
+      [current]: {
+        ...(item || plan.items?.[current] || {}),
+        resumeAt: now + 10 * 60 * 1000,
+        blocked: false,
+        manualStopped: false,
+        reason: access === "login" ? "登录失效，等待站长处理" : "账号验证页，等待站长处理",
+        lastStartError: access
+      }
+    };
+    await saveTaskSchedule(plan);
+    try {
+      const runtime = await readPluginRuntime();
+      if (runtime.tasks?.[current]) {
+        delete runtime.tasks[current];
+        runtime.flow = { phase: Object.keys(runtime.tasks).length ? "running" : "stopped", updatedAt: now };
+        await chrome.storage.local.set({ [PLUGIN_RUNTIME_KEY]: runtime });
+      }
+    } catch (error) {}
+    noteEngine(current, "watchdog-attention", access);
+    return ENGINE_AGAIN;
+  }
+  if (workTabId > 0) {
+    try {
+      await chrome.tabs.update(workTabId, { url: "https://x.com/home", autoDiscardable: false });
+      homeTabId = workTabId;
+    } catch (error) {
+      homeTabId = 0;
+    }
+  }
+  if (!homeTabId) homeTabId = await openWatchdogHomeTab();
+  if (homeTabId > 0) plan.workTabId = homeTabId;
+  recordScheduleSegment(plan, current, "任务页无响应，返回首页冷却", now);
+  plan.current = "";
+  plan.startedAt = 0;
+  plan.watchdogHoldUntil = now + TASK_WATCHDOG_HOLD_MS;
+  plan.items = {
+    ...plan.items,
+    [current]: {
+      ...(item || plan.items?.[current] || {}),
+      resumeAt: now + TASK_WATCHDOG_COOLDOWN_MS,
+      blocked: false,
+      manualStopped: false,
+      reloadAttempts: 0,
+      recoveryAttempts: 0,
+      reason: "任务页无响应，已返回首页冷却",
+      lastStartError: "任务页无响应"
+    }
+  };
+  await saveTaskSchedule(plan);
+  try {
+    const runtime = await readPluginRuntime();
+    if (runtime.tasks?.[current]) {
+      delete runtime.tasks[current];
+      runtime.flow = { phase: Object.keys(runtime.tasks).length ? "running" : "stopped", updatedAt: now };
+      await chrome.storage.local.set({ [PLUGIN_RUNTIME_KEY]: runtime });
+    }
+  } catch (error) { /* Runtime cleanup is best effort; plan occupancy is already cleared. */ }
+  noteEngine(current, "watchdog-home", "任务页无响应，已返回首页冷却");
+  return ENGINE_AGAIN;
+}
+
 async function liveTabOnTaskPath(plan, mode) {
   try {
     const liveTab = await chrome.tabs.get(Number(plan.workTabId));
@@ -4289,6 +4395,7 @@ async function settleCurrentTask(plan, runtime, now) {
   });
   const context = { mode: current, item, task, manualFocusMode: plan.manualFocusMode, workTabId: plan.workTabId };
   let verdict = engine.occupancyVerdict(flags, context);
+  if (verdict === "watchdog") return { done: await recoverWatchdogTask(plan, current, item, task, now) };
   if (verdict === "recover") return { done: await recoverCurrentTask(plan, current, item, task, flags, now) };
   if (verdict === "manual-start") {
     const workTabId = Number(plan.workTabId);
@@ -4493,6 +4600,18 @@ async function recoverCurrentTask(plan, current, item, task, flags, now) {
 }
 
 async function dispatchNextTask(plan, now) {
+  const currentTabId = Number(plan.workTabId) || 0;
+  if (currentTabId > 0 && chrome.tabs?.get) {
+    try {
+      const access = watchdogAccessPath((await chrome.tabs.get(currentTabId))?.url);
+      if (access) return plan;
+    } catch (error) { /* Missing work tab is handled by the existing open-site gate. */ }
+  }
+  if (Number(plan.watchdogHoldUntil) > now) return plan;
+  if (plan.watchdogHoldUntil) {
+    delete plan.watchdogHoldUntil;
+    await saveTaskSchedule(plan);
+  }
   const activateNext = activateNextExecTab;
   activateNextExecTab = false;
   plan.sharedFollowTodayCount = await readSharedFollowTodayCount(now);
@@ -5251,17 +5370,19 @@ async function verifyTaskRuntime(runtime, now = Date.now()) {
         progressAt: progressChanged ? now : Number(task.progressAt)
       };
       delete next.unknownSince;
+      delete next.probeMissedAt;
       delete next.pageIdle;
       delete next.booting;
       tasks[mode] = next;
     } else if (task.phase === "starting") {
       // Content script may not be injectable yet during navigation; keep boot occupancy.
-      tasks[mode] = { ...task, phase: "starting", updatedAt: now };
+      tasks[mode] = { ...task, phase: "starting", probeMissedAt: Number(task.probeMissedAt) || now, updatedAt: now };
     } else {
       tasks[mode] = {
         ...task,
         phase: "unknown",
         unknownSince: Number(task.unknownSince) || now,
+        probeMissedAt: Number(task.probeMissedAt) || now,
         updatedAt: now
       };
     }

@@ -169,12 +169,12 @@ export default function MonitorSection({ platform = 'x' }) {
   const platformLabel = workbenchPlatform(platform).label
 
   const devices = monitorAccountRows(platform, data)
-  const { current: currentDevices, stale: staleDevices } = splitStaleOfflineDevices(devices)
+  const { current: currentDevices, stale: staleDevices } = splitStaleOfflineDevices(devices, data?.latestExtensionVersion || '')
   const staleVersions = [...new Set(staleDevices.map((device) => device.extensionVersion).filter(Boolean))]
   const tasks = data?.tasks || []
   const reports = data?.reports || []
   const trend = data?.trend || []
-  const online = devices.filter((device) => device.online).length
+  const online = currentDevices.filter((device) => device.online && !device.attention).length
   const running = devices.filter((device) => device.phase === 'running').length
   const updateable = devices.filter((device) => device.updateAvailable).length
   const successes = tasks.reduce((sum, task) => sum + task.success, 0)

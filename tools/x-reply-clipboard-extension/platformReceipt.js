@@ -104,9 +104,9 @@
       return run;
     }
 
-    async function postCurrent(accountHandle = "", profile = null) {
+    async function postCurrent(accountHandle = "", profile = null, attention = "") {
       const config = await ensureConfig();
-      if (!config.secret || (!accountHandle && !config.queue.length)) return { ok: true, skipped: true };
+      if (!config.secret || (!accountHandle && !config.queue.length && !attention)) return { ok: true, skipped: true };
       const version = root.chrome?.runtime?.getManifest?.().version || "";
       const profileKey = String(accountHandle || "").toLowerCase();
       let accountProfile = normalizeProfile(profile);
@@ -127,6 +127,7 @@
             extensionVersion: version,
             accountHandle,
             accountProfile,
+            attention: String(attention || ""),
             events: config.queue
           })
         });
@@ -156,15 +157,16 @@
       } catch (error) {}
     }
 
-    function heartbeat(accountHandle, profile = null) {
-      if (!cleanHandle(accountHandle)) return;
+    function heartbeat(accountHandle, profile = null, attention = "") {
+      if (!cleanHandle(accountHandle) && !attention) return;
       const chrome = root.chrome;
       if (!chrome?.runtime?.sendMessage) return;
       try {
         chrome.runtime.sendMessage({
           type: HEARTBEAT_MESSAGE,
           accountHandle: cleanHandle(accountHandle),
-          profile: normalizeProfile(profile)
+          profile: normalizeProfile(profile),
+          attention: String(attention || "")
         }, () => {
           void chrome.runtime.lastError;
         });
@@ -182,10 +184,10 @@
       });
     }
 
-    function heartbeatFromBackground(accountHandle, profile = null) {
+    function heartbeatFromBackground(accountHandle, profile = null, attention = "") {
       const handle = cleanHandle(accountHandle);
-      if (!handle) return Promise.resolve({ ok: true, skipped: true });
-      return enqueue(() => postCurrent(handle, profile));
+      if (!handle && !attention) return Promise.resolve({ ok: true, skipped: true });
+      return enqueue(() => postCurrent(handle, profile, attention));
     }
 
     async function saveSecret(secret) {

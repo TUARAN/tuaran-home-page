@@ -179,7 +179,7 @@ test('平台回执在资料变化时立即补报，资料未变才按 24 小时�
       async get(key) { return { [key]: structuredClone(storage[key]) } },
       async set(patch) { Object.assign(storage, structuredClone(patch)) }
     } },
-    runtime: { getManifest: () => ({ version: '5.52.2' }) }
+    runtime: { getManifest: () => ({ version: '5.53.0' }) }
   }
   globalThis.fetch = async (_url, options) => {
     bodies.push(JSON.parse(options.body))

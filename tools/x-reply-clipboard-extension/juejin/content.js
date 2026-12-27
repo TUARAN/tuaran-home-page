@@ -518,14 +518,24 @@
   function articleEditorSnapshot() {
     const title = q("input.title-input[placeholder='输入文章标题...']");
     if (!title) return null;
-    const markdown = q(".CodeMirror")?.CodeMirror;
-    if (markdown && typeof markdown.getValue === "function") return { title, markdown, rich: null };
+    const markdown = q(".CodeMirror");
+    if (markdown) return { title, markdown: true, rich: null };
     const rich = q(".rich-text-editor-content");
     if (rich && (rich.isContentEditable || rich.getAttribute?.("data-medium-editor-element") !== null)) return { title, markdown: null, rich };
     return null;
   }
   function articleEditorText(editor) {
-    if (editor?.markdown) return String(editor.markdown.getValue() || "").trim();
+    if (editor?.markdown) {
+      const root = q(".CodeMirror");
+      if (!root) return "";
+      if (typeof root.querySelectorAll === "function") {
+        return Array.from(root.querySelectorAll(".CodeMirror-code .CodeMirror-line"))
+          .map((line) => String(line.textContent || "").replace(/[\u200b\ufeff]/g, ""))
+          .join("\n")
+          .trim();
+      }
+      return typeof root.CodeMirror?.getValue === "function" ? String(root.CodeMirror.getValue() || "").trim() : "";
+    }
     return String(editor?.rich?.textContent || "").trim();
   }
   async function waitArticleEditor() {

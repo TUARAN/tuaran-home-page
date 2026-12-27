@@ -58,13 +58,13 @@ test('平台看板投影保留未上报空值，并汇总账号、在线实例�
 test('看板排除旧版本离线重复实例，并把账号验证、登录失效和普通离线分开', () => {
   const x = summarizePlatformMonitor({ id: 'x', label: 'X' }, {
     ok: true,
-    latestExtensionVersion: '5.53.0',
+    latestExtensionVersion: '5.53.1',
     accounts: ['a', 'b', 'c', 'd'],
     devices: [
-      { online: true, phase: 'running', extensionVersion: '5.53.0', lastSeenAt: 5000 },
+      { online: true, phase: 'running', extensionVersion: '5.53.1', lastSeenAt: 5000 },
       { online: false, phase: 'offline', extensionVersion: '5.10.1', lastSeenAt: 1000 },
-      { online: true, phase: 'paused', extensionVersion: '5.53.0', attention: 'account-access', lastSeenAt: 4800 },
-      { online: true, phase: 'paused', extensionVersion: '5.53.0', attention: 'login', lastSeenAt: 4700 },
+      { online: true, phase: 'paused', extensionVersion: '5.53.1', attention: 'account-access', lastSeenAt: 4800 },
+      { online: true, phase: 'paused', extensionVersion: '5.53.1', attention: 'login', lastSeenAt: 4700 },
     ],
   })
   assert.equal(x.devices, 3)
@@ -77,7 +77,7 @@ test('看板排除旧版本离线重复实例，并把账号验证、登录失�
 
   const xhs = summarizePlatformMonitor({ id: 'xhs', label: '小红书' }, {
     ok: true,
-    latestExtensionVersion: '5.53.0',
+    latestExtensionVersion: '5.53.1',
     accounts: ['68b313f9000000001901d07e'],
     devices: [{ online: false, phase: 'offline', extensionVersion: '5.50.0', lastSeenAt: 1000 }],
   })

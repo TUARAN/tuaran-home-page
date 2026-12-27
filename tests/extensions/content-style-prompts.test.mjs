@@ -37,3 +37,17 @@ test('小红书评论提示词和清洗都去掉「不是 A 而是 B」，并参
   assert.equal(xhs.cleanComment('这不是A而是B，确实如此'), 'B，确实如此')
   assert.equal(xhs.cleanComment('opus 5.5 更耐用'), 'opus 5.5 更耐用')
 })
+
+
+test('掘金评论增加多种形式提示，避免固定判断加补充的两段式', async () => {
+  const source = await readFile(new URL('juejin/background.js', extensionDir), 'utf8')
+  assert.match(source, /const JUEJIN_COMMENT_FORM_HINTS = \[/)
+  assert.match(source, /function juejinCommentFormHint\(seed\)/)
+  for (const hint of ['这次尽量短', '只接正文或沸点里的一个具体细节', '像顺手回帖', '直接从你的判断', '长度随内容', '一个具体场景或实际影响']) {
+    assert.match(source, new RegExp(hint))
+  }
+  assert.match(source, /不要固定写成“先一句判断，逗号后再补一句”的两段式/)
+  assert.match(source, /别固定先评价再补充/)
+  assert.match(source, /简短的一个短句或随口反应也可以/)
+  assert.doesNotMatch(source, /围绕一个具体做法补充正文没讲的适用条件/)
+})

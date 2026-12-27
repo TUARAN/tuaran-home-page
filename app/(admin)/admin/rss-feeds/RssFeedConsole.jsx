@@ -5,23 +5,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { AdminButton, AdminPage } from '../../components/ui'
 import { LoadingState } from '../../../components/loading/LoadingPrimitives'
 
-const EMPTY_FORM = {
-  siteName: '',
-  rssUrl: '',
-  siteUrl: '',
-  category: '',
-  description: '',
-  sortOrder: '',
-}
-
 export default function RssFeedConsole() {
   const [items, setItems] = useState([])
   const [analytics, setAnalytics] = useState(null)
   const [status, setStatus] = useState('loading')
   const [message, setMessage] = useState('')
-  const [saving, setSaving] = useState(false)
   const [polling, setPolling] = useState(false)
-  const [form, setForm] = useState(EMPTY_FORM)
 
   const load = useCallback(async () => {
     try {
@@ -51,6 +40,12 @@ export default function RssFeedConsole() {
     load()
   }, [load])
 
+  useEffect(() => {
+    const refresh = () => load()
+    window.addEventListener('aran:rss-feeds', refresh)
+    return () => window.removeEventListener('aran:rss-feeds', refresh)
+  }, [load])
+
   async function pollUpdates() {
     setPolling(true)
     setMessage('')
@@ -72,48 +67,8 @@ export default function RssFeedConsole() {
     }
   }
 
-  function setField(key, value) {
-    setForm((prev) => ({ ...prev, [key]: value }))
-  }
-
-  async function handleAdd(e) {
-    e.preventDefault()
-    if (!form.siteName.trim() || !form.rssUrl.trim()) {
-      setMessage('「站点名称」和「RSS 链接」必填')
-      return
-    }
-    setSaving(true)
-    setMessage('')
-    try {
-      const res = await fetch('/api/admin/rss-feeds', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({
-          siteName: form.siteName,
-          rssUrl: form.rssUrl,
-          siteUrl: form.siteUrl,
-          category: form.category,
-          description: form.description,
-          sortOrder: form.sortOrder === '' ? 0 : Number(form.sortOrder),
-        }),
-      })
-      const data = await res.json()
-      if (res.ok && data?.ok) {
-        setForm(EMPTY_FORM)
-        setMessage('已添加')
-        load()
-      } else {
-        setMessage(data?.error || '添加失败')
-      }
-    } catch (err) {
-      setMessage(String(err?.message || err))
-    } finally {
-      setSaving(false)
-    }
-  }
-
   async function togglePublished(item) {
+    if (!item.published && !window.confirm(`确认公开「${item.siteName}」？`)) return
     try {
       const res = await fetch('/api/admin/rss-feeds', {
         method: 'PATCH',
@@ -142,9 +97,6 @@ export default function RssFeedConsole() {
     }
   }
 
-  const inputClass =
-    'w-full rounded-md border border-[#dcdfe5] bg-white px-3 py-2 text-sm text-[#222] outline-none focus:border-[#9aa0aa] dark:border-[#2a3440] dark:bg-[#0f151d] dark:text-gray-100'
-
   return (
     <AdminPage
       title="RSS 订阅管理台"
@@ -165,73 +117,7 @@ export default function RssFeedConsole() {
         </div>
       ) : null}
 
-      <form
-        onSubmit={handleAdd}
-        className="mb-8 grid grid-cols-1 gap-3 rounded-xl border border-[#e2e3da] bg-white p-4 dark:border-[#1e2733] dark:bg-[#10161f] sm:grid-cols-2"
-      >
-        <label className="text-sm">
-          <span className="mb-1 block text-[#67695d] dark:text-gray-400">站点名称 *</span>
-          <input
-            className={inputClass}
-            value={form.siteName}
-            onChange={(e) => setField('siteName', e.target.value)}
-            placeholder="阮一峰的网络日志"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block text-[#67695d] dark:text-gray-400">RSS 链接 *</span>
-          <input
-            className={inputClass}
-            value={form.rssUrl}
-            onChange={(e) => setField('rssUrl', e.target.value)}
-            placeholder="https://www.ruanyifeng.com/blog/atom.xml"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block text-[#67695d] dark:text-gray-400">主页链接</span>
-          <input
-            className={inputClass}
-            value={form.siteUrl}
-            onChange={(e) => setField('siteUrl', e.target.value)}
-            placeholder="https://www.ruanyifeng.com/blog/"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block text-[#67695d] dark:text-gray-400">分类标签</span>
-          <input
-            className={inputClass}
-            value={form.category}
-            onChange={(e) => setField('category', e.target.value)}
-            placeholder="技术 / 周刊"
-          />
-        </label>
-        <label className="text-sm sm:col-span-2">
-          <span className="mb-1 block text-[#67695d] dark:text-gray-400">简介</span>
-          <textarea
-            className={`${inputClass} min-h-[64px]`}
-            value={form.description}
-            onChange={(e) => setField('description', e.target.value)}
-            placeholder="一句话介绍这个订阅源"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="mb-1 block text-[#67695d] dark:text-gray-400">排序权重（大的靠前）</span>
-          <input
-            className={inputClass}
-            type="number"
-            value={form.sortOrder}
-            onChange={(e) => setField('sortOrder', e.target.value)}
-            placeholder="0"
-          />
-        </label>
-        <div className="flex items-end gap-3">
-          <AdminButton
-            type="submit"
-            variant="primary"
-            disabled={saving}
-          >
-            {saving ? '添加中…' : '添加订阅'}
-          </AdminButton>
+      <div className="mb-4 flex items-center gap-3">
           <AdminButton
             type="button"
             onClick={pollUpdates}
@@ -243,7 +129,6 @@ export default function RssFeedConsole() {
             <span className="text-xs text-[#82847a] dark:text-gray-500">{message}</span>
           ) : null}
         </div>
-      </form>
 
       <RssAnalyticsPanel analytics={analytics} />
 
@@ -254,7 +139,7 @@ export default function RssFeedConsole() {
           <LoadingState label="正在加载 RSS 源" />
         ) : items.length === 0 ? (
           <p className="p-4 text-sm text-[#82847a] dark:text-gray-500">
-            {status === 'ok' ? '还没有订阅，先在上面添加一条。' : message || '暂不可用'}
+            {status === 'ok' ? '还没有订阅。告诉阿燃站名和 RSS 地址即可添加。' : message || '暂不可用'}
           </p>
         ) : (
           <ul className="divide-y divide-[#f1f2ec] dark:divide-[#161e29]">

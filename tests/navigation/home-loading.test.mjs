@@ -65,7 +65,7 @@ async function loadComponent(name) {
 
 test('桌面首页智充社在内容流单独展示，点击前不请求外站资源', async () => {
   const page = await readFile(new URL('../../app/(site)/page.jsx', import.meta.url), 'utf8')
-  assert.match(page, /<HomeMasonry>\s*<div className="home-masonry-item">\s*<div className="flex min-w-0 flex-col gap-4">\s*<div className="home-recharge-desktop">\s*<HomeRechargeCard site=\{rechargeSite\} \/>\s*<\/div>\s*<HomeCodexResetCard \/>/)
+  assert.match(page, /<HomeMasonry>\s*<div className="home-masonry-item home-recharge-desktop">\s*<div className="flex min-w-0 flex-col gap-4">\s*<HomeRechargeCard site=\{rechargeSite\} \/>\s*<HomeCodexResetCard \/>/)
   assert.doesNotMatch(page, /低价 Codex 直充/)
   dependencies['./WeChatContact'] = (await loadComponent('WeChatContact')).default
   const Card = (await loadComponent('HomeRechargeCard')).default
@@ -93,6 +93,7 @@ test('手机首页默认展示博主联盟，智充社共用卡片并保留推�
   dependencies['./WeChatContact'] = (await loadComponent('WeChatContact')).default
   const Card = (await loadComponent('HomeRechargeCard')).default
   dependencies['./HomeRechargeCard'] = Card
+  dependencies['./HomeCodexResetCard'] = (await loadComponent('HomeCodexResetCard')).default
   const Banner = (await loadComponent('HomeAllianceBanner')).default
   const site = SECONDARY_SITES.find((item) => item.id === 'gptplus')
   const renderBanner = (rechargeSite) => renderToStaticMarkup(React.createElement(Banner, { rechargeSite }))
@@ -100,10 +101,14 @@ test('手机首页默认展示博主联盟，智充社共用卡片并保留推�
   assert.match(initial, /暂停轮播/)
   assert.doesNotMatch(initial, /aria-pressed/)
   const slides = initial.split('class="home-alliance-h5-card"')
-  assert.equal(slides.length, 3)
+  assert.equal(slides.length, 4)
+  assert.match(initial, /1 \/ 3/)
   assert.match(slides[1], /^ aria-hidden="false"[^]*博主联盟/)
   assert.match(slides[2], /^ aria-hidden="true" inert=""[^]*东尼智充社/)
-  assert.doesNotMatch(renderBanner({ id: 'unavailable' }), /暂停轮播|home_recharge/)
+  assert.match(slides[3], /^ aria-hidden="true" inert=""[^]*href="\/codex-reset"[^]*查看日历/)
+  const fallback = renderBanner({ id: 'unavailable' })
+  assert.match(fallback, /1 \/ 2[^]*暂停轮播[^]*博主联盟[^]*Codex 重置日历/)
+  assert.doesNotMatch(fallback, /home_recharge/)
   const mobile = renderToStaticMarkup(React.createElement(Card, { site, mobile: true }))
   assert.match(mobile, /复制微信号 atar24/)
   assert.match(mobile, /data-analytics-surface="home_recharge"/)

@@ -14,6 +14,8 @@ import {
   IconStrikethrough, IconUpload, IconX,
 } from '@tabler/icons-react'
 
+import { useSessionAccount } from '../../../(site)/components/SessionProvider'
+import { draftPrefix, readDrafts, removeMatching, writeDraft } from '../../../../lib/article/localDrafts.mjs'
 import AdminPage from '../../components/ui/AdminPage'
 import AdminButton from '../../components/ui/AdminButton'
 import ArticlePostBody from '../../../(site)/components/ArticlePostBody'
@@ -31,6 +33,13 @@ function ToolButton({ title, active, onClick, children }) {
 }
 
 export default function ArticleEditor({ articleId = '' }) {
+  const { user, isOwner, loading } = useSessionAccount()
+  if (loading) return <LoadingState label="正在核对账号" />
+  const owner = isOwner && user?.id ? String(user.id) : ''
+  return <EditorSession key={JSON.stringify([owner, articleId])} owner={owner} articleId={articleId} />
+}
+
+function EditorSession({ articleId, owner }) {
   const router = useRouter()
   const [id, setId] = useState(articleId)
   const [title, setTitle] = useState('')
@@ -55,6 +64,37 @@ export default function ArticleEditor({ articleId = '' }) {
   const contentRef = useRef(content)
   contentRef.current = content
   const savingRef = useRef(false)
+  const editVersion = useRef(0)
+  const writer = useRef('')
+  const localCopy = useRef(null)
+  const restored = useRef(null)
+  const [manualOnly, setManualOnly] = useState(false)
+  const [copies, setCopies] = useState([])
+  const [localWarning, setLocalWarning] = useState('')
+  const prefix = draftPrefix(owner, id)
+  function markEdited() {
+    editVersion.current++
+    setDirty(true)
+  }
+  useEffect(() => {
+    if (!prefix || !loaded) return
+    try {
+      writer.current ||= crypto.randomUUID()
+      setCopies(readDrafts(localStorage, prefix).filter(c => c.key !== prefix + writer.current))
+    } catch { setLocalWarning('本机存储不可用，请及时手动保存。') }
+  }, [prefix, loaded])
+
+  function recover(copy) {
+    const d = copy.draft
+    try {
+      editor.commands.setContent(isMarkdownDocument(d.content) ? EMPTY_DOC : d.content, { emitUpdate: false, errorOnInvalidContent: true })
+    } catch { setError('无法读取本地正文，原副本已保留。'); return }
+    restored.current = copy
+    setTitle(d.title); setSlug(d.slug); setSlugTouched(true); setSummary(d.summary)
+    setCoverUrl(d.coverUrl); setTags(d.tags); setContent(d.content); setContentText(d.contentText)
+    setManualOnly(true); markEdited()
+    setSaveLabel('已恢复到编辑器，核对后手动保存')
+  }
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -69,7 +109,7 @@ export default function ArticleEditor({ articleId = '' }) {
     onUpdate: ({ editor: instance }) => {
       setContent(instance.getJSON())
       setContentText(instance.getText({ blockSeparator: '\n\n' }))
-      setDirty(true)
+      markEdited()
     },
   })
 
@@ -90,13 +130,13 @@ export default function ArticleEditor({ articleId = '' }) {
         editor.commands.setContent(isMarkdownDocument(article.content) ? EMPTY_DOC : article.content || EMPTY_DOC, { emitUpdate: false })
         setLoaded(true); setDirty(false); setSaveLabel('已保存')
       })
-      .catch((err) => { if (alive) { setError(err.message); setLoaded(true) } })
+      .catch((err) => { if (alive) { setError(err.message); setSaveLabel('读取失败，请刷新重试') } })
     return () => { alive = false }
   }, [articleId, editor])
 
   function applyArticle(article) {
     setId(article.id); setRevision(article.revision); setStatus(article.status)
-    setDirty(false); setSaveLabel(`已保存 ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`)
+    setSaveLabel(`已保存 ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`)
     return article
   }
 
@@ -110,7 +150,9 @@ export default function ArticleEditor({ articleId = '' }) {
   }
 
   async function persist(nextStatus = status, silent = false) {
-    if (savingRef.current) return null
+    if (savingRef.current || !loaded || (silent && manualOnly)) return null
+    const version = editVersion.current
+    const submitted = localCopy.current
     savingRef.current = true; setSaving(true); setError('')
     if (!silent) setSaveLabel('保存中…')
     const payload = { title, slug: slug || slugify(title), summary, coverUrl, tags, content, contentText, status: nextStatus, revision }
@@ -121,7 +163,6 @@ export default function ArticleEditor({ articleId = '' }) {
         const createData = await createRes.json()
         if (!createRes.ok) throw new Error(createData?.error === 'SLUG_EXISTS' ? 'Slug 已存在' : createData?.detail || createData?.error || '草稿创建失败')
         article = applyArticle(createData.article)
-        router.replace(`/admin/articles/${article.id}/edit`)
         if (nextStatus === 'published') {
           const publishRes = await fetch(`/api/admin/articles/${article.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...payload, revision: article.revision, status: 'published' }) })
           const publishData = await publishRes.json()
@@ -133,16 +174,32 @@ export default function ArticleEditor({ articleId = '' }) {
         const res = await fetch(`/api/admin/articles/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
         const data = await res.json()
         if (!res.ok) {
-          if (res.status === 409 && data?.error === 'REVISION_CONFLICT') throw new Error('文章已在其他页面更新，请刷新后再编辑。')
+          if (res.status === 409 && data?.error === 'REVISION_CONFLICT') {
+            setManualOnly(true)
+            throw new Error('其他页面已更新文章，请保留当前正文并刷新核对版本。')
+          }
           throw new Error(data?.error === 'SLUG_EXISTS' ? 'Slug 已存在' : data?.error === 'PUBLISH_FIELDS_REQUIRED' ? '发布前请填写标题、Slug 和正文。' : data?.detail || data?.error || '保存失败')
         }
         article = applyArticle(data.article)
         noteFanout(data.fanout)
       }
-      try { localStorage.removeItem(`article-draft:${article.id}`); localStorage.removeItem('article-draft:new') } catch {}
+      if (version === editVersion.current) {
+        setDirty(false); setManualOnly(false)
+        try {
+          removeMatching(localStorage, submitted)
+          removeMatching(localStorage, restored.current)
+          const recoveredKey = restored.current?.key
+          setCopies(list => list.filter(c => c.key !== recoveredKey))
+        } catch { setLocalWarning('已保存到服务器，本机副本未清理。') }
+        restored.current = null
+        localCopy.current = null
+        if (!articleId) router.replace(`/admin/articles/${article.id}/edit`)
+      } else {
+        setSaveLabel('仍有新修改，等待保存')
+      }
       return article
     } catch (err) {
-      setError(err.message); setSaveLabel('保存失败'); return null
+      setManualOnly(true); setError(err.message); setSaveLabel('保存失败，请手动重试'); return null
     } finally {
       savingRef.current = false; setSaving(false)
     }
@@ -150,12 +207,25 @@ export default function ArticleEditor({ articleId = '' }) {
 
   useEffect(() => {
     if (!loaded || !dirty) return
-    try { localStorage.setItem(`article-draft:${id || 'new'}`, JSON.stringify({ title, slug, summary, coverUrl, tags, content, contentText, savedAt: Date.now() })) } catch {}
+    if (prefix && writer.current) {
+      try {
+        const previous = localCopy.current
+        localCopy.current = writeDraft(localStorage, prefix + writer.current, {
+          title, slug, summary, coverUrl, tags, content, contentText, revision, savedAt: Date.now(),
+        })
+        if (previous && previous.key !== localCopy.current.key) removeMatching(localStorage, previous)
+        setLocalWarning('')
+      } catch { setLocalWarning('本地暂存失败，请手动保存或备份正文。') }
+    }
+  }, [title, slug, summary, coverUrl, tags, content, contentText, loaded, dirty, prefix, revision])
+
+  useEffect(() => {
+    if (!loaded || !dirty || saving || manualOnly) return
     const timer = setTimeout(() => persist(status, true), 1500)
     return () => clearTimeout(timer)
     // persist intentionally reads the latest render values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, slug, summary, coverUrl, tags, content, contentText, loaded, dirty])
+  }, [title, slug, summary, coverUrl, tags, content, contentText, loaded, dirty, prefix, revision, saving, manualOnly, status])
 
   function setLink() {
     const previous = editor?.getAttributes('link').href || ''
@@ -179,7 +249,7 @@ export default function ArticleEditor({ articleId = '' }) {
     if (!res.ok) { setError(data?.error || '图片上传失败'); setSaveLabel('上传失败'); return }
     if (isMarkdownDocument(contentRef.current)) {
       const markdown = `${contentRef.current.markdown}\n\n![${file.name.replace(/[\[\]\n]/g, '')}](${data.url})\n`
-      setContent({ type: 'markdown', markdown }); setContentText(markdown); setDirty(true)
+      setContent({ type: 'markdown', markdown }); setContentText(markdown); markEdited()
     } else editor?.chain().focus().setImage({ src: data.url, alt: file.name }).run()
     setSaveLabel('图片已插入')
   }
@@ -194,7 +264,7 @@ export default function ArticleEditor({ articleId = '' }) {
       const draft = markdownFileToDraft(await file.text(), file.name)
       setContent(draft.content); setContentText(draft.contentText)
       if (!title) { setTitle(draft.title); if (!slugTouched) setSlug(slugify(draft.title)) }
-      setDirty(true)
+      markEdited()
     } catch (err) { setError(err.message) }
   }
 
@@ -213,26 +283,36 @@ export default function ArticleEditor({ articleId = '' }) {
   ] : []
 
   return (
-    <AdminPage title={id ? '编辑文章' : '写文章'} description={saveLabel} actions={<><AdminButton href="/admin/articles">返回列表</AdminButton><AdminButton onClick={() => setPreview((v) => !v)}><IconEye size={16} />{preview ? '关闭预览' : '预览'}</AdminButton><AdminButton disabled={saving} onClick={() => persist(status)}>保存</AdminButton>{status === 'published' ? <AdminButton disabled={saving} onClick={() => persist('draft')}>转为草稿</AdminButton> : <AdminButton variant="primary" disabled={saving} onClick={() => persist('published')}><IconUpload size={16} />发布</AdminButton>}</>}>
+    <AdminPage title={id ? '编辑文章' : '写文章'} description={saveLabel} actions={<><AdminButton href="/admin/articles">返回列表</AdminButton><AdminButton onClick={() => setPreview((v) => !v)}><IconEye size={16} />{preview ? '关闭预览' : '预览'}</AdminButton><AdminButton disabled={saving || !loaded} onClick={() => persist(status)}>保存</AdminButton>{status === 'published' ? <AdminButton disabled={saving || !loaded} onClick={() => persist('draft')}>转为草稿</AdminButton> : <AdminButton variant="primary" disabled={saving || !loaded} onClick={() => persist('published')}><IconUpload size={16} />发布</AdminButton>}</>}>
       {error ? <div className="mb-4 flex items-start justify-between rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><span>{error}</span><button onClick={() => setError('')}><IconX size={16} /></button></div> : null}
-      {!loaded ? <LoadingState label="正在加载文章编辑器" /> : (
+      {!owner && <p role="status">未确认账号，已停用本地草稿缓存。</p>}
+      {localWarning && <p role="alert">{localWarning}</p>}
+      {manualOnly && dirty && <p role="status">自动保存已暂停。核对正文后手动保存{status === 'published' ? '将更新公开文章' : ''}。</p>}
+      {loaded && !dirty && copies.map(copy => (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm" key={copy.key}>
+          <span>本机副本 · {copy.draft.title || '未命名'} · {new Date(copy.draft.savedAt).toLocaleString('zh-CN')}</span>
+          {copy.draft.revision !== revision && <strong>线上版本已变化，恢复后需手动核对</strong>}
+          <AdminButton disabled={!editor || saving} onClick={() => recover(copy)}>恢复到编辑器</AdminButton>
+        </div>
+      ))}
+      {!loaded ? error ? <AdminButton onClick={() => window.location.reload()}>重新加载</AdminButton> : <LoadingState label="正在加载文章编辑器" /> : (
         <div className={`grid gap-5 ${preview ? 'lg:grid-cols-2' : ''}`}>
           <div className="min-w-0 space-y-4">
             <div className="rounded-xl border border-[#e2e3da] bg-white p-4 dark:border-[#1e2733] dark:bg-[#10161f]">
-              <input value={title} onChange={(e) => { setTitle(e.target.value); if (!slugTouched) setSlug(slugify(e.target.value)); setDirty(true) }} placeholder="文章标题" className="w-full border-0 bg-transparent font-serif text-2xl font-semibold text-[#15140f] outline-none placeholder:text-[#a7a89e] dark:text-gray-100" />
+              <input value={title} onChange={(e) => { setTitle(e.target.value); if (!slugTouched) setSlug(slugify(e.target.value)); markEdited() }} placeholder="文章标题" className="w-full border-0 bg-transparent font-serif text-2xl font-semibold text-[#15140f] outline-none placeholder:text-[#a7a89e] dark:text-gray-100" />
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <label className="text-xs text-[#67695d] dark:text-gray-400">Slug<input value={slug} onChange={(e) => { setSlugTouched(true); setSlug(slugify(e.target.value)); setDirty(true) }} className="mt-1 w-full rounded-lg border border-[#d9dbd0] bg-transparent px-3 py-2 font-mono text-sm text-[#33352f] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:text-gray-200" /></label>
-                <label className="text-xs text-[#67695d] dark:text-gray-400">标签<input value={tags} onChange={(e) => { setTags(e.target.value); setDirty(true) }} placeholder="技术, 随笔" className="mt-1 w-full rounded-lg border border-[#d9dbd0] bg-transparent px-3 py-2 text-sm text-[#33352f] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:text-gray-200" /></label>
+                <label className="text-xs text-[#67695d] dark:text-gray-400">Slug<input value={slug} onChange={(e) => { setSlugTouched(true); setSlug(slugify(e.target.value)); markEdited() }} className="mt-1 w-full rounded-lg border border-[#d9dbd0] bg-transparent px-3 py-2 font-mono text-sm text-[#33352f] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:text-gray-200" /></label>
+                <label className="text-xs text-[#67695d] dark:text-gray-400">标签<input value={tags} onChange={(e) => { setTags(e.target.value); markEdited() }} placeholder="技术, 随笔" className="mt-1 w-full rounded-lg border border-[#d9dbd0] bg-transparent px-3 py-2 text-sm text-[#33352f] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:text-gray-200" /></label>
               </div>
-              <label className="mt-3 block text-xs text-[#67695d] dark:text-gray-400">摘要<textarea value={summary} onChange={(e) => { setSummary(e.target.value); setDirty(true) }} rows={2} placeholder="留空时可使用正文开头" className="mt-1 w-full resize-y rounded-lg border border-[#d9dbd0] bg-transparent px-3 py-2 text-sm leading-6 text-[#33352f] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:text-gray-200" /></label>
-              <label className="mt-3 block text-xs text-[#67695d] dark:text-gray-400">封面 URL<input value={coverUrl} onChange={(e) => { setCoverUrl(e.target.value); setDirty(true) }} placeholder="https://…" className="mt-1 w-full rounded-lg border border-[#d9dbd0] bg-transparent px-3 py-2 text-sm text-[#33352f] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:text-gray-200" /></label>
+              <label className="mt-3 block text-xs text-[#67695d] dark:text-gray-400">摘要<textarea value={summary} onChange={(e) => { setSummary(e.target.value); markEdited() }} rows={2} placeholder="留空时可使用正文开头" className="mt-1 w-full resize-y rounded-lg border border-[#d9dbd0] bg-transparent px-3 py-2 text-sm leading-6 text-[#33352f] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:text-gray-200" /></label>
+              <label className="mt-3 block text-xs text-[#67695d] dark:text-gray-400">封面 URL<input value={coverUrl} onChange={(e) => { setCoverUrl(e.target.value); markEdited() }} placeholder="https://…" className="mt-1 w-full rounded-lg border border-[#d9dbd0] bg-transparent px-3 py-2 text-sm text-[#33352f] outline-none focus:border-[#818472] dark:border-[#2d3744] dark:text-gray-200" /></label>
             </div>
             <div className="overflow-hidden rounded-xl border border-[#e2e3da] bg-white dark:border-[#1e2733] dark:bg-[#10161f]">
               <div className="sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b border-[#eceee6] bg-white/95 px-2 py-2 backdrop-blur dark:border-[#1b2430] dark:bg-[#10161f]/95">
                 {!markdownMode && toolbar.map(([label, active, action, icon]) => <ToolButton key={label} title={label} active={active} onClick={action}>{icon}</ToolButton>)}
                 {!contentText.trim() && <>
                   <button type="button" onClick={() => markdownFileRef.current?.click()} className="px-2 text-sm">导入 Markdown</button>
-                  <button type="button" onClick={() => { setContent(markdownMode ? EMPTY_DOC : { type: 'markdown', markdown: '' }); setContentText(''); setDirty(true) }} className="px-2 text-sm">{markdownMode ? '使用富文本' : '使用 Markdown'}</button>
+                  <button type="button" onClick={() => { setContent(markdownMode ? EMPTY_DOC : { type: 'markdown', markdown: '' }); setContentText(''); markEdited() }} className="px-2 text-sm">{markdownMode ? '使用富文本' : '使用 Markdown'}</button>
                 </>}
                 <input ref={markdownFileRef} type="file" accept=".md,text/markdown" className="hidden" onChange={importMarkdown} />
                 {markdownMode && <span className="px-2 text-xs">Markdown</span>}
@@ -243,7 +323,7 @@ export default function ArticleEditor({ articleId = '' }) {
                 <span className="ml-auto px-2 font-mono text-[11px] text-[#8b8d82]">{markdownMode ? content.markdown.length : editor?.storage.characterCount.characters() || 0} 字</span>
                 <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" className="hidden" onChange={uploadImage} />
               </div>
-              {markdownMode ? <textarea aria-label="Markdown 正文" value={content.markdown} onChange={(event) => { const markdown = event.target.value; setContent({ type: 'markdown', markdown }); setContentText(markdown); setDirty(true) }} className="min-h-[520px] w-full resize-y bg-transparent p-5 font-mono text-sm leading-7 outline-none" /> : <EditorContent editor={editor} className="article-editor min-h-[520px]" />}
+              {markdownMode ? <textarea aria-label="Markdown 正文" value={content.markdown} onChange={(event) => { const markdown = event.target.value; setContent({ type: 'markdown', markdown }); setContentText(markdown); markEdited() }} className="min-h-[520px] w-full resize-y bg-transparent p-5 font-mono text-sm leading-7 outline-none" /> : <EditorContent editor={editor} className="article-editor min-h-[520px]" />}
             </div>
           </div>
           {preview ? <aside className="min-w-0 rounded-xl border border-[#e2e3da] bg-white p-5 dark:border-[#1e2733] dark:bg-[#10161f]"><p className="mb-4 border-b border-[#eceee6] pb-2 font-mono text-xs uppercase tracking-wider text-[#8b8d82] dark:border-[#1b2430]">实时预览</p><h1 className="font-serif text-3xl font-semibold text-[#333] dark:text-gray-100">{title || '未命名文章'}</h1>{summary ? <p className="mt-3 text-sm leading-7 text-[#666] dark:text-gray-400">{summary}</p> : null}<ArticlePostBody content={content} className="mt-8" /></aside> : null}

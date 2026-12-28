@@ -3,11 +3,30 @@
 
 const NEWS_URL = "https://hn.algolia.com/api/v1/search_by_date?tags=story&query=AI&hitsPerPage=30";
 const PIN_PROMPT = [
-  "根据给出的资讯标题和链接，写一条中文技术沸点。",
-  "写法：像刷到消息后随口说一句。先用一两句把新闻里最抓人的事实说清楚，最多再补一句自己的自然反应或判断；没有新的具体信息就收尾，不硬凑第二段。风格参考（不要照抄）：有报道指出，AI 正在改动人类原创的设计，并且让不少人感到愤怒。报道提到节日贺卡、Canva 和 Vistaprint 等场景。",
+  "根据给出的资讯标题和链接，写一条像真人刷到后随手发的掘金沸点。",
+  "不要固定写成“先一句事实摘要，空行，再补一句点评或感慨”的两段式。直接从最具体、最意外的人、事、数字或动作写起；可以只有一句、一小段或两句，只有内容确实需要才分两段。",
+  "允许短。一两句话把核心信息说清就停，不必交代完整背景，不用凑满字数；不要每次都给标题下定义（如“标题直接叫 X”“标题算是把态度摆出来了”）或转述整篇内容（如“整篇是作者对……的盘点”）。",
+  "像在群里随手转发消息：口语、具体，少用“报道称”“整篇是”“这一盘点”这类摘要腔。有明确信息再说，没新内容就收尾。",
   "不要写得中规中矩或像摘要稿。不要用“从标题看”“这类问题在于”“具体效果如何”“哪些环节真正省心”“仍需看原文细节才能判断”“仍需更多信息”“目前只能确认”“有待观察”“后续值得关注”这类套话、免责声明和凑字数分析。没有素材明确指出的内容就不要说；不编造数据、人物、经历或结论。不要反问，不要总结行业价值或趋势。",
-  "只写标题和摘要能确认的事实及一句自然看法。正文 40～180 字，分成 1～3 个短段落，段落之间用两个换行符分隔，不要包含来源链接、网址或域名。返回 JSON：{\"title\":\"\",\"body\":\"\",\"sourceUrl\":\"\"}。sourceUrl 仅作为校验字段原样返回，不要写入 body。"
+  "禁止假对比：不用“不是……而是……”、“这不是 X，是 Y”、“与其说……不如说……”。不要用“这画面挺有意思”“一边是……一边是……”这类对仗点评收尾。",
+  "只写标题和摘要能确认的事实和自然反应，正文约 12～100 字即可，短一点更好。不要包含来源链接、网址或域名。返回 JSON：{\"title\":\"\",\"body\":\"\",\"sourceUrl\":\"\"}。sourceUrl 仅作为校验字段原样返回，不要写入 body。"
 ].join("\n");
+
+const PIN_SHAPE_HINTS = [
+  "这次只写一句短帖：一句具体事实或一句自然反应，不另起第二段，不补点评。",
+  "这次写一小段：1～2 句说清楚发生了什么，不硬加总结或金句。",
+  "这次从一条最意外的数字或细节写起，写完就停，不分段。",
+  "这次像顺手转发消息：可以只有一两句口语，不铺垫背景。",
+  "这次写两句也可以，但第二句只补一个具体细节或结果，不写点评收尾。",
+  "这次可以写两短段，但只在内容确实需要时空行，不为了凑结构拆段。"
+];
+
+function pinShapeHint(seed) {
+  const value = String(seed || "");
+  let hash = 0;
+  for (const char of value) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+  return PIN_SHAPE_HINTS[hash % PIN_SHAPE_HINTS.length];
+}
 const SCHEDULER_KEY = "jjiaScheduler";
 let claimQueue = Promise.resolve();
 
@@ -131,7 +150,7 @@ async function generate(task, account = "", displayName = "") {
   const item = items.find((candidate) => !used.has(String(candidate.objectID))) || items[0];
   if (used.has(String(item.objectID))) throw new Error("资讯已经用完，请稍后再试");
   const baseSystem = task === "pin"
-    ? PIN_PROMPT
+    ? `${PIN_PROMPT}\n本次形态：${pinShapeHint([item.objectID, item.title].join("|"))}。不要套固定两段式或摘要腔。`
     : "根据给出的资讯标题和链接，写一篇中文技术文章，至少 500 字。仅把标题可确认的内容写成事实；其余写明确的分析、实践方法或待核实问题。不要编造数据、引言或产品功能。返回 JSON：{\"title\":\"\",\"body\":\"Markdown 正文\",\"sourceUrl\":\"\"}。sourceUrl 原样返回。";
   const system = [baseSystem, await profileContext(account, displayName)].filter(Boolean).join("\n\n");
   const result = await chat({

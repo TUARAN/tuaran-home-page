@@ -119,12 +119,19 @@
         <details><summary id="flow-summary">查看完整路径</summary><div id="paths"></div></details>
       </section>
       <section id="stats" aria-label="筛选范围汇总"></section>
-      <section class="panel" aria-labelledby="intent-heading">
-        <h2 id="intent-heading">意图与处理路径</h2>
-        <p>统计全部筛选结果。选择一项查看对应消息。异常按投递状态统计，模型超时后发出提示也可能送达。</p>
-        <div id="groups"></div>
-      </section>
       <section class="panel">
+        <div id="active-path" aria-label="已选路径" hidden></div>
+        <details id="branch-breakdown">
+          <summary>处理分支统计 <span id="branch-count"></span></summary>
+          <div class="scroll" tabindex="0" aria-label="各处理分支的消息统计">
+            <table aria-label="处理分支统计">
+              <thead>
+                <tr><th>处理分支</th><th>上行</th><th>5G 送达</th><th>投递异常</th><th>平均分类耗时</th></tr>
+              </thead>
+              <tbody id="groups"></tbody>
+            </table>
+          </div>
+        </details>
         <div class="row">
           <h2>上行记录</h2>
           <span>北京时间 · 展开查看耗时和用量，点击会话编号筛选</span>
@@ -146,7 +153,7 @@
                 <th>详情</th>
               </tr>
             </thead>
-            <tbody></tbody>
+            <tbody id="messages"></tbody>
           </table>
         </div>
         <p id="empty" hidden>没有符合条件的消息</p>

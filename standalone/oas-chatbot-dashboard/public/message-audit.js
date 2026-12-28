@@ -209,21 +209,39 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
       return box
     }),
   )
-  const cards = groups.map((g) => {
-    const item = el('button', '')
-    item.type = 'button'
-    item.append(
-      el('b', routes[g.route] + ' · ' + g.total + ' 条'),
-      el('span', '送达 ' + g.delivered + ' · 异常 ' + g.errors + ' · 平均分类 ' + duration(g.classify)),
-    )
-    item.onclick = () => {
-      form.elements.route.value = g.route
-      search()
+  const applied = new URLSearchParams(filter)
+  const active = $('#active-path')
+  active.replaceChildren()
+  for (const [field, labels] of Object.entries({ decision: decisions, route: routes, state: states })) {
+    const value = applied.get(field)
+    if (!value) continue
+    const remove = el('button', labels[value] + ' ×')
+    remove.type = 'button'
+    remove.setAttribute('aria-label', '取消筛选 ' + labels[value])
+    remove.onclick = () => {
+      const query = new URLSearchParams(filter)
+      query.delete(field)
+      form.elements[field].value = ''
+      load([''], query.toString())
     }
-    return item
+    active.append(remove)
+  }
+  active.hidden = !active.childElementCount
+  $('#branch-count').textContent = groups.length + ' 个分支 · ' + s.total + ' 条上行'
+  const items = groups.map((g) => {
+    const tr = el('tr', '')
+    tr.append(
+      el('th', routes[g.route]),
+      el('td', g.total),
+      el('td', g.delivered),
+      el('td', g.errors, g.errors ? 'bad' : ''),
+      el('td', duration(g.classify)),
+    )
+    return tr
   })
-  $('#groups').replaceChildren(...(cards.length ? cards : [el('span', '所选范围没有上行记录')]))
-  const body = $('tbody')
+  $('#groups').replaceChildren(...items)
+  $('#branch-breakdown').hidden = !items.length
+  const body = $('#messages')
   body.replaceChildren()
   for (const x of rows) {
     const row = el('tr', ''),
@@ -375,7 +393,10 @@ async function load(target = cursors, query = filter) {
   } catch {
     if (seq !== request) return
     actors = new URLSearchParams(filter).getAll('actor')
-    form.elements.sid.value = new URLSearchParams(filter).get('sid') || ''
+    const applied = new URLSearchParams(filter)
+    for (const select of form.querySelectorAll('select'))
+      select.value = applied.get(select.name) || select.options[0].value
+    form.elements.sid.value = applied.get('sid') || ''
     notice.className = 'error'
     notice.textContent = '审计数据读取失败，结果未更新。请稍后刷新。'
   }
@@ -442,6 +463,9 @@ function search() {
   params.set('id', params.get('id').trim().toLowerCase())
   load([''], params.toString())
 }
+form.onchange = (event) => {
+  if (event.target.matches('select')) form.requestSubmit()
+}
 form.onsubmit = (e) => {
   e.preventDefault()
   search()
@@ -460,7 +484,7 @@ setInterval(() => {
     actors.join() === new URLSearchParams(filter).getAll('actor').join() &&
     $('#auto').checked &&
     cursors.length === 1 &&
-    !$('tbody button[aria-expanded=true]')
+    !$('#messages button[aria-expanded=true]')
   )
     load()
 }, 30000)

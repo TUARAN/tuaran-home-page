@@ -126,6 +126,19 @@ test('stable pagination with matching timestamps and private page assets', async
   assert.ok(assets.get('/details')[1].includes('href="/message-audit"'))
   assert.ok(assets.get('/message-audit')[1].includes('消息审计'))
 })
+test('audit uses one set of filters and a collapsed branch table separate from messages', () => {
+  const assets = new Map(bundle())
+  const html = assets.get('/message-audit')[1]
+  const js = assets.get('/message-audit.js')[1]
+  for (const field of ['decision', 'route', 'state'])
+    assert.equal(html.split('name="' + field + '"').length, 2)
+  assert.match(html, /<details id="branch-breakdown">[\s\S]*?<tbody id="groups"><\/tbody>/)
+  assert.match(html, /<tbody id="messages"><\/tbody>/)
+  assert.match(js, /const body = \$\('#messages'\)/)
+  assert.match(js, /event.target.matches\('select'\).*form.requestSubmit/)
+  assert.doesNotMatch(js, /const cards = groups.map/)
+})
+
 test('intent totals cover all pages, grouping each message only once', async () => {
   const env = fixture()
   for (const route of [
@@ -167,7 +180,11 @@ test('decision filters and flow count each message once across pages and revisio
   }
   await send(env, [row])
   assert.equal((await read(env, 'decision=unknown')).rows.length, 1)
-  assert.equal((await read(env, 'decision=context&route=help')).rows.length, 1)
+  const selected = await read(env, 'decision=context&route=help&state=accepted')
+  assert.equal(selected.rows.length, 1)
+  assert.equal(selected.groups[0].total, 1)
+  assert.equal((await read(env, 'route=help&state=accepted')).groups[0].total, 6)
+  assert.deepEqual((await read(env, 'decision=context&route=help&state=failed')).groups, [])
   assert.equal((await listAudit(new URL(path + '?decision=bad'), env, {})).status, 400)
   await send(env, [{ ...row, revision: 2, decision: 'context' }])
   const data = await read(env)

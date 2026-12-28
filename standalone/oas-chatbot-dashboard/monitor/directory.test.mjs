@@ -11,7 +11,7 @@ const ids = Array.from(nav.matchAll(/href="#([^"]+)"/g), match => match[1])
 
 test('public directory contains only the two project links in reading order', () => {
   assert.deepEqual(ids, ['chatbot-heading', 'mango-heading'])
-  assert.match(html, /class="brand"[^>]*>.*OAS 智能体联调<small>智能消息室<\/small>/)
+  assert.match(html, /class="brand"[^>]*>.*OAS 智能体联调<small>智能消息<\/small>/)
   assert.match(html, /id="visits"/)
   assert.deepEqual([...nav.matchAll(/<a [^>]+>([^<]+)<\/a>/g)].map(m => m[1]), [
     'OAS × Chatbot', 'OAS × 芒果卡',

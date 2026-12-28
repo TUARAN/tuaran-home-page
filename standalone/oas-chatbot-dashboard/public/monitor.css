@@ -439,27 +439,38 @@ details[open] > summary .eval-open::after {
   background: var(--surface);
 }
 #iterations h2 { margin: 0; font-size: 22px; }
-#iterations small { color: var(--muted); font-size: 13px; }
-#iterations ol { margin: 16px 0 0; padding: 0; list-style: none; }
+#iterations small { color: var(--muted); font-size: 12px; }
+#iterations ol { margin: 12px 0 0; padding: 0; list-style: none; }
 #iterations li {
   display: grid;
-  grid-template-columns: 4em 1fr;
-  gap: 10px;
-  padding: 16px 0;
+  grid-template-columns: 6.5em minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 0;
   border-top: 1px solid var(--border);
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 #iterations li:last-child { padding-bottom: 0; }
 #iterations li time {
+  white-space: nowrap;
   color: var(--accent);
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-#iterations h3 { margin: 0; font-size: 16px; }
-#iterations p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+#iterations li time span {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+#iterations h3 { margin: 0; font-size: 14px; line-height: 1.5; }
+#iterations p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
 @media (max-width: 540px) {
-  #iterations li { grid-template-columns: 1fr; gap: 2px; }
+  #iterations li { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  #iterations li time span { display: inline; margin-left: 6px; }
 }
 
 /* Manual demo evidence, kept separate from environment-specific monitors. */

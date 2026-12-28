@@ -489,3 +489,80 @@ setInterval(() => {
     load()
 }, 30000)
 search()
+
+const trialForm = $('#trial')
+const trialInput = $('#trial-input')
+const trialResult = $('#trial-result')
+const trialSubmit = trialForm.querySelector('[type="submit"]')
+trialForm.onreset = () => {
+  trialResult.hidden = true
+  trialResult.replaceChildren()
+  trialInput.focus()
+}
+trialForm.onsubmit = async (event) => {
+  event.preventDefault()
+  if (trialSubmit.disabled) return
+  const text = trialInput.value.trim()
+  trialResult.hidden = false
+  if (!text || /(?:\d[ -]?){11}/.test(text)) {
+    trialResult.textContent = '请输入有效的测试消息，请勿包含电话号码。'
+    return
+  }
+  const reset = trialForm.querySelector('[type="reset"]')
+  trialInput.readOnly = trialSubmit.disabled = reset.disabled = true
+  const start = performance.now()
+  const clock = el('span', '0.0 s')
+  clock.setAttribute('aria-hidden', 'true')
+  trialResult.replaceChildren(el('b', '正在请求 OAS 分流… '), clock)
+  const timer = setInterval(() => {
+    clock.textContent = ((performance.now() - start) / 1000).toFixed(1) + ' s'
+  }, 100)
+  try {
+    const res = await fetch('/api/mango-trial', {
+      method: 'POST',
+      body: text,
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(24000),
+    })
+    if (!res.ok) {
+      trialResult.textContent =
+        {
+          400: '请检查消息内容，最多 300 字，请勿包含个人信息。',
+          401: '登录已过期，请刷新并重新登录。',
+          429: '测试请求过多，请稍后再试。',
+          503: '测试服务暂未就绪，请稍后再试。',
+        }[res.status] || 'OAS 未返回测试结果，请稍后重试。'
+      return
+    }
+    const result = await res.json()
+    const count = result.cards.length
+    const steps = [
+      '安全检查 · ' + (levels[result.level] || '未记录'),
+      decisions[result.decision] || '判断方式未记录',
+      routes[result.route] || '处理分支未记录',
+      count ? (count === 1 ? '文字 + 单卡' : '文字 + 横滑卡片 × ' + count) : '文字回复',
+    ]
+    const path = el('ol', '')
+    for (const label of steps) path.append(el('li', label))
+    const summary = el(
+      'small',
+      'OAS 处理 ' +
+        duration(result.ms) +
+        ' · 模型 ' +
+        result.calls +
+        ' 次 · 联网 ' +
+        result.web +
+        ' 次 · 未下发',
+    )
+    const preview = el('div', '')
+    preview.append(el('b', '回复预览'), el('p', result.text))
+    if (count) preview.append(el('p', '卡片名称 · ' + result.cards.join('、')))
+    trialResult.replaceChildren(path, summary, preview)
+  } catch {
+    trialResult.textContent = '测试超时或连接中断，请重试。'
+  } finally {
+    clearInterval(timer)
+    trialInput.readOnly = trialSubmit.disabled = reset.disabled = false
+  }
+}

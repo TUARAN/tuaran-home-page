@@ -109,7 +109,15 @@
           <h2 id="flow-heading">消息如何分流</h2>
           <button type="button" id="clear-flow">清除路径筛选</button>
         </div>
-        <p>仅统计进入 OAS 队列的消息。连线宽度代表消息数，点击节点可筛选。历史记录缺少的判断方式标为未记录。</p>
+        <form id="trial" method="post">
+          <label for="trial-input">单条分流测试</label>
+          <input id="trial-input" required maxlength="300" autocomplete="off" placeholder="输入测试消息，例如「给我发张超级芒盒卡片」" />
+          <button type="submit">测试分流</button>
+          <button type="reset">清空</button>
+        </form>
+        <small>每次使用独立会话，可能调用正式模型或联网检索。不下发短信，不计入上行统计。请勿输入手机号、验证码等个人信息。</small>
+        <div id="trial-result" role="status" aria-live="polite" hidden></div>
+        <p>历史分流图仅统计进入 OAS 队列的消息。连线宽度代表消息数，点击节点可筛选。历史记录缺少的判断方式标为未记录。</p>
         <div class="scroll" tabindex="0" aria-label="消息分流图，可横向滚动">
           <div id="flow-wrap" hidden>
             <div class="stages"><b>消息上行</b><b>意图判断</b><b>处理分支</b><b>投递状态</b></div>

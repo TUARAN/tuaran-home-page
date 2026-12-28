@@ -215,3 +215,25 @@ test('anonymous history only publishes bounded status and coarse timing', async 
   assert.equal((await call('hours=900')).status, 400)
   assert.equal((await call('environment=unknown')).status, 400)
 })
+
+test('trial requires same origin and a session, rejects recipient data and limits requests', async () => {
+  const path = '/api/mango-trial'
+  db.exec('DELETE FROM dashboard_limits')
+  const cookie = (await login('fixture')).headers.get('set-cookie').split(';')[0]
+  const post = (body, custom = {}) =>
+    page(
+      path,
+      { cookie, origin, 'content-length': String(Buffer.byteLength(body)), ...custom },
+      'POST',
+      body,
+    )
+  assert.equal((await post('hello', { cookie: '' })).status, 401)
+  assert.equal((await post('hello', { origin: 'https://other.test' })).status, 403)
+  assert.equal((await post('13900000000')).status, 400)
+  assert.equal((await post('x'.repeat(301))).status, 400)
+  for (let i = 0; i < 8; i++) assert.equal((await post('hello')).status, 503)
+  assert.equal((await post('hello')).status, 429)
+  const html = await (await page('/message-audit', { cookie })).text()
+  assert.match(html, /id="trial-input"/)
+  assert.match(html, /不下发短信/)
+})

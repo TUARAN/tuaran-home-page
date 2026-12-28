@@ -197,3 +197,25 @@ test('从报告生成有验收要求的开发储备，不复制正文、不循�
   d.tasks = Array.from({ length: 500 }, (_, i) => d.tasks[i] || { ...d.tasks[0], id: 'extra-' + i })
   assert.deepEqual(followups(d), [])
 })
+
+test('交付清单直接读正文，只下载待验收，不把储备或失败算作产出', async () => {
+  const { deliveries, deliveryText, deliveryPanel } = await import('../lib/admin/taskPool/panel.mjs')
+  const tasks = [
+    { id: 'a', title: '<草稿>', stage: '待验收', result: '</pre><script>alert(1)</script>' },
+    { id: 'b', title: '代码', stage: '待验收', result: 'https://github.com/TUARAN/tuaran-home-page/pull/1343' },
+    { id: 'c', title: '未执行', stage: '已准备', auto: false },
+    { id: 'd', title: '失败', stage: '暂停', result: '私人错误信息' },
+    { id: 'e', title: '空卡', stage: '待验收', result: ' ' },
+  ]
+  const summary = deliveries(tasks)
+  assert.equal(summary.review.length, 2)
+  assert.equal(summary.linked.length, 1)
+  assert.equal(summary.reports.length, 1)
+  assert.equal(summary.authorized, 0)
+  assert.equal(summary.ready.length, 1)
+  assert.match(deliveryText(tasks), /<草稿>/)
+  assert.doesNotMatch(deliveryText(tasks), /私人错误信息|未执行|空卡/)
+  assert.doesNotMatch(deliveryPanel(tasks), /<script>|私人错误信息/)
+  assert.match(deliveryPanel(tasks), /&lt;script&gt;/)
+  assert.doesNotMatch(deliveryPanel([]), /download-results/)
+})

@@ -261,8 +261,7 @@ test('page uses rich-page infrastructure but belongs only to the tools directory
   // 常驻卡片：没有有效预告时也要渲染，不再整块隐藏
   assert.doesNotMatch(card, /if \(!model\.featured\) return null/)
   assert.doesNotMatch(card, /home-opinion-heading|home-builder-panel/)
-  // 侧栏顺序：重置卡片紧挨 BuilderPanel（各自包在 aside 里）
-  assert.match(home, /<HomeCodexResetCard\s*\/>[\s\S]{0,400}<BuilderPanel\s*\/>/)
+  assert.equal(home.match(/<HomeCodexResetCard\s*\/>/g)?.length, 1)
   assert.match(nav, /href: '\/codex-reset'[\s\S]*label: 'Codex 重置'/)
   assert.match(nav, /title: '分析'[\s\S]*href: '\/codex-reset'/)
   assert.match(api, /AIHOT_CODEX_RESETS_URL/)

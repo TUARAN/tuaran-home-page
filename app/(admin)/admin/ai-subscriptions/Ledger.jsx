@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { AdminPage, Section, StatCard } from '../../components/ui'
-import { cnyOf, kinds, monthlyTotals } from '../../../../lib/admin/aiSubscriptions'
+import { cnyOf, kinds, monthlyTotals, renewalWindow } from '../../../../lib/admin/aiSubscriptions'
 
 const endpoint = '/api/admin/ai-subscriptions'
 const localDate = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date())
@@ -26,13 +26,20 @@ export default function Ledger() {
     request().then(setData).catch(err => fail(err.message))
   }, [])
 
-  const today = localDate()
+  const [today, setToday] = useState(localDate)
+  useEffect(() => {
+    const update = () => setToday(localDate())
+    const timer = setInterval(update, 60000)
+    window.addEventListener('focus', update)
+    return () => { clearInterval(timer); window.removeEventListener('focus', update) }
+  }, [])
   const rows = data?.rows || []
   const subscriptions = rows.filter(r => !['balance', 'history'].includes(r.kind))
     .sort((a, b) => (a.end || '9999').localeCompare(b.end || '9999'))
   const balances = rows.filter(r => r.kind === 'balance')
   const history = rows.filter(r => r.kind === 'history').sort((a, b) => b.checked.localeCompare(a.checked))
   const pending = subscriptions.filter(r => !r.end || !r.amount || !cnyOf(r) || r.kind === 'unknown')
+  const renewals = renewalWindow(rows, today)
   const totals = monthlyTotals(rows, today)
   function list(items) {
     if (!items.length) return <p className="py-4 text-sm">暂无记录</p>
@@ -73,6 +80,16 @@ export default function Ledger() {
           <StatCard label="最近账期结束" value={subscriptions.find(r => r.end >= today)?.end || '—'} sub="按北京时间核对" />
           <StatCard label="待核订阅" value={pending.length} sub="缺少金额、折合人民币、计费周期或结束日" />
         </div>
+        {renewals.length > 0 && (
+          <Section title="七天内到期" description="按北京时间列出今日至第七天结束的月付和年付账期。请核对是否续费，账期结束不代表一定扣款。" className="mb-5">
+            {renewals.map(({ row, days, index }) => (
+              <div key={index} className="flex flex-wrap justify-between gap-2 border-b py-2 text-sm">
+                <strong>{row.name}</strong>
+                <span>{row.end} · {days === 0 ? '今天到期' : days + ' 天后到期'}</span>
+              </div>
+            ))}
+          </Section>
+        )}
         <Section title="订阅账期" className="mb-5">{list(subscriptions)}</Section>
         <Section title="预付余额" description="充值记录不代表可用余额；折合人民币为主，原币保留在记录里。">{list(balances)}</Section>
         <Section title="历史记录" className="mt-5" description="按记录日期倒序排列，历史价格不计入当前月费。">{list(history)}</Section>

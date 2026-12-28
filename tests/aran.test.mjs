@@ -30,22 +30,56 @@ test('mask URLs, block credentials, parse local share expiry', () => {
   assert.throws(() => shareSettings('保留 0 天'))
 })
 
-test('owner gate precedes model access, endpoint selection and outage fallback', async () => {
-  let owner = false
-  const calls = []
-  const providers = [{ id: 'a' }, { id: 'b' }]
-  const request = (text, providerId) => handleAran({ json: async () => ({ text, providerId }) }, {
+function request(text, callDeepSeekJson, history = [], owner = true) {
+  return handleAran({ json: async () => ({ text, history }) }, {
     getOwnerOrReject: async () => ({ ok: owner, response: new Response(null, { status: 403 }) }),
-    getD1: () => ({ prepare: () => ({ all: () => ({ results: providers }) }) }),
-    callOllama: async ({ messages }) => { calls.push(messages[1].content); throw Error('offline') },
+    callDeepSeekJson,
   })
-  const text = '短链 https://a'
-  assert.equal((await request(text, 'a')).status, 403)
-  owner = true
-  assert.equal((await request('密码 abc','a')).status, 400)
-  assert.equal((await (await request(text)).json()).tool,'provider')
-  await request('工作事项 2026-12-27 私人待办','a')
-  assert.equal(calls.length, 0)
-  assert.equal((await (await request(text,'a')).json()).url,'https://a')
-  assert.deepEqual(calls, ['短链 [网址]'])
+}
+
+test('owner gate and private work protection precede DeepSeek', async () => {
+  let calls = 0
+  const model = async () => { calls++ }
+  assert.equal((await request('你是谁', model, [], false)).status, 403)
+  for (const text of ['密码 abc', '工作事项 2026-12-27 私人待办']) {
+    assert.equal((await request(text, model)).status, 400)
+  }
+  assert.equal(calls, 0)
+})
+
+test('ordinary Chinese and English chat reaches DeepSeek and never becomes a tool', async () => {
+  const calls = []
+  const model = async ({ messages }) => {
+    calls.push(messages)
+    return { json: { tool: 'chat', reply: calls.length === 1 ? '我是阿燃。' : 'I am Aran.', url: 'https://other' } }
+  }
+  const first = await (await request('你是谁', model)).json()
+  assert.deepEqual(first, { tool: 'chat', reply: '我是阿燃。' })
+  const next = await (await request('who are u', model, [
+    { user: '密码 abc', reply: 'secret' }, { user: '你是谁', reply: first.reply },
+  ])).json()
+  assert.deepEqual(next, { tool: 'chat', reply: 'I am Aran.' })
+  assert.deepEqual(calls[1].map(m => m.role), ['system','user','assistant','user'])
+  assert.equal(calls[1].at(-1).content, 'who are u')
+  assert.equal(calls[1][1].content, '你是谁')
+})
+
+test('missing short link URL is clarified and the real URL stays out of model input', async () => {
+  const seen = []
+  const model = async ({ messages }) => {
+    seen.push(messages.at(-1).content)
+    return { json: { tool: 'short' } }
+  }
+  assert.equal((await (await request('生成短链', model)).json()).tool, 'ask')
+  const result = await (await request('生成短链 https://example.com', model)).json()
+  assert.equal(result.url, 'https://example.com')
+  assert.deepEqual(seen, ['生成短链', '生成短链 [网址]'])
+})
+
+test('outages keep explicit commands usable without pretending to answer', async () => {
+  const model = async () => { throw Object.assign(Error(), { code: 'MISSING_DEEPSEEK_API_KEY' }) }
+  assert.match((await (await request('你是谁', model)).json()).reply, /密钥/)
+  assert.equal((await (await request('生成短链', model)).json()).tool, 'ask')
+  assert.equal((await (await request('短链 https://a', model)).json()).url, 'https://a')
+  assert.equal((await (await request('hello', async () => { throw Error() })).json()).tool, 'error')
 })

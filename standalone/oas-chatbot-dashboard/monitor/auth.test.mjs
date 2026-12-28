@@ -90,6 +90,9 @@ test('only the public shell and coarse summary are anonymous', async () => {
     assert.equal((await page(path)).status, 200)
   }
   for (const path of [
+    '/card-lab',
+    '/card-lab.js',
+    '/card-lab.css',
     '/data.js?x=1',
     '/mango-inventory.md',
     '/api/history?hours=720',

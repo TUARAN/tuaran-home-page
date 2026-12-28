@@ -16,6 +16,7 @@ export function renderInventory(privateView) {
         ? '<a href="/mango-inventory.md" download="芒果卡智能体-服务语料与原生接口清单-20261228.md">下载完整清单（Markdown）↓</a>'
         : '<a href="/details#mango-inventory">登录查看接入和验证记录 ↗</a>'}
     </div>
+    ${privateView ? '<p><a href="/card-lab">打开 5G 消息卡片模拟器 ↗</a> · 仅预览，不下发</p>' : ''}
     ${privateView ? renderChapters() : overview}
   </section>`
 }

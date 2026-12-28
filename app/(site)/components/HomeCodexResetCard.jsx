@@ -16,7 +16,7 @@ import {
   todayBeijing,
 } from '../../../lib/ai/codexResets'
 
-export default function HomeCodexResetCard() {
+export default function HomeCodexResetCard({ mobile = false }) {
   const [model, setModel] = useState(() => homeCardModel(FALLBACK_SNAPSHOT, todayBeijing()))
   const [live, setLive] = useState(false)
 
@@ -44,14 +44,25 @@ export default function HomeCodexResetCard() {
         }
       }
     }
-    refresh()
-    const timer = setInterval(refresh, 5 * 60 * 1000)
+    const viewport = window.matchMedia('(max-width: 767px)')
+    let timer
+    function syncViewport() {
+      clearInterval(timer)
+      controller?.abort()
+      active = viewport.matches === mobile
+      if (!active) return
+      refresh()
+      timer = setInterval(refresh, 5 * 60 * 1000)
+    }
+    syncViewport()
+    viewport.addEventListener('change', syncViewport)
     return () => {
+      viewport.removeEventListener('change', syncViewport)
       active = false
       controller?.abort()
       clearInterval(timer)
     }
-  }, [])
+  }, [mobile])
 
   const hasFeatured = Boolean(model.featured)
   // 常驻卡片：未拿到实时快照时不报「暂无预告」，避免接口失败被读成没有重置
@@ -61,23 +72,23 @@ export default function HomeCodexResetCard() {
   const summary = subline ? `${headline} · ${subline}` : headline
 
   return (
-    <section className={styles.promo} aria-label="Codex 重置日历">
+    <section className={mobile ? "flex flex-1" : styles.promo} aria-label="Codex 重置日历">
       <Link
         href={CODEX_RESET_PATH}
-        className={styles.card}
+        className={mobile ? "flex min-w-0 flex-1 flex-col gap-2 no-underline" : styles.card}
         aria-label={`Codex 重置日历，${kicker}，${summary}`}
         data-analytics-event="entry_click"
         data-analytics-surface="home_codex_reset"
         data-analytics-destination-kind="tool"
         data-analytics-destination-id="codex-reset"
       >
-        <div className={styles.heading}>
-          <h2 className="font-serif">
+        <div className={mobile ? "home-alliance-h5-head" : styles.heading}>
+          <h2 className={mobile ? "home-alliance-h5-name" : "font-serif"}>
             <T zh="Codex 重置日历" en="Codex reset calendar" />
           </h2>
-          <span className={styles.tag}>{kicker}</span>
+          <span className={mobile ? "home-alliance-h5-kicker" : styles.tag}>{kicker}</span>
         </div>
-        <div className={styles.copy}>
+        <div className={mobile ? "home-alliance-h5-desc" : styles.copy}>
           <HomeSectionCouplet section="resetCalendar" />
         </div>
         <svg className={styles.orbit} aria-hidden="true" viewBox="0 0 144 108" fill="none" stroke="currentColor">
@@ -86,9 +97,9 @@ export default function HomeCodexResetCard() {
           <IconCalendarEvent x="45" y="27" size={54} stroke={1.45} />
           <path d="M119 8q0 10 10 10-10 0-10 10 0-10-10-10 10 0 10-10Z" fill="currentColor" />
         </svg>
-        <span className={styles.action}>
-          <span>{summary}</span>
-          <span className="inline-flex shrink-0 items-center gap-1">
+        <span className={mobile ? "mt-auto flex flex-col gap-2" : styles.action}>
+          <span className={mobile ? "home-alliance-h5-desc break-words" : undefined}>{summary}</span>
+          <span className={mobile ? "home-alliance-h5-cta" : "inline-flex shrink-0 items-center gap-1"}>
             <T zh="查看日历" en="Calendar" />
             <IconArrowUpRight size={16} aria-hidden="true" />
           </span>

@@ -8,6 +8,7 @@ import {
   recordCommunityActionReport,
 } from '../../lib/community/communityActions.js'
 import {
+  X_RECONCILE_CATEGORIES,
   buildXDailyReconciliation,
   parseShanghaiDate,
   readXDailyReconciliation,
@@ -25,6 +26,10 @@ function baselineRows(handle, perDay) {
   }
   return rows
 }
+
+test('搜索互关计入关注类对账', () => {
+  assert.ok(X_RECONCILE_CATEGORIES.follow.tasks.includes('mutual-search-follow'))
+})
 
 test('上海日期解析与昨天', () => {
   assert.equal(parseShanghaiDate('2026-02-30'), null)

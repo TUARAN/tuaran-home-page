@@ -208,6 +208,6 @@ HOpt 是开源的，以 Apache 2.0 许可证发布在 [GitHub](https://github.co
 ## 来源
 
 - 来源：转译自 [Same Work, 5× the Cost: How Agent Harnesses Silently Break Prompt Caching](https://ut-infraai.github.io/2026/12/22/hopt/)，作者 Eric Park（德克萨斯大学奥斯汀分校，InfraAI & LDOS Blog），发布日期 2026-12-22。非站内原创。
-- 原文正文共 9 幅图：图 1 滑动历史窗口、图 2 架构图为 PNG 静态图；图 3 至图 8 为 GIF 动画，各附一张同尺寸 PNG 静态备用图；图 9 为交互式 HTML 图表，原页另提供静态图 results.png。中文稿收录图 1、图 2 的 PNG，图 3 至图 8 的 GIF，以及图 9 的静态图 results.png，共 9 个文件，均已用 curl 下载并验证为有效图片；图 9 的数据另整理为 Markdown 表格。图 3 至图 8 的 6 张 PNG 备用图也已下载到同一目录，正文未引用。原页的社交分享封面 cover.png 是装饰性插图，不属于正文图，已下载到同一目录但未在正文引用。站点标志未收录。原文没有视频。媒体文件存于本站 /research-media/2026-12-28-agent-harness-prompt-cache-cost/。
+- 原文正文共 9 幅图：图 1 滑动历史窗口、图 2 架构图为 PNG 静态图；图 3 至图 8 为 GIF 动画，各附一张同尺寸 PNG 静态备用图；图 9 为交互式 HTML 图表，原页另提供静态图 results.png。中文稿收录图 1、图 2 的 PNG，图 3 至图 8 的 GIF，以及图 9 的静态图 results.png，共 9 个文件，均已用 curl 下载并验证为有效图片；图 9 的数据另整理为 Markdown 表格。图 3 至图 8 对应的 6 张 PNG 静态备用图、原页社交分享封面 cover.png（装饰性插图，不属于正文图）及站点标志均未收录。原文没有视频。媒体文件存于本站 /research-media/2026-12-28-agent-harness-prompt-cache-cost/。
 - 资料截至 2026-12-28。英文正文、图表或链接页面若有更新，以原页为准。
 - 版权归原作者所有。中文稿供阅读与讨论，不替代原文授权。

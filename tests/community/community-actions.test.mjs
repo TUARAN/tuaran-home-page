@@ -6,6 +6,7 @@ import {
   COMMUNITY_ACTION_SECRET_HEADER,
   COMMUNITY_ACTION_TASKS,
   communityActionAuthorized,
+  normalizeCommunityAccountProfile,
   normalizeCommunityActionReport,
   normalizeCommunityAttention,
   normalizeXDailyReport,
@@ -21,6 +22,24 @@ const xhsReceipt = require('../../tools/xhs-interaction-extension/receipt.js')
 const juejinReceipt = require('../../tools/juejin-interaction-extension/receipt.js')
 
 const NOW = Date.parse('2026-10-12T02:00:00.000Z')
+
+test('账号资料里的缩写粉丝数带着约数标记入库', async () => {
+  const exact = normalizeCommunityAccountProfile({ followers: 100, following: 50 }, { platform: 'x', accountHandle: 'tarsixseveneig1', now: NOW })
+  assert.equal('followersApproximate' in exact, false)
+  const profile = normalizeCommunityAccountProfile({
+    displayName: '矿工阿三', followers: 10700, following: 8805, followersApproximate: true,
+  }, { platform: 'x', accountHandle: '@tarsixseveneig1', now: NOW })
+  assert.equal(profile.followersApproximate, true)
+  assert.equal('followingApproximate' in profile, false)
+  const writes = []
+  const db = { prepare(sql) { return { bind(...values) { return { async run() { writes.push({ sql, values }); return { meta: { changes: 1 } } } } } } } }
+  await recordCommunityActionReport(db, {
+    deviceId: 'device-x-profile', platform: 'x', accountHandle: 'tarsixseveneig1', accountProfile: profile,
+  }, NOW)
+  const write = writes.find((item) => /community_account_profiles/.test(item.sql))
+  assert.match(write.sql, /followers_approximate/)
+  assert.deepEqual(write.values.slice(-2), [1, 0])
+})
 
 test('X monitor task labels match the extension task names', () => {
   assert.deepEqual(

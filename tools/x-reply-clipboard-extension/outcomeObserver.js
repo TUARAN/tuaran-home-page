@@ -2,7 +2,7 @@
   "use strict";
 
   // #939 动作效果回查：只读当前已经打开的页面，不点击、不滚动、不跳转。
-  // - 自己主页 /<me>：粉丝数、关注数（只收完整数字，「1.2万」「10K」这类缩写不收）。
+  // - 自己主页 /<me>：粉丝数、关注数（完整数字优先；超过一万后 X 只显示「10.7K」「1.2万」等缩写，按约数采集并标记）。
   // - 自己的粉丝列表 /<me>/followers、/<me>/verified_followers：页面上加载出来的粉丝账号。
   // - 任何页面上出现的自己评论（插件发出、已知 id 的那些）：回复数和点赞数。
   // 读数交给后台暂存，随下一次回执上报。
@@ -28,7 +28,7 @@
     return lower(href.match(/^\/([A-Za-z0-9_]{1,15})(?:\/|$)/)?.[1] || "");
   }
 
-  /** 只收完整整数（可带千分位），缩写数字没法算净增，直接放弃。 */
+  /** 只收完整整数（可带千分位）；与 approximateCount 分开，完整整数可直接比较。 */
   function exactCount(text) {
     const match = String(text || "").replace(/\s+/g, " ").trim().match(/^([\d,，]+)(?![\d.,，KkMmBb万亿])/u);
     if (!match) return null;
@@ -37,20 +37,45 @@
     return Number(digits);
   }
 
+  /** 解析 X 的缩写数字（如 10.7K、1.2万），返回四舍五入后的整数；无法识别返回 null。 */
+  function approximateCount(text) {
+    const raw = String(text || "").replace(/\s+/g, " ").trim();
+    const match = raw.match(/^([\d,，]+(?:\.\d+)?)\s*([KkMmBb万亿])(?![A-Za-z0-9.,，KkMmBb万亿])/u);
+    if (!match) return null;
+    const base = Number(match[1].replace(/[,，]/g, ""));
+    const scale = { k: 1e3, m: 1e6, b: 1e9, 万: 1e4, 亿: 1e8 }[match[2].toLowerCase()];
+    if (!Number.isFinite(base) || !scale) return null;
+    const value = Math.round(base * scale);
+    if (!Number.isSafeInteger(value) || value < 0 || value > 1e9) return null;
+    return value;
+  }
+
+  function readCount(text) {
+    const exact = exactCount(text);
+    if (exact != null) return { value: exact, approximate: false };
+    const approximate = approximateCount(text);
+    if (approximate != null) return { value: approximate, approximate: true };
+    return null;
+  }
+
   function profileCounts(doc, me) {
     const linkCount = (paths) => {
       for (const path of paths) {
         for (const link of Array.from(doc.querySelectorAll?.(`a[href]`) || [])) {
           if (lower(link.getAttribute("href")) !== `/${me}/${path}`) continue;
-          const value = exactCount(textOf(link));
-          if (value != null) return value;
+          const value = readCount(textOf(link));
+          if (value) return value;
         }
       }
       return null;
     };
     const followers = linkCount(["verified_followers", "followers"]);
-    if (followers == null) return null;
-    return { count: followers, following: linkCount(["following"]) };
+    if (!followers) return null;
+    const following = linkCount(["following"]);
+    const counts = { count: followers.value, following: following?.value ?? null };
+    if (followers.approximate) counts.followersApproximate = true;
+    if (following?.approximate) counts.followingApproximate = true;
+    return counts;
   }
 
   function profileIdentity(doc, me) {
@@ -130,14 +155,17 @@
         const counts = profileCounts(doc, me);
         if (counts) {
           const identity = profileIdentity(doc, me);
-          observation.profile = {
+          const profile = {
             ...identity,
             profileUrl: `https://x.com/${me}`,
             followers: counts.count,
             following: counts.following,
             observedAt: now
           };
-          const key = `${counts.count}:${counts.following}`;
+          if (counts.followersApproximate) profile.followersApproximate = true;
+          if (counts.followingApproximate) profile.followingApproximate = true;
+          observation.profile = profile;
+          const key = `${counts.count}:${counts.following}:${counts.followersApproximate ? 1 : 0}:${counts.followingApproximate ? 1 : 0}`;
           if (key !== lastFollowers) observation.followers = { ...counts, observedAt: now };
         }
       }
@@ -159,7 +187,9 @@
       try {
         const ack = await send({ type: "xrc-outcome-observation", observation });
         if (!ack?.ok) return null;
-        if (observation.followers) lastFollowers = `${observation.followers.count}:${observation.followers.following}`;
+        if (observation.followers) {
+          lastFollowers = `${observation.followers.count}:${observation.followers.following}:${observation.followers.followersApproximate ? 1 : 0}:${observation.followers.followingApproximate ? 1 : 0}`;
+        }
         for (const item of observation.sightings || []) sentSightings.add(item.handle);
         for (const post of observation.posts || []) sentPosts.set(post.id, `${post.replies}:${post.likes}:${Math.floor(now / 3600000)}`);
       } catch (error) {
@@ -195,7 +225,7 @@
     }, SCAN_MS);
   }
 
-  const api = { createOutcomeObserver, exactCount, pageKind, followerHandles, profileCounts };
+  const api = { createOutcomeObserver, exactCount, approximateCount, pageKind, followerHandles, profileCounts };
   root.XrcOutcomeObserver = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else install();

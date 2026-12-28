@@ -1,6 +1,8 @@
+import { contentKeyFor } from '../../../lib/content/contentKey.mjs'
 import Image from 'next/image'
 import Link from 'next/link'
 
+import ContentPvBeacon from '../components/ContentPvBeacon'
 import ArticleComments from '../components/ArticleComments'
 import ContentProofCard from '../components/ContentProofCard'
 import { getContentProofCredential } from '../../../lib/content/contentProofRegistry'
@@ -97,6 +99,7 @@ export default function OnchainBlogPage() {
 
   return (
     <main className="min-h-screen bg-[#f1eee7] text-[#292620] dark:bg-[#080d12] dark:text-[#eee9df]">
+      <ContentPvBeacon category="resource" slug="onchain-blog" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA).replaceAll('<', '\\u003c') }} />
 
       <section className="relative isolate overflow-hidden border-b border-white/10 bg-[#05080c] text-white">
@@ -284,7 +287,7 @@ export default function OnchainBlogPage() {
         <div id="comments" className="scroll-mt-24 rounded-2xl border border-[#d6cdbf] bg-white/45 px-5 py-6 dark:border-white/10 dark:bg-white/[0.025]">
           <h2 className="font-serif text-2xl font-semibold">作品与核对反馈</h2>
           <p className="mt-2 max-w-3xl text-sm leading-7 text-[#625d54] dark:text-white/50">可以写下你打开了哪件作品、核对了哪些记录，或希望下一件上链作品解决什么问题。</p>
-          <ArticleComments articleKey="resource:onchain-blog" />
+          <ArticleComments articleKey={contentKeyFor('resource', 'onchain-blog')} />
         </div>
       </section>
     </main>

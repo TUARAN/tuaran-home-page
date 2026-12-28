@@ -377,13 +377,24 @@ h1 {
   background: var(--bg-soft);
   border-bottom: 1px solid var(--border);
 }
-.workspace-row, .workspace-nav, .session, .query-bar, .subnav, #chapter-nav {
+.workspace-nav, .session, .query-bar, .project-menu, #chapter-nav {
   display: flex;
   align-items: center;
   gap: 16px;
   font-size: 13px;
 }
-.workspace-row, .query-bar { justify-content: space-between; }
+.query-bar { justify-content: space-between; }
+.workspace-row {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  column-gap: 32px;
+  align-items: center;
+}
+.workspace-name { grid-row: 1 / 3; padding-right: 28px; border-right: 1px solid var(--border); }
+.session { grid-column: 3; grid-row: 1 / 3; justify-self: end; }
+.workspace-nav, .project-menu { grid-column: 2; }
+.workspace-nav { gap: 24px; }
+.project-menu { gap: 6px; padding: 8px 0 10px; overflow-x: auto; }
 .workspace-name { font-size: 16px; white-space: nowrap; }
 .workspace-name span {
   display: inline-block;
@@ -394,19 +405,20 @@ h1 {
   color: var(--bg);
   background: var(--accent);
 }
-.workspace-bar a, .subnav a, #chapter-nav a {
+.workspace-bar a, #chapter-nav a {
   text-decoration: none;
   color: var(--muted);
   white-space: nowrap;
 }
 .workspace-nav a {
-  padding: 20px 8px 17px;
+  padding: 14px 0 10px;
+  font-size: 15px;
   border-bottom: 3px solid transparent;
   font-weight: 600;
 }
-.workspace-bar a:hover, .subnav a:hover, #chapter-nav a:hover { color: var(--ink); }
+.workspace-bar a:hover, #chapter-nav a:hover { color: var(--ink); }
 .workspace-nav [aria-current] { color: var(--accent); border-color: currentColor; }
-.session button, .query-bar :is(button, select), .subnav a {
+.session button, .query-bar :is(button, select) {
   padding: 7px 12px;
   border-radius: 6px;
   background: var(--surface-2);
@@ -414,13 +426,13 @@ h1 {
   border: 1px solid var(--border-strong);
   cursor: pointer;
 }
-.session button:hover, .query-bar select:hover, .subnav a:hover { border-color: var(--accent); }
-.query-bar, .subnav { padding-block: 15px; border-bottom: 1px solid var(--border); }
+.session button:hover, .query-bar select:hover { border-color: var(--accent); }
+.query-bar { padding-block: 15px; border-bottom: 1px solid var(--border); }
 .query-bar label { color: var(--muted); }
 .query-bar select { margin-left: 6px; }
 .query-bar button { background: var(--accent); color: var(--bg); font-weight: 700; }
 .query-bar button:hover { background: var(--ink); }
-.subnav, #chapter-nav { flex-wrap: wrap; gap: 8px; }
+#chapter-nav { flex-wrap: wrap; gap: 8px; }
 #chapter-nav { margin-bottom: 18px; }
 #chapter-nav a { white-space: normal; background: var(--surface); padding: 6px 12px; border-radius: 5px; }
 #chapter-nav span { margin-right: 8px; color: var(--accent); }
@@ -463,8 +475,12 @@ h1 {
 }
 @media (max-width: 980px) {
   html { scroll-padding-top: 160px; }
-  .workspace-row { flex-wrap: wrap; gap: 0; padding-top: 10px; }
-  .workspace-nav { order: 3; width: 100%; justify-content: space-between; gap: 0; }
+  .workspace-row { grid-template-columns: 1fr auto; column-gap: 8px; padding-top: 10px; }
+  .workspace-name, .session { grid-row: 1; }
+  .workspace-name { border: 0; padding: 0; }
+  .session { grid-column: 2; }
+  .workspace-nav, .project-menu { grid-column: 1 / -1; }
+  .workspace-nav { gap: 0; }
   .workspace-nav a { padding: 12px 0 9px; font-size: 12px; }
   .workspace-name { font-size: 14px; }
   .session { gap: 8px; font-size: 12px; }
@@ -477,17 +493,32 @@ h1 {
   .query-bar strong { display: none; }
   .query-bar .controls { width: 100%; gap: 6px; align-items: end; }
   .query-bar select { display: block; margin: 4px 0 0; }
-  .query-bar :is(select,button), .subnav a { padding: 7px; font-size: 12px; }
+  .query-bar :is(select,button) { padding: 7px; font-size: 12px; }
   #top :is(#openclaw-demo, #mango-inventory) { width: calc(100% - 24px); }
   #top .pulse-panel, #top #stats section { padding: 12px; }
   #top #stats strong { font-size: 21px; }
 }
 
-/* Keep both navigation levels visible when following a record link. */
-.project-menu { padding-block: 8px; border-top: 1px solid var(--border); border-bottom: 0; }
-.project-menu a[aria-current] { color: var(--accent); border-color: currentColor; }
+.project-menu a {
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+}
+.project-menu a:not([aria-current]):hover { background: var(--surface-2); }
+.project-menu a[aria-current] { background: var(--accent); color: var(--bg); font-weight: 700; }
+.workspace-bar a:focus-visible { outline: 2px solid var(--accent-2); outline-offset: -2px; }
+.section-links {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.section-links a { color: var(--accent-2); text-decoration: none; }
+.section-links a:hover, .section-links a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 980px) {
-  .workspace-nav a { flex: 1; text-align: center; }
-  .project-menu { flex-wrap: nowrap; overflow-x: auto; gap: 6px; }
-  .project-menu a { flex: 1; text-align: center; padding-inline: 5px; }
+  .workspace-nav a, .project-menu a { flex: 1; text-align: center; }
+  .project-menu a { padding-inline: 5px; font-size: 12px; }
 }

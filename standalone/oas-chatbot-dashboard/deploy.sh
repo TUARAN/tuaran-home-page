@@ -14,7 +14,14 @@ cp "$project_dir/public/vendor/echarts.min.js" "$stage_dir/site/charts.js"
 cp "$project_dir/public/monitor.css" "$stage_dir/site/panel.css"
 cp -R "$project_dir/functions" "$stage_dir/functions"
 cp -R "$project_dir/lib" "$stage_dir/lib"
-node "$project_dir/package-assets.mjs" "$stage_dir/assets.mjs"
+# Supply the private notes only to the authenticated bundle, never the site renderer.
+report="${OAS_CORPUS_REPORT:-$HOME/.config/oas-mango/corpus-verification.md}"
+if [[ -s "$report" ]]; then
+  OAS_CORPUS_REPORT="$report" node "$project_dir/package-assets.mjs" "$stage_dir/assets.mjs"
+else
+  echo "Private corpus report unavailable. Packaging the inventory only." >&2
+  node "$project_dir/package-assets.mjs" "$stage_dir/assets.mjs"
+fi
 node --input-type=module - "$stage_dir/assets.mjs" <<'JS'
 import { pathToFileURL } from 'node:url'
 const { privateAssets } = await import(pathToFileURL(process.argv[2]))

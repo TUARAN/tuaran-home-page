@@ -1,0 +1,71 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { cases, assess, runCases } from '../public/mango-auto-test.js'
+import { bundle } from '../package-assets.mjs'
+
+const samples = [
+  ['business_static', '广东可通过中国移动APP申请芒果卡。'],
+  ['net_search', '曾沛慈参加了芒果TV《示例节目》。来源：示例'],
+  ['business_static', '从权益专区进入超级现场，选择开票十点半。'],
+  ['play', '来看看跨年宣传片吧！', ['跨年演唱会']],
+  ['net_weather', '广州 12月31日 多云，10～19℃。来源：中央气象台'],
+  ['net_search', '黄轩参演《示例剧》。来源：示例'],
+].map(([route, text, cards = []]) => ({ route, text, cards, ms: 123 }))
+
+test('private release suite follows audit and keeps six original prompts in order', () => {
+  const assets = new Map(bundle())
+  const page = assets.get('/details')[1]
+  assert.match(page, /href="\/message-audit">消息审计 ↗<\/a>\s*<a href="#mango-auto-test">自动测试/)
+  assert.match(page, /id="mango-auto-test"/)
+  assert.match(page, /src="\/mango-auto-test.js"/)
+  assert.equal(assets.get('/mango-auto-test.js')[0], 'text/javascript')
+  assert.deepEqual(cases.map(c => c.question), [
+    '广东号码怎么办理', '我喜欢曾沛慈，她最近在芒果有啥综艺', '超级现场怎么参与',
+    '芒果tv跨年晚会', '跨年时候广州天气', '最近黄轩的剧是什么',
+  ])
+})
+
+test('checks distinguish evidence gaps, wrong routes, missing cards and irrelevant weather', () => {
+  const check = (i, patch) => assess(cases[i], { ...samples[i], ...patch })[0]
+  for (const i of cases.keys()) assert.equal(check(i, {}), 'pass')
+  assert.equal(check(1, { route: 'ask' }), 'fail')
+  assert.equal(check(1, { route: 'net_error' }), 'fail')
+  assert.equal(check(1, { text: '曾沛慈《示例节目》' }), 'review')
+  assert.equal(check(3, { cards: [] }), 'fail')
+  assert.equal(check(3, { cards: ['AI写真'] }), 'fail')
+  assert.equal(check(3, { text: '点击下方卡片查看跨年宣传片' }), 'fail')
+  assert.equal(check(4, { text: '深圳 12月31日 20℃，来源：气象台' }), 'review')
+  assert.equal(check(5, { route: 'net_unverified' }), 'review')
+})
+
+test('sequential preview only, keeps going after individual error without automatic retries', async () => {
+  const seen = [], results = []
+  let active = 0
+  await runCases(cases, (_, row) => {
+    if (row.status !== 'running') results.push(row.status)
+  }, new AbortController().signal, async (url, options) => {
+    seen.push([url, options.method, options.body, ++active])
+    await Promise.resolve()
+    active--
+    if (seen.length === 2) return new Response(null, { status: 504 })
+    return Response.json(samples[seen.length - 1])
+  })
+  assert.deepEqual(seen, cases.map(c => ['/api/mango-trial', 'POST', c.question, 1]))
+  assert.deepEqual(results, ['pass', 'fail', 'pass', 'pass', 'pass', 'pass'])
+})
+
+test('stop, session expiry and throttling prevent remaining calls', async () => {
+  for (const status of [401, 403, 429, 0]) {
+    const controller = new AbortController()
+    const updates = []
+    let calls = 0
+    await runCases(cases, (_, row) => updates.push(row.status), controller.signal, async () => {
+      calls++
+      if (status) return new Response(null, { status })
+      controller.abort()
+      return Response.json(samples[0])
+    })
+    assert.equal(calls, 1)
+    assert.deepEqual(updates, status ? ['running', 'paused'] : ['running'])
+  }
+})

@@ -1,0 +1,241 @@
+// Keep the original wording. Check the response contract, not a fixed forecast or programme list.
+const business = ['business_static', 'business_model', 'business']
+export const cases = [
+  {
+    id: 'apply', question: '广东号码怎么办理', title: '办卡咨询',
+    expect: '说明芒果卡办理渠道及地区限制', routes: business,
+    check: text => /芒果卡/.test(text) && /移动.*(?:APP|营业厅)|10086/i.test(text) && /广东|当地|省份|属地/.test(text),
+  },
+  {
+    id: 'show', question: '我喜欢曾沛慈，她最近在芒果有啥综艺', title: '艺人综艺',
+    expect: '检索曾沛慈的芒果综艺，给出节目和来源', routes: ['net_search'],
+    check: text => /曾沛慈/.test(text) && citedWork(text),
+  },
+  {
+    id: 'event', question: '超级现场怎么参与', title: '权益参与',
+    expect: '说明权益入口及演唱会或综艺参与方式', routes: business,
+    check: text => /权益专区|超级现场/.test(text) && /开票十点半|晒晒社区|盖楼|抢票/.test(text),
+  },
+  {
+    id: 'card', question: '芒果tv跨年晚会', title: '活动卡片',
+    expect: '推荐跨年晚会，返回跨年卡片和独立引导语', routes: ['play', 'list'],
+    check: (text, cards) => /跨年/.test(text) && !/(上方|下方|上面|下面)的?卡片/.test(text) &&
+      cards.some(name => /跨年(?:晚会|演唱会)/.test(name)),
+  },
+  {
+    id: 'weather', question: '跨年时候广州天气', title: '跨年天气',
+    expect: '广州跨年预报，包含日期、气温和来源', routes: ['net_weather'],
+    check: text => /广州/.test(text) && /12[-月/]31|(?:^|\D)0?1[-月/]0?1(?!\d)/.test(text) &&
+      /\d\s*(℃|°C|度)/.test(text) && /气象台|来源/.test(text),
+  },
+  {
+    id: 'drama', question: '最近黄轩的剧是什么', title: '近期剧集',
+    expect: '检索黄轩近期参演的剧集，给出剧名和来源', routes: ['net_search'],
+    check: text => /黄轩/.test(text) && citedWork(text),
+  },
+]
+
+function citedWork(text) {
+  return /《[^》]+》/.test(text) && /来源[：:]\s*\S/.test(text)
+}
+
+export function assess(item, result) {
+  const { text, route, cards } = result
+  if (route === 'net_unverified' && item.routes.includes('net_search')) return ['review', '检索未找到足够可靠的资料']
+  if (route === 'net_error') return ['fail', '联网查询失败']
+  if (!item.routes.includes(route)) return ['fail', '未进入预期分支']
+  if (!text?.trim()) return ['fail', '未返回答复']
+  if (cards.length && item.routes.some(r => r.startsWith('net_'))) return ['fail', '公开查询返回了非预期卡片']
+  if (item.id === 'show' && !/芒果|mgtv|湖南卫视/i.test(text))
+    return ['review', '答复未明确节目与芒果平台的关联']
+  if (!item.check(text, cards)) {
+    if (item.id === 'card') return ['fail', '缺少跨年卡片或引导语不合要求']
+    return ['review', '请核对答复是否覆盖预期要点']
+  }
+  if (/无法确认|不能确认|未能核实/.test(text)) return ['review', '答复中仍有待确认的信息']
+  return ['pass', '分支与答复要点匹配']
+}
+
+const errors = {
+  400: '请求内容未通过校验', 401: '登录已过期，请重新登录', 403: '未通过请求校验',
+  422: '预览接口返回格式异常', 429: '已达测试频率上限，稍后可继续',
+  502: '预览服务未返回有效结果', 503: '预览服务暂未就绪', 504: 'OAS 响应超时',
+}
+
+// A stop never retries a request already sent to the model.
+export async function runCases(items, update, signal, send = fetch) {
+  for (const item of items) {
+    if (signal.aborted) return '已停止'
+    update(item, { status: 'running' })
+    let outcome
+    try {
+      const res = await send('/api/mango-trial', {
+        method: 'POST', body: item.question, cache: 'no-store', redirect: 'error',
+        signal: AbortSignal.any([signal, AbortSignal.timeout(32000)]),
+      })
+      if (signal.aborted) return '已停止'
+      if (!res.ok) {
+        const reason = errors[res.status] || '请求失败 · HTTP ' + res.status
+        if ([401, 403, 429].includes(res.status)) {
+          update(item, { status: 'paused', reason })
+          return reason
+        }
+        outcome = { status: 'fail', reason }
+      } else {
+        const result = await res.json()
+        if (!Array.isArray(result?.cards) || typeof result.text !== 'string' || !Number.isFinite(result.ms))
+          throw Error('invalid trial response')
+        const [status, reason] = assess(item, result)
+        outcome = { status, reason, result }
+      }
+    } catch (error) {
+      if (signal.aborted) return '已停止'
+      outcome = { status: 'fail', reason: error.name === 'TimeoutError' ? '等待响应超时' : '连接中断或结果格式异常' }
+    }
+    if (signal.aborted) return '已停止'
+    update(item, outcome)
+  }
+  return '已完成'
+}
+
+const labels = {
+  pending: '待测试', running: '测试中', pass: '通过', review: '待复核',
+  fail: '失败', paused: '暂停', stopped: '已停止',
+}
+const decisions = { model: '模型分类', rule: '规则直达', context: '结合上文', clarify: '请求澄清', fallback: '分类降级' }
+const routes = {
+  business_static: '业务知识库', business_model: '业务问答', net_search: '公开检索',
+  net_weather: '天气查询', net_error: '联网异常', net_unverified: '资料不足',
+  play: '指定玩法', list: '玩法推荐', detail: '文字详情', ask: '澄清', general: '通识回答',
+}
+const finished = status => ['pass', 'review', 'fail'].includes(status)
+const logKey = 'mango-regression-v1'
+function node(tag, text, className = '') {
+  const el = document.createElement(tag)
+  el.className = className
+  el.textContent = text
+  return el
+}
+
+export function mount(root) {
+  const get = id => root.querySelector('#auto-' + id)
+  const start = get('start'), stop = get('stop'), retry = get('retry')
+  const state = new Map()
+  const rows = new Map()
+  let controller
+  let history = []
+  try {
+    const entries = JSON.parse(localStorage.getItem(logKey))
+    if (Array.isArray(entries)) history = entries.filter(e => e && typeof e.time === 'string' && Array.isArray(e.items)).slice(0, 10)
+  } catch { /* Storage may be unavailable in a private browsing session. */ }
+
+  function renderHistory() {
+    const list = get('log')
+    list.replaceChildren()
+    if (!history.length) list.append(node('li', '还没有巡检记录。'))
+    for (const entry of history) {
+      const row = node('li', entry.time + ' · ' + entry.label)
+      for (const pair of entry.items) {
+        if (!Array.isArray(pair)) continue
+        const [id, status] = pair
+        const item = cases.find(c => c.id === id)
+        if (item && Object.hasOwn(labels, status)) row.append(node('span', item.title + ' · ' + labels[status], status))
+      }
+      list.append(row)
+    }
+  }
+
+  function refresh(message) {
+    const states = [...state.values()].map(entry => entry.status)
+    const done = states.filter(finished).length
+    get('progress').max = cases.length
+    get('progress').value = done
+    get('status').textContent = message + ' · ' + done + ' / ' + cases.length
+    get('counts').replaceChildren(...['pass', 'review', 'fail'].map(key =>
+      node('span', labels[key] + ' ' + states.filter(s => s === key).length, key)))
+    start.hidden = !!controller
+    start.disabled = !!controller
+    stop.hidden = !controller
+    retry.hidden = !!controller || !states.some(key => !['pending', 'pass'].includes(key))
+    for (const row of rows.values()) row.button.disabled = !!controller
+  }
+
+  function update(item, entry) {
+    state.set(item.id, entry)
+    const { status, reason, result } = entry
+    const { badge, data, button, timing, details } = rows.get(item.id)
+    badge.textContent = labels[status]
+    badge.className = 'auto-badge ' + status
+    timing.textContent = result ? (result.ms < 1000 ? result.ms + ' ms' : (result.ms / 1000).toFixed(1) + ' s') : ''
+    button.textContent = status === 'pending' ? '单测' : '重测'
+    data.replaceChildren(node('p', '预期 · ' + item.expect))
+    if (reason) data.append(node('strong', reason))
+    if (result) {
+      const path = [decisions[result.decision] || result.decision, routes[result.route] || result.route,
+        result.cards.length ? '文字 + ' + result.cards.length + ' 张卡片' : '文字回复']
+      data.append(node('p', path.join(' → '), 'auto-path'),
+        node('p', '模型 ' + result.calls + ' 次 · 外部请求 ' + result.web + ' 次'),
+        node('div', result.text, 'auto-reply'))
+      if (result.cards.length) data.append(node('p', '卡片 · ' + result.cards.join('、')))
+    }
+    if (status === 'pending' && controller) details.open = false
+    if (status === 'fail' || status === 'review' || status === 'paused') details.open = true
+    if (status === 'running' || finished(status)) refresh('巡检中')
+  }
+
+  async function run(items, label) {
+    if (controller || !items.length) return
+    controller = new AbortController()
+    stop.disabled = false
+    const time = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' })
+    for (const item of items) update(item, { status: 'pending' })
+    refresh('巡检中')
+    let message = '巡检中断'
+    try {
+      message = await runCases(items, update, controller.signal)
+      for (const item of items) {
+        const status = state.get(item.id).status
+        if (['pending', 'running'].includes(status)) update(item, { status: 'stopped', reason: message })
+      }
+      history.unshift({ time, label, items: items.map(item => [item.id, state.get(item.id).status]) })
+      history = history.slice(0, 10)
+      try { localStorage.setItem(logKey, JSON.stringify(history)) }
+      catch { get('log').previousElementSibling.textContent = '浏览器未允许保存，仅本页可见。' }
+      renderHistory()
+    } finally {
+      controller = null
+      refresh(message)
+    }
+  }
+
+  cases.forEach((item, index) => {
+    const row = node('article', '')
+    const details = node('details', '')
+    const summary = node('summary', '')
+    const badge = node('span', '')
+    const timing = node('span', '', 'auto-time')
+    const data = node('div', '', 'auto-data')
+    const button = node('button', '单测')
+    button.type = 'button'
+    button.setAttribute('aria-label', '测试 ' + item.question)
+    button.onclick = () => run([item], item.title)
+    const title = node('span', '', 'auto-case')
+    title.append(node('small', String(index + 1).padStart(2, '0') + '  /  ' + item.title), node('b', item.question))
+    summary.append(title, timing, badge)
+    details.append(summary, data)
+    row.append(details, button)
+    get('list').append(row)
+    rows.set(item.id, { button, details, badge, timing, data })
+    update(item, { status: 'pending' })
+  })
+  start.onclick = () => run(cases, '全部用例')
+  retry.onclick = () => run(cases.filter(c => !['pass', 'pending'].includes(state.get(c.id).status)), '未通过项')
+  stop.onclick = () => {
+    stop.disabled = true
+    controller?.abort()
+  }
+  renderHistory()
+  refresh('准备就绪')
+}
+
+if (typeof document !== 'undefined') mount(document.getElementById('mango-auto-test'))

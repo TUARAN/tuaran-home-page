@@ -628,7 +628,10 @@
     const followers = count(raw.followers);
     const following = count(raw.following);
     if (!displayName && !bio && !/^https?:\/\//i.test(avatarUrl) && followers === null && following === null) return null;
-    return { displayName, profileUrl: /^https?:\/\//i.test(profileUrl) ? profileUrl : "", avatarUrl: /^https?:\/\//i.test(avatarUrl) ? avatarUrl : "", bio, followers, following };
+    const profile = { displayName, profileUrl: /^https?:\/\//i.test(profileUrl) ? profileUrl : "", avatarUrl: /^https?:\/\//i.test(avatarUrl) ? avatarUrl : "", bio, followers, following };
+    if (followers !== null && raw.followersApproximate === true) profile.followersApproximate = true;
+    if (following !== null && raw.followingApproximate === true) profile.followingApproximate = true;
+    return profile;
   }
 
   async function reportAccountProfile(accountHandle, profile) {

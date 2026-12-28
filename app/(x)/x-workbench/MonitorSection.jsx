@@ -31,8 +31,9 @@ const RESULT_CLASS = { success: u.chipOk, failed: u.chipBad, skipped: u.chipMute
 
 const todayInShanghai = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 
-function formatProfileCount(value) {
-  return value == null ? '未采集' : new Intl.NumberFormat('zh-CN').format(value)
+function formatProfileCount(value, approximate = false) {
+  if (value == null) return '未采集'
+  return `${approximate ? '约 ' : ''}${new Intl.NumberFormat('zh-CN').format(value)}`
 }
 
 function AccountProfiles({ profiles }) {
@@ -54,8 +55,8 @@ function AccountProfiles({ profiles }) {
             </div>
             {profile.bio ? <p className={s.accountBio}>{profile.bio}</p> : null}
             <div className={s.deviceMeta}>
-              <span>粉丝 {formatProfileCount(profile.followers)}</span>
-              <span>关注 {formatProfileCount(profile.following)}</span>
+              <span>粉丝 {formatProfileCount(profile.followers, profile.followersApproximate)}</span>
+              <span>关注 {formatProfileCount(profile.following, profile.followingApproximate)}</span>
               {profile.observedAt ? <span>采集 {ago(profile.observedAt)}</span> : null}
             </div>
             {profile.profileUrl ? <a className={u.hint} href={profile.profileUrl} target="_blank" rel="noreferrer noopener">查看主页 ↗</a> : null}

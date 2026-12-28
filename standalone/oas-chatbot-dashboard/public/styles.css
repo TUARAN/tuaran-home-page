@@ -448,7 +448,10 @@ h1 {
 #top .pulse-panel { padding: 16px; }
 #top .pulse-panel h2 { font-size: 16px; }
 #top .probe { padding-block: 8px; }
-#top #openclaw-demo { width: calc(100% - 40px); max-width: 1496px; }
+#top :is(#openclaw-demo, #mango-inventory) { width: calc(100% - 64px); max-width: 1496px; }
+@media (max-width: 860px) {
+  #top :is(#openclaw-demo, #mango-inventory) { width: calc(100% - 40px); }
+}
 #top .demo-stage, #top .eval-block { border-radius: var(--radius-sm); }
 #top .demo-stage:nth-child(2) { background: var(--accent-soft); border-color: var(--accent); }
 #top #openclaw-demo .demo-stage:nth-child(2) :is(p,.demo-top) { color: var(--ink-2); }
@@ -475,7 +478,7 @@ h1 {
   .query-bar .controls { width: 100%; gap: 6px; align-items: end; }
   .query-bar select { display: block; margin: 4px 0 0; }
   .query-bar :is(select,button), .subnav a { padding: 7px; font-size: 12px; }
-  #top #openclaw-demo { width: calc(100% - 24px); }
+  #top :is(#openclaw-demo, #mango-inventory) { width: calc(100% - 24px); }
   #top .pulse-panel, #top #stats section { padding: 12px; }
   #top #stats strong { font-size: 21px; }
 }

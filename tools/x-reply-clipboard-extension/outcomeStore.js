@@ -115,7 +115,13 @@
         const total = count(followers?.count);
         if (total != null) {
           const following = followers?.following == null ? null : count(followers.following);
-          current.followers = { count: total, following, observedAt: Number(followers.observedAt) || now };
+          current.followers = {
+            count: total,
+            following,
+            observedAt: Number(followers.observedAt) || now,
+            ...(followers?.followersApproximate === true ? { followersApproximate: true } : {}),
+            ...(followers?.followingApproximate === true ? { followingApproximate: true } : {}),
+          };
           changed += 1;
         }
 

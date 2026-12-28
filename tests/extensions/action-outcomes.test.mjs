@@ -5,7 +5,7 @@ import test from 'node:test'
 
 const require = createRequire(import.meta.url)
 const { createOutcomeStore } = require('../../tools/x-reply-clipboard-extension/outcomeStore.js')
-const { createOutcomeObserver, exactCount, pageKind } = require('../../tools/x-reply-clipboard-extension/outcomeObserver.js')
+const { createOutcomeObserver, exactCount, approximateCount, pageKind } = require('../../tools/x-reply-clipboard-extension/outcomeObserver.js')
 
 const NOW = Date.UTC(2026, 11, 15, 6)
 
@@ -49,14 +49,26 @@ test('回查暂存：只收已知评论 id，确认后删掉已送出的部分',
   assert.equal(left.followers, undefined)
   assert.equal(left.sightings, undefined)
   assert.equal(left.posts[0].replies, 3)
+
+  await store.recordObservation({
+    accountHandle: 'tuaranx',
+    followers: { count: 10700, following: 8805, followersApproximate: true, observedAt: now + 5000 },
+  })
+  assert.deepEqual(store.wireOutcomes(await store.pendingOutcomes('tuaranx')).followers, {
+    count: 10700, following: 8805, followersApproximate: true, observedAt: now + 5000,
+  })
 })
 
-test('只收完整数字；页面类型按自己的账号判断', () => {
+test('只收完整数字；缩写数字单独解析；页面类型按自己的账号判断', () => {
   assert.equal(exactCount('1,234 Followers'), 1234)
   assert.equal(exactCount('321粉丝'), 321)
   assert.equal(exactCount('1.2K Followers'), null)
   assert.equal(exactCount('1.2万 粉丝'), null)
   assert.equal(exactCount('10K'), null)
+  assert.equal(approximateCount('10.7K Followers'), 10700)
+  assert.equal(approximateCount('1.2万 粉丝'), 12000)
+  assert.equal(approximateCount('2M'), 2000000)
+  assert.equal(approximateCount('10.7 followers'), null)
   assert.equal(pageKind('/TuaranX', 'tuaranx'), 'profile')
   assert.equal(pageKind('/TuaranX/verified_followers', 'tuaranx'), 'followers')
   assert.equal(pageKind('/someone/followers', 'tuaranx'), '')
@@ -93,6 +105,20 @@ test('观察器：主页读粉丝数，粉丝列表读账号，同一读数不�
   assert.deepEqual(first.followers, { count: 1024, following: 88, observedAt: NOW })
   assert.equal(await profile.scan(), null)
 
+  const compact = createOutcomeObserver({
+    doc: fakeDoc({ links: [['/TuaranX/verified_followers', '10.7K Followers'], ['/TuaranX/following', '8,805 Following']] }),
+    location: { pathname: '/TuaranX' },
+    send,
+    clock: () => NOW,
+  })
+  const compactObservation = await compact.scan()
+  assert.deepEqual(compactObservation.followers, {
+    count: 10700, following: 8805, followersApproximate: true, observedAt: NOW,
+  })
+  assert.equal(compactObservation.profile.followersApproximate, true)
+  assert.equal(compactObservation.profile.followers, 10700)
+  assert.equal(compactObservation.profile.following, 8805)
+
   const followers = createOutcomeObserver({
     doc: fakeDoc({ cells: ['Alice @alice Follows you', 'Bob @Bob', 'Me @TuaranX'] }),
     location: { pathname: '/tuaranx/followers' },
@@ -101,7 +127,7 @@ test('观察器：主页读粉丝数，粉丝列表读账号，同一读数不�
   })
   const seen = await followers.scan()
   assert.deepEqual(seen.sightings, [{ handle: 'alice', seenAt: NOW }, { handle: 'bob', seenAt: NOW }])
-  assert.equal(sent.filter((message) => message.type === 'xrc-outcome-observation').length, 2)
+  assert.equal(sent.filter((message) => message.type === 'xrc-outcome-observation').length, 3)
 })
 
 test('插件接线：后台载入回查暂存，清单载入观察器，评论成功带 resultId', async () => {

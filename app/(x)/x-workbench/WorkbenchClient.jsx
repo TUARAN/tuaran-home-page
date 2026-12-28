@@ -40,9 +40,13 @@ function Audience({ data, ready }) {
   const stamp = formatShanghaiMinute(data?.observedAt)
   return (
     <div className={s.audience} role="group" aria-label="关注和粉丝总数">
-      {[['following', '正在关注'], ['followers', '粉丝']].map(([key, label]) => (
+      {[['following', '正在关注', 'followingApproximate'], ['followers', '粉丝', 'followersApproximate']].map(([key, label, approximateKey]) => (
         <span key={key}>
-          <strong>{!ready ? <span className={u.skeleton} /> : data?.[key]?.toLocaleString('zh-CN') ?? '—'}</strong> {label}
+          <strong>
+            {!ready ? <span className={u.skeleton} />
+              : data?.[key] == null ? '—'
+                : `${data?.[approximateKey] ? '约 ' : ''}${data[key].toLocaleString('zh-CN')}`}
+          </strong> {label}
         </span>
       ))}
       {stamp ? <time dateTime={new Date(Number(data.observedAt)).toISOString()} title={stamp + ' 北京时间'}>{stamp} 采集</time>

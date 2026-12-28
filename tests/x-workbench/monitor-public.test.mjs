@@ -49,6 +49,19 @@ test('公开投影剥离设备 ID、目标 ID 与错误码', () => {
   assert.equal(payload.trend[0].tasks, undefined)
 })
 
+test('账号资料投影保留约数标记，未标记的不带多余字段', () => {
+  const payload = publicMonitorPayload({
+    ...sample,
+    accountProfiles: [
+      { accountHandle: 'tarsixseveneig1', followers: 10700, following: 8805, followersApproximate: true, observedAt: 1 },
+      { accountHandle: 'tuaranx', followers: 100, following: 50, observedAt: 2 },
+    ],
+  })
+  assert.equal(payload.accountProfiles[0].followersApproximate, true)
+  assert.equal(payload.accountProfiles[0].followingApproximate, undefined)
+  assert.equal('followersApproximate' in payload.accountProfiles[1], false)
+})
+
 test('站长登录时附带 device_id 用于下发指令', () => {
   const payload = publicMonitorPayload(sample, { owner: true })
   assert.equal(payload.owner, true)

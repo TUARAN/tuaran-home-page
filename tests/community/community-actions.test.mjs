@@ -6,6 +6,8 @@ import {
   COMMUNITY_ACTION_SECRET_HEADER,
   COMMUNITY_ACTION_TASKS,
   communityActionAuthorized,
+  communityActionTaskLabel,
+  normalizeCommunityActionEvent,
   normalizeCommunityActionReport,
   normalizeCommunityAttention,
   normalizeXDailyReport,
@@ -33,6 +35,7 @@ test('X monitor task labels match the extension task names', () => {
       'mutual-unfollow-non-sc': '清理非简中',
       'mutual-follow-back': '回关粉丝',
       'mutual-target-follow': '关注候选',
+      'mutual-search-follow': '搜索互关',
       'tweet-post': '发布定时帖',
       'article-draft': '写文章',
       'site-forward': '转发站长帖',
@@ -44,6 +47,15 @@ test('X monitor task labels match the extension task names', () => {
       'reply-like': '点赞评论',
     },
   )
+})
+
+test('mutual-search-follow receipt is accepted and labeled', () => {
+  const event = normalizeCommunityActionEvent({
+    id: 'event-search-follow-001', task: 'mutual-search-follow', result: 'success', targetId: 'alice', occurredAt: NOW,
+  }, { platform: 'x', now: NOW })
+  assert.equal(event.task, 'mutual-search-follow')
+  assert.equal(event.result, 'success')
+  assert.equal(communityActionTaskLabel('x', 'mutual-search-follow'), '搜索互关')
 })
 
 test('X daily report validates post counts and accepts older reports without posts', async () => {

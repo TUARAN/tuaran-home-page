@@ -177,6 +177,7 @@ test('离线且版本低于现场最高版本的实例归入折叠', () => {
 test('没有日报时，八类按任务成功回执汇总', () => {
   const counts = summarizeTaskSuccesses([
     { task: 'mutual-target-follow', success: 36 },
+    { task: 'mutual-search-follow', success: 5 },
     { task: 'mutual-follow-back', success: 2 },
     { task: 'timeline-reply', success: 1 },
     { task: 'notification-reply', success: 1 },
@@ -195,7 +196,7 @@ test('没有日报时，八类按任务成功回执汇总', () => {
   assert.deepEqual(counts, {
     comments: 3,
     likes: 4,
-    follows: 38,
+    follows: 43,
     unfollows: 5,
     posts: 1,
     communityShares: 2,

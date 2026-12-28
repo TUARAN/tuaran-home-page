@@ -11,19 +11,28 @@ const extensionDir = new URL('../../tools/x-reply-clipboard-extension/', import.
 test('掘金沸点像随口说一句，去掉套话与凑字数的观察尾句', async () => {
   const source = await readFile(new URL('juejin/background.js', extensionDir), 'utf8')
   assert.match(source, /const PIN_PROMPT = \[/)
-  assert.match(source, /AI 正在改动人类原创的设计/)
+  assert.match(source, /const PIN_SHAPE_HINTS = \[/)
+  assert.match(source, /不要固定写成“先一句事实摘要，空行，再补一句点评或感慨”的两段式/)
   assert.match(source, /不要写得中规中矩或像摘要稿/)
   assert.match(source, /没有素材明确指出的内容就不要说/)
+  assert.match(source, /这画面挺有意思/)
+  assert.match(source, /标题算是把态度摆出来了/)
+  assert.match(source, /禁止假对比/)
   for (const phrase of ['有待观察', '仍需更多信息', '目前只能确认', '具体效果如何', '从标题看']) {
     assert.match(source, new RegExp(phrase))
   }
-  assert.match(source, /正文 40～180 字/)
+  assert.match(source, /正文约 12～100 字/)
   const body = '有报道指出，AI 正在改动人类原创的设计，并且让不少人感到愤怒。报道提到节日贺卡、Canva 和 Vistaprint 等场景。'
   const raw = `${body}目前只能确认存在“惹怒用户”这一现象，具体改动方式与用户诉求仍待更多信息。`
   assert.equal(juejin.stripPinFiller(raw), body)
   assert.equal(juejin.cleanGenerated(JSON.stringify({ title: '测试', body: raw, sourceUrl: 'https://example.com/news' }), 'pin').body, body)
   const verbose = '一位开发者记录了自己借助 AI 助手规划并执行日本旅行的经历。文章标题直白地点出主题，内容应涉及行程安排、信息查询等旅途中的实际使用场景。\n\n这类个人实践记录的价值在于展示 AI 助手能承担多少工作，而非停留在单次问答的演示。不过具体效果如何、哪些环节真正省心，仍需看原文细节才能判断。'
   assert.equal(juejin.stripPinFiller(verbose), '一位开发者记录了自己借助 AI 助手规划并执行日本旅行的经历。')
+  assert.equal(juejin.stripPinFiller('报道称，不少网站屏蔽 AI 爬虫。\n\n一边是训练模型，一边是屏蔽爬虫，这画面挺有意思。'), '报道称，不少网站屏蔽 AI 爬虫。')
+  assert.equal(juejin.cleanGenerated(JSON.stringify({ title: '短沸点', body: '一句短沸点也够了。', sourceUrl: 'https://example.com/news' }), 'pin').body, '一句短沸点也够了。')
+  const single = '有开发者分享了新的人工智能教学资源，目标是帮助教师更方便地准备课程。项目尝试让课堂直接使用现成材料，但具体效果仍需要结合教学场景检验。开放获取降低了尝试门槛，也给教师留下了自行调整内容的空间。'
+  assert.equal(juejin.cleanGenerated(JSON.stringify({ title: '教学资源', body: single, sourceUrl: 'https://example.com/news' }), 'pin').body, single)
+  assert.equal(juejin.formatPinBody('第一段。\n第二段。'), '第一段。\n\n第二段。')
 })
 
 test('小红书评论提示词和清洗都去掉「不是 A 而是 B」，并参考 X 的自然网感', () => {

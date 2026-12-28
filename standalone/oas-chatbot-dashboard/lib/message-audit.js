@@ -22,6 +22,15 @@ const routes = [
   'list',
   'detail',
   'chat',
+  'general',
+  'business_model',
+  'chat_model',
+  'general_failed',
+  'current_unavailable',
+  'chat_local',
+  'chat_failed',
+  'business_static',
+  'model_retry',
   'private',
   'ask',
   'fallback',
@@ -164,6 +173,14 @@ export async function listAudit(url, env, headers) {
         where,
     )
     .bind(...args)
+  const groups = db
+    .prepare(
+      `SELECT route, COUNT(*) total, COUNT(delivered_ms) delivered,
+       AVG(json_extract(data,'$.classify')) classify,
+       SUM(CASE WHEN state IN ('failed','rejected','expired','interrupted') THEN 1 ELSE 0 END) errors` +
+        where + ' GROUP BY route ORDER BY total DESC, route',
+    )
+    .bind(...args)
   const before = p.get('before')
   let cursor = ''
   if (before) {
@@ -175,12 +192,13 @@ export async function listAudit(url, env, headers) {
   const page = db
     .prepare('SELECT data' + where + cursor + ' ORDER BY created DESC,id DESC LIMIT 51')
     .bind(...args)
-  const [totals, items] = await db.batch([summary, page])
+  const [totals, items, grouped] = await db.batch([summary, page, groups])
   const rows = items.results.slice(0, 50).map((x) => JSON.parse(x.data))
   const last = rows.at(-1)
   return Response.json(
     {
       summary: totals.results[0],
+      groups: grouped.results,
       rows,
       next: items.results.length > 50 ? last.created + ':' + last.id : null,
     },

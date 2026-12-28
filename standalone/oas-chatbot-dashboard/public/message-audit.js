@@ -20,6 +20,15 @@ const routes = {
   detail: '详情',
   help: '能力介绍',
   chat: '普通对话',
+  general: '通识 · DeepSeek',
+  business_model: '业务 · 知识库与 DeepSeek',
+  chat_model: '闲聊 · DeepSeek',
+  general_failed: '通识 · 模型未返回',
+  current_unavailable: '实时查询 · 未联网',
+  chat_local: '闲聊 · 快速回复',
+  chat_failed: '闲聊 · 模型未返回',
+  business_static: '业务 · 标准答案',
+  model_retry: '意图未确定 · 请重试',
   private: '个人业务',
   ask: '澄清',
   unsupported: '超出资料',
@@ -41,7 +50,7 @@ function el(tag, text, cls = '') {
   node.className = cls
   return node
 }
-function render({ summary: s, rows, next }) {
+function render({ summary: s, rows, next, groups = [] }) {
   const stats = [
     ['上行消息', s.total],
     ['平台受理', s.accepted],
@@ -57,6 +66,20 @@ function render({ summary: s, rows, next }) {
       return box
     }),
   )
+  const cards = groups.map((g) => {
+    const item = el('button', '')
+    item.type = 'button'
+    item.append(
+      el('b', routes[g.route] + ' · ' + g.total + ' 条'),
+      el('span', '送达 ' + g.delivered + ' · 异常 ' + g.errors + ' · 平均分类 ' + duration(g.classify)),
+    )
+    item.onclick = () => {
+      form.elements.route.value = g.route
+      search()
+    }
+    return item
+  })
+  $('#groups').replaceChildren(...(cards.length ? cards : [el('span', '所选范围没有上行记录')]))
   const body = $('tbody')
   body.replaceChildren()
   for (const x of rows) {

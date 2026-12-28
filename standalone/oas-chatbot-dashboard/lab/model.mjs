@@ -47,7 +47,6 @@ export function draft(items) {
             },
           ]
         : []),
-      { reply: { displayText: '问问详情', postback: pb('问问详情' + name) } },
     ],
   }))
   const single = cards.length === 1

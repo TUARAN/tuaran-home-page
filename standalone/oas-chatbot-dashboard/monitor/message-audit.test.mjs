@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { generateKeyPairSync, sign } from 'node:crypto'
+import { generateKeyPairSync, randomUUID, sign } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { onRequest } from '../functions/_middleware.js'
 import { listAudit } from '../lib/message-audit.js'
@@ -122,4 +122,17 @@ test('stable pagination with matching timestamps and private page assets', async
   const assets = new Map(bundle())
   assert.ok(assets.get('/details')[1].includes('href="/message-audit"'))
   assert.ok(assets.get('/message-audit')[1].includes('消息审计'))
+})
+test('intent totals cover all pages, grouping each message only once', async () => {
+  const env = fixture()
+  for (const route of ['general','business_model','chat_model','current_unavailable','general_failed','chat_local','chat_failed','model_retry','business_static']) {
+    const x = { ...row, route, id: randomUUID().replaceAll('-', '') }
+    assert.equal((await send(env, [x])).status, 204)
+    assert.equal((await send(env, [{ ...x, revision: 2 }])).status, 204)
+    const { groups } = await read(env, 'route=' + route + '&before=' + (now - 1000) + ':' + x.id)
+    assert.equal(groups.length, 1)
+    assert.equal(groups[0].total, 1)
+    assert.equal(groups[0].route, route)
+  }
+  assert.equal((await read(env)).groups.length, 9)
 })

@@ -53,7 +53,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const directory = document.querySelector('.directory')
   const toggle = element('menu-toggle')
   const links = [...directory.querySelectorAll('nav a')]
-  const targets = links.map(link => element(link.hash.slice(1)))
+  const targets = links.map(link => element(link.hash.slice(1)).closest('section'))
   const compact = matchMedia('(max-width: 860px)')
 
   function expand(open) {
@@ -75,20 +75,18 @@ window.addEventListener('DOMContentLoaded', () => {
   })
   compact.addEventListener('change', () => expand(false))
 
-  let current = 0
+  let current = -1
   let pending = false
   function update() {
     pending = false
     const threshold = compact.matches ? 100 : 52
-    let index = Math.max(0, targets.findLastIndex(target => target.getBoundingClientRect().top <= threshold))
-    if (window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) {
-      // Short final sections can share the same scroll position on tall screens.
-      const selected = links.findIndex(link => link.hash === window.location.hash)
-      index = selected >= 0 && targets[selected].getBoundingClientRect().top >= 0 ? selected : targets.length - 1
-    }
+    const index = targets.findIndex(section => {
+      const { top, bottom } = section.getBoundingClientRect()
+      return top <= threshold && bottom > threshold
+    })
     if (index === current) return
-    links[current].removeAttribute('aria-current')
-    links[index].setAttribute('aria-current', 'location')
+    links[current]?.removeAttribute('aria-current')
+    links[index]?.setAttribute('aria-current', 'location')
     current = index
   }
   function schedule() {

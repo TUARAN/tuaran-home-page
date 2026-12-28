@@ -61,8 +61,15 @@ a { color: #07695f; text-underline-offset: 4px; font-weight: 600; }
 }
 .directory a { display: flex; align-items: center; gap: 12px; text-decoration: none; }
 .directory-head { display: flex; align-items: center; justify-content: space-between; padding-inline: 10px; }
-.brand { color: var(--ink); }
-.brand span {
+.brand { color: var(--ink); line-height: 1.4; }
+.brand small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.brand > span[aria-hidden] {
   display: grid;
   place-items: center;
   width: 34px;

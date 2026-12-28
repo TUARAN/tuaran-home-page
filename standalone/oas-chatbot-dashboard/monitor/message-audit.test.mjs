@@ -529,3 +529,16 @@ test('flow zoom bounds the viewport and preserves dense Sankey counts and highli
   for (const id of ['zoom-out', 'zoom-value', 'zoom-in', 'zoom-fit', 'flow-view'])
     assert.ok(html.includes('id="' + id + '"'))
 })
+
+test('signed processing diagnostics survive delivery and reject raw error data', async () => {
+  const env = fixture()
+  const diagnostics = ['summary_invalid', 'retry_summary', 'recovered']
+  const record = { ...row, route: 'net_search', diagnostics }
+  assert.equal((await send(env, [record])).status, 204)
+  assert.deepEqual((await read(env)).rows[0].diagnostics, diagnostics)
+  for (const bad of [null, [], ['constructor'], ['raw message'], [['search_empty']], Array(9).fill('search_empty')])
+    assert.equal((await send(env, [{ ...record, diagnostics: bad }])).status, 400)
+  const assets = new Map(bundle())
+  assert.ok(assets.has('/lib/answer-diagnostics.js'))
+  assert.match(assets.get('/message-audit.js')[1], /diagnosticText\(result.diagnostics\)/)
+})

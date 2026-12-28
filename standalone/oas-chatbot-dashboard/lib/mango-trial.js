@@ -26,8 +26,10 @@ export async function trial(request, env, headers, send = fetch) {
       },
       body,
     })
-    if (!res.ok) return fail(res.status === 429 ? 429 : 502)
-    const { decision, route, level, calls, web, ms, text: reply, cards } = await res.json()
+    if (!res.ok) return fail([429, 503, 504].includes(res.status) ? res.status : 502)
+    const result = await res.json()
+    if (!result || typeof result !== 'object') return fail(422)
+    const { decision, route, level, calls, web, ms, text: reply, cards } = result
     if (
       ![decision, route, level].every((x) => typeof x === 'string' && /^[a-z_]{1,32}$/.test(x)) ||
       ![calls, web, ms].every((x) => Number.isSafeInteger(x) && x >= 0) ||
@@ -37,9 +39,11 @@ export async function trial(request, env, headers, send = fetch) {
       cards.length > 5 ||
       !cards.every((x) => typeof x === 'string' && x.length <= 100)
     )
-      return fail(502)
+      return fail(422)
     return Response.json({ decision, route, level, calls, web, ms, text: reply, cards }, { headers })
-  } catch {
+  } catch (error) {
+    if (error.name === 'TimeoutError') return fail(504)
+    if (error.name === 'SyntaxError') return fail(422)
     return fail(502)
   }
 }

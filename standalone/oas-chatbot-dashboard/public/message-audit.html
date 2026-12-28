@@ -107,17 +107,23 @@
       <section class="panel flow" aria-labelledby="flow-heading">
         <div class="row">
           <h2 id="flow-heading">消息如何分流</h2>
-          <button type="button" id="clear-flow">清除路径筛选</button>
+          <span class="trial-badge">独立会话 · 不下发短信</span>
         </div>
         <form id="trial" method="post">
-          <label for="trial-input">单条分流测试</label>
-          <input id="trial-input" required maxlength="300" autocomplete="off" placeholder="输入测试消息，例如「给我发张超级芒盒卡片」" />
+          <label for="trial-input">单条测试</label>
+          <input id="trial-input" required maxlength="300" autocomplete="off" aria-describedby="trial-note" placeholder="试试「跨年时候的广州天气」" />
           <button type="submit">测试分流</button>
           <button type="reset">清空</button>
         </form>
-        <small>每次使用独立会话，可能调用正式模型或联网检索。不下发短信，不计入上行统计。请勿输入手机号、验证码等个人信息。</small>
+        <small id="trial-note">测试可能调用正式模型或联网检索，不计入统计。请勿输入手机号、验证码等个人信息。</small>
         <div id="trial-result" role="status" aria-live="polite" hidden></div>
-        <p>历史分流图仅统计进入 OAS 队列的消息。连线宽度代表消息数，点击节点可筛选。历史记录缺少的判断方式标为未记录。</p>
+        <div class="row history-heading">
+          <h3>历史分流图</h3>
+          <button type="button" id="toggle-trace" aria-pressed="false" hidden>高亮测试路径</button>
+          <button type="button" id="clear-flow" hidden>清除路径筛选</button>
+        </div>
+        <small id="trace-note" role="status" hidden></small>
+        <p>线宽表示进入 OAS 队列的历史消息数。点击节点筛选记录，缺少判断方式的记录标为未记录。</p>
         <div class="scroll" tabindex="0" aria-label="消息分流图，可横向滚动">
           <div id="flow-wrap" hidden>
             <div class="stages"><b>消息上行</b><b>意图判断</b><b>处理分支</b><b>投递状态</b></div>

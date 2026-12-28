@@ -22,6 +22,7 @@ import {
 } from '@tabler/icons-react'
 
 import SettingsButton from './SettingsButton'
+import { bindDrawer } from '../../../lib/site/mobileDrawer.mjs'
 import SiteSearch from './SiteSearch'
 import SiteSettingsControls from './SiteSettingsControls'
 import UserAvatar from './UserAvatar'
@@ -946,6 +947,13 @@ export default function SiteHeader() {
   const [accountOpen, setAccountOpen] = useState(false)
   const account = useSessionAccount()
   const { installed, openGuide: openInstallGuide } = usePwaInstall()
+  const drawerRef = useRef(null)
+  const openerRef = useRef(null)
+  useEffect(() => {
+    if (mobileMenuOpen && drawerRef.current) {
+      return bindDrawer(drawerRef.current, openerRef.current, () => setMobileMenuOpen(false))
+    }
+  }, [mobileMenuOpen])
   const navWrapRef = useRef(null)
   const accountRef = useRef(null)
   const searchParams = useMemo(() => new URLSearchParams(searchString), [searchString])
@@ -1128,6 +1136,8 @@ export default function SiteHeader() {
             <button
               type="button"
               aria-label={mobileMenuOpen ? pick(locale, '关闭导航菜单', 'Close menu') : pick(locale, '打开导航菜单', 'Open menu')}
+              ref={openerRef}
+              aria-controls="site-nav-drawer"
               aria-expanded={mobileMenuOpen}
               onClick={() => {
                 setMobileMenuOpen((prev) => {
@@ -1181,12 +1191,20 @@ export default function SiteHeader() {
       />
 
       <div
+        id="site-nav-drawer"
+        ref={drawerRef}
+        role="dialog"
+        aria-label={pick(locale, '导航菜单', 'Navigation menu')}
+        aria-hidden={!mobileMenuOpen}
+        inert={!mobileMenuOpen}
+        tabIndex={-1}
         className={[
           'site-mobile-drawer fixed right-0 top-[calc(var(--site-header-height)+env(safe-area-inset-top,0px))] z-[120] max-h-[calc(100dvh-var(--site-header-height)-var(--site-tabbar-height)-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] w-[min(88vw,340px)] overflow-y-auto border-l px-3.5 py-4 transition-transform duration-200 xl:hidden',
           mobileMenuOpen ? 'translate-x-0' : 'translate-x-full',
         ].join(' ')}
       >
         <div className="site-mobile-drawer-stack">
+          <button type="button" className="sr-only focus:not-sr-only" onClick={() => setMobileMenuOpen(false)}>{pick(locale, '关闭菜单', 'Close menu')}</button>
           <MobileDrawerBlock ariaLabel={pick(locale, '搜索', 'Search')}>
             <div className="site-mobile-drawer-search-field px-2.5 py-2.5">
               <SiteSearch mobile />

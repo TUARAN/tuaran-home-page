@@ -189,7 +189,7 @@ test('device attention only carries known login and account-access states', () =
   assert.equal(normalizeCommunityActionReport({ deviceId: 'device-x-001', platform: 'x' }, NOW).attention, null)
   const monitor = presentExtensionMonitor({
     platform: 'x', now: NOW,
-    devices: [{ id: 'x-device', account_handle: 'writer', extension_version: '5.53.2', last_seen_at: NOW, attention: 'account-access' }],
+    devices: [{ id: 'x-device', account_handle: 'writer', extension_version: '5.53.3', last_seen_at: NOW, attention: 'account-access' }],
   })
   assert.equal(monitor.devices[0].attention, 'account-access')
   const center = presentCommunityActionCenter({

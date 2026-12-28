@@ -91,6 +91,7 @@ test('only the public shell and coarse summary are anonymous', async () => {
   }
   for (const path of [
     '/data.js?x=1',
+    '/mango-inventory.md',
     '/api/history?hours=720',
     '/details/',
     '/private',

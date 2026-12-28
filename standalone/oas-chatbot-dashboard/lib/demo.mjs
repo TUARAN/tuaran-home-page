@@ -1,3 +1,5 @@
+import { renderInventory } from './mango-inventory.mjs'
+
 // Manual evidence only. Neither the UAT capability ledger nor automated samples
 // are part of the end-to-end demo acceptance criteria.
 export function renderDemo(privateView) {
@@ -36,6 +38,7 @@ export function renderDemo(privateView) {
     </div>
     <p>两套镜像均未接入芒果平台的套餐、权益和升级资格查询。手机收发记录见演示验证。</p>
   </section>
+  ${renderInventory(privateView)}
   <section class="content-width" id="openclaw-demo" aria-labelledby="demo-title">
     <div class="demo-top"><span>演示专题　/　2026 年 12 月 25 日</span><b>回复已受理 · 终端待确认</b></div>
     <h2 id="demo-title">芒果卡智能体演示验证</h2>

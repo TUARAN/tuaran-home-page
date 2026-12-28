@@ -1,4 +1,4 @@
-import { decisions, graph, flowOption } from './intent-flow.js'
+import { decisions, graph, flowOption, matchesTrial } from './intent-flow.js'
 
 const $ = (s) => document.querySelector(s)
 const form = $('#filters')
@@ -115,9 +115,50 @@ $('#exit-session').onclick = () => {
   search()
 }
 let chart
+let historyGraph
+let trialPath
+let highlight = true
+const toggleTrace = $('#toggle-trace')
+const traceNote = $('#trace-note')
+function paintFlow(focusBranch = false) {
+  const visible = chart && historyGraph && !$('#flow-wrap').hidden
+  const match = visible && matchesTrial(historyGraph.links, trialPath)
+  toggleTrace.hidden = !match
+  toggleTrace.setAttribute('aria-pressed', String(Boolean(match && highlight)))
+  toggleTrace.textContent = highlight ? '显示全部路径' : '高亮测试路径'
+  traceNote.hidden = !trialPath
+  traceNote.textContent = !trialPath ? '' : !visible ? '当前没有可对照的历史图，测试结果单独展示。'
+    : !match ? '当前筛选范围内没有相同路径，历史统计保持不变。'
+    : highlight ? '已高亮相同的历史路径。测试止于处理分支，不产生投递回执。'
+    : '正在展示全部历史路径。'
+  if (!visible) return
+  try {
+    chart.setOption(flowOption(historyGraph, highlight ? trialPath : null), true)
+    if (focusBranch) {
+      const scroll = $('#flow-wrap').parentElement
+      // The third of four Sankey columns is the last stage reached by a trial.
+      scroll.scrollLeft = match && highlight ? Math.max(0, chart.getWidth() * 2 / 3 - scroll.clientWidth / 2) : 0
+    }
+  } catch {
+    $('#flow-wrap').hidden = true
+    $('#flow-summary').parentElement.open = true
+    toggleTrace.hidden = true
+    traceNote.textContent = '图表未加载，可展开历史路径列表。'
+  }
+}
+toggleTrace.onclick = () => {
+  highlight = !highlight
+  paintFlow(true)
+}
+function setTrialPath(result) {
+  trialPath = result && { decision: result.decision, route: result.route }
+  highlight = true
+  paintFlow(true)
+}
 function renderFlow(flow, total) {
   const wrap = $('#flow-wrap')
-  const { data, links } = graph(flow, routes, states)
+  historyGraph = graph(flow, routes, states)
+  const { data } = historyGraph
   $('#flow-summary').textContent = total
     ? '查看 ' + flow.length + ' 条路径 · 共 ' + total + ' 条消息'
     : '所选范围没有上行消息'
@@ -139,6 +180,7 @@ function renderFlow(flow, total) {
   )
   wrap.hidden = !total || !window.echarts
   if (wrap.hidden) {
+    paintFlow()
     if (total) $('#flow-summary').parentElement.open = true
     return
   }
@@ -159,7 +201,7 @@ function renderFlow(flow, total) {
     }).observe(wrap)
   }
   chart.resize()
-  chart.setOption(flowOption({ data, links }), true)
+  paintFlow()
 }
 $('#clear-flow').onclick = () => {
   for (const field of ['decision', 'route', 'state']) form.elements[field].value = ''
@@ -227,6 +269,7 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
     active.append(remove)
   }
   active.hidden = !active.childElementCount
+  $('#clear-flow').hidden = active.hidden
   $('#branch-count').textContent = groups.length + ' 个分支 · ' + s.total + ' 条上行'
   const items = groups.map((g) => {
     const tr = el('tr', '')
@@ -494,18 +537,31 @@ const trialForm = $('#trial')
 const trialInput = $('#trial-input')
 const trialResult = $('#trial-result')
 const trialSubmit = trialForm.querySelector('[type="submit"]')
-trialForm.onreset = () => {
-  trialResult.hidden = true
+function clearTrial() {
+  if (trialPath) setTrialPath(null)
+  trialSubmit.textContent = '测试分流'
+  trialResult.className = ''
   trialResult.replaceChildren()
+  trialResult.hidden = true
+}
+trialInput.oninput = clearTrial
+function trialError(message) {
+  trialResult.className = 'trial-error'
+  trialResult.replaceChildren(el('b', '测试未完成'), el('span', message))
+  trialSubmit.textContent = '重新测试'
+}
+trialForm.onreset = () => {
+  clearTrial()
   trialInput.focus()
 }
 trialForm.onsubmit = async (event) => {
   event.preventDefault()
   if (trialSubmit.disabled) return
   const text = trialInput.value.trim()
+  clearTrial()
   trialResult.hidden = false
   if (!text || /(?:\d[ -]?){11}/.test(text)) {
-    trialResult.textContent = '请输入有效的测试消息，请勿包含电话号码。'
+    trialError('请输入有效的测试消息，请勿包含电话号码。')
     return
   }
   const reset = trialForm.querySelector('[type="reset"]')
@@ -513,7 +569,8 @@ trialForm.onsubmit = async (event) => {
   const start = performance.now()
   const clock = el('span', '0.0 s')
   clock.setAttribute('aria-hidden', 'true')
-  trialResult.replaceChildren(el('b', '正在请求 OAS 分流… '), clock)
+  trialSubmit.textContent = '测试中…'
+  trialResult.replaceChildren(el('b', '等待 OAS 返回分流结果'), clock)
   const timer = setInterval(() => {
     clock.textContent = ((performance.now() - start) / 1000).toFixed(1) + ' s'
   }, 100)
@@ -526,43 +583,54 @@ trialForm.onsubmit = async (event) => {
       signal: AbortSignal.timeout(24000),
     })
     if (!res.ok) {
-      trialResult.textContent =
-        {
-          400: '请检查消息内容，最多 300 字，请勿包含个人信息。',
-          401: '登录已过期，请刷新并重新登录。',
-          429: '测试请求过多，请稍后再试。',
-          503: '测试服务暂未就绪，请稍后再试。',
-        }[res.status] || 'OAS 未返回测试结果，请稍后重试。'
+      const messages = {
+        400: '请检查消息内容，最多 300 字，请勿包含个人信息。',
+        401: '登录已过期，请刷新并重新登录。',
+        429: '测试请求过多，请稍后再试。',
+        403: '测试请求未通过校验，请刷新页面后再试。',
+        502: 'OAS 预览接口未返回有效结果，请稍后重试。',
+        503: '测试服务暂未就绪，请稍后再试。',
+        504: '等待 OAS 响应超时，请稍后重试。',
+        422: 'OAS 返回的数据格式不符合预期，请检查预览接口。',
+      }
+      trialError(messages[res.status] || '请求失败（HTTP ' + res.status + '），请重试。')
       return
     }
     const result = await res.json()
     const count = result.cards.length
     const steps = [
-      '安全检查 · ' + (levels[result.level] || '未记录'),
+      levels[result.level] || '未记录',
       decisions[result.decision] || '判断方式未记录',
-      routes[result.route] || '处理分支未记录',
+      routes[result.route]?.replace(/^联网 · /, '') || '处理分支未记录',
       count ? (count === 1 ? '文字 + 单卡' : '文字 + 横滑卡片 × ' + count) : '文字回复',
     ]
     const path = el('ol', '')
-    for (const label of steps) path.append(el('li', label))
+    const labels = ['安全检查', '意图判断', '处理分支', '回复形式']
+    steps.forEach((step, index) => {
+      const item = el('li', '')
+      item.append(el('small', labels[index]), el('strong', step))
+      path.append(item)
+    })
     const summary = el(
       'small',
       'OAS 处理 ' +
         duration(result.ms) +
         ' · 模型 ' +
         result.calls +
-        ' 次 · 联网 ' +
+        ' 次 · 外部请求 ' +
         result.web +
-        ' 次 · 未下发',
+        ' 次',
     )
     const preview = el('div', '')
     preview.append(el('b', '回复预览'), el('p', result.text))
     if (count) preview.append(el('p', '卡片名称 · ' + result.cards.join('、')))
     trialResult.replaceChildren(path, summary, preview)
-  } catch {
-    trialResult.textContent = '测试超时或连接中断，请重试。'
+    setTrialPath(result)
+  } catch (error) {
+    trialError(error.name === 'TimeoutError' ? '等待看板响应超时，请重试。' : '连接中断或响应无法读取，请重新测试。')
   } finally {
     clearInterval(timer)
+    if (trialSubmit.textContent === '测试中…') trialSubmit.textContent = '测试分流'
     trialInput.readOnly = trialSubmit.disabled = reset.disabled = false
   }
 }

@@ -38,7 +38,31 @@ export function graph(rows, routes, states) {
   return { data: [...nodes.values()], links: [...edges.values()] }
 }
 
-export function flowOption({ data, links }) {
+// Match the decision → route edge, never a pair of unrelated nodes or a delivery receipt.
+export function matchesTrial(links, trial) {
+  return Boolean(trial && trial.decision !== 'unknown' && trial.route !== 'unknown' &&
+    links.some(edge => edge.source === 'decision:' + trial.decision && edge.target === 'route:' + trial.route))
+}
+
+export function flowOption({ data, links }, trial) {
+  if (matchesTrial(links, trial)) {
+    const path = ['entry:all', 'decision:' + trial.decision, 'route:' + trial.route]
+    const mint = '#67e4c7'
+    data = data.map(item => {
+      const active = path.includes(item.name)
+      return {
+        ...item,
+        itemStyle: active ? { color: mint, borderColor: '#baf7ed', borderWidth: 1 }
+          : { ...item.itemStyle, opacity: 0.4 },
+        label: { ...item.label, color: active ? mint : '#a5b1cb', fontWeight: active ? 700 : 400 },
+      }
+    })
+    links = links.map(edge => {
+      const i = path.indexOf(edge.source)
+      return { ...edge, lineStyle: i >= 0 && path[i + 1] === edge.target
+        ? { color: mint, opacity: 0.78 } : { opacity: 0.075 } }
+    })
+  }
   const node = (name) => data.find((x) => x.name === name).title
   return {
     animation: false,

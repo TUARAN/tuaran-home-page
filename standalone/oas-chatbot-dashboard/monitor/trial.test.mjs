@@ -44,9 +44,19 @@ test('preview signs only one text request, returns allowlisted fields and never 
   assert.equal(res.status, 200)
   assert.deepEqual(await res.json(), result)
   assert.equal(calls, 1)
+  for (const [send, expected] of [
+    [async () => { throw new DOMException('timeout', 'TimeoutError') }, 504],
+    [async () => new Response('unavailable', { status: 503 }), 503],
+    [async () => new Response('invalid'), 422],
+    [async () => new Response(null, { status: 403 }), 502],
+  ]) {
+    const error = await trial(req(), env, {}, send)
+    assert.equal(error.status, expected)
+    assert.equal(await error.text(), '')
+  }
   assert.equal(
     (await trial(req(), env, {}, async () => Response.json({ ...result, cards: [{}] }))).status,
-    502,
+    422,
   )
   assert.equal(
     (await trial(req(), env, {}, async () => new Response(null, { status: 429 }))).status,

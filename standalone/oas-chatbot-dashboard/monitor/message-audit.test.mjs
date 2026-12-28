@@ -457,3 +457,31 @@ test('unconfirmed introduction leaves card unsent', async () => {
   assert.equal((await send(env, [{ ...row, state: 'unconfirmed', accepted: null, parts }])).status, 204)
   assert.deepEqual((await read(env)).rows[0].parts, parts)
 })
+
+test('trial highlights only a real decision/route pair, never a receipt or synthetic count', async () => {
+  const { graph, flowOption, matchesTrial } = await import('../public/intent-flow.js')
+  const model = graph(
+    [
+      { decision: 'rule', route: 'net_weather', state: 'delivered', total: 3 },
+      { decision: 'model', route: 'play', state: 'failed', total: 7 },
+      { decision: 'rule', route: 'play', state: 'delivered', total: 5 },
+    ],
+    { net_weather: '中央气象台', play: '指定玩法' },
+    { delivered: '终端已送达', failed: '失败' },
+  )
+  const trial = { decision: 'rule', route: 'net_weather' }
+  const original = structuredClone(model)
+  const full = flowOption(model).series[0]
+  const active = flowOption(model, trial).series[0]
+  assert.deepEqual(active.links.filter(x => x.lineStyle.color).map(x => x.target),
+    ['decision:rule', 'route:net_weather'])
+  assert.deepEqual(active.links.map(x => x.value), full.links.map(x => x.value))
+  assert.deepEqual(active.data.filter(x => x.label.fontWeight === 700).map(x => x.name),
+    ['entry:all', 'decision:rule', 'route:net_weather'])
+  assert.deepEqual(model, original)
+  assert.equal(matchesTrial([], trial), false)
+  for (const other of [null, { ...trial, decision: 'model' }, { ...trial, route: 'unknown' }]) {
+    assert.equal(matchesTrial(model.links, other), false)
+    assert.deepEqual(flowOption(model, other).series[0].links, full.links)
+  }
+})

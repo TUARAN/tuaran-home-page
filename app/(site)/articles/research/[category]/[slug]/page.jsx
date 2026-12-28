@@ -1,3 +1,4 @@
+import { contentKeyFor } from '../../../../../../lib/content/contentKey.mjs'
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import JsonLd from '../../../../components/JsonLd'
@@ -170,7 +171,7 @@ export default async function ResearchDetailPage({ params }) {
   const shareText = isAShareCompanyObservation(entry)
     ? shareTitle
     : entry.summary || entry.tldr || entry.title
-  const articleKey = `research:${entry.category}:${entry.slug}`
+  const articleKey = contentKeyFor(entry.category, entry.slug)
   const paidKeys = await readPaidResourceKeys(getD1)
   const isPaidUnlock = paidKeys.includes(articleKey)
   const researchTaxonomy = taxonomyForResearch(entry)

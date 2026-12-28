@@ -29,6 +29,8 @@ test('public and private evaluation sections have different disclosure levels', 
   assert.match(details, /href="#demo-title">消息演示<\/a>\s*<a href="#mango-harness">Harness 现状/)
   const harness = details.match(/id="mango-harness"([\s\S]*?)<\/section>/)?.[1]
   assert.match(harness, /OpenClaw 入站插件/)
+  assert.match(harness, /混合架构 · 规则快查与模型规划/)
+  assert.match(harness, /根据请求选择一条路径[\s\S]*规则快查[\s\S]*模型规划[\s\S]*按任务核验/)
   assert.match(harness, /DeepSeek 判断意图/)
   assert.match(harness, /分段回执/)
   assert.match(harness, /plan1413[\s\S]*模型规划上限<\/dt><dd>12 秒[\s\S]*路由共享预算<\/dt><dd>25 秒/)

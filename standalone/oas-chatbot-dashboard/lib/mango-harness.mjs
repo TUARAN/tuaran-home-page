@@ -10,7 +10,7 @@ export const mangoHarness = `
   </header>
   <div class="harness-layout">
     <figure>
-      <figcaption>一条消息如何得到回复</figcaption>
+      <figcaption>混合架构 · 规则快查与模型规划</figcaption>
       <div class="harness-node">
         <strong>手机上行 → OAS 回调 → OpenClaw 入站插件</strong>
         <p>平台直接命中的关键词由平台回复。进入回调的消息先验签、去重、限流、排队。</p>
@@ -20,19 +20,20 @@ export const mangoHarness = `
         <strong>安全检查与会话识别</strong>
         <p>隔离不同用户的会话。拦截敏感信息和越权请求，清空会话后不再沿用旧话题。</p>
       </div>
-      <div class="harness-arrow">↓</div>
-      <div class="harness-node">
-        <strong>① 信息完整时快速处理</strong>
-        <p>明确索卡、固定操作、唯一指代和部分城市日期齐全的天气查询可直接处理。其他问题进入模型规划。</p>
+      <div class="harness-arrow">↓ 根据请求选择一条路径</div>
+      <div class="harness-routes">
+        <div class="harness-node">
+          <strong>规则快查</strong>
+          <p>请求明确、条件齐全时直接处理，例如索取指定卡片、选择列表中的第二项，或查询跨年两天的广州天气。跳过模型规划，减少等待。</p>
+        </div>
+        <div class="harness-node harness-model">
+          <strong>模型规划</strong>
+          <p>DeepSeek 判断意图，结合上下文提取对象、时间和地点。例如“我在广州，跨年去深圳要带伞吗”需要区分出发地和目的地。每轮最多规划一次。</p>
+        </div>
       </div>
-      <div class="harness-arrow">↓ 需要理解语义时</div>
-      <div class="harness-node harness-model">
-        <strong>② DeepSeek 判断意图，提取对象、地点和时间</strong>
-        <p>结合上一轮话题、城市、日期和推荐列表，区分新问题、追问、换对象和改写。每轮最多发起一次模型规划，检索结果整理和回答生成可能另有调用。</p>
-      </div>
-      <div class="harness-arrow">↓</div>
+      <div class="harness-arrow">↓ 按任务核验，必要时调用工具</div>
       <div class="harness-node">
-        <strong>③ 中间件核对参数，选择可用工具</strong>
+        <strong>中间件核对参数，选择可用工具</strong>
         <p>确认业务编号在目录中，公开检索仅使用允许的主题。核对城市和日期，区分出发地和目的地。信息冲突或日期含糊时先追问。</p>
       </div>
       <div class="harness-arrow">↓ 按任务执行</div>
@@ -44,7 +45,7 @@ export const mangoHarness = `
       </div>
       <div class="harness-arrow">↓</div>
       <div class="harness-node">
-        <strong>④ 核对结果 → 组装文字、单卡或多卡</strong>
+        <strong>核对结果 → 组装文字、单卡或多卡</strong>
         <p>天气结果核对目标城市和每个日期，缺预报时明确标出。公开作品核对来源并去重。检查敏感输出、业务承诺、封面和入口。素材未通过审核或已过期时改发文字。</p>
       </div>
       <div class="harness-arrow">↓</div>
@@ -64,7 +65,7 @@ export const mangoHarness = `
         <div><dt>单次回答生成上限</dt><dd>10 秒</dd></div>
         <div><dt>路由共享预算</dt><dd>25 秒</dd></div>
       </dl>
-      <p>每次调用都受剩余时间限制。预算不含排队和手机投递。mango 禁用自主工具调用，联网由中间件控制。</p>
+      <p>检索结果整理和回答生成可能另有模型调用，每次调用都受剩余时间限制。预算不含排队和手机投递。mango 禁用自主工具调用，联网由中间件控制。</p>
       <h3>哪些回复会带卡片？</h3>
       <p>29 条业务问答中有 7 条支持卡片，17 个玩法中有 16 个支持。实际下发时再次检查素材。</p>
       <a href="#mango-inventory">核对语料与接口 →</a>

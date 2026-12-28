@@ -1,3 +1,4 @@
+import { diagnosticText } from '../lib/answer-diagnostics.js'
 import { decisions, graph, flowLayout, flowOption, matchesTrial } from './intent-flow.js'
 
 const $ = (s) => document.querySelector(s)
@@ -329,9 +330,11 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
         decisions[x.decision || 'unknown'] +
         '　·　回执渠道 ' +
         (x.channel === 'none' ? '—' : x.channel) +
-        '　·　错误 ' +
+        '　·　投递错误 ' +
         (x.error === 'none' ? '—' : x.error),
     )
+    const diagnostics = diagnosticText(x.diagnostics)
+    if (diagnostics) section.append(el('p', '回答处理 · ' + diagnostics))
     const details = el('div', '')
     for (const [label, ms] of [
       ['队列等待', x.queue],
@@ -395,12 +398,14 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
         el('small', '回复 · ' + (user.outgoing || '未记录')),
       )
     }
+    const routeCell = el('td', routes[x.route])
+    if (diagnostics) routeCell.append(el('small', diagnostics))
     row.append(
       arrived,
       sender,
       ...safetyCells(x, section),
       el('td', x.id.slice(0, 10)),
-      el('td', routes[x.route]),
+      routeCell,
       el(
         'td',
         x.parts
@@ -650,6 +655,8 @@ trialForm.onsubmit = async (event) => {
         ' 次',
     )
     const preview = el('div', '')
+    const diagnostics = diagnosticText(result.diagnostics)
+    if (diagnostics) preview.append(el('p', '回答处理 · ' + diagnostics))
     preview.append(el('b', '回复预览'), el('p', result.text))
     if (count) preview.append(el('p', '卡片名称 · ' + result.cards.join('、')))
     trialResult.replaceChildren(path, summary, preview)

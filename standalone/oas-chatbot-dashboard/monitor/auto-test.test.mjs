@@ -85,3 +85,11 @@ test('only a single matching screening benefit can accompany a cited drama answe
   assert.equal(check([card], samples[4].text, 4), 'fail')
   assert.equal(check([card], samples[1].text, 1), 'fail')
 })
+
+test('automatic checks surface the processing stage instead of blaming delivery', () => {
+  const run = (route, diagnostics) => assess(cases[5], { ...samples[5], route, diagnostics })
+  assert.deepEqual(run('net_error', ['summary_blocked']), ['fail', '摘要阶段触发内容限制'])
+  assert.deepEqual(run('net_unverified', ['evidence_conflict']), ['review', '来源说法不一致'])
+  assert.equal(run('net_search', ['search_timeout', 'retry_search', 'recovered'])[0], 'pass')
+  assert.equal(run('net_error', ['raw text'])[1], '联网查询失败')
+})

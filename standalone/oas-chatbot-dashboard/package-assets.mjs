@@ -30,6 +30,8 @@ export function bundle() {
     file === 'index.html' ? '/details' : file === 'message-audit.html' ? '/message-audit' : '/' + file,
     [types[file.split('.').pop()], readAsset(file)],
   ])
+  assets.push(['/lib/answer-diagnostics.js', ['text/javascript',
+    readFileSync(new URL('./lib/answer-diagnostics.js', import.meta.url), 'utf8')]])
   assets.push(['/mango-inventory.md', ['text/markdown', inventory]])
   return [...assets, ...labAssets()]
 }

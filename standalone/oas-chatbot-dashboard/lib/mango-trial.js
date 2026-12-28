@@ -1,3 +1,5 @@
+import { validDiagnostics } from './answer-diagnostics.js'
+
 // The browser supplies only text. The preview endpoint accepts no recipient or delivery flags.
 export async function trial(request, env, headers, send = fetch) {
   const fail = (status) => new Response(null, { status, headers })
@@ -41,7 +43,8 @@ export async function trial(request, env, headers, send = fetch) {
       !cards.every((x) => typeof x === 'string' && x.length <= 100)
     )
       return fail(422)
-    return Response.json({ decision, route, level, calls, web, ms, text: reply, cards }, { headers })
+    const diagnostics = validDiagnostics(result.diagnostics) ? result.diagnostics : undefined
+    return Response.json({ decision, route, level, calls, web, ms, text: reply, cards, diagnostics }, { headers })
   } catch (error) {
     if (error.name === 'TimeoutError') return fail(504)
     if (error.name === 'SyntaxError') return fail(422)

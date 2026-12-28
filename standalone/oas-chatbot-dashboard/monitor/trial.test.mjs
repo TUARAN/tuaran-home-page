@@ -44,6 +44,10 @@ test('preview signs only one text request, returns allowlisted fields and never 
   assert.equal(res.status, 200)
   assert.deepEqual(await res.json(), result)
   assert.equal(calls, 1)
+  for (const diagnostics of [['summary_blocked'], ['private text']]) {
+    const preview = await trial(req(), env, {}, async () => Response.json({ ...result, diagnostics }))
+    assert.deepEqual((await preview.json()).diagnostics, diagnostics[0] === 'summary_blocked' ? diagnostics : undefined)
+  }
   for (const [send, expected] of [
     [async () => { throw new DOMException('timeout', 'TimeoutError') }, 504],
     [async () => new Response('unavailable', { status: 503 }), 503],
@@ -74,10 +78,14 @@ test('Workers accepts the signed preview request and never follows a redirect', 
   const key = generateKeyPairSync('ed25519').privateKey.export({ format: 'jwk' })
   const calls = []
   const mf = new Miniflare({
-    modules: true,
     compatibilityDate: '2026-06-01',
-    script: readFileSync(new URL('../lib/mango-trial.js', import.meta.url), 'utf8') +
-      '\nexport default { fetch(req, env) { return trial(req, env, {}) } }',
+    modules: [
+      { type: 'ESModule', path: 'index.js', contents:
+        "import {trial} from './mango-trial.js'; export default { fetch(req, env) { return trial(req, env, {}) } }" },
+      ...['mango-trial.js', 'answer-diagnostics.js'].map(path => ({
+        type: 'ESModule', path, contents: readFileSync(new URL('../lib/' + path, import.meta.url), 'utf8'),
+      })),
+    ],
     bindings: { MANGO_TRIAL: JSON.stringify({ host: 'oas-fixture.oas.139.com', key }) },
     outboundService: async (req) => {
       calls.push(req.url)

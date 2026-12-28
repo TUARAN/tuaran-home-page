@@ -1,3 +1,4 @@
+import { validDiagnostics } from './answer-diagnostics.js'
 import { sessionId, validSafety } from './audit-safety.js'
 import { actorId, validUser } from './audit-user.js'
 import { getD1 } from './db/d1.js'
@@ -91,7 +92,9 @@ function valid(x, now) {
       keys.length +
         Number(Object.hasOwn(x, 'decision')) +
         Number(Object.hasOwn(x, 'safety')) +
+        Number(Object.hasOwn(x, 'diagnostics')) +
         Number(Object.hasOwn(x, 'parts')) &&
+    (!Object.hasOwn(x, 'diagnostics') || validDiagnostics(x.diagnostics)) &&
     (!Object.hasOwn(x, 'parts') || validParts(x)) &&
     (!Object.hasOwn(x, 'safety') || validSafety(x.safety, x.created)) &&
     (!Object.hasOwn(x, 'decision') || decisions.includes(x.decision)) &&

@@ -1,3 +1,4 @@
+import { diagnosticText } from '../lib/answer-diagnostics.js'
 // Keep the original wording. Check the response contract, not a fixed forecast or programme list.
 const business = ['business_static', 'business_model', 'business']
 export const cases = [
@@ -41,8 +42,10 @@ function citedWork(text) {
 
 export function assess(item, result) {
   const { text, route, cards } = result
-  if (route === 'net_unverified' && item.routes.includes('net_search')) return ['review', '检索未找到足够可靠的资料']
-  if (route === 'net_error') return ['fail', '联网查询失败']
+  const cause = diagnosticText(result.diagnostics)
+  if (route === 'net_unverified' && item.routes.includes('net_search')) return ['review', cause || '检索未找到足够可靠的资料']
+  if (route === 'net_error') return ['fail', cause || '联网查询失败']
+  if (cause && !item.routes.includes(route)) return ['fail', cause]
   if (!item.routes.includes(route)) return ['fail', '未进入预期分支']
   if (!text?.trim()) return ['fail', '未返回答复']
   if (cards.length && route.startsWith('net_')) {
@@ -179,6 +182,8 @@ export function mount(root) {
     data.replaceChildren(node('p', '预期 · ' + item.expect))
     if (reason) data.append(node('strong', reason))
     if (result) {
+      const diagnostics = diagnosticText(result.diagnostics)
+      if (diagnostics && diagnostics !== reason) data.append(node('p', '回答处理 · ' + diagnostics))
       const path = [decisions[result.decision] || result.decision, routes[result.route] || result.route,
         result.cards.length ? '文字 + ' + result.cards.length + ' 张卡片' : '文字回复']
       data.append(node('p', path.join(' → '), 'auto-path'),

@@ -1,3 +1,4 @@
+import { contentKeyFor } from '../../../../lib/content/contentKey.mjs'
 import JsonLd from '../../components/JsonLd'
 
 import ArticlePostBody, { getArticlePostToc } from '../../components/ArticlePostBody'
@@ -64,7 +65,7 @@ export default function PublishedArticle({ article, siteUrl }) {
     publisher: personRef(),
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
   }
-  const articleKey = `article:${article.slug}`
+  const articleKey = contentKeyFor('article', article.slug)
   const proofCredential = getContentProofCredential(articleKey)
   const articleTaxonomy = taxonomyForArticle(article)
   const markdownFootnoteHtml = isMarkdownDocument(article.content)

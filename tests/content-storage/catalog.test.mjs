@@ -49,6 +49,7 @@ test('catalog reads current deployment ASSETS, does not forward cookies, and val
   let request
   let payload = {version:1,entries:[],researchRedirects:{}}
   const runtime = evaluate(await read('lib/content/contentCatalogRuntime.js'),{
+    cache: fn => fn,
     getOptionalRequestContext:()=>({env:{ASSETS:{fetch:async(req)=>{request=req;return Response.json(payload)}}}}),
   },['readContentCatalog'])
   assert.deepEqual(await runtime.readContentCatalog(),payload)

@@ -35,7 +35,7 @@ export default function Aran() {
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState(null)
   const [busy, setBusy] = useState(false)
-  const provider = useRef('')
+  const history = useRef([])
   const origin = useRef(null)
   const lock = useRef(false)
   const input = useRef(null)
@@ -174,7 +174,6 @@ export default function Aran() {
         setPending({ confirm: () => save('short-links?id=' + item.id, null, data => data.ok && '已删除短链。', 'DELETE') })
         return
       }
-      if (/删除|移除|撤销|下架|修改|改名|权限|付款/.test(text)) return say('该操作尚未接入。删除短链请说「删除短链 短码」。')
       const entry = line.match(/^(方向|决策|里程碑|历史事件)[：:\s]+(.+)$/)
       if (entry) {
         const entity = { 方向: 'direction', 决策: 'decision', 里程碑: 'milestone', 历史事件: 'event' }[entry[1]]
@@ -200,14 +199,10 @@ export default function Aran() {
         setPending({ options, text, choose: option => create(option.link) })
         return
       }
-      const { tool, ...args } = await request('aran', { text, providerId: provider.current })
-      if (tool === 'provider') {
-        say('选择本次会话使用的 Ollama 服务。选好后请再发送指令。')
-        setPending({ options: args.options, choose: option => {
-          provider.current = option.id
-          setDraft(text)
-          say('已选择 ' + option.label)
-        } })
+      const { tool, ...args } = await request('aran', { text, history: history.current })
+      if (tool === 'chat' || tool === 'error') {
+        if (tool === 'chat') history.current = [...history.current.slice(-2), { user: line, reply: args.reply }]
+        say(args.reply)
         return
       }
       if (tool === 'short') {
@@ -241,13 +236,13 @@ export default function Aran() {
       className="flex h-[min(580px,calc(100dvh-2rem))] w-[min(390px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border bg-[var(--admin-surface)] shadow-2xl">
       <header className="flex items-center gap-2 border-b px-4 py-3">
         <IconSparkles size={20} /><strong className="mr-auto">阿燃</strong>
-        <button disabled={busy} onClick={() => { origin.current = null; setLog([]); setDraft(''); setPending(null) }}>清空</button>
+        <button disabled={busy} onClick={() => { origin.current = null; history.current = []; setLog([]); setDraft(''); setPending(null) }}>清空</button>
         <button aria-label="收起阿燃" onClick={() => setOpen(false)}><IconX size={20} /></button>
       </header>
       <div role="log" ref={list} className="flex-1 space-y-3 overflow-y-auto p-4">
         {!log.length && <div className="space-y-3">
           <h2 className="pt-6 text-xl font-semibold">今天想办什么？</h2>
-          <p>给我一个网址生成短链，或告诉我要记的事。</p>
+          <p>我是阿燃。可以直接问我问题，也可以让我生成短链、记待办。</p>
           {['生成短链 ', '订阅 ', '待办 ', '方向 ', '里程碑 ', '决策 ', '历史事件 ', 'X 回复 ', '人设 ', '横幅 ', '删除短链 '].map(value => <button key={value} className={button + ' mr-2'} onClick={() => { origin.current = null; setDraft(value); input.current.focus() }}>{value}</button>)}
         </div>}
         {log.map(({ text, mine }, i) => <div key={i} className={'w-fit max-w-[94%] whitespace-pre-wrap break-all rounded-2xl px-3 py-2 ' + (mine ? 'ml-auto bg-[#234d42] text-white' : 'bg-gray-500/10')}>{text}</div>)}
@@ -264,7 +259,7 @@ export default function Aran() {
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} />
           <button aria-label="发送" disabled={busy || !draft.trim()} className="rounded-full bg-[#234d42] p-2 text-white disabled:opacity-40" onClick={submit}><IconArrowUp size={18} /></button>
         </div>
-        <p className="mb-0 mt-2 text-xs opacity-70">{draft.startsWith('工作事项') ? '工作事项不经过模型' : '指令可交给 Ollama 解析，请勿输入敏感信息。'}</p>
+        <p className="mb-0 mt-2 text-xs opacity-70">{draft.startsWith('工作事项') ? '工作事项不经过模型' : '在线 DeepSeek · 请勿输入敏感信息。'}</p>
       </footer>
     </section>}
   </aside>

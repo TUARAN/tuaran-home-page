@@ -39,7 +39,12 @@ const routes = {
 }
 const kinds = { text: '文字', single: '单卡', carousel: '横滑卡片', unknown: '未记录' }
 const errors = new Set(['failed', 'rejected', 'expired', 'interrupted'])
-for (const [name, options] of Object.entries({ decision: decisions, state: states, route: routes, kind: kinds })) {
+for (const [name, options] of Object.entries({
+  decision: decisions,
+  state: states,
+  route: routes,
+  kind: kinds,
+})) {
   for (const [value, label] of Object.entries(options))
     form.elements[name].add(new Option(label, value))
 }
@@ -56,21 +61,34 @@ let chart
 function renderFlow(flow, total) {
   const wrap = $('#flow-wrap')
   const { data, links } = graph(flow, routes, states)
-  $('#flow-summary').textContent = total ? '查看 ' + flow.length + ' 条路径 · 共 ' + total + ' 条消息' : '所选范围没有上行消息'
-  $('#paths').replaceChildren(...flow.map((item) => {
-    const button = el('button', [decisions[item.decision], routes[item.route], states[item.state]].join(' → ') + ' · ' + item.total + ' 条')
-    button.onclick = () => {
-      for (const field of ['decision', 'route', 'state']) form.elements[field].value = item[field]
-      search()
-    }
-    return button
-  }))
+  $('#flow-summary').textContent = total
+    ? '查看 ' + flow.length + ' 条路径 · 共 ' + total + ' 条消息'
+    : '所选范围没有上行消息'
+  $('#paths').replaceChildren(
+    ...flow.map((item) => {
+      const button = el(
+        'button',
+        [decisions[item.decision], routes[item.route], states[item.state]].join(' → ') +
+          ' · ' +
+          item.total +
+          ' 条',
+      )
+      button.onclick = () => {
+        for (const field of ['decision', 'route', 'state']) form.elements[field].value = item[field]
+        search()
+      }
+      return button
+    }),
+  )
   wrap.hidden = !total || !window.echarts
   if (wrap.hidden) {
     if (total) $('#flow-summary').parentElement.open = true
     return
   }
-  const height = Math.max(300, ...[1, 2, 3].map((d) => data.filter((x) => x.depth === d).length * 38 + 80))
+  const height = Math.max(
+    300,
+    ...[1, 2, 3].map((d) => data.filter((x) => x.depth === d).length * 38 + 80),
+  )
   $('#flow').style.height = height + 'px'
   if (!chart) {
     chart = window.echarts.init($('#flow'), null, { renderer: 'svg' })
@@ -79,7 +97,9 @@ function renderFlow(flow, total) {
       form.elements[data.field].value = data.key
       search()
     })
-    new ResizeObserver(() => { if (!wrap.hidden) chart.resize() }).observe(wrap)
+    new ResizeObserver(() => {
+      if (!wrap.hidden) chart.resize()
+    }).observe(wrap)
   }
   chart.resize()
   chart.setOption(flowOption({ data, links }), true)
@@ -132,12 +152,13 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
       cell = el('td', '', 'detail'),
       button = el('button', '展开')
     more.hidden = true
-    cell.colSpan = 8
+    cell.colSpan = 9
     const section = el(
       'section',
       '编号 ' +
         x.id +
-        '　·　意图判断 ' + decisions[x.decision || 'unknown'] +
+        '　·　意图判断 ' +
+        decisions[x.decision || 'unknown'] +
         '　·　回执渠道 ' +
         (x.channel === 'none' ? '—' : x.channel) +
         '　·　错误 ' +
@@ -156,6 +177,19 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
       details.append(metric)
     }
     section.append(details)
+    const user = x.user
+    const sender = el('td', user ? '' : '未记录')
+    if (user) {
+      const follow = el('button', '用户 ' + user.actor.slice(0, 10))
+      follow.onclick = () => track([user.actor])
+      sender.append(follow, el('small', user.mask || '号码未记录'))
+    }
+    for (const [label, value] of [
+      ['上行主题', user?.incoming],
+      ['回复主题', user?.outgoing],
+    ]) {
+      section.append(el('p', label + '　' + (value || '未记录')))
+    }
     cell.append(section)
     more.append(cell)
     button.setAttribute('aria-expanded', 'false')
@@ -166,8 +200,16 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
     }
     const action = el('td', '')
     action.append(button)
+    const arrived = el('td', time(x.created))
+    if (actors.length && user) {
+      arrived.append(
+        el('small', '上行 · ' + (user.incoming || '未记录')),
+        el('small', '回复 · ' + (user.outgoing || '未记录')),
+      )
+    }
     row.append(
-      el('td', time(x.created)),
+      arrived,
+      sender,
       el('td', x.id.slice(0, 10)),
       el('td', routes[x.route]),
       el('td', kinds[x.kind] + (x.count ? ' × ' + x.count : '')),
@@ -207,6 +249,11 @@ async function load(target = cursors, query = filter) {
     if (!res.ok) throw Error()
     const data = await res.json()
     if (seq !== request) return
+    const active = params.getAll('actor')
+    $('#scope').textContent = active.length
+      ? '当前用户 ' + active.map((id) => id.slice(0, 10)).join('、')
+      : '全部用户'
+    $('#all-users').hidden = !active.length
     filter = query
     cursors = target
     render(data)
@@ -218,12 +265,69 @@ async function load(target = cursors, query = filter) {
       '（本页）'
   } catch {
     if (seq !== request) return
+    actors = new URLSearchParams(filter).getAll('actor')
     notice.className = 'error'
     notice.textContent = '审计数据读取失败，结果未更新。请稍后刷新。'
   }
 }
+let actors = []
+let lookupSeq = 0
+function track(ids) {
+  lookupSeq++
+  actors = ids
+  for (const field of form.elements) {
+    if (field.name) field.value = field.name === 'hours' ? '720' : ''
+  }
+  $('#phone').value = ''
+  search()
+}
+$('#all-users').onclick = () => track([])
+$('#lookup').onsubmit = async (e) => {
+  e.preventDefault()
+  const seq = ++lookupSeq
+  const field = $('#phone')
+  const body = field.value
+  field.value = ''
+  const status = $('#lookup-result')
+  status.textContent = '正在查找…'
+  try {
+    const res = await fetch('/api/mango-user', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body,
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(12000),
+    })
+    if (seq !== lookupSeq) return
+    if (res.status === 401) return location.replace('/details')
+    if (res.status === 429) {
+      status.textContent = '查询频繁，请稍后再试。'
+      return
+    }
+    if (!res.ok) throw Error()
+    const { actors: ids } = await res.json()
+    if (seq !== lookupSeq) return
+    if (!ids.length) {
+      status.textContent = '近 30 天无可匹配的上行号码，早期记录可能仅有用户编号。下方筛选未变。'
+      return
+    }
+    track(ids)
+  } catch {
+    if (seq === lookupSeq) status.textContent = '查号暂不可用，下方筛选未变。'
+  }
+}
 function search() {
+  lookupSeq++
+  $('#lookup-result').textContent = ''
+
   const params = new URLSearchParams(new FormData(form))
+  for (const id of actors) params.append('actor', id)
+  if (/^1[3-9]\d{9}$/.test(params.get('id').trim())) {
+    $('#notice').textContent = '请在用户会话中输入手机号。'
+    form.elements.id.value = ''
+    return
+  }
   params.set('id', params.get('id').trim().toLowerCase())
   load([''], params.toString())
 }
@@ -231,13 +335,17 @@ form.onsubmit = (e) => {
   e.preventDefault()
   search()
 }
-form.onreset = () => setTimeout(search, 0)
+form.onreset = () => {
+  actors = []
+  setTimeout(search, 0)
+}
 $('#refresh').onclick = () => load()
 $('#next').onclick = () => load([...cursors, nextCursor])
 $('#previous').onclick = () => load(cursors.slice(0, -1))
 setInterval(() => {
   if (
     !document.hidden &&
+    actors.join() === new URLSearchParams(filter).getAll('actor').join() &&
     $('#auto').checked &&
     cursors.length === 1 &&
     !$('tbody button[aria-expanded=true]')

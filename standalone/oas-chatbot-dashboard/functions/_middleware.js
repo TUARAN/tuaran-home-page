@@ -1,3 +1,4 @@
+import {lookupActor} from '../lib/audit-user.js'
 import {ingest,listAudit} from '../lib/message-audit.js'
 import { privateAssets } from '../lib/assets.js'
 const cookie = '__Host-oas-session'
@@ -75,7 +76,7 @@ async function limited(env, request, sign, kind) {
       )
       .bind(bucket, end),
   ])
-  return result.results[0].hits > (kind === 'login' ? 10 : 60)
+  return result.results[0].hits > (kind === 'login' || kind === 'lookup' ? 10 : 60)
 }
 
 export async function onRequest(context) {
@@ -138,7 +139,8 @@ async function route({ request, env, next }) {
       return new Response(null, { status: 429, headers })
     if (visit) return next()
   }
-  if (request.method === 'POST') {
+  const lookup = path === '/api/mango-user' && request.method === 'POST'
+  if (request.method === 'POST' && !lookup) {
     if (url.pathname === '/logout') return redirect()
     if (
       url.pathname !== '/login' ||
@@ -166,7 +168,7 @@ async function route({ request, env, next }) {
       expires + '.' + btoa(String.fromCharCode(...new Uint8Array(await sign(session(expires))))),
     )
   }
-  if (!read) return new Response(null, { status: 405, headers })
+  if (!read && !lookup) return new Response(null, { status: 405, headers })
   const raw =
     request.headers
       .get('cookie')
@@ -188,6 +190,10 @@ async function route({ request, env, next }) {
       return new Response(null, { status: 303, headers: { ...headers, Location: '/details' } })
     if (['/details', '/login'].includes(path)) return form()
     return new Response(null, { status: 401, headers })
+  }
+  if (lookup) {
+    if (await limited(env, request, sign, 'lookup')) return new Response(null, {status:429,headers})
+    return lookupActor(request,env,headers)
   }
   if (path === '/login')
     return new Response(null, { status: 303, headers: { ...headers, Location: '/details' } })

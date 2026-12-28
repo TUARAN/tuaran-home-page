@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { generateKeyPairSync, randomUUID, sign } from 'node:crypto'
+import { summarize } from '../lib/audit-user.js'
+import { createHmac, generateKeyPairSync, randomUUID, sign } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { onRequest } from '../functions/_middleware.js'
 import { listAudit } from '../lib/message-audit.js'
@@ -127,7 +128,17 @@ test('stable pagination with matching timestamps and private page assets', async
 })
 test('intent totals cover all pages, grouping each message only once', async () => {
   const env = fixture()
-  for (const route of ['general','business_model','chat_model','current_unavailable','general_failed','chat_local','chat_failed','model_retry','business_static']) {
+  for (const route of [
+    'general',
+    'business_model',
+    'chat_model',
+    'current_unavailable',
+    'general_failed',
+    'chat_local',
+    'chat_failed',
+    'model_retry',
+    'business_static',
+  ]) {
     const x = { ...row, route, id: randomUUID().replaceAll('-', '') }
     assert.equal((await send(env, [x])).status, 204)
     assert.equal((await send(env, [{ ...x, revision: 2 }])).status, 204)
@@ -144,16 +155,22 @@ test('decision filters and flow count each message once across pages and revisio
   for (const decision of ['ignored', null, { body: 'private' }])
     assert.equal((await send(env, [{ ...row, decision }])).status, 400)
   for (const decision of ['model', 'context', 'rule', 'clarify', 'fallback']) {
-    assert.equal((await send(env, [{ ...row, id: randomUUID().replaceAll('-', ''), decision }])).status, 204)
+    assert.equal(
+      (await send(env, [{ ...row, id: randomUUID().replaceAll('-', ''), decision }])).status,
+      204,
+    )
   }
   await send(env, [row])
   assert.equal((await read(env, 'decision=unknown')).rows.length, 1)
   assert.equal((await read(env, 'decision=context&route=help')).rows.length, 1)
   assert.equal((await listAudit(new URL(path + '?decision=bad'), env, {})).status, 400)
-  await send(env, [{...row, revision: 2, decision: 'context'}])
+  await send(env, [{ ...row, revision: 2, decision: 'context' }])
   const data = await read(env)
-  assert.equal(data.flow.reduce((sum, x) => sum + x.total, 0), 6)
-  assert.equal(data.flow.find(x => x.decision === 'context').total, 2)
+  assert.equal(
+    data.flow.reduce((sum, x) => sum + x.total, 0),
+    6,
+  )
+  assert.equal(data.flow.find((x) => x.decision === 'context').total, 2)
   assert.deepEqual((await read(env, 'decision=unknown')).flow, [])
 })
 
@@ -161,20 +178,106 @@ test('packaged ECharts renders the decision flow with conserved counts', async (
   const { graph, flowOption } = await import('../public/intent-flow.js')
   const { createRequire } = await import('node:module')
   const charts = createRequire(import.meta.url)('../public/vendor/echarts.min.js')
-  const model = graph([
-    {decision:'context',route:'detail',state:'delivered',total:2},
-    {decision:'clarify',route:'ask',state:'accepted',total:3},
-    {decision:'unknown',route:'detail',state:'accepted',total:1},
-  ], {detail:'详情',ask:'澄清'}, {accepted:'已受理',delivered:'已送达'})
-  for (const depth of [0,1,2,3])
-    assert.equal(model.data.filter(n=>n.depth===depth).reduce((sum,n)=>sum+n.value,0),6)
-  const chart = charts.init(null, null, {renderer:'svg',ssr:true,width:1080,height:340})
+  const model = graph(
+    [
+      { decision: 'context', route: 'detail', state: 'delivered', total: 2 },
+      { decision: 'clarify', route: 'ask', state: 'accepted', total: 3 },
+      { decision: 'unknown', route: 'detail', state: 'accepted', total: 1 },
+    ],
+    { detail: '详情', ask: '澄清' },
+    { accepted: '已受理', delivered: '已送达' },
+  )
+  for (const depth of [0, 1, 2, 3])
+    assert.equal(
+      model.data.filter((n) => n.depth === depth).reduce((sum, n) => sum + n.value, 0),
+      6,
+    )
+  const chart = charts.init(null, null, { renderer: 'svg', ssr: true, width: 1080, height: 340 })
   try {
     chart.setOption(flowOption(model))
     const svg = chart.renderToSVGString()
     assert.match(svg, /结合上文/)
     assert.match(svg, /未记录/)
     assert.doesNotMatch(svg, /NaN|undefined/)
-  } finally { chart.dispose() }
-  assert.deepEqual(graph([], {}, {}), {data:[],links:[]})
+  } finally {
+    chart.dispose()
+  }
+  assert.deepEqual(graph([], {}, {}), { data: [], links: [] })
+})
+
+test('user trace keeps only approved topics and scopes old and new rows by actor', async () => {
+  const env = fixture()
+  const phone = '139' + '0000' + '0000'
+  const secret = 'b'.repeat(64)
+  const lookup = createHmac('sha256', secret)
+    .update('mango-lookup-v1:' + phone)
+    .digest('hex')
+  const actor = 'f'.repeat(32)
+  const user = {
+    actor,
+    mask: '139****0000',
+    lookup,
+    incoming: summarize('想试试AI写真'),
+    outgoing: summarize('推荐AI写真'),
+  }
+  assert.equal(user.incoming, 'AI写真')
+  assert.equal(summarize('密码' + phone), '敏感内容已隐藏')
+  assert.equal(summarize('套餐', true), '敏感内容已隐藏')
+  for (const bad of [
+    { mask: phone },
+    { incoming: phone },
+    { outgoing: '<script>' },
+    { body: 'hello' },
+    { lookup: 'oops' },
+  ])
+    assert.equal((await send(env, [{ ...row, user: { ...user, ...bad } }])).status, 400)
+  assert.equal(
+    (
+      await send(env, [
+        { ...row, user },
+        { ...row, id: 'b'.repeat(32), user: { actor } },
+        {
+          ...row,
+          id: 'c'.repeat(32),
+          user: { ...user, actor: 'c'.repeat(32), lookup: 'd'.repeat(64) },
+        },
+      ])
+    ).status,
+    204,
+  )
+  const view = await read(env, 'actor=' + actor)
+  assert.equal(view.summary.total, 2)
+  assert.equal(view.groups[0].total, 2)
+  assert.equal(view.flow[0].total, 2)
+  assert.ok(!JSON.stringify(view).includes(lookup))
+  env.MANGO_AUDIT_LOOKUP_KEY = secret
+  env.DASH_AUTH = JSON.stringify({ login: 'tester:fixture', key: randomUUID() })
+  const origin = new URL(path).origin
+  const post = (url, body, cookie = '', from = origin, type = 'text/plain') =>
+    onRequest({
+      env,
+      request: new Request(origin + url, {
+        method: 'POST',
+        headers: { origin: from, cookie, 'content-type': type, 'content-length': String(body.length) },
+        body,
+      }),
+    })
+  const login = await post(
+    '/login',
+    'username=tester&password=fixture',
+    '',
+    origin,
+    'application/x-www-form-urlencoded',
+  )
+  const cookie = login.headers.get('set-cookie').split(';')[0]
+  const api = '/api/mango-user'
+  assert.equal((await post(api, phone)).status, 401)
+  assert.equal((await post(api, phone, cookie, 'https://other.test')).status, 403)
+  const match = await post(api, phone, cookie)
+  assert.match(match.headers.get('cache-control'), /no-store/)
+  assert.deepEqual(await match.json(), { actors: [actor] })
+  assert.deepEqual(await (await post(api, '13911110000', cookie)).json(), { actors: [] })
+  assert.equal((await post(api, '0000', cookie)).status, 400)
+  for (let i = 0; i < 7; i++) await post(api, phone, cookie)
+  assert.equal((await post(api, phone, cookie)).status, 429)
 })

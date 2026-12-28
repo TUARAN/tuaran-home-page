@@ -1,11 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { IconCalendarEvent } from '@tabler/icons-react'
+import { IconArrowUpRight, IconCalendarEvent } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 
 import HomeSectionCouplet from './HomeSectionCouplet'
-import { HomeSectionIconGlyph, HomeSectionIconLink } from './HomeSectionIconAction'
+import styles from './HomeRechargeCard.module.css'
 import { T } from './LocaleProvider'
 import {
   CODEX_RESET_PATH,
@@ -61,34 +61,38 @@ export default function HomeCodexResetCard() {
   const summary = subline ? `${headline} · ${subline}` : headline
 
   return (
-    <section className="home-section home-codex-reset-panel" aria-label="Codex reset">
-      <div className="home-codex-reset-panel-head home-heading-with-couplet">
-        <div>
-          <p className="home-kicker">Codex Reset</p>
-          <h2 className="home-section-title">
-            <T zh="CodeX 重置日历" en="CodeX reset calendar" />
-          </h2>
-        </div>
-        <HomeSectionCouplet section="resetCalendar" />
-        <HomeSectionIconLink href={CODEX_RESET_PATH} tone="resetCalendar" aria-label="查看 Codex 重置日历详情" title="详情">
-          <HomeSectionIconGlyph icon={IconCalendarEvent} />
-        </HomeSectionIconLink>
-      </div>
-
+    <section className={styles.promo} aria-label="Codex 重置日历">
       <Link
         href={CODEX_RESET_PATH}
-        className="home-codex-reset-strip group no-underline"
-        aria-label={hasFeatured ? `Codex 重置：${kicker} ${summary}` : `Codex 重置：${summary}`}
+        className={styles.card}
+        aria-label={`Codex 重置日历，${kicker}，${summary}`}
         data-analytics-event="entry_click"
         data-analytics-surface="home_codex_reset"
         data-analytics-destination-kind="tool"
         data-analytics-destination-id="codex-reset"
       >
-        <span className="home-codex-reset-strip-main">
-          <span className="home-codex-reset-strip-date">{headline}</span>
-          {subline ? <span className="home-codex-reset-strip-window">{subline}</span> : null}
+        <div className={styles.heading}>
+          <h2 className="font-serif">
+            <T zh="Codex 重置日历" en="Codex reset calendar" />
+          </h2>
+          <span className={styles.tag}>{kicker}</span>
+        </div>
+        <div className={styles.copy}>
+          <HomeSectionCouplet section="resetCalendar" />
+        </div>
+        <svg className={styles.orbit} aria-hidden="true" viewBox="0 0 144 108" fill="none" stroke="currentColor">
+          <circle cx="72" cy="54" r="49" strokeDasharray="1 5.41" strokeWidth="3" />
+          <circle cx="72" cy="54" r="40" fill="var(--sem-warn-bg)" />
+          <IconCalendarEvent x="45" y="27" size={54} stroke={1.45} />
+          <path d="M119 8q0 10 10 10-10 0-10 10 0-10-10-10 10 0 10-10Z" fill="currentColor" />
+        </svg>
+        <span className={styles.action}>
+          <span>{summary}</span>
+          <span className="inline-flex shrink-0 items-center gap-1">
+            <T zh="查看日历" en="Calendar" />
+            <IconArrowUpRight size={16} aria-hidden="true" />
+          </span>
         </span>
-        <span className={`home-codex-reset-strip-badge is-${model.kind}`}>{kicker}</span>
       </Link>
     </section>
   )

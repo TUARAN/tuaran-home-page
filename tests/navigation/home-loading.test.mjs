@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import test from 'node:test'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import * as codexResets from '../../lib/ai/codexResets.js'
 import * as engine from '../../lib/home/homeRecommendationEngine.js'
 import * as contactChannels from '../../lib/site/contactChannels.js'
 import * as shopCatalog from '../../lib/shop/shopCatalog.js'
@@ -20,6 +21,7 @@ const dependencies = {
   'react-dom': require('react-dom'),
   './HomeFilm.module.css': { nodes: 'nodes', sweep: 'sweep' },
   './HomeRechargeCard.module.css': { card: 'card' },
+  '../../../lib/ai/codexResets': codexResets,
   '../../../lib/shop/shopCatalog': shopCatalog,
   '../../../lib/transit/transitSource': { TRANSIT_OVERVIEW_PATH: '/transit-overview' },
   '../../../lib/transit/transitSource.js': { TRANSIT_OVERVIEW_PATH: '/transit-overview' },
@@ -342,4 +344,18 @@ test('home featured reading keeps the first painted batch after the recommendati
   assert.doesNotMatch(clientSource, /if \(Array\.isArray\(data\?\.catalog\)\) setCatalog\(data\.catalog\)/)
   assert.match(catalogSource, /researchPublicSummary\(entry\)/)
   assert.match(knowledgeSource, /researchPublicSummary\(entry\)/)
+})
+
+test('首页日历整卡链接到日历，Beta 图解提供微信联系且没有任务表单', async () => {
+  const Calendar = (await loadComponent('HomeCodexResetCard')).default
+  const card = renderToStaticMarkup(React.createElement(Calendar))
+  assert.equal(card.match(/<a /g)?.length, 1)
+  assert.match(card, /href="\/codex-reset"[^>]*>[\s\S]*?Codex 重置日历[\s\S]*?查看日历<\/span>/)
+  dependencies['../../components/WeChatContact'] = (await loadComponent('WeChatContact')).default
+  const Market = (await loadComponent('../codex-reset/market/Market')).default
+  const guide = renderToStaticMarkup(React.createElement(Market))
+  assert.match(guide, /Beta 版/)
+  assert.match(guide, /<figure>[\s\S]*?提出需求[\s\S]*?补测试[\s\S]*?核对结果[\s\S]*?<\/figure>/)
+  assert.match(guide, /复制微信号/)
+  assert.doesNotMatch(guide, /<(form|input|select|textarea)\b|任务大厅/)
 })

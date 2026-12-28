@@ -54,6 +54,7 @@ test('login is fail-closed on missing configuration and protects assets and APIs
   assert.equal((await login('fixture', 'https://other.test')).status, 403)
 })
 test('host-only session validates signature, expiry, logout and cache policy', async () => {
+  assert.equal((await page('/message-audit')).status, 303)
   const response = await login('fixture')
   assert.equal(response.status, 303)
   const set = response.headers.get('set-cookie')
@@ -90,6 +91,9 @@ test('only the public shell and coarse summary are anonymous', async () => {
     assert.equal((await page(path)).status, 200)
   }
   for (const path of [
+    '/api/mango-audit',
+    '/message-audit.js',
+    '/message-audit.css',
     '/card-lab',
     '/card-lab.js',
     '/card-lab.css',

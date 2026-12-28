@@ -97,9 +97,8 @@ test('H5 account page keeps sign-out only; shortcuts and display settings live i
   assert.match(settingsControlsSource, /pick\(locale, '语言', 'Language'\)/)
   assert.match(settingsControlsSource, /pick\(locale, '主题', 'Theme'\)/)
   assert.match(settingsControlsSource, /首页背景/)
-  // H5 信息流用重置日历卡片，桌面侧栏同款；不另挂分发 Skill 快捷卡
-  assert.match(pageSource, /className="home-masonry-item lg:hidden"[\s\S]{0,200}<HomeCodexResetCard/)
-  assert.match(pageSource, /<HomeCodexResetCard/)
+  // 手机端智充社在顶部轮播，日历排在精选内容之前。
+  assert.match(pageSource, /<HomeAllianceBanner[\s\S]*?<HomeCodexResetCard \/>[\s\S]*?<HomePrimaryColumnsClient/)
   assert.match(pageSource, /<HomeGrokStatusCard/)
   assert.doesNotMatch(pageSource, /home_distributor_mobile/)
 })

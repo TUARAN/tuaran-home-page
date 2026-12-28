@@ -63,7 +63,7 @@ async function loadComponent(name) {
 
 test('桌面首页智充社在内容流单独展示，点击前不请求外站资源', async () => {
   const page = await readFile(new URL('../../app/(site)/page.jsx', import.meta.url), 'utf8')
-  assert.match(page, /<HomeMasonry>[\s\S]*?<div className="home-masonry-item home-recharge-desktop">\s*<HomeRechargeCard site=\{rechargeSite\} \/>\s*<\/div>[\s\S]*?<\/HomeMasonry>/)
+  assert.match(page, /<HomeMasonry>\s*<div className="home-masonry-item">\s*<div className="flex min-w-0 flex-col gap-4">\s*<div className="home-recharge-desktop">\s*<HomeRechargeCard site=\{rechargeSite\} \/>\s*<\/div>\s*<HomeCodexResetCard \/>/)
   assert.doesNotMatch(page, /低价 Codex 直充/)
   dependencies['./WeChatContact'] = (await loadComponent('WeChatContact')).default
   const Card = (await loadComponent('HomeRechargeCard')).default

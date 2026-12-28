@@ -86,6 +86,7 @@ test('directory highlights only the visible project, closes on selection and Esc
 
 test('introduction groups four destinations by project and keeps the service snapshot under Mango', () => {
   assert.match(html, /<h1>OAS 智能体联调介绍<\/h1>/)
+  assert.match(html, /本联调平台承载两项联调，分别是 OAS × Chatbot 和 OAS × 芒果卡。/)
   const projects = [...html.matchAll(/<nav aria-label="(OAS × [^"]+)">([\s\S]*?)<\/nav>/g)]
   assert.deepEqual(projects.map(([, name, content]) => [
     name, ...Array.from(content.matchAll(/href="#([^"]+)"/g), m => m[1]),

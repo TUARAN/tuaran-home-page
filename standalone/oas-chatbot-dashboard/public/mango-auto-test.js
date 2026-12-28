@@ -30,7 +30,7 @@ export const cases = [
   },
   {
     id: 'drama', question: '最近黄轩的剧是什么', title: '近期剧集',
-    expect: '检索黄轩近期参演的剧集，给出剧名和来源', routes: ['net_search'],
+    expect: '给出黄轩近期剧名和来源，有云包场时仅推荐同名活动', routes: ['net_search'],
     check: text => /黄轩/.test(text) && citedWork(text),
   },
 ]
@@ -45,7 +45,15 @@ export function assess(item, result) {
   if (route === 'net_error') return ['fail', '联网查询失败']
   if (!item.routes.includes(route)) return ['fail', '未进入预期分支']
   if (!text?.trim()) return ['fail', '未返回答复']
-  if (cards.length && item.routes.some(r => r.startsWith('net_'))) return ['fail', '公开查询返回了非预期卡片']
+  if (cards.length && route.startsWith('net_')) {
+    if (item.id !== 'drama') return ['fail', '公开查询返回了非预期卡片']
+    const main = text.split(/来源[：:]/)[0]
+    const titles = new Set(Array.from(main.matchAll(/《([^《》\n]+)》/g), m => m[1]))
+    if (cards.length !== 1 || titles.size !== 1 || cards[0] !== [...titles][0] + '云包场')
+      return ['fail', '云包场卡片与答复中的剧名不匹配']
+    if (!/云包场/.test(main) || !/观影券|领券/.test(main) || /(?:上方|下方|上面|下面)的?卡片/.test(main))
+      return ['fail', '缺少云包场权益说明或使用了卡片位置提示']
+  }
   if (item.id === 'show' && !/芒果|mgtv|湖南卫视/i.test(text))
     return ['review', '答复未明确节目与芒果平台的关联']
   if (!item.check(text, cards)) {

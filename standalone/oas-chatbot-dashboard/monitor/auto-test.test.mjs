@@ -69,3 +69,19 @@ test('stop, session expiry and throttling prevent remaining calls', async () => 
     assert.deepEqual(updates, status ? ['running', 'paused'] : ['running'])
   }
 })
+
+test('only a single matching screening benefit can accompany a cited drama answer', () => {
+  const text = '黄轩主演《示例剧》。想追这部剧的话，可以看看云包场还有没有观影券。\n来源：示例'
+  const card = '示例剧云包场'
+  const check = (cards, answer = text, i = 5) => assess(cases[i], { ...samples[i], text: answer, cards })[0]
+  assert.equal(check([card]), 'pass')
+  assert.equal(check([], samples[5].text), 'pass')
+  assert.equal(check([card, card]), 'fail')
+  assert.equal(check(['别的剧云包场']), 'fail')
+  assert.equal(check(['AI写真']), 'fail')
+  assert.equal(check([card], samples[5].text), 'fail')
+  assert.equal(check([card], text.replace('云包场', '下方卡片的云包场')), 'fail')
+  assert.equal(check([card], text.replace('黄轩', '黄轩和《其他剧》')), 'fail')
+  assert.equal(check([card], samples[4].text, 4), 'fail')
+  assert.equal(check([card], samples[1].text, 1), 'fail')
+})

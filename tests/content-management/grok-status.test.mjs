@@ -124,7 +124,7 @@ test('routes, homepage card, and API follow the Codex monitor pattern without re
   assert.match(client, /不猜测下一次故障/)
   assert.match(seo, /status\.x\.ai/)
   assert.match(home, /<HomeGrokStatusCard/)
-  assert.match(home, /<HomeCodexResetCard[\s\S]{0,400}<HomeGrokStatusCard/)
+  assert.match(home, /<HomeCodexResetCard[\s\S]*?<HomeGrokStatusCard/)
   assert.doesNotMatch(codexHome, /<HomeGrokStatusCard[\s\S]{0,80}<HomeCodexResetCard/)
   assert.match(api, /XAI_STATUS_FEED_URL/)
   assert.match(api, /source: 'fallback'/)

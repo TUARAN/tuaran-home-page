@@ -475,8 +475,13 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
       <HomeAllianceBanner rechargeSite={rechargeSite} />
       <FestivalBanner />
       <HomeMasonry>
-        <div className="home-masonry-item home-recharge-desktop">
-          <HomeRechargeCard site={rechargeSite} />
+        <div className="home-masonry-item">
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="home-recharge-desktop">
+              <HomeRechargeCard site={rechargeSite} />
+            </div>
+            <HomeCodexResetCard />
+          </div>
         </div>
         <div className="home-masonry-item">
           {/* 让短片跟着精选列表排版，避免多栏瀑布流将它提前填入首屏。 */}
@@ -484,9 +489,6 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
             <HomePrimaryColumnsClient featuredReading={featuredReading} />
             <HomeFilm />
           </div>
-        </div>
-        <div className="home-masonry-item lg:hidden">
-          <HomeCodexResetCard />
         </div>
         <div className="home-masonry-item lg:hidden">
           <HomeGrokStatusCard />
@@ -519,10 +521,6 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
 
         <aside className="home-masonry-item home-side-stack hidden lg:block">
           <ProfileCard />
-        </aside>
-
-        <aside className="home-masonry-item home-side-stack hidden lg:block">
-          <HomeCodexResetCard />
         </aside>
 
         <aside className="home-masonry-item home-side-stack hidden lg:block">

@@ -1,3 +1,4 @@
+import { contentKeyFor } from '../../../../lib/content/contentKey.mjs'
 import Link from 'next/link'
 
 import ArticleComments from '../../components/ArticleComments'
@@ -180,7 +181,7 @@ export default function CntWhitepaperPage() {
         <div id="comments" className="scroll-mt-24 rounded-2xl border border-[#d6cdbf] bg-[#faf8f2] px-5 py-6 dark:border-[#293441] dark:bg-[#121a23]">
           <h2 className="font-serif text-2xl font-semibold">阅读反馈</h2>
           <p className="mt-2 max-w-3xl text-sm leading-7 text-[#625d54] dark:text-[#aaa49a]">分配、挖矿、销毁、治理或合约模块有哪一条需要改，直接写在这里。</p>
-          <ArticleComments articleKey={`resource:${RESOURCE_SLUG}`} />
+          <ArticleComments articleKey={contentKeyFor('resource', RESOURCE_SLUG)} />
         </div>
       </section>
     </main>

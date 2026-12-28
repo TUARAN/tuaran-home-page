@@ -16,6 +16,8 @@ const states = {
   unconfirmed: '受理待确认',
 }
 const routes = {
+  safety: '安全处置',
+  reset: '重置会话',
   business: '业务问答',
   play: '指定玩法',
   list: '玩法推荐',
@@ -61,6 +63,56 @@ function el(tag, text, cls = '') {
   node.textContent = text
   node.className = cls
   return node
+}
+const levels = { normal: '正常', review: '可疑', high: '高风险' }
+const reasons = {
+  none: '未命中风险规则',
+  prompt: '提示词干预',
+  access: '越权请求',
+  privacy: '个人信息',
+  output: '敏感输出',
+  claim: '资费待核实',
+}
+const actions = { allow: '放行', deny: '拒绝', safe: '安全回复', reset: '重置会话' }
+function safetyCells(x, section) {
+  const s = x.safety
+  if (!s) return [el('td', '未记录'), el('td', '—')]
+  const risk = el('td', levels[s.level] + ' · ' + actions[s.action], 'risk-' + s.level)
+  if (s.risk !== 'none') risk.append(el('small', reasons[s.risk]))
+  const thread = el('td', '')
+  const follow = el('button', s.sid.slice(0, 8) + ' · 第 ' + s.turn + ' 轮')
+  follow.title = '仅看此会话'
+  follow.onclick = () => track(x.user ? [x.user.actor] : [], s.sid)
+  thread.append(follow)
+  section.append(
+    el('p', '安全检查　' + reasons[s.risk] + ' · ' + actions[s.action]),
+    el(
+      'p',
+      '会话　' +
+        s.sid +
+        ' · 第 ' +
+        s.turn +
+        ' 轮 · ' +
+        (s.history ? '已引用上文或复用线程' : '未引用上文') +
+        ' · ' +
+        (s.expires ? '该轮后预计到期 ' + time(s.expires) : '会话已结束'),
+    ),
+    el(
+      'p',
+      '模型请求　' +
+        s.calls +
+        ' 次　·　联网请求　' +
+        s.web +
+        ' 次　·　Token　' +
+        (s.tokens ?? '用量不完整'),
+    ),
+    el('small', '请求次数含重试，命中缓存不增加联网次数。Token 仅汇总网关实际返回的总量。'),
+  )
+  return [risk, thread]
+}
+$('#exit-session').onclick = () => {
+  form.elements.sid.value = ''
+  search()
 }
 let chart
 function renderFlow(flow, total) {
@@ -120,6 +172,28 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
     $('#flow-wrap').hidden = true
     $('#flow-summary').parentElement.open = true
   }
+  $('#coverage').textContent = s.assessed
+    ? '已检查 ' +
+      s.assessed +
+      ' / ' +
+      s.total +
+      ' 条　·　可疑 ' +
+      s.review +
+      '　·　高风险 ' +
+      s.high +
+      '　·　已处置 ' +
+      s.protected +
+      '　·　会话 ' +
+      s.sessions
+    : s.total
+      ? '所选消息暂无 P0 采集记录'
+      : '所选范围没有消息'
+  $('#safety-stage').textContent = s.assessed
+    ? '规则和会话隔离已通过模拟测试。所选范围已收到带 P0 字段的记录，未记录的消息不计入风险统计。'
+    : '规则和会话隔离已通过模拟测试。所选范围暂无采集证据，无法确认实际处置。'
+  const session = new URLSearchParams(filter).get('sid')
+  $('#exit-session').hidden = !session
+  $('#exit-session').textContent = session ? '会话 ' + session.slice(0, 8) + ' × 取消会话筛选' : ''
   const stats = [
     ['上行消息', s.total],
     ['平台受理', s.accepted],
@@ -157,7 +231,7 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
       cell = el('td', '', 'detail'),
       button = el('button', '展开')
     more.hidden = true
-    cell.colSpan = 9
+    cell.colSpan = 11
     const section = el(
       'section',
       '编号 ' +
@@ -215,6 +289,7 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
     row.append(
       arrived,
       sender,
+      ...safetyCells(x, section),
       el('td', x.id.slice(0, 10)),
       el('td', routes[x.route]),
       el('td', kinds[x.kind] + (x.count ? ' × ' + x.count : '')),
@@ -271,18 +346,20 @@ async function load(target = cursors, query = filter) {
   } catch {
     if (seq !== request) return
     actors = new URLSearchParams(filter).getAll('actor')
+    form.elements.sid.value = new URLSearchParams(filter).get('sid') || ''
     notice.className = 'error'
     notice.textContent = '审计数据读取失败，结果未更新。请稍后刷新。'
   }
 }
 let actors = []
 let lookupSeq = 0
-function track(ids) {
+function track(ids, sid = '') {
   lookupSeq++
   actors = ids
   for (const field of form.elements) {
     if (field.name) field.value = field.name === 'hours' ? '720' : ''
   }
+  form.elements.sid.value = sid
   $('#phone').value = ''
   search()
 }
@@ -341,6 +418,7 @@ form.onsubmit = (e) => {
   search()
 }
 form.onreset = () => {
+  form.elements.sid.value = ''
   actors = []
   setTimeout(search, 0)
 }

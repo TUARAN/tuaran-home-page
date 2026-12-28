@@ -38,6 +38,27 @@
         <small>点击用户编号可查看近 30 天会话，历史消息可能缺少号码或主题。</small>
         <span role="status" id="lookup-result"></span>
       </form>
+      <section id="security" aria-labelledby="security-title">
+        <div class="row">
+          <h2 id="security-title">安全与会话管理</h2>
+          <span id="coverage" role="status">正在读取安全记录…</span>
+        </div>
+        <details>
+          <summary>现状、P0 验收与后续规划</summary>
+          <p>现有链路按发送方区分用户，消息串行处理，业务上下文保留 10 分钟。看板支持查询近 30 天的脱敏记录。风险等级反映规则命中情况，无法据此认定用户有攻击意图。</p>
+          <h3>P0 · 安全与隔离</h3>
+          <p id="safety-stage">规则和会话隔离已通过模拟测试，正式采集状态以查询结果为准。</p>
+          <ul>
+            <li>输入检查 · 识别提示词干预、越权和个人信息风险。高风险请求直接拒绝，隐私请求提示改用官方渠道。</li>
+            <li>会话管理 · 同一发送方连续提问按轮次编号。空闲 10 分钟、会话被移出缓存或服务重启后另开会话。发送“清空会话”只重置本人上下文，保留审计记录。</li>
+            <li>用户隔离 · 闲聊与通识使用各自的模型线程，分类、业务回答与检索摘要使用独立请求。看板会话编号用于关联消息。</li>
+            <li>输出检查 · 发送前检查敏感信息及与选定资料不符的资费数字，命中后改用安全回复。规则无法覆盖所有错误陈述。</li>
+          </ul>
+          <p>验收覆盖不同发送方交替追问、同一用户切换场景、主动重置、超时、敏感回复与用量缺失。风险处置与终端送达分别统计。进入队列前被限流或去重的消息、订阅号直接处理的消息不计入。旧消息不补判。</p>
+          <h3>P1 · 规划中</h3>
+          <p>按用户并发、模型额度预算、异常频率处置和分权管理。当前共享账号仅可查询，不能重置其他用户的会话。</p>
+        </details>
+      </section>
       <form id="filters" method="post">
         <label
           >时间范围<select name="hours">
@@ -64,6 +85,13 @@
           </select></label
         >
         <label
+          >安全等级<select name="level">
+            <option value="">全部等级</option>
+            <option value="normal">正常</option>
+            <option value="review">可疑</option>
+            <option value="high">高风险</option>
+          </select></label>
+        <label
           >审计编号<input
             name="id"
             placeholder="前 4 位或更多"
@@ -72,8 +100,10 @@
             pattern="[a-fA-F0-9]{4,32}"
             autocomplete="off"
         /></label>
+        <input name="sid" type="hidden" />
         <button type="submit">查询</button><button type="reset">重置</button>
       </form>
+      <button type="button" id="exit-session" hidden></button>
       <section class="panel flow" aria-labelledby="flow-heading">
         <div class="row">
           <h2 id="flow-heading">消息如何分流</h2>
@@ -97,7 +127,7 @@
       <section class="panel">
         <div class="row">
           <h2>上行记录</h2>
-          <span>北京时间 · 点击查看阶段耗时</span>
+          <span>北京时间 · 展开查看耗时和用量，点击会话编号筛选</span>
         </div>
         <div class="scroll" tabindex="0">
           <table>
@@ -105,6 +135,8 @@
               <tr>
                 <th>收到时间</th>
                 <th>上行用户</th>
+                <th>安全处置</th>
+                <th>会话 / 轮次</th>
                 <th>审计编号</th>
                 <th>分支</th>
                 <th>回复</th>

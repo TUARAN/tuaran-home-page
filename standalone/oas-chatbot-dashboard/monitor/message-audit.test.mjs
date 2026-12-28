@@ -286,3 +286,112 @@ test('user trace keeps only approved topics and scopes old and new rows by actor
   for (let i = 0; i < 7; i++) await post(api, phone, cookie)
   assert.equal((await post(api, phone, cookie)).status, 429)
 })
+
+test('signed safety events separate missing usage and old messages from measured zero', async () => {
+  const env = fixture()
+  const sid = '1'.repeat(32)
+  const safety = {
+    sid,
+    turn: 1,
+    expires: now + 600000,
+    history: false,
+    level: 'normal',
+    risk: 'none',
+    action: 'allow',
+    calls: 2,
+    web: 1,
+    tokens: null,
+  }
+  const high = {
+    ...safety,
+    turn: 2,
+    level: 'high',
+    risk: 'prompt',
+    action: 'deny',
+    expires: null,
+    calls: 0,
+    web: 0,
+    tokens: 0,
+  }
+  const events = [
+    { ...row, safety },
+    { ...row, id: 'b'.repeat(32), route: 'safety', safety: high },
+    { ...row, id: 'c'.repeat(32) },
+  ]
+  assert.equal((await send(env, events)).status, 204)
+  const view = await read(env)
+  assert.equal(view.summary.total, 3)
+  assert.equal(view.summary.assessed, 2)
+  assert.equal(view.summary.high, 1)
+  assert.equal(view.summary.protected, 1)
+  assert.equal(view.summary.sessions, 1)
+  assert.equal((await read(env, 'sid=' + sid)).summary.total, 2)
+  const filtered = await read(env, 'sid=' + sid + '&level=high')
+  assert.equal(filtered.summary.total, 1)
+  assert.equal(filtered.rows[0].safety.tokens, 0)
+  assert.equal(filtered.flow[0].route, 'safety')
+  assert.equal((await read(env, 'level=normal')).rows[0].safety.tokens, null)
+  for (const patch of [
+    { body: 'secret' },
+    { turn: 0 },
+    { level: 'bad' },
+    { risk: 'privacy' },
+    { calls: -1 },
+    { action: 'deny' },
+    { sid: 'free text' },
+    { tokens: -1 },
+    { history: 'true' },
+    { risk: 'constructor' },
+  ]) {
+    assert.equal((await send(env, [{ ...row, safety: { ...safety, ...patch } }])).status, 400)
+  }
+  for (const query of ['level=untrusted', 'sid=x']) {
+    assert.equal((await listAudit(new URL(path + '?' + query), env, {})).status, 400)
+  }
+  const assets = new Map(bundle())
+  assert.match(assets.get('/message-audit')[1], /安全与会话管理/)
+  assert.match(assets.get('/message-audit.js')[1], /用量不完整/)
+})
+
+test('receipt revisions preserve session scope and do not count retries twice', async () => {
+  const env = fixture()
+  const safety = {
+    sid: 'f'.repeat(32),
+    turn: 1,
+    expires: now + 600000,
+    history: false,
+    level: 'normal',
+    risk: 'none',
+    action: 'reset',
+    calls: 0,
+    web: 0,
+    tokens: 0,
+  }
+  const msg = { ...row, route: 'reset', safety, decision: 'rule', user: { actor: 'e'.repeat(32) } }
+  const delivered = { ...msg, revision: 2, state: 'delivered', channel: '5G', delivered: 234 }
+  const other = {
+    ...row,
+    id: 'b'.repeat(32),
+    route: 'safety',
+    safety: {
+      ...safety,
+      sid: 'c'.repeat(32),
+      level: 'review',
+      risk: 'privacy',
+      action: 'safe',
+      expires: null,
+    },
+  }
+  for (const event of [msg, delivered, msg, other]) assert.equal((await send(env, [event])).status, 204)
+  const all = await read(env)
+  assert.equal(all.summary.assessed, 2)
+  assert.equal(all.summary.review, 1)
+  const session = await read(env, 'actor=' + msg.user.actor + '&sid=' + safety.sid)
+  assert.equal(session.summary.total, 1)
+  assert.equal(session.summary.delivered, 1)
+  assert.equal(session.rows[0].safety.action, 'reset')
+  assert.equal(
+    (await read(env, 'actor=' + msg.user.actor + '&sid=' + other.safety.sid)).summary.total,
+    0,
+  )
+})

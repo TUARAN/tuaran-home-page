@@ -55,6 +55,11 @@
         <button type="submit">查询</button><button type="reset">重置</button>
       </form>
       <section id="stats" aria-label="筛选范围汇总"></section>
+      <section class="panel" aria-labelledby="intent-heading">
+        <h2 id="intent-heading">意图与处理路径</h2>
+        <p>统计全部筛选结果。选择一项查看对应消息。异常按投递状态统计，模型超时后发出提示也可能送达。</p>
+        <div id="groups"></div>
+      </section>
       <section class="panel">
         <div class="row">
           <h2>上行记录</h2>

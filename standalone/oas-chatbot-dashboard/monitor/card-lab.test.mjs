@@ -14,14 +14,14 @@ const rows = Array.from({ length: 17 }, (_, i) => ({
   image: '',
   host: 'example.test',
 }))
-test('single card links, detail postback and safe text paths', () => {
+test('single card links, legacy detail text and safe text paths', () => {
   const item = select(rows, '示例12').items
   assert.equal(item[0], rows[11])
   const result = draft(item)
   const buttons = result.contents[0].message.generalPurposeCard.content.suggestions
-  const { k, t } = JSON.parse(buttons[1].reply.postback.data)
-  assert.ok(t)
-  assert.equal(select(rows, k).text, '玩法12 · 详情')
+  assert.deepEqual(buttons.map((x) => x.action.displayText), ['去体验'])
+  assert.ok(!JSON.stringify(draft(rows.slice(0, 5))).includes('问问详情'))
+  assert.equal(select(rows, '问问详情玩法12').text, '玩法12 · 详情')
   assert.ok(!JSON.stringify(result).includes('example.test'))
   for (const q of ['月租多少', '我还剩多少流量', '未收录', '']) assert.ok(select(rows, q).text)
   assert.throws(() => draft([]))
@@ -34,7 +34,7 @@ test('carousel pages cover every row once and wrap, with no empty link action', 
   const result = draft(pages[0].map((row) => ({ ...row, host: '' })))
   const list = result.contents[0].message.generalPurposeCardCarousel.content
   assert.equal(list.length, 5)
-  assert.equal(list[0].suggestions.length, 1)
+  assert.equal(list[0].suggestions.length, 0)
   assert.equal(JSON.parse(result.suggestions[0].reply.postback.data).p, 'float')
 })
 test('preview input stays private and cannot inject executable HTML', (t) => {

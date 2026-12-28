@@ -42,7 +42,6 @@ function show(input, offset = 0) {
           $('#notice').textContent = '模拟跳转 · ' + row.name + ' → ' + row.host
         }),
       )
-    card.append(button('问问详情', () => show('问问详情' + row.name)))
     track.append(card)
     const line = el('div', row.name)
     line.append(

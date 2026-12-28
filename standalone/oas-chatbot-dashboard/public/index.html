@@ -6,9 +6,9 @@
   <meta name="color-scheme" content="dark">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="googlebot" content="noindex, nofollow, noarchive">
-  <meta name="description" content="OAS × Chatbot 智能体对接记录可视化看板：对接要点、建设状态、版本时间线与验证记录。">
+  <meta name="description" content="OAS 智能体联调工作台，查看 Chatbot 专项测评与芒果卡智能体服务记录。">
   <meta name="theme-color" content="#10111b">
-  <title>OAS × Chatbot 联调工作台</title>
+  <title>OAS 智能体联调工作台</title>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/monitor.css">
 </head>
@@ -16,25 +16,34 @@
   <header class="workspace-bar">
     <div class="content-width workspace-row">
       <strong class="workspace-name"><span>OAS</span> 联调工作台</strong>
-      <nav class="workspace-nav" aria-label="工作区">
-        <a href="#monitor">服务巡检</a>
-        <a href="#openclaw-demo">芒果卡演示</a>
-        <a href="#evaluation">专项测评</a>
-        <a href="#overview">能力验收</a>
-        <a href="#versions">联调档案</a>
+      <nav class="workspace-nav" aria-label="智能体">
+        <a href="#monitor">Chatbot 智能体</a>
+        <a href="#openclaw-demo">芒果卡智能体</a>
       </nav>
       <div class="session">
         <a href="/">公开看板 ↗</a>
         <form action="/logout" method="post"><button>退出登录</button></form>
       </div>
     </div>
+    <nav class="content-width subnav project-menu" id="chatbot-menu" aria-label="Chatbot 智能体功能">
+      <a href="#monitor">服务巡检</a>
+      <a href="#evaluation">专项测评</a>
+      <a href="#overview">能力验收</a>
+      <a href="#versions">镜像档案</a>
+    </nav>
+    <nav class="content-width subnav project-menu" id="mango-menu" aria-label="芒果卡智能体功能" hidden>
+      <a href="#mango-services">服务现状</a>
+      <a href="#mango-versions">镜像档案</a>
+      <a href="#mango-inventory">语料与接口</a>
+      <a href="#demo-title">消息演示</a>
+    </nav>
   </header>
   <main id="top">
     <div class="content-width query-bar">
       <strong>巡检数据</strong>
       <div class="controls">
         <label>环境 <select id="environment"><option value="uat">测试环境 UAT</option><option value="production">正式环境</option></select></label>
-        <label>历史范围 <select id="hours"><option value="24">24 小时</option><option value="168">7 天</option><option value="720">30 天</option></select></label>
+        <label>历史范围 <select id="hours"><option value="24">24 小时</option><option value="168" selected>7 天</option><option value="720">30 天</option></select></label>
         <button id="reload" type="button">刷新</button>
       </div>
     </div>
@@ -68,11 +77,13 @@
         <p>正式环境在双数小时第 5 分钟检查两套 OpenClaw 的存活与就绪、芒果卡回调验签及平台入口。验签仅核对随机应答，不发送消息。Chatbot、模型、两库、沙箱和存储待接入正式线专用实例及测试资源，未测不计入通过率。</p>
         <p>UAT 在 Mac 本地双数整点执行，网站只展示同步后的结果。Mac 休眠或离线可能导致缺测或延迟同步。12 月 22 日 12:00 起，健康检查核对 Chatbot 1.0.10 和 AgentScope 2.0.13，校验通过后检查登录和应用接口。GLM-5.3 直连使用 Mac 上的独立模型凭证，Chatbot 模型调试使用运行中实例的凭证。两项分别计时。沙箱使用 MCP 上传、执行、下载并释放临时实例，不经过模型。网络磁盘检查空间列表权限，本地持久卷未接入。</p>
         <p>UAT 记忆使用固定基准与随机无关问题，覆盖检查会短暂创建独立记录，按原 ID 更新并核对召回，随后删除。若发现残留会暂停该类写入。知识库检查发布说明中的预期内容。未执行项不计为通过，时长包含重试和异步等待。</p>
-        <p>版本与联调验证记录汇总截至 2026 年 12 月 23 日 16:05 的双环境联调记录。</p>
+        <p><a href="#versions">Chatbot 镜像档案</a>收录版本、测评时间线和历史联调记录。</p>
       </details>
     </section>
     </div>
-    <div data-view="openclaw-demo"><!-- openclaw-demo --></div>
+    <div data-view="openclaw-demo">
+      <!-- openclaw-demo -->
+    </div>
     <div data-view="evaluation"><!-- evaluation --></div>
     <div data-view="overview">
       <nav class="content-width subnav" aria-label="能力验收">
@@ -190,18 +201,18 @@
 
     </div>
     <div data-view="versions">
-      <nav class="content-width subnav" aria-label="联调档案">
-        <a href="#versions">版本与联调验证记录</a><a href="#tests">验证记录</a>
-        <a href="#chapters">原始对接记录</a><a href="#iterations">站点更新日志</a>
+      <nav class="content-width subnav" aria-label="Chatbot 镜像档案">
+        <a href="#versions">镜像版本</a><a href="#tests">验证记录</a>
+        <a href="#chapters">原始对接记录</a>
       </nav>
     <section class="section" id="versions">
       <div class="content-width">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">05 / 镜像版本与测评时间线</p>
-            <h2>版本与联调验证记录</h2>
+            <p class="eyebrow">Chatbot / AgentScope</p>
+            <h2>Chatbot 智能体 · 镜像档案</h2>
           </div>
-          <p>版本日期按首次联调记录标注。看板功能更新见<a href="#iterations">站点更新日志</a>。</p>
+          <p>仅列 Chatbot 镜像，日期按首次联调记录标注。</p>
         </div>
         <div class="version-layout">
           <div class="version-list" id="version-list"></div>
@@ -247,8 +258,8 @@
       </div>
     </section>
 
-    <div class="content-width"><!-- iterations --></div>
     </div>
+    <div data-view="iterations" class="content-width"><!-- iterations --></div>
     <footer class="site-footer">
       <div class="content-width footer-inner">
         <div>
@@ -257,6 +268,7 @@
           <p id="footer-disclaimer"></p>
           <p id="daily-visits" hidden></p>
         </div>
+        <a href="#iterations">站点更新日志</a>
         <a href="#monitor" id="back-top">回到顶部 ↑</a>
       </div>
     </footer>

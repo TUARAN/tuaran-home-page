@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="robots" content="noindex,nofollow,noarchive" />
-    <title>OAS × Chatbot · 联调概览</title>
+    <title>OAS 智能体联调介绍 · Chatbot 与芒果卡</title>
     <link rel="stylesheet" href="/overview.css" />
     <link rel="stylesheet" href="/panel.css" />
     <script defer src="/charts.js"></script>
@@ -14,29 +14,42 @@
   <body>
     <aside class="directory" aria-label="页面目录">
       <div class="directory-head">
-        <a href="#intro" class="brand"><span aria-hidden="true">O</span>OAS × Chatbot</a>
+        <a href="#intro" class="brand"><span aria-hidden="true">O</span><span>OAS 智能体联调<small>智能消息室</small></span></a>
         <button type="button" id="menu-toggle" aria-controls="directory-links" aria-expanded="false">目录</button>
       </div>
       <nav id="directory-links" aria-label="联调看板">
-        <a href="#intro" aria-current="location"><span>01</span>联调概览</a>
-        <a href="#monitor"><span>02</span>正式线/测试线服务巡检</a>
-        <a href="#history" class="sub-link">服务状态与历史</a>
-        <a href="#response-time" class="sub-link">响应耗时</a>
-        <a href="#openclaw-demo"><span>03</span>芒果卡智能体演示验证</a>
-        <a href="#evaluation"><span>04</span>AgentScope 专项测评</a>
-        <a href="#iterations"><span>05</span>站点更新日志</a>
+        <a href="#chatbot-heading">OAS × Chatbot</a>
+        <a href="#mango-heading">OAS × 芒果卡</a>
       </nav>
       <a class="login-link" href="/login">登录查看详情 ↗</a>
     </aside>
     <main>
       <section class="intro" id="intro">
-        <h1>智能体联调概览</h1>
-        <p>
-          联调基于 OAS 智能体平台和采用 AgentScope 框架的 Chatbot，在 OAS 平台运行多个镜像，验证模型对话、记忆与知识检索、沙箱和存储等能力。
-        </p>
-        <p>公开结果已脱敏，展示巡检状态、耗时趋势与专项验收进度。实例标识、接口地址和排障记录不对外展示。</p>
+        <h1>OAS 智能体联调介绍</h1>
+        <p>本联调平台承载两项联调，分别是 OAS × Chatbot 和 OAS × 芒果卡。</p>
+        <div class="projects">
+          <nav aria-label="OAS × Chatbot">
+            <h2>OAS × Chatbot</h2>
+            <p>基于 AgentScope 框架，涵盖模型对话、记忆与知识检索、工具调用、沙箱执行和文件存储。</p>
+            <a href="#monitor"><span>01</span>双线服务巡检</a>
+            <p>对照正式线与测试线的运行状态、历史记录和响应耗时。</p>
+            <a href="#evaluation"><span>02</span>AgentScope 专项测评</a>
+            <p>查看各项能力的验收标准、实测结果和待验证项目。</p>
+          </nav>
+          <nav aria-label="OAS × 芒果卡">
+            <h2>OAS × 芒果卡</h2>
+            <p>基于 OpenClaw 和新消息订阅号，涵盖关键词回复、消息接收、回调验签、智能问答和消息下发。</p>
+            <a href="#mango-services"><span>03</span>镜像与服务现状</a>
+            <p>对比官方基础镜像与自定义镜像，查看服务是否就绪、回调验签是否通过。</p>
+            <a href="#openclaw-demo"><span>04</span>芒果卡智能体演示验证</a>
+            <p>跟踪手机上行、模型答复、平台受理和终端送达，区分各环节的验证结果。</p>
+          </nav>
+        </div>
+        <p class="notice">公开结果已脱敏。实例标识、接口地址和排障记录仅在授权范围内查看。</p>
         <p>如有问题，请联系 <a href="tel:19802021453">19802021453</a></p>
       </section>
+      <section aria-labelledby="chatbot-heading">
+        <h2 class="project-heading" id="chatbot-heading">OAS × Chatbot</h2>
       <section class="content-width" id="monitor" aria-labelledby="monitor-title">
         <div class="pulse-head">
           <div>
@@ -55,7 +68,7 @@
               >历史范围
               <select id="hours">
                 <option value="24">24 小时</option>
-                <option value="168">7 天</option>
+                <option value="168" selected>7 天</option>
                 <option value="720">30 天</option>
               </select></label
             >
@@ -95,12 +108,17 @@
           </p>
         </details>
       </section>
-      <!-- openclaw-demo -->
       <!-- evaluation -->
+      </section>
+      <section aria-labelledby="mango-heading">
+        <h2 class="project-heading" id="mango-heading">OAS × 芒果卡</h2>
+        <!-- openclaw-demo -->
+      </section>
       <!-- iterations -->
       <noscript>启用 JavaScript 后可查看巡检结果和访问统计。</noscript>
     </main>
     <footer>
+      <a href="#iterations">站点更新日志</a>
       <div id="visits">正在读取累计访问量…</div>
       <small
         >UV 按浏览器标识估算。旧版每日更换标识，历史访客跨日可能重复计数。清除 Cookie

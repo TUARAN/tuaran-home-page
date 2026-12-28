@@ -9,12 +9,14 @@ const html = renderDashboard(source('index.html'), false)
 const nav = html.match(/<nav id="directory-links"[^>]*>([\s\S]*?)<\/nav>/)[1]
 const ids = Array.from(nav.matchAll(/href="#([^"]+)"/g), match => match[1])
 
-test('public directory links to each rendered section exactly once and in reading order', () => {
-  assert.deepEqual(ids, ['intro', 'monitor', 'history', 'response-time', 'openclaw-demo', 'evaluation', 'iterations'])
+test('public directory contains only the two project links in reading order', () => {
+  assert.deepEqual(ids, ['chatbot-heading', 'mango-heading'])
+  assert.match(html, /class="brand"[^>]*>.*OAS 智能体联调<small>智能消息室<\/small>/)
   assert.match(html, /id="visits"/)
-  assert.deepEqual([...nav.matchAll(/<span>0[1-5]<\/span>([^<]+)/g)].map(m => m[1]), [
-    '联调概览', '正式线/测试线服务巡检', '芒果卡智能体演示验证', 'AgentScope 专项测评', '站点更新日志',
+  assert.deepEqual([...nav.matchAll(/<a [^>]+>([^<]+)<\/a>/g)].map(m => m[1]), [
+    'OAS × Chatbot', 'OAS × 芒果卡',
   ])
+  assert.match(html, /<footer>\s*<a href="#iterations"/)
   let previous = -1
   for (const id of ids) {
     const marker = 'id="' + id + '"'
@@ -25,7 +27,7 @@ test('public directory links to each rendered section exactly once and in readin
   assert.match(html, /href="\/login"/)
 })
 
-test('directory tracks scroll and bottom links, closes on selection and Escape', () => {
+test('directory highlights only the visible project, closes on selection and Escape', () => {
   const handlers = {}
   function node() {
     return {
@@ -36,7 +38,6 @@ test('directory tracks scroll and bottom links, closes on selection and Escape',
     }
   }
   const links = ids.map(id => ({ ...node(), hash: '#' + id }))
-  links[0]['aria-current'] = 'location'
   const current = () => links.filter(link => link['aria-current']).map(link => link.hash)
   const menu = { ...node(), querySelectorAll: () => links }
   const toggle = { ...node(), focus() { this.focused = true } }
@@ -49,7 +50,12 @@ test('directory tracks scroll and bottom links, closes on selection and Escape',
     ...node(), documentElement: { scrollHeight: 2600 },
     querySelector: () => menu,
     getElementById: id => id === 'menu-toggle' ? toggle : {
-      getBoundingClientRect: () => ({ top: ids.indexOf(id) * 400 - window.scrollY }),
+      closest: () => ({
+        getBoundingClientRect() {
+          const top = 400 + ids.indexOf(id) * 600 - window.scrollY
+          return { top, bottom: top + 600 }
+        },
+      }),
     },
   }
   vm.runInNewContext(source('overview.js'), {
@@ -58,15 +64,17 @@ test('directory tracks scroll and bottom links, closes on selection and Escape',
     requestAnimationFrame: fn => fn(), ResizeObserver: class { observe() {} },
   })
   handlers.DOMContentLoaded()
-  window.scrollY = 1540
+  assert.deepEqual(current(), [])
+  window.scrollY = 360
   handlers.scroll()
-  assert.deepEqual(current(), ['#openclaw-demo'])
+  assert.deepEqual(current(), ['#chatbot-heading'])
+  window.scrollY = 950
+  window.location.hash = '#mango-heading'
+  handlers.hashchange()
+  assert.deepEqual(current(), ['#mango-heading'])
   window.scrollY = 1800
   handlers.scroll()
-  assert.deepEqual(current(), ['#iterations'])
-  window.location.hash = '#evaluation'
-  handlers.hashchange()
-  assert.deepEqual(current(), ['#evaluation'])
+  assert.deepEqual(current(), [])
   toggle.click()
   assert.equal(toggle['aria-expanded'], 'true')
   menu.click({ target: { closest: () => links[1] } })
@@ -75,4 +83,18 @@ test('directory tracks scroll and bottom links, closes on selection and Escape',
   document.keydown({ key: 'Escape' })
   assert.equal(toggle['aria-expanded'], 'false')
   assert.ok(toggle.focused)
+})
+
+test('introduction groups four destinations by project and keeps the service snapshot under Mango', () => {
+  assert.match(html, /<h1>OAS 智能体联调介绍<\/h1>/)
+  assert.match(html, /本联调平台承载两项联调，分别是 OAS × Chatbot 和 OAS × 芒果卡。/)
+  const projects = [...html.matchAll(/<nav aria-label="(OAS × [^"]+)">([\s\S]*?)<\/nav>/g)]
+  assert.deepEqual(projects.map(([, name, content]) => [
+    name, ...Array.from(content.matchAll(/href="#([^"]+)"/g), m => m[1]),
+  ]), [
+    ['OAS × Chatbot', 'monitor', 'evaluation'],
+    ['OAS × 芒果卡', 'mango-services', 'openclaw-demo'],
+  ])
+  assert.ok(html.indexOf('id="mango-heading"') > html.indexOf('id="evaluation"'))
+  assert.ok(html.indexOf('id="mango-services"') > html.indexOf('id="mango-heading"'))
 })

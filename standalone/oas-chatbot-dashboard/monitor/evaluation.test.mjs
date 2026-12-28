@@ -26,6 +26,11 @@ test('public and private evaluation sections have different disclosure levels', 
   assert.doesNotMatch(html,/验证方法|判定指标|TLS|1\.0\.10|\/api\/history|执行回执|12 轮实测依据/)
   const details = new Map(bundle()).get('/details')[1]
   for (const page of [html, details]) {
+    const snapshot = page.match(/id="mango-services"([\s\S]*?)<\/section>/)?.[1]
+    assert.match(snapshot, /2026 年 12 月 28 日 09:23/)
+    assert.match(snapshot, /运行、就绪、回调验签均通过/)
+    assert.match(snapshot, /两项检查均未通过证书校验/)
+    assert.doesNotMatch(snapshot, /https?:|1[3-9]\d{9}/)
     const table = page.match(/<table class="demo-access" id="message-access">([\s\S]*?)<\/table>/)?.[1]
     assert.ok(table)
     assert.match(page, /href="#message-access"/)
@@ -59,4 +64,30 @@ test('OpenClaw demo distinguishes model replies from business verification and k
   assert.match(details, /订阅号通过 HTTP 回调/)
   assert.doesNotMatch(details, /尚未配置通道凭证|通道凭证预留/)
   assert.match(details, /未授权对话返回 401/)
+})
+
+test('Mango inventory separates the public summary from the private chapters and Markdown', async () => {
+  const { renderDashboard } = await import('../lib/render-dashboard.mjs')
+  const home = renderDashboard(readFileSync(new URL('../site/index.html', import.meta.url), 'utf8'), false)
+  const assets = new Map(bundle())
+  const details = assets.get('/details')[1]
+  const [type, markdown] = assets.get('/mango-inventory.md')
+  assert.equal(type, 'text/markdown')
+  assert.match(home, /href="\/details#mango-inventory"/)
+  assert.match(home, /芒果卡智能体 · 当前对接的语料细节[\s\S]*<dt>已接入[\s\S]*<dt>已归档[\s\S]*<dt>待补充/)
+  assert.match(home, /3 组关键词、4 个模板和 2 条素材/)
+  assert.doesNotMatch(home, /mango-inventory\.md|rcs\.10086|InboundMessageNotification|keywords\.json|workbuddy取消授权/)
+  assert.match(details, /href="\/mango-inventory.md" download=/)
+  const archive = details.match(/<details id="mango-versions">([\s\S]*?)<\/details>/)[1]
+  assert.match(archive, /芒果卡智能体 · 镜像档案[\s\S]*OpenClaw-新消息[\s\S]*OpenClaw-Custom-1\.0\.0[\s\S]*openclaw-1\.0\.0/)
+  assert.doesNotMatch(archive, /Chatbot|1\.0\.10|AgentScope/)
+  assert.match(details, /Chatbot 智能体 · 镜像档案/)
+  assert.doesNotMatch(home, /mango-versions|openclaw-1\.0\.0|project-menu/)
+  const titles = [...markdown.matchAll(/^## (.+)$/gm)]
+  assert.equal(titles.length, 6)
+  for (const [, title] of titles) assert.ok(details.includes('<summary>' + title + '</summary>'))
+  for (const entry of ['keywords.json', 'workbuddy取消授权', 'InboundMessageNotification', '单个号码发送状态报告', '升级资格查询']) {
+    assert.ok(details.includes(entry) && markdown.includes(entry))
+  }
+  assert.doesNotMatch(markdown, /\/home\/|\/Users\/|\/api\/mango\/|1[3-9]\d{9}|[a-f0-9]{24,}/)
 })

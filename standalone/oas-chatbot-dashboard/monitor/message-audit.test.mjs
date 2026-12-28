@@ -395,3 +395,48 @@ test('receipt revisions preserve session scope and do not count retries twice', 
     0,
   )
 })
+
+test('two receipts update one inbound message, only both count as delivered', async () => {
+  const env = fixture()
+  const intro = { state: 'accepted', accepted: 120, receipt: null, delivered: null }
+  const card = { state: 'delivered', accepted: 191, receipt: 400, delivered: 400 }
+  const pending = {
+    ...row,
+    kind: 'single',
+    count: 1,
+    channel: '5G',
+    receipt: 400,
+    parts: [intro, card],
+  }
+  assert.equal((await send(env, [pending])).status, 204)
+  const partial = await read(env)
+  assert.equal(partial.summary.delivered, 0)
+  assert.deepEqual(partial.rows[0].parts, pending.parts)
+  const done = {
+    ...pending,
+    revision: 2,
+    state: 'delivered',
+    delivered: 550,
+    parts: [{ ...card, receipt: 550, delivered: 550 }, card],
+  }
+  for (const item of [done, pending, done]) assert.equal((await send(env, [item])).status, 204)
+  const result = await read(env)
+  assert.equal(result.summary.total, 1)
+  assert.equal(result.summary.delivered, 1)
+  assert.deepEqual(result.rows[0].parts, done.parts)
+  for (const bad of [
+    { ...done, delivered: 400 },
+    { ...pending, state: 'delivered', delivered: 400 },
+    { ...pending, parts: [intro] },
+    { ...pending, parts: [{ ...intro, phone: 'private' }, card] },
+    { ...pending, parts: [intro, { ...card, receipt: null }] },
+  ])
+    assert.equal((await send(env, [bad])).status, 400)
+})
+test('unconfirmed introduction leaves card unsent', async () => {
+  const env = fixture()
+  const intro = { state: 'unconfirmed', accepted: null, receipt: null, delivered: null }
+  const parts = [intro, { ...intro, state: 'skipped' }]
+  assert.equal((await send(env, [{ ...row, state: 'unconfirmed', accepted: null, parts }])).status, 204)
+  assert.deepEqual((await read(env)).rows[0].parts, parts)
+})

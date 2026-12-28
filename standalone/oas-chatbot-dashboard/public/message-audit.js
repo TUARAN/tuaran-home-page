@@ -256,6 +256,26 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
       details.append(metric)
     }
     section.append(details)
+    if (x.parts) {
+      for (const [index, part] of x.parts.entries()) {
+        const status = part.state === 'skipped' ? '未发送' : states[part.state]
+        section.append(
+          el(
+            'p',
+            (index ? '② 卡片' : '① 引导文字') +
+              ' · ' +
+              status +
+              '　受理 ' +
+              duration(part.accepted) +
+              '　回执 ' +
+              duration(part.receipt) +
+              '　终端送达 ' +
+              duration(part.delivered),
+            errors.has(part.state) ? 'bad' : '',
+          ),
+        )
+      }
+    }
     const user = x.user
     const sender = el('td', user ? '' : '未记录')
     if (user) {
@@ -292,7 +312,16 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
       ...safetyCells(x, section),
       el('td', x.id.slice(0, 10)),
       el('td', routes[x.route]),
-      el('td', kinds[x.kind] + (x.count ? ' × ' + x.count : '')),
+      el(
+        'td',
+        x.parts
+          ? x.parts[1].state === 'skipped'
+            ? '引导未确认 · 卡片未发'
+            : x.parts[1].state === 'processing'
+              ? '文字 · 等待卡片'
+              : '文字 + ' + (x.kind === 'carousel' ? '横滑卡片 × ' + x.count : '单卡')
+          : kinds[x.kind] + (x.count ? ' × ' + x.count : ''),
+      ),
       el('td', states[x.state], errors.has(x.state) ? 'bad' : x.state === 'delivered' ? 'good' : ''),
       el('td', duration(x.accepted)),
       el('td', duration(x.delivered)),

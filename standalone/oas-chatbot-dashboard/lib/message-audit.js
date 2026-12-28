@@ -65,12 +65,34 @@ const bytes = (s) => new TextEncoder().encode(s)
 const decode = (s) =>
   Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
 const integer = (n, max) => Number.isSafeInteger(n) && n >= 0 && n <= max
+// Ordered as the text introduction followed by the card. Platform IDs stay on OAS.
+function validParts(x) {
+  const parts = x.parts
+  if (!Array.isArray(parts) || parts.length !== 2) return false
+  const fields = ['accepted', 'delivered', 'receipt']
+  for (const [i, part] of parts.entries()) {
+    if (!part || Object.keys(part).length !== 4) return false
+    if (!states.includes(part.state) && !(i === 1 && part.state === 'skipped')) return false
+    if (!fields.every((k) => part[k] === null || integer(part[k], 30 * day))) return false
+    if ((part.state === 'delivered') !== (part.delivered !== null)) return false
+    if (part.delivered !== null && part.receipt !== part.delivered) return false
+    if (part.state === 'skipped' && fields.some((k) => part[k] !== null)) return false
+  }
+  const both = parts.every((p) => p.delivered !== null)
+  return both
+    ? x.state === 'delivered' && x.delivered === Math.max(...parts.map((p) => p.delivered))
+    : x.state !== 'delivered' && x.delivered === null
+}
 function valid(x, now) {
   return (
     x &&
     typeof x === 'object' &&
     Object.keys(x).length ===
-      keys.length + Number(Object.hasOwn(x, 'decision')) + Number(Object.hasOwn(x, 'safety')) &&
+      keys.length +
+        Number(Object.hasOwn(x, 'decision')) +
+        Number(Object.hasOwn(x, 'safety')) +
+        Number(Object.hasOwn(x, 'parts')) &&
+    (!Object.hasOwn(x, 'parts') || validParts(x)) &&
     (!Object.hasOwn(x, 'safety') || validSafety(x.safety, x.created)) &&
     (!Object.hasOwn(x, 'decision') || decisions.includes(x.decision)) &&
     keys.every((k) => Object.hasOwn(x, k)) &&

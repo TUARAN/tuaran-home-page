@@ -8,7 +8,7 @@ export const inventory = readFileSync(new URL('./mango-inventory.md', import.met
   .replace('<!-- private-corpus-report -->', () => report)
 
 export function renderInventory(privateView) {
-  const overview = `<p class="inventory-summary">芒果卡智能体已接入 21 条业务问答和 17 个玩法，覆盖套餐、权益和活动介绍。智能体按提问推荐玩法，14 个玩法已接入原生卡片，其余 3 个提供文字介绍。</p>`
+  const overview = `<p class="inventory-summary">芒果卡智能体已接入 29 条业务问答和 17 个玩法。7 项业务和 16 个玩法支持先发文字引导，再发卡片，其余内容以文字回复。</p>`
   return `<section class="content-width" id="mango-inventory" aria-labelledby="inventory-title">
     <div class="pulse-head">
       <h3 id="inventory-title">${privateView ? '服务、语料与原生接口清单' : '芒果卡智能体 · 当前对接的语料细节'}</h3>

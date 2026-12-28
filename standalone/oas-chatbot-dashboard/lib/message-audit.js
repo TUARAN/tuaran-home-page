@@ -1,3 +1,4 @@
+import { actorId, validUser } from './audit-user.js'
 import { getD1 } from './db/d1.js'
 
 const day = 86400000
@@ -123,7 +124,16 @@ export async function ingest(request, env, headers) {
   } catch {
     return stop(400)
   }
-  if (!Array.isArray(rows) || !rows.length || rows.length > 40 || !rows.every((x) => valid(x, now)))
+  if (
+    !Array.isArray(rows) ||
+    !rows.length ||
+    rows.length > 40 ||
+    !rows.every((x) => {
+      if (!x || !Object.hasOwn(x, 'user')) return valid(x, now)
+      const { user, ...event } = x
+      return validUser(user) && valid(event, now)
+    })
+  )
     return stop(400)
   const db = getD1(env)
   await db.batch([
@@ -166,6 +176,12 @@ export async function listAudit(url, env, headers) {
     conditions.push(decisionSQL + '=?')
     args.push(decision)
   }
+  const actors = p.getAll('actor')
+  if (actors.length) {
+    if (actors.length > 10 || !actors.every(actorId)) return invalid()
+    conditions.push("json_extract(data,'$.user.actor') IN (" + actors.map(() => '?').join(',') + ')')
+    args.push(...actors)
+  }
   const id = p.get('id')
   if (id) {
     if (!/^[a-f0-9]{4,32}$/.test(id)) return invalid()
@@ -187,13 +203,17 @@ export async function listAudit(url, env, headers) {
       `SELECT route, COUNT(*) total, COUNT(delivered_ms) delivered,
        AVG(json_extract(data,'$.classify')) classify,
        SUM(CASE WHEN state IN ('failed','rejected','expired','interrupted') THEN 1 ELSE 0 END) errors` +
-        where + ' GROUP BY route ORDER BY total DESC, route',
+        where +
+        ' GROUP BY route ORDER BY total DESC, route',
     )
     .bind(...args)
   const flow = db
     .prepare(
-      'SELECT ' + decisionSQL + ' AS decision, route, state, COUNT(*) total' +
-        where + ' GROUP BY decision, route, state ORDER BY total DESC, decision, route, state',
+      'SELECT ' +
+        decisionSQL +
+        ' AS decision, route, state, COUNT(*) total' +
+        where +
+        ' GROUP BY decision, route, state ORDER BY total DESC, decision, route, state',
     )
     .bind(...args)
   const before = p.get('before')
@@ -215,7 +235,11 @@ export async function listAudit(url, env, headers) {
       summary: totals.results[0],
       groups: grouped.results,
       flow: paths.results,
-      rows,
+      rows: rows.map(({ user, ...row }) => {
+        if (!user) return row
+        const { actor, mask, incoming, outgoing } = user
+        return { ...row, user: { actor, mask, incoming, outgoing } }
+      }),
       next: items.results.length > 50 ? last.created + ':' + last.id : null,
     },
     { headers },

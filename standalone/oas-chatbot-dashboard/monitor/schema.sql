@@ -35,3 +35,6 @@ CREATE TABLE IF NOT EXISTS mango_audit (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS mango_audit_time ON mango_audit(created DESC, id DESC);
 CREATE INDEX IF NOT EXISTS mango_audit_state ON mango_audit(state, created DESC);
+
+CREATE INDEX IF NOT EXISTS mango_actor ON mango_audit(json_extract(data,'$.user.actor'),created);
+CREATE INDEX IF NOT EXISTS mango_lookup ON mango_audit(json_extract(data,'$.user.lookup'),created);

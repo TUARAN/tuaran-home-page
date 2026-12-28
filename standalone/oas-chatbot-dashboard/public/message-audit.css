@@ -311,3 +311,24 @@ footer,
     min-width: 960px;
   }
 }
+
+#lookup {
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+#scope, #lookup-result {
+  align-self: center;
+  color: var(--mint);
+}
+td small {
+  display: block;
+  margin-top: 4px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+td:first-child small {
+  max-width: 26ch;
+  white-space: normal;
+  text-align: left;
+  color: var(--dim);
+}

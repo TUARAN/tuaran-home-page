@@ -206,6 +206,14 @@ export default function CodexResetClient() {
           </div>
         </header>
 
+        <Link href="/codex-reset/market" className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-[#213e32] px-5 py-3 text-white hover:bg-[#28513f]">
+          <span>
+            <strong className="block text-base text-[#dcfa9e]">帮我用重置</strong>
+            <span className="text-xs text-white/85">提前发任务，有空接一单，按成果验收。</span>
+          </span>
+          <span className="shrink-0 text-sm">进大厅 →</span>
+        </Link>
+
         <section className="mt-4 sm:mt-5">
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
             <div className="min-w-0 rounded-[20px] border border-[#e4e2da] bg-white p-3.5 dark:border-[#2b3440] dark:bg-[#111923] sm:rounded-[24px] sm:p-5">

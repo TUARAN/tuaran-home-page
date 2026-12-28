@@ -1,0 +1,3 @@
+interface:
+  display_name: "帮我用重置"
+  short_description: "按空闲时间筛选公开任务，核对验收标准并起草交付说明"

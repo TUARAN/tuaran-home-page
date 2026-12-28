@@ -68,3 +68,12 @@ test('历史快照无需推测停订日，金额不计入当前月费', () => {
   assert.ok(validRows(rows))
   assert.deepEqual(monthlyTotals(rows, '2026-02-01'), { cny: 0, count: 0, missing: 0 })
 })
+
+test('七天提醒按北京时间日历计算，跨年同日稳定，排除历史、余额、未知和无效账期', async () => {
+  const { renewalWindow } = await import('../lib/admin/aiSubscriptions.js')
+  const rows = ['2027-01-04','2026-12-28','2027-01-04','2027-01-05','2026-12-27','','2026-02-29'].map(end => ({ ...row, end }))
+  for (const kind of ['history', 'balance', 'unknown']) rows.push({ ...row, kind, end: '2026-12-28' })
+  rows.push({ ...row, start: '2026-12-30', end: '2027-01-01' })
+  assert.deepEqual(renewalWindow(rows, '2026-12-28').map(r => [r.index, r.days]), [[1,0],[0,7],[2,7]])
+  assert.equal(renewalWindow([{ ...row, kind: 'yearly', end: '2028-03-01' }], '2028-02-23')[0].days, 7)
+})

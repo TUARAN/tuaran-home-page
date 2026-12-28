@@ -1,3 +1,6 @@
+import { trial } from '../lib/mango-trial.js'
+import {lookupActor} from '../lib/audit-user.js'
+import {ingest,listAudit} from '../lib/message-audit.js'
 import { privateAssets } from '../lib/assets.js'
 const cookie = '__Host-oas-session'
 const seconds = 12 * 60 * 60
@@ -15,19 +18,22 @@ const headers = {
   'X-Frame-Options': 'DENY',
 }
 
-function form(failed = false) {
+const auditLogin = '/login?next=/message-audit'
+
+function form(audit, failed = false) {
+  const title = audit ? '消息审计' : '联调详情'
   return new Response(
     `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>登录 · OAS 服务巡检</title>
+<title>登录 · OAS ${title}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#dbedf2,#f4f7fa 70%);color:#172533;font:15px system-ui}
 form{padding:36px;width:min(400px,92vw);border:1px solid #d8e2ea;border-radius:18px;background:white;box-shadow:0 18px 48px #19384c12}
 small{font-weight:700;color:#17677e;letter-spacing:.13em}h1{margin:10px 0 26px;font-size:27px}
 input,button{display:block;font:inherit;padding:12px;width:100%;border:1px solid #bccbd8;border-radius:9px;margin:7px 0 18px}
 button{background:#17677e;color:white;font-weight:600;border:0;margin:25px 0 0;cursor:pointer}p{color:#a33a34}
-</style></head><body><form action="/login" method="post">
-<small>OAS × CHATBOT　/　联调详情</small><h1>登录查看联调详情</h1>
+</style></head><body><form action="${audit ? auditLogin : '/login'}" method="post">
+<small>OAS × ${audit ? '芒果卡' : 'CHATBOT'}　/　${title}</small><h1>登录查看${title}</h1>
 <label>账号<input name="username" autocomplete="username" maxlength="100" required></label>
 <label>密码<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label>
 ${failed ? '<p role="alert">账号或密码不正确</p>' : ''}<button>登录</button><a href="/">返回公开概览</a></form></body></html>`,
@@ -43,12 +49,12 @@ ${failed ? '<p role="alert">账号或密码不正确</p>' : ''}<button>登录</b
   )
 }
 
-function redirect(token = '') {
+function redirect(token = '', destination = '/') {
   return new Response(null, {
     status: 303,
     headers: {
       ...headers,
-      Location: token ? '/details' : '/',
+      Location: destination,
       'Set-Cookie':
         cookie + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + (token ? seconds : 0),
     },
@@ -74,7 +80,7 @@ async function limited(env, request, sign, kind) {
       )
       .bind(bucket, end),
   ])
-  return result.results[0].hits > (kind === 'login' ? 10 : 60)
+  return result.results[0].hits > (kind === 'login' || kind === 'lookup' || kind === 'trial' ? 10 : 60)
 }
 
 export async function onRequest(context) {
@@ -88,6 +94,9 @@ export async function onRequest(context) {
 async function route({ request, env, next }) {
   const url = new URL(request.url)
   const path = url.pathname
+  // Only fixed destinations. Never pass a user-supplied URL to Location or the form.
+  const audit = path === '/login' && url.searchParams.get('next') === '/message-audit'
+  const destination = audit ? '/message-audit' : '/details'
   const read = ['GET', 'HEAD'].includes(request.method)
   if (
     read &&
@@ -111,6 +120,7 @@ async function route({ request, env, next }) {
     }
     return out
   }
+  if (path === '/api/mango-audit' && request.method === 'POST') return ingest(request, env, headers)
   if (!env.DASH_AUTH) return new Response('Login unavailable', { status: 503, headers })
   const { login, key } = JSON.parse(env.DASH_AUTH)
   if (!login?.includes(':') || !key || key.length < 32) return new Response(null, { status: 503, headers })
@@ -136,7 +146,9 @@ async function route({ request, env, next }) {
       return new Response(null, { status: 429, headers })
     if (visit) return next()
   }
-  if (request.method === 'POST') {
+  const testing = path === '/api/mango-trial' && request.method === 'POST'
+  const lookup = path === '/api/mango-user' && request.method === 'POST'
+  if (request.method === 'POST' && !lookup && !testing) {
     if (url.pathname === '/logout') return redirect()
     if (
       url.pathname !== '/login' ||
@@ -158,13 +170,14 @@ async function route({ request, env, next }) {
         bytes('login:' + user + ':' + pass),
       ))
     )
-      return form(true)
+      return form(audit, true)
     const expires = Date.now() + 1000 * seconds
     return redirect(
       expires + '.' + btoa(String.fromCharCode(...new Uint8Array(await sign(session(expires))))),
+      destination,
     )
   }
-  if (!read) return new Response(null, { status: 405, headers })
+  if (!read && !lookup && !testing) return new Response(null, { status: 405, headers })
   const raw =
     request.headers
       .get('cookie')
@@ -182,11 +195,22 @@ async function route({ request, env, next }) {
       bytes(session(parts[1])),
     ))
   ) {
-    if (['/details', '/login'].includes(path)) return form()
+    if (path === '/message-audit')
+      return new Response(null, { status: 303, headers: { ...headers, Location: auditLogin, 'X-Mango-Parts': '1' } })
+    if (['/details', '/login'].includes(path)) return form(audit)
     return new Response(null, { status: 401, headers })
   }
+  if (testing) {
+    if (await limited(env, request, sign, 'trial')) return new Response(null, {status:429,headers})
+    return trial(request, env, headers)
+  }
+  if (lookup) {
+    if (await limited(env, request, sign, 'lookup')) return new Response(null, {status:429,headers})
+    return lookupActor(request,env,headers)
+  }
   if (path === '/login')
-    return new Response(null, { status: 303, headers: { ...headers, Location: '/details' } })
+    return new Response(null, { status: 303, headers: { ...headers, Location: destination } })
+  if (path === '/api/mango-audit') return listAudit(url, env, headers)
   if (path === '/api/history') {
     const res = await next()
     const out = new Response(res.body, res)

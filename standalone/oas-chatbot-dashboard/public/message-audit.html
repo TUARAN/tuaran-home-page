@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <title>消息审计 · 芒果卡智能体</title>
+    <link rel="stylesheet" href="/message-audit.css" />
+    <script defer src="/charts.js"></script>
+    <script type="module" src="/message-audit.js"></script>
+  </head>
+  <body>
+    <main>
+      <header><a href="/details#openclaw-demo">← 芒果卡智能体</a><span>OAS　/　正式线</span></header>
+      <div class="row">
+        <h1>消息审计</h1>
+        <div class="row">
+          <label class="auto"><input type="checkbox" id="auto" checked /> 每 30 秒刷新首页</label
+          ><button id="refresh">刷新</button>
+        </div>
+      </div>
+      <p id="notice" role="status">正在读取审计记录…</p>
+      <form id="lookup" method="post" autocomplete="off" aria-label="用户会话">
+        <label for="phone">上行手机号</label>
+        <input
+          type="tel"
+          inputmode="numeric"
+          id="phone"
+          required
+          maxlength="11"
+          pattern="1[3-9][0-9]{9}"
+          placeholder="输入 11 位手机号"
+          autocomplete="off"
+        />
+        <button type="submit">精确查询</button>
+        <button id="all-users" type="button" hidden>全部用户</button>
+        <span role="status" id="scope">全部用户</span>
+        <small>点击用户编号可查看近 30 天会话，历史消息可能缺少号码或主题。</small>
+        <span role="status" id="lookup-result"></span>
+      </form>
+      <section id="security" aria-labelledby="security-title">
+        <div class="row">
+          <h2 id="security-title">安全与会话管理</h2>
+          <span id="coverage" role="status">正在读取安全记录…</span>
+        </div>
+        <details>
+          <summary>现状、P0 验收与后续规划</summary>
+          <p>现有链路按发送方区分用户，消息串行处理，业务上下文保留 10 分钟。看板支持查询近 30 天的脱敏记录。风险等级反映规则命中情况，无法据此认定用户有攻击意图。</p>
+          <h3>P0 · 安全与隔离</h3>
+          <p id="safety-stage">规则和会话隔离已通过模拟测试，正式采集状态以查询结果为准。</p>
+          <ul>
+            <li>输入检查 · 识别提示词干预、越权和个人信息风险。高风险请求直接拒绝，隐私请求提示改用官方渠道。</li>
+            <li>会话管理 · 同一发送方连续提问按轮次编号。空闲 10 分钟、会话被移出缓存或服务重启后另开会话。发送“清空会话”只重置本人上下文，保留审计记录。</li>
+            <li>用户隔离 · 闲聊与通识使用各自的模型线程，分类、业务回答与检索摘要使用独立请求。看板会话编号用于关联消息。</li>
+            <li>输出检查 · 发送前检查敏感信息及与选定资料不符的资费数字，命中后改用安全回复。规则无法覆盖所有错误陈述。</li>
+          </ul>
+          <p>验收覆盖不同发送方交替追问、同一用户切换场景、主动重置、超时、敏感回复与用量缺失。风险处置与终端送达分别统计。进入队列前被限流或去重的消息、订阅号直接处理的消息不计入。旧消息不补判。</p>
+          <h3>P1 · 规划中</h3>
+          <p>按用户并发、模型额度预算、异常频率处置和分权管理。当前共享账号仅可查询，不能重置其他用户的会话。</p>
+        </details>
+      </section>
+      <form id="filters" method="post">
+        <label
+          >时间范围<select name="hours">
+            <option value="1">近 1 小时</option>
+            <option value="24" selected>近 24 小时</option>
+            <option value="168">近 7 天</option>
+            <option value="720">近 30 天</option>
+          </select></label
+        >
+        <label
+          >消息状态<select name="state">
+            <option value="">全部状态</option>
+          </select></label
+        >
+        <label>意图判断<select name="decision"><option value="">全部方式</option></select></label>
+        <label
+          >处理分支<select name="route">
+            <option value="">全部分支</option>
+          </select></label
+        >
+        <label
+          >回复形式<select name="kind">
+            <option value="">全部形式</option>
+          </select></label
+        >
+        <label
+          >安全等级<select name="level">
+            <option value="">全部等级</option>
+            <option value="normal">正常</option>
+            <option value="review">可疑</option>
+            <option value="high">高风险</option>
+          </select></label>
+        <label
+          >审计编号<input
+            name="id"
+            placeholder="前 4 位或更多"
+            minlength="4"
+            maxlength="32"
+            pattern="[a-fA-F0-9]{4,32}"
+            autocomplete="off"
+        /></label>
+        <input name="sid" type="hidden" />
+        <button type="submit">查询</button><button type="reset">重置</button>
+      </form>
+      <button type="button" id="exit-session" hidden></button>
+      <section class="panel flow" aria-labelledby="flow-heading">
+        <div class="row">
+          <h2 id="flow-heading">消息如何分流</h2>
+          <button type="button" id="clear-flow">清除路径筛选</button>
+        </div>
+        <form id="trial" method="post">
+          <label for="trial-input">单条分流测试</label>
+          <input id="trial-input" required maxlength="300" autocomplete="off" placeholder="输入测试消息，例如「给我发张超级芒盒卡片」" />
+          <button type="submit">测试分流</button>
+          <button type="reset">清空</button>
+        </form>
+        <small>每次使用独立会话，可能调用正式模型或联网检索。不下发短信，不计入上行统计。请勿输入手机号、验证码等个人信息。</small>
+        <div id="trial-result" role="status" aria-live="polite" hidden></div>
+        <p>历史分流图仅统计进入 OAS 队列的消息。连线宽度代表消息数，点击节点可筛选。历史记录缺少的判断方式标为未记录。</p>
+        <div class="scroll" tabindex="0" aria-label="消息分流图，可横向滚动">
+          <div id="flow-wrap" hidden>
+            <div class="stages"><b>消息上行</b><b>意图判断</b><b>处理分支</b><b>投递状态</b></div>
+            <div id="flow"></div>
+          </div>
+        </div>
+        <details><summary id="flow-summary">查看完整路径</summary><div id="paths"></div></details>
+      </section>
+      <section id="stats" aria-label="筛选范围汇总"></section>
+      <section class="panel">
+        <div id="active-path" aria-label="已选路径" hidden></div>
+        <details id="branch-breakdown">
+          <summary>处理分支统计 <span id="branch-count"></span></summary>
+          <div class="scroll" tabindex="0" aria-label="各处理分支的消息统计">
+            <table aria-label="处理分支统计">
+              <thead>
+                <tr><th>处理分支</th><th>上行</th><th>5G 送达</th><th>投递异常</th><th>平均分类耗时</th></tr>
+              </thead>
+              <tbody id="groups"></tbody>
+            </table>
+          </div>
+        </details>
+        <div class="row">
+          <h2>上行记录</h2>
+          <span>北京时间 · 展开查看耗时和用量，点击会话编号筛选</span>
+        </div>
+        <div class="scroll" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th>收到时间</th>
+                <th>上行用户</th>
+                <th>安全处置</th>
+                <th>会话 / 轮次</th>
+                <th>审计编号</th>
+                <th>分支</th>
+                <th>回复</th>
+                <th>状态</th>
+                <th>受理耗时</th>
+                <th>送达耗时</th>
+                <th>详情</th>
+              </tr>
+            </thead>
+            <tbody id="messages"></tbody>
+          </table>
+        </div>
+        <p id="empty" hidden>没有符合条件的消息</p>
+        <div class="row pages">
+          <span id="page"></span>
+          <div>
+            <button id="previous" disabled>上一页</button> <button id="next" disabled>下一页</button>
+          </div>
+        </div>
+      </section>
+      <footer>
+        每条进入 OAS 队列的上行计一次。两段回复展开后可分别查看文字和卡片的回执，两段均有 5G 终端送达回执才计为送达。订阅号直接回复的消息不在此列。按近 30
+        天查询，不展示完整手机号和消息原文。<br />受理与送达均从入队起算。送达耗时计至收到 5G
+        终端回执，包含回执传输时间。未收到回执不判失败，送达不代表已读。缺失数据以 — 表示。
+      </footer>
+    </main>
+  </body>
+</html>

@@ -522,3 +522,43 @@ h1 {
   .workspace-nav a, .project-menu a { flex: 1; text-align: center; }
   .project-menu a { padding-inline: 5px; font-size: 12px; }
 }
+
+/* Private Mango workspace · verified Harness flow */
+#mango-harness { margin-block: 20px 40px; font-size: 14px; line-height: 1.6; }
+#mango-harness header, #mango-harness dl div {
+  display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px;
+}
+#mango-harness header { margin-bottom: 16px; }
+#mango-harness a { color: var(--accent); font-weight: 600; }
+#mango-harness h2 { margin: 0; font-size: clamp(22px, 3vw, 30px); }
+#mango-harness p { margin: 5px 0; font-size: 13px; color: var(--muted); }
+.harness-layout, .harness-routes { display: grid; gap: 16px; }
+.harness-layout { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); align-items: start; }
+.harness-layout :is(figure, aside) {
+  margin: 0; padding: clamp(14px, 2vw, 24px); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius);
+}
+.harness-layout figcaption, .harness-layout h3 { font-weight: 650; font-size: 16px; margin: 0 0 12px; }
+.harness-layout h3:not(:first-child) { margin: 22px 0 8px; }
+.harness-routes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.harness-node {
+  text-align: center; padding: 12px; background: var(--bg-soft);
+  border-radius: var(--radius); border: 1px solid var(--border-strong);
+}
+.harness-model { background: var(--pass-bg); border-color: var(--pass-border); color: var(--pass); }
+#mango-harness .harness-model p { color: var(--ink-2); }
+.harness-arrow { padding: 6px 0; font-size: 13px; text-align: center; color: var(--accent); }
+#mango-harness dl { margin: 0 0 12px; font-size: 13px; }
+#mango-harness dl div, #mango-harness details { padding-block: 9px; border-top: 1px solid var(--border); }
+#mango-harness dt { color: var(--muted); }
+#mango-harness dd { margin: 0; font-weight: 650; }
+#mango-harness summary { color: var(--accent-2); cursor: pointer; }
+@media (max-width: 900px) {
+  .harness-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 580px) {
+  .harness-routes { grid-template-columns: minmax(0, 1fr); }
+  #mango-menu:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #mango-menu a { padding-inline: 2px; text-align: center; font-size: 12px; }
+  #mango-harness, [data-view="openclaw-demo"] [id] { scroll-margin-top: 42px; }
+}

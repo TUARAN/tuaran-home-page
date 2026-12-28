@@ -25,6 +25,13 @@ test('public and private evaluation sections have different disclosure levels', 
   assert.equal((html.match(/class="eval-line"/g)||[]).length,12)
   assert.doesNotMatch(html,/验证方法|判定指标|TLS|1\.0\.10|\/api\/history|执行回执|12 轮实测依据/)
   const details = new Map(bundle()).get('/details')[1]
+  assert.doesNotMatch(html, /mango-harness|warm1404|Harness 现状/)
+  assert.match(details, /href="#demo-title">消息演示<\/a>\s*<a href="#mango-harness">Harness 现状/)
+  const harness = details.match(/id="mango-harness"([\s\S]*?)<\/section>/)?.[1]
+  assert.match(harness, /OpenClaw 入站插件/)
+  assert.match(harness, /DeepSeek 判断意图/)
+  assert.match(harness, /分段回执/)
+  assert.match(harness, /href="\/message-audit"/)
   for (const page of [html, details]) {
     const snapshot = page.match(/id="mango-services"([\s\S]*?)<\/section>/)?.[1]
     assert.match(snapshot, /2026 年 12 月 28 日 09:23/)
@@ -75,7 +82,8 @@ test('Mango inventory separates the public summary from the private chapters and
   assert.equal(type, 'text/markdown')
   assert.match(home, /href="\/details#mango-inventory"/)
   const summary = home.match(/<p class="inventory-summary">([^<]+)<\/p>/)[1]
-  assert.match(summary, /21 条业务问答和 17 个玩法/)
+  assert.match(summary, /29 条业务问答和 17 个玩法/)
+  assert.match(summary, /7 项业务和 16 个玩法支持先发文字引导，再发卡片/)
   assert.equal(summary.split('。').filter(Boolean).length, 2)
   assert.doesNotMatch(home, /feishu\.|195\/195|问问详情|超级芒盒/)
   assert.match(details, /<details open>\s*<summary>三、语料接入与验证记录<\/summary>/)

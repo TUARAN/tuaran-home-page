@@ -26,10 +26,10 @@ const page = (path, headers = {}, method = 'GET', body) =>
     env,
     next: () => new Response('protected'),
   })
-function login(password, from = origin) {
+function login(password, from = origin, action = '/login') {
   const body = new URLSearchParams({ username: 'tester', password }).toString()
   return page(
-    '/login',
+    action,
     {
       origin: from,
       'content-length': String(body.length),
@@ -54,6 +54,9 @@ test('login is fail-closed on missing configuration and protects assets and APIs
   assert.equal((await login('fixture', 'https://other.test')).status, 403)
 })
 test('host-only session validates signature, expiry, logout and cache policy', async () => {
+  const auditRedirect = await page('/message-audit')
+  assert.equal(auditRedirect.status, 303)
+  assert.equal(auditRedirect.headers.get('X-Mango-Parts'), '1')
   const response = await login('fixture')
   assert.equal(response.status, 303)
   const set = response.headers.get('set-cookie')
@@ -90,6 +93,12 @@ test('only the public shell and coarse summary are anonymous', async () => {
     assert.equal((await page(path)).status, 200)
   }
   for (const path of [
+    '/api/mango-audit',
+    '/message-audit.js',
+    '/message-audit.css',
+    '/card-lab',
+    '/card-lab.js',
+    '/card-lab.css',
     '/data.js?x=1',
     '/mango-inventory.md',
     '/api/history?hours=720',
@@ -132,6 +141,33 @@ test('reports filter unexpected fields even when signed in', () => {
   })
   assert.deepEqual(cleanReport(report, 'uat'), { image: { status: 'ok', ms: 10 } })
   assert.equal(summarize(null, 'uat'), null)
+})
+test('audit login keeps its destination through retries and expired sessions', async () => {
+  db.exec('DELETE FROM dashboard_limits')
+  const path = '/message-audit'
+  const entry = await page(path)
+  const action = entry.headers.get('location')
+  assert.equal(action, '/login?next=/message-audit')
+  assert.equal((await page(path, {}, 'HEAD')).status, 303)
+  const retry = await login('bad', origin, action)
+  assert.equal(retry.status, 401)
+  for (const form of [await page(action), retry]) {
+    const html = await form.text()
+    assert.ok(html.includes('action="' + action + '"'))
+    assert.match(html, /登录查看消息审计/)
+  }
+  const result = await login('fixture', origin, action)
+  assert.equal(result.status, 303)
+  assert.equal(result.headers.get('location'), path)
+  const cookie = result.headers.get('set-cookie').split(';')[0]
+  assert.equal((await page(action, { cookie })).headers.get('location'), path)
+  assert.match(await (await page(path, { cookie })).text(), /id="lookup"/)
+  const expired = cookie.replace(/\d{13}/, '1000000000000')
+  assert.equal((await page(path, { cookie: expired })).headers.get('location'), action)
+  for (const next of ['//other.test', 'https://other.test', '/message-audit%0a', '/api/history']) {
+    const response = await login('fixture', origin, '/login?next=' + next)
+    assert.equal(response.headers.get('location'), '/details')
+  }
 })
 test('rate limits login and visit independently', async () => {
   db.exec('DELETE FROM dashboard_limits')
@@ -178,4 +214,26 @@ test('anonymous history only publishes bounded status and coarse timing', async 
   assert.deepEqual(await (await call('environment=production')).json(), [])
   assert.equal((await call('hours=900')).status, 400)
   assert.equal((await call('environment=unknown')).status, 400)
+})
+
+test('trial requires same origin and a session, rejects recipient data and limits requests', async () => {
+  const path = '/api/mango-trial'
+  db.exec('DELETE FROM dashboard_limits')
+  const cookie = (await login('fixture')).headers.get('set-cookie').split(';')[0]
+  const post = (body, custom = {}) =>
+    page(
+      path,
+      { cookie, origin, 'content-length': String(Buffer.byteLength(body)), ...custom },
+      'POST',
+      body,
+    )
+  assert.equal((await post('hello', { cookie: '' })).status, 401)
+  assert.equal((await post('hello', { origin: 'https://other.test' })).status, 403)
+  assert.equal((await post('13900000000')).status, 400)
+  assert.equal((await post('x'.repeat(301))).status, 400)
+  for (let i = 0; i < 8; i++) assert.equal((await post('hello')).status, 503)
+  assert.equal((await post('hello')).status, 429)
+  const html = await (await page('/message-audit', { cookie })).text()
+  assert.match(html, /id="trial-input"/)
+  assert.match(html, /不下发短信/)
 })

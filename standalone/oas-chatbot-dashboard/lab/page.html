@@ -1,0 +1,21 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5G 消息卡片模拟器 · 芒果卡</title>
+<link rel="stylesheet" href="/card-lab.css">
+<main>
+<header><b>OAS　/　芒果卡智能体</b><a href="/details#mango-inventory">返回语料与接口 ↗</a></header>
+<small>第一阶段　·　离线模拟</small>
+<h1>5G 消息卡片模拟器</h1>
+<p>用玩法关键词预览手机会话。输入仅在本页处理，不发送消息，不打开外部链接。</p>
+<form><input aria-label="模拟用户上行" maxlength="120" placeholder="输入玩法或选择下方示例" required autocomplete="off"><button>预览回复</button></form>
+<nav aria-label="示例"></nav>
+<div class="grid">
+<section class="phone"><strong>芒果卡智能体</strong><p id="query"></p>
+<div id="track" tabindex="0" aria-label="回复预览，可横向滚动"></div>
+<div id="tools"></div><p id="notice" role="status"></p></section>
+<section class="report"><small>匹配与素材检查</small><h2 id="mode" aria-live="polite"></h2>
+<p id="reason"></p><div id="assets"></div>
+<aside>正式线按意图和审核状态选择卡片或文字。预览封面仅用于展示，缺少审核映射时不能下发卡片。</aside>
+<details><summary>查看 5G 消息体草稿</summary><p>占位字段待替换，未填实际媒体类型、大小和 H5 端素材。</p><pre></pre></details>
+</section></div>
+</main><script type="module" src="/card-lab.js"></script></html>

@@ -8,7 +8,7 @@ export const inventory = readFileSync(new URL('./mango-inventory.md', import.met
   .replace('<!-- private-corpus-report -->', () => report)
 
 export function renderInventory(privateView) {
-  const overview = `<p class="inventory-summary">芒果卡智能体已接入 21 条业务问答和 17 个玩法，覆盖套餐、权益和活动介绍。玩法当前以文字回复，卡片仅完成本地验证。</p>`
+  const overview = `<p class="inventory-summary">芒果卡智能体已接入 29 条业务问答和 17 个玩法。7 项业务和 16 个玩法支持先发文字引导，再发卡片，其余内容以文字回复。</p>`
   return `<section class="content-width" id="mango-inventory" aria-labelledby="inventory-title">
     <div class="pulse-head">
       <h3 id="inventory-title">${privateView ? '服务、语料与原生接口清单' : '芒果卡智能体 · 当前对接的语料细节'}</h3>
@@ -16,6 +16,7 @@ export function renderInventory(privateView) {
         ? '<a href="/mango-inventory.md" download="芒果卡智能体-服务语料与原生接口清单-20261228.md">下载完整清单（Markdown）↓</a>'
         : '<a href="/details#mango-inventory">登录查看接入和验证记录 ↗</a>'}
     </div>
+    ${privateView ? '<p><a href="/card-lab">打开 5G 消息卡片模拟器 ↗</a> · 仅预览，不下发</p>' : ''}
     ${privateView ? renderChapters() : overview}
   </section>`
 }

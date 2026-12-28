@@ -19,7 +19,7 @@ export async function trial(request, env, headers, send = fetch) {
     const res = await send('https://' + host + '/api/mango/preview-v1', {
       method: 'POST',
       redirect: 'error',
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(28000),
       headers: {
         'Content-Type': 'application/json',
         'X-Trial': btoa(String.fromCharCode(...new Uint8Array(signature))),

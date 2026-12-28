@@ -3,7 +3,7 @@ import { groups } from './summary.js'
 export function cleanReport(raw, environment) {
   const report = JSON.parse(raw)
   const clean = {}
-  for (const key of [...groups[environment], ...(environment === 'uat' ? ['volume'] : [])]) {
+  for (const key of [...groups[environment], 'volume']) {
     const item = report?.[key]
     if (!['ok', 'fail', 'partial', 'skip'].includes(item?.status)) continue
     const entry = (clean[key] = { status: item.status })

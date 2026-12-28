@@ -129,3 +129,37 @@ test('UAT direct model uses its own key even when the app login fails', async ()
   assert.equal(report.model, undefined)
   assert.doesNotMatch(JSON.stringify(report), /fixture-only|UAT-OK/)
 })
+
+test('production runtime checks are independent of portal, use GET and verify a fresh callback echo', async () => {
+  const { collectProduction } = await import('./probes.mjs')
+  const { createHash } = await import('node:crypto')
+  const callback = { route: 'fixture-for-callback-check', token: 'fixture-token' }
+  const runtime = { base: 'base.oas.139.com', custom: 'custom.oas.139.com', callback }
+  const calls = []
+  const report = await collectProduction(async (url, options) => {
+    calls.push([options.method || 'GET', options.redirect])
+    const { hostname, pathname, searchParams } = new URL(url)
+    if (hostname === 'oas.139.com') return new Response('', { status: 503 })
+    if (hostname === runtime.custom) throw Object.assign(Error(), { cause: { code: 'CERT_HAS_EXPIRED' } })
+    if (pathname === '/healthz') return Response.json({ ok: true, status: 'live' })
+    if (pathname === '/readyz') return Response.json({ ready: false })
+    const sig = createHash('sha1').update('nonce=' + searchParams.get('nonce') +
+      '&timeStamp=' + searchParams.get('timeStamp') + '&token=' + callback.token).digest('hex')
+    assert.equal(searchParams.get('signature'), sig)
+    return new Response(searchParams.get('confirmStr'))
+  }, runtime)
+  assert.deepEqual(calls, Array(6).fill(['GET', 'manual']))
+  assert.equal(report.portal.code, 'http503')
+  assert.equal(report.clawLive.status, 'ok')
+  assert.equal(report.clawReady.status, 'fail')
+  assert.equal(report.customLive.code, 'tls')
+  assert.equal(report.customReady.code, 'tls')
+  assert.equal(report.mangoVerify.status, 'ok')
+  assert.doesNotMatch(JSON.stringify(report), /fixture|139\.com|nonce/)
+  const wrong = await collectProduction(async () => new Response('wrong'), runtime)
+  assert.equal(wrong.mangoVerify.status, 'fail')
+  const urls = []
+  await collectProduction(async url => { urls.push(url); return new Response('') },
+    { base: 'other.invalid', custom: 'base.oas.139.com/path', callback })
+  assert.deepEqual(urls, ['https://oas.139.com/'])
+})

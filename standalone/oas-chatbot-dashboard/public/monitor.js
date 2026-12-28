@@ -57,7 +57,7 @@
     origin: (r) => (r.source === 'local' ? '本地首测' : 'Mac 本地'),
     scope: (prod) =>
       prod
-        ? '正式环境 · oas.139.com · 每两小时第 5 分钟检查入口资源。已核验控制台，OpenClaw 模型对话通过，消息与业务查询待接入。'
+        ? '正式环境 · 共用指标待接入正式 Chatbot 和专用测试资源。OpenClaw、芒果卡验签与入口资源独立统计。'
         : '测试环境 UAT · 每两小时整点检查 Chatbot 和配套服务。',
   })
 })()

@@ -17,7 +17,7 @@ window.mountMonitor({
   endpoint: '/api/status',
   origin: () => '自动巡检',
   scope: (prod) =>
-    prod ? '正式环境 · 自动巡检覆盖 3 项入口资源。OpenClaw 模型对话已人工核验，端到端演示待验证。' : '测试环境 UAT · 应用、模型和平台能力联调。',
+    prod ? '正式环境 · 与测试线逐项对照。另测 OpenClaw、芒果卡回调和平台入口。验签通过不代表消息送达。' : '测试环境 UAT · 应用、模型和平台能力联调。',
   uat: {
     应用与模型: {
       image: ['应用运行', '健康检查通过'],

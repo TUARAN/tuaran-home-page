@@ -1,4 +1,23 @@
 window.mountMonitor = ({ uat, production, scope, origin, reasons, endpoint }) => {
+  // Both environments use the same capability keys. Never fill gaps with the other line's samples.
+  production = {
+    ...uat,
+    'OpenClaw 与芒果卡': {
+      clawLive: ['基础版运行', '网关存活'],
+      clawReady: ['基础版就绪', '网关报告就绪'],
+      customLive: ['自定义版运行', '网关存活'],
+      customReady: ['自定义版就绪', '网关报告就绪'],
+      mangoVerify: ['芒果卡回调验签', '签名挑战应答一致'],
+    },
+    ...production,
+  }
+  function pendingReason(key) {
+    if (['image', 'login', 'model', 'chat', 'knowledge'].includes(key)) return '该轮未接入正式 Chatbot'
+    if (key === 'directModel') return '未接入正式模型直连'
+    if (['sandbox', 'release', 'disk', 'volume'].includes(key)) return '未接入正式资源探针'
+    if (['project', 'drink', 'negative', 'custom', 'fact'].includes(key)) return '未接入独立测试记忆库'
+    return '该轮无记录'
+  }
   const $ = (id) => document.getElementById(id)
   let groups, items
   const labels = { ok: '通过', partial: '异常', fail: '失败', skip: '未测' }
@@ -61,7 +80,7 @@ window.mountMonitor = ({ uat, production, scope, origin, reasons, endpoint }) =>
     $('scope').textContent = scope(prod)
     $('production-review').hidden = !prod
     $('metric').replaceChildren(...Object.entries(items).map(([key, [name]]) => new Option(name, key)))
-    $('metric').value = prod ? 'portal' : 'model'
+    $('metric').value = prod ? 'clawReady' : 'model'
     runs = []
     slots = []
     $('round').replaceChildren()
@@ -107,9 +126,7 @@ window.mountMonitor = ({ uat, production, scope, origin, reasons, endpoint }) =>
     const box = $('eval-samples')
     if (!box) return
     const prod = groups === production
-    const keys = prod
-      ? ['portal', 'script', 'style']
-      : ['chat', 'project', 'negative', 'knowledge', 'sandbox', 'disk']
+    const keys = ['chat', 'project', 'negative', 'knowledge', 'sandbox', 'disk']
     const period = { 24: '24 小时', 168: '7 天', 720: '30 天' }[$('hours').value]
     if (!runs.length) {
       box.textContent = '所选范围暂无可统计的巡检记录'
@@ -132,7 +149,7 @@ window.mountMonitor = ({ uat, production, scope, origin, reasons, endpoint }) =>
     })
     box.innerHTML =
       '<h3>' +
-      (prod ? '正式入口' : '测试环境') +
+      (prod ? '正式环境' : '测试环境') +
       ' · 近 ' +
       period +
       ' · 通过轮次 / 已测轮次</h3><div class="eval-counts">' +
@@ -152,7 +169,7 @@ window.mountMonitor = ({ uat, production, scope, origin, reasons, endpoint }) =>
               status = state(r)
             counts[status]++
             const code = r?.code
-            const msg = !reasons
+            let msg = !reasons
               ? status === 'ok'
                 ? pass
                 : status === 'skip'
@@ -166,6 +183,7 @@ window.mountMonitor = ({ uat, production, scope, origin, reasons, endpoint }) =>
                     : status === 'skip'
                       ? '无结果或前置步骤未通过'
                       : '未通过')
+            if (groups === production && run && !r) msg = pendingReason(key)
             const bars = slots
               .slice(-60)
               .map((s) => {

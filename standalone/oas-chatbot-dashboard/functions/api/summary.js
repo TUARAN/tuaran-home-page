@@ -1,23 +1,25 @@
 import { getD1 } from '../../lib/db/d1.js'
 
+const shared = [
+  'image',
+  'login',
+  'directModel',
+  'model',
+  'chat',
+  'knowledge',
+  'sandbox',
+  'release',
+  'disk',
+  'project',
+  'drink',
+  'negative',
+  'custom',
+  'fact',
+]
+
 export const groups = {
-  uat: [
-    'image',
-    'login',
-    'directModel',
-    'model',
-    'chat',
-    'knowledge',
-    'sandbox',
-    'release',
-    'disk',
-    'project',
-    'drink',
-    'negative',
-    'custom',
-    'fact',
-  ],
-  production: ['portal', 'script', 'style'],
+  uat: shared,
+  production: [...shared, 'clawLive', 'clawReady', 'customLive', 'customReady', 'mangoVerify', 'portal', 'script', 'style'],
 }
 
 export function summarize(row, environment) {
@@ -30,11 +32,15 @@ export function summarize(row, environment) {
     return null
   }
   const keys = groups[environment]
-  const states = keys.map((k) => report?.[k]?.status)
+  const states = keys.map((k) => report?.[k]?.code === 'duplicate' ? 'partial' : report?.[k]?.status)
+  const tested = states.filter((s) => ['ok', 'partial', 'fail'].includes(s)).length
   return {
     started: row.started,
     passed: states.filter((s) => s === 'ok').length,
     failed: states.filter((s) => s === 'fail').length,
+    partial: states.filter((s) => s === 'partial').length,
+    tested,
+    untested: keys.length - tested,
     total: keys.length,
   }
 }

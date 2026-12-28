@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from 'node:crypto'
 import { connect } from './mcp.mjs'
 
 const mem = 'https://test.yun.139.com/ai/ai-test/oas/memory/'
@@ -8,7 +9,7 @@ const need = (ok, code = 'unexpected') => {
 
 // Only fixed codes and numerical timings can be persisted, never remote text.
 export function reason(e) {
-  if (/TLS|SSL/.test(e?.cause?.code || '')) return 'tls'
+  if (/TLS|SSL|CERT/.test(e?.cause?.code || '')) return 'tls'
   const code = e?.message
   if (e?.name === 'TimeoutError') return 'timeout'
   if (
@@ -55,7 +56,7 @@ function recorder() {
 
 // Production has no UAT credentials or mutation probes. Follow only the public
 // entrypoint's own, same-origin JS and CSS references, never redirects.
-export async function collectProduction(get = fetch) {
+export async function collectProduction(get = fetch, runtime = {}) {
   const { out, check } = recorder()
   const root = 'https://oas.139.com/'
   async function read(url, type) {
@@ -87,6 +88,37 @@ export async function collectProduction(get = fetch) {
       })
     }
   }
+  // Only configured OAS origins may receive the signed challenge. No redirects or message POSTs.
+  const validHost = (host) => typeof host === 'string' && /^[a-z0-9-]+\.oas\.139\.com$/.test(host)
+  async function probe(key, host, path, validate) {
+    if (!host) return
+    await check(key, async () => {
+      need(validHost(host), 'missing')
+      const body = await read('https://' + host + path, /^application\/json\b/i)
+      need(validate(JSON.parse(body)))
+    })
+  }
+  const { base, custom, callback } = runtime
+  await Promise.all([
+    probe('clawLive', base, '/healthz', (r) => r.ok === true && r.status === 'live'),
+    probe('clawReady', base, '/readyz', (r) => r.ready === true),
+    probe('customLive', custom, '/healthz', (r) => r.ok === true),
+    probe('customReady', custom, '/readyz', (r) => r.ok === true),
+    base && callback && check('mangoVerify', async () => {
+      need(validHost(base), 'missing')
+      const { route, token } = callback
+      need(typeof route === 'string' && /^[a-zA-Z0-9_-]{20,100}$/.test(route) && token, 'missing')
+      const nonce = randomUUID()
+      const timeStamp = String(Date.now())
+      const confirmStr = randomUUID()
+      const signature = createHash('sha1')
+        .update('nonce=' + nonce + '&timeStamp=' + timeStamp + '&token=' + token)
+        .digest('hex')
+      const params = new URLSearchParams({ nonce, timeStamp, signature, confirmStr })
+      const echo = await read('https://' + base + '/api/mango/' + route + '?' + params, /^text\/plain\b/i)
+      need(echo === confirmStr)
+    }),
+  ])
   return out
 }
 

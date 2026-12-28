@@ -8,7 +8,19 @@ const config = JSON.parse(readFileSync('settings.json', 'utf8'))
 const started = Date.now()
 const production = config.environment === 'production'
 const source = production ? 'mac-prod' : 'mac'
-const report = production ? await collectProduction() : await collect(config.env)
+function productionRuntime() {
+  const load = (path) => {
+    try {
+      return JSON.parse(readFileSync(path, 'utf8')) || {}
+    } catch {
+      return {}
+    }
+  }
+  const { base, custom } = load('runtime.json')
+  const callback = load(process.env.HOME + '/.config/oas-mango/callback.json')
+  return { base, custom, callback }
+}
+const report = production ? await collectProduction(fetch, productionRuntime()) : await collect(config.env)
 const file = started + '.pending'
 writeFileSync(file, JSON.stringify({ started, finished: Date.now(), report }), { mode: 0o600, flag: 'wx' })
 for (const path of readdirSync('.')

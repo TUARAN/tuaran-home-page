@@ -82,6 +82,20 @@ console.log('oas-chatbot-dashboard data check passed', {
 const app = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8')
 const views = [...html.matchAll(/data-view="([^"]+)"/g)].map(match => match[1])
 assert.deepEqual(views, ['monitor', 'openclaw-demo', 'evaluation', 'overview', 'versions', 'iterations'])
+// Section shortcuts belong to the document, outside the two-level header.
+const header = html.match(/<header class="workspace-bar">([\s\S]*?)<\/header>/)[1]
+assert.equal(header.match(/class="workspace-nav"/g)?.length, 1)
+assert.equal(header.match(/class="project-menu"/g)?.length, 2)
+assert.doesNotMatch(header, /section-links|#risks|#chapters/)
+const shortcuts = new Map()
+for (const match of html.matchAll(/<div data-view="(overview|versions)">([\s\S]*?)<nav class="section-links"[^>]*>([\s\S]*?)<\/nav>/g)) {
+  assert.match(match[2], /<h2[^>]*>/)
+  for (const [, target] of match[3].matchAll(/href="#([^"]+)"/g)) {
+    assert.ok(html.includes('id="' + target + '"'))
+    shortcuts.set(target, match[1])
+  }
+}
+assert.deepEqual([...shortcuts.keys()], ['risks', 'checklist', 'topology', 'tests', 'chapters'])
 for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223', 'retest-1225']) {
   const panes = views.map(view => ({ dataset: { view } }))
   const navLinks = className => [...html.matchAll(/<nav class="([^"]+)"[^>]*>([\s\S]*?)<\/nav>/g)]
@@ -113,7 +127,7 @@ for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223', '
     getElementById(key) {
       if (!key) return null
       if (key === id) assert.ok(nodes['#chapter-list'].innerHTML.includes('id="' + key + '"'))
-      const group = key === id ? 'versions' : key.startsWith('mango-') || key === 'message-access' ? 'openclaw-demo' : key
+      const group = shortcuts.get(key) ?? (key === id ? 'versions' : key.startsWith('mango-') || key === 'message-access' ? 'openclaw-demo' : key)
       return {
         id: key,
         closest(selector) {
@@ -146,7 +160,7 @@ for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223', '
   chapter.open = false
   handlers.click({ target: { closest: () => ({ hash: location.hash }) }, preventDefault() {} })
   assert.ok(chapter.open)
-  for (const [hash, active] of [[location.hash, 'versions'], ['#message-access', 'openclaw-demo'],
+  for (const [hash, active] of [[location.hash, 'versions'], ...Array.from(shortcuts, ([key, view]) => ['#' + key, view]), ['#message-access', 'openclaw-demo'],
     ['#mango-versions', 'openclaw-demo'], ['#mango-inventory', 'openclaw-demo'],
     ['#openclaw-demo', 'openclaw-demo'], ['#iterations', 'iterations'], ['#evaluation', 'evaluation'], ['#overview', 'overview'], ['', 'monitor']]) {
     location.hash = hash

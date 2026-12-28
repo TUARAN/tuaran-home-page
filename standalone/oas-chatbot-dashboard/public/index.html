@@ -24,19 +24,19 @@
         <a href="/">公开看板 ↗</a>
         <form action="/logout" method="post"><button>退出登录</button></form>
       </div>
+      <nav class="project-menu" id="chatbot-menu" aria-label="Chatbot 智能体功能">
+        <a href="#monitor">服务巡检</a>
+        <a href="#evaluation">专项测评</a>
+        <a href="#overview">能力验收</a>
+        <a href="#versions">镜像档案</a>
+      </nav>
+      <nav class="project-menu" id="mango-menu" aria-label="芒果卡智能体功能" hidden>
+        <a href="#mango-services">服务现状</a>
+        <a href="#mango-versions">镜像档案</a>
+        <a href="#mango-inventory">语料与接口</a>
+        <a href="#demo-title">消息演示</a>
+      </nav>
     </div>
-    <nav class="content-width subnav project-menu" id="chatbot-menu" aria-label="Chatbot 智能体功能">
-      <a href="#monitor">服务巡检</a>
-      <a href="#evaluation">专项测评</a>
-      <a href="#overview">能力验收</a>
-      <a href="#versions">镜像档案</a>
-    </nav>
-    <nav class="content-width subnav project-menu" id="mango-menu" aria-label="芒果卡智能体功能" hidden>
-      <a href="#mango-services">服务现状</a>
-      <a href="#mango-versions">镜像档案</a>
-      <a href="#mango-inventory">语料与接口</a>
-      <a href="#demo-title">消息演示</a>
-    </nav>
   </header>
   <main id="top">
     <div class="content-width query-bar">
@@ -86,16 +86,18 @@
     </div>
     <div data-view="evaluation"><!-- evaluation --></div>
     <div data-view="overview">
-      <nav class="content-width subnav" aria-label="能力验收">
-        <a href="#overview">历史总览</a><a href="#risks">优先风险</a>
-        <a href="#checklist">建设状态</a><a href="#topology">服务拓扑</a>
-      </nav>
     <section class="hero" id="overview">
       <div class="content-width">
         <div class="hero-top">
           <div class="hero-copy">
             <p class="eyebrow" id="hero-eyebrow">验证阶段 · UAT · 1.0.10</p>
             <h2 id="page-title">对接记录</h2>
+            <nav class="section-links" aria-label="能力验收页内跳转">
+              <span>跳转至</span>
+              <a href="#risks">优先风险</a>
+              <a href="#checklist">建设状态</a>
+              <a href="#topology">服务拓扑</a>
+            </nav>
             <p class="lede" id="page-lead"></p>
             <nav class="hero-meta" aria-label="近期对接记录">
               <a class="chip" href="#retest-1225">12 月 25 日 · 正式环境核验 ↗</a>
@@ -201,16 +203,17 @@
 
     </div>
     <div data-view="versions">
-      <nav class="content-width subnav" aria-label="Chatbot 镜像档案">
-        <a href="#versions">镜像版本</a><a href="#tests">验证记录</a>
-        <a href="#chapters">原始对接记录</a>
-      </nav>
     <section class="section" id="versions">
       <div class="content-width">
         <div class="section-heading">
           <div>
             <p class="eyebrow">Chatbot / AgentScope</p>
             <h2>Chatbot 智能体 · 镜像档案</h2>
+            <nav class="section-links" aria-label="Chatbot 镜像档案页内跳转">
+              <span>跳转至</span>
+              <a href="#tests">验证记录</a>
+              <a href="#chapters">原始对接记录</a>
+            </nav>
           </div>
           <p>仅列 Chatbot 镜像，日期按首次联调记录标注。</p>
         </div>

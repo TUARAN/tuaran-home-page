@@ -10,10 +10,10 @@ const nav = html.match(/<nav id="directory-links"[^>]*>([\s\S]*?)<\/nav>/)[1]
 const ids = Array.from(nav.matchAll(/href="#([^"]+)"/g), match => match[1])
 
 test('public directory links to each rendered section exactly once and in reading order', () => {
-  assert.deepEqual(ids, ['intro', 'monitor', 'history', 'response-time', 'openclaw-demo', 'evaluation', 'iterations'])
+  assert.deepEqual(ids, ['intro', 'monitor', 'history', 'response-time', 'evaluation', 'mango-services', 'openclaw-demo', 'iterations'])
   assert.match(html, /id="visits"/)
   assert.deepEqual([...nav.matchAll(/<span>0[1-5]<\/span>([^<]+)/g)].map(m => m[1]), [
-    '联调概览', '正式线/测试线服务巡检', '芒果卡智能体演示验证', 'AgentScope 专项测评', '站点更新日志',
+    '正式线/测试线服务巡检', 'AgentScope 专项测评', '镜像与服务现状', '芒果卡智能体演示验证',
   ])
   let previous = -1
   for (const id of ids) {
@@ -60,13 +60,13 @@ test('directory tracks scroll and bottom links, closes on selection and Escape',
   handlers.DOMContentLoaded()
   window.scrollY = 1540
   handlers.scroll()
-  assert.deepEqual(current(), ['#openclaw-demo'])
+  assert.deepEqual(current(), ['#evaluation'])
   window.scrollY = 1800
   handlers.scroll()
   assert.deepEqual(current(), ['#iterations'])
-  window.location.hash = '#evaluation'
+  window.location.hash = '#mango-services'
   handlers.hashchange()
-  assert.deepEqual(current(), ['#evaluation'])
+  assert.deepEqual(current(), ['#mango-services'])
   toggle.click()
   assert.equal(toggle['aria-expanded'], 'true')
   menu.click({ target: { closest: () => links[1] } })
@@ -75,4 +75,17 @@ test('directory tracks scroll and bottom links, closes on selection and Escape',
   document.keydown({ key: 'Escape' })
   assert.equal(toggle['aria-expanded'], 'false')
   assert.ok(toggle.focused)
+})
+
+test('introduction groups four destinations by project and keeps the service snapshot under Mango', () => {
+  assert.match(html, /<h1>OAS 智能体联调介绍<\/h1>/)
+  const projects = [...html.matchAll(/<nav aria-label="(OAS × [^"]+)">([\s\S]*?)<\/nav>/g)]
+  assert.deepEqual(projects.map(([, name, content]) => [
+    name, ...Array.from(content.matchAll(/href="#([^"]+)"/g), m => m[1]),
+  ]), [
+    ['OAS × Chatbot', 'monitor', 'evaluation'],
+    ['OAS × 芒果卡', 'mango-services', 'openclaw-demo'],
+  ])
+  assert.ok(html.indexOf('id="mango-heading"') > html.indexOf('id="evaluation"'))
+  assert.ok(html.indexOf('id="mango-services"') > html.indexOf('id="mango-heading"'))
 })

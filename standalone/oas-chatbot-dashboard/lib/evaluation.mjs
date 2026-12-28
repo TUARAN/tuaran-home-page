@@ -141,7 +141,7 @@ export function evaluation(privateView = false) {
     ${privateView ? evidence : '<p><a href="/details#evaluation">登录查看专项验收说明与实测依据 ↗</a></p>'}
     ${cards}
     <div class="eval-plan"><h3>执行安排</h3>
-    <p><b>已运行</b> 每两小时检查测试环境 14 项、正式入口 3 项。</p>
+    <p><b>已运行</b> 每两小时检查测试线 14 项。正式线的同类指标尚未接入，另测平台入口 3 项、OpenClaw 与芒果卡回调 5 项。</p>
     <p><b>规划中</b> 每两小时增加原生会话、流式输出与只读工具调用。每日测记忆、检索、上下文、技能及异常恢复。每周测隔离、持久化、性能与成本。每次发版复核兼容性、迁移及权限。</p></div>
   </section>`
 }

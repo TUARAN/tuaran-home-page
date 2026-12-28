@@ -14,7 +14,29 @@ export function renderDemo(privateView) {
       ${index < 2 ? `<span class="demo-arrow"><span>${arrow[0]} <i>→</i></span><span><i>←</i> ${arrow[1]}</span></span>` : ''}
     </li>`
   }).join('')
-  return `<section class="content-width" id="openclaw-demo" aria-labelledby="demo-title">
+  return `<section class="content-width" id="mango-services" aria-labelledby="mango-services-title">
+    <div class="pulse-head">
+      <h2 id="mango-services-title">芒果卡镜像与服务现状</h2>
+      <time datetime="2026-12-28T09:23:00+08:00">2026 年 12 月 28 日 09:23 实测 · 北京时间</time>
+    </div>
+    <p>正式环境由官方基础镜像接收订阅号消息。自定义镜像独立运行，未接入订阅号回调。</p>
+    <div class="mirror-grid">
+      <article>
+        <h3>OpenClaw 官方基础镜像</h3>
+        <strong>运行、就绪、回调验签均通过</strong>
+        <p>采用订阅号开发者 API 直连。签名挑战应答正确，未向手机发送测试消息。</p>
+        ${privateView ? '<p>独立智能体 mango 使用 DeepSeek-V4.1-Flash-1017。模型对话与流式追问在 12 月 25 日通过，28 日未复测。</p>' : ''}
+      </article>
+      <article>
+        <h3>OpenClaw 自定义镜像</h3>
+        <strong>运行和就绪检查均未通过</strong>
+        <p>两项检查均未通过证书校验，实例内部运行状态待核实。</p>
+        ${privateView ? '<p>OpenClaw-Custom-1.0.0 · OpenClaw 2026.11.5。两项请求均在 TLS 握手阶段失败，模型配置待复核。</p>' : ''}
+      </article>
+    </div>
+    <p>两套镜像均未接入芒果平台的套餐、权益和升级资格查询。手机收发记录见演示验证。</p>
+  </section>
+  <section class="content-width" id="openclaw-demo" aria-labelledby="demo-title">
     <div class="demo-top"><span>演示专题　/　2026 年 12 月 25 日</span><b>回复已受理 · 终端待确认</b></div>
     <h2 id="demo-title">芒果卡智能体演示验证</h2>
     <p>用户在手机短信应用里打开芒果卡智能体会话，即可向 OAS 上的 OpenClaw 提问。当前通过订阅号开发者 API 直连，保留平台关键词回复。</p>
@@ -51,10 +73,10 @@ export function renderDemo(privateView) {
       <p><b>A · 部署到 OAS</b>　将审核后的产品知识、物料、接口适配器和配置随版本部署。</p>
       <p><b>B · 调用芒果平台</b>　使用 MCP 或函数查询实时数据。两种方式可组合，均需核验业务授权。</p>
     </details>
-    ${privateView ? `<details><summary>正式环境实测与实例分工</summary>
+    ${privateView ? `<details><summary>12 月 25 日 · 正式环境实测与实例分工</summary>
       <p><b>平台基础镜像</b>　DeepSeek-V4.1-Flash-1017 直连及 OpenClaw 对话通过，流式追问正确返回 XM725。订阅号通过 HTTP 回调接入独立智能体。模拟重复上行两次，均返回 204，仅生成一条答复。</p>
       <p><b>自定义镜像</b>　已验证单端口网页、存活和就绪检查。未授权对话返回 401，已鉴权但未配置模型时返回 503。仅在本地用模拟模型跑通对话。</p>
       <p>仅官方基础镜像接收订阅号消息。当前实例未配置持久化存储，实例释放前需备份配置并安排回调迁移。</p>
-    </details>` : '<a href="/details#openclaw-demo">登录查看两种镜像的实测记录 ↗</a>'}
+    </details>` : '<a href="/details#mango-services">登录查看两种镜像的实测记录 ↗</a>'}
   </section>`
 }

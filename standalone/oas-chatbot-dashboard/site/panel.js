@@ -185,7 +185,6 @@ window.mountMonitor = ({ uat, production, scope, origin, reasons, endpoint }) =>
                       : '未通过')
             if (groups === production && run && !r) msg = pendingReason(key)
             const bars = slots
-              .slice(-60)
               .map((s) => {
                 const st = state(s.report[key])
                 return (
@@ -235,8 +234,8 @@ window.mountMonitor = ({ uat, production, scope, origin, reasons, endpoint }) =>
     $('matrix').innerHTML = groupsHtml
     $('coverage').textContent =
       '最近 ' +
-      slots.slice(-60).length +
-      ' 个时段，从左到右 · 范围内共 ' +
+      Number($('hours').value) / 2 +
+      ' 个时段，按时间先后排列 · 含补测共 ' +
       runs.length +
       ' 次记录，' +
       slots.filter((r) => r.gap).length +

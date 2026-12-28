@@ -26,6 +26,11 @@ test('public and private evaluation sections have different disclosure levels', 
   assert.doesNotMatch(html,/验证方法|判定指标|TLS|1\.0\.10|\/api\/history|执行回执|12 轮实测依据/)
   const details = new Map(bundle()).get('/details')[1]
   for (const page of [html, details]) {
+    const snapshot = page.match(/id="mango-services"([\s\S]*?)<\/section>/)?.[1]
+    assert.match(snapshot, /2026 年 12 月 28 日 09:23/)
+    assert.match(snapshot, /运行、就绪、回调验签均通过/)
+    assert.match(snapshot, /两项检查均未通过证书校验/)
+    assert.doesNotMatch(snapshot, /https?:|1[3-9]\d{9}/)
     const table = page.match(/<table class="demo-access" id="message-access">([\s\S]*?)<\/table>/)?.[1]
     assert.ok(table)
     assert.match(page, /href="#message-access"/)

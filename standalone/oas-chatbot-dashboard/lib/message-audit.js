@@ -1,3 +1,4 @@
+import { sessionId, validSafety } from './audit-safety.js'
 import { actorId, validUser } from './audit-user.js'
 import { getD1 } from './db/d1.js'
 
@@ -16,6 +17,8 @@ const states = [
   'web',
 ]
 const routes = [
+  'safety',
+  'reset',
   'unknown',
   'help',
   'business',
@@ -66,7 +69,9 @@ function valid(x, now) {
   return (
     x &&
     typeof x === 'object' &&
-    Object.keys(x).length === keys.length + Number(Object.hasOwn(x, 'decision')) &&
+    Object.keys(x).length ===
+      keys.length + Number(Object.hasOwn(x, 'decision')) + Number(Object.hasOwn(x, 'safety')) &&
+    (!Object.hasOwn(x, 'safety') || validSafety(x.safety, x.created)) &&
     (!Object.hasOwn(x, 'decision') || decisions.includes(x.decision)) &&
     keys.every((k) => Object.hasOwn(x, k)) &&
     typeof x.id === 'string' &&
@@ -187,6 +192,18 @@ export async function listAudit(url, env, headers) {
     conditions.push("json_extract(data,'$.user.actor') IN (" + actors.map(() => '?').join(',') + ')')
     args.push(...actors)
   }
+  const level = p.get('level')
+  if (level) {
+    if (!['normal', 'review', 'high'].includes(level)) return invalid()
+    conditions.push("json_extract(data,'$.safety.level')=?")
+    args.push(level)
+  }
+  const sid = p.get('sid')
+  if (sid) {
+    if (!sessionId(sid)) return invalid()
+    conditions.push("json_extract(data,'$.safety.sid')=?")
+    args.push(sid)
+  }
   const id = p.get('id')
   if (id) {
     if (!/^[a-f0-9]{4,32}$/.test(id)) return invalid()
@@ -197,7 +214,13 @@ export async function listAudit(url, env, headers) {
   const where = ' FROM mango_audit WHERE ' + conditions.join(' AND ')
   const summary = db
     .prepare(
-      `SELECT COUNT(*) total,COUNT(CASE WHEN accepted_ms IS NOT NULL OR state='accepted' THEN 1 END) accepted,
+      `SELECT COUNT(*) total,
+    COUNT(json_extract(data,'$.safety.level')) assessed,
+    COUNT(DISTINCT json_extract(data,'$.safety.sid')) sessions,
+    COUNT(CASE WHEN json_extract(data,'$.safety.level')='review' THEN 1 END) review,
+    COUNT(CASE WHEN json_extract(data,'$.safety.level')='high' THEN 1 END) high,
+    COUNT(CASE WHEN json_extract(data,'$.safety.action') IN ('safe','deny') THEN 1 END) protected,
+    COUNT(CASE WHEN accepted_ms IS NOT NULL OR state='accepted' THEN 1 END) accepted,
     COUNT(delivered_ms) delivered,AVG(delivered_ms) mean,AVG(accepted_ms) apiMean,
     SUM(CASE WHEN state IN ('failed','rejected','expired','interrupted') THEN 1 ELSE 0 END) errors` +
         where,

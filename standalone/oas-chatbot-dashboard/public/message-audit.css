@@ -365,3 +365,39 @@ td:first-child small {
   text-align: left;
   color: var(--dim);
 }
+
+#security {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+#security summary, #exit-session {
+  color: var(--mint);
+  cursor: pointer;
+  font-size: 13px;
+  margin-top: 6px;
+}
+#security details[open] {
+  padding: 10px 16px 16px;
+  background: #141b2c;
+  border-radius: 12px;
+}
+#security h3, #security p, #security li {
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+#security ul {
+  padding-left: 18px;
+  margin: 0;
+  color: var(--dim);
+}
+#coverage, .detail small {
+  font-size: 12px;
+  color: var(--dim);
+}
+#filters label {
+  min-width: 120px;
+}
+.risk-review { color: #ffcf82; }
+.risk-high { color: #ff9a91; }
+.detail p { overflow-wrap: anywhere; }

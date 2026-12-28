@@ -1,3 +1,4 @@
+import { trial } from '../lib/mango-trial.js'
 import {lookupActor} from '../lib/audit-user.js'
 import {ingest,listAudit} from '../lib/message-audit.js'
 import { privateAssets } from '../lib/assets.js'
@@ -79,7 +80,7 @@ async function limited(env, request, sign, kind) {
       )
       .bind(bucket, end),
   ])
-  return result.results[0].hits > (kind === 'login' || kind === 'lookup' ? 10 : 60)
+  return result.results[0].hits > (kind === 'login' || kind === 'lookup' || kind === 'trial' ? 10 : 60)
 }
 
 export async function onRequest(context) {
@@ -145,8 +146,9 @@ async function route({ request, env, next }) {
       return new Response(null, { status: 429, headers })
     if (visit) return next()
   }
+  const testing = path === '/api/mango-trial' && request.method === 'POST'
   const lookup = path === '/api/mango-user' && request.method === 'POST'
-  if (request.method === 'POST' && !lookup) {
+  if (request.method === 'POST' && !lookup && !testing) {
     if (url.pathname === '/logout') return redirect()
     if (
       url.pathname !== '/login' ||
@@ -175,7 +177,7 @@ async function route({ request, env, next }) {
       destination,
     )
   }
-  if (!read && !lookup) return new Response(null, { status: 405, headers })
+  if (!read && !lookup && !testing) return new Response(null, { status: 405, headers })
   const raw =
     request.headers
       .get('cookie')
@@ -197,6 +199,10 @@ async function route({ request, env, next }) {
       return new Response(null, { status: 303, headers: { ...headers, Location: auditLogin, 'X-Mango-Parts': '1' } })
     if (['/details', '/login'].includes(path)) return form(audit)
     return new Response(null, { status: 401, headers })
+  }
+  if (testing) {
+    if (await limited(env, request, sign, 'trial')) return new Response(null, {status:429,headers})
+    return trial(request, env, headers)
   }
   if (lookup) {
     if (await limited(env, request, sign, 'lookup')) return new Response(null, {status:429,headers})

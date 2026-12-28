@@ -209,21 +209,39 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
       return box
     }),
   )
-  const cards = groups.map((g) => {
-    const item = el('button', '')
-    item.type = 'button'
-    item.append(
-      el('b', routes[g.route] + ' · ' + g.total + ' 条'),
-      el('span', '送达 ' + g.delivered + ' · 异常 ' + g.errors + ' · 平均分类 ' + duration(g.classify)),
-    )
-    item.onclick = () => {
-      form.elements.route.value = g.route
-      search()
+  const applied = new URLSearchParams(filter)
+  const active = $('#active-path')
+  active.replaceChildren()
+  for (const [field, labels] of Object.entries({ decision: decisions, route: routes, state: states })) {
+    const value = applied.get(field)
+    if (!value) continue
+    const remove = el('button', labels[value] + ' ×')
+    remove.type = 'button'
+    remove.setAttribute('aria-label', '取消筛选 ' + labels[value])
+    remove.onclick = () => {
+      const query = new URLSearchParams(filter)
+      query.delete(field)
+      form.elements[field].value = ''
+      load([''], query.toString())
     }
-    return item
+    active.append(remove)
+  }
+  active.hidden = !active.childElementCount
+  $('#branch-count').textContent = groups.length + ' 个分支 · ' + s.total + ' 条上行'
+  const items = groups.map((g) => {
+    const tr = el('tr', '')
+    tr.append(
+      el('th', routes[g.route]),
+      el('td', g.total),
+      el('td', g.delivered),
+      el('td', g.errors, g.errors ? 'bad' : ''),
+      el('td', duration(g.classify)),
+    )
+    return tr
   })
-  $('#groups').replaceChildren(...(cards.length ? cards : [el('span', '所选范围没有上行记录')]))
-  const body = $('tbody')
+  $('#groups').replaceChildren(...items)
+  $('#branch-breakdown').hidden = !items.length
+  const body = $('#messages')
   body.replaceChildren()
   for (const x of rows) {
     const row = el('tr', ''),
@@ -375,7 +393,10 @@ async function load(target = cursors, query = filter) {
   } catch {
     if (seq !== request) return
     actors = new URLSearchParams(filter).getAll('actor')
-    form.elements.sid.value = new URLSearchParams(filter).get('sid') || ''
+    const applied = new URLSearchParams(filter)
+    for (const select of form.querySelectorAll('select'))
+      select.value = applied.get(select.name) || select.options[0].value
+    form.elements.sid.value = applied.get('sid') || ''
     notice.className = 'error'
     notice.textContent = '审计数据读取失败，结果未更新。请稍后刷新。'
   }
@@ -442,6 +463,9 @@ function search() {
   params.set('id', params.get('id').trim().toLowerCase())
   load([''], params.toString())
 }
+form.onchange = (event) => {
+  if (event.target.matches('select')) form.requestSubmit()
+}
 form.onsubmit = (e) => {
   e.preventDefault()
   search()
@@ -460,8 +484,85 @@ setInterval(() => {
     actors.join() === new URLSearchParams(filter).getAll('actor').join() &&
     $('#auto').checked &&
     cursors.length === 1 &&
-    !$('tbody button[aria-expanded=true]')
+    !$('#messages button[aria-expanded=true]')
   )
     load()
 }, 30000)
 search()
+
+const trialForm = $('#trial')
+const trialInput = $('#trial-input')
+const trialResult = $('#trial-result')
+const trialSubmit = trialForm.querySelector('[type="submit"]')
+trialForm.onreset = () => {
+  trialResult.hidden = true
+  trialResult.replaceChildren()
+  trialInput.focus()
+}
+trialForm.onsubmit = async (event) => {
+  event.preventDefault()
+  if (trialSubmit.disabled) return
+  const text = trialInput.value.trim()
+  trialResult.hidden = false
+  if (!text || /(?:\d[ -]?){11}/.test(text)) {
+    trialResult.textContent = '请输入有效的测试消息，请勿包含电话号码。'
+    return
+  }
+  const reset = trialForm.querySelector('[type="reset"]')
+  trialInput.readOnly = trialSubmit.disabled = reset.disabled = true
+  const start = performance.now()
+  const clock = el('span', '0.0 s')
+  clock.setAttribute('aria-hidden', 'true')
+  trialResult.replaceChildren(el('b', '正在请求 OAS 分流… '), clock)
+  const timer = setInterval(() => {
+    clock.textContent = ((performance.now() - start) / 1000).toFixed(1) + ' s'
+  }, 100)
+  try {
+    const res = await fetch('/api/mango-trial', {
+      method: 'POST',
+      body: text,
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(24000),
+    })
+    if (!res.ok) {
+      trialResult.textContent =
+        {
+          400: '请检查消息内容，最多 300 字，请勿包含个人信息。',
+          401: '登录已过期，请刷新并重新登录。',
+          429: '测试请求过多，请稍后再试。',
+          503: '测试服务暂未就绪，请稍后再试。',
+        }[res.status] || 'OAS 未返回测试结果，请稍后重试。'
+      return
+    }
+    const result = await res.json()
+    const count = result.cards.length
+    const steps = [
+      '安全检查 · ' + (levels[result.level] || '未记录'),
+      decisions[result.decision] || '判断方式未记录',
+      routes[result.route] || '处理分支未记录',
+      count ? (count === 1 ? '文字 + 单卡' : '文字 + 横滑卡片 × ' + count) : '文字回复',
+    ]
+    const path = el('ol', '')
+    for (const label of steps) path.append(el('li', label))
+    const summary = el(
+      'small',
+      'OAS 处理 ' +
+        duration(result.ms) +
+        ' · 模型 ' +
+        result.calls +
+        ' 次 · 联网 ' +
+        result.web +
+        ' 次 · 未下发',
+    )
+    const preview = el('div', '')
+    preview.append(el('b', '回复预览'), el('p', result.text))
+    if (count) preview.append(el('p', '卡片名称 · ' + result.cards.join('、')))
+    trialResult.replaceChildren(path, summary, preview)
+  } catch {
+    trialResult.textContent = '测试超时或连接中断，请重试。'
+  } finally {
+    clearInterval(timer)
+    trialInput.readOnly = trialSubmit.disabled = reset.disabled = false
+  }
+}

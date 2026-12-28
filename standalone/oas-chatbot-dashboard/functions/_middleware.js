@@ -17,19 +17,22 @@ const headers = {
   'X-Frame-Options': 'DENY',
 }
 
-function form(failed = false) {
+const auditLogin = '/login?next=/message-audit'
+
+function form(audit, failed = false) {
+  const title = audit ? '消息审计' : '联调详情'
   return new Response(
     `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>登录 · OAS 服务巡检</title>
+<title>登录 · OAS ${title}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at top,#dbedf2,#f4f7fa 70%);color:#172533;font:15px system-ui}
 form{padding:36px;width:min(400px,92vw);border:1px solid #d8e2ea;border-radius:18px;background:white;box-shadow:0 18px 48px #19384c12}
 small{font-weight:700;color:#17677e;letter-spacing:.13em}h1{margin:10px 0 26px;font-size:27px}
 input,button{display:block;font:inherit;padding:12px;width:100%;border:1px solid #bccbd8;border-radius:9px;margin:7px 0 18px}
 button{background:#17677e;color:white;font-weight:600;border:0;margin:25px 0 0;cursor:pointer}p{color:#a33a34}
-</style></head><body><form action="/login" method="post">
-<small>OAS × CHATBOT　/　联调详情</small><h1>登录查看联调详情</h1>
+</style></head><body><form action="${audit ? auditLogin : '/login'}" method="post">
+<small>OAS × ${audit ? '芒果卡' : 'CHATBOT'}　/　${title}</small><h1>登录查看${title}</h1>
 <label>账号<input name="username" autocomplete="username" maxlength="100" required></label>
 <label>密码<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label>
 ${failed ? '<p role="alert">账号或密码不正确</p>' : ''}<button>登录</button><a href="/">返回公开概览</a></form></body></html>`,
@@ -45,12 +48,12 @@ ${failed ? '<p role="alert">账号或密码不正确</p>' : ''}<button>登录</b
   )
 }
 
-function redirect(token = '') {
+function redirect(token = '', destination = '/') {
   return new Response(null, {
     status: 303,
     headers: {
       ...headers,
-      Location: token ? '/details' : '/',
+      Location: destination,
       'Set-Cookie':
         cookie + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + (token ? seconds : 0),
     },
@@ -90,6 +93,9 @@ export async function onRequest(context) {
 async function route({ request, env, next }) {
   const url = new URL(request.url)
   const path = url.pathname
+  // Only fixed destinations. Never pass a user-supplied URL to Location or the form.
+  const audit = path === '/login' && url.searchParams.get('next') === '/message-audit'
+  const destination = audit ? '/message-audit' : '/details'
   const read = ['GET', 'HEAD'].includes(request.method)
   if (
     read &&
@@ -162,10 +168,11 @@ async function route({ request, env, next }) {
         bytes('login:' + user + ':' + pass),
       ))
     )
-      return form(true)
+      return form(audit, true)
     const expires = Date.now() + 1000 * seconds
     return redirect(
       expires + '.' + btoa(String.fromCharCode(...new Uint8Array(await sign(session(expires))))),
+      destination,
     )
   }
   if (!read && !lookup) return new Response(null, { status: 405, headers })
@@ -187,8 +194,8 @@ async function route({ request, env, next }) {
     ))
   ) {
     if (path === '/message-audit')
-      return new Response(null, { status: 303, headers: { ...headers, Location: '/details' } })
-    if (['/details', '/login'].includes(path)) return form()
+      return new Response(null, { status: 303, headers: { ...headers, Location: auditLogin } })
+    if (['/details', '/login'].includes(path)) return form(audit)
     return new Response(null, { status: 401, headers })
   }
   if (lookup) {
@@ -196,7 +203,7 @@ async function route({ request, env, next }) {
     return lookupActor(request,env,headers)
   }
   if (path === '/login')
-    return new Response(null, { status: 303, headers: { ...headers, Location: '/details' } })
+    return new Response(null, { status: 303, headers: { ...headers, Location: destination } })
   if (path === '/api/mango-audit') return listAudit(url, env, headers)
   if (path === '/api/history') {
     const res = await next()

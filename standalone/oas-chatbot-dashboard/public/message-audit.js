@@ -248,7 +248,7 @@ async function load(target = cursors, query = filter) {
       signal: AbortSignal.timeout(12000),
     })
     if (res.status === 401) {
-      location.replace('/details')
+      location.reload()
       return
     }
     if (!res.ok) throw Error()
@@ -305,7 +305,7 @@ $('#lookup').onsubmit = async (e) => {
       signal: AbortSignal.timeout(12000),
     })
     if (seq !== lookupSeq) return
-    if (res.status === 401) return location.replace('/details')
+    if (res.status === 401) return location.reload()
     if (res.status === 429) {
       status.textContent = '查询频繁，请稍后再试。'
       return

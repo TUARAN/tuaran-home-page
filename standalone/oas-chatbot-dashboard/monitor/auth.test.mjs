@@ -26,10 +26,10 @@ const page = (path, headers = {}, method = 'GET', body) =>
     env,
     next: () => new Response('protected'),
   })
-function login(password, from = origin) {
+function login(password, from = origin, action = '/login') {
   const body = new URLSearchParams({ username: 'tester', password }).toString()
   return page(
-    '/login',
+    action,
     {
       origin: from,
       'content-length': String(body.length),
@@ -139,6 +139,33 @@ test('reports filter unexpected fields even when signed in', () => {
   })
   assert.deepEqual(cleanReport(report, 'uat'), { image: { status: 'ok', ms: 10 } })
   assert.equal(summarize(null, 'uat'), null)
+})
+test('audit login keeps its destination through retries and expired sessions', async () => {
+  db.exec('DELETE FROM dashboard_limits')
+  const path = '/message-audit'
+  const entry = await page(path)
+  const action = entry.headers.get('location')
+  assert.equal(action, '/login?next=/message-audit')
+  assert.equal((await page(path, {}, 'HEAD')).status, 303)
+  const retry = await login('bad', origin, action)
+  assert.equal(retry.status, 401)
+  for (const form of [await page(action), retry]) {
+    const html = await form.text()
+    assert.ok(html.includes('action="' + action + '"'))
+    assert.match(html, /登录查看消息审计/)
+  }
+  const result = await login('fixture', origin, action)
+  assert.equal(result.status, 303)
+  assert.equal(result.headers.get('location'), path)
+  const cookie = result.headers.get('set-cookie').split(';')[0]
+  assert.equal((await page(action, { cookie })).headers.get('location'), path)
+  assert.match(await (await page(path, { cookie })).text(), /id="lookup"/)
+  const expired = cookie.replace(/\d{13}/, '1000000000000')
+  assert.equal((await page(path, { cookie: expired })).headers.get('location'), action)
+  for (const next of ['//other.test', 'https://other.test', '/message-audit%0a', '/api/history']) {
+    const response = await login('fixture', origin, '/login?next=' + next)
+    assert.equal(response.headers.get('location'), '/details')
+  }
 })
 test('rate limits login and visit independently', async () => {
   db.exec('DELETE FROM dashboard_limits')

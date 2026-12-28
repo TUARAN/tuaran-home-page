@@ -20,3 +20,18 @@ CREATE TABLE IF NOT EXISTS dashboard_limits (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS dashboard_limits_expiry ON dashboard_limits(until_ms);
 CREATE INDEX IF NOT EXISTS dashboard_visitors ON dashboard_visits(host, visitor);
+
+-- One versioned snapshot per accepted inbound event, with no message body or subscriber identity.
+CREATE TABLE IF NOT EXISTS mango_audit (
+  id TEXT PRIMARY KEY,
+  created INTEGER NOT NULL,
+  revision INTEGER NOT NULL,
+  state TEXT NOT NULL,
+  route TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  accepted_ms INTEGER,
+  delivered_ms INTEGER,
+  data TEXT NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS mango_audit_time ON mango_audit(created DESC, id DESC);
+CREATE INDEX IF NOT EXISTS mango_audit_state ON mango_audit(state, created DESC);

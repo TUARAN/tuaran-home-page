@@ -1,0 +1,189 @@
+import { getD1 } from './db/d1.js'
+
+const day = 86400000
+const states = [
+  'queued',
+  'processing',
+  'accepted',
+  'unconfirmed',
+  'waiting',
+  'delivered',
+  'failed',
+  'rejected',
+  'expired',
+  'interrupted',
+  'web',
+]
+const routes = [
+  'unknown',
+  'help',
+  'business',
+  'play',
+  'list',
+  'detail',
+  'chat',
+  'private',
+  'ask',
+  'fallback',
+  'unsupported',
+]
+const kinds = ['unknown', 'text', 'single', 'carousel']
+const timings = ['queue', 'classify', 'process', 'send', 'accepted', 'delivered', 'receipt']
+const keys = [
+  'id',
+  'created',
+  'revision',
+  'state',
+  'route',
+  'kind',
+  'count',
+  'error',
+  'channel',
+  ...timings,
+]
+const bytes = (s) => new TextEncoder().encode(s)
+const decode = (s) =>
+  Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
+const integer = (n, max) => Number.isSafeInteger(n) && n >= 0 && n <= max
+function valid(x, now) {
+  return (
+    x &&
+    typeof x === 'object' &&
+    Object.keys(x).length === keys.length &&
+    keys.every((k) => Object.hasOwn(x, k)) &&
+    typeof x.id === 'string' &&
+    /^[a-f0-9]{32}$/.test(x.id) &&
+    integer(x.created, now + 300000) &&
+    x.created > now - 30 * day &&
+    integer(x.revision, 1000000) &&
+    states.includes(x.state) &&
+    routes.includes(x.route) &&
+    kinds.includes(x.kind) &&
+    ['none', '5G', 'H5', 'other'].includes(x.channel) &&
+    typeof x.error === 'string' &&
+    /^(none|model|delivery|validation|interrupted|expired|timeout|unknown|(?:CSP|HTTP)-\d{3,6})$/.test(
+      x.error,
+    ) &&
+    integer(x.count, 5) &&
+    timings.every((k) => x[k] === null || integer(x[k], 30 * day)) &&
+    (x.state !== 'delivered' || (x.channel === '5G' && x.delivered !== null))
+  )
+}
+const upsert = `INSERT INTO mango_audit(id,created,revision,state,route,kind,accepted_ms,delivered_ms,data)
+VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+revision=excluded.revision,state=excluded.state,route=excluded.route,kind=excluded.kind,
+accepted_ms=excluded.accepted_ms,delivered_ms=excluded.delivered_ms,data=excluded.data
+WHERE excluded.revision>mango_audit.revision AND excluded.created=mango_audit.created`
+export async function ingest(request, env, headers) {
+  const stop = (status) => new Response(null, { status, headers })
+  const pub = env.MANGO_AUDIT_PUBLIC_KEY
+  const ts = request.headers.get('x-audit-time') || ''
+  const sig = request.headers.get('x-audit-signature') || ''
+  const now = Date.now()
+  if (
+    !pub ||
+    !/^\d{13}$/.test(ts) ||
+    Math.abs(now - Number(ts)) > 300000 ||
+    !/^[a-zA-Z0-9_-]{86}$/.test(sig)
+  )
+    return stop(403)
+  if (
+    request.headers.get('content-type') !== 'application/json' ||
+    !(Number(request.headers.get('content-length')) <= 32768) ||
+    !request.headers.has('content-length')
+  )
+    return stop(400)
+  const raw = await request.text()
+  if (bytes(raw).length > 32768) return stop(413)
+  let rows
+  try {
+    const key = await crypto.subtle.importKey('raw', decode(pub), 'Ed25519', false, ['verify'])
+    if (
+      !(await crypto.subtle.verify(
+        'Ed25519',
+        key,
+        decode(sig),
+        bytes('mango-audit-v1\n' + ts + '\n' + raw),
+      ))
+    )
+      return stop(403)
+    rows = JSON.parse(raw)
+  } catch {
+    return stop(400)
+  }
+  if (!Array.isArray(rows) || !rows.length || rows.length > 40 || !rows.every((x) => valid(x, now)))
+    return stop(400)
+  const db = getD1(env)
+  await db.batch([
+    ...rows.map((x) =>
+      db
+        .prepare(upsert)
+        .bind(
+          x.id,
+          x.created,
+          x.revision,
+          x.state,
+          x.route,
+          x.kind,
+          x.accepted,
+          x.delivered,
+          JSON.stringify(x),
+        ),
+    ),
+    db.prepare('DELETE FROM mango_audit WHERE created<?').bind(now - 30 * day),
+  ])
+  return stop(204)
+}
+export async function listAudit(url, env, headers) {
+  const p = url.searchParams
+  const hours = Number(p.get('hours') || 24)
+  const invalid = () => new Response(null, { status: 400, headers })
+  if (![1, 24, 168, 720].includes(hours)) return invalid()
+  const args = [Date.now() - hours * 3600000]
+  const conditions = ['created>=?']
+  for (const [key, allowed] of Object.entries({ state: states, route: routes, kind: kinds })) {
+    const value = p.get(key)
+    if (!value) continue
+    if (!allowed.includes(value)) return invalid()
+    conditions.push(key + '=?')
+    args.push(value)
+  }
+  const id = p.get('id')
+  if (id) {
+    if (!/^[a-f0-9]{4,32}$/.test(id)) return invalid()
+    conditions.push('id LIKE ?')
+    args.push(id + '%')
+  }
+  const db = getD1(env)
+  const where = ' FROM mango_audit WHERE ' + conditions.join(' AND ')
+  const summary = db
+    .prepare(
+      `SELECT COUNT(*) total,COUNT(CASE WHEN accepted_ms IS NOT NULL OR state='accepted' THEN 1 END) accepted,
+    COUNT(delivered_ms) delivered,AVG(delivered_ms) mean,AVG(accepted_ms) apiMean,
+    SUM(CASE WHEN state IN ('failed','rejected','expired','interrupted') THEN 1 ELSE 0 END) errors` +
+        where,
+    )
+    .bind(...args)
+  const before = p.get('before')
+  let cursor = ''
+  if (before) {
+    if (!/^\d{13}:[a-f0-9]{32}$/.test(before)) return invalid()
+    const [time, key] = before.split(':')
+    cursor = ' AND (created,id)<(?,?)'
+    args.push(Number(time), key)
+  }
+  const page = db
+    .prepare('SELECT data' + where + cursor + ' ORDER BY created DESC,id DESC LIMIT 51')
+    .bind(...args)
+  const [totals, items] = await db.batch([summary, page])
+  const rows = items.results.slice(0, 50).map((x) => JSON.parse(x.data))
+  const last = rows.at(-1)
+  return Response.json(
+    {
+      summary: totals.results[0],
+      rows,
+      next: items.results.length > 50 ? last.created + ':' + last.id : null,
+    },
+    { headers },
+  )
+}

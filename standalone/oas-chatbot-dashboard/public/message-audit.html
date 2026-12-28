@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <title>消息审计 · 芒果卡智能体</title>
+    <link rel="stylesheet" href="/message-audit.css" />
+    <script defer src="/message-audit.js"></script>
+  </head>
+  <body>
+    <main>
+      <header><a href="/details#openclaw-demo">← 芒果卡智能体</a><span>OAS　/　正式线</span></header>
+      <div class="row">
+        <h1>消息审计</h1>
+        <div class="row">
+          <label class="auto"><input type="checkbox" id="auto" checked /> 每 30 秒刷新首页</label
+          ><button id="refresh">刷新</button>
+        </div>
+      </div>
+      <p id="notice" role="status">正在读取审计记录…</p>
+      <form id="filters">
+        <label
+          >时间范围<select name="hours">
+            <option value="1">近 1 小时</option>
+            <option value="24" selected>近 24 小时</option>
+            <option value="168">近 7 天</option>
+            <option value="720">近 30 天</option>
+          </select></label
+        >
+        <label
+          >消息状态<select name="state">
+            <option value="">全部状态</option>
+          </select></label
+        >
+        <label
+          >处理分支<select name="route">
+            <option value="">全部分支</option>
+          </select></label
+        >
+        <label
+          >回复形式<select name="kind">
+            <option value="">全部形式</option>
+          </select></label
+        >
+        <label
+          >审计编号<input
+            name="id"
+            placeholder="前 4 位或更多"
+            minlength="4"
+            maxlength="32"
+            pattern="[a-fA-F0-9]{4,32}"
+            autocomplete="off"
+        /></label>
+        <button type="submit">查询</button><button type="reset">重置</button>
+      </form>
+      <section id="stats" aria-label="筛选范围汇总"></section>
+      <section class="panel">
+        <div class="row">
+          <h2>上行记录</h2>
+          <span>北京时间 · 点击查看阶段耗时</span>
+        </div>
+        <div class="scroll" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th>收到时间</th>
+                <th>审计编号</th>
+                <th>分支</th>
+                <th>回复</th>
+                <th>状态</th>
+                <th>受理耗时</th>
+                <th>送达耗时</th>
+                <th>详情</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="empty" hidden>没有符合条件的消息</p>
+        <div class="row pages">
+          <span id="page"></span>
+          <div>
+            <button id="previous" disabled>上一页</button> <button id="next" disabled>下一页</button>
+          </div>
+        </div>
+      </section>
+      <footer>
+        每条进入 OAS 队列的上行计一次。订阅号直接回复的消息不在此列。按近 30
+        天查询，不展示手机号和正文。<br />受理与送达均从入队起算。送达耗时计至收到 5G
+        终端回执，包含回执传输时间。未收到回执不判失败，送达不代表已读。缺失数据以 — 表示。
+      </footer>
+    </main>
+  </body>
+</html>

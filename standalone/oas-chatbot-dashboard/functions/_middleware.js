@@ -1,3 +1,4 @@
+import {ingest,listAudit} from '../lib/message-audit.js'
 import { privateAssets } from '../lib/assets.js'
 const cookie = '__Host-oas-session'
 const seconds = 12 * 60 * 60
@@ -111,6 +112,7 @@ async function route({ request, env, next }) {
     }
     return out
   }
+  if (path === '/api/mango-audit' && request.method === 'POST') return ingest(request, env, headers)
   if (!env.DASH_AUTH) return new Response('Login unavailable', { status: 503, headers })
   const { login, key } = JSON.parse(env.DASH_AUTH)
   if (!login?.includes(':') || !key || key.length < 32) return new Response(null, { status: 503, headers })
@@ -182,11 +184,14 @@ async function route({ request, env, next }) {
       bytes(session(parts[1])),
     ))
   ) {
+    if (path === '/message-audit')
+      return new Response(null, { status: 303, headers: { ...headers, Location: '/details' } })
     if (['/details', '/login'].includes(path)) return form()
     return new Response(null, { status: 401, headers })
   }
   if (path === '/login')
     return new Response(null, { status: 303, headers: { ...headers, Location: '/details' } })
+  if (path === '/api/mango-audit') return listAudit(url, env, headers)
   if (path === '/api/history') {
     const res = await next()
     const out = new Response(res.body, res)

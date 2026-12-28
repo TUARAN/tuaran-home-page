@@ -8,6 +8,9 @@ import { renderDashboard } from './lib/render-dashboard.mjs'
 const files = [
   'index.html',
   'app.js',
+  'message-audit.html',
+  'message-audit.css',
+  'message-audit.js',
   'monitor.js',
   'data.js',
   'styles.css',
@@ -22,7 +25,7 @@ function readAsset(file) {
 
 export function bundle() {
   const assets = files.map((file) => [
-    file === 'index.html' ? '/details' : '/' + file,
+    file === 'index.html' ? '/details' : file === 'message-audit.html' ? '/message-audit' : '/' + file,
     [types[file.split('.').pop()], readAsset(file)],
   ])
   assets.push(['/mango-inventory.md', ['text/markdown', inventory]])

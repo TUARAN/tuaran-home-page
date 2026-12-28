@@ -39,6 +39,7 @@
     "lint": "node scripts/check-tailwind-opacity-classes.mjs && next lint",
     "style:check": "node scripts/check-tailwind-opacity-classes.mjs",
     "edge:audit": "node scripts/audit-edge-runtime-pages.mjs",
+    "edge:imports": "node scripts/audit-edge-imports.mjs",
     "research:style-audit": "node scripts/audit-research-style.mjs",
     "content:compliance-audit": "node scripts/audit-content-compliance.mjs",
     "interaction:sync-agent-pool": "node scripts/sync-interaction-agent-pool.mjs",

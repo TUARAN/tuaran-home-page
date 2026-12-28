@@ -262,7 +262,7 @@
     panelId: "tia-panel",
     brandMark: "头",
     accent: "#f04142",
-    versionFallback: "5.53.2",
+    versionFallback: "5.53.3",
     accountHandle,
     displayName,
     accountProfile,

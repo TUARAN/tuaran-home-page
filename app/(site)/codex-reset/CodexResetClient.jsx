@@ -175,7 +175,13 @@ export default function CodexResetClient() {
         <header className="flex items-start justify-between gap-2 border-b border-[#dee0db]/80 pb-3 dark:border-gray-800/80 sm:pb-4">
           <div className="min-w-0 flex-1">
             <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#767869] dark:text-[#8e9ab0] sm:tracking-[0.22em]">
-              Codex Reset · 北京时间 UTC+8
+              <span className="hidden sm:inline">Codex Reset · </span>北京时间<span className="hidden sm:inline"> UTC+8</span>
+              <Link
+                href="/codex-reset/market"
+                className="ml-2 inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-full border border-emerald-800/20 px-2 align-middle font-sans text-[11px] font-medium normal-case tracking-normal text-emerald-900 hover:bg-emerald-100 dark:border-emerald-200/30 dark:text-emerald-200 dark:hover:bg-emerald-900"
+              >
+                帮我用重置 <span className="text-[10px] font-semibold">Beta ↗</span>
+              </Link>
             </p>
             <h1 className="mt-1 font-serif text-[22px] font-semibold leading-tight text-[#15140f] dark:text-gray-100 sm:text-[26px]">
               Codex 重置监控
@@ -205,14 +211,6 @@ export default function CodexResetClient() {
             />
           </div>
         </header>
-
-        <Link href="/codex-reset/market" className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-[#213e32] px-5 py-3 text-white hover:bg-[#28513f]">
-          <span>
-            <strong className="block text-base text-[#dcfa9e]">帮我用重置</strong>
-            <span className="text-xs text-white/85">提前发任务，有空接一单，按成果验收。</span>
-          </span>
-          <span className="shrink-0 text-sm">进大厅 →</span>
-        </Link>
 
         <section className="mt-4 sm:mt-5">
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">

@@ -36,6 +36,8 @@ const routes = [
   'fallback',
   'unsupported',
 ]
+const decisions = ['rule', 'model', 'context', 'clarify', 'fallback', 'unknown']
+const decisionSQL = "COALESCE(json_extract(data,'$.decision'),'unknown')"
 const kinds = ['unknown', 'text', 'single', 'carousel']
 const timings = ['queue', 'classify', 'process', 'send', 'accepted', 'delivered', 'receipt']
 const keys = [
@@ -58,7 +60,8 @@ function valid(x, now) {
   return (
     x &&
     typeof x === 'object' &&
-    Object.keys(x).length === keys.length &&
+    Object.keys(x).length === keys.length + Number(Object.hasOwn(x, 'decision')) &&
+    (!Object.hasOwn(x, 'decision') || decisions.includes(x.decision)) &&
     keys.every((k) => Object.hasOwn(x, k)) &&
     typeof x.id === 'string' &&
     /^[a-f0-9]{32}$/.test(x.id) &&
@@ -157,6 +160,12 @@ export async function listAudit(url, env, headers) {
     conditions.push(key + '=?')
     args.push(value)
   }
+  const decision = p.get('decision')
+  if (decision) {
+    if (!decisions.includes(decision)) return invalid()
+    conditions.push(decisionSQL + '=?')
+    args.push(decision)
+  }
   const id = p.get('id')
   if (id) {
     if (!/^[a-f0-9]{4,32}$/.test(id)) return invalid()
@@ -181,6 +190,12 @@ export async function listAudit(url, env, headers) {
         where + ' GROUP BY route ORDER BY total DESC, route',
     )
     .bind(...args)
+  const flow = db
+    .prepare(
+      'SELECT ' + decisionSQL + ' AS decision, route, state, COUNT(*) total' +
+        where + ' GROUP BY decision, route, state ORDER BY total DESC, decision, route, state',
+    )
+    .bind(...args)
   const before = p.get('before')
   let cursor = ''
   if (before) {
@@ -192,13 +207,14 @@ export async function listAudit(url, env, headers) {
   const page = db
     .prepare('SELECT data' + where + cursor + ' ORDER BY created DESC,id DESC LIMIT 51')
     .bind(...args)
-  const [totals, items, grouped] = await db.batch([summary, page, groups])
+  const [totals, items, grouped, paths] = await db.batch([summary, page, groups, flow])
   const rows = items.results.slice(0, 50).map((x) => JSON.parse(x.data))
   const last = rows.at(-1)
   return Response.json(
     {
       summary: totals.results[0],
       groups: grouped.results,
+      flow: paths.results,
       rows,
       next: items.results.length > 50 ? last.created + ':' + last.id : null,
     },

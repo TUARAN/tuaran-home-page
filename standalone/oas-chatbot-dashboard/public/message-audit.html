@@ -6,7 +6,8 @@
     <meta name="robots" content="noindex,nofollow,noarchive" />
     <title>消息审计 · 芒果卡智能体</title>
     <link rel="stylesheet" href="/message-audit.css" />
-    <script defer src="/message-audit.js"></script>
+    <script defer src="/charts.js"></script>
+    <script type="module" src="/message-audit.js"></script>
   </head>
   <body>
     <main>
@@ -33,6 +34,7 @@
             <option value="">全部状态</option>
           </select></label
         >
+        <label>意图判断<select name="decision"><option value="">全部方式</option></select></label>
         <label
           >处理分支<select name="route">
             <option value="">全部分支</option>
@@ -54,6 +56,20 @@
         /></label>
         <button type="submit">查询</button><button type="reset">重置</button>
       </form>
+      <section class="panel flow" aria-labelledby="flow-heading">
+        <div class="row">
+          <h2 id="flow-heading">消息如何分流</h2>
+          <button type="button" id="clear-flow">清除路径筛选</button>
+        </div>
+        <p>仅统计进入 OAS 队列的消息。连线宽度代表消息数，点击节点可筛选。历史记录缺少的判断方式标为未记录。</p>
+        <div class="scroll" tabindex="0" aria-label="消息分流图，可横向滚动">
+          <div id="flow-wrap" hidden>
+            <div class="stages"><b>消息上行</b><b>意图判断</b><b>处理分支</b><b>投递状态</b></div>
+            <div id="flow"></div>
+          </div>
+        </div>
+        <details><summary id="flow-summary">查看完整路径</summary><div id="paths"></div></details>
+      </section>
       <section id="stats" aria-label="筛选范围汇总"></section>
       <section class="panel" aria-labelledby="intent-heading">
         <h2 id="intent-heading">意图与处理路径</h2>

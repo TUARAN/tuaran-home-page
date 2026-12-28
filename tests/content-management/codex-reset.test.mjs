@@ -255,8 +255,10 @@ test('page uses rich-page infrastructure but belongs only to the tools directory
   assert.doesNotMatch(primary, /<HomeCodexResetCard/)
   assert.match(primary, /featuredReading/)
   const card = await readFile(new URL('../../app/(site)/components/HomeCodexResetCard.jsx', import.meta.url), 'utf8')
-  assert.match(card, /home-codex-reset-panel/)
-  assert.match(card, /home-codex-reset-strip/)
+  assert.match(card, /HomeRechargeCard\.module\.css/)
+  assert.match(card, /<Link\s+href=\{CODEX_RESET_PATH\}[^>]+>[\s\S]*?<h2[\s\S]*?styles\.action[\s\S]*?<\/Link>/)
+  assert.match(client, /<p [^>]*>[^]*?北京时间[^]*?href="\/codex-reset\/market"[^>]*inline-flex[^>]*>[^]*?帮我用重置[^]*?Beta[^]*?<\/Link>\s*<\/p>/)
+  assert.doesNotMatch(client, /进大厅/)
   assert.match(card, /homeStripHeadline|homeStripSubline/)
   // 常驻卡片：没有有效预告时也要渲染，不再整块隐藏
   assert.doesNotMatch(card, /if \(!model\.featured\) return null/)

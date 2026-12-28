@@ -8,6 +8,7 @@ import { renderDashboard } from './lib/render-dashboard.mjs'
 const files = [
   'index.html',
   'app.js',
+  'mango-auto-test.js',
   'message-audit.html',
   'message-audit.css',
   'message-audit.js',

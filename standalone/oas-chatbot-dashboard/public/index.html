@@ -33,6 +33,7 @@
       <nav class="project-menu" id="mango-menu" aria-label="芒果卡智能体功能" hidden>
         <a href="#mango-services">服务现状</a>
         <a href="/message-audit">消息审计 ↗</a>
+        <a href="#mango-auto-test">自动测试</a>
         <a href="#mango-versions">镜像档案</a>
         <a href="#mango-inventory">语料与接口</a>
         <a href="#demo-title">消息演示</a>
@@ -85,6 +86,33 @@
     </div>
     <div data-view="openclaw-demo">
       <!-- openclaw-demo -->
+      <section class="content-width" id="mango-auto-test" aria-labelledby="auto-title">
+        <div class="auto-bar">
+          <div>
+            <h2 id="auto-title">自动测试</h2>
+            <p>发版回归 · 正式 OAS 预览 · 每题独立会话</p>
+          </div>
+          <div class="auto-actions">
+            <button id="auto-retry" type="button" hidden>重测未通过项</button>
+            <button id="auto-start" type="button" disabled>一键巡检</button>
+            <button id="auto-stop" type="button" hidden>停止</button>
+          </div>
+        </div>
+        <div class="auto-panel">
+          <div class="auto-bar">
+            <strong id="auto-status" role="status">准备巡检</strong>
+            <div id="auto-counts"></div>
+          </div>
+          <progress id="auto-progress" aria-label="巡检进度" value="0"></progress>
+          <p>依次测试，可能调用模型或联网。不下发短信，不计入消息审计。通过表示分流与答复要点匹配，时效和事实仍需人工核对。</p>
+        </div>
+        <div id="auto-list"></div>
+        <details class="auto-history">
+          <summary>本机巡检记录</summary>
+          <p>此浏览器保留最近 10 轮的时间与判定，不保存答复正文。刷新或离开页面会中止正在执行的测试。</p>
+          <ol id="auto-log"></ol>
+        </details>
+      </section>
     </div>
     <div data-view="evaluation"><!-- evaluation --></div>
     <div data-view="overview">
@@ -285,6 +313,7 @@
   <script src="/vendor/echarts.min.js" defer></script>
   <script src="/data.js" defer></script>
   <script src="/app.js" defer></script>
+  <script type="module" src="/mango-auto-test.js"></script>
   <script src="/panel.js" defer></script>
   <script src="/monitor.js" defer></script>
 </body>

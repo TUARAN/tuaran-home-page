@@ -562,3 +562,63 @@ h1 {
   #mango-menu a { padding-inline: 2px; text-align: center; font-size: 12px; }
   #mango-harness, [data-view="openclaw-demo"] [id] { scroll-margin-top: 42px; }
 }
+
+/* Release checks share the authenticated workspace and its existing palette. */
+#mango-auto-test { margin-block: 20px 48px; font-size: 14px; line-height: 1.6; }
+#mango-auto-test h2 { margin: 0; font-size: clamp(22px, 3vw, 30px); }
+#mango-auto-test p { margin: 4px 0; color: var(--muted); font-size: 13px; }
+#mango-auto-test :is(button, summary) { cursor: pointer; }
+#mango-auto-test button {
+  padding: 8px 14px; font: inherit; color: var(--ink-2); background: var(--surface-2);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+}
+#mango-auto-test button:disabled { cursor: default; opacity: .55; }
+#mango-auto-test button:not(:disabled):hover { border-color: var(--accent); }
+#mango-auto-test :focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+#mango-auto-test #auto-start { color: var(--bg); background: var(--accent); font-weight: 700; }
+#mango-auto-test #auto-stop { color: var(--blocked); }
+.auto-bar, .auto-actions, #auto-counts, #auto-log li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+.auto-bar { justify-content: space-between; }
+.auto-panel, #auto-list, .auto-history {
+  background: var(--surface); margin-top: 16px; border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px 20px;
+}
+.auto-panel progress { display: block; margin: 12px 0; width: 100%; height: 8px; accent-color: var(--accent); }
+#auto-list { padding-block: 0; }
+#auto-list article, #auto-list summary { display: grid; gap: 16px; align-items: center; }
+#auto-list article { grid-template-columns: minmax(0, 1fr) auto; padding-block: 14px; align-items: start; }
+#auto-list article + article { border-top: 1px solid var(--border); }
+#auto-list summary { grid-template-columns: 12px minmax(0, 1fr) auto 72px; list-style: none; }
+#auto-list summary::-webkit-details-marker { display: none; }
+#auto-list summary::before { content: '›'; font-size: 22px; color: var(--accent); text-align: center; }
+#auto-list details[open] summary::before { transform: rotate(90deg); }
+.auto-case small, .auto-time { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+.auto-case b { display: block; font-size: 15px; font-weight: 550; }
+#auto-list summary:hover b { color: var(--accent); }
+.auto-badge { background: var(--surface-2); padding: 4px 8px; border-radius: 20px; text-align: center; color: var(--muted); font-size: 13px; }
+#mango-auto-test .pass { color: var(--pass); }
+#mango-auto-test .fail { color: var(--blocked); }
+#mango-auto-test :is(.review, .paused, .stopped) { color: var(--partial); }
+.auto-badge.pass { background: var(--pass-bg); }
+.auto-badge.fail { background: var(--blocked-bg); }
+.auto-badge.review { background: var(--partial-bg); }
+.auto-badge.running { color: var(--accent); background: var(--accent-soft); }
+.auto-data { margin: 12px 0 0 28px; padding: 12px 16px; background: var(--bg-soft); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.auto-data strong { font-size: 13px; font-weight: 550; }
+#mango-auto-test .auto-path { color: var(--accent-2); }
+.auto-reply { white-space: pre-wrap; margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+.auto-history summary { color: var(--accent); }
+#auto-log { padding: 0; margin-bottom: 0; }
+#auto-log li { padding: 10px 0; border-top: 1px solid var(--border); font-size: 13px; }
+@media (max-width: 650px) {
+  #mango-auto-test { scroll-margin-top: 56px; }
+  .auto-panel, #auto-list, .auto-history { padding-inline: 12px; }
+  #auto-list article { gap: 8px; }
+  #auto-list summary { grid-template-columns: 10px 1fr auto; gap: 4px 8px; }
+  .auto-time { grid-column: 2; grid-row: 2; }
+  .auto-time:empty { display: none; }
+  .auto-badge { grid-area: 1 / 3; padding: 4px 7px; }
+  #auto-list button { padding: 8px; }
+  .auto-data { margin-left: 0; padding: 10px; }
+  #auto-list details[open] .auto-data { margin-right: -56px; }
+}

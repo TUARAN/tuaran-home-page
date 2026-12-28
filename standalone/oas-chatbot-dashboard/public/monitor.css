@@ -548,7 +548,7 @@ details[open] > summary .eval-open::after {
   .mirror-grid { grid-template-columns: 1fr; }
 }
 
-#mango-inventory { width: calc(100% - 24px); max-width: 1496px; margin: 12px auto 20px; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+#mango-inventory { margin: 12px auto 20px; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 #mango-inventory .pulse-head { margin-bottom: 12px; }
 #mango-inventory a { font-size: 13px; font-weight: 600; }
 #mango-inventory details { border-top: 1px solid var(--border); }

@@ -27,7 +27,7 @@ test('preview signs only one text request, returns allowlisted fields and never 
   const res = await trial(req(), env, {}, async (url, options) => {
     calls++
     assert.equal(url, 'https://oas-fixture.oas.139.com/api/mango/preview-v1')
-    assert.equal(options.redirect, 'error')
+    assert.equal(options.redirect, 'manual')
     const payload = JSON.parse(options.body)
     assert.deepEqual(Object.keys(payload), ['ts', 'id', 'text'])
     assert.equal(payload.text, body)
@@ -62,4 +62,42 @@ test('preview signs only one text request, returns allowlisted fields and never 
     (await trial(req(), env, {}, async () => new Response(null, { status: 429 }))).status,
     429,
   )
+})
+
+test('Workers accepts the signed preview request and never follows a redirect', async (t) => {
+  // Use the workerd version shipped with this repo's Wrangler, without a live OAS connection.
+  const { createRequire } = await import('node:module')
+  const { readFileSync } = await import('node:fs')
+  const require = createRequire(import.meta.url)
+  const { Miniflare, Response: EdgeResponse } = createRequire(require.resolve('wrangler'))('miniflare')
+  const { generateKeyPairSync } = await import('node:crypto')
+  const key = generateKeyPairSync('ed25519').privateKey.export({ format: 'jwk' })
+  const calls = []
+  const mf = new Miniflare({
+    modules: true,
+    compatibilityDate: '2026-06-01',
+    script: readFileSync(new URL('../lib/mango-trial.js', import.meta.url), 'utf8') +
+      '\nexport default { fetch(req, env) { return trial(req, env, {}) } }',
+    bindings: { MANGO_TRIAL: JSON.stringify({ host: 'oas-fixture.oas.139.com', key }) },
+    outboundService: async (req) => {
+      calls.push(req.url)
+      if (calls.length === 2) return EdgeResponse.redirect('https://example.invalid/', 307)
+      return EdgeResponse.json({
+        decision: 'clarify', route: 'ask', level: 'normal', calls: 0, web: 0, ms: 5,
+        text: '想查哪个城市的天气？', cards: [],
+      })
+    },
+  })
+  t.after(() => mf.dispose())
+  const body = '跨年天气'
+  const preview = () => mf.dispatchFetch('http://localhost/api/mango-trial', {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain;charset=UTF-8', 'content-length': String(Buffer.byteLength(body)) },
+    body,
+  })
+  const first = await preview()
+  assert.equal(first.status, 200)
+  assert.equal((await first.json()).route, 'ask')
+  assert.equal((await preview()).status, 502)
+  assert.deepEqual(calls, Array(2).fill('https://oas-fixture.oas.139.com/api/mango/preview-v1'))
 })

@@ -18,7 +18,8 @@ export async function trial(request, env, headers, send = fetch) {
   try {
     const res = await send('https://' + host + '/api/mango/preview-v1', {
       method: 'POST',
-      redirect: 'error',
+      // Workers supports manual redirects. Reject 3xx below without forwarding signed text.
+      redirect: 'manual',
       signal: AbortSignal.timeout(28000),
       headers: {
         'Content-Type': 'application/json',

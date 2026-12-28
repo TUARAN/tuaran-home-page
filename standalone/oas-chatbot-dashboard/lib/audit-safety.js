@@ -10,8 +10,17 @@ const policy = {
 export const sessionId = (value) => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value)
 const count = (n, limit) => Number.isSafeInteger(n) && n >= 0 && n <= limit
 
+function validMemory(m, turn) {
+  if (!m || typeof m !== 'object' || Object.keys(m).length !== 3) return false
+  const { why, refs, us } = m
+  if (!count(us, 60000000) || !Array.isArray(refs) || refs.length > 5) return false
+  if (!refs.length) return why === 'independent' || why === 'missing'
+  return ['recall', 'repeat', 'follow', 'constraint'].includes(why) &&
+    refs.every((n, i) => count(n, 5) && n > (refs[i - 1] || 0) && n < turn)
+}
+
 export function validSafety(s, created) {
-  if (!s || typeof s !== 'object' || Object.keys(s).length !== 10) return false
+  if (!s || typeof s !== 'object' || Object.keys(s).length !== 10 + Number(Object.hasOwn(s, 'memory'))) return false
   const { sid, turn, expires, history, level, risk, action, calls, web, tokens } = s
   if (typeof risk !== 'string' || !Object.hasOwn(policy, risk)) return false
   const [severity, ...actions] = policy[risk]
@@ -19,6 +28,7 @@ export function validSafety(s, created) {
     sessionId(sid) &&
     count(turn, 1000000) &&
     turn > 0 &&
+    (!Object.hasOwn(s, 'memory') || (validMemory(s.memory, turn) && (!s.memory.refs.length || history))) &&
     (expires === null || (count(expires, created + 86400000) && expires >= created)) &&
     typeof history === 'boolean' &&
     level === severity &&

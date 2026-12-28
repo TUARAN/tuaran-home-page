@@ -2,6 +2,17 @@ import { diagnosticText } from '../lib/answer-diagnostics.js'
 import { decisions, graph, flowLayout, flowOption, matchesTrial } from './intent-flow.js'
 
 const $ = (s) => document.querySelector(s)
+function memoryText(s) {
+  if (!s.memory) return s.history ? '已引用上文或复用线程' : '未引用上文'
+  const { why, refs, us } = s.memory
+  const reasons = {
+    independent: '独立处理', missing: '未找到可用上文', recall: '回看之前的话题',
+    repeat: '同题复用', follow: '接续追问', constraint: '补充或修改条件',
+  }
+  const turns = refs.map(n => '第 ' + (s.turn - n) + ' 轮').join('、')
+  return reasons[why] + (turns ? ' · 选取' + turns : ' · 未选取上文') + ' · 本地筛选 ' + us + ' 微秒'
+}
+
 const form = $('#filters')
 const states = {
   queued: '排队中',
@@ -94,7 +105,7 @@ function safetyCells(x, section) {
         ' · 第 ' +
         s.turn +
         ' 轮 · ' +
-        (s.history ? '已引用上文或复用线程' : '未引用上文') +
+        memoryText(s) +
         ' · ' +
         (s.expires ? '该轮后预计到期 ' + time(s.expires) : '会话已结束'),
     ),

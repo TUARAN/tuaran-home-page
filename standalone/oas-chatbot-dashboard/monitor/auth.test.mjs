@@ -57,6 +57,7 @@ test('host-only session validates signature, expiry, logout and cache policy', a
   const auditRedirect = await page('/message-audit')
   assert.equal(auditRedirect.status, 303)
   assert.equal(auditRedirect.headers.get('X-Mango-Parts'), '1')
+  assert.equal(auditRedirect.headers.get('X-Mango-Memory'), '1')
   const response = await login('fixture')
   assert.equal(response.status, 303)
   const set = response.headers.get('set-cookie')

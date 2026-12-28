@@ -542,3 +542,23 @@ test('signed processing diagnostics survive delivery and reject raw error data',
   assert.ok(assets.has('/lib/answer-diagnostics.js'))
   assert.match(assets.get('/message-audit.js')[1], /diagnosticText\(result.diagnostics\)/)
 })
+
+test('bounded memory metadata survives signed ingestion without raw conversation', async () => {
+  const env = fixture()
+  const memory = { why: 'recall', refs: [1, 5], us: 93 }
+  const safety = {
+    sid: '1'.repeat(32), turn: 6, expires: now + 600000, history: true, level: 'normal',
+    risk: 'none', action: 'allow', calls: 1, web: 0, tokens: null, memory,
+  }
+  const response = await send(env, [{ ...row, safety }])
+  assert.equal(response.status, 204)
+  assert.equal(response.headers.get('X-Mango-Memory'), '1')
+  assert.deepEqual((await read(env)).rows[0].safety.memory, memory)
+  for (const bad of [
+    { why: 'private' }, { refs: [6] }, { refs: [0] }, { refs: [1, 1] }, { refs: [2, 1] },
+    { us: -1 }, { us: 0.1 }, { why: 'independent' }, { raw: 'message' }, { refs: [] },
+  ]) {
+    assert.equal((await send(env, [{ ...row, safety: { ...safety, memory: { ...memory, ...bad } } }])).status, 400)
+  }
+  assert.match(new Map(bundle()).get('/message-audit.js')[1], /本地筛选/)
+})

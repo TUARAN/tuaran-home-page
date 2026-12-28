@@ -28,6 +28,7 @@ test('public and private evaluation sections have different disclosure levels', 
   assert.doesNotMatch(html, /mango-harness|plan1413|warm1404|Harness 现状/)
   assert.match(details, /href="#demo-title">消息演示<\/a>\s*<a href="#mango-harness">Harness 现状/)
   const harness = details.match(/id="mango-harness"([\s\S]*?)<\/section>/)?.[1]
+  assert.match(harness, /迭代记录[\s\S]*short1426[\s\S]*近 3 轮[\s\S]*5 轮[\s\S]*latency1228[\s\S]*reason1228[\s\S]*related1228[\s\S]*tariff1228[\s\S]*plan1413/)
   assert.match(harness, /OpenClaw 入站插件/)
   assert.match(harness, /混合架构 · 规则快查与模型规划/)
   assert.match(harness, /根据请求选择一条路径[\s\S]*规则快查[\s\S]*模型规划[\s\S]*按任务核验/)

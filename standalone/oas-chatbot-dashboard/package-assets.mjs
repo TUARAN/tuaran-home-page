@@ -11,6 +11,7 @@ const files = [
   'message-audit.html',
   'message-audit.css',
   'message-audit.js',
+  'intent-flow.js',
   'monitor.js',
   'data.js',
   'styles.css',

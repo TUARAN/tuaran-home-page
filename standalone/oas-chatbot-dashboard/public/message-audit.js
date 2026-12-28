@@ -1,3 +1,5 @@
+import { decisions, graph, flowOption } from './intent-flow.js'
+
 const $ = (s) => document.querySelector(s)
 const form = $('#filters')
 const states = {
@@ -37,7 +39,7 @@ const routes = {
 }
 const kinds = { text: '文字', single: '单卡', carousel: '横滑卡片', unknown: '未记录' }
 const errors = new Set(['failed', 'rejected', 'expired', 'interrupted'])
-for (const [name, options] of Object.entries({ state: states, route: routes, kind: kinds })) {
+for (const [name, options] of Object.entries({ decision: decisions, state: states, route: routes, kind: kinds })) {
   for (const [value, label] of Object.entries(options))
     form.elements[name].add(new Option(label, value))
 }
@@ -50,7 +52,49 @@ function el(tag, text, cls = '') {
   node.className = cls
   return node
 }
-function render({ summary: s, rows, next, groups = [] }) {
+let chart
+function renderFlow(flow, total) {
+  const wrap = $('#flow-wrap')
+  const { data, links } = graph(flow, routes, states)
+  $('#flow-summary').textContent = total ? '查看 ' + flow.length + ' 条路径 · 共 ' + total + ' 条消息' : '所选范围没有上行消息'
+  $('#paths').replaceChildren(...flow.map((item) => {
+    const button = el('button', [decisions[item.decision], routes[item.route], states[item.state]].join(' → ') + ' · ' + item.total + ' 条')
+    button.onclick = () => {
+      for (const field of ['decision', 'route', 'state']) form.elements[field].value = item[field]
+      search()
+    }
+    return button
+  }))
+  wrap.hidden = !total || !window.echarts
+  if (wrap.hidden) {
+    if (total) $('#flow-summary').parentElement.open = true
+    return
+  }
+  const height = Math.max(300, ...[1, 2, 3].map((d) => data.filter((x) => x.depth === d).length * 38 + 80))
+  $('#flow').style.height = height + 'px'
+  if (!chart) {
+    chart = window.echarts.init($('#flow'), null, { renderer: 'svg' })
+    chart.on('click', { dataType: 'node' }, ({ data }) => {
+      if (data.field === 'entry') return
+      form.elements[data.field].value = data.key
+      search()
+    })
+    new ResizeObserver(() => { if (!wrap.hidden) chart.resize() }).observe(wrap)
+  }
+  chart.resize()
+  chart.setOption(flowOption({ data, links }), true)
+}
+$('#clear-flow').onclick = () => {
+  for (const field of ['decision', 'route', 'state']) form.elements[field].value = ''
+  search()
+}
+function render({ summary: s, rows, next, groups = [], flow = [] }) {
+  try {
+    renderFlow(flow, s.total)
+  } catch {
+    $('#flow-wrap').hidden = true
+    $('#flow-summary').parentElement.open = true
+  }
   const stats = [
     ['上行消息', s.total],
     ['平台受理', s.accepted],
@@ -93,6 +137,7 @@ function render({ summary: s, rows, next, groups = [] }) {
       'section',
       '编号 ' +
         x.id +
+        '　·　意图判断 ' + decisions[x.decision || 'unknown'] +
         '　·　回执渠道 ' +
         (x.channel === 'none' ? '—' : x.channel) +
         '　·　错误 ' +

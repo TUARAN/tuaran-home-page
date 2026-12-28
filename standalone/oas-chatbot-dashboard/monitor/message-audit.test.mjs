@@ -117,6 +117,8 @@ test('stable pagination with matching timestamps and private page assets', async
   const a = await read(env),
     b = await read(env, 'before=' + a.next)
   assert.equal(a.rows.length, 50)
+  assert.deepEqual(a.flow, b.flow)
+  assert.equal(a.flow[0].total, 60)
   assert.equal(new Set([...a.rows, ...b.rows].map((x) => x.id)).size, 60)
   assert.equal(b.next, null)
   const assets = new Map(bundle())
@@ -135,4 +137,44 @@ test('intent totals cover all pages, grouping each message only once', async () 
     assert.equal(groups[0].route, route)
   }
   assert.equal((await read(env)).groups.length, 9)
+})
+
+test('decision filters and flow count each message once across pages and revisions', async () => {
+  const env = fixture()
+  for (const decision of ['ignored', null, { body: 'private' }])
+    assert.equal((await send(env, [{ ...row, decision }])).status, 400)
+  for (const decision of ['model', 'context', 'rule', 'clarify', 'fallback']) {
+    assert.equal((await send(env, [{ ...row, id: randomUUID().replaceAll('-', ''), decision }])).status, 204)
+  }
+  await send(env, [row])
+  assert.equal((await read(env, 'decision=unknown')).rows.length, 1)
+  assert.equal((await read(env, 'decision=context&route=help')).rows.length, 1)
+  assert.equal((await listAudit(new URL(path + '?decision=bad'), env, {})).status, 400)
+  await send(env, [{...row, revision: 2, decision: 'context'}])
+  const data = await read(env)
+  assert.equal(data.flow.reduce((sum, x) => sum + x.total, 0), 6)
+  assert.equal(data.flow.find(x => x.decision === 'context').total, 2)
+  assert.deepEqual((await read(env, 'decision=unknown')).flow, [])
+})
+
+test('packaged ECharts renders the decision flow with conserved counts', async () => {
+  const { graph, flowOption } = await import('../public/intent-flow.js')
+  const { createRequire } = await import('node:module')
+  const charts = createRequire(import.meta.url)('../public/vendor/echarts.min.js')
+  const model = graph([
+    {decision:'context',route:'detail',state:'delivered',total:2},
+    {decision:'clarify',route:'ask',state:'accepted',total:3},
+    {decision:'unknown',route:'detail',state:'accepted',total:1},
+  ], {detail:'详情',ask:'澄清'}, {accepted:'已受理',delivered:'已送达'})
+  for (const depth of [0,1,2,3])
+    assert.equal(model.data.filter(n=>n.depth===depth).reduce((sum,n)=>sum+n.value,0),6)
+  const chart = charts.init(null, null, {renderer:'svg',ssr:true,width:1080,height:340})
+  try {
+    chart.setOption(flowOption(model))
+    const svg = chart.renderToSVGString()
+    assert.match(svg, /结合上文/)
+    assert.match(svg, /未记录/)
+    assert.doesNotMatch(svg, /NaN|undefined/)
+  } finally { chart.dispose() }
+  assert.deepEqual(graph([], {}, {}), {data:[],links:[]})
 })

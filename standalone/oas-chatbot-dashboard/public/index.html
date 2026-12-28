@@ -6,9 +6,9 @@
   <meta name="color-scheme" content="dark">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="googlebot" content="noindex, nofollow, noarchive">
-  <meta name="description" content="OAS × Chatbot 智能体对接记录可视化看板：对接要点、建设状态、版本时间线与验证记录。">
+  <meta name="description" content="OAS 智能体联调工作台，查看 Chatbot 专项测评与芒果卡智能体服务记录。">
   <meta name="theme-color" content="#10111b">
-  <title>OAS × Chatbot 联调工作台</title>
+  <title>OAS 智能体联调工作台</title>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/monitor.css">
 </head>
@@ -34,7 +34,7 @@
       <strong>巡检数据</strong>
       <div class="controls">
         <label>环境 <select id="environment"><option value="uat">测试环境 UAT</option><option value="production">正式环境</option></select></label>
-        <label>历史范围 <select id="hours"><option value="24">24 小时</option><option value="168">7 天</option><option value="720">30 天</option></select></label>
+        <label>历史范围 <select id="hours"><option value="24">24 小时</option><option value="168" selected>7 天</option><option value="720">30 天</option></select></label>
         <button id="reload" type="button">刷新</button>
       </div>
     </div>

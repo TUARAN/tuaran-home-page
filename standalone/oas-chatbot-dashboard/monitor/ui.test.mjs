@@ -19,7 +19,7 @@ function render(rows, open = false) {
     getElementById(id) {
       assert.ok(id === 'eval-samples' || id === 'production-review' || html.includes('id="' + id + '"'))
       return (nodes[id] ||= {
-        value: id === 'hours' ? '24' : '',
+        value: id === 'hours' ? html.match(/<option value="(\d+)" selected>7 天/)[1] : '',
         innerHTML: '',
         add() {},
         replaceChildren(...options) {
@@ -75,7 +75,7 @@ test('empty, incomplete and same-hour runs remain distinct', async () => {
     },
   ])
   await new Promise((resolve) => setImmediate(resolve))
-  assert.match(empty.coverage.textContent, /12 个时段/)
+  assert.match(empty.coverage.textContent, /84 个时段/)
   assert.match(empty.freshness.textContent, /暂无/)
   assert.match(ui.freshness.textContent, /正在执行/)
   assert.equal(ui.round.options.length, 2)
@@ -172,5 +172,21 @@ test('latest run highlights only changed results on both dashboards', async () =
     await ui.reload.onclick()
     assert.equal(box.className, 'warn')
     assert.match(box.textContent, /尚无近期完整记录/)
+  }
+})
+
+test('both views default to a complete week and support shorter and longer ranges', async () => {
+  for (const open of [true, false]) {
+    const ui = render([], open)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(ui.hours.value, '168')
+    for (const hours of ['168', '24', '720']) {
+      if (hours !== '168') {
+        ui.hours.value = hours
+        await ui.hours.onchange()
+      }
+      const strip = ui.matrix.innerHTML.match(/class="strip"[^>]*>(.*?)<\/div>/)[1]
+      assert.equal((strip.match(/<i /g) || []).length, Number(hours) / 2)
+    }
   }
 })

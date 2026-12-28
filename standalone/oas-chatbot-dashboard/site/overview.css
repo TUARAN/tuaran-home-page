@@ -119,8 +119,7 @@ html { scroll-padding-top: 16px; }
   .directory:has([aria-expanded="false"]) > :not(.directory-head) { display: none; }
 }
 .intro {
-  max-width: 780px;
-  margin: clamp(30px, 6vw, 60px) 0 40px;
+  margin: clamp(28px, 4vw, 48px) 0 32px;
 }
 h1,
 h2,
@@ -186,4 +185,42 @@ footer {
 }
 footer small {
   font-weight: 400;
+}
+
+.directory nav strong {
+  padding: 12px 12px 3px;
+  font-size: 14px;
+  color: var(--accent);
+  border-top: 1px solid var(--border);
+}
+.directory .log-link { margin-top: 10px; }
+.projects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0 14px;
+}
+.projects nav {
+  --project-color: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--project-color);
+  border-radius: 12px;
+  padding: 16px 20px 20px;
+}
+.projects nav:last-child { --project-color: #945309; }
+.projects a {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--project-color);
+  text-decoration: none;
+}
+.projects a:hover, .projects a:focus-visible { text-decoration: underline; }
+.projects a span { font: 600 13px monospace; margin-right: 9px; }
+.projects p, .intro .notice { color: var(--muted); font-size: 14px; margin-top: 2px; }
+.project-heading { font-size: 26px; margin-bottom: 18px; display: flex; align-items: center; gap: 16px; }
+.project-heading::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+@media (max-width: 700px) {
+  .projects { grid-template-columns: 1fr; gap: 12px; }
+  .projects nav { padding: 12px 16px 16px; }
 }

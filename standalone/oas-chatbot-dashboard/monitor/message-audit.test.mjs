@@ -133,6 +133,11 @@ test('intent totals cover all pages, grouping each message only once', async () 
     'business_model',
     'chat_model',
     'current_unavailable',
+    'net_weather',
+    'net_fx',
+    'net_search',
+    'net_unverified',
+    'net_error',
     'general_failed',
     'chat_local',
     'chat_failed',
@@ -147,7 +152,7 @@ test('intent totals cover all pages, grouping each message only once', async () 
     assert.equal(groups[0].total, 1)
     assert.equal(groups[0].route, route)
   }
-  assert.equal((await read(env)).groups.length, 9)
+  assert.equal((await read(env)).groups.length, 14)
 })
 
 test('decision filters and flow count each message once across pages and revisions', async () => {

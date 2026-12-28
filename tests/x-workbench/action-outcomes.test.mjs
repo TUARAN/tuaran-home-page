@@ -97,7 +97,7 @@ test('回查数据写入汇总与带时间的观察表，粉丝快照按北京�
   }
   const outcomes = normalizeXOutcomes({
     accountHandle: 'tuaranx',
-    followers: { count: 99, observedAt: Date.UTC(2026, 11, 14, 17) },
+    followers: { count: 99, observedAt: Date.UTC(2026, 11, 14, 17), followersApproximate: true },
     sightings: [{ handle: 'bob', seenAt: NOW }],
     posts: [{ id: '1888000000000000001', replies: 2, likes: 0, observedAt: NOW }],
   }, { accountHandle: 'tuaranx', now: NOW })
@@ -105,8 +105,28 @@ test('回查数据写入汇总与带时间的观察表，粉丝快照按北京�
   assert.deepEqual(saved, { saved: true, followers: 1, sightings: 1, posts: 1 })
   assert.equal(statements.length, 4)
   assert.equal(statements[0].values[1], '2026-12-15')
+  assert.match(statements[0].sql, /followers_approximate/)
+  assert.equal(statements[0].values[6], 1)
   assert.match(statements[1].sql, /MIN\(x_follower_sightings\.first_seen_at/)
   assert.match(statements[2].sql, /MAX\(x_post_outcomes\.replies/)
+})
+
+test('缩写粉丝数按约数保存并参与净增粉，展示带约数说明', () => {
+  const out = normalizeXOutcomes({
+    accountHandle: 'TuaranX',
+    followers: { count: 10700, following: 8805, followersApproximate: true, observedAt: NOW },
+  }, { accountHandle: 'TuaranX', now: NOW })
+  assert.deepEqual(out.followers, {
+    count: 10700, following: 8805, observedAt: NOW, followersApproximate: true,
+  })
+  const gain = netFollowerGain([
+    { date: '2026-12-15', followers: 10700, followersApproximate: true },
+    { date: '2026-12-08', followers: 10500 },
+  ])
+  assert.deepEqual(gain, { value: 200, days: 7, from: '2026-12-08', to: '2026-12-15', followers: 10700, approximate: true })
+  assert.deepEqual(presentOutcome('netFollowers', gain), {
+    value: '约 +200', sample: '2026-12-08 起 7 天（X 缩写读数）',
+  })
 })
 
 test('净增粉取最接近 7 天前的读数，不够时为空', () => {
@@ -190,6 +210,33 @@ test('读取指标：按账号算三项', async () => {
   assert.equal(metrics.netFollowers.value, 5)
   assert.deepEqual(metrics.followBackRate, { value: 0.5, back: 1, total: 2 })
   assert.deepEqual(metrics.replyRate, { value: 1, replied: 1, total: 1 })
+})
+
+test('读取指标：缩写快照在 audience 和净增粉上保留约数标记', async () => {
+  const db = {
+    prepare(sql) {
+      const text = String(sql)
+      return {
+        bind() { return this },
+        async all() {
+          if (text.includes('x_follower_snapshots')) {
+            return { results: [
+              { date: '2026-12-15', followers: 10700, following: 8805, observedAt: NOW, followersApproximate: 1, followingApproximate: 0 },
+              { date: '2026-12-08', followers: 10500, following: 8800, observedAt: NOW - 7 * DAY, followersApproximate: 0, followingApproximate: 0 },
+            ] }
+          }
+          if (text.includes('mutual-target-follow')) return { results: [] }
+          return { results: [] }
+        },
+        async first() { return { n: 0 } },
+      }
+    },
+  }
+  const result = await loadXOutcomeMetrics(db, { handles: ['TuaranX'], now: NOW })
+  assert.deepEqual(result.audiences.get('tuaranx'), {
+    followers: 10700, following: 8805, observedAt: NOW, followersApproximate: true,
+  })
+  assert.equal(result.metrics.get('tuaranx').netFollowers.approximate, true)
 })
 
 test('卡片状态区分未采集、零动作和已汇总；指标展示带样本', () => {

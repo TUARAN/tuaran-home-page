@@ -226,3 +226,40 @@ test('首页返回账号池全部智能体的日报动作', async () => {
   assert.deepEqual(reported.outcomes, { netFollowers: null, followBackRate: null, replyRate: null })
   assert.ok(home.gaps.some((gap) => /动作效果/.test(gap)))
 })
+
+test('首页账号资料把过万粉缩写标记为约数', async () => {
+  const now = Date.UTC(2026, 11, 28, 6)
+  const db = {
+    prepare(sql) {
+      return {
+        bind() { return this },
+        async all() {
+          const text = String(sql)
+          if (text.includes('x_extension_daily_reports')) return { results: [] }
+          if (text.includes('community_account_profiles')) {
+            return { results: [{
+              account_handle: 'tarsixseveneig1', display_name: '矿工阿三', profile_url: 'https://x.com/tarsixseveneig1',
+              avatar_url: '', bio: '', followers: 10700, following: 8805, observed_at: now,
+              followers_approximate: 1, following_approximate: 0,
+            }] }
+          }
+          if (text.includes('x_follower_snapshots')) return { results: [] }
+          if (text.includes('x_agent_profiles')) return { results: [] }
+          if (text.includes('FROM x_accounts')) return { results: [] }
+          if (text.includes('community_action_events') || text.includes('x_follower_sightings') || text.includes('x_post_observations')) return { results: [] }
+          throw new Error(`unexpected sql ${text}`)
+        },
+        async first() {
+          if (String(sql).includes('MAX(uploaded_at)')) return { uploaded_at: null }
+          return null
+        },
+      }
+    },
+  }
+  const home = await observeHome(db, {}, now)
+  const agent = home.agents.find((item) => item.handle === 'tarsixseveneig1')
+  assert.equal(agent.profile.followers, 10700)
+  assert.equal(agent.profile.followersApproximate, true)
+  assert.equal(agent.audience.followersApproximate, true)
+  assert.equal('followingApproximate' in agent.profile, false)
+})

@@ -3277,7 +3277,6 @@
 
     .home-side-stack .home-profile,
     .home-side-stack .home-section,
-    .home-side-stack .home-codex-reset-panel,
     .home-side-stack .home-contact-panel {
       padding: 1rem;
       background: color-mix(in srgb, var(--site-panel-strong) 52%, transparent);
@@ -4813,82 +4812,6 @@
     color: var(--site-ink);
   }
 
-  .home-codex-reset-panel {
-    @apply border-0;
-  }
-
-  .home-codex-reset-panel-head {
-    @apply mb-2.5 flex items-end justify-between gap-3;
-  }
-
-  .home-codex-reset-panel .home-kicker {
-    @apply mb-1 text-[10px] tracking-[0.2em];
-  }
-
-  .home-codex-reset-panel .home-section-title {
-    @apply text-[1.15rem] leading-tight;
-  }
-
-  .home-codex-reset-strip {
-    @apply flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 transition;
-    border-color: color-mix(in srgb, #b8860b 24%, var(--site-line));
-    background: linear-gradient(
-      135deg,
-      color-mix(in srgb, #b8860b 10%, var(--site-panel-strong)) 0%,
-      color-mix(in srgb, #b8860b 4%, transparent) 100%
-    );
-    color: var(--site-ink);
-  }
-
-  .home-codex-reset-strip:hover {
-    @apply no-underline;
-    border-color: color-mix(in srgb, #b8860b 38%, var(--site-line));
-    background: linear-gradient(
-      135deg,
-      color-mix(in srgb, #b8860b 14%, var(--site-panel-strong)) 0%,
-      color-mix(in srgb, #b8860b 6%, transparent) 100%
-    );
-  }
-
-  .home-codex-reset-strip-main {
-    @apply min-w-0 flex flex-col gap-0.5;
-  }
-
-  .home-codex-reset-strip-date {
-    @apply font-mono text-[12px] font-semibold leading-none tracking-[0.04em];
-    color: #8a6110;
-  }
-
-  .dark .home-codex-reset-strip-date {
-    color: #d4a843;
-  }
-
-  .home-codex-reset-strip-window {
-    @apply text-[10px] leading-4;
-    color: var(--site-muted);
-  }
-
-  .home-codex-reset-strip-badge {
-    @apply shrink-0 rounded-full px-2 py-1 font-mono text-[9px] uppercase tracking-[0.08em];
-    background: color-mix(in srgb, var(--site-panel-strong) 72%, transparent);
-    color: var(--site-muted);
-  }
-
-  .home-codex-reset-strip-badge.is-preview {
-    color: #8a6110;
-    background: color-mix(in srgb, #b8860b 16%, var(--site-panel-strong));
-  }
-
-  .home-codex-reset-strip-badge.is-credit {
-    color: #6b4f9a;
-    background: color-mix(in srgb, #6b4f9a 14%, var(--site-panel-strong));
-  }
-
-  .home-codex-reset-strip-badge.is-reset {
-    color: #3f7b54;
-    background: color-mix(in srgb, #3f7b54 14%, var(--site-panel-strong));
-  }
-
   .home-grok-status-panel {
     @apply border-0;
   }
@@ -6085,7 +6008,6 @@
       padding: 0 0.9rem;
     }
 
-    .home-main-grid .home-codex-reset-panel,
     .home-main-grid .home-grok-status-panel {
       width: calc(100% - 1.8rem);
       margin: 0.25rem 0.9rem 0.5rem;
@@ -6098,20 +6020,17 @@
       -webkit-backdrop-filter: none;
     }
 
-    .home-codex-reset-panel .home-section-title,
     .home-grok-status-panel .home-section-title {
       font-family: inherit;
       font-size: 1.125rem;
     }
 
-    .home-codex-reset-panel .home-section-icon-action,
     .home-grok-status-panel .home-section-icon-action {
       width: 2rem;
       height: 2rem;
       box-shadow: none;
     }
 
-    .home-codex-reset-strip,
     .home-grok-status-strip {
       border-radius: 0.5rem;
     }

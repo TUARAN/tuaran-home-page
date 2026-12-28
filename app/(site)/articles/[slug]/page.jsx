@@ -1,3 +1,4 @@
+import { contentKeyFor } from '../../../../lib/content/contentKey.mjs'
 import { notFound, redirect } from 'next/navigation'
 import Image from 'next/image'
 import JsonLd from '../../components/JsonLd'
@@ -177,7 +178,7 @@ export async function generateMetadata({ params }) {
   const title = article.title
   const description = article.summary
   const publishedTime = toIsoDate(article.date)
-  const proofCredential = getContentProofCredential(`article:${article.slug}`)
+  const proofCredential = getContentProofCredential(contentKeyFor('article', article.slug))
   const ogImage = buildArticleOgUrl({
     title,
     description,
@@ -239,12 +240,12 @@ export default async function ArticleDetailPage({ params }) {
     notFound()
   }
 
-  const proofCredential = getContentProofCredential(`article:${article.slug}`)
+  const proofCredential = getContentProofCredential(contentKeyFor('article', article.slug))
   const articleUrl = `${SITE_URL}/articles/${article.slug}`
   const articleMarkdown = articleContentToMarkdown(article, articleUrl)
   const articleMarkdownRendered = article.markdown
     ? renderMarkdown(normalizeArticleMarkdown(article.markdown), {
-        seed: `article:${article.slug}`,
+        seed: contentKeyFor('article', article.slug),
         title: article.title,
       })
     : ''
@@ -329,7 +330,7 @@ export default async function ArticleDetailPage({ params }) {
               </>
             ) : null}
             <span aria-hidden="true">·</span>
-            <ContentProofCard credential={proofCredential} contentKey={`article:${article.slug}`} title={article.title} inline />
+            <ContentProofCard credential={proofCredential} contentKey={contentKeyFor('article', article.slug)} title={article.title} inline />
           </>
         )}
         actions={(
@@ -361,7 +362,7 @@ export default async function ArticleDetailPage({ params }) {
 
       <ArticleReadingLayout
         toc={<ArticleToc items={tocItems} title={enableDiaryToc ? '目录' : '文章目录'} />}
-        support={<ArticleSupportCard articleKey={`article:${article.slug}`} />}
+        support={<ArticleSupportCard articleKey={contentKeyFor('article', article.slug)} />}
       >
       {enableDiaryToc ? (
         <>
@@ -511,10 +512,10 @@ export default async function ArticleDetailPage({ params }) {
       )}
       {articleFootnoteHtml ? <ArticleBoundaryFootnotes html={articleFootnoteHtml} /> : null}
       </ArticleReadingLayout>
-      <ArticleEngagementPanel articleKey={`article:${article.slug}`} />
+      <ArticleEngagementPanel articleKey={contentKeyFor('article', article.slug)} />
 
       <div id="comments" className="scroll-mt-24">
-        <ArticleComments articleKey={`article:${article.slug}`} />
+        <ArticleComments articleKey={contentKeyFor('article', article.slug)} />
       </div>
       <TopicDisclaimer kind={disclaimerKind} className="mt-8" />
       <ArticleFooterCta />

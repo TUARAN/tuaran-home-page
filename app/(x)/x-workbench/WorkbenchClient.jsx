@@ -21,6 +21,7 @@ import {
   formatShanghaiMinute,
   presentOutcome,
 } from '../../../lib/x/workbench/observeCore'
+import CreatorLetter from './CreatorLetter'
 import HomeNav from './HomeNav'
 import PlatformPicker, { useWorkbenchPlatform } from './PlatformPicker'
 import { workbenchPlatform } from '../../../lib/x/workbench/platforms.mjs'
@@ -133,6 +134,7 @@ export default function WorkbenchClient() {
                 <ul className={h.promoKeywords} aria-label="应用介绍关键词">
                   {['浏览器扩展', '自动排班', '多平台', '本地运行'].map((keyword) => <li key={keyword}>{keyword}</li>)}
                 </ul>
+                <CreatorLetter />
                 <p className={h.promoMeta}>50 秒 · 有配乐 · 无旁白</p>
               </div>
             </div>

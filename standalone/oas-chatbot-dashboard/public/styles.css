@@ -32,7 +32,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-padding-top: 84px; }
+html { scroll-padding-top: 126px; }
 body {
   margin: 0;
   background: var(--bg);
@@ -266,7 +266,7 @@ h1 {
 .version-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
 .version-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .version-tags span { border: 1px solid var(--border); border-radius: 999px; padding: 2px 7px; color: var(--muted); font-size: 10px; background: var(--surface-2); }
-.timeline-panel { position: sticky; top: 84px; }
+.timeline-panel { position: sticky; top: 126px; }
 
 .timeline { position: relative; margin: 28px 0 0; padding: 0; list-style: none; }
 .timeline::before { content: ""; position: absolute; left: 92px; top: 4px; bottom: 4px; width: 1px; background: var(--border-strong); }
@@ -455,11 +455,11 @@ h1 {
 #top .demo-stage:nth-child(2) b { color: var(--bg); background: var(--accent); }
 @media (min-width: 1120px) {
   .monitor-grid { grid-template-columns: minmax(0, 1.85fr) minmax(340px, 1fr); gap: 16px; }
-  .monitor-grid article:last-child { position: sticky; top: 84px; }
+  .monitor-grid article:last-child { position: sticky; top: 126px; }
   #top #latency { height: 280px; }
 }
 @media (max-width: 980px) {
-  html { scroll-padding-top: 110px; }
+  html { scroll-padding-top: 160px; }
   .workspace-row { flex-wrap: wrap; gap: 0; padding-top: 10px; }
   .workspace-nav { order: 3; width: 100%; justify-content: space-between; gap: 0; }
   .workspace-nav a { padding: 12px 0 9px; font-size: 12px; }
@@ -478,4 +478,13 @@ h1 {
   #top #openclaw-demo { width: calc(100% - 24px); }
   #top .pulse-panel, #top #stats section { padding: 12px; }
   #top #stats strong { font-size: 21px; }
+}
+
+/* Keep both navigation levels visible when following a record link. */
+.project-menu { padding-block: 8px; border-top: 1px solid var(--border); border-bottom: 0; }
+.project-menu a[aria-current] { color: var(--accent); border-color: currentColor; }
+@media (max-width: 980px) {
+  .workspace-nav a { flex: 1; text-align: center; }
+  .project-menu { flex-wrap: nowrap; overflow-x: auto; gap: 6px; }
+  .project-menu a { flex: 1; text-align: center; padding-inline: 5px; }
 }

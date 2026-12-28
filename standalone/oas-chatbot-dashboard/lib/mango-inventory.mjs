@@ -23,9 +23,9 @@ export function renderInventory(privateView) {
 
 function renderChapters() {
   const [, ...chapters] = inventory.split(/^## /m)
-  return chapters.map(chapter => {
+  return chapters.map((chapter, index) => {
     const firstLine = chapter.indexOf('\n')
-    return `<details>
+    return `<details${index === 0 ? ' id="mango-versions"' : ''}>
       <summary>${chapter.slice(0, firstLine)}</summary>
       <div class="inventory-body">${marked.parse(chapter.slice(firstLine))}</div>
     </details>`

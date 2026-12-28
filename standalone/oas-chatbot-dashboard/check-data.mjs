@@ -81,14 +81,21 @@ console.log('oas-chatbot-dashboard data check passed', {
 // Follow the links into the collapsed chapter using the real rendering code.
 const app = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8')
 const views = [...html.matchAll(/data-view="([^"]+)"/g)].map(match => match[1])
-assert.deepEqual(views, ['monitor', 'openclaw-demo', 'evaluation', 'overview', 'versions'])
+assert.deepEqual(views, ['monitor', 'openclaw-demo', 'evaluation', 'overview', 'versions', 'iterations'])
 for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223', 'retest-1225']) {
   const panes = views.map(view => ({ dataset: { view } }))
-  const links = views.map(view => ({
-    hash: '#' + view,
-    setAttribute(key, value) { this[key] = value },
-    removeAttribute(key) { delete this[key] },
-  }))
+  const navLinks = className => [...html.matchAll(/<nav class="([^"]+)"[^>]*>([\s\S]*?)<\/nav>/g)]
+    .filter(match => match[1].split(' ').includes(className))
+    .flatMap(match => [...match[2].matchAll(/href="(#[^"]+)">([^<]+)/g)])
+    .map(([, hash, textContent]) => ({
+      hash, textContent,
+      setAttribute(key, value) { this[key] = value },
+      removeAttribute(key) { delete this[key] },
+    }))
+  const links = navLinks('workspace-nav')
+  const menu = navLinks('project-menu')
+  assert.deepEqual(links.map(link => link.textContent), ['Chatbot 智能体', '芒果卡智能体'])
+  assert.deepEqual(menu.filter(link => link.textContent === '镜像档案').map(link => link.hash), ['#versions', '#mango-versions'])
   const location = { hash: '#' + id }
   const handlers = {}
   const nodes = {}
@@ -100,14 +107,20 @@ for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223', '
     querySelectorAll: selector => {
       if (selector === '[data-view]') return panes
       if (selector === '.workspace-nav a') return links
+      if (selector === '.project-menu a') return menu
       return []
     },
     getElementById(key) {
       if (!key) return null
       if (key === id) assert.ok(nodes['#chapter-list'].innerHTML.includes('id="' + key + '"'))
-      const group = key === id ? 'versions' : key === 'message-access' ? 'openclaw-demo' : key
+      const group = key === id ? 'versions' : key.startsWith('mango-') || key === 'message-access' ? 'openclaw-demo' : key
       return {
-        closest: selector => selector === 'details' ? (key === id ? chapter : null) : panes[views.indexOf(group)],
+        id: key,
+        closest(selector) {
+          if (selector === 'details') return key === id || key === 'mango-versions' ? chapter : null
+          if (selector.startsWith('#mango-')) return key.startsWith('mango-') ? this : null
+          return panes[views.indexOf(group)]
+        },
         scrollIntoView() { scrolled = true },
       }
     },
@@ -134,11 +147,24 @@ for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223', '
   handlers.click({ target: { closest: () => ({ hash: location.hash }) }, preventDefault() {} })
   assert.ok(chapter.open)
   for (const [hash, active] of [[location.hash, 'versions'], ['#message-access', 'openclaw-demo'],
-    ['#evaluation', 'evaluation'], ['#overview', 'overview'], ['', 'monitor']]) {
+    ['#mango-versions', 'openclaw-demo'], ['#mango-inventory', 'openclaw-demo'],
+    ['#openclaw-demo', 'openclaw-demo'], ['#iterations', 'iterations'], ['#evaluation', 'evaluation'], ['#overview', 'overview'], ['', 'monitor']]) {
     location.hash = hash
     handlers.hashchange()
     assert.deepEqual(panes.filter(pane => !pane.hidden).map(pane => pane.dataset.view), [active])
-    assert.deepEqual(links.filter(link => link['aria-current']).map(link => link.hash), ['#' + active])
+    const mango = active === 'openclaw-demo'
+    const log = active === 'iterations'
+    assert.deepEqual(links.filter(link => link['aria-current']).map(link => link.hash), log ? [] : [mango ? '#openclaw-demo' : '#monitor'])
+    assert.equal(nodes['#chatbot-menu'].hidden, mango || log)
+    assert.equal(nodes['#mango-menu'].hidden, !mango)
+    const selected = menu.filter(link => link['aria-current']).map(link => link.hash)
+    const mangoHash = hash === '#message-access' ? '#demo-title' : hash === '#openclaw-demo' ? '#mango-services' : hash
+    assert.deepEqual(selected, log ? [] : [mango ? mangoHash : '#' + active])
+    if (hash === '#mango-versions') {
+      assert.ok(chapter.open)
+      assert.match(document.title, /镜像档案 · 芒果卡智能体/)
+    }
+    chapter.open = false
     assert.equal(nodes['.query-bar'].hidden, !['monitor', 'evaluation'].includes(active))
     assert.equal(nodes['#back-top'].href, '#' + active)
   }

@@ -77,6 +77,11 @@ test('Mango inventory separates the public summary from the private chapters and
   assert.match(home, /3 组关键词、4 个模板和 2 条素材/)
   assert.doesNotMatch(home, /mango-inventory\.md|rcs\.10086|InboundMessageNotification|keywords\.json|workbuddy取消授权/)
   assert.match(details, /href="\/mango-inventory.md" download=/)
+  const archive = details.match(/<details id="mango-versions">([\s\S]*?)<\/details>/)[1]
+  assert.match(archive, /芒果卡智能体 · 镜像档案[\s\S]*OpenClaw-新消息[\s\S]*OpenClaw-Custom-1\.0\.0[\s\S]*openclaw-1\.0\.0/)
+  assert.doesNotMatch(archive, /Chatbot|1\.0\.10|AgentScope/)
+  assert.match(details, /Chatbot 智能体 · 镜像档案/)
+  assert.doesNotMatch(home, /mango-versions|openclaw-1\.0\.0|project-menu/)
   const titles = [...markdown.matchAll(/^## (.+)$/gm)]
   assert.equal(titles.length, 6)
   for (const [, title] of titles) assert.ok(details.includes('<summary>' + title + '</summary>'))

@@ -311,18 +311,34 @@
       pane.hidden = pane.dataset.view !== view;
     });
     document.querySelector('.query-bar').hidden = !['monitor', 'evaluation'].includes(view);
+    const mango = view === 'openclaw-demo';
+    const log = view === 'iterations';
+    $('#chatbot-menu').hidden = mango || log;
+    $('#mango-menu').hidden = !mango;
+    const project = mango ? '#openclaw-demo' : '#monitor';
+    const section = mango
+      ? (target.id === view ? 'mango-services' : target.closest('#mango-versions, #mango-inventory, #mango-services')?.id || 'demo-title')
+      : view;
+    let title = '站点更新日志';
     document.querySelectorAll('.workspace-nav a').forEach((link) => {
-      if (link.hash === '#' + view) {
+      if (!log && link.hash === project) {
         link.setAttribute('aria-current', 'page');
-        document.title = link.textContent + ' · OAS 联调工作台';
+        title = link.textContent;
       } else link.removeAttribute('aria-current');
     });
+    document.querySelectorAll('.project-menu a').forEach((link) => {
+      if (link.hash === '#' + section) {
+        link.setAttribute('aria-current', 'location');
+        title = link.textContent + ' · ' + title;
+      } else link.removeAttribute('aria-current');
+    });
+    document.title = title + ' · OAS 联调工作台';
     $('#back-top').href = '#' + view;
     const chapter = target?.closest('details');
     if (chapter) chapter.open = true;
     // Restore chart dimensions after showing a previously hidden workspace.
     window.dispatchEvent(new Event('resize'));
-    const destination = !target || target.id === view ? $('#top') : target;
+    const destination = !target || (target.id === view && !log) ? $('#top') : target;
     destination.scrollIntoView({ block: 'start', behavior: 'instant' });
   }
 

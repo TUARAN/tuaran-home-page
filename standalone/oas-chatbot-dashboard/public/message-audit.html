@@ -119,12 +119,18 @@
         <div id="trial-result" role="status" aria-live="polite" hidden></div>
         <div class="row history-heading">
           <h3>历史分流图</h3>
+          <div id="flow-zoom" role="group" aria-label="分流图缩放" hidden>
+            <button type="button" id="zoom-out" aria-label="缩小分流图">−</button>
+            <output id="zoom-value" aria-live="polite">100%</output>
+            <button type="button" id="zoom-in" aria-label="放大分流图">+</button>
+            <button type="button" id="zoom-fit">自适应</button>
+          </div>
           <button type="button" id="toggle-trace" aria-pressed="false" hidden>高亮测试路径</button>
           <button type="button" id="clear-flow" hidden>清除路径筛选</button>
         </div>
         <small id="trace-note" role="status" hidden></small>
-        <p>线宽表示进入 OAS 队列的历史消息数。点击节点筛选记录，缺少判断方式的记录标为未记录。</p>
-        <div class="scroll" tabindex="0" aria-label="消息分流图，可横向滚动">
+        <p>线宽代表消息数。点击节点筛选记录，放大后可在图内滚动。</p>
+        <div id="flow-view" class="scroll" tabindex="0" aria-label="消息分流图，可在图内滚动">
           <div id="flow-wrap" hidden>
             <div class="stages"><b>消息上行</b><b>意图判断</b><b>处理分支</b><b>投递状态</b></div>
             <div id="flow"></div>

@@ -68,7 +68,7 @@ Pages 的生产、预览环境都要单独设置加密变量 `DASH_AUTH`，JSON 
 
 ## 正式环境巡检
 
-在独立看板目录运行 `./monitor/install-mac.sh --production /绝对路径/wrangler`。Mac 按北京时间（系统时区为上海）双数小时第 5 分钟启动 com.tuaran.oas-hourly-prod。专用目录为 `~/Library/Application Support/oas-hourly-prod/`，无需 UAT 凭证。仅 GET 正式平台首页和同源 /assets/ 下的主脚本、样式表，检查 HTTP、内容类型与响应内容。登录和业务调用不计入这三项。上传失败保留本地待传文件。
+在独立看板目录运行 `./monitor/install-mac.sh --production /绝对路径/wrangler`。Mac 按北京时间（系统时区为上海）双数小时第 5 分钟启动 com.tuaran.oas-hourly-prod。专用目录为 `~/Library/Application Support/oas-hourly-prod/`，无需 UAT 凭证。在专用目录下创建权限为 600 的 runtime.json，base 和 custom 填两套 OpenClaw 的正式域名，不带协议或路径。芒果卡验签复用本机 ~/.config/oas-mango/callback.json，不复制路由或密钥到看板。仅 GET 平台入口、同源脚本及样式、网关健康与就绪接口和回调签名挑战，不发送消息。缺少配置时对应项未测。两线共用能力名称与统计口径，正式线尚未接入 Chatbot、模型、两库、沙箱和存储的专用探针，不复用测试凭证或写入正式数据。上传失败保留本地待传文件。
 
 看板按环境查询同一个 D1 的 checks。默认 environment=uat 只查 local 和 mac，environment=production 只查 mac-prod。正式环境的控制台人工核验单独显示在专项测评和验证记录中，不写入 checks。10 项能力台账及 12 项 AgentScope 专项进度仍属于 UAT。停止正式任务可用 `launchctl bootout gui/$(id -u)/com.tuaran.oas-hourly-prod`。
 

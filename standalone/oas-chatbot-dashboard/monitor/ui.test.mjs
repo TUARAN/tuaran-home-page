@@ -49,7 +49,13 @@ function render(rows, open = false) {
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
     fetch: async (url) => ({
       ok: true,
-      json: async () => (url === '/api/visit' ? { pv: 20, uv: 5 } : rows),
+      json: async () => {
+        if (url === '/api/visit') return { pv: 20, uv: 5 }
+        if (url.includes('environment=production')) {
+          return [{ started: Date.now(), report: { portal: { status: 'ok' } } }]
+        }
+        return rows
+      },
     }),
   }
   vm.runInNewContext(script, scope)
@@ -88,11 +94,14 @@ test('environment switch clears UAT results and changes the metric list', async 
   const loading = ui.environment.onchange()
   assert.doesNotMatch(ui.matrix.innerHTML, /上游鉴权失败/)
   await loading
-  assert.equal(ui.metric.value, 'portal')
-  assert.equal(ui.metric.options.length, 3)
+  assert.equal(ui.metric.value, 'clawReady')
+  assert.equal(ui.metric.options.length, 23)
   assert.equal(ui['production-review'].hidden, false)
-  assert.match(ui.scope.textContent, /已核验控制台，OpenClaw 模型对话通过/)
+  assert.match(ui.scope.textContent, /共用指标待接入/)
   assert.match(ui.matrix.innerHTML, /平台首页/)
+  assert.match(ui.matrix.innerHTML, /该轮未接入正式 Chatbot/)
+  assert.match(ui.matrix.innerHTML, /芒果卡回调验签/)
+  assert.doesNotMatch(ui.matrix.innerHTML, /上游鉴权失败/)
   ui.environment.value = 'uat'
   await ui.environment.onchange()
   assert.equal(ui.metric.value, 'model')
@@ -113,9 +122,12 @@ test('anonymous panel shows status strips and environment controls without diagn
   assert.equal(ui['production-review'].hidden, true)
   ui.environment.value = 'production'
   await ui.environment.onchange()
-  assert.equal(ui.metric.options.length, 3)
+  assert.equal(ui.metric.options.length, 22)
   assert.equal(ui['production-review'].hidden, false)
   assert.match(ui.matrix.innerHTML, /平台首页/)
+  assert.match(ui.matrix.innerHTML, /该轮未接入正式 Chatbot/)
+  assert.match(ui.matrix.innerHTML, /芒果卡回调验签/)
+  assert.doesNotMatch(ui.matrix.innerHTML, /上游鉴权失败/)
 })
 
 test('evaluation totals separate duplicate, failed and untested rounds without leaking between environments', async () => {
@@ -133,8 +145,8 @@ test('evaluation totals separate duplicate, failed and untested rounds without l
   assert.match(ui['eval-samples'].innerHTML, /未测<\/strong>/)
   ui.environment.value = 'production'
   await ui.environment.onchange()
-  assert.match(ui['eval-samples'].innerHTML, /正式入口/)
-  assert.doesNotMatch(ui['eval-samples'].innerHTML, /项目记忆/)
+  assert.match(ui['eval-samples'].innerHTML, /正式环境/)
+  assert.match(ui['eval-samples'].innerHTML, /项目记忆.*未测/)
 })
 
 test('latest run highlights only changed results on both dashboards', async () => {

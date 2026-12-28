@@ -119,13 +119,15 @@ test('reports filter unexpected fields even when signed in', () => {
     started: 1,
     passed: 1,
     failed: 0,
+    partial: 0, tested: 1, untested: 13,
     total: 14,
   })
   assert.deepEqual(summarize({ started: 1, report }, 'production'), {
     started: 1,
-    passed: 0,
+    passed: 1,
     failed: 1,
-    total: 3,
+    partial: 0, tested: 2, untested: 20,
+    total: 22,
   })
   assert.deepEqual(cleanReport(report, 'uat'), { image: { status: 'ok', ms: 10 } })
   assert.equal(summarize(null, 'uat'), null)

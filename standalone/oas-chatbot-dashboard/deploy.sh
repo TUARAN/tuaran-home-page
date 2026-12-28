@@ -16,6 +16,8 @@ cp -R "$project_dir/functions" "$stage_dir/functions"
 cp -R "$project_dir/lib" "$stage_dir/lib"
 # Supply the private notes only to the authenticated bundle, never the site renderer.
 report="${OAS_CORPUS_REPORT:-$HOME/.config/oas-mango/corpus-verification.md}"
+preview="${OAS_CARD_PREVIEW:-$HOME/.config/oas-mango/card-preview.json}"
+if [[ -s "$preview" ]]; then export OAS_CARD_PREVIEW="$preview"; fi
 if [[ -s "$report" ]]; then
   OAS_CORPUS_REPORT="$report" node "$project_dir/package-assets.mjs" "$stage_dir/assets.mjs"
 else

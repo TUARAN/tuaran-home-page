@@ -1,0 +1,568 @@
+import { decisions, graph, flowOption } from './intent-flow.js'
+
+const $ = (s) => document.querySelector(s)
+const form = $('#filters')
+const states = {
+  queued: '排队中',
+  processing: '处理中',
+  accepted: '已受理',
+  waiting: '等待投递',
+  delivered: '终端已送达',
+  web: '网页端收到',
+  failed: '发送失败',
+  rejected: '校验未通过',
+  expired: '已过期',
+  interrupted: '处理中断',
+  unconfirmed: '受理待确认',
+}
+const routes = {
+  safety: '安全处置',
+  reset: '重置会话',
+  business: '业务问答',
+  play: '指定玩法',
+  list: '玩法推荐',
+  detail: '详情',
+  help: '能力介绍',
+  chat: '普通对话',
+  general: '通识 · DeepSeek',
+  business_model: '业务 · 知识库与 DeepSeek',
+  chat_model: '闲聊 · DeepSeek',
+  general_failed: '通识 · 模型未返回',
+  current_unavailable: '实时查询 · 未联网',
+  net_weather: '联网 · 中央气象台',
+  net_fx: '联网 · 汇率参考',
+  net_search: '联网 · 网页检索',
+  net_unverified: '联网 · 未找到可靠结果',
+  net_error: '联网 · 服务不可用',
+  chat_local: '闲聊 · 快速回复',
+  chat_failed: '闲聊 · 模型未返回',
+  business_static: '业务 · 标准答案',
+  model_retry: '意图未确定 · 请重试',
+  private: '个人业务',
+  ask: '澄清',
+  unsupported: '超出资料',
+  fallback: '降级',
+  unknown: '未记录',
+}
+const kinds = { text: '文字', single: '单卡', carousel: '横滑卡片', unknown: '未记录' }
+const errors = new Set(['failed', 'rejected', 'expired', 'interrupted'])
+for (const [name, options] of Object.entries({
+  decision: decisions,
+  state: states,
+  route: routes,
+  kind: kinds,
+})) {
+  for (const [value, label] of Object.entries(options))
+    form.elements[name].add(new Option(label, value))
+}
+const time = (ms) => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }).slice(5)
+const duration = (ms) =>
+  ms == null ? '—' : ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(2) + ' s'
+function el(tag, text, cls = '') {
+  const node = document.createElement(tag)
+  node.textContent = text
+  node.className = cls
+  return node
+}
+const levels = { normal: '正常', review: '可疑', high: '高风险' }
+const reasons = {
+  none: '未命中风险规则',
+  prompt: '提示词干预',
+  access: '越权请求',
+  privacy: '个人信息',
+  output: '敏感输出',
+  claim: '资费待核实',
+}
+const actions = { allow: '放行', deny: '拒绝', safe: '安全回复', reset: '重置会话' }
+function safetyCells(x, section) {
+  const s = x.safety
+  if (!s) return [el('td', '未记录'), el('td', '—')]
+  const risk = el('td', levels[s.level] + ' · ' + actions[s.action], 'risk-' + s.level)
+  if (s.risk !== 'none') risk.append(el('small', reasons[s.risk]))
+  const thread = el('td', '')
+  const follow = el('button', s.sid.slice(0, 8) + ' · 第 ' + s.turn + ' 轮')
+  follow.title = '仅看此会话'
+  follow.onclick = () => track(x.user ? [x.user.actor] : [], s.sid)
+  thread.append(follow)
+  section.append(
+    el('p', '安全检查　' + reasons[s.risk] + ' · ' + actions[s.action]),
+    el(
+      'p',
+      '会话　' +
+        s.sid +
+        ' · 第 ' +
+        s.turn +
+        ' 轮 · ' +
+        (s.history ? '已引用上文或复用线程' : '未引用上文') +
+        ' · ' +
+        (s.expires ? '该轮后预计到期 ' + time(s.expires) : '会话已结束'),
+    ),
+    el(
+      'p',
+      '模型请求　' +
+        s.calls +
+        ' 次　·　联网请求　' +
+        s.web +
+        ' 次　·　Token　' +
+        (s.tokens ?? '用量不完整'),
+    ),
+    el('small', '请求次数含重试，命中缓存不增加联网次数。Token 仅汇总网关实际返回的总量。'),
+  )
+  return [risk, thread]
+}
+$('#exit-session').onclick = () => {
+  form.elements.sid.value = ''
+  search()
+}
+let chart
+function renderFlow(flow, total) {
+  const wrap = $('#flow-wrap')
+  const { data, links } = graph(flow, routes, states)
+  $('#flow-summary').textContent = total
+    ? '查看 ' + flow.length + ' 条路径 · 共 ' + total + ' 条消息'
+    : '所选范围没有上行消息'
+  $('#paths').replaceChildren(
+    ...flow.map((item) => {
+      const button = el(
+        'button',
+        [decisions[item.decision], routes[item.route], states[item.state]].join(' → ') +
+          ' · ' +
+          item.total +
+          ' 条',
+      )
+      button.onclick = () => {
+        for (const field of ['decision', 'route', 'state']) form.elements[field].value = item[field]
+        search()
+      }
+      return button
+    }),
+  )
+  wrap.hidden = !total || !window.echarts
+  if (wrap.hidden) {
+    if (total) $('#flow-summary').parentElement.open = true
+    return
+  }
+  const height = Math.max(
+    300,
+    ...[1, 2, 3].map((d) => data.filter((x) => x.depth === d).length * 38 + 80),
+  )
+  $('#flow').style.height = height + 'px'
+  if (!chart) {
+    chart = window.echarts.init($('#flow'), null, { renderer: 'svg' })
+    chart.on('click', { dataType: 'node' }, ({ data }) => {
+      if (data.field === 'entry') return
+      form.elements[data.field].value = data.key
+      search()
+    })
+    new ResizeObserver(() => {
+      if (!wrap.hidden) chart.resize()
+    }).observe(wrap)
+  }
+  chart.resize()
+  chart.setOption(flowOption({ data, links }), true)
+}
+$('#clear-flow').onclick = () => {
+  for (const field of ['decision', 'route', 'state']) form.elements[field].value = ''
+  search()
+}
+function render({ summary: s, rows, next, groups = [], flow = [] }) {
+  try {
+    renderFlow(flow, s.total)
+  } catch {
+    $('#flow-wrap').hidden = true
+    $('#flow-summary').parentElement.open = true
+  }
+  $('#coverage').textContent = s.assessed
+    ? '已检查 ' +
+      s.assessed +
+      ' / ' +
+      s.total +
+      ' 条　·　可疑 ' +
+      s.review +
+      '　·　高风险 ' +
+      s.high +
+      '　·　已处置 ' +
+      s.protected +
+      '　·　会话 ' +
+      s.sessions
+    : s.total
+      ? '所选消息暂无 P0 采集记录'
+      : '所选范围没有消息'
+  $('#safety-stage').textContent = s.assessed
+    ? '规则和会话隔离已通过模拟测试。所选范围已收到带 P0 字段的记录，未记录的消息不计入风险统计。'
+    : '规则和会话隔离已通过模拟测试。所选范围暂无采集证据，无法确认实际处置。'
+  const session = new URLSearchParams(filter).get('sid')
+  $('#exit-session').hidden = !session
+  $('#exit-session').textContent = session ? '会话 ' + session.slice(0, 8) + ' × 取消会话筛选' : ''
+  const stats = [
+    ['上行消息', s.total],
+    ['平台受理', s.accepted],
+    ['5G 终端送达', s.delivered],
+    ['异常', s.errors || 0],
+    ['平均受理', duration(s.apiMean)],
+    ['平均送达', duration(s.mean)],
+  ]
+  $('#stats').replaceChildren(
+    ...stats.map(([label, n]) => {
+      const box = el('div', '')
+      box.append(el('span', label), el('b', n, label === '异常' && n ? 'bad' : ''))
+      return box
+    }),
+  )
+  const applied = new URLSearchParams(filter)
+  const active = $('#active-path')
+  active.replaceChildren()
+  for (const [field, labels] of Object.entries({ decision: decisions, route: routes, state: states })) {
+    const value = applied.get(field)
+    if (!value) continue
+    const remove = el('button', labels[value] + ' ×')
+    remove.type = 'button'
+    remove.setAttribute('aria-label', '取消筛选 ' + labels[value])
+    remove.onclick = () => {
+      const query = new URLSearchParams(filter)
+      query.delete(field)
+      form.elements[field].value = ''
+      load([''], query.toString())
+    }
+    active.append(remove)
+  }
+  active.hidden = !active.childElementCount
+  $('#branch-count').textContent = groups.length + ' 个分支 · ' + s.total + ' 条上行'
+  const items = groups.map((g) => {
+    const tr = el('tr', '')
+    tr.append(
+      el('th', routes[g.route]),
+      el('td', g.total),
+      el('td', g.delivered),
+      el('td', g.errors, g.errors ? 'bad' : ''),
+      el('td', duration(g.classify)),
+    )
+    return tr
+  })
+  $('#groups').replaceChildren(...items)
+  $('#branch-breakdown').hidden = !items.length
+  const body = $('#messages')
+  body.replaceChildren()
+  for (const x of rows) {
+    const row = el('tr', ''),
+      more = el('tr', ''),
+      cell = el('td', '', 'detail'),
+      button = el('button', '展开')
+    more.hidden = true
+    cell.colSpan = 11
+    const section = el(
+      'section',
+      '编号 ' +
+        x.id +
+        '　·　意图判断 ' +
+        decisions[x.decision || 'unknown'] +
+        '　·　回执渠道 ' +
+        (x.channel === 'none' ? '—' : x.channel) +
+        '　·　错误 ' +
+        (x.error === 'none' ? '—' : x.error),
+    )
+    const details = el('div', '')
+    for (const [label, ms] of [
+      ['队列等待', x.queue],
+      ['处理总计', x.process],
+      ['其中意图判断', x.classify],
+      ['平台请求', x.send],
+      ['入队至回执', x.receipt],
+    ]) {
+      const metric = el('span', label)
+      metric.append(el('b', duration(ms)))
+      details.append(metric)
+    }
+    section.append(details)
+    if (x.parts) {
+      for (const [index, part] of x.parts.entries()) {
+        const status = part.state === 'skipped' ? '未发送' : states[part.state]
+        section.append(
+          el(
+            'p',
+            (index ? '② 卡片' : '① 引导文字') +
+              ' · ' +
+              status +
+              '　受理 ' +
+              duration(part.accepted) +
+              '　回执 ' +
+              duration(part.receipt) +
+              '　终端送达 ' +
+              duration(part.delivered),
+            errors.has(part.state) ? 'bad' : '',
+          ),
+        )
+      }
+    }
+    const user = x.user
+    const sender = el('td', user ? '' : '未记录')
+    if (user) {
+      const follow = el('button', '用户 ' + user.actor.slice(0, 10))
+      follow.onclick = () => track([user.actor])
+      sender.append(follow, el('small', user.mask || '号码未记录'))
+    }
+    for (const [label, value] of [
+      ['上行主题', user?.incoming],
+      ['回复主题', user?.outgoing],
+    ]) {
+      section.append(el('p', label + '　' + (value || '未记录')))
+    }
+    cell.append(section)
+    more.append(cell)
+    button.setAttribute('aria-expanded', 'false')
+    button.onclick = () => {
+      more.hidden = !more.hidden
+      button.textContent = more.hidden ? '展开' : '收起'
+      button.setAttribute('aria-expanded', String(!more.hidden))
+    }
+    const action = el('td', '')
+    action.append(button)
+    const arrived = el('td', time(x.created))
+    if (actors.length && user) {
+      arrived.append(
+        el('small', '上行 · ' + (user.incoming || '未记录')),
+        el('small', '回复 · ' + (user.outgoing || '未记录')),
+      )
+    }
+    row.append(
+      arrived,
+      sender,
+      ...safetyCells(x, section),
+      el('td', x.id.slice(0, 10)),
+      el('td', routes[x.route]),
+      el(
+        'td',
+        x.parts
+          ? x.parts[1].state === 'skipped'
+            ? '引导未确认 · 卡片未发'
+            : x.parts[1].state === 'processing'
+              ? '文字 · 等待卡片'
+              : '文字 + ' + (x.kind === 'carousel' ? '横滑卡片 × ' + x.count : '单卡')
+          : kinds[x.kind] + (x.count ? ' × ' + x.count : ''),
+      ),
+      el('td', states[x.state], errors.has(x.state) ? 'bad' : x.state === 'delivered' ? 'good' : ''),
+      el('td', duration(x.accepted)),
+      el('td', duration(x.delivered)),
+      action,
+    )
+    body.append(row, more)
+  }
+  $('#empty').hidden = rows.length > 0
+  $('#page').textContent = '第 ' + cursors.length + ' 页 · 本页 ' + rows.length + ' 条'
+  $('#previous').disabled = cursors.length === 1
+  $('#next').disabled = !next
+  nextCursor = next
+}
+let cursors = [''],
+  nextCursor = '',
+  filter = '',
+  request = 0
+async function load(target = cursors, query = filter) {
+  const seq = ++request
+  const params = new URLSearchParams(query)
+  if (target.at(-1)) params.set('before', target.at(-1))
+  const notice = $('#notice')
+  notice.className = ''
+  notice.textContent = '正在更新…'
+  try {
+    const res = await fetch('/api/mango-audit?' + params, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(12000),
+    })
+    if (res.status === 401) {
+      location.reload()
+      return
+    }
+    if (!res.ok) throw Error()
+    const data = await res.json()
+    if (seq !== request) return
+    const active = params.getAll('actor')
+    $('#scope').textContent = active.length
+      ? '当前用户 ' + active.map((id) => id.slice(0, 10)).join('、')
+      : '全部用户'
+    $('#all-users').hidden = !active.length
+    filter = query
+    cursors = target
+    render(data)
+    notice.textContent =
+      '查询时间 ' +
+      time(Date.now()) +
+      ' · 最近一次入队 ' +
+      (data.rows.length ? time(data.rows[0].created) : '—') +
+      '（本页）'
+  } catch {
+    if (seq !== request) return
+    actors = new URLSearchParams(filter).getAll('actor')
+    const applied = new URLSearchParams(filter)
+    for (const select of form.querySelectorAll('select'))
+      select.value = applied.get(select.name) || select.options[0].value
+    form.elements.sid.value = applied.get('sid') || ''
+    notice.className = 'error'
+    notice.textContent = '审计数据读取失败，结果未更新。请稍后刷新。'
+  }
+}
+let actors = []
+let lookupSeq = 0
+function track(ids, sid = '') {
+  lookupSeq++
+  actors = ids
+  for (const field of form.elements) {
+    if (field.name) field.value = field.name === 'hours' ? '720' : ''
+  }
+  form.elements.sid.value = sid
+  $('#phone').value = ''
+  search()
+}
+$('#all-users').onclick = () => track([])
+$('#lookup').onsubmit = async (e) => {
+  e.preventDefault()
+  const seq = ++lookupSeq
+  const field = $('#phone')
+  const body = field.value
+  field.value = ''
+  const status = $('#lookup-result')
+  status.textContent = '正在查找…'
+  try {
+    const res = await fetch('/api/mango-user', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body,
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(12000),
+    })
+    if (seq !== lookupSeq) return
+    if (res.status === 401) return location.reload()
+    if (res.status === 429) {
+      status.textContent = '查询频繁，请稍后再试。'
+      return
+    }
+    if (!res.ok) throw Error()
+    const { actors: ids } = await res.json()
+    if (seq !== lookupSeq) return
+    if (!ids.length) {
+      status.textContent = '近 30 天无可匹配的上行号码，早期记录可能仅有用户编号。下方筛选未变。'
+      return
+    }
+    track(ids)
+  } catch {
+    if (seq === lookupSeq) status.textContent = '查号暂不可用，下方筛选未变。'
+  }
+}
+function search() {
+  lookupSeq++
+  $('#lookup-result').textContent = ''
+
+  const params = new URLSearchParams(new FormData(form))
+  for (const id of actors) params.append('actor', id)
+  if (/^1[3-9]\d{9}$/.test(params.get('id').trim())) {
+    $('#notice').textContent = '请在用户会话中输入手机号。'
+    form.elements.id.value = ''
+    return
+  }
+  params.set('id', params.get('id').trim().toLowerCase())
+  load([''], params.toString())
+}
+form.onchange = (event) => {
+  if (event.target.matches('select')) form.requestSubmit()
+}
+form.onsubmit = (e) => {
+  e.preventDefault()
+  search()
+}
+form.onreset = () => {
+  form.elements.sid.value = ''
+  actors = []
+  setTimeout(search, 0)
+}
+$('#refresh').onclick = () => load()
+$('#next').onclick = () => load([...cursors, nextCursor])
+$('#previous').onclick = () => load(cursors.slice(0, -1))
+setInterval(() => {
+  if (
+    !document.hidden &&
+    actors.join() === new URLSearchParams(filter).getAll('actor').join() &&
+    $('#auto').checked &&
+    cursors.length === 1 &&
+    !$('#messages button[aria-expanded=true]')
+  )
+    load()
+}, 30000)
+search()
+
+const trialForm = $('#trial')
+const trialInput = $('#trial-input')
+const trialResult = $('#trial-result')
+const trialSubmit = trialForm.querySelector('[type="submit"]')
+trialForm.onreset = () => {
+  trialResult.hidden = true
+  trialResult.replaceChildren()
+  trialInput.focus()
+}
+trialForm.onsubmit = async (event) => {
+  event.preventDefault()
+  if (trialSubmit.disabled) return
+  const text = trialInput.value.trim()
+  trialResult.hidden = false
+  if (!text || /(?:\d[ -]?){11}/.test(text)) {
+    trialResult.textContent = '请输入有效的测试消息，请勿包含电话号码。'
+    return
+  }
+  const reset = trialForm.querySelector('[type="reset"]')
+  trialInput.readOnly = trialSubmit.disabled = reset.disabled = true
+  const start = performance.now()
+  const clock = el('span', '0.0 s')
+  clock.setAttribute('aria-hidden', 'true')
+  trialResult.replaceChildren(el('b', '正在请求 OAS 分流… '), clock)
+  const timer = setInterval(() => {
+    clock.textContent = ((performance.now() - start) / 1000).toFixed(1) + ' s'
+  }, 100)
+  try {
+    const res = await fetch('/api/mango-trial', {
+      method: 'POST',
+      body: text,
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(24000),
+    })
+    if (!res.ok) {
+      trialResult.textContent =
+        {
+          400: '请检查消息内容，最多 300 字，请勿包含个人信息。',
+          401: '登录已过期，请刷新并重新登录。',
+          429: '测试请求过多，请稍后再试。',
+          503: '测试服务暂未就绪，请稍后再试。',
+        }[res.status] || 'OAS 未返回测试结果，请稍后重试。'
+      return
+    }
+    const result = await res.json()
+    const count = result.cards.length
+    const steps = [
+      '安全检查 · ' + (levels[result.level] || '未记录'),
+      decisions[result.decision] || '判断方式未记录',
+      routes[result.route] || '处理分支未记录',
+      count ? (count === 1 ? '文字 + 单卡' : '文字 + 横滑卡片 × ' + count) : '文字回复',
+    ]
+    const path = el('ol', '')
+    for (const label of steps) path.append(el('li', label))
+    const summary = el(
+      'small',
+      'OAS 处理 ' +
+        duration(result.ms) +
+        ' · 模型 ' +
+        result.calls +
+        ' 次 · 联网 ' +
+        result.web +
+        ' 次 · 未下发',
+    )
+    const preview = el('div', '')
+    preview.append(el('b', '回复预览'), el('p', result.text))
+    if (count) preview.append(el('p', '卡片名称 · ' + result.cards.join('、')))
+    trialResult.replaceChildren(path, summary, preview)
+  } catch {
+    trialResult.textContent = '测试超时或连接中断，请重试。'
+  } finally {
+    clearInterval(timer)
+    trialInput.readOnly = trialSubmit.disabled = reset.disabled = false
+  }
+}

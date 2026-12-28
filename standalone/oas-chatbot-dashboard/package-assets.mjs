@@ -1,12 +1,17 @@
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { labAssets } from './lab/build.mjs'
 import { inventory } from './lib/mango-inventory.mjs'
 import { renderDashboard } from './lib/render-dashboard.mjs'
 
 const files = [
   'index.html',
   'app.js',
+  'message-audit.html',
+  'message-audit.css',
+  'message-audit.js',
+  'intent-flow.js',
   'monitor.js',
   'data.js',
   'styles.css',
@@ -21,11 +26,11 @@ function readAsset(file) {
 
 export function bundle() {
   const assets = files.map((file) => [
-    file === 'index.html' ? '/details' : '/' + file,
+    file === 'index.html' ? '/details' : file === 'message-audit.html' ? '/message-audit' : '/' + file,
     [types[file.split('.').pop()], readAsset(file)],
   ])
   assets.push(['/mango-inventory.md', ['text/markdown', inventory]])
-  return assets
+  return [...assets, ...labAssets()]
 }
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   writeFileSync(process.argv[2], 'export const privateAssets = new Map(' + JSON.stringify(bundle()) + ')\n')

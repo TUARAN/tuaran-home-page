@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
+import { followups } from '../lib/admin/taskPool/followups.mjs'
 import { seed } from '../lib/admin/taskPool/seed.mjs'
 import { valid, schedule, effort } from '../lib/admin/taskPool/plan.mjs'
 import { handlePool } from '../lib/admin/taskPool/store.mjs'
@@ -23,10 +24,11 @@ test('最低窗口、保留线与累计预算', () => {
     if (left <= 20) assert.equal(a.queue.length, 0)
   }
 })
-test('临近重置只改变同优先级排序，不提前释放下周期预算', () => {
+test('高余量保留大任务优先，低余量临近重置先排小任务', () => {
   const d = seed()
   assert.equal(schedule(d, [windowFor(94)], now).queue[0].size, '中')
-  assert.equal(schedule(d, [windowFor(94, 1)], now).queue[0].size, '小')
+  assert.equal(schedule(d, [windowFor(94, 1)], now).queue[0].size, '中')
+  assert.equal(schedule(d, [windowFor(79, 4)], now).queue[0].size, '小')
   assert.deepEqual(schedule(d, [windowFor(100, 0)], now).queue, [])
 })
 test('手动余量、过期、缺失、非授权和其他模型不会触发无人值守', () => {
@@ -151,4 +153,47 @@ test('设备只写额度，拒绝无授权、额外字段和旧快照回滚', as
   assert.equal(await send({ ...w, at: w.at - 10000, left: 34 }), 204)
   assert.deepEqual(await readQuota(getD1()), [w])
   db.close()
+})
+
+test('四小时边界、并列最低窗口、重置后恢复及单项上限', () => {
+  const d = seed(now)
+  const large = { ...d.tasks[0], id: 'large', size: '大' }
+  d.tasks = [large, { ...d.tasks[0], size: '小' }]
+  for (const left of [80, 88, 100]) {
+    assert.equal(schedule(d, [windowFor(left, 1)], now).queue[0].id, 'large')
+  }
+  const low = windowFor(79)
+  const soon = windowFor(79, 4)
+  assert.deepEqual(schedule(d, [low, { ...soon, reset: soon.reset + 1 }], now).queue, [d.tasks[1]])
+  for (const windows of [[low, soon], [soon, low]]) {
+    assert.deepEqual(schedule(d, windows, now).queue, [d.tasks[1], large])
+  }
+  assert.deepEqual(schedule(d, [windowFor(100, 0), low], now).queue, [])
+  assert.deepEqual(schedule(d, [windowFor(100), low], now).queue, [d.tasks[1]])
+  d.tasks[1].priority = 3
+  large.priority = 2
+  assert.equal(schedule(d, [windowFor(100)], now).queue[0].size, '小')
+})
+
+test('从报告生成有验收要求的开发储备，不复制正文、不循环、不自动授权', () => {
+  const d = seed(now)
+  assert.deepEqual(followups(d), [])
+  for (const t of d.tasks) Object.assign(t, { stage: '待验收', result: '私密正文' })
+  const original = structuredClone(d)
+  const cards = followups(d, now)
+  assert.deepEqual(d, original)
+  assert.equal(cards.length, 8)
+  assert.ok(cards.every(t => t.size === '大' && t.stage === '已准备' && !t.auto && t.goal.includes('测试结果')))
+  assert.ok(!JSON.stringify(cards).includes('私密正文'))
+  const next = { ...d, tasks: [...d.tasks, ...cards] }
+  assert.ok(valid(next))
+  assert.deepEqual(followups(next), [])
+  assert.deepEqual(schedule(next, [windowFor(88)], now, true).queue, [])
+  assert.equal(schedule(next, [windowFor(88)], now).queue.length, 4)
+  d.tasks[1].title = '已改作他用'
+  assert.equal(followups(d).length, 7)
+  d.tasks.push({ ...cards[1], id: 'custom' })
+  assert.equal(followups(d).length, 6)
+  d.tasks = Array.from({ length: 500 }, (_, i) => d.tasks[i] || { ...d.tasks[0], id: 'extra-' + i })
+  assert.deepEqual(followups(d), [])
 })

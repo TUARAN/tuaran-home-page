@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -74,8 +74,11 @@ test('Mango inventory separates the public summary from the private chapters and
   const [type, markdown] = assets.get('/mango-inventory.md')
   assert.equal(type, 'text/markdown')
   assert.match(home, /href="\/details#mango-inventory"/)
-  assert.match(home, /芒果卡智能体 · 当前对接的语料细节[\s\S]*<dt>已接入[\s\S]*<dt>已归档[\s\S]*<dt>待补充/)
-  assert.match(home, /3 组关键词、4 个模板和 2 条素材/)
+  const summary = home.match(/<p class="inventory-summary">([^<]+)<\/p>/)[1]
+  assert.match(summary, /21 条业务问答和 17 个玩法/)
+  assert.equal(summary.split('。').filter(Boolean).length, 2)
+  assert.doesNotMatch(home, /feishu\.|195\/195|问问详情|超级芒盒/)
+  assert.match(details, /<details open>\s*<summary>三、语料接入与验证记录<\/summary>/)
   assert.doesNotMatch(home, /mango-inventory\.md|rcs\.10086|InboundMessageNotification|keywords\.json|workbuddy取消授权/)
   assert.match(details, /href="\/mango-inventory.md" download=/)
   const archive = details.match(/<details id="mango-versions">([\s\S]*?)<\/details>/)[1]
@@ -90,4 +93,22 @@ test('Mango inventory separates the public summary from the private chapters and
     assert.ok(details.includes(entry) && markdown.includes(entry))
   }
   assert.doesNotMatch(markdown, /\/home\/|\/Users\/|\/api\/mango\/|1[3-9]\d{9}|[a-f0-9]{24,}/)
+})
+
+test('deployment notes are only in the authenticated assets', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'oas-private-report-'))
+  t.after(() => rmSync(dir, {recursive: true, force: true}))
+  const file = join(dir, 'notes.md')
+  const marker = 'private-report-test-only'
+  writeFileSync(file, '### ' + marker)
+  const env = {...process.env, OAS_CORPUS_REPORT: file}
+  const home = join(dir, 'index.html')
+  const output = join(dir, 'bundle.mjs')
+  for (const [script, target] of [['render-overview.mjs', home], ['package-assets.mjs', output]]) {
+    execFileSync(process.execPath, [fileURLToPath(new URL('../' + script, import.meta.url)), target], {env})
+  }
+  const {privateAssets} = await import(output)
+  assert.ok(!readFileSync(home, 'utf8').includes(marker))
+  assert.ok(privateAssets.get('/details')[1].includes(marker))
+  assert.ok(privateAssets.get('/mango-inventory.md')[1].includes(marker))
 })

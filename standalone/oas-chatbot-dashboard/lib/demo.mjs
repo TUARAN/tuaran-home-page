@@ -27,7 +27,7 @@ export function renderDemo(privateView) {
         <h3>OpenClaw 官方基础镜像</h3>
         <strong>运行、就绪、回调验签均通过</strong>
         <p>采用订阅号开发者 API 直连。签名挑战应答正确，未向手机发送测试消息。</p>
-        ${privateView ? '<p>独立智能体 mango 使用 DeepSeek-V4.1-Flash-1017。模型对话与流式追问在 12 月 25 日通过，28 日未复测。</p>' : ''}
+        ${privateView ? '<p>独立智能体 mango 使用 DeepSeek-V4.1-Flash-1017。12 月 25 日验证了模型对话与流式追问。12 月 28 日的语料测试见「语料与接口」。</p>' : ''}
       </article>
       <article>
         <h3>OpenClaw 自定义镜像</h3>

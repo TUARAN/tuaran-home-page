@@ -475,11 +475,9 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
       <HomeAllianceBanner rechargeSite={rechargeSite} />
       <FestivalBanner />
       <HomeMasonry>
-        <div className="home-masonry-item">
+        <div className="home-masonry-item home-recharge-desktop">
           <div className="flex min-w-0 flex-col gap-4">
-            <div className="home-recharge-desktop">
-              <HomeRechargeCard site={rechargeSite} />
-            </div>
+            <HomeRechargeCard site={rechargeSite} />
             <HomeCodexResetCard />
           </div>
         </div>

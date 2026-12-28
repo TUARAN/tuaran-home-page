@@ -1,5 +1,6 @@
 'use client'
 
+import HomeCodexResetCard from './HomeCodexResetCard'
 import HomeRechargeCard from './HomeRechargeCard'
 import { findShopItem } from '../../../lib/shop/shopCatalog'
 import Image from 'next/image'
@@ -39,10 +40,12 @@ function formatStat(value, suffix, progress) {
 }
 
 export default function HomeAllianceBanner({ rechargeSite }) {
-  const [showRecharge, setShowRecharge] = useState(false)
+  const [slideIndex, setSlideIndex] = useState(0)
   const offer = rechargeSite && findShopItem(rechargeSite.id)
   const canRecharge = offer?.status === 'available' && Boolean(offer.href)
-  const rechargeActive = canRecharge && showRecharge
+  const slides = canRecharge ? ['alliance', 'recharge', 'reset'] : ['alliance', 'reset']
+  const slideCount = slides.length
+  const currentSlide = slides[slideIndex % slideCount]
   const [paused, setPaused] = useState(false)
   const [touching, setTouching] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -58,13 +61,13 @@ export default function HomeAllianceBanner({ rechargeSite }) {
   const closeRef = useRef(null)
 
   useEffect(() => {
-    if (!canRecharge || open || paused || touching || focused) return
+    if (open || paused || touching || focused) return
     const mobile = window.matchMedia('(max-width: 767px)')
     let timer
     function syncRotation() {
       window.clearInterval(timer)
       if (mobile.matches && !document.hidden) {
-        timer = window.setInterval(() => setShowRecharge(current => !current), 4000)
+        timer = window.setInterval(() => setSlideIndex(current => (current + 1) % slideCount), 4000)
       }
     }
     syncRotation()
@@ -75,7 +78,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
       mobile.removeEventListener('change', syncRotation)
       document.removeEventListener('visibilitychange', syncRotation)
     }
-  }, [canRecharge, open, paused, touching, focused])
+  }, [slideCount, open, paused, touching, focused])
 
   useEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -225,24 +228,22 @@ export default function HomeAllianceBanner({ rechargeSite }) {
 
         <section
           className="home-alliance-banner-h5"
-          aria-label="合作与推广"
+          aria-label="合作、推广与重置日历"
           onTouchStart={() => setTouching(true)}
           onTouchEnd={() => setTouching(false)}
           onTouchCancel={() => setTouching(false)}
           onFocus={event => setFocused(event.target.matches(':focus-visible') && !event.target.closest('.home-promo-pause'))}
           onBlur={() => setFocused(false)}
         >
-          {canRecharge && (
-            <button
-              type="button"
-              className="home-promo-pause"
-              onClick={() => setPaused(current => !current)}
-            >
-              <span aria-hidden="true">{rechargeActive ? '2' : '1'} / 2　{paused ? '▶' : 'Ⅱ'}</span>
-              <span className="sr-only">{paused ? <T zh="继续轮播" en="Play" /> : <T zh="暂停轮播" en="Pause" />}</span>
-            </button>
-          )}
-          <div className="home-alliance-h5-card" aria-hidden={rechargeActive} inert={rechargeActive}>
+          <button
+            type="button"
+            className="home-promo-pause"
+            onClick={() => setPaused(current => !current)}
+          >
+            <span aria-hidden="true">{slideIndex % slideCount + 1} / {slideCount}　{paused ? '▶' : 'Ⅱ'}</span>
+            <span className="sr-only">{paused ? <T zh="继续轮播" en="Play" /> : <T zh="暂停轮播" en="Pause" />}</span>
+          </button>
+          <div className="home-alliance-h5-card" aria-hidden={currentSlide !== 'alliance'} inert={currentSlide !== 'alliance'}>
             <div className="home-alliance-h5-head">
               <span className="home-alliance-h5-kicker"><T zh="合作" en="Partner" /></span>
               <span className="home-alliance-h5-name"><T zh="博主联盟" en="Blogger Alliance" /></span>
@@ -285,7 +286,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
             </div>
           </div>
           {canRecharge && (
-            <div className="home-alliance-h5-card" aria-hidden={!rechargeActive} inert={!rechargeActive}>
+            <div className="home-alliance-h5-card" aria-hidden={currentSlide !== 'recharge'} inert={currentSlide !== 'recharge'}>
               <div className="home-alliance-h5-head">
                 <span className="home-alliance-h5-kicker"><T zh="推广" en="Ad" /></span>
                 <span className="home-alliance-h5-name"><T zh={rechargeSite.label} en={rechargeSite.labelEn} /></span>
@@ -293,6 +294,9 @@ export default function HomeAllianceBanner({ rechargeSite }) {
               <HomeRechargeCard site={rechargeSite} mobile />
             </div>
           )}
+          <div className="home-alliance-h5-card" aria-hidden={currentSlide !== 'reset'} inert={currentSlide !== 'reset'}>
+            <HomeCodexResetCard mobile />
+          </div>
         </section>
       </div>
 

@@ -44,7 +44,24 @@ export function matchesTrial(links, trial) {
     links.some(edge => edge.source === 'decision:' + trial.decision && edge.target === 'route:' + trial.route))
 }
 
-export function flowOption({ data, links }, trial) {
+// Keep the page footprint independent of zoom. Dense columns scroll inside the viewport.
+export function flowLayout(data, width, viewportHeight, percent = 100) {
+  const counts = [0, 0, 0, 0]
+  for (const item of data) counts[item.depth]++
+  const rows = Math.max(...counts, 1)
+  const scale = Math.max(60, Math.min(180, percent)) / 100
+  const frame = Math.min(540, Math.floor(viewportHeight * 0.6), Math.max(292, rows * 25 + 72))
+  const fontSize = Math.max(10, Math.round(12 * scale))
+  const nodeGap = Math.max(fontSize + 4, Math.round(17 * scale))
+  return {
+    frame,
+    width: Math.max(720, Math.round(Math.max(900, width) * scale)),
+    height: Math.max(Math.round((frame - 32) * scale), rows * (nodeGap + 2) + 30),
+    fontSize, nodeGap, nodeWidth: Math.round(12 * scale),
+  }
+}
+
+export function flowOption({ data, links }, trial, layout = {}) {
   if (matchesTrial(links, trial)) {
     const path = ['entry:all', 'decision:' + trial.decision, 'route:' + trial.route]
     const mint = '#67e4c7'
@@ -72,13 +89,13 @@ export function flowOption({ data, links }, trial) {
         (d.source ? node(d.source) + ' → ' + node(d.target) : d.title) + '  ' + d.value + ' 条',
     },
     series: [{
-      type: 'sankey', data, links, draggable: false, nodeWidth: 12, nodeGap: 24,
+      type: 'sankey', data, links, draggable: false, nodeWidth: layout.nodeWidth ?? 12, nodeGap: layout.nodeGap ?? 17,
       top: 14, bottom: 14, left: 12, right: 12,
       lineStyle: { color: 'gradient', opacity: 0.25, curveness: 0.5 },
       emphasis: { focus: 'adjacency', lineStyle: { opacity: 0.68 } },
       label: {
-        color: '#eff3ff', backgroundColor: 'rgba(20,27,44,0.9)', padding: [3,5],
-        borderRadius: 4, fontSize: 12, formatter: ({ data: d }) => d.title + '  ' + d.value,
+        color: '#eff3ff', backgroundColor: 'rgba(20,27,44,0.9)', padding: [1,4],
+        borderRadius: 4, fontSize: layout.fontSize ?? 12, formatter: ({ data: d }) => d.title + '  ' + d.value,
       },
     }],
   }

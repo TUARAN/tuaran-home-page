@@ -485,3 +485,47 @@ test('trial highlights only a real decision/route pair, never a receipt or synth
     assert.deepEqual(flowOption(model, other).series[0].links, full.links)
   }
 })
+
+test('flow zoom bounds the viewport and preserves dense Sankey counts and highlighting', async () => {
+  const { graph, flowLayout, flowOption } = await import('../public/intent-flow.js')
+  const { createRequire } = await import('node:module')
+  const charts = createRequire(import.meta.url)('../public/vendor/echarts.min.js')
+  const rows = Array.from({ length: 32 }, (_, i) => ({
+    decision: i % 2 ? 'model' : 'rule',
+    route: 'r' + i,
+    state: 'delivered',
+    total: i === 0 ? 178 : 1,
+  }))
+  const routes = Object.fromEntries(rows.map((row, i) => [row.route, '分支' + i]))
+  const model = graph(rows, routes, { delivered: '已送达' })
+  const trial = { decision: 'model', route: 'r31' }
+  for (const [width, height] of [[360, 740], [1150, 768], [1280, 1200]]) {
+    const base = flowLayout(model.data, width, height)
+    assert.ok(base.frame <= 540 && base.frame <= height * 0.6)
+    for (const percent of [60, 100, 180]) {
+      const layout = flowLayout(model.data, width, height, percent)
+      assert.equal(layout.frame, base.frame)
+      assert.ok(layout.height > 31 * layout.nodeGap + 28)
+      assert.ok(layout.fontSize >= 10)
+      if (percent === 180) assert.ok(layout.height > base.height && layout.width > base.width)
+      const chart = charts.init(null, null, {
+        renderer: 'svg', ssr: true, width: layout.width, height: layout.height,
+      })
+      try {
+        const option = flowOption(model, trial, layout)
+        chart.setOption(option)
+        const svg = chart.renderToSVGString()
+        assert.doesNotMatch(svg, /NaN|undefined|Infinity/)
+        assert.match(svg, /进入队列\s+209/)
+        assert.match(svg, /分支31\s+1/)
+        assert.equal(option.series[0].links.filter(edge => edge.lineStyle.opacity === 0.78).length, 2)
+      } finally {
+        chart.dispose()
+      }
+    }
+  }
+  const html = new Map(bundle()).get('/message-audit')[1]
+  assert.match(html, /id="flow-zoom"[^>]*hidden/)
+  for (const id of ['zoom-out', 'zoom-value', 'zoom-in', 'zoom-fit', 'flow-view'])
+    assert.ok(html.includes('id="' + id + '"'))
+})

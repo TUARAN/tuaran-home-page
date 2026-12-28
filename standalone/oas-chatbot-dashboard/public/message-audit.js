@@ -1,4 +1,4 @@
-import { decisions, graph, flowOption, matchesTrial } from './intent-flow.js'
+import { decisions, graph, flowLayout, flowOption, matchesTrial } from './intent-flow.js'
 
 const $ = (s) => document.querySelector(s)
 const form = $('#filters')
@@ -115,6 +115,34 @@ $('#exit-session').onclick = () => {
   search()
 }
 let chart
+let zoom = 100
+let layout
+const viewport = $('#flow-view')
+const zoomControls = $('#flow-zoom')
+function sizeFlow() {
+  const wrap = $('#flow-wrap')
+  if (wrap.hidden || !historyGraph || !viewport.clientWidth) return
+  layout = flowLayout(historyGraph.data, viewport.clientWidth, window.innerHeight, zoom)
+  viewport.style.height = layout.frame + 'px'
+  wrap.style.width = layout.width + 'px'
+  $('#flow').style.height = layout.height + 'px'
+  if (chart) chart.resize()
+}
+function changeZoom(value, reset = false) {
+  const centerX = (viewport.scrollLeft + viewport.clientWidth / 2) / viewport.scrollWidth
+  const centerY = (viewport.scrollTop + viewport.clientHeight / 2) / viewport.scrollHeight
+  zoom = Math.max(60, Math.min(180, value))
+  $('#zoom-value').value = zoom + '%'
+  $('#zoom-out').disabled = zoom === 60
+  $('#zoom-in').disabled = zoom === 180
+  sizeFlow()
+  paintFlow()
+  viewport.scrollLeft = reset ? 0 : centerX * viewport.scrollWidth - viewport.clientWidth / 2
+  viewport.scrollTop = reset ? 0 : centerY * viewport.scrollHeight - viewport.clientHeight / 2
+}
+$('#zoom-out').onclick = () => changeZoom(zoom - 20)
+$('#zoom-in').onclick = () => changeZoom(zoom + 20)
+$('#zoom-fit').onclick = () => changeZoom(100, true)
 let historyGraph
 let trialPath
 let highlight = true
@@ -133,14 +161,21 @@ function paintFlow(focusBranch = false) {
     : '正在展示全部历史路径。'
   if (!visible) return
   try {
-    chart.setOption(flowOption(historyGraph, highlight ? trialPath : null), true)
+    chart.setOption(flowOption(historyGraph, highlight ? trialPath : null, layout), true)
     if (focusBranch) {
       const scroll = $('#flow-wrap').parentElement
+      if (match && highlight) {
+        const title = routes[trialPath.route]
+        const label = [...scroll.querySelectorAll('svg text')].find(node =>
+          node.textContent.trim().replace(/\s+\d+$/, '') === title)
+        if (label) scroll.scrollTop += label.getBoundingClientRect().top -
+          scroll.getBoundingClientRect().top - scroll.clientHeight / 2
+      } else scroll.scrollTop = 0
       // The third of four Sankey columns is the last stage reached by a trial.
       scroll.scrollLeft = match && highlight ? Math.max(0, chart.getWidth() * 2 / 3 - scroll.clientWidth / 2) : 0
     }
   } catch {
-    $('#flow-wrap').hidden = true
+    zoomControls.hidden = viewport.hidden = $('#flow-wrap').hidden = true
     $('#flow-summary').parentElement.open = true
     toggleTrace.hidden = true
     traceNote.textContent = '图表未加载，可展开历史路径列表。'
@@ -158,7 +193,6 @@ function setTrialPath(result) {
 function renderFlow(flow, total) {
   const wrap = $('#flow-wrap')
   historyGraph = graph(flow, routes, states)
-  const { data } = historyGraph
   $('#flow-summary').textContent = total
     ? '查看 ' + flow.length + ' 条路径 · 共 ' + total + ' 条消息'
     : '所选范围没有上行消息'
@@ -178,17 +212,13 @@ function renderFlow(flow, total) {
       return button
     }),
   )
-  wrap.hidden = !total || !window.echarts
+  zoomControls.hidden = viewport.hidden = wrap.hidden = !total || !window.echarts
   if (wrap.hidden) {
     paintFlow()
     if (total) $('#flow-summary').parentElement.open = true
     return
   }
-  const height = Math.max(
-    300,
-    ...[1, 2, 3].map((d) => data.filter((x) => x.depth === d).length * 38 + 80),
-  )
-  $('#flow').style.height = height + 'px'
+  sizeFlow()
   if (!chart) {
     chart = window.echarts.init($('#flow'), null, { renderer: 'svg' })
     chart.on('click', { dataType: 'node' }, ({ data }) => {
@@ -196,11 +226,9 @@ function renderFlow(flow, total) {
       form.elements[data.field].value = data.key
       search()
     })
-    new ResizeObserver(() => {
-      if (!wrap.hidden) chart.resize()
-    }).observe(wrap)
+    new ResizeObserver(sizeFlow).observe(viewport)
+    window.addEventListener('resize', sizeFlow)
   }
-  chart.resize()
   paintFlow()
 }
 $('#clear-flow').onclick = () => {
@@ -211,7 +239,7 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
   try {
     renderFlow(flow, s.total)
   } catch {
-    $('#flow-wrap').hidden = true
+    zoomControls.hidden = viewport.hidden = $('#flow-wrap').hidden = true
     $('#flow-summary').parentElement.open = true
   }
   $('#coverage').textContent = s.assessed

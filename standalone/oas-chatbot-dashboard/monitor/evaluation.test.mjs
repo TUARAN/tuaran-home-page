@@ -25,12 +25,15 @@ test('public and private evaluation sections have different disclosure levels', 
   assert.equal((html.match(/class="eval-line"/g)||[]).length,12)
   assert.doesNotMatch(html,/验证方法|判定指标|TLS|1\.0\.10|\/api\/history|执行回执|12 轮实测依据/)
   const details = new Map(bundle()).get('/details')[1]
-  assert.doesNotMatch(html, /mango-harness|warm1404|Harness 现状/)
+  assert.doesNotMatch(html, /mango-harness|plan1413|warm1404|Harness 现状/)
   assert.match(details, /href="#demo-title">消息演示<\/a>\s*<a href="#mango-harness">Harness 现状/)
   const harness = details.match(/id="mango-harness"([\s\S]*?)<\/section>/)?.[1]
   assert.match(harness, /OpenClaw 入站插件/)
   assert.match(harness, /DeepSeek 判断意图/)
   assert.match(harness, /分段回执/)
+  assert.match(harness, /plan1413[\s\S]*模型规划上限<\/dt><dd>12 秒[\s\S]*路由共享预算<\/dt><dd>25 秒/)
+  assert.match(harness, /核对目标城市和每个日期/)
+  assert.match(harness, /不能推算整体提速/)
   assert.match(harness, /href="\/message-audit"/)
   for (const page of [html, details]) {
     const snapshot = page.match(/id="mango-services"([\s\S]*?)<\/section>/)?.[1]

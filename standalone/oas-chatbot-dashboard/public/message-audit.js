@@ -580,7 +580,7 @@ trialForm.onsubmit = async (event) => {
       body: text,
       cache: 'no-store',
       redirect: 'error',
-      signal: AbortSignal.timeout(24000),
+      signal: AbortSignal.timeout(32000),
     })
     if (!res.ok) {
       const messages = {

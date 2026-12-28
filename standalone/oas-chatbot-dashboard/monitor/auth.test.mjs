@@ -54,7 +54,9 @@ test('login is fail-closed on missing configuration and protects assets and APIs
   assert.equal((await login('fixture', 'https://other.test')).status, 403)
 })
 test('host-only session validates signature, expiry, logout and cache policy', async () => {
-  assert.equal((await page('/message-audit')).status, 303)
+  const auditRedirect = await page('/message-audit')
+  assert.equal(auditRedirect.status, 303)
+  assert.equal(auditRedirect.headers.get('X-Mango-Parts'), '1')
   const response = await login('fixture')
   assert.equal(response.status, 303)
   const set = response.headers.get('set-cookie')

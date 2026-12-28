@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 284,
+    "routes": 285,
     "redirects": 26,
     "private": 78,
-    "registeredStatic": 132,
-    "indexable": 150,
-    "canonical": 177,
-    "openGraph": 105,
-    "jsonLd": 75,
+    "registeredStatic": 133,
+    "indexable": 151,
+    "canonical": 178,
+    "openGraph": 106,
+    "jsonLd": 76,
     "errors": 8,
     "warnings": 139
   },
@@ -2134,6 +2134,24 @@
       "signals": {
         "canonical": true,
         "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": true,
+        "jsonLd": true,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/codex-reset/market",
+      "file": "app/(site)/codex-reset/market/page.jsx",
+      "kind": "static",
+      "registered": true,
+      "indexable": true,
+      "sitemap": true,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [
+          "/codex-reset/market"
+        ],
         "noindex": "inherited",
         "openGraph": true,
         "jsonLd": true,

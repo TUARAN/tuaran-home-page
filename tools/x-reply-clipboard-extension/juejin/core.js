@@ -409,24 +409,9 @@
   }
   function formatPinBody(value) {
     const paragraphs = String(value || "").replace(/\r\n?/g, "\n").split(/\n+/).map((part) => part.trim()).filter(Boolean);
-    return paragraphs.flatMap((paragraph) => {
-      if (paragraph.length <= 90) return [paragraph];
-      let sentences = paragraph.match(/[^。！？!?；;]+[。！？!?；;]*/g) || [paragraph];
-      if (sentences.length === 1) sentences = paragraph.match(/[^，,]+[，,]*/g) || [paragraph];
-      const grouped = [];
-      let current = "";
-      for (const sentence of sentences) {
-        if (current && current.length + sentence.length > 90 && current.length >= 40) {
-          grouped.push(current);
-          current = "";
-        }
-        current += sentence;
-      }
-      if (current) grouped.push(current);
-      return grouped;
-    }).join("\n\n");
+    return paragraphs.join("\n\n");
   }
-  const PIN_FILLER_RE = /从标题看|文章标题(?:直白地)?点出主题|内容应涉及|这类(?:问题|[^。！？!?]{0,16}(?:价值|意义|核心|关键))|具体效果如何|哪些环节(?:真正)?省心|仍需(?:看|要)?更多?信息|仍需看原文|目前只能确认|有待观察|值得(?:继续)?观察|后续(?:表现)?值得关注|还需(?:进一步)?(?:验证|观察)|尚需验证|才能真正判断|才能判断|而非停留在/u;
+  const PIN_FILLER_RE = /从标题看|文章标题(?:直白地)?点出主题|内容应涉及|这类(?:问题|[^。！？!?]{0,16}(?:价值|意义|核心|关键))|具体效果如何|哪些环节(?:真正)?省心|仍需(?:看|要)?更多?信息|仍需看原文|目前只能确认|有待观察|值得(?:继续)?观察|后续(?:表现)?值得关注|还需(?:进一步)?(?:验证|观察)|尚需验证|才能真正判断|才能判断|而非停留在|这画[面个]?(?:还)?挺有意思|标题算是把态度摆出来了|整篇是作者对[^。！？!?]{0,24}盘点/u;
   function stripPinFiller(value) {
     return String(value || "").split(/\n+/).map((paragraph) => {
       const sentences = paragraph.match(/[^。！？!?]+[。！？!?]*/g) || [paragraph];
@@ -441,7 +426,7 @@
     const sourceUrl = String(parsed.sourceUrl || "").trim();
     if (!/^https:\/\//.test(sourceUrl)) throw new Error("缺少资讯来源链接");
     if (task === "pin") body = stripPinFiller(body);
-    if (task === "pin" && (body.length < 40 || body.length > 900)) throw new Error("沸点长度不合适");
+    if (task === "pin" && (body.length < 8 || body.length > 900)) throw new Error("沸点长度不合适");
     if (task === "pin" && /(?:https?:\/\/|www\.|(?:[a-z0-9-]+\.)+(?:com|cn|org|net|io|ai|dev|app)(?:\/|\b))/i.test(body)) throw new Error("沸点正文不能包含链接");
     if (task === "article" && (!title || body.length < 400)) throw new Error("文章内容不完整");
     return { title, body: task === "pin" ? formatPinBody(body) : `${body}\n\n来源：${sourceUrl}`, sourceUrl };

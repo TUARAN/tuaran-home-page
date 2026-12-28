@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { IconSearch } from '@tabler/icons-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useLocale } from './LocaleProvider'
 import { pick } from '../../../lib/site/i18n'
 
@@ -42,7 +42,7 @@ export default function SiteSearch({ mobile = false }) {
   }, [open])
 
   function onKeyDown(event) {
-    if (event.key === 'Escape') { setOpen(false); setActive(-1); inputRef.current?.blur(); return }
+    if (event.key === 'Escape' && open && query.trim()) { event.preventDefault(); setOpen(false); setActive(-1); return }
     if (!results.length || !open) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
@@ -56,14 +56,16 @@ export default function SiteSearch({ mobile = false }) {
     }
   }
 
-  const listId = mobile ? 'site-search-mobile-results' : 'site-search-desktop-results'
+  const uid = useId()
+  const listId = uid + '-results'
+  const inputId = uid + '-input'
   return <div ref={rootRef} className={`site-search ${mobile ? 'site-search-mobile' : 'site-search-desktop'}`}>
     <form action="/search" role="search" className="site-search-form">
       <IconSearch size={17} stroke={1.8} aria-hidden="true" className="site-search-icon" />
-      <label className="sr-only" htmlFor={mobile ? 'site-search-mobile-input' : 'site-search-desktop-input'}>{pick(locale, '搜索页面和内容', 'Search pages and content')}</label>
+      <label className="sr-only" htmlFor={inputId}>{pick(locale, '搜索页面和内容', 'Search pages and content')}</label>
       <input
         ref={inputRef}
-        id={mobile ? 'site-search-mobile-input' : 'site-search-desktop-input'}
+        id={inputId}
         type="search"
         name="q"
         value={query}

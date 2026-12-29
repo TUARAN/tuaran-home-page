@@ -37,7 +37,7 @@ export function cardFlow() {
   arrow('M290 544 C94 544 78 570 78 667 V975', 'text', '不需要', 78, 712)
   arrow('M428 579 C428 614 470 588 470 634', 'card fail', '需要', 495, 612)
   node(470, 657, 190, '选择单卡或多卡', 'card fail')
-  ;['AI 生成标题与正文', '图片库匹配', '卡片动作选择', '悬浮按钮推荐'].forEach((label, i) => {
+  ;['预制或实时文案', '按条目随机选图', '卡片动作选择', '悬浮按钮推荐'].forEach((label, i) => {
     const x = 221 + 163 * i,
       t = 431 + i * 26
     arrow(`M${t} 678 C${t} 722 ${x} 682 ${x} 735`, 'card fail')
@@ -56,7 +56,7 @@ export function cardFlow() {
   <div class="flow-scroll" tabindex="0" aria-label="消息流转图，可横向滚动">
   <svg class="card-flow" viewBox="0 0 800 1130" role="img" aria-labelledby="flow-name flow-desc">
   <title id="flow-name">智能卡片编排能力（Card Orchestration）</title>
-  <desc id="flow-desc">根据请求选择一条路径，规则快查或模型规划。按任务核验后，从业务、玩法、联网或通识取得答案。无需卡片或校验失败时回复文字，其余生成单卡或多卡并记录回执。</desc>
+  <desc id="flow-desc">根据请求选择一条路径，规则快查或模型规划。按任务核验后，从业务、玩法、联网或通识取得答案。无需卡片或校验失败时回复文字，其余按条目从有效封面中随机选图，生成单卡或多卡并记录回执。</desc>
   <defs><marker id="card-end" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path fill="currentColor" d="M0 0 L7 3.5 0 7Z"/></marker></defs>
   ${parts.join('')}</svg></div>`
 }

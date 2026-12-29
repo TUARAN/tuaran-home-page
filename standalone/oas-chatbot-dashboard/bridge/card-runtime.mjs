@@ -15,6 +15,7 @@ const order = rows.find((r) => r.key === 'B28' && r.name === '号卡订单查询
 if (order) order.href = newRows.find((v) => v[0] === order.name)?.[4]
 const optional = (f) => (existsSync(new URL(f, import.meta.url)) ? load(f) : {})
 const copies = optional('card-drafts.json')
+const groups = optional('cover-groups.json')
 if (order && !copies[order.version])
   copies[order.version] = { title: '号卡订单查询', body: '请在中国移动官方页面核验后查看订单与配送进度。' }
 function prepare(event, names) {
@@ -24,7 +25,16 @@ function prepare(event, names) {
       const entry = Object.hasOwn(tags, a.name) && tags[a.name]
       return entry ? { ...a, category: entry.category, generic: true, keywords: entry.keywords } : a
     })
-    return plan({ event, names, question: event.text || '', rows, copies, assets, seen: event.cardSeen })
+    return plan({
+      event,
+      groups,
+      names,
+      question: event.text || '',
+      rows,
+      copies,
+      assets,
+      seen: event.cardSeen,
+    })
   } catch {
     return undefined
   }

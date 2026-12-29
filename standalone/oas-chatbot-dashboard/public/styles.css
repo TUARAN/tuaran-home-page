@@ -393,6 +393,8 @@ h1 {
 .workspace-name { grid-row: 1 / 3; padding-right: 28px; border-right: 1px solid var(--border); }
 .session { grid-column: 3; grid-row: 1 / 3; justify-self: end; }
 .workspace-nav, .project-menu { grid-column: 2; }
+.workspace-nav, .project-menu { --project-color: var(--accent); }
+.workspace-nav a[href="#openclaw-demo"], #mango-menu { --project-color: #ffc38e; }
 .workspace-nav { gap: 24px; }
 .project-menu { gap: 6px; padding: 8px 0 10px; overflow-x: auto; }
 .workspace-name { font-size: 16px; white-space: nowrap; }
@@ -417,7 +419,11 @@ h1 {
   font-weight: 600;
 }
 .workspace-bar a:hover, #chapter-nav a:hover { color: var(--ink); }
-.workspace-nav [aria-current] { color: var(--accent); border-color: currentColor; }
+.workspace-nav a:where(:not([aria-current])) {
+  color: color-mix(in srgb, var(--project-color) 45%, var(--muted));
+}
+.workspace-nav a:is(:hover, [aria-current]) { color: var(--project-color); }
+.workspace-nav a[aria-current] { border-color: currentColor; }
 .session button, .query-bar :is(button, select) {
   padding: 7px 12px;
   border-radius: 6px;
@@ -504,8 +510,8 @@ h1 {
   border-radius: var(--radius-sm);
   font-weight: 500;
 }
-.project-menu a:not([aria-current]):hover { background: var(--surface-2); }
-.project-menu a[aria-current] { background: var(--accent); color: var(--bg); font-weight: 700; }
+.project-menu a:not([aria-current]):hover { background: var(--surface-2); color: var(--project-color); }
+.project-menu a[aria-current] { background: var(--project-color); color: var(--bg); font-weight: 700; }
 .workspace-bar a:focus-visible { outline: 2px solid var(--accent-2); outline-offset: -2px; }
 .section-links {
   display: flex;

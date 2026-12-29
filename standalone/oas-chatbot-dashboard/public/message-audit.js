@@ -20,7 +20,11 @@ const states = {
   accepted: '已受理',
   waiting: '等待投递',
   delivered: '终端已送达',
-  web: '网页端收到',
+  web: '网页端已送达',
+  web_read: '网页端已读',
+  read: '终端已读',
+  mixed: '跨渠道已送达',
+  mixed_read: '跨渠道已读',
   failed: '发送失败',
   rejected: '校验未通过',
   expired: '已过期',
@@ -57,6 +61,8 @@ const routes = {
   unknown: '未记录',
 }
 const kinds = { text: '文字', single: '单卡', carousel: '横滑卡片', unknown: '未记录' }
+const success = new Set(['delivered', 'web', 'web_read', 'read', 'mixed', 'mixed_read'])
+const laneLabels = { none: '无回执', failed: '未送达', pending: '待确认', delivered: '已送达', read: '已读' }
 const errors = new Set(['failed', 'rejected', 'expired', 'interrupted'])
 for (const [name, options] of Object.entries({
   decision: decisions,
@@ -279,7 +285,7 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
   const stats = [
     ['上行消息', s.total],
     ['平台受理', s.accepted],
-    ['5G 终端送达', s.delivered],
+    ['完整送达（含已读）', s.delivered],
     ['异常', s.errors || 0],
     ['平均受理', duration(s.apiMean)],
     ['平均送达', duration(s.mean)],
@@ -340,10 +346,14 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
         '　·　意图判断 ' +
         decisions[x.decision || 'unknown'] +
         '　·　回执渠道 ' +
-        (x.channel === 'none' ? '—' : x.channel) +
+        (x.channel === 'none' ? '—' : x.channel === 'mixed' ? '跨渠道' : x.channel) +
         '　·　投递错误 ' +
         (x.error === 'none' ? '—' : x.error),
     )
+    x.channels?.forEach(({ mobile, web }, i) => {
+      const name = x.parts ? (i ? '卡片' : '引导文字') : '回复'
+      section.append(el('p', name + ' · 5G 终端' + laneLabels[mobile] + ' · 网页端' + laneLabels[web]))
+    })
     const diagnostics = diagnosticText(x.diagnostics)
     if (diagnostics) section.append(el('p', '回答处理 · ' + diagnostics))
     const details = el('div', '')
@@ -372,7 +382,7 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
               duration(part.accepted) +
               '　回执 ' +
               duration(part.receipt) +
-              '　终端送达 ' +
+              '　送达 ' +
               duration(part.delivered),
             errors.has(part.state) ? 'bad' : '',
           ),
@@ -427,7 +437,7 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
               : '文字 + ' + (x.kind === 'carousel' ? '横滑卡片 × ' + x.count : '单卡')
           : kinds[x.kind] + (x.count ? ' × ' + x.count : ''),
       ),
-      el('td', states[x.state], errors.has(x.state) ? 'bad' : x.state === 'delivered' ? 'good' : ''),
+      el('td', states[x.state], errors.has(x.state) ? 'bad' : success.has(x.state) ? 'good' : ''),
       el('td', duration(x.accepted)),
       el('td', duration(x.delivered)),
       action,

@@ -1,3 +1,4 @@
+import { segment, combine } from '../lib/receipt-outcome.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -561,4 +562,66 @@ test('bounded memory metadata survives signed ingestion without raw conversation
     assert.equal((await send(env, [{ ...row, safety: { ...safety, memory: { ...memory, ...bad } } }])).status, 400)
   }
   assert.match(new Map(bundle()).get('/message-audit.js')[1], /本地筛选/)
+})
+
+
+const api = { channel: 'api', status: 'accepted', elapsed: 50 }
+const fail5 = { channel: '5GMessage', status: 'DeliveryImpossible', elapsed: 100 }
+const webOK = { channel: 'H5Message', status: 'DeliveredToTerminal', elapsed: 180 }
+const webRead = { channel: 'H5Message', status: 'MessageDisplayed', elapsed: 230 }
+const phoneOK = { ...webOK, channel: '5GMessage' }
+const phoneRead = { ...webRead, channel: '5GMessage' }
+const unknown = { channel: '5GH5Message', status: 'OtherStatus', elapsed: 300 }
+
+test('web read beats failed mobile, callback order and duplicate reports do not change delivery', async () => {
+  const env = fixture()
+  const events = [api, fail5, webOK, webRead, unknown]
+  const single = combine([segment(events)])
+  assert.deepEqual(single, combine([segment([...events.reverse(), webRead])]))
+  assert.equal(single.state, 'web_read')
+  assert.equal(single.delivered, 180)
+  assert.equal(single.error, 'none')
+  assert.deepEqual(single.channels, [{ mobile: 'failed', web: 'read' }])
+  assert.equal((await send(env, [{ ...row, ...single }])).status, 204)
+  const result = await read(env, 'state=web_read')
+  assert.equal(result.summary.delivered, 1)
+  assert.equal(result.summary.errors, 0)
+  assert.equal(result.summary.mean, 180)
+  assert.equal(result.groups[0].delivered, 1)
+  assert.equal(result.flow[0].state, 'web_read')
+  for (const bad of [{ channels: [{}] }, { delivered: null }, { state: 'read' },
+    { channels: [{ ...single.channels[0], raw: 'sensitive' }] }, { channel: '5G' }]) {
+    assert.equal((await send(env, [{ ...row, ...single, ...bad }])).status, 400)
+  }
+})
+test('both segments required, even on different channels, read is not inferred from delivery', async () => {
+  const env = fixture()
+  const web = segment([api, webOK, fail5, webRead])
+  const cases = [
+    [web, segment([api, fail5]), 'failed', null],
+    [web, segment([api]), 'accepted', null],
+    [web, segment([api, webOK]), 'web', 180],
+    [web, web, 'web_read', 180],
+    [web, segment([api, phoneOK]), 'mixed', 180],
+    [web, segment([api, phoneRead]), 'mixed_read', 230],
+    [segment([api, phoneRead]), segment([api, phoneOK]), 'delivered', 230],
+    [segment([api, phoneRead]), segment([api, phoneRead]), 'read', 230],
+  ]
+  for (const [i, [one, two, state, delivered]] of cases.entries()) {
+    const r = { ...row, revision: i + 1, kind: 'single', count: 1, ...combine([one, two]) }
+    assert.equal(r.state, state)
+    assert.equal(r.delivered, delivered)
+    assert.equal((await send(env, [r])).status, 204)
+    assert.equal((await read(env)).summary.delivered, Number(delivered !== null))
+  }
+})
+test('validation requires a documented exception and never overrides success', () => {
+  const check = { ...unknown, status: 'TemplateCheckFail' }
+  assert.equal(segment([api, unknown]).part.state, 'accepted')
+  assert.equal(segment([api, check]).part.state, 'rejected')
+  assert.equal(segment([api, webRead, check]).part.state, 'web_read')
+  assert.equal(segment([api, webOK, { ...fail5, elapsed: 999 }]).part.state, 'web')
+  assert.equal(segment([api, phoneOK, webRead]).part.state, 'web_read')
+  assert.equal(segment([api, { ...webRead, elapsed: 140 }, webOK]).part.delivered, 180)
+  assert.equal(segment([api, { ...webOK, channel: '5GH5Message' }]).part.state, 'accepted')
 })

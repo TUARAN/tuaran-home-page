@@ -4,31 +4,35 @@ export const mangoHarness = `
   <header>
     <div>
       <h2 id="harness-heading">Harness 现状</h2>
-      <p>正式环境 · short1426b · <time datetime="2026-12-28T19:20:28+08:00">2026 年 12 月 28 日 19:20</time> 核验（北京时间）</p>
+      <p>正式环境 · 对话 short1426b · 回执 receipt1440 · <time datetime="2026-12-29T08:53:00+08:00">2026 年 12 月 29 日 08:53</time> 核验（北京时间）</p>
     </div>
     <a href="/message-audit">查看实际消息与回执 ↗</a>
   </header>
   <div class="harness-log">
-    <h3>迭代记录 <small>12 月 28 日 · 北京时间 · 新到旧</small></h3>
-    <details open><summary>19:20 · short1426b · 识别姓名后面的时间词</summary>
+    <h3>迭代记录 <small>北京时间 · 新到旧</small></h3>
+    <details open><summary>12 月 29 日 08:53 · receipt1440 · 5G 与网页端分别记录</summary>
+      <p>平台的 MessageDisplayed 表示已读。5G 未送达时，仍需核对网页端。文字与卡片按段判断，全部送达才计入完整送达，全部已读才标记已读。</p>
+      <p>备份并重放 16 条消息的 22 段回执，纠正 12 条误报，另为 4 条已送达消息补充已读状态。只更新审计，未重新下发。新记录展开后可查看各段的渠道状态。</p>
+    </details>
+    <details><summary>12 月 28 日 19:20 · short1426b · 识别姓名后面的时间词</summary>
       <p>“黄轩最近有什么剧”和“最近黄轩的剧是什么”都能识别姓名和时间。查剧并询问包场时，共用一次作品检索，再匹配有效活动。</p>
       <p>138 项回归通过。正式预览查剧加包场用时 9.57 秒，联网和模型各 1 次，返回同名云包场卡片。套餐概览 5 毫秒，天气缺城市追问 4 毫秒。每题测 1 次，未下发短信。</p>
       <p>隔离测试用 100 个新会话查询套餐概览，处理耗时中位数 0.39 毫秒，95 分位 0.64 毫秒。仅反映本地处理路径。</p>
     </details>
-    <details><summary>19:18 · short1426 · 按需读取短期记忆</summary>
+    <details><summary>12 月 28 日 19:18 · short1426 · 按需读取短期记忆</summary>
       <p>独立问题不带上文。普通追问在近 3 轮中选择相关状态，明确回看或指定序号时最多追溯 5 轮。会话闲置 10 分钟失效，可发送“清空会话”。不建立长期画像。</p>
       <p>试问“芒果卡套餐预算80元” → “还需要宽带” → “我预算改成60元”。再问“广州明天天气怎么样”，检查新问题不再带套餐条件。</p>
       <p>消息审计记录选择原因、选中的轮次和本地筛选耗时。耗时不包含模型生成、检索和投递。旧消息沿用原有会话标记。134 项隔离测试通过，正式预览套餐概览 2 毫秒，预算选档 6 毫秒。</p>
     </details>
-    <details><summary>18:42 · latency1228 · 缩短明确问题的处理路径</summary>
+    <details><summary>12 月 28 日 18:42 · latency1228 · 缩短明确问题的处理路径</summary>
       <p>明确的套餐概览直接查资费。部分独立的艺人作品问题跳过分类，仍联网核对。普通电视剧查询也使用短证据。110 项回归通过。</p></details>
-    <details><summary>18:30 · reason1228 · 区分检索和回答异常</summary>
+    <details><summary>12 月 28 日 18:30 · reason1228 · 区分检索和回答异常</summary>
       <p>区分搜索失败、证据不足和摘要受限，记录可恢复错误的重试结果。摘要被拒时不重试。94 项回归通过。</p></details>
-    <details><summary>18:16 · related1228 · 按作品匹配云包场</summary>
+    <details><summary>12 月 28 日 18:16 · related1228 · 按作品匹配云包场</summary>
       <p>核实单一剧名，再匹配同名有效活动。用户拒绝或会话内已推荐时抑制重复推送。素材失效时只发文字。</p></details>
-    <details><summary>17:54 · tariff1228 · 套餐和权益</summary>
+    <details><summary>12 月 28 日 17:54 · tariff1228 · 套餐和权益</summary>
       <p>核对 34 条业务问答和 17 个玩法。区分芒果卡、芒果包、流量版和宽带版，支持档位追问。</p></details>
-    <details><summary>16:48 · plan1413 · 混合分流</summary>
+    <details><summary>12 月 28 日 16:48 · plan1413 · 混合分流</summary>
       <p>明确问题直接处理，复杂表述交给模型规划，再核验参数和结果。67 项回归通过。该版速度对照见配置区。</p></details>
   </div>
   <div class="harness-layout">

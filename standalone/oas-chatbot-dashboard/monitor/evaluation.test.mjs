@@ -25,8 +25,12 @@ test('public and private evaluation sections have different disclosure levels', 
   assert.equal((html.match(/class="eval-line"/g)||[]).length,12)
   assert.doesNotMatch(html,/验证方法|判定指标|TLS|1\.0\.10|\/api\/history|执行回执|12 轮实测依据/)
   const details = new Map(bundle()).get('/details')[1]
-  assert.doesNotMatch(html, /mango-harness|plan1413|warm1404|Harness 现状/)
-  assert.match(details, /href="#demo-title">消息演示<\/a>\s*<a href="#mango-harness">Harness 现状/)
+  assert.doesNotMatch(html, /mango-architecture|mango-path|postback\.data|mango-harness|plan1413|warm1404|Harness 现状/)
+  assert.match(details, /href="#demo-title">消息演示<\/a>\s*<a href="#mango-architecture">架构现状<\/a>\s*<a href="#mango-harness">Harness 现状/)
+  const architecture = details.match(/id="mango-architecture"([\s\S]*?)<\/section>/)?.[1]
+  assert.match(architecture, /待核实 · 按钮回传解析[\s\S]*规则快查[\s\S]*模型规划[\s\S]*回复编排/)
+  assert.deepEqual([...architecture.matchAll(/name="mango-path" value="(\w+)"/g)].map(m => m[1]), ['direct', 'semantic', 'menu', 'action'])
+  assert.ok(details.indexOf('id="mango-architecture"') < details.indexOf('id="mango-harness"'))
   const harness = details.match(/id="mango-harness"([\s\S]*?)<\/section>/)?.[1]
   assert.match(harness, /迭代记录[\s\S]*short1426[\s\S]*近 3 轮[\s\S]*5 轮[\s\S]*latency1228[\s\S]*reason1228[\s\S]*related1228[\s\S]*tariff1228[\s\S]*plan1413/)
   assert.match(harness, /OpenClaw 入站插件/)

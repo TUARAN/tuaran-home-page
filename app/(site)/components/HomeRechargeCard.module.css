@@ -7,6 +7,18 @@
   background: linear-gradient(108deg, var(--site-panel-strong), var(--sem-warn-bg));
 }
 
+.calendar {
+  --sem-warn-bg: #fbe9d9;
+  --sem-warn-ink: #80421d;
+  --sem-warn-line: #b36b39;
+}
+
+:global(.dark) .calendar {
+  --sem-warn-bg: #322117;
+  --sem-warn-ink: #efcdab;
+  --sem-warn-line: #c4895d;
+}
+
 .copy .contact {
   position: relative;
   z-index: 2;

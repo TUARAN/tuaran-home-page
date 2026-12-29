@@ -6,16 +6,21 @@ const element = (tag, text = '', cls = '') => {
 }
 const categories = { shows: '影视娱乐', creative: '创意互动', benefits: '会员权益' }
 const reason = { exact: '专属封面', keyword: '关键词匹配', category: '分类兜底' }
-let pictures
-async function images() {
-  if (!pictures)
-    pictures = fetch('/card-images.json', { redirect: 'error' })
-      .then((r) => r.json())
-      .catch(() => {
-        pictures = null
-        return {}
-      })
-  return pictures
+const pictures = new Map()
+function images(variant) {
+  const path = variant ? '/card-images/' + variant + '.json' : '/card-images.json'
+  if (!pictures.has(path)) {
+    pictures.set(
+      path,
+      fetch(path, { redirect: 'error' })
+        .then((r) => r.json())
+        .catch(() => {
+          pictures.delete(path)
+          return {}
+        }),
+    )
+  }
+  return pictures.get(path)
 }
 export async function simulate(question, position, send = fetch) {
   const r = await send('/api/mango-trial', {
@@ -83,16 +88,16 @@ export function renderCards(parent, result) {
     const note = element(
       'small',
       reason[item.match] +
+        (item.variant ? ' · 款式 ' + item.variant.split('-')[1] : '') +
         ' · ' +
         categories[item.category] +
         (item.copyMode === 'live' ? ' · 实时文案' : ' · 预制文案'),
     )
-    images().then((data) => {
-      const src = item.match === 'exact' && data[item.name]
-      const image = src || data[item.category]
+    images(item.variant).then((data) => {
+      const image = data[item.variant || item.name]
       if (typeof image === 'string' && image.startsWith('data:image/jpeg;base64,')) img.src = image
       else img.hidden = true
-      if (!src && item.match !== 'category') note.textContent += ' · 分类示意图'
+      if (img.hidden) note.textContent += ' · 无预览图'
     })
     tile.append(
       img,

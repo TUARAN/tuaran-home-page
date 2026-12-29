@@ -97,7 +97,7 @@ test('only the public shell and coarse summary are anonymous', async () => {
     '/api/mango-audit',
     '/message-audit.js',
     '/mango-auto-test.js',
-    '/card-images.json', '/card-preview.js', '/card-preview.css',
+    '/card-images.json', '/card-images/UB-10.json', '/card-preview.js', '/card-preview.css',
     '/lib/answer-diagnostics.js',
     '/message-audit.css',
     '/card-lab',

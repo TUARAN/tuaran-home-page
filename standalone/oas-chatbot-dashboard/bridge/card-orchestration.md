@@ -4,7 +4,7 @@
 
 1. 在 OAS 的 mango-bridge 中新建私有目录 cards1455，复制本目录的 card-copy、card-plan、card-runtime、prepare-cards、draft-cards、verify-cards 六个 mjs 文件。执行 node cards1455/prepare-cards.mjs，检查入口及基线是否匹配。
 2. 执行 node cards1455/draft-cards.mjs。只向既有文本模型提交知识库条目，不发送会话。每批五条，按材料摘要复用已验证文案。超时可重跑，检查 missing 和 card-drafts.json。审核业务条件、活动时间、权益说明，材料变更需要重新生成并重启隔离进程以载入。缺文案不发卡。订单自助入口保留安全短文案。
-3. 优先用已审核的同名封面。可在隔离目录 cover-tags.json 按已审核通用图素材名称配置 category 和 keywords，类别为 shows、creative、benefits，同类最长关键词优先。分类兜底图的素材名分别为影视娱乐通用封面、创意互动通用封面、会员权益通用封面。未入库或未通过审核的图片不能用于投递。白名单号可直接上传 covers 下的三张图。查询素材列表核对审核状态、有效期和 MaaP 地址后，将三个素材对象并入候选目录 extra.json 的 matched 数组。保留已有专属素材，不能直接把文件路径当作 MaaP 地址。
+3. 此版本的三张默认封面已退役。新版本按下方多风格封面流程配置。
 4. 运行 node cards1455/verify-cards.mjs 和 node --test cards1455/*.test.mjs cards1455/test.mjs。验证程序用临时签名密钥、独立会话和固定列表路由，不调用投递。核验三种报文、关键词回传、纯文字和悬浮动作。原基线测试中可用条目数为 23，素材变化需复核。bridge.candidate 仅为候选入口，引用路径相对于 mango-bridge 根目录。
 5. 看板测试入口复用签名预览，只允许 card、float 两种模拟按钮来源，网页动作只展示域名。测试结果不含投递标识及媒体地址。旧接口缺少 cardPlan 时仅列卡名。正式切换前需发布兼容 B 系列回传编号的看板，再复核入口、排队和审计。未获授权不得切换或发短信。
 
@@ -23,3 +23,11 @@
 12 月 29 日 11:43 至 11:46 的队列未发现对应的悬浮回复。卡片网页操作只记录，不能据此判断用户点击了哪个悬浮按钮。云包场的「有哪些权益」标准回传应命中 B10。入口按分钟在实例内计数，记录收到、解析失败、校验不通过、重复、限流、悬浮类型、仅记录和入队等阶段，收到新流量时清理超过 24 小时的分桶。计数不存手机号、消息内容或回传原文。
 
 隔离验证以 live1461 为基线。在新目录 order1467 放置 card-order.mjs、prepare-order.mjs 和两个 fixture。运行 node order1467/prepare-order.mjs，复制 float-replay.fixture 和 delivery-order.fixture 为同目录下的同名 .test.mjs，运行 node --test order1467/*.test.mjs order1467/test.mjs。构建脚本不切换入口。上线前核对基线和待处理队列，保留旧入口便于回退。
+
+## 按条目随机选择飞书封面（#1469）
+
+从业务、玩法问答表的封面列读取每行五个地址，用对应的标准问题或玩法名核对编号，不能依赖行序单独匹配。业务通用场景 UB、AI 玩法通用场景 UA 各十张。对每个原图核对格式、大小及摘要。订阅号白名单直接上传原图，依照接口文档 7.3.5 使用返回的 MaaP 和 H5 素材地址。用户对话期间不访问文档或下载原图。
+
+以 order1467 为基线，把 card-plan、card-runtime、prepare-choice、verify-choice 四个 mjs 文件放入新的 choice1469 目录，运行 node choice1469/prepare-choice.mjs。候选保留文字受理后 500 毫秒的最小间隔。仅在私有目录生成 cover-groups.json，键为 B 或 P 加编号，或 UB、UA。每组存 question（标准问题、玩法名或通用组名）及 styles 数组，每项存从 1 开始的 slot 和平台返回的 asset。只导入已核对条目。在隔离目录运行 node choice1469/verify-choice.mjs，核验有效期、缩略图、三个报文、回传与权限，保留 index.before 用于回退。素材到期前需刷新。
+
+同一条消息按条目缓存抽中的款式，重新组装时再次验证有效性。无匹配专属图时，仅业务和创意玩法按各自通用组回退。新组启用后不再选旧图库。看板在私有 card-preview.json 同目录读取 card-variants.json，以条目编号和款式（如 P3-2、UB-10）索引 JPEG 缩略图，登录后按需加载。预览不返回素材地址。

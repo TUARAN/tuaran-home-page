@@ -21,7 +21,46 @@ function picture(a, now) {
     Date.parse(String(a.tinyUntil).replace(' ', 'T') + '+08:00') > now + 60000
   )
 }
-export function selectCover(row, assets, question, now) {
+// arrange() and compose() rebuild the plan. Pin only the style, never an expired URL.
+const selections = new WeakMap()
+function variant(row, group, now, event, random, general) {
+  const key = general || row.key
+  if (!group || group.question !== (general || row.question) || !Array.isArray(group.styles)) return
+  const pool = new Map()
+  const urls = new Set()
+  for (const item of group.styles) {
+    if (
+      !Number.isInteger(item?.slot) ||
+      item.slot < 1 ||
+      item.slot > (general ? 10 : 5) ||
+      pool.has(item.slot)
+    )
+      continue
+    const asset = item.asset
+    if (!asset || !picture(asset, now) || urls.has(asset.maapUrl)) continue
+    urls.add(asset.maapUrl)
+    pool.set(item.slot, asset)
+  }
+  if (!pool.size) return
+  const chosen = selections.get(event) || new Map()
+  let slot = chosen.get(row.key)
+  if (!pool.has(slot)) {
+    slot = [...pool.keys()][Math.floor(random() * pool.size)]
+    if (event) {
+      chosen.set(row.key, slot)
+      selections.set(event, chosen)
+    }
+  }
+  return { asset: pool.get(slot), match: general ? 'category' : 'exact', variant: key + '-' + slot }
+}
+
+export function selectCover(row, assets, question, now, groups, event, random = Math.random) {
+  const picked = variant(row, groups?.[row.key], now, event, random)
+  if (picked) return picked
+  if (groups?.UB || groups?.UA) {
+    const key = row.kind === 'business' ? 'UB' : row.category === 'creative' ? 'UA' : null
+    return key ? variant(row, groups[key], now, event, random, key) : undefined
+  }
   const photos = assets.filter((a) => picture(a, now))
   const exact = photos.find((a) => a.name === row.name + '玩法封面')
   if (exact) return { asset: exact, match: 'exact' }
@@ -105,7 +144,18 @@ const reply = (row) => ({
   label: labels[row.key.slice(1)] || '查看说明',
   keyword: row.question,
 })
-export function plan({ event, names, question, rows, assets, copies, seen = [], now = Date.now() }) {
+export function plan({
+  event,
+  groups,
+  random,
+  names,
+  question,
+  rows,
+  assets,
+  copies,
+  seen = [],
+  now = Date.now(),
+}) {
   if (!names?.length || names.length > 5 || new Set(names).size !== names.length) return
   const cards = []
   const byKey = new Map(rows.map((r) => [r.key, r]))
@@ -114,7 +164,7 @@ export function plan({ event, names, question, rows, assets, copies, seen = [], 
     // Binding and the unverified seasonal campaign have no registered reply action.
     if (!row || ['B26', 'B27'].includes(row.key)) return
     const draft = copies[row.version],
-      cover = selectCover(row, assets, question, now)
+      cover = selectCover(row, assets, question, now, groups, event, random)
     if (!validCopy(row, draft) || !cover) return
     const live = names.length === 1 && liveCopy(event, row)
     const copy = live || draft
@@ -211,6 +261,7 @@ export function previewPlan(p) {
       body: c.body,
       category: c.category,
       match: c.cover.match,
+      ...(c.cover.variant ? { variant: c.cover.variant } : {}),
       button: button(c.button),
     })),
     floats: p.floats.map(button),

@@ -165,14 +165,14 @@ test('signed button simulation can carry only text and source, never delivery op
   })
   assert.deepEqual(result.cards, [])
 })
-test('authenticated dashboard exposes the SVG paths and class thumbnails', () => {
+test('authenticated dashboard exposes the SVG paths and uses only document covers', () => {
   const files = new Map(bundle())
   const html = files.get('/details')[1]
   assert.match(html, /id="co-form"/)
   assert.match(html, /<svg class="card-flow"[^]*?是否需要卡片[^]*?悬浮按钮推荐[^]*?校验失败[^]*?纯文字回答/)
   assert.equal((html.match(/data-flow="/g) || []).length, 4)
   for (const category of ['shows', 'benefits', 'creative'])
-    assert.match(JSON.parse(files.get('/card-images.json')[1])[category], /^data:image\/jpeg;base64,/)
+    assert.equal(JSON.parse(files.get('/card-images.json')[1])[category], undefined)
 })
 
 test('category covers never activate unavailable callback keys', () => {
@@ -254,4 +254,83 @@ test('monthly price synonyms are scoped to B3 and explicit text-only requests sk
   await withCopy(event, '判断用户意图。', async () => JSON.stringify({ route: 'B3', card }))
   assert.equal(plan({ ...single, event, rows: [price] }).cards[0].title, card.title)
   assert.equal(await withCopy({ text: '我喜欢追剧，只发文字' }, '原提示', async (p) => p), '原提示')
+})
+
+const groupFor = (row) => ({
+  question: row.question,
+  styles: Array.from({ length: 5 }, (_, i) => ({
+    slot: i + 1,
+    asset: {
+      ...picture,
+      maapUrl: picture.maapUrl + '/' + row.key + '/' + i,
+      url: picture.url + '/' + row.key + '/' + i,
+    },
+  })),
+})
+test('five styles are reachable per row and pinned across planning, preview and delivery', () => {
+  const groups = { P17: groupFor(work), B22: groupFor(faq) }
+  for (let i = 0; i < 5; i++) {
+    const event = {}
+    const a = plan({ ...setup, groups, event, random: () => i / 5 + 0.01 })
+    const b = plan({ ...setup, groups, event, random: () => assert.fail('redraw') })
+    assert.deepEqual(a, b)
+    const view = safePlan(previewPlan(a), setup.names)
+    assert.deepEqual(
+      view.items.map((c) => c.variant),
+      ['P17-' + (i + 1), 'B22-' + (i + 1)],
+    )
+    assert.ok(!JSON.stringify(view).includes('https:'))
+    for (const card of b.cards) {
+      const asset = groups[card.key].styles[i].asset
+      assert.ok(JSON.stringify(message(b, 'id')).includes(asset.maapUrl))
+      assert.ok(JSON.stringify(message(b, 'id', true)).includes(asset.url))
+    }
+  }
+})
+test('only valid distinct styles for this item compete, expired selections and unrelated rows fall back', () => {
+  const groups = { P17: groupFor(work) },
+    event = {}
+  const pick = () => selectCover(work, assets, '', now, groups, event, () => 0)
+  const { styles } = groups.P17
+  styles[0].asset.mainAuditStatus = -1
+  styles[1].asset.materialStatus = 0
+  styles[2].asset.tinyUntil = '2020-01-01 00:00:00'
+  styles[4].asset.maapUrl = styles[3].asset.maapUrl
+  assert.equal(pick().variant, 'P17-4')
+  assert.equal(selectCover(work, assets, '', now, groups, {}, () => 0.99).variant, 'P17-4')
+  styles[3].asset.until = now + 30000
+  assert.equal(pick().variant, 'P17-5')
+  styles[4].asset.tinySize = 0
+  assert.equal(pick().match, 'category')
+  groups.P17 = groupFor(faq)
+  assert.equal(pick().match, 'category')
+  assert.equal(selectCover(faq, assets, '', now, groups, event).variant, undefined)
+})
+
+test('document-only pools use all ten general styles and never reuse retired defaults', () => {
+  const general = (key) => ({
+    question: key,
+    styles: Array.from({ length: 10 }, (_, i) => ({
+      slot: i + 1,
+      asset: { ...picture, maapUrl: picture.maapUrl + '/' + key + i },
+    })),
+  })
+  const groups = { UA: general('UA'), UB: general('UB') }
+  const selected = plan({ ...single, groups, event: {}, random: () => 0.99 })
+  assert.equal(safePlan(previewPlan(selected), single.names).items[0].variant, 'UB-10')
+  assert.equal(
+    selectCover({ ...work, category: 'creative' }, assets, '', now, groups, {}, () => 0).variant,
+    'UA-1',
+  )
+  assert.equal(selectCover(work, assets, '', now, groups, {}), undefined)
+  groups.UB.styles = []
+  assert.equal(plan({ ...single, groups }), undefined)
+})
+
+test('preview accepts only a bounded style identifier, never a remote image URL', () => {
+  const view = previewPlan(plan(single))
+  for (const key of ['B22-0','B22-6','UB-11','P1-1/../../other','https://example.org/photo']) {
+    view.items[0].variant = key
+    assert.equal(safePlan(view,single.names).items[0].variant,undefined)
+  }
 })

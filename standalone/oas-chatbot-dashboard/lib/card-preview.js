@@ -41,6 +41,11 @@ export function safePlan(plan, names) {
       body: label(v.body, 30),
       category: v.category,
       match: v.match,
+      ...(typeof v.variant === 'string' &&
+      ((v.match === 'exact' && /^[BP][1-9]\d{0,2}-[1-5]$/.test(v.variant)) ||
+        (v.match === 'category' && /^U[AB]-(?:[1-9]|10)$/.test(v.variant)))
+        ? { variant: v.variant }
+        : {}),
       button: button(v.button),
     }
   })

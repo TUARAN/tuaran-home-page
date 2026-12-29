@@ -22,6 +22,13 @@ export function renderInventory(privateView) {
         <h3 id="doc-check-title">飞书语料同步</h3>
         <span>每 2 小时检查 · 北京时间</span>
       </div>
+      <dl class="doc-clock">
+        <div><dt>上次同步开始</dt><dd id="doc-last">读取中…</dd></div>
+        <div><dt>下次同步计划（预计）</dt><dd id="doc-due">—</dd></div>
+        <div><dt>距下次同步</dt><dd id="doc-countdown" role="timer">—</dd></div>
+      </dl>
+      <p id="doc-wait" role="status"></p>
+      <p class="doc-advice">同步开始后，建议预留 10 分钟再查看结果。差异评估和发布可能需要更久，请等对应语料库显示「已验证上线」后再验证新内容。</p>
       <div class="filter-bar" id="doc-check-filters" role="group" aria-label="筛选同步记录">
         <button type="button" class="filter active" data-filter="all" aria-pressed="true">全部</button>
         <button type="button" class="filter" data-filter="changed" aria-pressed="false">有变化</button>

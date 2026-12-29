@@ -748,6 +748,11 @@ h1 {
 #doc-checks p { color: var(--muted); margin: 4px 0; overflow-wrap: anywhere; }
 #doc-checks .pulse-head { align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 #doc-checks .pulse-head span, #doc-checks p, .doc-pages { color: var(--muted); font-size: 13px; }
+.doc-clock { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px 24px; margin: 0 0 10px; padding: 14px 16px; background: var(--bg-soft); border-radius: var(--radius); }
+.doc-clock dt { color: var(--muted); font-size: 13px; }
+.doc-clock dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#doc-countdown { color: var(--accent-2); }
+#doc-checks .doc-advice { margin-bottom: 16px; }
 #doc-checks .filter-bar { margin-bottom: 10px; }
 #doc-checks .overdue { color: var(--partial); }
 #doc-checks .test-table-wrap { border: 1px solid var(--border); border-radius: var(--radius); }

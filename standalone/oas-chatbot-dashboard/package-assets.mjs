@@ -10,6 +10,7 @@ const files = [
   'index.html',
   'app.js',
   'doc-checks.js',
+  'doc-clock.js',
   'card-preview.js',
   'card-preview.css',
   'mango-auto-test.js',

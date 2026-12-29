@@ -1,3 +1,5 @@
+import { syncClock } from './doc-clock.js'
+
 const labels = {
   same: '无变化',
   review: '待确认',
@@ -115,6 +117,28 @@ function render(runs) {
   }
 }
 
+let latest
+function tick() {
+  if (document.hidden || !root || root.closest('[hidden]')) return
+  const { next, countdown, waiting, delayed } = syncClock(Date.now(), latest)
+  byId('doc-due').textContent = time.format(next)
+  byId('doc-countdown').textContent = countdown
+  const hint = byId('doc-wait')
+  const stale = latest && Date.now() - latest > 150 * 60000
+  const message =
+    latest === undefined
+      ? ''
+      : delayed
+        ? '本轮计划时间已过 30 分钟，仍未收到记录，请检查任务运行状态。'
+        : stale
+          ? '超过 2 小时 30 分钟未收到新记录，请检查任务运行状态。'
+          : waiting
+            ? '本轮已到计划时间，正在等待同步记录。'
+            : ''
+  if (hint.textContent !== message) hint.textContent = message
+  hint.classList.toggle('overdue', latest !== undefined && (delayed || !!stale))
+}
+
 async function refresh(newFilter = filter, newPages = pages) {
   if (!root || root.closest('[hidden]')) return
   request?.abort()
@@ -141,15 +165,18 @@ async function refresh(newFilter = filter, newPages = pages) {
       btn.setAttribute('aria-pressed', String(selected))
     }
     render(data.runs)
-    const stale = data.latest && Date.now() - data.latest > 150 * 60000
-    statusLine.classList.toggle('overdue', !!stale)
-    statusLine.textContent = [
-      stale ? '超过 2 小时 30 分钟未收到新记录，请检查任务运行状态。' : '',
-      data.runs.length ? '' : data.latest ? '没有符合条件的记录' : '尚无检查记录',
-    ].join('')
+    latest = data.latest
+    byId('doc-last').textContent = latest ? time.format(latest) : '暂无记录'
+    tick()
+    statusLine.textContent = data.runs.length ? '' : latest ? '没有符合条件的记录' : '尚无检查记录'
     byId('doc-check-page').textContent = '第 ' + pages.length + ' 页 · 本页 ' + data.runs.length + ' 次'
   } catch {
-    if (!active.signal.aborted) statusLine.textContent = '同步记录暂不可用，请刷新或重新登录。'
+    if (!active.signal.aborted) {
+      latest = undefined
+      byId('doc-last').textContent = '暂不可用'
+      tick()
+      statusLine.textContent = '同步记录暂不可用，请刷新或重新登录。'
+    }
   } finally {
     if (!active.signal.aborted) {
       prev.disabled = pages.length < 2
@@ -160,8 +187,19 @@ async function refresh(newFilter = filter, newPages = pages) {
 for (const btn of filters) btn.onclick = () => refresh(btn.dataset.filter, [null])
 prev.onclick = () => refresh(filter, pages.slice(0, -1))
 next.onclick = () => refresh(filter, [...pages, after])
+tick()
+setInterval(tick, 1000)
 refresh()
-window.addEventListener('hashchange', () => refresh())
+window.addEventListener('hashchange', () => {
+  tick()
+  refresh()
+})
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    tick()
+    refresh()
+  }
+})
 setInterval(() => {
   if (!document.hidden && !root.contains(document.activeElement)) refresh()
 }, 300000)

@@ -1,3 +1,4 @@
+import { validPostback } from './audit-postback.js'
 import { validDiagnostics } from './answer-diagnostics.js'
 import { sessionId, validSafety } from './audit-safety.js'
 import { actorId, validUser } from './audit-user.js'
@@ -5,6 +6,7 @@ import { getD1 } from './db/d1.js'
 
 const day = 86400000
 const states = [
+  'silent',
   'queued',
   'processing',
   'accepted',
@@ -18,6 +20,7 @@ const states = [
   'web', 'web_read', 'read', 'mixed', 'mixed_read',
 ]
 const routes = [
+  'postback',
   'safety',
   'reset',
   'unknown',
@@ -48,7 +51,7 @@ const routes = [
 ]
 const decisions = ['rule', 'model', 'context', 'clarify', 'fallback', 'unknown']
 const decisionSQL = "COALESCE(json_extract(data,'$.decision'),'unknown')"
-const kinds = ['unknown', 'text', 'single', 'carousel']
+const kinds = ['none', 'unknown', 'text', 'single', 'carousel']
 const timings = ['queue', 'classify', 'process', 'send', 'accepted', 'delivered', 'receipt']
 const keys = [
   'id',
@@ -123,11 +126,18 @@ function valid(x, now) {
     typeof x === 'object' &&
     Object.keys(x).length ===
       keys.length +
+        Number(Object.hasOwn(x, 'postback')) +
         Number(Object.hasOwn(x, 'channels')) +
         Number(Object.hasOwn(x, 'decision')) +
         Number(Object.hasOwn(x, 'safety')) +
         Number(Object.hasOwn(x, 'diagnostics')) +
         Number(Object.hasOwn(x, 'parts')) &&
+    (!Object.hasOwn(x, 'postback') || validPostback(x.postback, x.state)) &&
+    (x.state === 'silent'
+      ? !!x.postback && x.route === 'postback' && x.kind === 'none' && x.count === 0 &&
+        x.channel === 'none' && x.error === 'none' && !x.parts && !x.channels &&
+        ['accepted', 'delivered', 'send', 'receipt'].every(k => x[k] === null)
+      : x.route !== 'postback' && x.kind !== 'none') &&
     (!Object.hasOwn(x, 'diagnostics') || validDiagnostics(x.diagnostics)) &&
     (!Object.hasOwn(x, 'parts') || validParts(x)) &&
     (Object.hasOwn(x, 'channels') ? validChannels(x) : !['read','web_read','mixed','mixed_read'].includes(x.state) && x.channel !== 'mixed') &&
@@ -224,7 +234,7 @@ export async function ingest(request, env, headers) {
     ),
     db.prepare('DELETE FROM mango_audit WHERE created<?').bind(now - 30 * day),
   ])
-  return new Response(null, { status: 204, headers: { ...headers, 'X-Mango-Memory': '1' } })
+  return new Response(null, { status: 204, headers: { ...headers, 'X-Mango-Memory': '1', 'X-Mango-Postback': '1' } })
 }
 export async function listAudit(url, env, headers) {
   const p = url.searchParams

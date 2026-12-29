@@ -196,7 +196,7 @@ async function route({ request, env, next }) {
     ))
   ) {
     if (path === '/message-audit')
-      return new Response(null, { status: 303, headers: { ...headers, Location: auditLogin, 'X-Mango-Parts': '1', 'X-Mango-Memory': '1' } })
+      return new Response(null, { status: 303, headers: { ...headers, Location: auditLogin, 'X-Mango-Parts': '1', 'X-Mango-Memory': '1', 'X-Mango-Postback': '1' } })
     if (['/details', '/login'].includes(path)) return form(audit)
     return new Response(null, { status: 401, headers })
   }

@@ -1,3 +1,4 @@
+import { postbackText } from '../lib/audit-postback.js'
 import { segment, combine } from '../lib/receipt-outcome.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -624,4 +625,24 @@ test('validation requires a documented exception and never overrides success', (
   assert.equal(segment([api, phoneOK, webRead]).part.state, 'web_read')
   assert.equal(segment([api, { ...webRead, elapsed: 140 }, webOK]).part.delivered, 180)
   assert.equal(segment([api, { ...webOK, channel: '5GH5Message' }]).part.state, 'accepted')
+})
+
+test('postback audit keeps only codes, silent events never count as deliveries', async () => {
+  const env = fixture()
+  const postback = { source: 'menu', type: 'reply', result: 'retired', key: 'cloud', label: 'cloud' }
+  const silent = { ...row, state: 'silent', kind: 'none', route: 'postback', accepted: null, send: null, postback }
+  const detail = { ...row, id: 'b'.repeat(32), postback: { source: 'card', type: 'reply', result: 'detail', label: 'detail', key: 'P12' } }
+  const ok = await send(env, [silent, detail])
+  assert.equal(ok.status, 204)
+  assert.equal(ok.headers.get('X-Mango-Postback'), '1')
+  const data = await read(env, 'state=silent')
+  assert.equal(data.rows.length, 1)
+  assert.equal(data.summary.accepted, 0)
+  assert.equal(data.summary.errors, 0)
+  assert.match(postbackText(data.rows[0].postback).detail, /云端工作.*WB云端/)
+  assert.match(postbackText(detail.postback).detail, /问问详情芒果共创画室/)
+  for (const bad of [{ key: 'raw text' }, { data: 'raw' }, { label: 'constructor' }, { result: 'matched' }, { type: 'action' }]) {
+    assert.equal((await send(env, [{ ...silent, postback: { ...postback, ...bad } }])).status, 400)
+  }
+  assert.equal((await send(env, [{ ...silent, delivered: 1 }])).status, 400)
 })

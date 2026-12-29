@@ -28,7 +28,7 @@ test('public and private evaluation sections have different disclosure levels', 
   assert.doesNotMatch(html, /mango-architecture|mango-path|postback\.data|mango-harness|plan1413|warm1404|Harness 现状/)
   assert.match(details, /href="#demo-title">消息演示<\/a>\s*<a href="#mango-architecture">架构现状<\/a>\s*<a href="#mango-harness">Harness 现状/)
   const architecture = details.match(/id="mango-architecture"([\s\S]*?)<\/section>/)?.[1]
-  assert.match(architecture, /待核实 · 按钮回传解析[\s\S]*规则快查[\s\S]*模型规划[\s\S]*回复编排/)
+  assert.match(architecture, /按钮回传解析与事件分流 · 真机待验证[\s\S]*规则快查[\s\S]*模型规划[\s\S]*回复编排/)
   assert.deepEqual([...architecture.matchAll(/name="mango-path" value="(\w+)"/g)].map(m => m[1]), ['direct', 'semantic', 'menu', 'action'])
   assert.ok(details.indexOf('id="mango-architecture"') < details.indexOf('id="mango-harness"'))
   const harness = details.match(/id="mango-harness"([\s\S]*?)<\/section>/)?.[1]

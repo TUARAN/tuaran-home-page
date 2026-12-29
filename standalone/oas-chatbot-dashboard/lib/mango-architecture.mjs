@@ -18,8 +18,8 @@ export const mangoArchitecture = `
       <div class="arch-result" aria-live="polite">
         <p class="arch-direct"><b>已验证 · 规则快查</b>直接匹配芒果共创画室，先介绍玩法，再附体验卡。</p>
         <p class="arch-semantic"><b>已验证 · 模型规划</b>DeepSeek 从口语描述中识别共创画室，匹配同一张卡。</p>
-        <p class="arch-menu"><b>待核实 · 建议回复</b>拟从 reply 的 postback.data 读取来源 p 和关键词 k，仅分流已登记的业务。</p>
-        <p class="arch-action"><b>待核实 · 网页跳转</b>终端打开网页。如果平台回传 action，计划只记录脱敏事件，不调用模型或重复推卡。</p>
+        <p class="arch-menu"><b>隔离验证 · 建议回复</b>从 reply 的 postback.data 读取来源 p 和关键词 k，仅分流已登记的业务。旧绑定指令只记录。</p>
+        <p class="arch-action"><b>隔离验证 · 网页跳转</b>终端打开网页。如果平台回传 action，只记录脱敏事件，不调用模型或重复推卡。</p>
       </div>
       <p>路径演示不调用线上服务，不发短信。</p>
       <a href="/message-audit">查看消息审计 ↗</a>
@@ -33,7 +33,7 @@ export const mangoArchitecture = `
       <div class="arch-runtime">
         <strong>OAS 官方 OpenClaw · 芒果卡智能体</strong>
         <p>入站插件验签、去重、限流并排队</p>
-        <div class="arch-event">待核实 · 按钮回传解析与事件分流</div>
+        <div class="arch-event">按钮回传解析与事件分流 · 真机待验证</div>
         <div class="arch-step">需要回复的消息</div>
         <div class="arch-core">
           <strong>Harness · 安全校验与会话隔离</strong>

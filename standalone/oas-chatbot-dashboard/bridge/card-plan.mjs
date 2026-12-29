@@ -110,7 +110,8 @@ export function plan({ names, question, rows, assets, copies, seen = [], now = D
   const byKey = new Map(rows.map((r) => [r.key, r]))
   for (const name of names) {
     const row = rows.find((x) => x.name === name)
-    if (!row) return
+    // Binding and the unverified seasonal campaign have no registered reply action.
+    if (!row || ['B26', 'B27'].includes(row.key)) return
     const copy = copies[row.version],
       cover = selectCover(row, assets, question, now)
     if (!validCopy(row, copy) || !cover) return

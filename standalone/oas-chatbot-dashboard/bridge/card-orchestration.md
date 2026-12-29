@@ -4,6 +4,6 @@
 
 1. 在 OAS 的 mango-bridge 中新建私有目录 cards1455，复制本目录的 card-copy、card-plan、card-runtime、prepare-cards、draft-cards、verify-cards 六个 mjs 文件。执行 node cards1455/prepare-cards.mjs，检查入口及基线是否匹配。
 2. 执行 node cards1455/draft-cards.mjs。只向既有文本模型提交知识库条目，不发送会话。每批五条，按材料摘要复用已验证文案。超时可重跑，检查 missing 和 card-drafts.json。审核业务条件、活动时间、权益说明，材料变更需要重新生成并重启隔离进程以载入。缺文案不发卡。订单自助入口保留安全短文案。
-3. 优先用已审核的同名封面。可在隔离目录 cover-tags.json 按已审核通用图素材名称配置 category 和 keywords，类别为 shows、creative、benefits，同类最长关键词优先。分类兜底图的素材名分别为影视娱乐通用封面、创意互动通用封面、会员权益通用封面。未入库或未通过审核的图片不能用于投递。仓库 covers 下三张图只做示意，不应把文件路径当作 MaaP 地址。
+3. 优先用已审核的同名封面。可在隔离目录 cover-tags.json 按已审核通用图素材名称配置 category 和 keywords，类别为 shows、creative、benefits，同类最长关键词优先。分类兜底图的素材名分别为影视娱乐通用封面、创意互动通用封面、会员权益通用封面。未入库或未通过审核的图片不能用于投递。白名单号可直接上传 covers 下的三张图。查询素材列表核对审核状态、有效期和 MaaP 地址后，将三个素材对象并入候选目录 extra.json 的 matched 数组。保留已有专属素材，不能直接把文件路径当作 MaaP 地址。
 4. 运行 node cards1455/verify-cards.mjs 和 node --test cards1455/*.test.mjs cards1455/test.mjs。验证程序用临时签名密钥、独立会话和固定列表路由，不调用投递。核验三种报文、关键词回传、纯文字和悬浮动作。原基线测试中可用条目数为 23，素材变化需复核。bridge.candidate 仅为候选入口，引用路径相对于 mango-bridge 根目录。
 5. 看板测试入口复用签名预览，只允许 card、float 两种模拟按钮来源，网页动作只展示域名。测试结果不含投递标识及媒体地址。旧接口缺少 cardPlan 时仅列卡名。正式切换前需发布兼容 B 系列回传编号的看板，再复核入口、排队和审计。未获授权不得切换或发短信。

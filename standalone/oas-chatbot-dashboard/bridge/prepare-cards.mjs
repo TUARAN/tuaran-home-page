@@ -33,6 +33,7 @@ s = edit(
 put('buttons.mjs', s)
 for (const f of ['next.mjs', 'dispatch.mjs']) {
   let next = read(base + f)
+  next = edit(next, 'trusted(offer.answer)', "if (!offer.target) event.businessKey='B10'\n    trusted(offer.answer)")
   next = edit(
     next,
     'const text=business[id]||fallback',

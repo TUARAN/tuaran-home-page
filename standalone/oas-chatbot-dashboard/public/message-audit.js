@@ -1,3 +1,4 @@
+import { renderCards } from './card-preview.js'
 import { postbackText } from '../lib/audit-postback.js'
 import { diagnosticText } from '../lib/answer-diagnostics.js'
 import { decisions, graph, flowLayout, flowOption, matchesTrial } from './intent-flow.js'
@@ -768,6 +769,7 @@ trialForm.onsubmit = async (event) => {
     if (diagnostics) preview.append(el('p', '回答处理 · ' + diagnostics))
     preview.append(el('b', '回复预览'), el('p', result.text))
     if (count) preview.append(el('p', '卡片名称 · ' + result.cards.join('、')))
+    renderCards(preview, result)
     trialResult.replaceChildren(path, summary, preview)
     setTrialPath(result)
   } catch (error) {

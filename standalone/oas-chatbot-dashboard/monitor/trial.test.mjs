@@ -82,7 +82,7 @@ test('Workers accepts the signed preview request and never follows a redirect', 
     modules: [
       { type: 'ESModule', path: 'index.js', contents:
         "import {trial} from './mango-trial.js'; export default { fetch(req, env) { return trial(req, env, {}) } }" },
-      ...['mango-trial.js', 'answer-diagnostics.js'].map(path => ({
+      ...['mango-trial.js', 'answer-diagnostics.js', 'card-preview.js'].map(path => ({
         type: 'ESModule', path, contents: readFileSync(new URL('../lib/' + path, import.meta.url), 'utf8'),
       })),
     ],

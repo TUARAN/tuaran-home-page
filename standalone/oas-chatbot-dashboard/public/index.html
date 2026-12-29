@@ -11,6 +11,7 @@
   <title>OAS 智能体联调工作台</title>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/monitor.css">
+  <link rel="stylesheet" href="/card-preview.css" />
 </head>
 <body>
   <header class="workspace-bar">
@@ -98,6 +99,12 @@
             <button id="auto-start" type="button" disabled>一键巡检</button>
             <button id="auto-stop" type="button" hidden>停止</button>
           </div>
+        </div>
+        <div class="auto-panel">
+          <strong>智能卡片编排能力（Card Orchestration）</strong>
+          <form id="co-form"><label for="co-question">单条预览</label><input id="co-question" name="question" required maxlength="300" autocomplete="off" placeholder="试试「给我推荐几个 AI 玩法」"><button name="run" type="submit">预览回复</button></form>
+          <small>独立会话，不下发短信。网页按钮只显示目标域名，关键词按钮调用预览。不要输入个人信息。</small>
+          <div id="co-result" role="status"></div>
         </div>
         <div class="auto-panel">
           <div class="auto-bar">

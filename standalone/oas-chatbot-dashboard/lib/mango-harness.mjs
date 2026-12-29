@@ -1,3 +1,4 @@
+import {cardFlow} from './card-flow.mjs'
 // Verified deployment snapshot. Update with the bridge release, independently of live audit events.
 export const mangoHarness = `
 <section class="content-width" id="mango-harness" aria-labelledby="harness-heading">
@@ -10,6 +11,11 @@ export const mangoHarness = `
   </header>
   <div class="harness-log">
     <h3>迭代记录 <small>北京时间 · 新到旧</small></h3>
+    <details open><summary>12 月 29 日 · 智能卡片编排能力（Card Orchestration） · 隔离验证</summary>
+      <p>从业务与玩法材料预制文案，标题最多 10 字、正文最多 30 字。对话按意图选卡，优先专属图，其次匹配关键词，最后查找分类封面。三张新图仅作预览，未送审。对话中不调用生图。</p>
+      <p>玩法打开已核验 H5，问答回传登记关键词。整条消息推荐 0～3 个后续操作。仅要文字、缺少必需素材或组装失败时回复文字。</p>
+      <p>隔离核验覆盖 34 条业务问答与 17 个玩法，23 个具备可用素材的条目通过三种报文检查。模拟 13 个不同问答关键词，均返回文字。订单查询保留官方自助入口。未真机下发。</p>
+      <a href="#mango-auto-test">打开卡片预览</a></details>
     <details open><summary>12 月 29 日 10:34 · picks1450b · 选剧与综艺推荐</summary>
       <p>没指定平台时优先查芒果 TV 近期作品，按播出或更新日期核实。用户指定其他平台、全网榜或短剧时保留原要求。追问“再来一部”时排除已答作品。</p>
       <p>选剧只附同名且可用的云包场。综艺、只要文字、已推荐过活动或没有匹配权益时不附剧卡。</p>
@@ -58,53 +64,12 @@ export const mangoHarness = `
   <div class="harness-layout">
     <figure>
       <figcaption>混合架构 · 规则快查与模型规划</figcaption>
-      <div class="harness-node">
-        <strong>手机上行 → OAS 回调 → OpenClaw 入站插件</strong>
-        <p>平台直接命中的关键词由平台回复。进入回调的消息先验签、去重、限流、排队。</p>
-      </div>
-      <div class="harness-arrow">↓</div>
-      <div class="harness-node">
-        <strong>安全检查与会话识别</strong>
-        <p>隔离不同用户，拦截敏感信息和越权请求。先在本地判断是否需要上文，不为记忆增加模型请求。清空会话后不再沿用旧话题。</p>
-      </div>
-      <div class="harness-arrow">↓ 本地选择上下文</div>
-      <div class="harness-routes">
-        <div class="harness-node"><strong>独立问题 · 不带上文</strong><p>从问套餐切到查广州天气，直接按新问题处理。</p></div>
-        <div class="harness-node"><strong>追问 · 默认 3 轮，最多 5 轮</strong><p>按需选择对象、列表、套餐条件或回答摘要。超过窗口不再继承，缺少指代对象时追问。</p></div>
-      </div>
-      <div class="harness-arrow">↓ 根据请求选择一条路径</div>
-      <div class="harness-routes">
-        <div class="harness-node">
-          <strong>规则快查</strong>
-          <p>请求明确、条件齐全时直接处理，例如索取指定卡片、选择列表中的第二项，或查询跨年两天的广州天气。跳过模型规划，减少等待。</p>
-        </div>
-        <div class="harness-node harness-model">
-          <strong>模型规划</strong>
-          <p>DeepSeek 判断意图，结合上下文提取对象、时间和地点。例如“我在广州，跨年去深圳要带伞吗”需要区分出发地和目的地。每轮最多规划一次。</p>
-        </div>
-      </div>
-      <div class="harness-arrow">↓ 按任务核验，必要时调用工具</div>
-      <div class="harness-node">
-        <strong>中间件核对参数，选择可用工具</strong>
-        <p>确认业务编号在目录中，公开检索仅使用允许的主题。核对城市和日期，区分出发地和目的地。信息冲突或日期含糊时先追问。</p>
-      </div>
-      <div class="harness-arrow">↓ 按任务执行</div>
-      <div class="harness-routes">
-        <div class="harness-node"><strong>芒果卡业务</strong><p>查知识库核对办理、资费和权益。个人订单引导到官方页面验证。</p></div>
-        <div class="harness-node"><strong>玩法与活动</strong><p>明确玩法时介绍详情并附可用卡片。云包场按作品匹配，用户要求直播时不推预告片。</p></div>
-        <div class="harness-node"><strong>通识、闲聊、创作</strong><p>简单问题可在分类时答完。总结或改写可复用上轮回答。</p></div>
-        <div class="harness-node"><strong>实时或公开信息</strong><p>提取公开关键词，由中间件调用搜索或专用接口。核对来源，追加推荐时排除已答标题。</p></div>
-      </div>
-      <div class="harness-arrow">↓</div>
-      <div class="harness-node">
-        <strong>核对结果 → 组装文字、单卡或多卡</strong>
-        <p>天气结果核对目标城市和每个日期，缺预报时明确标出。选剧和综艺优先核对芒果 TV 播出信息，按作品去重。检查敏感输出、业务承诺、封面和入口。素材未通过审核或已过期时改发文字。</p>
-      </div>
-      <div class="harness-arrow">↓</div>
-      <div class="harness-node">
-        <strong>下发 → 分段回执 → 消息审计</strong>
-        <p>有卡片时先发引导语，取得受理编号后再发卡片。两段分别记录受理和送达，手机显示顺序可能不同。</p>
-      </div>
+      <h3>智能卡片编排能力（Card Orchestration）</h3>
+      <p>隔离验证版 · 选择路径查看消息如何分流。正式环境仍按页首版本运行。</p>
+      ${cardFlow()}
+      <details><summary>上行、上下文与下发规则</summary>
+      <p>回调验签、去重和排队后，独立问题不带上文，追问默认近 3 轮，最多 5 轮。DeepSeek 判断意图，条件齐全时可直接快查。天气核对目标城市和每个日期，选剧核对芒果 TV 播出和同名活动。</p>
+      <p>文字受理后再发卡，分别记录送达。按钮回传按来源和关键词分流，打开网页不追加消息。</p></details>
     </figure>
     <aside aria-label="配置和路由示例">
       <h3>原配置 · 12 月 29 日 08:54 快照</h3>

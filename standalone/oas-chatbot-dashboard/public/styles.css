@@ -542,7 +542,7 @@ h1 {
 .harness-log h3 { margin: 0 0 10px; font-size: 16px; }
 .harness-log small { color: var(--muted); font-size: 12px; font-weight: 400; }
 .harness-log details[open] summary { font-weight: 650; }
-.harness-layout, .harness-routes { display: grid; gap: 16px; }
+.harness-layout { display: grid; gap: 16px; }
 .harness-layout { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); align-items: start; }
 .harness-layout :is(figure, aside) {
   margin: 0; padding: clamp(14px, 2vw, 24px); background: var(--surface);
@@ -550,14 +550,18 @@ h1 {
 }
 .harness-layout figcaption, .harness-layout h3 { font-weight: 650; font-size: 16px; margin: 0 0 12px; }
 .harness-layout h3:not(:first-child) { margin: 22px 0 8px; }
-.harness-routes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.harness-node {
-  text-align: center; padding: 12px; background: var(--bg-soft);
-  border-radius: var(--radius); border: 1px solid var(--border-strong);
-}
-.harness-model { background: var(--pass-bg); border-color: var(--pass-border); color: var(--pass); }
-#mango-harness .harness-model p { color: var(--ink-2); }
-.harness-arrow { padding: 6px 0; font-size: 13px; text-align: center; color: var(--accent); }
+.flow-options {display:flex;gap:6px;flex-wrap:wrap;margin:16px 0}
+.flow-options button {font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:20px;padding:6px 14px;cursor:pointer}
+.flow-options [aria-pressed=true] {background:var(--accent);color:var(--bg)}
+.flow-scroll {overflow:auto}
+.card-flow {display:block;width:100%;min-width:680px;color:var(--muted);font-size:15px;text-anchor:middle}
+.card-flow g {fill:var(--bg-soft);stroke:var(--border-strong);stroke-width:1.5}
+.card-flow text {fill:var(--ink);stroke:none}
+.card-flow .flow-edge {stroke:currentColor;fill:none}
+.card-flow .flow-label {stroke:var(--surface);stroke-width:9px;paint-order:stroke;fill:currentColor}
+.card-flow .dim {opacity:.24}
+.card-flow .lit {color:var(--accent);stroke:var(--accent);stroke-width:2}
+.harness-layout figure {min-width:0}
 #mango-harness dl { margin: 0 0 12px; font-size: 13px; }
 #mango-harness dl div, #mango-harness details { padding-block: 9px; border-top: 1px solid var(--border); }
 #mango-harness dt { color: var(--muted); }
@@ -567,7 +571,7 @@ h1 {
   .harness-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 580px) {
-  .harness-routes { grid-template-columns: minmax(0, 1fr); }
+
   #mango-menu:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #mango-menu a { padding-inline: 2px; text-align: center; font-size: 12px; }
   #mango-harness, [data-view="openclaw-demo"] [id] { scroll-margin-top: 42px; }

@@ -485,3 +485,17 @@
   }
   window.addEventListener('hashchange', showWorkspace);
 })();
+
+document.querySelectorAll('[data-flow]').forEach(button => {
+  button.addEventListener('click', () => {
+    const figure = button.closest('figure')
+    const mode = button.dataset.flow
+    figure.querySelectorAll('[data-flow]').forEach(b => b.setAttribute('aria-pressed', String(b === button)))
+    figure.querySelectorAll('[data-lane]').forEach(group => {
+      const lanes = group.dataset.lane
+      const active = !lanes || lanes.split(' ').includes(mode)
+      group.classList.toggle('dim', mode !== 'all' && !active)
+      group.classList.toggle('lit', mode !== 'all' && active)
+    })
+  })
+})

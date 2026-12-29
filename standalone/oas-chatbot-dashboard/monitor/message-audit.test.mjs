@@ -346,6 +346,10 @@ test('signed safety events separate missing usage and old messages from measured
   safety.loop = loop
   assert.equal(loopText(undefined, 0), '')
   assert.match(loopText(loop, 2), /循环 2 轮 · 模型 2 次 · 检索工具 1 次/)
+  const recovered = { ...loop, retry: true, tools: [...loop.tools, ...loop.tools] }
+  assert.match(loopText(recovered, 2), /自动补查后已回答/)
+  assert.match(loopText({ ...loop, tools: recovered.tools }, 2), /模型主动二次检索/)
+  assert.equal(loopText({ ...recovered, retry: 'private' }, 2), '')
   for (const extra of [{ turns: 0 }, { models: [90] }, { stop: 'raw error' }, { query: 'secret' },
     { tools: [{ ms: 1, status: 'ok', args: 'secret' }] }, { ms: -1 }]) {
     assert.equal((await send(env, [{ ...row, safety: { ...safety, loop: { ...loop, ...extra } } }])).status, 400)

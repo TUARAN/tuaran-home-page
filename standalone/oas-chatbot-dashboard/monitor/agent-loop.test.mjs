@@ -27,12 +27,14 @@ function setup() {
       async prompt(input) {
         if (overrides.pause) await new Promise((r) => setTimeout(r, overrides.pause))
         if (this.aborted) return
-        history.push(JSON.parse(input).history)
+        const request = JSON.parse(input)
+        const reader = !!request.rows
+        if (!reader) history.push(request.history)
         assert.deepEqual(
           this.opts.initialState.tools.map((t) => t.name),
-          ['public_lookup'],
+          reader ? [] : ['public_lookup'],
         )
-        for (const step of [...steps, null]) {
+        for (const step of reader ? [null] : [...steps, null]) {
           this.emit({ type: 'turn_start' })
           if (this.aborted) break
           this.opts.getApiKey()
@@ -44,7 +46,8 @@ function setup() {
           }
           this.state.messages.push(message)
           this.emit({ type: 'message_end', message })
-          if (step) await this.opts.initialState.tools[0].execute('id', step)
+          if (step)
+            await this.opts.initialState.tools[0].execute('id', step, new AbortController().signal, () => {})
         }
       }
     }
@@ -202,8 +205,11 @@ test('verify facts separately, keeping supported items and never forwarding unve
       ? { route: 'net_search', text: '节目甲\n来源：example.org' }
       : 'evidence_invalid',
   )
-  const all=verifiedAnswer(raw,{},item=>({route:'net_search',text:JSON.parse(item).answer+'。\n来源：example.org'}))
-  assert.doesNotMatch(all.text,/。；/)
+  const all = verifiedAnswer(raw, {}, (item) => ({
+    route: 'net_search',
+    text: JSON.parse(item).answer + '。\n来源：example.org',
+  }))
+  assert.doesNotMatch(all.text, /。；/)
   assert.equal(result.partial, true)
   assert.match(result.text, /节目甲.*其他信息暂未核实/)
   assert.doesNotMatch(result.text, /冠军/)
@@ -211,4 +217,64 @@ test('verify facts separately, keeping supported items and never forwarding unve
     verifiedAnswer(raw, {}, () => 'evidence_invalid'),
     undefined,
   )
+})
+
+test('automatic recovery changes search strategy once and commits one verified exchange', async () => {
+  const { run, history, replies } = setup()
+  const attempts = []
+  const loop = await run(1, '近期新剧', [{ topic: '新剧', need: 'fresh' }], {
+    search: async (source, topic, need, signal, focus, ms, attempt) => {
+      attempts.push([source, topic, attempt])
+      return { rows: [{ title: attempt ? '蓝天' : '背景' }] }
+    },
+    verify: (_, e) =>
+      e.rows[0].title === '蓝天' ? { route: 'net_search', text: '推荐《蓝天》' } : undefined,
+  })
+  assert.deepEqual(attempts, [
+    ['近期新剧', '新剧', 0],
+    ['近期新剧', '新剧', 1],
+  ])
+  assert.equal(loop.retry, true)
+  assert.equal(loop.models.length, 3)
+  assert.equal(loop.stop, 'done')
+  assert.equal(replies.length, 1)
+  assert.equal(replies[0].text, '推荐《蓝天》')
+  await run(2, '还有吗')
+  assert.equal(history[1].length, 1)
+  assert.equal(history[1][0].answer, '推荐《蓝天》')
+})
+test('weak results end automatically, no extra round for denials, quota, rate limits or low budget', async () => {
+  for (const [search, ms, count] of [
+    [async () => ({ rows: [] }), 15000, 2],
+    [async () => undefined, 15000, 1],
+    [async () => ({ rows: [{}] }), 5500, 1],
+    [
+      async () => {
+        throw Object.assign(Error(), { status: 429 })
+      },
+      15000,
+      1,
+    ],
+    [
+      async () => {
+        throw Object.assign(Error(), { status: 403 })
+      },
+      15000,
+      1,
+    ],
+    [
+      async () => {
+        throw Object.assign(Error(), { status: 503 })
+      },
+      15000,
+      2,
+    ],
+    [async () => ({ rows: [{}] }), 15000, 2],
+  ]) {
+    const { run, replies } = setup()
+    const loop = await run(1, '新剧推荐', [{ topic: '新剧' }], { search, ms, verify: () => undefined })
+    assert.equal(loop.stop, 'weak')
+    assert.equal(loop.tools.length, count)
+    assert.doesNotMatch(replies[0].text, /继续|重发|回答$/)
+  }
 })

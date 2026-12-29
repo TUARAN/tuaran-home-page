@@ -80,7 +80,13 @@ export function renderCards(parent, result) {
     const tile = element('div', '', 'co-tile')
     const img = element('img')
     img.alt = categories[item.category]
-    const note = element('small', reason[item.match] + ' · ' + categories[item.category])
+    const note = element(
+      'small',
+      reason[item.match] +
+        ' · ' +
+        categories[item.category] +
+        (item.copyMode === 'live' ? ' · 实时文案' : ' · 预制文案'),
+    )
     images().then((data) => {
       const src = item.match === 'exact' && data[item.name]
       const image = src || data[item.category]

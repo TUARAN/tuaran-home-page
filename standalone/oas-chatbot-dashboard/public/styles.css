@@ -664,8 +664,20 @@ h1 {
 .arch-result p { display: none; }
 .arch-layout:has([value="direct"]:checked) .arch-direct,
 .arch-layout:has([value="semantic"]:checked) .arch-semantic,
+.arch-layout:has([value="slow"]:checked) .arch-slow,
 .arch-layout:has([value="menu"]:checked) .arch-menu,
 .arch-layout:has([value="action"]:checked) .arch-action { display: block; }
+.arch-timing {
+  margin-top: 10px; padding: 12px; font-size: 13px; text-align: left;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  scroll-margin-top: 160px;
+}
+.arch-timing ol {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+  list-style: none; margin: 12px 0; padding: 0; color: var(--ink); line-height: 1.65;
+}
+.arch-timing li { border-top: 2px solid var(--mango); padding-top: 6px; }
+.arch-timing b { display: block; color: var(--mango); }
 .arch-flow { margin: 0; text-align: center; }
 .arch-flow figcaption { font-size: 16px; font-weight: 650; }
 .arch-step { color: var(--muted); font-size: 12px; padding: 6px 0; }
@@ -680,6 +692,7 @@ h1 {
 .arch-routes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .arch-routes > div, .arch-output { padding: 8px; border: 1px solid var(--border-strong); }
 .arch-event, .arch-routes > div, .arch-output { border-radius: var(--radius-sm); }
+.arch-layout:has([value="slow"]:checked) .arch-timing,
 .arch-layout:has([value="direct"]:checked) .arch-fast,
 .arch-layout:has([value="semantic"]:checked) .arch-model,
 .arch-layout:has(:is([value="direct"],[value="semantic"]):checked) .arch-output,
@@ -694,6 +707,7 @@ h1 {
 }
 @media (max-width: 580px) {
   html:has(#mango-menu:not([hidden])) { scroll-padding-top: 206px; }
+  .arch-timing ol { grid-template-columns: 1fr; }
   .arch-examples label { font-size: 13px; padding: 7px; }
 }
 @media (min-width: 581px) and (max-width: 1280px) {

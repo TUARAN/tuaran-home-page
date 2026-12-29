@@ -646,3 +646,31 @@ test('postback audit keeps only codes, silent events never count as deliveries',
   }
   assert.equal((await send(env, [{ ...silent, delivered: 1 }])).status, 400)
 })
+
+test('quota incident is provider-wide, bounded by recovery, and excludes ordinary failures', async () => {
+  const env = fixture()
+  function event(i, code) {
+    return { ...row, created: now + i, id: i.toString(16).padStart(32, '0'), diagnostics: [code] }
+  }
+  assert.equal((await send(env, [event(1,'intent_timeout'),event(2,'model_rate')])).status,204)
+  assert.equal((await read(env)).quota, null)
+  await send(env, [event(3,'model_quota'),event(4,'quota_paused'),event(5,'intent_error')])
+  assert.deepEqual((await read(env,'state=failed')).quota, {first:now+3,affected:2,restored:null})
+  await send(env,[event(6,'quota_restored')])
+  assert.deepEqual((await read(env)).quota, {first:now+3,affected:2,restored:now+6})
+  await send(env,[event(7,'model_quota')])
+  assert.deepEqual((await read(env)).quota, {first:now+7,affected:1,restored:null})
+})
+test('notice receipts do not count as delivery of the answer', async () => {
+  const env = fixture()
+  const progress = {started:12000, accepted:12500, delivered:13000, state:'delivered'}
+  const answer = {...row, accepted:19999, progress}
+  assert.equal((await send(env,[answer])).status,204)
+  const {rows,summary} = await read(env)
+  assert.deepEqual(rows[0].progress,progress)
+  assert.equal(rows[0].delivered,null)
+  assert.equal(summary.delivered,0)
+  for(const bad of [{started:1},{text:'private'},{state:'unknown'},{delivered:12001}]){
+    assert.equal((await send(env,[{...answer,progress:{...progress,...bad}}])).status,400)
+  }
+})

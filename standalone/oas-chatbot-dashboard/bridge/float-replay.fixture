@@ -1,0 +1,38 @@
+// Replay the emitted iOS suggestion through XML parsing and the queue. Never send.
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Readable} from 'node:stream'
+import {DatabaseSync} from 'node:sqlite'
+import {randomUUID} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {uri} from '../csp-natural1228.mjs'
+for (const version of ['cards1455b','live1461','order1467']) {
+ test(version+' cloud booking → floating benefits',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>{throw Error('offline')})
+  const {makeHandler}=await import('../bridge-'+version+'.mjs')
+  const {guard}=await import('../'+version+'/guard.mjs')
+  const {router}=await import('../'+version+'/next.mjs')
+  const {compose}=await import('../'+version+'/card-runtime.mjs')
+  const sender='tel:+8610000000000'
+  const card=compose({text:'云包场',sender,contributionID:'probe'},'test',readFileSync('template.id','utf8').trim(),['美顺与长生云包场'])
+  const db=new DatabaseSync(':memory:'), results=[]
+  t.after(()=>db.close())
+  const h=makeHandler({db,pathSecret:'local',token:'local',key:'test',
+    respond:guard(router('fixture','fixture'),'test'),
+    deliver:async(e,r)=>{results.push([e.postback?.key,e.branch,Boolean(r.text)]);return {senderMsgID:randomUUID()}}})
+  for(const enc of ['UTF-8','Base64']){
+    const button=card.iosBodyText.suggestions.find(s=>s.reply?.displayText==='有哪些权益')
+    assert.equal(JSON.parse(button.reply.postback.data).p,'float')
+    let body=JSON.stringify({response:button})
+    if(enc==='Base64')body=Buffer.from(body).toString('base64')
+    const xml='<inboundMessageNotification><inboundMessage><senderAddress>'+sender+'</senderAddress><destinationAddress>'+uri+'</destinationAddress><contentType>application/vnd.gsma.botsuggestion.response.v1.0+json</contentType><contentEncoding>'+enc+'</contentEncoding><bodyText><![CDATA['+body+']]></bodyText><contributionID>'+randomUUID()+'</contributionID></inboundMessage></inboundMessageNotification>'
+    const req=Object.assign(Readable.from([Buffer.from(xml)]),{url:'/api/mango/local/InboundMessageNotification/'+encodeURIComponent(uri),method:'POST',headers:{address:'10000000000'}})
+    let status
+    await h(req,{writeHead:n=>status=n,end(){}})
+    await new Promise(setImmediate)
+    assert.equal(status,204)
+    assert.deepEqual(results.at(-1),['B10','business_static',true])
+  }
+  assert.equal(results.length,2)
+ })
+}

@@ -1,0 +1,43 @@
+// Replace both provider methods before loading the isolated module. No network.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync, unlinkSync } from 'node:fs'
+import { acceptedAt } from './card-order.mjs'
+const file = name => new URL(name,import.meta.url)
+for(const module of ['next','dispatch']) test(module+' sends text before single and carousel cards',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>{throw Error('network forbidden')})
+  const src=readFileSync(file(module+'.mjs'),'utf8')
+  const marker="import {reply,send,audit} from '../csp-slow1448.mjs'"
+  assert.equal(src.split(marker).length,2)
+  const temp=file('offline-'+module+'.mjs')
+  writeFileSync(temp,src.replace(marker,`
+    export const sent=[]
+    const audit=()=>{}
+    const reply=async e=>{sent.push(['text',performance.now()]);return e.reject?{}:{senderMsgID:'text-id'}}
+    const send=async()=>{sent.push(['card',performance.now()]);return {senderMsgID:'card-id'}}
+  `))
+  t.after(()=>unlinkSync(temp))
+  const {deliver,sent}=await import(temp)
+  const event=()=>({sender:'tel:+8610000000000',contributionID:'fixture',text:'AI写真',started:Date.now()})
+  const single={text:'试试这个',cards:['AI写真']}
+  for(const result of [single,{text:'推荐',cards:['AI写真','AI换脸']}]){
+    sent.length=0
+    await deliver(event(),result,'fixture')
+    assert.deepEqual(sent.map(x=>x[0]),['text','card'])
+    const gap=sent[1][1]-sent[0][1]
+    console.log(module,result.cards.length,gap.toFixed(1),'ms')
+    assert(gap>=500)
+  }
+  sent.length=0
+  await deliver({...event(),reject:true},single,'fixture')
+  await deliver(event(),{text:'文字'},'fixture')
+  assert.deepEqual(sent.map(x=>x[0]),['text','text'])
+  sent.length=0
+  const noticeAcceptedAt=acceptedAt()
+  await deliver({...event(),noticeAcceptedAt,skipIntro:true},single,'fixture')
+  assert.equal(sent.length,1)
+  assert(sent[0][0]==='card'&&sent[0][1]-noticeAcceptedAt>=500)
+  sent.length=0
+  await assert.rejects(deliver({...event(),started:Date.now()-60001,skipIntro:true,noticeAcceptedAt:0},single,'fixture'),/deadline/)
+  assert.equal(sent.length,0)
+})

@@ -1,0 +1,38 @@
+// Copy into quality1495 as quality-replay.mjs. Synthetic conversation only; no delivery.
+import fs from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import assert from 'node:assert/strict'
+import { guard } from './guard.mjs'
+import { router } from './next.mjs'
+assert.equal(process.env.MANGO_AGENT_LOOP, '1')
+const { gateway } = JSON.parse(fs.readFileSync(new URL('../../openclaw.json', import.meta.url)))
+const key = randomUUID(),
+  run = guard(router(gateway.auth.token, key), key)
+for (const text of ['我的套餐', '最近有没有比较火的cp', '还有呢', 'AI写真']) {
+  const event = { text, sender: 'tel:+8610000000000', contributionID: randomUUID(), started: Date.now() }
+  const reply = await run(event)
+  const { calls, web, history, loop } = event.safety
+  console.log(
+    JSON.stringify({
+      route: event.branch,
+      calls,
+      web,
+      history,
+      ms: Date.now() - event.started,
+      stop: loop?.stop,
+      reply: reply.text.slice(0, 130),
+    }),
+  )
+  if (text === '我的套餐') {
+    assert.equal(calls, 0)
+    assert.match(reply.text, /中国移动 App/)
+  }
+  if (text === 'AI写真') {
+    assert.equal(calls, 0)
+    assert(reply.cards?.includes(text))
+  }
+  if (text.includes('cp') || text === '还有呢') {
+    assert(loop && calls <= 3 && loop.tools.length <= 2 && web <= 2)
+    if (text === '还有呢') assert(history)
+  }
+}

@@ -1,3 +1,4 @@
+import { validFocus } from './harness.mjs'
 import { runLoop, runtime } from './agent-loop.mjs'
 import { screen } from './subject.mjs'
 import { offerRows, available } from './card-runtime.mjs'
@@ -7,7 +8,7 @@ import { modelStart, modelEnd } from './guard.mjs'
 import { canExtract, plan, publicEvidence } from './network.mjs'
 import { verify } from './summary.mjs'
 import { budget } from './clock.mjs'
-import { modelFailure } from './diagnostics.mjs'
+import { blocked, modelFailure } from './diagnostics.mjs'
 export async function nativeReply(event, session) {
   if (!session || !event.safety || screen(event.text) || !canExtract(event.text)) return
   const task = plan(event.text, null, true)
@@ -30,9 +31,12 @@ export async function nativeReply(event, session) {
         session,
         start: modelStart,
         end: modelEnd,
-        ms: budget(45000),
-        search: (source, topic, need) =>
-          !screen(source) && !screen(topic) && publicEvidence(source, topic, need),
+        blocked,
+        ms: budget(15000),
+        search: (source, topic, need, signal, focus, timeout) =>
+          !screen(source) &&
+          !screen(topic) &&
+          publicEvidence(source, topic, need, signal, validFocus(focus, source), timeout),
         verify: (raw, e) => verify(raw, e.rows, e.task, e.topic, e.today),
       }),
     )

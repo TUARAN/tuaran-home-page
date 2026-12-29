@@ -4,13 +4,16 @@ export const mangoHarness = `
   <header>
     <div>
       <h2 id="harness-heading">Harness 现状</h2>
-      <p>正式环境 · 对话 short1426b · 回执 receipt1440 · <time datetime="2026-12-29T08:53:00+08:00">2026 年 12 月 29 日 08:53</time> 核验（北京时间）</p>
+      <p>正式环境 · 对话 cards1229b · 回执 receipt1440 · <time datetime="2026-12-29T08:54:54+08:00">2026 年 12 月 29 日 08:54:54</time> 核验（北京时间）</p>
     </div>
     <a href="/message-audit">查看实际消息与回执 ↗</a>
   </header>
   <div class="harness-log">
     <h3>迭代记录 <small>北京时间 · 新到旧</small></h3>
-    <details open><summary>12 月 29 日 08:53 · receipt1440 · 5G 与网页端分别记录</summary>
+    <details open><summary>12 月 29 日 08:54 · cards1229b · 玩法详情配卡</summary>
+      <p>158 项回归通过。正式预览 6 条，直接提问和口语描述都匹配了共创画室卡片。AI 全身入镜暂无可用卡片。预览未下发短信。</p>
+    </details>
+    <details><summary>12 月 29 日 08:53 · receipt1440 · 5G 与网页端分别记录</summary>
       <p>平台的 MessageDisplayed 表示已读。5G 未送达时，仍需核对网页端。文字与卡片按段判断，全部送达才计入完整送达，全部已读才标记已读。</p>
       <p>备份并重放 16 条消息的 22 段回执，纠正 12 条误报，另为 4 条已送达消息补充已读状态。只更新审计，未重新下发。新记录展开后可查看各段的渠道状态。</p>
     </details>
@@ -71,7 +74,7 @@ export const mangoHarness = `
       <div class="harness-arrow">↓ 按任务执行</div>
       <div class="harness-routes">
         <div class="harness-node"><strong>芒果卡业务</strong><p>查知识库核对办理、资费和权益。个人订单引导到官方页面验证。</p></div>
-        <div class="harness-node"><strong>玩法与活动</strong><p>问时间、规则时给文字。找活动或想体验时匹配单卡或多卡。</p></div>
+        <div class="harness-node"><strong>玩法与活动</strong><p>明确玩法时介绍详情并附可用卡片。云包场按作品匹配，用户要求直播时不推预告片。</p></div>
         <div class="harness-node"><strong>通识、闲聊、创作</strong><p>简单问题可在分类时答完。总结或改写可复用上轮回答。</p></div>
         <div class="harness-node"><strong>实时或公开信息</strong><p>提取公开关键词，由中间件调用搜索或专用接口。核对来源，追加推荐时排除已答标题。</p></div>
       </div>

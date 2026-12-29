@@ -1,3 +1,4 @@
+import { mangoArchitecture } from './mango-architecture.mjs'
 import { mangoHarness } from './mango-harness.mjs'
 import { renderInventory } from './mango-inventory.mjs'
 
@@ -83,5 +84,5 @@ export function renderDemo(privateView) {
       <p>仅官方基础镜像接收订阅号消息。当前实例未配置持久化存储，实例释放前需备份配置并安排回调迁移。</p>
     </details>` : '<a href="/details#mango-services">登录查看两种镜像的实测记录 ↗</a>'}
   </section>
-  ${privateView ? mangoHarness : ''}`
+  ${privateView ? mangoArchitecture + mangoHarness : ''}`
 }

@@ -632,3 +632,73 @@ h1 {
   .auto-data { margin-left: 0; padding: 10px; }
   #auto-list details[open] .auto-data { margin-right: -56px; }
 }
+
+/* Private architecture overview. Native radios also support arrow-key selection. */
+#mango-architecture {
+  --mango: #ffc38e;
+  margin-block: 24px 42px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+#mango-architecture header {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px;
+}
+#mango-architecture h2 { margin: 0; font-size: clamp(22px, 3vw, 30px); }
+#mango-architecture a { color: var(--mango); font-weight: 600; }
+#mango-architecture p { color: var(--muted); font-size: 13px; margin: 4px 0; }
+.arch-layout {
+  display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2.4fr);
+  align-items: start; gap: 20px; margin-top: 18px;
+}
+.arch-examples { position: sticky; top: 126px; }
+.arch-examples fieldset { margin: 0; padding: 0; min-width: 0; border: none; }
+.arch-examples legend { padding: 0; font-weight: 650; }
+.arch-examples label {
+  display: flex; align-items: center; gap: 9px; padding: 10px; margin-top: 5px;
+  border-radius: var(--radius-sm); cursor: pointer; background: var(--surface);
+}
+.arch-examples input { margin: 0; accent-color: var(--mango); }
+.arch-examples label:has(:checked) { color: var(--mango); background: var(--surface-2); }
+.arch-result { margin: 16px 0; padding-left: 12px; border-left: 2px solid var(--mango); }
+.arch-result b { display: block; color: var(--ink); }
+.arch-result p { display: none; }
+.arch-layout:has([value="direct"]:checked) .arch-direct,
+.arch-layout:has([value="semantic"]:checked) .arch-semantic,
+.arch-layout:has([value="menu"]:checked) .arch-menu,
+.arch-layout:has([value="action"]:checked) .arch-action { display: block; }
+.arch-flow { margin: 0; text-align: center; }
+.arch-flow figcaption { font-size: 16px; font-weight: 650; }
+.arch-step { color: var(--muted); font-size: 12px; padding: 6px 0; }
+.arch-step::before { content: "↓"; margin-right: 6px; color: var(--mango); }
+.arch-runtime {
+  margin-bottom: 12px; padding: 14px 16px 4px; border-radius: var(--radius);
+  border: 1px solid var(--border-strong); background: var(--bg-soft);
+}
+.arch-event { border: 1px dashed var(--partial); padding: 6px; color: var(--partial); font-size: 13px; }
+.arch-core { padding: 14px; border-radius: var(--radius); background: var(--surface); }
+.arch-core > strong:first-child { color: var(--accent); }
+.arch-routes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.arch-routes > div, .arch-output { padding: 8px; border: 1px solid var(--border-strong); }
+.arch-event, .arch-routes > div, .arch-output { border-radius: var(--radius-sm); }
+.arch-layout:has([value="direct"]:checked) .arch-fast,
+.arch-layout:has([value="semantic"]:checked) .arch-model,
+.arch-layout:has(:is([value="direct"],[value="semantic"]):checked) .arch-output,
+.arch-layout:has(:is([value="menu"],[value="action"]):checked) .arch-event {
+  border-color: var(--mango); color: var(--mango); background: color-mix(in srgb, var(--mango) 8%, transparent);
+}
+@media (max-width: 980px) {
+  .arch-layout { grid-template-columns: minmax(0,1fr); }
+  .arch-examples { position: static; }
+  .arch-examples fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; }
+  .arch-runtime, .arch-core { padding: 10px; }
+}
+@media (max-width: 580px) {
+  html:has(#mango-menu:not([hidden])) { scroll-padding-top: 206px; }
+  .arch-examples label { font-size: 13px; padding: 7px; }
+}
+@media (min-width: 581px) and (max-width: 1280px) {
+  #mango-menu:not([hidden]) { flex-wrap: wrap; }
+  #mango-menu a { flex: 1 0 auto; padding-inline: 7px; text-align: center; }
+  html:has(#mango-menu:not([hidden])) { scroll-padding-top: 196px; }
+  .arch-examples { top: 196px; }
+}

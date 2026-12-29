@@ -1,0 +1,57 @@
+// Static examples only. The live trial remains in the authenticated audit workspace.
+export const mangoArchitecture = `
+<section class="content-width" id="mango-architecture" aria-labelledby="architecture-heading">
+  <header>
+    <h2 id="architecture-heading">架构现状</h2>
+    <a href="#mango-harness">查看 Harness 决策细节 ↓</a>
+  </header>
+  <p>芒果卡通过订阅号开发者 API 直连 OAS 官方 OpenClaw。Harness 在实例内选择处理路径、核验结果并编排回复。</p>
+  <div class="arch-layout">
+    <div class="arch-examples">
+      <fieldset>
+        <legend>选择消息，查看路径</legend>
+        <label><input type="radio" name="mango-path" value="direct" checked>共创画室怎么玩</label>
+        <label><input type="radio" name="mango-path" value="semantic">我想跟网友一起画像素画</label>
+        <label><input type="radio" name="mango-path" value="menu">点击底部菜单</label>
+        <label><input type="radio" name="mango-path" value="action">点击「去体验」</label>
+      </fieldset>
+      <div class="arch-result" aria-live="polite">
+        <p class="arch-direct"><b>已验证 · 规则快查</b>直接匹配芒果共创画室，先介绍玩法，再附体验卡。</p>
+        <p class="arch-semantic"><b>已验证 · 模型规划</b>DeepSeek 从口语描述中识别共创画室，匹配同一张卡。</p>
+        <p class="arch-menu"><b>待核实 · 建议回复</b>拟从 reply 的 postback.data 读取来源 p 和关键词 k，仅分流已登记的业务。</p>
+        <p class="arch-action"><b>待核实 · 网页跳转</b>终端打开网页。如果平台回传 action，计划只记录脱敏事件，不调用模型或重复推卡。</p>
+      </div>
+      <p>路径演示不调用线上服务，不发短信。</p>
+      <a href="/message-audit">查看消息审计 ↗</a>
+    </div>
+    <figure class="arch-flow">
+      <figcaption>用户手机 · 短信与 5G 消息</figcaption>
+      <div class="arch-step">普通文字、底部菜单、卡片或悬浮按钮</div>
+      <strong>新消息订阅号平台</strong>
+      <p>命中平台关键词时由平台直接回复。</p>
+      <div class="arch-step">其余上行消息进入开发者回调</div>
+      <div class="arch-runtime">
+        <strong>OAS 官方 OpenClaw · 芒果卡智能体</strong>
+        <p>入站插件验签、去重、限流并排队</p>
+        <div class="arch-event">待核实 · 按钮回传解析与事件分流</div>
+        <div class="arch-step">需要回复的消息</div>
+        <div class="arch-core">
+          <strong>Harness · 安全校验与会话隔离</strong>
+          <p>按需读取上文，普通追问近 3 轮，明确回看最多 5 轮。闲置 10 分钟后失效。</p>
+          <div class="arch-routes">
+            <div class="arch-fast"><b>规则快查</b><p>主题明确，直接匹配</p></div>
+            <div class="arch-model"><b>模型规划</b><p>理解意图、时间和地点</p></div>
+          </div>
+          <div class="arch-step">中间件校验参数，按需调用</div>
+          <strong>业务问答 34 条 · 玩法 17 个 · 天气与公开检索</strong>
+          <p>规划中 · 个人套餐、权益余额和升级资格查询需接入业务接口并鉴权。</p>
+          <div class="arch-step">核验结果与素材</div>
+          <div class="arch-output"><b>回复编排 · 文字、单卡或多卡</b><p>7 项业务、16 个玩法可配卡。明确只要文字或素材不可用时，仅回复文字。</p></div>
+        </div>
+        <div class="arch-step">文字受理后再提交卡片</div>
+      </div>
+      <strong>订阅号回复 API → 用户终端</strong>
+      <p>消息审计汇总路径、耗时和模型调用，分别记录文字与卡片在 5G 和网页端的送达、已读回执。</p>
+    </figure>
+  </div>
+</section>`

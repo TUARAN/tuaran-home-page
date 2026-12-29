@@ -1,5 +1,6 @@
 'use client'
 
+import { useHomeRotation } from './useHomeRotation.mjs'
 import HomeCodexResetCard from './HomeCodexResetCard'
 import HomeRechargeCard from './HomeRechargeCard'
 import { findShopItem } from '../../../lib/shop/shopCatalog'
@@ -40,12 +41,10 @@ function formatStat(value, suffix, progress) {
 }
 
 export default function HomeAllianceBanner({ rechargeSite }) {
-  const [slideIndex, setSlideIndex] = useState(0)
   const offer = rechargeSite && findShopItem(rechargeSite.id)
   const canRecharge = offer?.status === 'available' && Boolean(offer.href)
   const slides = canRecharge ? ['alliance', 'recharge', 'reset'] : ['alliance', 'reset']
   const slideCount = slides.length
-  const currentSlide = slides[slideIndex % slideCount]
   const [paused, setPaused] = useState(false)
   const [touching, setTouching] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -60,25 +59,8 @@ export default function HomeAllianceBanner({ rechargeSite }) {
   const dialogRef = useRef(null)
   const closeRef = useRef(null)
 
-  useEffect(() => {
-    if (open || paused || touching || focused) return
-    const mobile = window.matchMedia('(max-width: 767px)')
-    let timer
-    function syncRotation() {
-      window.clearInterval(timer)
-      if (mobile.matches && !document.hidden) {
-        timer = window.setInterval(() => setSlideIndex(current => (current + 1) % slideCount), 4000)
-      }
-    }
-    syncRotation()
-    mobile.addEventListener('change', syncRotation)
-    document.addEventListener('visibilitychange', syncRotation)
-    return () => {
-      window.clearInterval(timer)
-      mobile.removeEventListener('change', syncRotation)
-      document.removeEventListener('visibilitychange', syncRotation)
-    }
-  }, [slideCount, open, paused, touching, focused])
+  const [slideIndex] = useHomeRotation(slideCount, open || paused || touching || focused, true)
+  const currentSlide = slides[slideIndex]
 
   useEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -240,7 +222,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
             className="home-promo-pause"
             onClick={() => setPaused(current => !current)}
           >
-            <span aria-hidden="true">{slideIndex % slideCount + 1} / {slideCount}　{paused ? '▶' : 'Ⅱ'}</span>
+            <span aria-hidden="true">{slideIndex + 1} / {slideCount}　{paused ? '▶' : 'Ⅱ'}</span>
             <span className="sr-only">{paused ? <T zh="继续轮播" en="Play" /> : <T zh="暂停轮播" en="Pause" />}</span>
           </button>
           <div className="home-alliance-h5-card" aria-hidden={currentSlide !== 'alliance'} inert={currentSlide !== 'alliance'}>

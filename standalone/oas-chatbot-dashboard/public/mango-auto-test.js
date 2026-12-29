@@ -1,6 +1,11 @@
 import { diagnosticText } from '../lib/answer-diagnostics.js'
 // Keep the original wording. Check the response contract, not a fixed forecast or programme list.
 const business = ['business_static', 'business_model', 'business']
+const pick = (id, question, title) => ({
+  id, question, title, routes: ['net_search'],
+  expect: '推荐近期芒果 TV 作品并注明来源，云包场仅限同名剧集',
+  check: text => /芒果\s*TV/i.test(text.split(/来源[：:]/)[0]) && citedWork(text),
+})
 export const cases = [
   {
     id: 'apply', question: '广东号码怎么办理', title: '办卡咨询',
@@ -34,6 +39,9 @@ export const cases = [
     expect: '给出黄轩近期剧名和来源，有云包场时仅推荐同名活动', routes: ['net_search'],
     check: text => /黄轩/.test(text) && citedWork(text),
   },
+  pick('pickDrama', '给我推荐最近的热播剧', '默认选剧'),
+  pick('pickMango', '给我推荐芒果TV最近的热播剧', '指定芒果'),
+  pick('pickVariety', '最近有什么好看的综艺', '综艺推荐'),
 ]
 
 function citedWork(text) {
@@ -49,13 +57,20 @@ export function assess(item, result) {
   if (!item.routes.includes(route)) return ['fail', '未进入预期分支']
   if (!text?.trim()) return ['fail', '未返回答复']
   if (cards.length && route.startsWith('net_')) {
-    if (item.id !== 'drama') return ['fail', '公开查询返回了非预期卡片']
+    if (!['drama', 'pickDrama', 'pickMango'].includes(item.id)) return ['fail', '公开查询返回了非预期卡片']
     const main = text.split(/来源[：:]/)[0]
     const titles = new Set(Array.from(main.matchAll(/《([^《》\n]+)》/g), m => m[1]))
     if (cards.length !== 1 || titles.size !== 1 || cards[0] !== [...titles][0] + '云包场')
       return ['fail', '云包场卡片与答复中的剧名不匹配']
     if (!/云包场/.test(main) || !/观影券|领券/.test(main) || /(?:上方|下方|上面|下面)的?卡片/.test(main))
       return ['fail', '缺少云包场权益说明或使用了卡片位置提示']
+  }
+  if (item.id.startsWith('pick')) {
+    const main = text.split(/来源[：:]/)[0]
+    if (/红果|短剧|漫剧|短视频榜|全网第一/.test(main) || !/芒果\s*TV/i.test(main))
+      return ['fail', '推荐偏离芒果 TV 或混入短剧榜']
+    if (!cards.length && /云包场|观影券/.test(main)) return ['fail', '提到云包场却没有对应卡片']
+    if (!cards.length && /《美顺与长生》/.test(main)) return ['review', '核对同名云包场素材是否仍可用']
   }
   if (item.id === 'show' && !/芒果|mgtv|湖南卫视/i.test(text))
     return ['review', '答复未明确节目与芒果平台的关联']

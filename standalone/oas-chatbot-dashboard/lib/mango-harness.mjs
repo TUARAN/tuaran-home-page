@@ -4,12 +4,18 @@ export const mangoHarness = `
   <header>
     <div>
       <h2 id="harness-heading">Harness 现状</h2>
-      <p>正式环境 · 对话 cards1229b · 回执 receipt1440 · <time datetime="2026-12-29T08:54:54+08:00">2026 年 12 月 29 日 08:54:54</time> 核验（北京时间）</p>
+      <p>正式环境 · 对话 picks1450b · 回执 receipt1440 · <time datetime="2026-12-29T10:34:03+08:00">2026 年 12 月 29 日 10:34:03</time> 核验（北京时间）</p>
     </div>
     <a href="/message-audit">查看实际消息与回执 ↗</a>
   </header>
   <div class="harness-log">
     <h3>迭代记录 <small>北京时间 · 新到旧</small></h3>
+    <details open><summary>12 月 29 日 10:34 · picks1450b · 选剧与综艺推荐</summary>
+      <p>没指定平台时优先查芒果 TV 近期作品，按播出或更新日期核实。用户指定其他平台、全网榜或短剧时保留原要求。追问“再来一部”时排除已答作品。</p>
+      <p>选剧只附同名且可用的云包场。综艺、只要文字、已推荐过活动或没有匹配权益时不附剧卡。</p>
+      <p>185 项隔离测试通过。正式预览中，“给我推荐最近的热播剧”用时 1.20 秒，返回《美顺与长生》和同名云包场。指定芒果 TV 时命中缓存。综艺用时 0.84 秒，返回《你好，星期六》。只发文字时未附卡。每题一次，未发送短信。</p>
+      <a href="#mango-auto-test">查看自动测试</a>
+    </details>
     <details open><summary>12 月 29 日 · 慢请求分阶段回复 · 待真机验证</summary>
       <p>隔离测试通过，等待提示与最终答复分别记录受理和送达。<a href="#mango-response-timing">查看架构中的超时设计 ↑</a></p>
     </details>
@@ -92,7 +98,7 @@ export const mangoHarness = `
       <div class="harness-arrow">↓</div>
       <div class="harness-node">
         <strong>核对结果 → 组装文字、单卡或多卡</strong>
-        <p>天气结果核对目标城市和每个日期，缺预报时明确标出。公开作品核对来源并去重。检查敏感输出、业务承诺、封面和入口。素材未通过审核或已过期时改发文字。</p>
+        <p>天气结果核对目标城市和每个日期，缺预报时明确标出。选剧和综艺优先核对芒果 TV 播出信息，按作品去重。检查敏感输出、业务承诺、封面和入口。素材未通过审核或已过期时改发文字。</p>
       </div>
       <div class="harness-arrow">↓</div>
       <div class="harness-node">

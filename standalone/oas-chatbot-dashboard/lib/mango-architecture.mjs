@@ -12,12 +12,14 @@ export const mangoArchitecture = `
         <legend>选择消息，查看路径</legend>
         <label><input type="radio" name="mango-path" value="direct" checked>共创画室怎么玩</label>
         <label><input type="radio" name="mango-path" value="semantic">我想跟网友一起画像素画</label>
+        <label><input type="radio" name="mango-path" value="slow">处理超过 12 秒</label>
         <label><input type="radio" name="mango-path" value="menu">点击底部菜单</label>
         <label><input type="radio" name="mango-path" value="action">点击「去体验」</label>
       </fieldset>
       <div class="arch-result" aria-live="polite">
         <p class="arch-direct"><b>已验证 · 规则快查</b>直接匹配芒果共创画室，先介绍玩法，再附体验卡。</p>
         <p class="arch-semantic"><b>已验证 · 模型规划</b>DeepSeek 从口语描述中识别共创画室，匹配同一张卡。</p>
+        <p class="arch-slow"><b>模拟慢请求 · 只提醒一次</b>第 12 秒提交「我还在想怎么回答你，稍等一下哦～」。假设第 20 秒答案就绪，立即提交答复，无需用户重发。</p>
         <p class="arch-menu"><b>隔离验证 · 建议回复</b>从 reply 的 postback.data 读取来源 p 和关键词 k，仅分流已登记的业务。旧绑定指令只记录。</p>
         <p class="arch-action"><b>隔离验证 · 网页跳转</b>终端打开网页。如果平台回传 action，只记录脱敏事件，不调用模型或重复推卡。</p>
       </div>
@@ -48,10 +50,20 @@ export const mangoArchitecture = `
           <div class="arch-step">核验结果与素材</div>
           <div class="arch-output"><b>回复编排 · 文字、单卡或多卡</b><p>7 项业务、16 个玩法可配卡。明确只要文字或素材不可用时，仅回复文字。</p></div>
         </div>
-        <div class="arch-step">文字受理后再提交卡片</div>
+        <div class="arch-timing" id="mango-response-timing">
+          <strong>慢请求与超时处理 · 隔离测试通过，待真机验证</strong>
+          <p>从 OAS 入队计时，包含排队时间。答案就绪即提交，明确额度不足时直接降级。</p>
+          <ol>
+            <li><b>12 秒 · 提醒</b>仍在处理时，从 10 条等待语中随机选 1 条，最多发一次。后台继续处理。</li>
+            <li><b>45 秒 · 降级</b>意图识别超时可重试一次。到达处理上限仍无结果，改发可用的替代答复。</li>
+            <li><b>60 秒 · 截止</b>停止向平台提交回复。运营商投递和手机收到消息的时间另计。</li>
+          </ol>
+          <p>等待提示受理后，多玩法列表直接发卡，省去重复引导。提示发送失败时继续提交最终答复。</p>
+        </div>
+        <div class="arch-step">提交最终答复 · 文字或卡片</div>
       </div>
       <strong>订阅号回复 API → 用户终端</strong>
-      <p>消息审计汇总路径、耗时和模型调用，分别记录文字与卡片在 5G 和网页端的送达、已读回执。</p>
+      <p>消息审计单独跟踪等待提示，只有最终答复的回执计入答复送达。审计同时汇总路径、耗时和模型调用，分别记录文字与卡片在 5G 和网页端的送达、已读回执。</p>
     </figure>
   </div>
 </section>`

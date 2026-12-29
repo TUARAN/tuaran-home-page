@@ -9,7 +9,7 @@ const html = renderDashboard(source('index.html'), false)
 const nav = html.match(/<nav id="directory-links"[^>]*>([\s\S]*?)<\/nav>/)[1]
 const ids = Array.from(nav.matchAll(/href="#([^"]+)"/g), match => match[1])
 
-test('public directory contains only the two project links in reading order', () => {
+test('overview directory contains only the two project links in reading order', () => {
   assert.deepEqual(ids, ['chatbot-heading', 'mango-heading'])
   assert.match(html, /class="brand"[^>]*>.*OAS 智能体联调<small>智能消息<\/small>/)
   assert.match(html, /id="visits"/)
@@ -24,7 +24,7 @@ test('public directory contains only the two project links in reading order', ()
     assert.ok(html.indexOf(marker) > previous)
     previous = html.indexOf(marker)
   }
-  assert.match(html, /href="\/login"/)
+  assert.match(html, /href="\/details"/)
 })
 
 test('directory highlights only the visible project, closes on selection and Escape', () => {

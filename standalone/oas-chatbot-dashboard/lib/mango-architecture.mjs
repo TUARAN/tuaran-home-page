@@ -1,4 +1,20 @@
 // Static examples only. The live trial remains in the authenticated audit workspace.
+const capabilities = [
+  ['智能体运行时', '🟢', '复用'],
+  ['模型调用与配置', '🟢', '复用'],
+  ['Agent Loop 执行循环', '🟢', '模型请求会进入'],
+  ['插件机制', '🟢', '复用'],
+  ['会话管理', '🟡', '部分复用'],
+  ['上下文记忆', '🟡', '自研策略为主'],
+  ['工具调用', '🔴', '禁用自主调用'],
+  ['联网搜索', '🔴', '自研中间件'],
+  ['任务规划', '🟡', '自研规划为主'],
+  ['Skills 技能体系', '⚪', '未充分利用'],
+  ['Channel 消息通道', '🔴', '自研直连'],
+  ['芒果卡片编排', '🔵', '自研', '业务定制'],
+  ['运营商回执与审计', '🔵', '自研', '业务定制'],
+]
+
 export const mangoArchitecture = `
 <section class="content-width" id="mango-architecture" aria-labelledby="architecture-heading">
   <header>
@@ -6,6 +22,10 @@ export const mangoArchitecture = `
     <a href="#mango-harness">查看 Harness 决策细节 ↓</a>
   </header>
   <p>芒果卡通过订阅号开发者 API 直连 OAS 官方 OpenClaw。Harness 在实例内选择处理路径、核验结果并编排回复。</p>
+  <div class="arch-links">
+    <a href="#mango-reuse">查看 OpenClaw 能力复用对照表 ↓</a>
+    <a href="#mango-capacity">查看并发与容量 ↓</a>
+  </div>
   <div class="arch-layout">
     <div class="arch-examples">
       <fieldset>
@@ -66,4 +86,43 @@ export const mangoArchitecture = `
       <p>消息审计单独跟踪等待提示，只有最终答复的回执计入答复送达。审计同时汇总路径、耗时和模型调用，分别记录文字与卡片在 5G 和网页端的送达、已读回执。</p>
     </figure>
   </div>
+  <table id="mango-reuse">
+    <caption>OpenClaw 能力复用对照表</caption>
+    <thead><tr><th scope="col">能力</th><th scope="col">OpenClaw 原生能力</th><th scope="col">芒果卡当前实现</th></tr></thead>
+    <tbody>${capabilities.map(([name, dot, status, native = '有']) =>
+      `<tr><th scope="row">${name}</th><td>${native}</td><td><span aria-hidden="true">${dot}</span> ${status}</td></tr>`
+    ).join('')}</tbody>
+  </table>
+  <p>按 comm1471 上线配置整理。需要模型的请求进入 Agent Loop，本地快查可直接返回。mango 禁用自主工具调用，联网搜索由芒果卡中间件按需执行。</p>
+  <section id="mango-capacity" aria-labelledby="capacity-heading">
+    <header>
+      <h3 id="capacity-heading">并发与容量</h3>
+      <a href="/message-audit">查看消息审计 ↗</a>
+    </header>
+    <p>2026 年 12 月 29 日 · 北京时间 · 单实例快照，未做持续压测</p>
+    <dl class="capacity-metrics">
+      <div><dt>正式问答并发</dt><dd>1 条</dd></div>
+      <div><dt>全局准入上限</dt><dd>20 条 / 分钟</dd></div>
+      <div><dt>实测到达峰值</dt><dd>7 条 / 分钟</dd></div>
+      <div><dt>混合负载估算</dt><dd>13.9 条 / 分钟</dd></div>
+    </dl>
+    <p>正式实例为 2 vCPU / 4 GiB。入口最多同时解析 4 个请求，排队后每次只处理一条，提交回复后才处理下一条。单用户滚动 60 秒最多 8 条，全局最多 20 条。看板预览单独限制为 3 并发。</p>
+    <h4>生产实测 · 85 条问答</h4>
+    <p>00:00 至 15:03 的跨版本样本，只统计有处理耗时的问答。峰值取任意连续 60 秒内的最大到达量。comm1471 上线后仅 2 条，尚无法单独判断该版本的稳定容量。</p>
+    <table aria-label="生产问答分阶段耗时">
+      <thead><tr><th scope="col">阶段</th><th scope="col">平均</th><th scope="col">中位数</th><th scope="col">P95</th><th scope="col">最大</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">排队</th><td>43 ms</td><td>22 ms</td><td>42 ms</td><td>1.46 s</td></tr>
+        <tr><th scope="row">智能体处理</th><td>4.045 s</td><td>1.87 s</td><td>12.01 s</td><td>16.38 s</td></tr>
+        <tr><th scope="row">回复提交</th><td>271 ms</td><td>218 ms</td><td>779 ms</td><td>830 ms</td></tr>
+      </tbody>
+    </table>
+    <h4>容量估算 · 建议先按每分钟 5～8 条混合问答规划</h4>
+    <p>每条平均占用队列约 4.316 秒，包含处理与回复提交，不含排队和运营商投递。60 ÷ 4.316 ≈ 13.9 条/分钟。若每条占用 12 秒，则降至 5 条/分钟。实际吞吐还受模型额度、检索延迟及平台限频影响。</p>
+    <details>
+      <summary>突发排队推演与扩容边界</summary>
+      <p>假设队列原本为空，每条占用 5 秒。若同时有 5 条已入队，第 5 条约在 25 秒完成。10 条时最后一条需约 50 秒，20 条时需约 100 秒。后两项为忽略超时的推算，实际从入队起 45 秒可能降级，60 秒停止提交。</p>
+      <p>若改为 4 路并行且耗时不变，理论处理量约 55.6 条/分钟。当前仍为串行处理，全局准入限制也未调整。扩容前需在隔离环境验证 1、2、4、8 并发下的排队、P95 和拒绝率。</p>
+    </details>
+  </section>
 </section>`

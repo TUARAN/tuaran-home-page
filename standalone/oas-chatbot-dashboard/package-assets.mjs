@@ -37,6 +37,20 @@ export function bundle() {
   // Keep the overview behind the session check even if static hosting falls back to assets.
   const site = file => readFileSync(new URL('site/' + file, import.meta.url), 'utf8')
   assets.push(['/', ['text/html', renderDashboard(site('index.html'), false)]])
+  // Build the shared view without the private corpus, audit UI or trial scripts.
+  const shared = readFileSync(new URL('public/index.html', import.meta.url), 'utf8')
+    .replace(/<section class="content-width" id="mango-auto-test"[\s\S]*?<\/section>/, '')
+    .replace(/<a (?:class="chip" )?href="(?:\/message-audit|#mango-(?:auto-test|versions|architecture|harness)|#retest-\d+|#meeting-\d+)">[^<]*<\/a>/g, '')
+    .replace(/<script type="module" src="\/(?:mango-auto-test|doc-checks)\.js"><\/script>/g, '')
+    .replace('<link rel="stylesheet" href="/card-preview.css" />', '')
+    .replace('联调工作台</strong>', '联调工作台 · 只读</strong>')
+  const readerDetails = renderDashboard(shared, false)
+    .replace(/<a href="\/details#[^"]+">登录查看[^<]*<\/a>/g, '')
+    .replace('<a href="/overview">', '<a href="/login?next=/message-audit">管理登录</a><a href="/overview">')
+  const readerOverview = assets.find(([path]) => path === '/')[1][1]
+    .replace('查看联调详情 ↗', '查看联调详情（只读）↗')
+    .replaceAll('登录查看', '查看')
+  assets.push(['/reader-details', ['text/html', readerDetails]], ['/reader-overview', ['text/html', readerOverview]])
   for (const file of ['overview.css', 'overview.js', 'panel.js'])
     assets.push(['/' + file, [types[file.split('.').pop()], site(file)]])
   assets.push(['/lib/audit-postback.js', ['text/javascript',

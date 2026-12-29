@@ -306,3 +306,36 @@ test('only the authenticated dashboard can read recent document checks', async (
   assert.match(privateAssets.get('/details')[1], /id="doc-last"[\s\S]*id="doc-due"[\s\S]*id="doc-countdown"[\s\S]*预留 10 分钟/)
   assert.match(privateAssets.get('/details')[1], /id="doc-checks"[\s\S]*<tbody id="doc-check-log"/)
 })
+
+test('shared login can view progress but cannot read or modify admin data', async () => {
+  db.exec('DELETE FROM dashboard_limits')
+  const original = env.DASH_AUTH
+  try {
+    const auth = { ...JSON.parse(original), reader: 'tester:shared' }
+    env.DASH_AUTH = JSON.stringify(auth)
+    const res = await login('shared')
+    assert.equal(res.status, 303)
+    const cookie = res.headers.get('set-cookie').split(';')[0]
+    for (const path of ['/', '/overview', '/details', '/api/status', '/api/history', '/app.js', '/panel.js'])
+      assert.equal((await page(path, { cookie })).status, 200, path)
+    const html = await (await page('/details', { cookie })).text()
+    assert.match(html, /只读/)
+    assert.match(html, /管理登录/)
+    assert.doesNotMatch(html, /id="mango-auto-test"|id="auto-start"|mango-auto-test.js|id="doc-checks"|mango-inventory.md/)
+    assert.equal((await page('/message-audit', { cookie })).status, 303)
+    assert.equal((await page('/login?next=/message-audit', { cookie })).status, 200)
+    for (const path of ['/api/mango-audit', '/message-audit.js', '/mango-auto-test.js', '/api/doc-checks',
+      '/card-images.json','/mango-inventory.md','/card-images/UB-10.json']) {
+      for (const method of ['GET','HEAD']) assert.equal((await page(path, { cookie }, method)).status,403,path)
+    }
+    for (const path of ['/api/mango-review', '/api/mango-user', '/api/mango-trial'])
+      assert.equal((await page(path, {cookie,origin},'POST','test')).status,403,path)
+    assert.equal((await login('shared',origin,'/login?next=/message-audit')).status,401)
+    const admin = (await login('fixture')).headers.get('set-cookie').split(';')[0]
+    assert.equal((await page('/message-audit', {cookie:admin})).status,200)
+    assert.match(await (await page('/details',{cookie:admin})).text(),/id="auto-start"/)
+    env.DASH_AUTH = original
+    assert.equal((await page('/app.js',{cookie})).status,401)
+    assert.equal((await page('/app.js',{cookie:admin})).status,200)
+  } finally { env.DASH_AUTH = original }
+})

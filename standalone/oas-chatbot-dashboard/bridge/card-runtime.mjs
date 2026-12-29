@@ -24,7 +24,7 @@ function prepare(event, names) {
       const entry = Object.hasOwn(tags, a.name) && tags[a.name]
       return entry ? { ...a, category: entry.category, generic: true, keywords: entry.keywords } : a
     })
-    return plan({ names, question: event.text || '', rows, copies, assets, seen: event.cardSeen })
+    return plan({ event, names, question: event.text || '', rows, copies, assets, seen: event.cardSeen })
   } catch {
     return undefined
   }

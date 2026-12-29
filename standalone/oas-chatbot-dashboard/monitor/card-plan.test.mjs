@@ -183,3 +183,66 @@ test('category covers never activate unavailable callback keys', () => {
     assert.equal(plan({ ...input, rows: [{ ...faq, key }] }), undefined)
   }
 })
+
+import { withCopy } from '../bridge/live-copy.mjs'
+const custom = { key: 'B22', title: '追剧看权益', body: '爱追剧？先看看会员权益专区吧' }
+const single = { ...setup, names: [faq.name] }
+test('one intent call personalizes a single card without changing route, buttons, images or shared copy', async () => {
+  const event = { text: '我平时喜欢追剧，有什么会员权益' }
+  let count = 0
+  const result = await withCopy(event, '原意图', async (prompt) => {
+    count++
+    assert.match(prompt, /原意图/)
+    return JSON.stringify({ route: 'B22', mode: 'new', card: custom })
+  })
+  assert.equal(count, 1)
+  assert.deepEqual(JSON.parse(result), { route: 'B22', mode: 'new' })
+  const before = plan(single)
+  const after = plan({ ...single, event })
+  assert.deepEqual(after, {
+    ...before,
+    cards: [{ ...before.cards[0], title: custom.title, body: custom.body, copyMode: 'live' }],
+  })
+  assert.deepEqual(plan({ ...single, event }), after)
+  assert.equal(safePlan(previewPlan(after), single.names).items[0].copyMode, 'live')
+  assert.deepEqual(plan({ ...single, event: { ...event } }), before)
+  assert.deepEqual(plan({ ...setup, event }), plan(setup))
+  assert.equal(JSON.stringify(event).includes(custom.title), false)
+  for (const h5 of [false, true]) assert.ok(JSON.stringify(message(after, 't', h5)).includes(custom.body))
+})
+test('untrusted copy cannot change the route, invent offers, leak contact details or cross cards', async () => {
+  for (const change of [
+    { key: 'B11' },
+    { title: '一'.repeat(11) },
+    { body: '看看会员权益'.repeat(6) },
+    { body: '看看宽带套餐' },
+    { body: '看看免费会员权益' },
+    { body: '看看会员权益，联系张三' },
+    { body: '看看会员权益９元' },
+    { body: '看看会员权益，保证中奖' },
+    { body: [] },
+    { body: '看看会员权益 https://evil.example' },
+  ]) {
+    const event = { text: '我喜欢追剧' }
+    assert.equal(
+      await withCopy(event, 'q', async () =>
+        JSON.stringify({ route: 'B22', card: { ...custom, ...change } }),
+      ),
+      '{"route":"B22"}',
+    )
+    assert.deepEqual(plan({ ...single, event }), plan(single))
+  }
+})
+test('ordinary queries and postbacks preserve the prompt and original model error handling', async () => {
+  for (const event of [{ text: '芒果卡多少钱一个月' }, { text: '我喜欢追剧', postback: {} }]) {
+    assert.equal(await withCopy(event, 'q', async (p) => p), 'q')
+  }
+  for (const raw of ['B22', '{', '{"route":"GENERAL","answer":"好"}'])
+    assert.equal(await withCopy({ text: '我喜欢追剧' }, 'q', async () => raw), raw)
+  await assert.rejects(
+    withCopy({ text: '我喜欢追剧' }, 'q', async () => {
+      throw Error('timeout')
+    }),
+    /timeout/,
+  )
+})

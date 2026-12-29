@@ -36,6 +36,7 @@ export function safePlan(plan, names) {
       throw Error('invalid card')
     return {
       name: v.name,
+      ...(v.copyMode === 'live' ? { copyMode: 'live' } : {}),
       title: label(v.title, 10),
       body: label(v.body, 30),
       category: v.category,

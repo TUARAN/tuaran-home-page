@@ -1,3 +1,4 @@
+import { liveCopy } from './live-copy.mjs'
 import { validCopy } from './card-copy.mjs'
 const families = { creative: '创意互动', shows: '影视娱乐', benefits: '会员权益' }
 const clean = (s) => s.normalize('NFKC').replace(/\s/g, '').toLowerCase()
@@ -104,7 +105,7 @@ const reply = (row) => ({
   label: labels[row.key.slice(1)] || '查看说明',
   keyword: row.question,
 })
-export function plan({ names, question, rows, assets, copies, seen = [], now = Date.now() }) {
+export function plan({ event, names, question, rows, assets, copies, seen = [], now = Date.now() }) {
   if (!names?.length || names.length > 5 || new Set(names).size !== names.length) return
   const cards = []
   const byKey = new Map(rows.map((r) => [r.key, r]))
@@ -112,14 +113,25 @@ export function plan({ names, question, rows, assets, copies, seen = [], now = D
     const row = rows.find((x) => x.name === name)
     // Binding and the unverified seasonal campaign have no registered reply action.
     if (!row || ['B26', 'B27'].includes(row.key)) return
-    const copy = copies[row.version],
+    const draft = copies[row.version],
       cover = selectCover(row, assets, question, now)
-    if (!validCopy(row, copy) || !cover) return
+    if (!validCopy(row, draft) || !cover) return
+    const live = names.length === 1 && liveCopy(event, row)
+    const copy = live || draft
     const button = row.kind === 'play' || row.key === 'B28' ? open(row, assets, now) : reply(row)
     if (!button) return
     const work = name.endsWith('云包场') ? name.slice(0, -3) : ''
     const title = work && [...name].length <= 10 && !copy.title.includes(work) ? name : copy.title
-    cards.push({ key: row.key, name, category: row.category, cover, title, body: copy.body, button })
+    cards.push({
+      ...(live ? { copyMode: 'live' } : {}),
+      key: row.key,
+      name,
+      category: row.category,
+      cover,
+      title,
+      body: copy.body,
+      button,
+    })
   }
   const used = new Set([...seen, ...cards.map((c) => c.key)])
   const floats = []
@@ -194,6 +206,7 @@ export function previewPlan(p) {
   return {
     items: p.cards.map((c) => ({
       name: c.name,
+      ...(c.copyMode ? { copyMode: c.copyMode } : {}),
       title: c.title,
       body: c.body,
       category: c.category,

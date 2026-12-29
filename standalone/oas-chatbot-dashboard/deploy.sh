@@ -7,11 +7,9 @@ stage_dir="$(mktemp -d "${TMPDIR:-/private/tmp}/oas-chatbot-dashboard-pages.XXXX
 trap 'rm -rf "$stage_dir"' EXIT
 
 cp "$project_dir/wrangler.toml" "$stage_dir/wrangler.toml"
-cp -R "$project_dir/site" "$stage_dir/site"
-node "$project_dir/render-overview.mjs" "$stage_dir/site/index.html"
-grep -q 'id="evaluation"' "$stage_dir/site/index.html"
-cp "$project_dir/public/vendor/echarts.min.js" "$stage_dir/site/charts.js"
-cp "$project_dir/public/monitor.css" "$stage_dir/site/panel.css"
+mkdir "$stage_dir/site"
+cp "$project_dir/site/"{_headers,_routes.json,robots.txt} "$stage_dir/site/"
+printf 'Authentication required' > "$stage_dir/site/404.html"
 cp -R "$project_dir/functions" "$stage_dir/functions"
 cp -R "$project_dir/lib" "$stage_dir/lib"
 # Supply the private notes only to the authenticated bundle, never the site renderer.
@@ -27,6 +25,7 @@ fi
 node --input-type=module - "$stage_dir/assets.mjs" <<'JS'
 import { pathToFileURL } from 'node:url'
 const { privateAssets } = await import(pathToFileURL(process.argv[2]))
+if (!privateAssets.get('/')?.[1].includes('id="evaluation"')) throw Error('Missing overview')
 const html = privateAssets.get('/details')?.[1]
 if (!html?.includes('/logout')) throw Error('Missing dashboard details')
 for (const [, path] of html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="(\/[^"]+)"/g)) {

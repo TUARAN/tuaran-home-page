@@ -83,17 +83,32 @@ test('host-only session validates signature, expiry, logout and cache policy', a
 
 test('only same-origin empty POST can reach the visit handler', async () => {
   const cookie = (await login('fixture')).headers.get('set-cookie').split(';')[0]
-  assert.equal((await page('/api/visit', { origin }, 'POST')).status, 200)
+  assert.equal((await page('/api/visit', { origin }, 'POST')).status, 401)
   assert.equal((await page('/api/visit', { origin: 'https://other.test', cookie }, 'POST')).status, 403)
   assert.equal((await page('/api/visit', { origin, cookie }, 'POST')).status, 200)
   assert.equal((await page('/api/history', { origin, cookie }, 'POST')).status, 400)
 })
 
-test('only the public shell and coarse summary are anonymous', async () => {
-  for (const path of ['/', '/overview.css', '/overview.js', '/api/summary']) {
-    assert.equal((await page(path)).status, 200)
+test('overview, assets and telemetry require a session', async () => {
+  for (const path of ['/', '/index.html', '/?from=share']) {
+    const res = await page(path)
+    assert.match(res.headers.get('cache-control'), /no-store/)
+    const html = await res.text()
+    assert.match(html, /登录查看工作台/)
+    assert.doesNotMatch(html, /tel:|公开概览|overview.js/)
   }
+  const responseHome = await login('fixture', origin, '/login?next=/')
+  assert.equal(responseHome.headers.get('location'), '/')
+  const homeCookie = responseHome.headers.get('set-cookie').split(';')[0]
+  for (const path of ['/charts.js', '/panel.css', '/api/summary', '/api/status']) {
+    const result = await page(path, { cookie: homeCookie })
+    assert.equal(result.status, 200)
+    assert.match(result.headers.get('cache-control'), /no-store/)
+  }
+  assert.match(await (await page('/', { cookie: homeCookie })).text(), /id="evaluation"/)
   for (const path of [
+    '/overview.css', '/overview.js', '/charts.js', '/panel.css', '/panel.js',
+    '/api/status?hours=24', '/api/summary',
     '/api/mango-audit',
     '/message-audit.js',
     '/mango-auto-test.js',
@@ -175,14 +190,18 @@ test('audit login keeps its destination through retries and expired sessions', a
 })
 test('rate limits login and visit independently', async () => {
   db.exec('DELETE FROM dashboard_limits')
+  const cookie = (await login('fixture')).headers.get('set-cookie').split(';')[0]
+  db.exec('DELETE FROM dashboard_limits')
   for (let i = 0; i < 10; i++) assert.equal((await login('bad')).status, 401)
   assert.equal((await login('bad')).status, 429)
-  for (let i = 0; i < 60; i++) assert.equal((await page('/api/visit', { origin }, 'POST')).status, 200)
-  assert.equal((await page('/api/visit', { origin }, 'POST')).status, 429)
+  for (let i = 0; i < 60; i++) assert.equal((await page('/api/visit', { origin, cookie }, 'POST')).status, 200)
+  assert.equal((await page('/api/visit', { origin, cookie }, 'POST')).status, 429)
 })
 
 import { onRequestGet as statusTimeline } from '../functions/api/status.js'
-test('anonymous history only publishes bounded status and coarse timing', async () => {
+test('signed-in overview only returns bounded status and coarse timing', async () => {
+  db.exec('DELETE FROM dashboard_limits')
+  const cookie = (await login('fixture')).headers.get('set-cookie').split(';')[0]
   const now = Date.now()
   const report = JSON.stringify({
     model: { status: 'fail', code: 'auth', ms: 1311 },
@@ -192,7 +211,7 @@ test('anonymous history only publishes bounded status and coarse timing', async 
   db.prepare('INSERT INTO checks VALUES (?,?,?,?)').run(now, now + 3501, 'mac', report)
   const call = async (query) =>
     onRequest({
-      request: new Request(origin + '/api/status?' + query),
+      request: new Request(origin + '/api/status?' + query, { headers: { cookie } }),
       env,
       next: () =>
         statusTimeline({

@@ -20,8 +20,8 @@ const headers = {
 
 const auditLogin = '/login?next=/message-audit'
 
-function form(audit, failed = false) {
-  const title = audit ? '消息审计' : '联调详情'
+function form(audit, failed = false, overview = false) {
+  const title = audit ? '消息审计' : overview ? '工作台' : '联调详情'
   return new Response(
     `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -32,11 +32,11 @@ form{padding:36px;width:min(400px,92vw);border:1px solid #d8e2ea;border-radius:1
 small{font-weight:700;color:#17677e;letter-spacing:.13em}h1{margin:10px 0 26px;font-size:27px}
 input,button{display:block;font:inherit;padding:12px;width:100%;border:1px solid #bccbd8;border-radius:9px;margin:7px 0 18px}
 button{background:#17677e;color:white;font-weight:600;border:0;margin:25px 0 0;cursor:pointer}p{color:#a33a34}
-</style></head><body><form action="${audit ? auditLogin : '/login'}" method="post">
+</style></head><body><form action="${audit ? auditLogin : overview ? '/login?next=/' : '/login'}" method="post">
 <small>OAS × ${audit ? '芒果卡' : 'CHATBOT'}　/　${title}</small><h1>登录查看${title}</h1>
 <label>账号<input name="username" autocomplete="username" maxlength="100" required></label>
 <label>密码<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label>
-${failed ? '<p role="alert">账号或密码不正确</p>' : ''}<button>登录</button><a href="/">返回公开概览</a></form></body></html>`,
+${failed ? '<p role="alert">账号或密码不正确</p>' : ''}<button>登录</button></form></body></html>`,
     {
       status: failed ? 401 : 200,
       headers: {
@@ -96,30 +96,10 @@ async function route({ request, env, next }) {
   const path = url.pathname
   // Only fixed destinations. Never pass a user-supplied URL to Location or the form.
   const audit = path === '/login' && url.searchParams.get('next') === '/message-audit'
-  const destination = audit ? '/message-audit' : '/details'
+  const overview = path === '/' || path === '/index.html' || (path === '/login' && url.searchParams.get('next') === '/')
+  const destination = audit ? '/message-audit' : overview ? '/' : '/details'
   const read = ['GET', 'HEAD'].includes(request.method)
-  if (
-    read &&
-    [
-      '/',
-      '/index.html',
-      '/overview.css',
-      '/overview.js',
-      '/robots.txt',
-      '/api/summary',
-      '/api/status',
-      '/panel.js',
-      '/panel.css',
-      '/charts.js',
-    ].includes(path)
-  ) {
-    const res = await next()
-    const out = new Response(res.body, res)
-    for (const [key, value] of Object.entries(headers)) {
-      if (key !== 'Cache-Control' && key !== 'Content-Security-Policy') out.headers.set(key, value)
-    }
-    return out
-  }
+  if (read && path === '/robots.txt') return next()
   if (path === '/api/mango-audit' && request.method === 'POST') return ingest(request, env, headers)
   if (!env.DASH_AUTH) return new Response('Login unavailable', { status: 503, headers })
   const { login, key } = JSON.parse(env.DASH_AUTH)
@@ -142,13 +122,12 @@ async function route({ request, env, next }) {
         request.headers.has('content-type'))
     )
       return new Response(null, { status: 400, headers })
-    if (await limited(env, request, sign, visit ? 'visit' : 'login'))
+    if (!visit && (await limited(env, request, sign, 'login')))
       return new Response(null, { status: 429, headers })
-    if (visit) return next()
   }
   const testing = path === '/api/mango-trial' && request.method === 'POST'
   const lookup = path === '/api/mango-user' && request.method === 'POST'
-  if (request.method === 'POST' && !lookup && !testing) {
+  if (request.method === 'POST' && !lookup && !testing && !visit) {
     if (url.pathname === '/logout') return redirect()
     if (
       url.pathname !== '/login' ||
@@ -170,14 +149,15 @@ async function route({ request, env, next }) {
         bytes('login:' + user + ':' + pass),
       ))
     )
-      return form(audit, true)
+      return form(audit, true, overview)
     const expires = Date.now() + 1000 * seconds
     return redirect(
       expires + '.' + btoa(String.fromCharCode(...new Uint8Array(await sign(session(expires))))),
       destination,
     )
   }
-  if (!read && !lookup && !testing) return new Response(null, { status: 405, headers })
+
+  if (!read && !lookup && !testing && !visit) return new Response(null, { status: 405, headers })
   const raw =
     request.headers
       .get('cookie')
@@ -197,8 +177,12 @@ async function route({ request, env, next }) {
   ) {
     if (path === '/message-audit')
       return new Response(null, { status: 303, headers: { ...headers, Location: auditLogin, 'X-Mango-Parts': '1', 'X-Mango-Memory': '1', 'X-Mango-Postback': '1', 'X-Mango-Progress': '1' } })
-    if (['/details', '/login'].includes(path)) return form(audit)
+    if (overview || ['/details', '/login'].includes(path)) return form(audit, false, overview)
     return new Response(null, { status: 401, headers })
+  }
+  if (visit) {
+    if (await limited(env, request, sign, 'visit')) return new Response(null, { status: 429, headers })
+    return next()
   }
   if (testing) {
     if (await limited(env, request, sign, 'trial')) return new Response(null, {status:429,headers})
@@ -211,13 +195,14 @@ async function route({ request, env, next }) {
   if (path === '/login')
     return new Response(null, { status: 303, headers: { ...headers, Location: destination } })
   if (path === '/api/mango-audit') return listAudit(url, env, headers)
-  if (path === '/api/history') {
+  if (['/api/history', '/api/status', '/api/summary'].includes(path)) {
     const res = await next()
     const out = new Response(res.body, res)
     for (const [key, value] of Object.entries(headers)) out.headers.set(key, value)
     return out
   }
-  const asset = privateAssets.get(path)
+  const aliases = new Map([['/charts.js', '/vendor/echarts.min.js'], ['/panel.css', '/monitor.css']])
+  const asset = privateAssets.get(overview ? '/' : (aliases.get(path) || path))
   if (!asset) return new Response(null, { status: 404, headers })
   return new Response(request.method === 'HEAD' ? null : asset[1], {
     headers: { ...headers, 'Content-Type': asset[0] + '; charset=utf-8' },

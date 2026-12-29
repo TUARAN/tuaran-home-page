@@ -33,6 +33,11 @@ export function bundle() {
     file === 'index.html' ? '/details' : file === 'message-audit.html' ? '/message-audit' : '/' + file,
     [types[file.split('.').pop()], readAsset(file)],
   ])
+  // Keep the overview behind the session check even if static hosting falls back to assets.
+  const site = file => readFileSync(new URL('site/' + file, import.meta.url), 'utf8')
+  assets.push(['/', ['text/html', renderDashboard(site('index.html'), false)]])
+  for (const file of ['overview.css', 'overview.js', 'panel.js'])
+    assets.push(['/' + file, [types[file.split('.').pop()], site(file)]])
   assets.push(['/lib/audit-postback.js', ['text/javascript',
     readFileSync(new URL('./lib/audit-postback.js', import.meta.url), 'utf8')]])
   assets.push(['/lib/answer-diagnostics.js', ['text/javascript',

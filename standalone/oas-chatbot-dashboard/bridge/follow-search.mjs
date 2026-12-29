@@ -46,16 +46,20 @@ export function resumeSearch(text, prev, plan) {
     if (task?.kind === 'web')
       return { ...task, context: true, attempt: old.attempt + 1, question: old.question, pair: old.pair }
   }
-  // Only accelerate an unambiguous public query that passes the normal search policy.
-  if (
-    !/[a-z]cp/i.test(q) &&
-    pairTopic.test(q) &&
-    !/不要|不用|别搜|不查|什么意思|是什么梗|写一|翻译|改写|套餐|资费/.test(q)
-  ) {
-    const task = plan(q, null, true)
-    if (task?.kind === 'web') return { ...task, pair: true }
-  }
 }
+
+// Only refine a search approved by the existing public information planner.
+export function refineSearch(task, text) {
+  if (task.kind !== 'web' || task.artist || task.pick || task.more) return task
+  return task.pair || pairTopic.test(text) ? { ...task, pair: true } : task
+}
+
+export const offlineTask =
+  /写一|写个|帮我写|翻译|改写|润色|总结一下|什么意思|是什么梗|解释一下|打个招呼|你是谁/
+export const timelyRequest = (q) =>
+  /^(?:最近|近期|这周|本周|这几天)(?:有没有|有啥|有什么|有哪些|什么|哪些)?(?:比较|最|很|特别)?(?:火|热门|流行|人气高|热度高)的[\p{Script=Han}a-zA-Z]{1,12}[？?。！!]*$/iu.test(
+    q,
+  ) && !offlineTask.test(q)
 
 export function rememberSearch(task, reply, text, state) {
   if (
@@ -64,6 +68,7 @@ export function rememberSearch(task, reply, text, state) {
     task.pick ||
     task.more ||
     task.kind !== 'web' ||
+    task.attempt >= 2 ||
     !['net_unverified', 'net_error'].includes(reply.route)
   )
     return state

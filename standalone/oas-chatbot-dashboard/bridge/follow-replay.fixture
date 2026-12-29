@@ -25,7 +25,9 @@ test('insufficient evidence → follow-up → verified pair → repeat → reset
   const model = async (_, prompt) =>
     prompt.includes('白云与青山')
       ? JSON.stringify({ pairs: [{ name: '白云与青山', id: 1 }] })
-      : '{"route":"ASK"}'
+      : prompt.includes('最近有没有比较火的cp')
+        ? '{"route":"CURRENT","topic":"最近 cp","recent":true}'
+        : '{"route":"ASK"}'
   const run = guard(router('test', 'test', model), 'test')
   const ask = async (text, sender = 'tel:+8610000000000') => {
     const event = { text, sender, contributionID: randomUUID(), started: Date.now() }
@@ -35,15 +37,15 @@ test('insufficient evidence → follow-up → verified pair → repeat → reset
   const first = await ask('最近有没有比较火的cp')
   assert.equal(first.event.branch, 'net_unverified')
   assert.match(first.reply.text, /CP/)
-  assert.equal(queries.length, 2)
-  assert.notDeepEqual(queries[0], queries[1])
+  assert.equal(queries.length, 1)
   ready = true
   const next = await ask('那能回答吗')
   assert.equal(next.event.safety.memory.why, 'follow')
   assert.equal(next.event.branch, 'net_search')
   assert.match(next.reply.text, /白云与青山/)
-  assert.equal(queries.length, 3)
-  assert.ok(queries[2].every((x) => /cp/i.test(x)))
+  assert.equal(queries.length, 2)
+  assert.notDeepEqual(queries[0], queries[1])
+  assert.ok(queries[1].every((x) => /cp/i.test(x)))
   assert.doesNotMatch((await ask('那能回答吗', 'tel:+8610000000001')).reply.text, /青山/)
   assert.match((await ask('那能回答吗')).reply.text, /青山/)
   await ask('清空会话')
@@ -76,4 +78,35 @@ test('five related turns reuse the native planner, fresh topic and idle restart 
   await send('那海水呢')
   assert.equal(ids.length, 7)
   assert.notEqual(ids[5], ids[6])
+})
+
+test('one search boundary rejects business, personal, offline and creative queries even on planner error', async (t) => {
+  const { allowLookup } = await import('./network.mjs')
+  let requests = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    requests++
+    throw Error('unexpected outbound request')
+  })
+  const model = async () => JSON.stringify({ route: 'CURRENT', topic: '最近', recent: true })
+  const run = guard(router('test', 'test', model), 'test')
+  for (const text of [
+    '芒果卡套餐多少钱',
+    '最近有哪些权益',
+    '查询订单',
+    '最近热门CP有什么套餐',
+    '最近有没有比较火的玩法',
+    '帮我查手机号',
+    '不要联网，最近热门CP有哪些',
+    '查一下我的话费',
+    '最近热门CP是什么意思',
+    '帮我写一条最近热门CP文案',
+    '你好',
+    '你是谁',
+    '怎么绑定手机号',
+  ]) {
+    assert.equal(allowLookup(text, { kind: 'web', topic: '最近' }), false, text)
+    const e = { text, sender: randomUUID(), contributionID: randomUUID(), started: Date.now() }
+    await run(e)
+    assert.equal(requests, 0, text)
+  }
 })

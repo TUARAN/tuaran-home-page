@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   nativeTurn,
+  refineSearch,
+  timelyRequest,
   resumeSearch,
   rememberSearch,
   queriesFor,
@@ -11,7 +13,7 @@ import {
 
 const plan = (topic) => ({ kind: 'web', topic })
 const question = '最近有没有比较火的cp'
-const first = resumeSearch(question, null, plan)
+const first = refineSearch(plan(question), question)
 const prev = { state: rememberSearch(first, { route: 'net_unverified' }, question, {}) }
 
 test('OpenClaw scopes are separate across users, intents, reset and idle timeout', () => {
@@ -55,4 +57,18 @@ test('source id, date and verbatim pairing required', () => {
   assert.equal(result('白云与青山', 2), 'evidence_weak')
   assert.equal(result('白云与青山', 1, [{ ...evidence[0], date: '' }]), 'evidence_weak')
   assert.match(result('白云与青山').text, /白云与青山.*\n来源：example.org/)
+})
+
+test('topic formatting cannot start a new search', () => {
+  assert.equal(resumeSearch(question, null, plan), undefined)
+  assert.equal(timelyRequest(question), true)
+  for (const q of [
+    '最近热门 CP 是什么意思',
+    '帮我写一条热门 CP 文案',
+    '不要联网，最近有什么火的CP',
+    '解释一下CP',
+  ]) {
+    assert.equal(timelyRequest(q), false)
+    assert.equal(resumeSearch(q, null, plan), undefined)
+  }
 })

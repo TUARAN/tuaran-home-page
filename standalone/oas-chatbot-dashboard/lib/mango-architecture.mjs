@@ -1,18 +1,20 @@
 // Static examples only. The live trial remains in the authenticated audit workspace.
 const capabilities = [
-  ['智能体运行时', '🟢', '复用'],
-  ['模型调用与配置', '🟢', '复用'],
-  ['Agent Loop 执行循环', '🟢', '模型请求会进入'],
-  ['插件机制', '🟢', '复用'],
-  ['会话管理', '🟡', '部分复用'],
-  ['上下文记忆', '🟡', '自研策略为主'],
-  ['工具调用', '🔴', '禁用自主调用'],
-  ['联网搜索', '🔴', '自研中间件'],
-  ['任务规划', '🟡', '自研规划为主'],
-  ['Skills 技能体系', '⚪', '未充分利用'],
-  ['Channel 消息通道', '🔴', '自研直连'],
-  ['芒果卡片编排', '🔵', '自研', '业务定制'],
-  ['运营商回执与审计', '🔵', '自研', '业务定制'],
+  ['智能体运行时', 'OAS 官方 OpenClaw', '复用同一实例的 Agent SDK'],
+  ['模型调用与配置', '通过 Gateway 调用模型', 'SDK 读取同一 OAS 模型配置'],
+  ['Agent Loop 执行循环', '模型请求会进入 Gateway', '模型可读取检索结果后继续查询或回答'],
+  ['插件机制', '订阅号回调插件接收消息', '沿用原插件，未切换正式入口'],
+  ['会话管理', '按发送人隔离会话', '沿用隔离策略，SDK 会话与 Gateway 分开'],
+  ['上下文记忆', '中间件选择关联轮次', '带入 10 分钟内最近 5 轮连续问答及已核验作品名'],
+  ['工具调用', '模型不能自主调用工具', '只开放公开检索，最多执行 3 次'],
+  ['联网搜索', '自研中间件按需检索', '复用同一检索服务，来源核验后回答'],
+  ['任务规划', '模型规划，中间件执行', '模型决定直答、检索或继续查证，每条最多调用模型 4 次'],
+  ['Skills 技能体系', '未启用通用技能', '未扩展技能权限'],
+  ['Channel 消息通道', '订阅号开发者 API 直连', '沿用现有通道'],
+  ['芒果卡人设与推荐', '业务语料、玩法和作品关联推荐', '模型可建议内容或卡片，程序核对主题、偏好和素材，待联调'],
+  ['卡片目录', '飞书玩法库与业务问答库同步快照', '快照匹配 25 个候选主题（18 项玩法、7 个业务入口），素材有效性待线上核对'],
+  ['芒果卡片编排', '按审核素材组装卡片', '沿用卡片编排，模型不能指定链接或直接发送'],
+  ['运营商回执与审计', '记录消息、回执及处理耗时', '增记循环轮次、模型与工具耗时、结束原因'],
 ]
 
 export const mangoArchitecture = `
@@ -88,12 +90,12 @@ export const mangoArchitecture = `
   </div>
   <table id="mango-reuse">
     <caption>OpenClaw 能力复用对照表</caption>
-    <thead><tr><th scope="col">能力</th><th scope="col">OpenClaw 原生能力</th><th scope="col">芒果卡当前实现</th></tr></thead>
-    <tbody>${capabilities.map(([name, dot, status, native = '有']) =>
-      `<tr><th scope="row">${name}</th><td>${native}</td><td><span aria-hidden="true">${dot}</span> ${status}</td></tr>`
+    <thead><tr><th scope="col">能力</th><th scope="col">正式短信入口</th><th scope="col">原生循环 · 隔离版本</th></tr></thead>
+    <tbody>${capabilities.map(([name, live, isolated]) =>
+      `<tr><th scope="row">${name}</th><td>${live}</td><td>${isolated}</td></tr>`
     ).join('')}</tbody>
   </table>
-  <p>按 comm1471 上线配置整理。需要模型的请求进入 Agent Loop，本地快查可直接返回。mango 禁用自主工具调用，联网搜索由芒果卡中间件按需执行。</p>
+  <p>正式入口按已核验的上线配置记录。隔离版本已验证公开检索和连续追问，新增推荐策略待真机验证。固定菜单和套餐仍优先使用业务配置与授权语料。</p>
   <section id="mango-capacity" aria-labelledby="capacity-heading">
     <header>
       <h3 id="capacity-heading">并发与容量</h3>

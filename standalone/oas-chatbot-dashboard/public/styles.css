@@ -670,8 +670,9 @@ h1 {
 #mango-reuse caption { text-align: left; font-size: 18px; font-weight: 700; padding-bottom: 10px; }
 #mango-reuse :is(th, td) { padding: 10px 4px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 #mango-reuse tbody th { font-weight: 400; }
-#mango-reuse thead th:nth-child(2) { width: 27%; }
-#mango-reuse span { font-size: .82em; }
+#mango-reuse thead th:first-child { width: 23%; }
+#mango-reuse thead th:nth-child(2) { width: 32%; }
+#mango-reuse :is(th, td) { vertical-align: top; padding-right: 12px; }
 @media (max-width: 520px) { #mango-reuse { font-size: 12px; } }
 .arch-layout {
   display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2.4fr);

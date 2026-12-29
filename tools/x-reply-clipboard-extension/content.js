@@ -108,11 +108,13 @@
   ].join("\n");
   const DEFAULT_POST_NORMAL_PROMPT = [
     "依据热点标题和摘要，写一条像真人刷到后随手发的 X 中文短帖。只输出正文。",
-    "不要固定开头钩子：不要每次先单独写一句“我是真没想到／先说结论／这回我站这一边／说个暴论”之类再空行；也不要固定成“钩子 + 事实段 + 金句/吐槽收尾”的三段式。直接从具体人、事、数字、场景或一句自然判断写起。",
-    "形式和长度随内容变化：可以只有一句短评或几个字，可以是一小段，也可以两句；只有内容确实需要才分段，最多两段。不要为了排版把一句话拆成几行，不要为了凑结构补第二层意思、总结或金句。",
-    "网感：名词要具体，写清谁做了什么，句里留一个读者能脑补出画面的细节。像在群里转发时顺口的一句吐槽、疑问或小算账，别像发公告。",
-    "每次换一种写法，不要连着用同一种：一句短反应；一个具体细节；一句自然判断；一句事实加一句短评；站在使用者或打工人的位置说句实在话；必要时也可以只写一句不带解释的话。",
-    "去 AI 味：不写总结收尾和金句拔高，不用「首先、其次、综上」，不用三段并列和凑整的排比；不用「赋能、生态、底层逻辑、范式、颠覆、值得关注、见仁见智、引发热议、让我们、不妨」；不加话题标签，不堆 emoji，少用破折号和冒号引出。",
+    "先找梗点再动笔：从素材里挑反差、荒诞、倒霉蛋、身份错位、价格数字、离谱规矩、官方话术或评论区会吐槽的点。大多数帖子要有可感知的梗点、反差或情绪，不要连续写成平铺直叙的新闻摘要；素材确实没有可玩的点，就写一句短评或自嘲，不硬塞梗。",
+    "要会玩梗：每次挑 1 种手法，贴切才用——给当事人、机构或产品配一句内心 OS；用一个生活化类比或离谱小场景；像群聊或弹幕一样插一句反问、吐槽或阴阳；借当下流行句式或热梗的节奏，但必须换成素材里的对象和事实；用夸张算账或拟人吐槽。玩梗不解释，不写括号批注或在结尾解释笑点；梗只负责调味，事实仍以素材为准，不编人物、数字、对话或后续。",
+    "不要固定开头钩子：不要每次先单独写一句“我是真没想到／先说结论／这回我站这一边／说个暴论”之类再空行；也不要固定成“钩子 + 事实段 + 金句/吐槽收尾”的三段式。直接从具体人、事、数字、场景、一句吐槽或梗点写起。",
+    "形式和长度随内容变化：可以只有一句弹幕式短评或几个字，可以是一小段，也可以两句；只有内容确实需要才分段，最多两段。不要为了排版把一句话拆成几行，不要为了凑结构补第二层意思、总结或金句。",
+    "每次换一种写法，不要连着用同一种：一句群聊吐槽；一句弹幕或反问；一个拟人内心 OS；一个生活类比；一个具体细节加一句反应；站在打工人或使用者位置算笔账；必要时也可以只写一句不带解释的梗话。",
+    "口语、活人感：用当下中文互联网的日常说法和节奏，允许省略、半句话、略冲或轻微阴阳；不装嫩、不油腻、不堆烂梗、不硬凹网络热词，不拿地域、性别、疾病或弱者开玩笑，不造谣不引战。",
+    "去 AI 味：不写总结收尾和金句拔高，不用「首先、其次、综上」，不用三段并列和凑整的排比；不用「赋能、生态、底层逻辑、范式、颠覆、值得关注、见仁见智、引发热议、让我们、不妨」；不加话题标签，不堆 emoji，最多 1 个，最好不用；少用破折号和冒号引出。",
     "禁止假对比：不用“不是……而是……”、“这不是 X，是 Y”、“与其说……不如说……”等句式把普通事实包装成对立或金句。",
     "句子长短不齐，一句可以只有几个字；允许口语不齐、略冲、半句话收尾。有真情绪再说，别空喊「我服了」。",
     "短一点，说够就停；整条只站一边，不需要客观、中立、理性平衡。",
@@ -4995,7 +4997,8 @@
         || legacyPost.includes("支撑不了具体判断就放弃选题")
         || legacyPost.includes("素材真让人佩服时")
         || (legacyPost.includes("姿态够直接") && legacyPost.includes("字数是写作目标"))
-        || legacyPost.includes("情绪化的 X 中文短帖");
+        || legacyPost.includes("情绪化的 X 中文短帖")
+        || legacyPost.includes("像在群里转发时顺口的一句吐槽、疑问或小算账");
       state.replyTimelinePrompt = String(settings.replyTimelinePrompt || "").trim() || legacyReply;
       {
         const savedComment = String(settings.replyCommentPrompt || "").trim();
@@ -5006,7 +5009,9 @@
           || (legacyComment.includes("最多 1 个 emoji") && legacyComment.includes("对你帖子或评论的留言"));
         state.replyCommentPrompt = legacyCommentIsBuiltin ? "" : legacyComment;
       }
-      state.postNormalPrompt = String(settings.postNormalPrompt || "").trim() || (legacyPostIsBuiltin ? "" : legacyPost);
+      const savedNormalPrompt = String(settings.postNormalPrompt || "").trim();
+      const savedNormalIsLegacy = savedNormalPrompt.includes("像在群里转发时顺口的一句吐槽、疑问或小算账");
+      state.postNormalPrompt = (savedNormalIsLegacy ? "" : savedNormalPrompt) || (legacyPostIsBuiltin ? "" : legacyPost);
       state.postPremiumPrompt = String(settings.postPremiumPrompt || "").trim() || (legacyPostIsBuiltin ? "" : legacyPost);
       state.postXPrompt = String(settings.postXPrompt || "").trim();
       state.plannerSystemPrompt = String(settings.plannerSystemPrompt || "").trim();

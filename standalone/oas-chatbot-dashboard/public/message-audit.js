@@ -1,6 +1,6 @@
 import { renderCards } from './card-preview.js'
 import { postbackText } from '../lib/audit-postback.js'
-import { diagnosticText } from '../lib/answer-diagnostics.js'
+import { diagnosticText, loopText } from '../lib/answer-diagnostics.js'
 import { decisions, graph, flowLayout, flowOption, matchesTrial } from './intent-flow.js'
 
 const $ = (s) => document.querySelector(s)
@@ -99,6 +99,8 @@ const actions = { allow: '放行', deny: '拒绝', safe: '安全回复', reset: 
 function safetyCells(x, section) {
   const s = x.safety
   if (!s) return [el('td', '未记录'), el('td', '—')]
+  const loop = loopText(s.loop, s.calls)
+  if (loop) section.append(el('p', loop))
   const risk = el('td', levels[s.level] + ' · ' + actions[s.action], 'risk-' + s.level)
   if (s.risk !== 'none') risk.append(el('small', reasons[s.risk]))
   const thread = el('td', '')
@@ -106,6 +108,7 @@ function safetyCells(x, section) {
   follow.title = '仅看此会话'
   follow.onclick = () => track(x.user ? [x.user.actor] : [], s.sid)
   thread.append(follow)
+  if (loop) thread.append(el('small', '循环 ' + s.loop.turns + ' 轮 · 工具 ' + s.loop.tools.length + ' 次'))
   section.append(
     el('p', '安全检查　' + reasons[s.risk] + ' · ' + actions[s.action]),
     el(

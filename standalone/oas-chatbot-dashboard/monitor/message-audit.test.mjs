@@ -1,3 +1,4 @@
+import { loopText } from '../lib/answer-diagnostics.js'
 import { postbackText } from '../lib/audit-postback.js'
 import { segment, combine } from '../lib/receipt-outcome.mjs'
 import { test } from 'node:test'
@@ -341,6 +342,14 @@ test('signed safety events separate missing usage and old messages from measured
     web: 0,
     tokens: 0,
   }
+  const loop = { turns: 2, models: [95, 110], tools: [{ ms: 90, status: 'ok' }], stop: 'done', ms: 300 }
+  safety.loop = loop
+  assert.equal(loopText(undefined, 0), '')
+  assert.match(loopText(loop, 2), /循环 2 轮 · 模型 2 次 · 检索工具 1 次/)
+  for (const extra of [{ turns: 0 }, { models: [90] }, { stop: 'raw error' }, { query: 'secret' },
+    { tools: [{ ms: 1, status: 'ok', args: 'secret' }] }, { ms: -1 }]) {
+    assert.equal((await send(env, [{ ...row, safety: { ...safety, loop: { ...loop, ...extra } } }])).status, 400)
+  }
   const events = [
     { ...row, safety },
     { ...row, id: 'b'.repeat(32), route: 'safety', safety: high },
@@ -358,6 +367,7 @@ test('signed safety events separate missing usage and old messages from measured
   assert.equal(filtered.summary.total, 1)
   assert.equal(filtered.rows[0].safety.tokens, 0)
   assert.equal(filtered.flow[0].route, 'safety')
+  assert.deepEqual((await read(env, 'level=normal')).rows[0].safety.loop, loop)
   assert.equal((await read(env, 'level=normal')).rows[0].safety.tokens, null)
   for (const patch of [
     { body: 'secret' },

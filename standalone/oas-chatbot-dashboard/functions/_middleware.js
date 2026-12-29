@@ -190,7 +190,7 @@ async function route({ request, env, next }) {
     ))
   ) {
     if (path === '/message-audit')
-      return new Response(null, { status: 303, headers: { ...headers, Location: auditLogin, 'X-Mango-Parts': '1', 'X-Mango-Memory': '1', 'X-Mango-Postback': '1', 'X-Mango-Progress': '1', 'X-Mango-Menu': '1' } })
+      return new Response(null, { status: 303, headers: { ...headers, Location: auditLogin, 'X-Mango-Parts': '1', 'X-Mango-Loop': '1', 'X-Mango-Memory': '1', 'X-Mango-Postback': '1', 'X-Mango-Progress': '1', 'X-Mango-Menu': '1' } })
     if (overview || ['/details', '/login'].includes(path)) return form(audit, false, overview)
     return new Response(null, { status: 401, headers })
   }

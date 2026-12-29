@@ -32,10 +32,67 @@ const labels = {
 }
 
 export function validDiagnostics(value) {
-  return Array.isArray(value) && value.length > 0 && value.length <= 8 &&
-    value.every(code => typeof code === 'string' && Object.hasOwn(labels, code))
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= 8 &&
+    value.every((code) => typeof code === 'string' && Object.hasOwn(labels, code))
+  )
 }
 
 export function diagnosticText(value) {
-  return validDiagnostics(value) ? value.map(code => labels[code]).join(' → ') : ''
+  return validDiagnostics(value) ? value.map((code) => labels[code]).join(' → ') : ''
+}
+
+const stops = {
+  done: '已回答',
+  weak: '证据不足',
+  error: '运行异常',
+  limit: '达到调用上限',
+  timeout: '超时',
+  quota: '额度耗尽',
+}
+const outcomes = { ok: '有资料', empty: '无资料', denied: '校验拦截', error: '异常' }
+const duration = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 600000
+export function validLoop(x, calls) {
+  return (
+    !!x &&
+    typeof x === 'object' &&
+    Object.keys(x).length === 5 &&
+    Number.isInteger(x.turns) &&
+    x.turns >= 0 &&
+    x.turns <= 5 &&
+    typeof x.stop === 'string' &&
+    Object.hasOwn(stops, x.stop) &&
+    duration(x.ms) &&
+    Array.isArray(x.models) &&
+    x.models.length === calls &&
+    calls <= 4 &&
+    x.turns >= calls &&
+    x.models.every(duration) &&
+    Array.isArray(x.tools) &&
+    x.tools.length <= 3 &&
+    x.tools.every(
+      (t) =>
+        !!t &&
+        Object.keys(t).length === 2 &&
+        duration(t.ms) &&
+        typeof t.status === 'string' &&
+        Object.hasOwn(outcomes, t.status),
+    )
+  )
+}
+export function loopText(x, calls) {
+  if (!validLoop(x, calls)) return ''
+  const stages = [
+    'OpenClaw 原生循环 ' + x.turns + ' 轮',
+    '模型 ' + calls + ' 次',
+    '检索工具 ' + x.tools.length + ' 次',
+    stops[x.stop],
+    '总计 ' + x.ms + ' ms',
+  ]
+  if (calls) stages.push('各次模型耗时 ' + x.models.join(' / ') + ' ms')
+  if (x.tools.length)
+    stages.push('工具执行 ' + x.tools.map((t) => outcomes[t.status] + ' ' + t.ms + ' ms').join(' / '))
+  return stages.join(' · ')
 }

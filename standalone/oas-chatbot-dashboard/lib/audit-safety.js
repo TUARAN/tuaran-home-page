@@ -1,3 +1,4 @@
+import { validLoop } from './answer-diagnostics.js'
 // Versioned by the signed event schema. Free text is not accepted.
 const policy = {
   none: ['normal', 'allow', 'reset'],
@@ -20,7 +21,7 @@ function validMemory(m, turn) {
 }
 
 export function validSafety(s, created) {
-  if (!s || typeof s !== 'object' || Object.keys(s).length !== 10 + Number(Object.hasOwn(s, 'memory'))) return false
+  if (!s || typeof s !== 'object' || Object.keys(s).length !== 10 + Number(Object.hasOwn(s, 'memory')) + Number(Object.hasOwn(s, 'loop'))) return false
   const { sid, turn, expires, history, level, risk, action, calls, web, tokens } = s
   if (typeof risk !== 'string' || !Object.hasOwn(policy, risk)) return false
   const [severity, ...actions] = policy[risk]
@@ -34,6 +35,7 @@ export function validSafety(s, created) {
     level === severity &&
     actions.includes(action) &&
     count(calls, 100) &&
+    (!Object.hasOwn(s, 'loop') || validLoop(s.loop, calls)) &&
     count(web, 100) &&
     (calls === 0 ? tokens === 0 : tokens === null || count(tokens, 1000000000)) &&
     (action !== 'reset' || (turn === 1 && !history && !calls && !web))

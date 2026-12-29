@@ -244,7 +244,7 @@ export async function ingest(request, env, headers) {
     ),
     db.prepare('DELETE FROM mango_audit WHERE created<?').bind(now - 30 * day),
   ])
-  return new Response(null, { status: 204, headers: { ...headers, 'X-Mango-Memory': '1', 'X-Mango-Postback': '1' } })
+  return new Response(null, { status: 204, headers: { ...headers, 'X-Mango-Loop': '1', 'X-Mango-Memory': '1', 'X-Mango-Postback': '1' } })
 }
 export async function listAudit(url, env, headers) {
   const p = url.searchParams

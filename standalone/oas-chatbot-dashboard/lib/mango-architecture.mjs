@@ -1,4 +1,20 @@
 // Static examples only. The live trial remains in the authenticated audit workspace.
+const capabilities = [
+  ['智能体运行时', '🟢', '复用'],
+  ['模型调用与配置', '🟢', '复用'],
+  ['Agent Loop 执行循环', '🟢', '模型请求会进入'],
+  ['插件机制', '🟢', '复用'],
+  ['会话管理', '🟡', '部分复用'],
+  ['上下文记忆', '🟡', '自研策略为主'],
+  ['工具调用', '🔴', '禁用自主调用'],
+  ['联网搜索', '🔴', '自研中间件'],
+  ['任务规划', '🟡', '自研规划为主'],
+  ['Skills 技能体系', '⚪', '未充分利用'],
+  ['Channel 消息通道', '🔴', '自研直连'],
+  ['芒果卡片编排', '🔵', '自研', '业务定制'],
+  ['运营商回执与审计', '🔵', '自研', '业务定制'],
+]
+
 export const mangoArchitecture = `
 <section class="content-width" id="mango-architecture" aria-labelledby="architecture-heading">
   <header>
@@ -6,6 +22,7 @@ export const mangoArchitecture = `
     <a href="#mango-harness">查看 Harness 决策细节 ↓</a>
   </header>
   <p>芒果卡通过订阅号开发者 API 直连 OAS 官方 OpenClaw。Harness 在实例内选择处理路径、核验结果并编排回复。</p>
+  <a href="#mango-reuse">查看 OpenClaw 能力复用对照表 ↓</a>
   <div class="arch-layout">
     <div class="arch-examples">
       <fieldset>
@@ -66,4 +83,12 @@ export const mangoArchitecture = `
       <p>消息审计单独跟踪等待提示，只有最终答复的回执计入答复送达。审计同时汇总路径、耗时和模型调用，分别记录文字与卡片在 5G 和网页端的送达、已读回执。</p>
     </figure>
   </div>
+  <table id="mango-reuse">
+    <caption>OpenClaw 能力复用对照表</caption>
+    <thead><tr><th scope="col">能力</th><th scope="col">OpenClaw 原生能力</th><th scope="col">芒果卡当前实现</th></tr></thead>
+    <tbody>${capabilities.map(([name, dot, status, native = '有']) =>
+      `<tr><th scope="row">${name}</th><td>${native}</td><td><span aria-hidden="true">${dot}</span> ${status}</td></tr>`
+    ).join('')}</tbody>
+  </table>
+  <p>按 comm1471 上线配置整理。需要模型的请求进入 Agent Loop，本地快查可直接返回。mango 禁用自主工具调用，联网搜索由芒果卡中间件按需执行。</p>
 </section>`

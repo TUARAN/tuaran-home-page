@@ -7,6 +7,7 @@ export const mangoHarness = `
       <h2 id="harness-heading">Harness 现状</h2>
       <p>正式环境 · 对话 comm1471 · 回执 receipt1440 · <time datetime="2026-12-29T14:57:30+08:00">2026 年 12 月 29 日 14:57:30</time> 核验（北京时间）</p>
     </div>
+    <a href="#mango-reuse">OpenClaw 能力复用对照表 ↑</a>
     <a href="/message-audit">查看实际消息与回执 ↗</a>
   </header>
   <div class="harness-log">

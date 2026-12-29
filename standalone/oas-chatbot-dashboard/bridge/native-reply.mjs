@@ -1,5 +1,7 @@
 import { runLoop, runtime } from './agent-loop.mjs'
 import { screen } from './subject.mjs'
+import { offerRows, available } from './card-runtime.mjs'
+import { declinesCard } from './topic.mjs'
 import { gate } from './voice-route.mjs'
 import { modelStart, modelEnd } from './guard.mjs'
 import { canExtract, plan, publicEvidence } from './network.mjs'
@@ -22,6 +24,8 @@ export async function nativeReply(event, session) {
     return await gate(() =>
       runLoop({
         ...sdk,
+        rows: declinesCard(event.text) ? [] : offerRows,
+        available,
         event,
         session,
         start: modelStart,

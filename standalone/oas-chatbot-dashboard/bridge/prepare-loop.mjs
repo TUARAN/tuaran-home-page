@@ -22,6 +22,9 @@ for (const f of fs.readdirSync(new URL(base, dir))) {
     s = s.replaceAll('bridge-follow1484', 'bridge-loop1486')
     put('menu.local', read(base + 'menu.local'))
   }
+  if (f === 'card-runtime.mjs')
+    s +=
+      "\nimport {catalog as offerCatalog} from './mango-offer.mjs'\nexport const offerRows=offerCatalog(rows,load('approved.json'))\n"
   if (f === 'voice-route.mjs') s += '\nexport {gate}\n'
   if (f === 'summary.mjs') s += '\nexport {verify}\n'
   if (f === 'network.mjs') {

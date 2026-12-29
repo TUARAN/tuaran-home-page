@@ -1,3 +1,4 @@
+import { catalog, choices } from '../bridge/mango-offer.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { runLoop } from '../bridge/agent-loop.mjs'
@@ -7,6 +8,7 @@ function setup() {
   const session = {},
     history = [],
     queries = []
+  const replies = []
   let clock = 0
   async function run(turn, text, steps = [], overrides = {}) {
     const event = { text, branch: 'general', safety: { turn, calls: 0 } }
@@ -35,7 +37,7 @@ function setup() {
             role: 'assistant',
             stopReason: step ? 'toolUse' : 'stop',
             usage: { totalTokens: 42 },
-            content: [{ type: 'text', text: '回答' }],
+            content: [{ type: 'text', text: overrides.raw || '回答' }],
           }
           this.state.messages.push(message)
           this.emit({ type: 'message_end', message })
@@ -44,7 +46,7 @@ function setup() {
       }
     }
     try {
-      await runLoop({
+      const reply = await runLoop({
         Agent,
         event,
         session,
@@ -60,13 +62,14 @@ function setup() {
         verify: () => ({ route: 'net_search', text: '推荐《蓝天》' }),
         ...overrides,
       })
+      replies.push(reply)
     } catch (err) {
       if (!['limit', 'incomplete', 'deadline'].includes(err.message)) throw err
     }
     assert(validLoop(event.safety.loop, event.safety.calls))
     return event.safety.loop
   }
-  return { run, queries, history, tick: () => (clock += 600000) }
+  return { run, queries, history, replies, tick: () => (clock += 600000) }
 }
 test('native loop only reuses verified titles and counts attempts separately from network requests', async () => {
   const { run, queries } = setup()
@@ -109,4 +112,60 @@ test('limits and timeout never become a second execution path', async () => {
     search: () => new Promise((r) => setTimeout(r, 10)),
   })
   assert.equal(timed.stop, 'timeout')
+})
+
+const rows = catalog(
+  [
+    { kind: 'play', key: 'P41', name: '旧片修复', keywords: ['高清修复'] },
+    { kind: 'play', key: 'P52', name: '蓝天周边', keywords: ['蓝天'] },
+    { kind: 'business', key: 'B89', name: '会员中心', keywords: ['积分兑换'] },
+    { kind: 'business', key: 'B90', name: '普通回答' },
+  ],
+  [{ id: 89, name: '会员中心' }],
+)
+const proposal = (key, anchor, mode = 'card', alias) => ({
+  rows,
+  available: () => true,
+  raw: JSON.stringify({ answer: '先解决你的问题。', offer: { key, anchor, mode, alias } }),
+})
+test('synced play and registered business rows drive suggestions, without another model turn', async () => {
+  assert.deepEqual(
+    rows.map((r) => r.key),
+    ['P41', 'P52', 'B89'],
+  )
+  const { run, replies } = setup()
+  const loop = await run(1, '能把旧录像弄清楚吗', [], proposal('P41', '把旧录像弄清楚', 'card', '高清修复'))
+  assert.equal(loop.models.length, 1)
+  assert.deepEqual(replies[0].cards, ['旧片修复'])
+  assert.equal(replies[0].fallback, '先解决你的问题。')
+  await run(2, '想积分兑换', [], proposal('B89', '积分兑换'))
+  assert.equal(replies[1].cards, undefined)
+  await run(3, '天气', [])
+  await run(4, '了解积分兑换', [], proposal('B89', '积分兑换', 'text'))
+  assert.match(replies[3].text, /会员中心/)
+  assert.equal(replies[3].cards, undefined)
+})
+test('verified works can select a different document theme, without changing the answer or source', async () => {
+  const { run, replies } = setup()
+  await run(1, '请推荐综艺', [{ topic: '综艺' }], {
+    ...proposal('P52', '蓝天'),
+    verify: () => ({ route: 'net_search', text: '推荐《蓝天》\n来源：示例' }),
+  })
+  assert.deepEqual(replies[0].cards, ['蓝天周边'])
+  assert.match(replies[0].text, /蓝天周边.*\n来源：示例$/)
+})
+test('off-topic, unseen IDs, invalid assets, declined or repeated suggestions stay silent', async () => {
+  for (const opts of [
+    proposal('P41', '天气'),
+    proposal('P41', '芒果TV'),
+    proposal('P999', '高清修复'),
+    { ...proposal('P41', '高清修复'), available: () => false },
+  ]) {
+    const { run, replies } = setup()
+    await run(1, '芒果TV 天气 高清修复', [], opts)
+    assert.deepEqual(replies[0], { text: '先解决你的问题。' })
+  }
+  for (const session of [{ skipOffers: true }, { shownActions: ['P41'] }, { offeredKeys: ['P41'] }]) {
+    assert(!choices(rows, session, { safety: { turn: 4 } }).some((x) => x.key === 'P41'))
+  }
 })

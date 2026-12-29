@@ -22,12 +22,12 @@ test('insufficient evidence → follow-up → verified pair → repeat → reset
       : []
     return Response.json({ result: { content: [{ text: JSON.stringify({ results }) }] } })
   })
-  const model = async (_, prompt) =>
-    prompt.includes('白云与青山')
-      ? JSON.stringify({ pairs: [{ name: '白云与青山', id: 1 }] })
-      : prompt.includes('最近有没有比较火的cp')
-        ? '{"route":"CURRENT","topic":"最近 cp","recent":true}'
-        : '{"route":"ASK"}'
+  const model = async (_, prompt) => {
+    if (!prompt.includes('输入：')) return JSON.stringify({ answer: '可以关注白云与青山。', ids: [1] })
+    if (prompt.includes('"query":"最近有没有比较火的cp"'))
+      return JSON.stringify({ route: 'CURRENT', topic: 'cp', need: 'fresh', recent: true, focus: '荧幕搭档 CP' })
+    return JSON.stringify({ route: 'RESUME', mode: 'follow' })
+  }
   const run = guard(router('test', 'test', model), 'test')
   const ask = async (text, sender = 'tel:+8610000000000') => {
     const event = { text, sender, contributionID: randomUUID(), started: Date.now() }
@@ -36,10 +36,10 @@ test('insufficient evidence → follow-up → verified pair → repeat → reset
   }
   const first = await ask('最近有没有比较火的cp')
   assert.equal(first.event.branch, 'net_unverified')
-  assert.match(first.reply.text, /CP/)
+  assert.ok(queries[0].some((q) => q.includes('荧幕搭档')))
   assert.equal(queries.length, 1)
   ready = true
-  const next = await ask('那能回答吗')
+  const next = await ask('答案有着落没？')
   assert.equal(next.event.safety.memory.why, 'follow')
   assert.equal(next.event.branch, 'net_search')
   assert.match(next.reply.text, /白云与青山/)
@@ -80,7 +80,7 @@ test('five related turns reuse the native planner, fresh topic and idle restart 
   assert.notEqual(ids[5], ids[6])
 })
 
-test('one search boundary rejects business, personal, offline and creative queries even on planner error', async (t) => {
+test('no search for business, private data, opt-out or missing public purpose', async (t) => {
   const { allowLookup } = await import('./network.mjs')
   let requests = 0
   t.mock.method(globalThis, 'fetch', async () => {
@@ -109,4 +109,63 @@ test('one search boundary rejects business, personal, offline and creative queri
     await run(e)
     assert.equal(requests, 0, text)
   }
+})
+
+test('the same topic can be a writing request or a live query; only the latter may search', async (t) => {
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    requests.push(JSON.parse(init.body).params.arguments)
+    return Response.json({ result: { content: [{ text: '{"results":[]}' }] } })
+  })
+  const model = async (_, prompt) => {
+    if (!prompt.includes('输入：')) return '一段原创文案'
+    if (prompt.includes('开场白')) return '{"route":"GENERAL"}'
+    return JSON.stringify({
+      route: 'CURRENT',
+      topic: '荧幕搭档',
+      need: 'fresh',
+      focus: 'https://private.invalid',
+    })
+  }
+  const run = guard(router('test', 'test', model), 'test')
+  const send = (text) =>
+    run({ text, sender: 'tel:+8610000000000', contributionID: randomUUID(), started: Date.now() })
+  await send('帮我以最近人气荧幕搭档为题写一句开场白')
+  assert.equal(requests.length, 0)
+  await send('大家都在磕哪对荧幕搭档？')
+  assert.equal(requests.length, 1)
+  assert.doesNotMatch(JSON.stringify(requests), /private|开场白/)
+})
+
+test('an unsupported answer can be corrected against existing sources without another search', async (t) => {
+  let searches = 0,
+    summaries = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    searches++
+    const results = [
+      {
+        url: 'https://example.org/music',
+        title: '音乐节阵容',
+        publish_date: new Date().toISOString(),
+        excerpts: ['演出有白云乐队。'],
+      },
+    ]
+    return Response.json({ result: { content: [{ text: JSON.stringify({ results }) }] } })
+  })
+  const model = async (_, prompt) => {
+    if (prompt.includes('输入：'))
+      return JSON.stringify({ route: 'CURRENT', topic: '音乐节', focus: '演出阵容', need: 'fresh' })
+    summaries++
+    return JSON.stringify({ answer: summaries === 1 ? '共有9876支乐队。' : '有白云乐队。', ids: [1] })
+  }
+  const run = guard(router('test', 'test', model), 'test')
+  const result = await run({
+    text: '音乐节请到了谁？',
+    sender: randomUUID(),
+    contributionID: randomUUID(),
+    started: Date.now(),
+  })
+  assert.match(result.text, /白云乐队/)
+  assert.equal(searches, 1)
+  assert.equal(summaries, 2)
 })

@@ -18,10 +18,30 @@ export function renderInventory(privateView) {
     </div>
     ${privateView ? '<p><a href="/card-lab">打开 5G 消息卡片模拟器 ↗</a> · 仅预览，不下发</p>' : ''}
     ${privateView ? `<section id="doc-checks" aria-labelledby="doc-check-title">
-      <h3 id="doc-check-title">飞书语料同步</h3>
-      <p>每 2 小时检查一次 · 北京时间 · 最近 24 次。对照上次核验的文档快照，待确认项在处理前会持续显示。</p>
-      <p>业务 B、玩法 P、通用封面 UB / UA。资费、权益、目录、封面与跳转变更先复核。文案和关键词评估后再验证。</p>
-      <div id="doc-check-log">正在读取同步记录…</div>
+      <div class="pulse-head">
+        <h3 id="doc-check-title">飞书语料同步</h3>
+        <span>每 2 小时检查 · 北京时间</span>
+      </div>
+      <div class="filter-bar" id="doc-check-filters" role="group" aria-label="筛选同步记录">
+        <button type="button" class="filter active" data-filter="all" aria-pressed="true">全部</button>
+        <button type="button" class="filter" data-filter="changed" aria-pressed="false">有变化</button>
+        <button type="button" class="filter" data-filter="review" aria-pressed="false">待确认</button>
+        <button type="button" class="filter" data-filter="failed" aria-pressed="false">异常</button>
+        <button type="button" class="filter" data-filter="published" aria-pressed="false">已上线</button>
+      </div>
+      <p id="doc-check-status" role="status">正在读取同步记录…</p>
+      <div class="test-table-wrap" tabindex="0" role="region" aria-label="双库检查历史">
+        <table class="test-table" aria-labelledby="doc-check-title">
+          <thead><tr><th scope="col">检查时间</th><th scope="col">业务问答</th><th scope="col">玩法</th><th scope="col">明细</th></tr></thead>
+          <tbody id="doc-check-log"></tbody>
+        </table>
+      </div>
+      <div class="doc-pages">
+        <span id="doc-check-page"></span>
+        <button type="button" class="filter" id="doc-prev" disabled>上一页</button>
+        <button type="button" class="filter" id="doc-next" disabled>下一页</button>
+      </div>
+      <p>每行对照上次核验的快照。待确认的差异可能重复显示。B 为业务，P 为玩法，UB / UA 为通用封面。</p>
     </section>` : ''}
     ${privateView ? renderChapters() : overview}
   </section>`

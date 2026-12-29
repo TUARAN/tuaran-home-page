@@ -10058,9 +10058,9 @@
   }
 
   @media (max-width: 639px) {
-    .article-owner-actions-popover {
-      right: auto;
-      left: 0;
+    .article-owner-meta-row {
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
 
     .article-owner-actions-tools {

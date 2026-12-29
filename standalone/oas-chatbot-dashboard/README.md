@@ -2,6 +2,8 @@
 
 独立看板，部署到 Cloudflare Pages 项目 `oas-chatbot-dashboard`，初期使用 `*.pages.dev` 域名。
 
+旧首页和 `/index.html` 在部署配置提供 `SHARE_PROJECT` 时以 302 跳转至对应 Pages 项目，不传查询参数、片段或来源。仅填写项目短名，不在仓库记录目标。配置缺失或无效时保留登录保护。内部概览使用 `/overview`，工作台使用 `/details`。
+
 ## 目录
 
 - `site/` 是概览源目录。概览及展示资源随详情打包进登录保护的 Functions，禁止直接发布该目录。

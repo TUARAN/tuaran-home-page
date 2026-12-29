@@ -89,6 +89,32 @@ test('only same-origin empty POST can reach the visit handler', async () => {
   assert.equal((await page('/api/history', { origin, cookie }, 'POST')).status, 400)
 })
 
+test('only home reads redirect to the configured share page without carrying visitor data', async () => {
+  const request = (path, method = 'GET', project = 'example-share') => onRequest({
+    request: new Request(origin + path, { method }),
+    env: { ...env, SHARE_PROJECT: project },
+  })
+  for (const path of ['/', '/index.html?from=test', '/?next=https://other.test']) {
+    for (const method of ['GET', 'HEAD']) {
+      const res = await request(path, method)
+      assert.equal(res.status, 302)
+      assert.equal(res.headers.get('location'), 'https://example-share.pages.dev/#')
+      assert.equal(res.headers.get('referrer-policy'), 'no-referrer')
+      assert.match(res.headers.get('cache-control'), /no-store/)
+      assert.equal(res.headers.has('set-cookie'), false)
+    }
+  }
+  for (const path of ['/overview', '/details', '/login']) {
+    assert.match(await (await request(path)).text(), /登录查看/)
+  }
+  assert.equal((await request('/message-audit')).headers.get('location'), '/login?next=/message-audit')
+  assert.equal((await request('/api/status')).status, 401)
+  assert.equal((await request('/', 'POST')).status, 403)
+  for (const value of ['https://other.test', 'name/path', 'oas-chatbot-dashboard']) {
+    assert.match(await (await request('/', 'GET', value)).text(), /登录查看工作台/)
+  }
+})
+
 test('overview, assets and telemetry require a session', async () => {
   for (const path of ['/', '/index.html', '/?from=share']) {
     const res = await page(path)
@@ -98,14 +124,14 @@ test('overview, assets and telemetry require a session', async () => {
     assert.doesNotMatch(html, /tel:|公开概览|overview.js/)
   }
   const responseHome = await login('fixture', origin, '/login?next=/')
-  assert.equal(responseHome.headers.get('location'), '/')
+  assert.equal(responseHome.headers.get('location'), '/overview')
   const homeCookie = responseHome.headers.get('set-cookie').split(';')[0]
   for (const path of ['/charts.js', '/panel.css', '/api/summary', '/api/status']) {
     const result = await page(path, { cookie: homeCookie })
     assert.equal(result.status, 200)
     assert.match(result.headers.get('cache-control'), /no-store/)
   }
-  assert.match(await (await page('/', { cookie: homeCookie })).text(), /id="evaluation"/)
+  assert.match(await (await page('/overview', { cookie: homeCookie })).text(), /id="evaluation"/)
   for (const path of [
     '/overview.css', '/overview.js', '/charts.js', '/panel.css', '/panel.js',
     '/api/status?hours=24', '/api/summary',

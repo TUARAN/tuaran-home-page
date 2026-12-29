@@ -32,7 +32,7 @@ form{padding:36px;width:min(400px,92vw);border:1px solid #d8e2ea;border-radius:1
 small{font-weight:700;color:#17677e;letter-spacing:.13em}h1{margin:10px 0 26px;font-size:27px}
 input,button{display:block;font:inherit;padding:12px;width:100%;border:1px solid #bccbd8;border-radius:9px;margin:7px 0 18px}
 button{background:#17677e;color:white;font-weight:600;border:0;margin:25px 0 0;cursor:pointer}p{color:#a33a34}
-</style></head><body><form action="${audit ? auditLogin : overview ? '/login?next=/' : '/login'}" method="post">
+</style></head><body><form action="${audit ? auditLogin : overview ? '/login?next=/overview' : '/login'}" method="post">
 <small>OAS × ${audit ? '芒果卡' : 'CHATBOT'}　/　${title}</small><h1>登录查看${title}</h1>
 <label>账号<input name="username" autocomplete="username" maxlength="100" required></label>
 <label>密码<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label>
@@ -96,9 +96,22 @@ async function route({ request, env, next }) {
   const path = url.pathname
   // Only fixed destinations. Never pass a user-supplied URL to Location or the form.
   const audit = path === '/login' && url.searchParams.get('next') === '/message-audit'
-  const overview = path === '/' || path === '/index.html' || (path === '/login' && url.searchParams.get('next') === '/')
-  const destination = audit ? '/message-audit' : overview ? '/' : '/details'
   const read = ['GET', 'HEAD'].includes(request.method)
+  const home = path === '/' || path === '/index.html'
+  const project = env.SHARE_PROJECT
+  // Use only a configured Pages project. Clear the incoming query and fragment.
+  if (read && home && typeof project === 'string' && /^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/.test(project)) {
+    const host = project + '.pages.dev'
+    if (host !== url.hostname && project !== 'oas-chatbot-dashboard') {
+      return new Response(null, {
+        status: 302,
+        headers: { ...headers, Location: 'https://' + host + '/#', 'Referrer-Policy': 'no-referrer' },
+      })
+    }
+  }
+  const overview = home || path === '/overview' ||
+    (path === '/login' && ['/', '/overview'].includes(url.searchParams.get('next')))
+  const destination = audit ? '/message-audit' : overview ? '/overview' : '/details'
   if (read && path === '/robots.txt') return next()
   if (path === '/api/mango-audit' && request.method === 'POST') return ingest(request, env, headers)
   if (!env.DASH_AUTH) return new Response('Login unavailable', { status: 503, headers })
@@ -128,7 +141,7 @@ async function route({ request, env, next }) {
   const testing = path === '/api/mango-trial' && request.method === 'POST'
   const lookup = path === '/api/mango-user' && request.method === 'POST'
   if (request.method === 'POST' && !lookup && !testing && !visit) {
-    if (url.pathname === '/logout') return redirect()
+    if (url.pathname === '/logout') return redirect('', '/login')
     if (
       url.pathname !== '/login' ||
       !request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded') ||

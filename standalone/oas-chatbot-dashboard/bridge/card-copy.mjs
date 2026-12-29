@@ -15,11 +15,13 @@ export function sources(db, approved) {
         source,
         keywords,
         category:
-          !play || /会员日|周边|芒盒/.test(name)
-            ? 'benefits'
-            : /演唱会|包场|综艺|剧集/.test(name)
-              ? 'shows'
-              : 'creative',
+          key === 'P18'
+            ? 'communication'
+            : !play || /会员日|周边|芒盒/.test(name)
+              ? 'benefits'
+              : /演唱会|包场|综艺|剧集/.test(name)
+                ? 'shows'
+                : 'creative',
         version: createHash('sha256')
           .update(JSON.stringify([key, name, source]))
           .digest('hex'),

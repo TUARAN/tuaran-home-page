@@ -4,7 +4,7 @@ const element = (tag, text = '', cls = '') => {
   if (cls) n.className = cls
   return n
 }
-const categories = { shows: '影视娱乐', creative: '创意互动', benefits: '会员权益' }
+const categories = { communication: '通信服务', shows: '影视娱乐', creative: '创意互动', benefits: '会员权益' }
 const reason = { exact: '专属封面', keyword: '关键词匹配', category: '分类兜底' }
 const pictures = new Map()
 function images(variant) {

@@ -56,7 +56,7 @@ function variant(row, group, now, event, random, general) {
 
 export function selectCover(row, assets, question, now, groups, event, random = Math.random) {
   const picked = variant(row, groups?.[row.key], now, event, random)
-  if (picked) return picked
+  if (picked || row.key === 'P18') return picked
   if (groups?.UB || groups?.UA) {
     const key = row.kind === 'business' ? 'UB' : row.category === 'creative' ? 'UA' : null
     return key ? variant(row, groups[key], now, event, random, key) : undefined
@@ -90,17 +90,19 @@ function open(row, assets, now) {
   )
   if (!asset) return
   const label =
-    row.key === 'B28'
-      ? '查订单'
-      : /云包场/.test(row.name)
-        ? '参与包场'
-        : /跨年/.test(row.name)
-          ? '看宣传片'
-          : /周边/.test(row.name)
-            ? '逛周边'
-            : /会员日|芒盒/.test(row.name)
-              ? '查看活动'
-              : '去体验'
+    row.key === 'P18'
+      ? '立即开通'
+      : row.key === 'B28'
+        ? '查订单'
+        : /云包场/.test(row.name)
+          ? '参与包场'
+          : /跨年/.test(row.name)
+            ? '看宣传片'
+            : /周边/.test(row.name)
+              ? '逛周边'
+              : /会员日|芒盒/.test(row.name)
+                ? '查看活动'
+                : '去体验'
   return { type: 'action', label, url: asset.shortUrl, host: new URL(row.href).hostname }
 }
 const related = {
@@ -166,7 +168,7 @@ export function plan({
     const draft = copies[row.version],
       cover = selectCover(row, assets, question, now, groups, event, random)
     if (!validCopy(row, draft) || !cover) return
-    const live = names.length === 1 && liveCopy(event, row)
+    const live = row.key !== 'P18' && names.length === 1 && liveCopy(event, row)
     const copy = live || draft
     const button = row.kind === 'play' || row.key === 'B28' ? open(row, assets, now) : reply(row)
     if (!button) return

@@ -13,7 +13,10 @@ const samples = [
   ['net_search', '推荐芒果TV《示例剧》。来源：示例'],
   ['net_search', '推荐芒果TV《示例剧》。来源：示例'],
   ['net_search', '可以看芒果TV综艺《示例秀》。来源：示例'],
-].map(([route, text, cards = []]) => ({ route, text, cards, ms: 123 }))
+  ['play', '消息还没发出', ['个人通信智能体'], {
+    items: [{variant: 'P18-1', button: {label: '立即开通', host: '5gvas01.cmicmaap.com'}}], floats: [],
+  }],
+].map(([route, text, cards = [], cardPlan]) => ({ route, text, cards, cardPlan, ms: 123 }))
 
 test('private release suite follows audit and keeps six original prompts in order', () => {
   const assets = new Map(bundle())
@@ -26,12 +29,15 @@ test('private release suite follows audit and keeps six original prompts in orde
     '广东号码怎么办理', '我喜欢曾沛慈，她最近在芒果有啥综艺', '超级现场怎么参与',
     '芒果tv跨年晚会', '跨年时候广州天气', '最近黄轩的剧是什么',
     '给我推荐最近的热播剧', '给我推荐芒果TV最近的热播剧', '最近有什么好看的综艺',
+    '发消息给小王，提醒他开会',
   ])
 })
 
 test('checks distinguish evidence gaps, wrong routes, missing cards and irrelevant weather', () => {
   const check = (i, patch) => assess(cases[i], { ...samples[i], ...patch })[0]
   for (const i of cases.keys()) assert.equal(check(i, {}), 'pass')
+  assert.equal(check(9, { cardPlan: undefined }), 'fail')
+  assert.equal(check(9, { text: '已发送' }), 'fail')
   assert.equal(check(1, { route: 'ask' }), 'fail')
   assert.equal(check(1, { route: 'net_error' }), 'fail')
   assert.equal(check(1, { text: '曾沛慈《示例节目》' }), 'review')

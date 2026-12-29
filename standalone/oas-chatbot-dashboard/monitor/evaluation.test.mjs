@@ -95,8 +95,8 @@ test('Mango inventory separates the public summary from the private chapters and
   assert.equal(type, 'text/markdown')
   assert.match(home, /href="\/details#mango-inventory"/)
   const summary = home.match(/<p class="inventory-summary">([^<]+)<\/p>/)[1]
-  assert.match(summary, /34 条业务问答和 17 个玩法/)
-  assert.match(summary, /7 项业务和 16 个玩法支持先发文字引导，再发卡片/)
+  assert.match(summary, /34 条业务问答和 18 个玩法/)
+  assert.match(summary, /7 项业务和 17 个玩法支持先发文字引导，再发卡片/)
   assert.match(details, /套餐与叠加包/)
   assert.match(markdown, /新增 5 条，修订 4 条/)
   assert.doesNotMatch(home, /2025年10月1日|会员发放分界|原始2G套餐/)

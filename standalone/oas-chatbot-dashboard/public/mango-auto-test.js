@@ -43,6 +43,12 @@ export const cases = [
   pick('pickDrama', '给我推荐最近的热播剧', '默认选剧'),
   pick('pickMango', '给我推荐芒果TV最近的热播剧', '指定芒果'),
   pick('pickVariety', '最近有什么好看的综艺', '综艺推荐'),
+  {
+    id: 'communication', question: '发消息给小王，提醒他开会', title: '个人通信智能体',
+    expect: '引导开通，明确消息未发出，核对专属封面与入口', routes: ['play'],
+    check: (text, cards) => cards.length === 1 && cards[0] === '个人通信智能体' &&
+      /还没发出|尚未发送/.test(text) && !/小王|已.{0,5}(发送|发出|通知|提醒)/.test(text),
+  },
 ]
 
 function citedWork(text) {
@@ -75,6 +81,12 @@ export function assess(item, result) {
   }
   if (item.id === 'show' && !/芒果|mgtv|湖南卫视/i.test(text))
     return ['review', '答复未明确节目与芒果平台的关联']
+  if (item.id === 'communication') {
+    const c = result.cardPlan?.items?.[0]
+    if (!item.check(text, cards) || !/^P18-[1-5]$/.test(c?.variant) ||
+        c?.button?.label !== '立即开通' || c.button.host !== '5gvas01.cmicmaap.com' || result.cardPlan.floats.length)
+      return ['fail', '核对通信卡片、开通入口、封面和未发送提示']
+  }
   if (!item.check(text, cards)) {
     if (item.id === 'card') return ['fail', '缺少跨年卡片或引导语不合要求']
     return ['review', '请核对答复是否覆盖预期要点']

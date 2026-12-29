@@ -27,9 +27,9 @@ for (const [key, group] of Object.entries(groups)) {
     assert.equal(selectCover(row, [], '', Date.now(), groups, event).asset, asset)
   }
 }
-assert.equal(urls.size, 135)
+assert.equal(urls.size, 140)
 const all = rows.filter((r) => available(r.name))
-assert.equal(all.length, 48)
+assert.equal(all.length, 49)
 for (const row of all) {
   const event = { text: row.name, sender: 'tel:+8610000000000', contributionID: 'fixture' }
   const { cardPlan } = arrange(event, { text: 'fixture', cards: [row.name] })

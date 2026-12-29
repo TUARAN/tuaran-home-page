@@ -30,7 +30,7 @@ export function safePlan(plan, names) {
   const items = plan.items.map((v, i) => {
     if (
       v.name !== names[i] ||
-      !['shows', 'benefits', 'creative'].includes(v.category) ||
+      !['shows', 'benefits', 'creative', 'communication'].includes(v.category) ||
       !['exact', 'keyword', 'category'].includes(v.match)
     )
       throw Error('invalid card')

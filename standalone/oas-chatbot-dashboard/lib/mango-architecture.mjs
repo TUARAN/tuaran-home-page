@@ -45,10 +45,10 @@ export const mangoArchitecture = `
             <div class="arch-model"><b>模型规划</b><p>理解意图、时间和地点</p></div>
           </div>
           <div class="arch-step">中间件校验参数，按需调用</div>
-          <strong>业务问答 34 条 · 玩法 17 个 · 天气与公开检索</strong>
+          <strong>业务问答 34 条 · 玩法 18 个 · 天气与公开检索</strong>
           <p>规划中 · 个人套餐、权益余额和升级资格查询需接入业务接口并鉴权。</p>
           <div class="arch-step">核验结果与素材</div>
-          <div class="arch-output"><b>回复编排 · 文字、单卡或多卡</b><p>7 项业务、16 个玩法可配卡。明确只要文字或素材不可用时，仅回复文字。</p></div>
+          <div class="arch-output"><b>回复编排 · 文字、单卡或多卡</b><p>7 项业务、17 个玩法可配卡。明确只要文字或素材不可用时，仅回复文字。</p></div>
         </div>
         <div class="arch-timing" id="mango-response-timing">
           <strong>慢请求与超时处理 · 隔离测试通过，待真机验证</strong>

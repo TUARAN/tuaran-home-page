@@ -1,6 +1,8 @@
 'use client'
 
 import { useHomeRotation } from './useHomeRotation.mjs'
+import HomeCarouselDots from './HomeCarouselDots'
+import HomeFilm from './HomeFilm'
 import HomeCodexResetCard from './HomeCodexResetCard'
 import HomeRechargeCard from './HomeRechargeCard'
 import { findShopItem } from '../../../lib/shop/shopCatalog'
@@ -43,8 +45,8 @@ function formatStat(value, suffix, progress) {
 export default function HomeAllianceBanner({ rechargeSite }) {
   const offer = rechargeSite && findShopItem(rechargeSite.id)
   const canRecharge = offer?.status === 'available' && Boolean(offer.href)
-  const slides = canRecharge ? ['alliance', 'recharge', 'reset'] : ['alliance', 'reset']
-  const slideCount = slides.length
+  const slides = canRecharge ? ['alliance', 'recharge', 'reset', 'film'] : ['alliance', 'reset', 'film']
+  const [playing, setPlaying] = useState(false)
   const [paused, setPaused] = useState(false)
   const [touching, setTouching] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -59,7 +61,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
   const dialogRef = useRef(null)
   const closeRef = useRef(null)
 
-  const [slideIndex] = useHomeRotation(slideCount, open || paused || touching || focused, true)
+  const [slideIndex, select] = useHomeRotation(slides.length, open || playing || paused || touching || focused, true)
   const currentSlide = slides[slideIndex]
 
   useEffect(() => {
@@ -210,21 +212,14 @@ export default function HomeAllianceBanner({ rechargeSite }) {
 
         <section
           className="home-alliance-banner-h5"
-          aria-label="合作、推广与重置日历"
+          aria-label="博主联盟、智充社、重置日历与短片"
+          aria-roledescription="轮播"
           onTouchStart={() => setTouching(true)}
           onTouchEnd={() => setTouching(false)}
           onTouchCancel={() => setTouching(false)}
-          onFocus={event => setFocused(event.target.matches(':focus-visible') && !event.target.closest('.home-promo-pause'))}
+          onFocus={event => setFocused(event.target.matches(':focus-visible'))}
           onBlur={() => setFocused(false)}
         >
-          <button
-            type="button"
-            className="home-promo-pause"
-            onClick={() => setPaused(current => !current)}
-          >
-            <span aria-hidden="true">{slideIndex + 1} / {slideCount}　{paused ? '▶' : 'Ⅱ'}</span>
-            <span className="sr-only">{paused ? <T zh="继续轮播" en="Play" /> : <T zh="暂停轮播" en="Pause" />}</span>
-          </button>
           <div className="home-alliance-h5-card" aria-hidden={currentSlide !== 'alliance'} inert={currentSlide !== 'alliance'}>
             <div className="home-alliance-h5-head">
               <span className="home-alliance-h5-kicker"><T zh="合作" en="Partner" /></span>
@@ -279,6 +274,10 @@ export default function HomeAllianceBanner({ rechargeSite }) {
           <div className="home-alliance-h5-card" aria-hidden={currentSlide !== 'reset'} inert={currentSlide !== 'reset'}>
             <HomeCodexResetCard mobile />
           </div>
+          <div className="home-alliance-h5-card" aria-hidden={currentSlide !== 'film'} inert={currentSlide !== 'film'}>
+            <HomeFilm onOpenChange={setPlaying} />
+          </div>
+          <HomeCarouselDots slides={slides} active={slideIndex} select={select} paused={paused} setPaused={setPaused} />
         </section>
       </div>
 

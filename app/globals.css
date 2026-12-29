@@ -1562,7 +1562,7 @@
       display: flex;
       flex-direction: column;
       gap: 0.7rem;
-      padding: 0.85rem 0.9rem 0.9rem;
+      padding: 0.85rem 0.9rem 2rem;
       border-block: 1px solid color-mix(in srgb, #b9c9fb 70%, var(--site-line));
       background:
         linear-gradient(180deg, #f4f7ff 0%, #eef2ff 100%);
@@ -1573,24 +1573,6 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 0.5rem;
-    }
-
-    .home-promo-pause {
-      position: absolute;
-      z-index: 1;
-      top: 0.2rem;
-      right: 0.45rem;
-      min-height: 2.7rem;
-      padding-inline: 0.45rem;
-      font-size: 0.75rem;
-      font-variant-numeric: tabular-nums;
-      color: #4e5f8e;
-    }
-
-    .dark .home-promo-pause { color: #dbe3ff; }
-
-    .home-promo-pause ~ .home-alliance-h5-card .home-alliance-h5-head {
-      padding-right: 4rem;
     }
 
     .home-alliance-h5-head .home-alliance-h5-link { margin-left: auto; }

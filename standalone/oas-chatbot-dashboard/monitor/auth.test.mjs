@@ -291,11 +291,11 @@ test('only the authenticated dashboard can read recent document checks', async (
   db.exec('DELETE FROM dashboard_limits')
   const cookie = (await login('fixture')).headers.get('set-cookie').split(';')[0]
   const res = await onRequest({
-    request: new Request(origin + '/api/doc-checks', { headers: { cookie } }),
-    env: { ...env, HEALTH: { prepare: sql => ({ all: () => ({ results: db.prepare(sql).all() }) }) } },
+    request: new Request(origin + '/api/doc-checks?filter=all', { headers: { cookie } }),
+    env: { ...env, HEALTH: { prepare: sql => ({ bind: (...args) => ({ all: () => ({ results: db.prepare(sql).all(...args) }) }) }) } },
   })
   assert.equal(res.status, 200)
   assert.match(res.headers.get('cache-control'), /no-store/)
-  assert.deepEqual(await res.json(), [])
-  assert.match(privateAssets.get('/details')[1], /id="doc-checks"/)
+  assert.deepEqual(await res.json(), { runs: [], latest: null, next: null })
+  assert.match(privateAssets.get('/details')[1], /id="doc-checks"[\s\S]*<tbody id="doc-check-log"/)
 })

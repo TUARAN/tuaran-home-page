@@ -746,7 +746,33 @@ h1 {
 #doc-checks { margin: 22px 0; font-size: 14px; line-height: 1.65; }
 #doc-checks h3 { margin-bottom: 8px; }
 #doc-checks p { color: var(--muted); margin: 4px 0; overflow-wrap: anywhere; }
-#doc-check-log { max-height: 440px; overflow: auto; margin-top: 12px; }
-#doc-check-log strong { color: var(--partial); }
-#doc-check-log details { border-top: 1px solid var(--border); padding: 10px 0; }
-#doc-check-log summary { color: var(--accent-2); cursor: pointer; font-weight: 600; }
+#doc-checks .pulse-head { align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+#doc-checks .pulse-head span, #doc-checks p, .doc-pages { color: var(--muted); font-size: 13px; }
+#doc-checks .filter-bar { margin-bottom: 10px; }
+#doc-checks .overdue { color: var(--partial); }
+#doc-checks .test-table-wrap { border: 1px solid var(--border); border-radius: var(--radius); }
+#doc-checks table { min-width: 430px; font-size: 14px; font-variant-numeric: tabular-nums; table-layout: fixed; }
+#doc-checks :is(td, th) { vertical-align: middle; width: auto; padding: 10px 14px; }
+#doc-checks thead th { color: var(--muted); background: var(--bg-soft); font-size: 12px; }
+#doc-checks th:first-child { width: 24%; }
+#doc-checks thead th:last-child { width: 76px; }
+#doc-check-log th { font-size: inherit; letter-spacing: normal; color: var(--ink-2); font-weight: 500; }
+#doc-check-log tr:not(.doc-extra):hover { background: var(--surface-2); }
+#doc-check-log small { display: block; font-size: 12px; color: var(--muted); }
+#doc-check-log button { border: 0; color: var(--accent-2); background: none; padding: 8px 0; cursor: pointer; }
+#doc-check-log .doc-extra td { background: var(--bg-soft); text-align: left; color: var(--ink); }
+#doc-check-log .doc-extra div + div { margin-top: 10px; }
+.doc-state { color: var(--muted); }
+.doc-state[data-state="published"] { color: var(--pass); }
+.doc-state:is([data-state="review"],[data-state="assess"],[data-state="pending"]) { color: var(--partial); }
+.doc-state:is([data-state="failed"],[data-state="rejected"]) { color: var(--blocked); }
+.doc-pages { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+.doc-pages span { margin-right: auto; }
+.doc-pages button:disabled { opacity: .45; cursor: default; pointer-events: none; }
+@media (max-width: 600px) {
+  #doc-checks table { min-width: 0; font-size: 12px; }
+  #doc-checks :is(td, th) { padding: 8px 4px; overflow-wrap: anywhere; }
+  #doc-checks th:first-child { width: 28%; }
+  #doc-checks thead th:last-child { width: 40px; }
+  #doc-checks .filter { padding: 6px 9px; }
+}

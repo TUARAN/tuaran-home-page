@@ -555,12 +555,12 @@ details[open] > summary .eval-open::after {
 #mango-inventory summary { cursor: pointer; padding-block: 12px; color: var(--accent); font-weight: 600; }
 #mango-inventory .inventory-body { overflow-wrap: anywhere; padding-bottom: 16px; }
 #mango-inventory .inventory-body h3 { margin-top: 15px; font-size: 15px; }
-#mango-inventory table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-block: 10px; font-size: 13px; }
-#mango-inventory :is(th, td) { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
-#mango-inventory th { background: var(--surface-2); }
+#mango-inventory .inventory-body table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-block: 10px; font-size: 13px; }
+#mango-inventory .inventory-body :is(th, td) { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+#mango-inventory .inventory-body th { background: var(--surface-2); }
 #mango-inventory code { font-size: 12px; }
 @media (max-width: 600px) {
   #mango-inventory { padding: 12px; }
-  #mango-inventory :is(th, td) { padding: 7px 4px; }
-  #mango-inventory table { table-layout: auto; }
+  #mango-inventory .inventory-body :is(th, td) { padding: 7px 4px; }
+  #mango-inventory .inventory-body table { table-layout: auto; }
 }

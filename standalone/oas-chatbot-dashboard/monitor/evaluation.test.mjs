@@ -26,6 +26,13 @@ test('public and private evaluation sections have different disclosure levels', 
   assert.doesNotMatch(html,/验证方法|判定指标|TLS|1\.0\.10|\/api\/history|执行回执|12 轮实测依据/)
   assert.doesNotMatch(html, /mango-reuse|OpenClaw 能力复用对照表/)
   const details = new Map(bundle()).get('/details')[1]
+  assert.doesNotMatch(html, /mango-capacity|混合负载估算/)
+  assert.match(details, /href="#mango-capacity"/)
+  const capacity = details.split('id="mango-capacity"')[1].split('</section>')[0]
+  assert.match(capacity, /正式问答并发<\/dt><dd>1 条/)
+  assert.match(capacity, /全局准入上限[\s\S]*实测到达峰值[\s\S]*混合负载估算/)
+  assert.match(capacity, /未做持续压测/)
+  assert.match(capacity, /跨版本样本/)
   const table = details.match(/<table id="mango-reuse">([\s\S]*?)<\/table>/)[1]
   assert.equal((table.match(/scope="row"/g) || []).length, 13)
   assert.match(table, /Agent Loop 执行循环.*模型请求会进入/)

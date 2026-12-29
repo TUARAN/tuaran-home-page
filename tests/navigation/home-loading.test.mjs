@@ -5,6 +5,7 @@ import test from 'node:test'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as codexResets from '../../lib/ai/codexResets.js'
+import * as rotation from '../../app/(site)/components/useHomeRotation.mjs'
 import * as engine from '../../lib/home/homeRecommendationEngine.js'
 import * as contactChannels from '../../lib/site/contactChannels.js'
 import * as shopCatalog from '../../lib/shop/shopCatalog.js'
@@ -19,6 +20,8 @@ const dependencies = {
   'next/link': Link,
   'next/image': () => null,
   'react-dom': require('react-dom'),
+  './useHomeRotation.mjs': rotation,
+  './HomeCardCarousel.module.css': { slide: 'slide' },
   './HomeFilm.module.css': { nodes: 'nodes', sweep: 'sweep' },
   './HomeRechargeCard.module.css': { card: 'card' },
   '../../../lib/ai/codexResets': codexResets,
@@ -63,9 +66,9 @@ async function loadComponent(name) {
   return loadedModule.exports
 }
 
-test('桌面首页智充社在内容流单独展示，点击前不请求外站资源', async () => {
+test('桌面首页智充社和日历共用轮播，点击前不请求外站资源', async () => {
   const page = await readFile(new URL('../../app/(site)/page.jsx', import.meta.url), 'utf8')
-  assert.match(page, /<HomeMasonry>\s*<div className="home-masonry-item home-recharge-desktop">\s*<div className="flex min-w-0 flex-col gap-4">\s*<HomeRechargeCard site=\{rechargeSite\} \/>\s*<HomeCodexResetCard \/>/)
+  assert.match(page, /<HomeMasonry>\s*<div className="home-masonry-item home-recharge-desktop">\s*<HomeCardCarousel\s+rechargeSite=\{rechargeSite\}\s+recharge=\{<HomeRechargeCard site=\{rechargeSite\} \/>\}\s+calendar=\{<HomeCodexResetCard \/>\}/)
   assert.doesNotMatch(page, /低价 Codex 直充/)
   dependencies['./WeChatContact'] = (await loadComponent('WeChatContact')).default
   const Card = (await loadComponent('HomeRechargeCard')).default
@@ -117,20 +120,29 @@ test('手机首页默认展示博主联盟，智充社共用卡片并保留推�
     ['/transit-overview', shopCatalog.findShopItem(site.id).href])
 })
 
-test('首页短片随第一组文章排版，刊头不占用媒体资源', async () => {
-  const [page, styles] = await Promise.all([
-    readFile(new URL('../../app/(site)/page.jsx', import.meta.url), 'utf8'),
-    readFile(new URL('../../app/(site)/components/HomeFilm.module.css', import.meta.url), 'utf8'),
-  ])
-  const masthead = page.match(/<header\b[\s\S]*?<\/header>/)?.[0]
-  assert.match(masthead, /<h1\b/)
-  assert.doesNotMatch(masthead, /<(?:HomeFilm|Image|img|canvas|video|button|a)\b/)
-  assert.match(page, /<HomePrimaryColumnsClient [^>]*\/>\s*<HomeFilm \/>/)
+test('桌面轮播仅展示一项，智充社下架时跳过，手机短片仍跟随精选', async () => {
+  const page = await readFile(new URL('../../app/(site)/page.jsx', import.meta.url), 'utf8')
+  assert.match(page, /<HomePrimaryColumnsClient [^>]*\/>\s*<div className="md:hidden"><HomeFilm \/><\/div>/)
+  const styles = await readFile(new URL('../../app/(site)/components/HomeFilm.module.css', import.meta.url), 'utf8')
   assert.match(styles, /aspect-ratio: 16 \/ 9/)
-  assert.match(styles, /prefers-reduced-motion: no-preference/)
-  assert.match(masthead, /<HomeBranchTrace \/>/)
   assert.doesNotMatch(styles, /url\(/)
   assert.doesNotMatch(styles.slice(styles.indexOf('.film {')), /infinite/)
+  dependencies['./HomeFilm'] = (await loadComponent('HomeFilm')).default
+  const Carousel = (await loadComponent('HomeCardCarousel')).default
+  const render = rechargeSite => renderToStaticMarkup(React.createElement(Carousel, {
+    rechargeSite, recharge: 'recharge-card', calendar: 'calendar-card',
+  }))
+  const html = render(SECONDARY_SITES.find(site => site.id === 'gptplus'))
+  assert.match(html, /智充社<\/button>.*重置日历<\/button>.*短片<\/button>.*暂停轮播/)
+  const slides = html.split('class="slide"').slice(1)
+  assert.equal(slides.length, 3)
+  assert.match(slides[0], /^ aria-hidden="false">recharge-card/)
+  assert.match(slides[1], /^ aria-hidden="true" inert="">calendar-card/)
+  assert.match(slides[2], /^ aria-hidden="true" inert="">.*播放短片/)
+  assert.doesNotMatch(html, /<video|\.mp4/)
+  const fallback = render({ id: 'unavailable' })
+  assert.doesNotMatch(fallback, /recharge-card/)
+  assert.match(fallback, /aria-hidden="false">calendar-card/)
 })
 
 test('刊头分支默认持续流动，悬停高亮和常驻亮点都从左向右', async () => {

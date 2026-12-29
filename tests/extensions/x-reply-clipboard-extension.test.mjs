@@ -5084,6 +5084,10 @@ test('hot-topic parsers require current site data and keep stable source IDs', (
   assert.equal(background.parseOpinionHot({ source: 'd1', meta: { hasData: true, isStale: false }, events: [event] })[0].id, 'opinion:po_123')
   assert.equal(background.parseOpinionHot({ source: 'd1', meta: { hasData: true, isStale: false }, events: [event] })[0].sourcePageUrl, 'https://2aran.com/public-opinion')
   assert.equal(background.parseOpinionHot({ source: 'd1', meta: { hasData: true, isStale: false }, events: [{ ...event, latestAt: '2020-01-01T00:00:00Z' }] }).length, 0)
+  assert.match(background.POST_SYSTEM_PROMPT, /先找梗点再动笔/)
+  assert.match(background.POST_SYSTEM_PROMPT, /要会玩梗/)
+  assert.match(background.POST_SYSTEM_PROMPT, /内心 OS/)
+  assert.match(background.POST_SYSTEM_PROMPT, /玩梗不解释/)
   assert.match(background.POST_SYSTEM_PROMPT, /不要固定开头钩子/)
   assert.match(background.POST_SYSTEM_PROMPT, /三段式/)
   assert.match(background.POST_SYSTEM_PROMPT, /这不是 X，是 Y/)
@@ -5182,13 +5186,37 @@ test('scheduled hot-topic rewrite uses the visible post prompt and migrates the 
   }
 })
 
+test('旧版普通帖默认提示词迁移到带网感和玩梗的新版', async () => {
+  assert.equal(background.isLegacyBuiltInPostPrompt('像在群里转发时顺口的一句吐槽、疑问或小算账，别像发公告。'), true)
+  const originalChrome = globalThis.chrome
+  const originalFetch = globalThis.fetch
+  let requestBody
+  globalThis.chrome = { storage: { local: { async get() { return { xrcAiSettings: {
+    apiKey: 'sk-12345678', replyProviders: ['deepseek'],
+    postNormalPrompt: '依据热点标题和摘要，写一条像真人刷到后随手发的 X 中文短帖。只输出正文。\n网感：名词要具体，写清谁做了什么，句里留一个读者能脑补出画面的细节。像在群里转发时顺口的一句吐槽、疑问或小算账，别像发公告。',
+  } } } } } }
+  globalThis.fetch = async (_url, options) => {
+    requestBody = JSON.parse(options.body)
+    return { ok: true, async json() { return { choices: [{ message: { content: '{"skip":false,"topic":"新工具上线","post":"新工具刚上线，大家都在讨论名字。"}' } }] } } }
+  }
+  try {
+    await background.rewriteNewsPost({ title: '一个关于新工具使用方式的公开讨论' })
+    assert.match(requestBody.messages[0].content, /先找梗点再动笔/)
+    assert.match(requestBody.messages[0].content, /要会玩梗/)
+    assert.doesNotMatch(requestBody.messages[0].content, /像在群里转发时顺口的一句吐槽、疑问或小算账/)
+  } finally {
+    globalThis.chrome = originalChrome
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('普通帖按内容选择形态提示，不再预置固定开头或强制三段', async () => {
-  assert.match(background.choosePostShape(0), /只写一句短帖/)
-  assert.match(background.choosePostShape(0.2), /写一小段/)
-  assert.match(background.choosePostShape(0.4), /写两句/)
-  assert.match(background.choosePostShape(0.6), /最具体的数字/)
-  assert.match(background.choosePostShape(0.8), /顺手转发时吐槽一句/)
-  assert.match(background.choosePostShape(0.999), /可以写两段/)
+  assert.match(background.choosePostShape(0), /弹幕式短评/)
+  assert.match(background.choosePostShape(0.2), /内心 OS/)
+  assert.match(background.choosePostShape(0.4), /在群里接话/)
+  assert.match(background.choosePostShape(0.6), /第一句抛一个梗点/)
+  assert.match(background.choosePostShape(0.8), /流行句式或热梗/)
+  assert.match(background.choosePostShape(0.999), /写一小段/)
   assert.equal(background.stripLegacyPostOpening('说个暴论，别把配置表当成安全说明。', 'x'), '别把配置表当成安全说明。')
   assert.equal(background.stripLegacyPostOpening('我真心觉得别把配置表当成安全说明。'), '别把配置表当成安全说明。')
 
@@ -7901,7 +7929,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.equal(manifest.manifest_version, 3)
   assert.equal(manifest.name, '大互动智能体')
   const { X_EXTENSION_LATEST_VERSION } = await import('../../lib/community/xExtensionVersion.js')
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.53.4')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '5.53.5')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.match(content, /\$\{score\}分/)
   assert.match(backgroundSource, /SCHEDULE_PRIORITY_HINT = "按队列轮转；旧优先级分数不影响排班"/)

@@ -46,6 +46,7 @@ import { SitePresenceProvider } from './components/SitePresenceProvider'
 import HomeDiscoveryPanel from './components/HomeDiscoveryPanel'
 import HomePrimaryColumnsClient, { HomeInspirations } from './components/HomePrimaryColumnsClient'
 import HomeMasonry from './components/HomeMasonry'
+import HomeCardCarousel from './components/HomeCardCarousel'
 import HomeFilm from './components/HomeFilm'
 import HomeRechargeCard from './components/HomeRechargeCard'
 import { AVATAR_PATH } from '../../lib/auth/avatar'
@@ -476,16 +477,16 @@ function PolishedHomePage({ featuredReading, inspirations, diaryPreview, fronten
       <FestivalBanner />
       <HomeMasonry>
         <div className="home-masonry-item home-recharge-desktop">
-          <div className="flex min-w-0 flex-col gap-4">
-            <HomeRechargeCard site={rechargeSite} />
-            <HomeCodexResetCard />
-          </div>
+          <HomeCardCarousel
+            rechargeSite={rechargeSite}
+            recharge={<HomeRechargeCard site={rechargeSite} />}
+            calendar={<HomeCodexResetCard />}
+          />
         </div>
         <div className="home-masonry-item">
-          {/* 让短片跟着精选列表排版，避免多栏瀑布流将它提前填入首屏。 */}
           <div className="flex min-w-0 flex-col gap-4">
             <HomePrimaryColumnsClient featuredReading={featuredReading} />
-            <HomeFilm />
+            <div className="md:hidden"><HomeFilm /></div>
           </div>
         </div>
         <div className="home-masonry-item lg:hidden">

@@ -1,0 +1,6 @@
+{
+  "id": "oas-dashboard",
+  "activation": { "onStartup": true },
+  "name": "OAS × 智能消息联调智能体",
+  "configSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+}

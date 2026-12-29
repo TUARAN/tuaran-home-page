@@ -32,6 +32,31 @@
 .toggle { position: absolute; right: .75rem; }
 .carousel .controls { color: var(--sem-warn-ink); }
 
+@media (max-width: 767px) {
+  .controls { color: #465bd8; }
+  :global(.dark) .controls { color: #aebeff; }
+
+  .controls .dot { width: 1.125rem; }
+  .controls .dot[aria-current] { width: 1.875rem; }
+  .controls .dot::before {
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    opacity: .28;
+  }
+  .controls .dot[aria-current]::before {
+    width: 19px;
+    transform: none;
+    opacity: 1;
+  }
+  .controls .toggle {
+    position: static;
+    margin-left: .25rem;
+    opacity: .75;
+  }
+  .controls button:focus-visible { outline-offset: 0; border-radius: .375rem; }
+}
+
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); }
 .slide { grid-area: 1 / 1; display: grid; min-width: 0; }
 .slide[aria-hidden='true'] { visibility: hidden; opacity: 0; pointer-events: none; }

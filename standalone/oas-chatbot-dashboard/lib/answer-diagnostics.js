@@ -1,5 +1,6 @@
 // Shared by signed ingestion, preview and private dashboard assets. Never accept raw upstream errors.
 const labels = {
+  retry_intent: '意图识别超时 · 已重试一次',
   model_quota: '模型额度已耗尽',
   quota_paused: '额度耗尽 · 暂停调用',
   quota_restored: '模型调用已恢复',

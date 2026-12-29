@@ -365,6 +365,12 @@ function render({ summary: s, rows, next, groups = [], flow = [], quota }) {
       const name = x.parts ? (i ? '卡片' : '引导文字') : '回复'
       section.append(el('p', name + ' · 5G 终端' + laneLabels[mobile] + ' · 网页端' + laneLabels[web]))
     })
+    if (x.progress) {
+      const p = x.progress
+      section.append(el('p', '等待提示 · ' + (p.state === 'sending' ? '请求中' : states[p.state]) +
+        ' · 发起 ' + duration(p.started) + ' · 受理 ' + duration(p.accepted) + ' · 送达 ' + duration(p.delivered)))
+      section.append(el('p', '最终答复 · 受理 ' + duration(x.accepted) + ' · 送达 ' + duration(x.delivered)))
+    }
     const diagnostics = diagnosticText(x.diagnostics)
     if (diagnostics) section.append(el('p', '回答处理 · ' + diagnostics))
     const details = el('div', '')

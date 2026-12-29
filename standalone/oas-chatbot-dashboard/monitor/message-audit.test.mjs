@@ -661,3 +661,16 @@ test('quota incident is provider-wide, bounded by recovery, and excludes ordinar
   await send(env,[event(7,'model_quota')])
   assert.deepEqual((await read(env)).quota, {first:now+7,affected:1,restored:null})
 })
+test('notice receipts do not count as delivery of the answer', async () => {
+  const env = fixture()
+  const progress = {started:12000, accepted:12500, delivered:13000, state:'delivered'}
+  const answer = {...row, accepted:19999, progress}
+  assert.equal((await send(env,[answer])).status,204)
+  const {rows,summary} = await read(env)
+  assert.deepEqual(rows[0].progress,progress)
+  assert.equal(rows[0].delivered,null)
+  assert.equal(summary.delivered,0)
+  for(const bad of [{started:1},{text:'private'},{state:'unknown'},{delivered:12001}]){
+    assert.equal((await send(env,[{...answer,progress:{...progress,...bad}}])).status,400)
+  }
+})

@@ -120,6 +120,14 @@ function validParts(x) {
     ? x.state === 'delivered' && x.delivered === Math.max(...parts.map((p) => p.delivered))
     : x.state !== 'delivered' && x.delivered === null
 }
+function validProgress(p) {
+  return p && Object.keys(p).length === 4 && integer(p.started, 60000) && p.started >= 12000 &&
+    ['sending','accepted','unconfirmed','waiting','failed','rejected','read','web','web_read','delivered'].includes(p.state) &&
+    (['sending','unconfirmed'].includes(p.state) ? p.accepted === null :
+      integer(p.accepted, day) && p.accepted >= p.started) &&
+    (['read','web','web_read','delivered'].includes(p.state) ?
+      integer(p.delivered, day) && p.delivered >= p.accepted : p.delivered === null)
+}
 function valid(x, now) {
   return (
     x &&
@@ -131,7 +139,9 @@ function valid(x, now) {
         Number(Object.hasOwn(x, 'decision')) +
         Number(Object.hasOwn(x, 'safety')) +
         Number(Object.hasOwn(x, 'diagnostics')) +
+        Number(Object.hasOwn(x, 'progress')) +
         Number(Object.hasOwn(x, 'parts')) &&
+    (!Object.hasOwn(x, 'progress') || (x.state !== 'silent' && validProgress(x.progress))) &&
     (!Object.hasOwn(x, 'postback') || validPostback(x.postback, x.state)) &&
     (x.state === 'silent'
       ? !!x.postback && x.route === 'postback' && x.kind === 'none' && x.count === 0 &&

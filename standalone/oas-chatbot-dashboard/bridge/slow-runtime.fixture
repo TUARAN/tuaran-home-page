@@ -1,0 +1,64 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {makeHandler} from '../bridge-slow1448.mjs'
+import {guard} from './guard.mjs'
+import {router} from './next.mjs'
+import {uri} from '../csp-slow1448.mjs'
+import {DatabaseSync} from 'node:sqlite'
+import {Readable} from 'node:stream'
+import {randomUUID} from 'node:crypto'
+import {processMessage,notices} from './progress.mjs'
+test('AI discovery routes without a model',async t=>{
+ let calls=0
+ t.mock.method(globalThis,'fetch',async()=>{calls++;throw Error('offline')})
+ const h=guard(router('local','local'),'test')
+ for(const text of ['芒果 ai 怎么玩','芒果AI怎么玩？','芒果TV AI 有哪些玩法']){
+   const e={text,started:Date.now(),sender:randomUUID()}
+   const r=await h(e)
+   assert(r.cards?.length>1)
+ }
+ assert.equal(calls,0)
+})
+test('live classifier permits a single transient retry',async t=>{
+ let calls=0
+ t.mock.method(globalThis,'fetch',async()=>{calls++;throw new DOMException('timeout','TimeoutError')})
+ const h=guard(router('local','local'),'test')
+ const e={text:'讲个儿童故事给我听',started:Date.now(),sender:randomUUID()}
+ await processMessage({created:e.started,respond:()=>h(e)})
+ assert.equal(calls,2)
+ assert(e.diagnostics.includes('retry_intent'))
+})
+test('same inbound, notice then final, no real sends',async t=>{
+ t.mock.method(globalThis,'setInterval',()=>({unref(){}}))
+ t.mock.method(globalThis,'fetch',async()=>{throw Error('no network')})
+ const started=Promise.withResolvers(),work=Promise.withResolvers()
+ const db=new DatabaseSync(':memory:'),out=[]
+ const h=makeHandler({db,pathSecret:'local',token:'local',key:'test',enableAudit:true,
+   respond:async event=>{started.resolve();event.branch='list';return work.promise},
+   deliver:async(e,r)=>{out.push([e.contributionID,r,e.skipIntro]);e.kind='text';return {senderMsgID:randomUUID()}}})
+ const id=randomUUID()
+ const xml='<inboundMessageNotification><inboundMessage><senderAddress>tel:+8610000000000</senderAddress><destinationAddress>'+uri+'</destinationAddress><contentType>text/plain</contentType><contentEncoding>UTF-8</contentEncoding><bodyText>问题</bodyText><contributionID>'+id+'</contributionID></inboundMessage></inboundMessageNotification>'
+ const request=async()=>{
+  const req=Readable.from([Buffer.from(xml)]);let status
+  Object.assign(req,{url:'/api/mango/local/InboundMessageNotification/'+encodeURIComponent(uri),method:'POST',headers:{address:'10000000000'}})
+  await h(req,{writeHead:n=>status=n,end(){}})
+  assert.equal(status,204)
+ }
+ await request();await started.promise
+ await request()
+ await new Promise(resolve=>setTimeout(resolve,12200))
+ assert.equal(out.length,1)
+ assert(notices.includes(out[0][1].text))
+ work.resolve({text:'answer',cards:['AI写真']})
+ await new Promise(setImmediate)
+ assert.equal(out.length,2)
+ assert.equal(out[1][0],id);assert.equal(out[0][0],id)
+ assert.equal(out[1][2],true)
+ const row=JSON.parse(db.prepare('select data from audit_queue').get().data)
+ assert.equal(row.progress.state,'accepted')
+ assert(row.progress.accepted>=12000)
+ assert(row.accepted>=row.progress.accepted)
+ assert.equal(row.state,'accepted')
+ assert.equal(row.delivered,null)
+ db.close()
+})

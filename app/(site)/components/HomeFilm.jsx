@@ -36,7 +36,7 @@ function OrbitDiagram() {
   )
 }
 
-export default function HomeFilm() {
+export default function HomeFilm({ onOpenChange }) {
   const { locale } = useLocale()
   const dialog = useRef(null)
   const video = useRef(null)
@@ -47,6 +47,7 @@ export default function HomeFilm() {
     // Mount on demand while keeping play() inside the user gesture on mobile Safari.
     flushSync(() => setOpen(true))
     dialog.current.showModal()
+    onOpenChange?.(true)
     const player = video.current
     player.play().catch(() => {
       if (player.error && player === video.current) setFailed(true)
@@ -59,6 +60,7 @@ export default function HomeFilm() {
     player.removeAttribute('src')
     player.load()
     setOpen(false)
+    onOpenChange?.(false)
     setFailed(false)
   }
 

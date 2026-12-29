@@ -256,7 +256,66 @@ $('#clear-flow').onclick = () => {
   for (const field of ['decision', 'route', 'state']) form.elements[field].value = ''
   search()
 }
-function render({ summary: s, rows, next, groups = [], flow = [], quota }) {
+const fields = form.elements
+const beijingDate = ms => new Date(ms + 8 * 3600000).toISOString().slice(0, 10)
+function syncDates() {
+  const custom = fields.hours.value === 'custom'
+  const today = beijingDate(Date.now())
+  for (const input of [fields.from, fields.to]) {
+    input.disabled = input.parentElement.hidden = !custom
+    input.min = beijingDate(Date.now() - 30 * 86400000)
+    input.max = today
+    if (!input.value) input.value = today
+  }
+  fields.to.min = fields.from.value
+}
+function showDay(date) {
+  fields.hours.value = 'custom'
+  fields.from.value = fields.to.value = date
+  fields.view.value = 'messages'
+  syncDates()
+  form.requestSubmit()
+}
+function renderBreakdown(view, breakdown, s) {
+  const people = view === 'users'
+  const details = view === 'messages'
+  const labels = { messages: '上行记录', users: '用户上行统计', days: '每日上行统计' }
+  for (const btn of $('#views').children)
+    btn.setAttribute('aria-pressed', String(btn.dataset.view === view))
+  const applied = new URLSearchParams(filter)
+  const range = applied.get('hours')
+  const period = range === 'custom'
+    ? [applied.get('from'), applied.get('to')].filter((day,i,a)=>!i || day !== a[0]).join(' 至 ')
+    : [...fields.hours.options].find(o=>o.value === range)?.textContent
+  $('#scope-count').textContent = period + ' · 上行 ' + s.total + ' 条 · 已处理 ' + s.processed + ' 条 · 仅记录 ' + s.silent + ' 条 · ' + s.users + ' 位用户'
+  $('#records-title').textContent = labels[view]
+  $('#records-note').textContent = details ? '北京时间 · 展开查看耗时和用量，点击会话编号筛选'
+    : people ? '按上行条数降序 · 点击用户查看明细，未记录身份的消息不计入人数'
+      : '北京时间 · 只列有上行的日期，点击查看当日明细'
+  $('#breakdown').hidden = details
+  $('#detail-list').hidden = !details
+  $('#axis').textContent = people ? '上行用户' : '日期'
+  $('#unique').hidden = people
+  $('#aggregate').replaceChildren(...breakdown.map(item => {
+    const tr = el('tr','')
+    const first = el('td','')
+    if (people && !item.actor) first.textContent = '用户未记录'
+    else {
+      const button = el('button', people
+        ? (item.mask ? item.mask + ' · ' : '') + '用户 ' + item.actor.slice(0,10)
+        : item.date)
+      button.onclick = () => people ? track([item.actor]) : showDay(item.date)
+      first.append(button)
+    }
+    tr.append(first)
+    if (!people) tr.append(el('td',item.users))
+    for (const key of ['total','processed','silent','accepted','delivered','errors']) tr.append(el('td',item[key]))
+    tr.append(el('td',time(item.latest)))
+    return tr
+  }))
+}
+function render({ summary: s, rows, next, groups = [], flow = [], quota, view = 'messages', breakdown = [] }) {
+  renderBreakdown(view, breakdown, s)
   const alert = $('#model-quota')
   alert.hidden = !quota
   if (quota) {
@@ -466,8 +525,9 @@ function render({ summary: s, rows, next, groups = [], flow = [], quota }) {
     )
     body.append(row, more)
   }
-  $('#empty').hidden = rows.length > 0
-  $('#page').textContent = '第 ' + cursors.length + ' 页 · 本页 ' + rows.length + ' 条'
+  const size = view === 'messages' ? rows.length : breakdown.length
+  $('#empty').hidden = size > 0
+  $('#page').textContent = '第 ' + cursors.length + ' 页 · 本页 ' + size + (view === 'messages' ? ' 条' : ' 组')
   $('#previous').disabled = cursors.length === 1
   $('#next').disabled = !next
   nextCursor = next
@@ -503,19 +563,16 @@ async function load(target = cursors, query = filter) {
     filter = query
     cursors = target
     render(data)
-    notice.textContent =
-      '查询时间 ' +
-      time(Date.now()) +
-      ' · 最近一次入队 ' +
-      (data.rows.length ? time(data.rows[0].created) : '—') +
-      '（本页）'
+    notice.textContent = '查询时间 ' + time(Date.now()) + ' · 北京时间 · 汇总包含所选范围内全部分页'
   } catch {
     if (seq !== request) return
     actors = new URLSearchParams(filter).getAll('actor')
     const applied = new URLSearchParams(filter)
     for (const select of form.querySelectorAll('select'))
       select.value = applied.get(select.name) || select.options[0].value
-    form.elements.sid.value = applied.get('sid') || ''
+    for (const key of ['sid','from','to','id','view'])
+      fields[key].value = applied.get(key) || (key === 'view' ? 'messages' : '')
+    syncDates()
     notice.className = 'error'
     notice.textContent = '审计数据读取失败，结果未更新。请稍后刷新。'
   }
@@ -525,12 +582,10 @@ let lookupSeq = 0
 function track(ids, sid = '') {
   lookupSeq++
   actors = ids
-  for (const field of form.elements) {
-    if (field.name) field.value = field.name === 'hours' ? '720' : ''
-  }
+  fields.view.value = 'messages'
   form.elements.sid.value = sid
   $('#phone').value = ''
-  search()
+  form.requestSubmit()
 }
 $('#all-users').onclick = () => track([])
 $('#lookup').onsubmit = async (e) => {
@@ -569,6 +624,8 @@ $('#lookup').onsubmit = async (e) => {
   }
 }
 function search() {
+  syncDates()
+  if (!form.reportValidity()) return
   lookupSeq++
   $('#lookup-result').textContent = ''
 
@@ -583,13 +640,22 @@ function search() {
   load([''], params.toString())
 }
 form.onchange = (event) => {
-  if (event.target.matches('select')) form.requestSubmit()
+  syncDates()
+  if (event.target.matches('select,input[type=date]') && form.checkValidity()) form.requestSubmit()
 }
 form.onsubmit = (e) => {
   e.preventDefault()
   search()
 }
+for (const button of $('#views').children) button.onclick = () => {
+  if (!form.reportValidity()) return
+  fields.view.value = button.dataset.view
+  search()
+}
 form.onreset = () => {
+  fields.view.value = 'messages'
+  $('#phone').value = ''
+  lookupSeq++
   form.elements.sid.value = ''
   actors = []
   setTimeout(search, 0)
@@ -599,7 +665,7 @@ $('#next').onclick = () => load([...cursors, nextCursor])
 $('#previous').onclick = () => load(cursors.slice(0, -1))
 setInterval(() => {
   if (
-    !document.hidden &&
+    !document.hidden && !form.contains(document.activeElement) && form.checkValidity() &&
     actors.join() === new URLSearchParams(filter).getAll('actor').join() &&
     $('#auto').checked &&
     cursors.length === 1 &&

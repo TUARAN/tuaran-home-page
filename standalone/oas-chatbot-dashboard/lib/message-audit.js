@@ -248,11 +248,31 @@ export async function ingest(request, env, headers) {
 }
 export async function listAudit(url, env, headers) {
   const p = url.searchParams
-  const hours = Number(p.get('hours') || 24)
   const invalid = () => new Response(null, { status: 400, headers })
-  if (![1, 24, 168, 720].includes(hours)) return invalid()
-  const args = [Date.now() - hours * 3600000]
-  const conditions = ['created>=?']
+  const now = Date.now()
+  const zone = 8 * 3600000
+  const today = Math.floor((now + zone) / day) * day - zone
+  const range = p.get('hours') || '24'
+  const view = p.get('view') || 'messages'
+  if (!['messages', 'users', 'days'].includes(view)) return invalid()
+  const args = []
+  const conditions = []
+  if (range === 'custom' || range === 'today' || range === 'yesterday') {
+    const parseDay = value => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN
+      const date = Date.parse(value + 'T00:00:00Z')
+      return Number.isFinite(date) && new Date(date).toISOString().startsWith(value) ? date - zone : NaN
+    }
+    const start = range === 'custom' ? parseDay(p.get('from')) : today - (range === 'yesterday' ? day : 0)
+    const end = range === 'custom' ? parseDay(p.get('to')) : start
+    if (!(start >= today - 30 * day && start <= end && end <= today)) return invalid()
+    conditions.push('created>=?', 'created<?')
+    args.push(Math.max(start, now - 30 * day), end + day)
+  } else {
+    if (!['1','24','168','720'].includes(range)) return invalid()
+    args.push(now - Number(range) * 3600000)
+    conditions.push('created>=?')
+  }
   for (const [key, allowed] of Object.entries({ state: states, route: routes, kind: kinds })) {
     const value = p.get(key)
     if (!value) continue
@@ -292,17 +312,22 @@ export async function listAudit(url, env, headers) {
   }
   const db = getD1(env)
   const where = ' FROM mango_audit WHERE ' + conditions.join(' AND ')
+  const measures = `COUNT(*) total,
+    COUNT(DISTINCT json_extract(data,'$.user.actor')) users,
+    COUNT(CASE WHEN state <> 'silent' THEN json_extract(data,'$.process') END) processed,
+    COUNT(CASE WHEN state='silent' THEN 1 END) silent,
+    COUNT(CASE WHEN accepted_ms IS NOT NULL OR state='accepted' THEN 1 END) accepted,
+    COUNT(CASE WHEN delivered_ms IS NOT NULL OR (state='web' AND json_type(data,'$.parts') IS NULL) THEN 1 END) delivered,
+    COUNT(CASE WHEN state IN ('failed','rejected','expired','interrupted') THEN 1 END) errors`
   const summary = db
     .prepare(
-      `SELECT COUNT(*) total,
+      `SELECT ${measures},
     COUNT(json_extract(data,'$.safety.level')) assessed,
     COUNT(DISTINCT json_extract(data,'$.safety.sid')) sessions,
     COUNT(CASE WHEN json_extract(data,'$.safety.level')='review' THEN 1 END) review,
     COUNT(CASE WHEN json_extract(data,'$.safety.level')='high' THEN 1 END) high,
     COUNT(CASE WHEN json_extract(data,'$.safety.action') IN ('safe','deny') THEN 1 END) protected,
-    COUNT(CASE WHEN accepted_ms IS NOT NULL OR state='accepted' THEN 1 END) accepted,
-    COUNT(CASE WHEN delivered_ms IS NOT NULL OR (state='web' AND json_type(data,'$.parts') IS NULL) THEN 1 END) delivered,AVG(delivered_ms) mean,AVG(accepted_ms) apiMean,
-    SUM(CASE WHEN state IN ('failed','rejected','expired','interrupted') THEN 1 ELSE 0 END) errors` +
+    AVG(delivered_ms) mean,AVG(accepted_ms) apiMean` +
         where,
     )
     .bind(...args)
@@ -325,16 +350,26 @@ export async function listAudit(url, env, headers) {
     )
     .bind(...args)
   const before = p.get('before')
-  let cursor = ''
-  if (before) {
-    if (!/^\d{13}:[a-f0-9]{32}$/.test(before)) return invalid()
-    const [time, key] = before.split(':')
-    cursor = ' AND (created,id)<(?,?)'
-    args.push(Number(time), key)
+  let page, offset = 0
+  if (view === 'messages') {
+    let cursor = ''
+    if (before) {
+      if (!/^\d{13}:[a-f0-9]{32}$/.test(before)) return invalid()
+      const [time, key] = before.split(':')
+      cursor = ' AND (created,id)<(?,?)'
+      args.push(Number(time), key)
+    }
+    page = db.prepare('SELECT data' + where + cursor + ' ORDER BY created DESC,id DESC LIMIT 51').bind(...args)
+  } else {
+    if (before && !/^\d{1,8}$/.test(before)) return invalid()
+    offset = Number(before || 0)
+    const axis = view === 'users'
+      ? "json_extract(data,'$.user.actor') actor, MAX(json_extract(data,'$.user.mask')) mask"
+      : "date(created/1000,'unixepoch','+8 hours') date"
+    const order = view === 'users' ? 'actor ORDER BY total DESC, actor' : 'date ORDER BY date DESC'
+    page = db.prepare('SELECT ' + axis + ', MAX(created) latest, ' + measures + where +
+      ' GROUP BY ' + order + ' LIMIT 51 OFFSET ?').bind(...args, offset)
   }
-  const page = db
-    .prepare('SELECT data' + where + cursor + ' ORDER BY created DESC,id DESC LIMIT 51')
-    .bind(...args)
   // Provider-wide status must not change with a user, route or page filter.
   const quota = db.prepare(`WITH events AS (
     SELECT created,
@@ -350,11 +385,14 @@ export async function listAudit(url, env, headers) {
   SELECT min(created) AS first, count(*) AS affected, max(restored) AS restored
   FROM events CROSS JOIN bounds WHERE hit AND (prior IS NULL OR created > prior)`).bind(Date.now() - 30 * day)
   const [totals, items, grouped, paths, incident] = await db.batch([summary, page, groups, flow, quota])
-  const rows = items.results.slice(0, 50).map((x) => JSON.parse(x.data))
+  const records = items.results.slice(0, 50)
+  const rows = view === 'messages' ? records.map((x) => JSON.parse(x.data)) : []
   const last = rows.at(-1)
   return Response.json(
     {
       summary: totals.results[0],
+      view,
+      breakdown: view === 'messages' ? [] : records,
       quota: incident.results[0]?.affected ? incident.results[0] : null,
       groups: grouped.results,
       flow: paths.results,
@@ -363,7 +401,7 @@ export async function listAudit(url, env, headers) {
         const { actor, mask, incoming, outgoing } = user
         return { ...row, user: { actor, mask, incoming, outgoing } }
       }),
-      next: items.results.length > 50 ? last.created + ':' + last.id : null,
+      next: items.results.length <= 50 ? null : last ? last.created + ':' + last.id : String(offset + 50),
     },
     { headers },
   )

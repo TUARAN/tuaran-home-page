@@ -137,7 +137,11 @@ test('audit uses one set of filters and a collapsed branch table separate from m
   assert.match(html, /<details id="branch-breakdown">[\s\S]*?<tbody id="groups"><\/tbody>/)
   assert.match(html, /<tbody id="messages"><\/tbody>/)
   assert.match(js, /const body = \$\('#messages'\)/)
-  assert.match(js, /event.target.matches\('select'\).*form.requestSubmit/)
+  assert.match(js, /event.target.matches\('select,input\[type=date\]'\).*form.requestSubmit/)
+  assert.match(html, /value="today" selected/)
+  assert.match(html, /data-view="users"[\s\S]*data-view="days"/)
+  assert.match(html, /id="aggregate"/)
+  assert.doesNotMatch(js.slice(js.indexOf('function track('),js.indexOf("$('#all-users').onclick")),/720/)
   assert.doesNotMatch(js, /const cards = groups.map/)
 })
 
@@ -274,6 +278,11 @@ test('user trace keeps only approved topics and scopes old and new rows by actor
   assert.equal(view.groups[0].total, 2)
   assert.equal(view.flow[0].total, 2)
   assert.ok(!JSON.stringify(view).includes(lookup))
+  const users = await read(env, 'view=users&actor=' + actor)
+  assert.equal(users.breakdown[0].mask,user.mask)
+  assert.equal(users.breakdown[0].total,2)
+  assert.ok(!JSON.stringify(users).includes(lookup))
+  assert.ok(!JSON.stringify(users).includes(phone))
   env.MANGO_AUDIT_LOOKUP_KEY = secret
   env.DASH_AUTH = JSON.stringify({ login: 'tester:fixture', key: randomUUID() })
   const origin = new URL(path).origin
@@ -636,6 +645,9 @@ test('postback audit keeps only codes, silent events never count as deliveries',
   assert.equal(ok.status, 204)
   assert.equal(ok.headers.get('X-Mango-Postback'), '1')
   const data = await read(env, 'state=silent')
+  assert.equal(data.summary.silent, 1)
+  assert.equal(data.summary.processed, 0)
+  assert.equal((await read(env, 'state=silent&view=users')).breakdown[0].silent, 1)
   assert.equal(data.rows.length, 1)
   assert.equal(data.summary.accepted, 0)
   assert.equal(data.summary.errors, 0)
@@ -673,4 +685,50 @@ test('notice receipts do not count as delivery of the answer', async () => {
   for(const bad of [{started:1},{text:'private'},{state:'unknown'},{delivered:12001}]){
     assert.equal((await send(env,[{...answer,progress:{...progress,...bad}}])).status,400)
   }
+})
+
+test('Beijing day boundaries, selected user and filters apply to both grouping axes', async t => {
+  const env = fixture()
+  const midnight = Date.parse('2026-12-28T16:00:00Z')
+  t.mock.method(Date, 'now', () => midnight + 3600000)
+  const actor = 'e'.repeat(32)
+  const entries = [-1,0,2,3].map((offset,i) => ({
+    ...row, created:midnight+offset, id:String(i).repeat(32),
+    ...(i===3 ? {process:null} : {user:{actor}}),
+  }))
+  assert.equal((await send(env,entries)).status,204)
+  const today = await read(env,'hours=today&view=users')
+  assert.equal(today.summary.total,3)
+  assert.equal(today.summary.users,1)
+  assert.equal(today.summary.processed,2)
+  assert.deepEqual(today.breakdown.map(x=>[x.actor,x.total]),[[actor,2],[null,1]])
+  assert.equal((await read(env,'hours=yesterday')).summary.total,1)
+  assert.equal((await read(env,'hours=24')).summary.total,4)
+  const params = 'hours=custom&from=2026-12-28&to=2026-12-29&actor='+actor+'&route=help'
+  const days = await read(env,params+'&view=days')
+  assert.deepEqual(days.breakdown.map(x=>[x.date,x.total]),[['2026-12-29',2],['2026-12-28',1]])
+  assert.equal((await read(env,params)).rows.length,days.summary.total)
+  assert.equal((await read(env,params+'&state=failed')).summary.total,0)
+  assert.equal((await read(env,params.replace('to=2026-12-29','to=2026-12-28'))).summary.total,1)
+  for (const query of ['view=days&before=-1','view=phones','hours=custom','hours=custom&from=2026-11-31&to=2026-12-29',
+    'hours=custom&from=2026-12-29&to=2026-12-28','hours=custom&from=2026-12-01&to=2026-12-30']) {
+    assert.equal((await listAudit(new URL(path+'?'+query),env,{})).status,400)
+  }
+})
+test('user totals and masking are independent of 50-row pages', async () => {
+  const env = fixture()
+  const entries = Array.from({length:60},(_,i)=>({
+    ...row, id:i.toString(16).padStart(32,'0'),
+    user:{actor:(i%55).toString(16).padStart(32,'0')},
+  }))
+  for (const batch of [entries.slice(0,30),entries.slice(30)]) assert.equal((await send(env,batch)).status,204)
+  const a=await read(env,'view=users')
+  assert.equal(a.breakdown.length,50)
+  assert.equal(a.breakdown[0].total,2)
+  assert.equal(a.summary.users,55)
+  const b=await read(env,'view=users&before='+a.next)
+  assert.equal(b.next,null)
+  assert.deepEqual(a.summary,b.summary)
+  assert.equal(new Set([...a.breakdown,...b.breakdown].map(x=>x.actor)).size,55)
+  assert.equal([...a.breakdown,...b.breakdown].reduce((n,x)=>n+x.total,0),60)
 })

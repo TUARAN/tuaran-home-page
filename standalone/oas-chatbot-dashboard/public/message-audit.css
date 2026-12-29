@@ -539,3 +539,19 @@ td:first-child small {
   #trial-result li + li::before { content: none; }
   .history-heading h3 { flex: 1 0 auto; }
 }
+
+#filters [hidden], #detail-list[hidden], #breakdown[hidden] { display: none; }
+#filters label:has(input[type=date]) { min-width: 152px; }
+.audit-switch { margin-top: 18px; gap: 10px; }
+#views { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+#views button { background: transparent; color: var(--dim); border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
+#views button[aria-pressed=true] { border-color: var(--mint); color: var(--mint); }
+#scope-count { font-size: 14px; line-height: 1.8; font-weight: 500; }
+#breakdown :is(td, th):not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+#breakdown td { padding-block: 8px; }
+#breakdown button { padding: 3px 0; min-height: 32px; border: none; color: var(--mint); background: transparent; }
+#breakdown button:hover { text-decoration: underline; }
+@media (max-width: 500px) {
+  #views button { padding-inline: 9px; }
+  #filters label:has(input[type=date]) { min-width: min(145px, 100%); }
+}

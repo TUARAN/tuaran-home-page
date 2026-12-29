@@ -1,45 +1,47 @@
-.carousel {
-  border-radius: 1.375rem;
-  background: var(--site-panel-strong);
-  box-shadow: inset 0 0 0 1px var(--site-line);
-}
+.carousel { position: relative; }
 
 .controls {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
   display: flex;
-  align-items: center;
-  gap: .25rem;
-  padding: .45rem .65rem;
+  justify-content: center;
+  pointer-events: none;
+  color: var(--site-muted);
 }
 
 .controls button {
   display: grid;
   place-items: center;
-  min-height: 2rem;
-  min-width: 2rem;
-  padding-inline: clamp(.4rem, 1vw, .85rem);
-  border-radius: 999px;
-  color: var(--site-muted);
-  font-size: .8125rem;
-  font-weight: 600;
+  width: 1.75rem;
+  height: 2rem;
+  pointer-events: auto;
+  border-radius: 50%;
 }
-
-.controls button:last-child { margin-left: auto; padding: 0; }
-.controls button:hover { color: var(--site-ink); }
-.controls button:focus-visible { outline: 2px solid var(--sem-warn-line); }
-.controls button[aria-pressed='true'] {
-  color: var(--sem-warn-ink);
-  background: var(--sem-warn-bg);
+.controls button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.dot::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .45;
 }
+.dot[aria-current]::before, .dot:hover::before { opacity: 1; }
+.dot[aria-current]::before { transform: scale(1.35); }
+.toggle { position: absolute; right: .75rem; }
+.carousel .controls { color: var(--sem-warn-ink); }
 
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); }
 .slide { grid-area: 1 / 1; display: grid; min-width: 0; }
 .slide[aria-hidden='true'] { visibility: hidden; opacity: 0; pointer-events: none; }
 .slide > :is(aside, section) > :first-child {
   height: 100%;
+  padding-bottom: 2rem;
   grid-template-rows: auto 1fr auto;
 }
-.slide > figure { display: flex; flex-direction: column; }
-.slide > figure > button { flex-grow: 1; }
+.slide > figure { display: flex; flex-direction: column; padding-bottom: 1.5rem; }
+.slide > figure > button { flex: 1; aspect-ratio: auto; min-height: 8rem; }
 
 @media (prefers-reduced-motion: no-preference) {
   .slide { transition: opacity .25s ease; }

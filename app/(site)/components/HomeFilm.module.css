@@ -58,7 +58,7 @@
   right: -3%;
   translate: 0 -50%;
   width: 62%;
-  height: auto;
+  height: 100%;
   color: color-mix(in srgb, var(--site-ink) 73%, var(--orbit-accent));
 }
 
@@ -139,14 +139,16 @@
 
 @media (max-width: 767px) {
   .film {
-    margin: .25rem .9rem .5rem;
-    border-radius: .625rem;
-    box-shadow: none;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    border: 0;
+    background: transparent;
   }
-  .cover { border-radius: .625rem .625rem 0 0; }
+  .cover { flex: 1; aspect-ratio: auto; min-height: 8rem; padding: .25rem 2%; }
   .credit {
-    margin-inline: .85rem;
-    padding-block: .6rem;
+    margin-inline: 0;
+    padding-block: .4rem 0;
     font-size: .6875rem;
   }
 }

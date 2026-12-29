@@ -72,7 +72,7 @@ export default function HomeCodexResetCard({ mobile = false }) {
   const summary = subline ? `${headline} · ${subline}` : headline
 
   return (
-    <section className={mobile ? "flex flex-1" : styles.promo} aria-label="Codex 重置日历">
+    <section className={mobile ? "flex flex-1" : `${styles.promo} ${styles.calendar}`} aria-label="Codex 重置日历">
       <Link
         href={CODEX_RESET_PATH}
         className={mobile ? "flex min-w-0 flex-1 flex-col gap-2 no-underline" : styles.card}

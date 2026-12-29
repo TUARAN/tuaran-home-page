@@ -19,6 +19,12 @@ const headers = {
   'X-Frame-Options': 'DENY',
 }
 
+const readerPaths = new Set([
+  '/', '/index.html', '/overview', '/details', '/login', '/api/summary', '/api/history', '/api/status',
+  '/overview.css', '/overview.js', '/panel.css', '/panel.js', '/charts.js', '/vendor/echarts.min.js',
+  '/app.js', '/monitor.js', '/monitor.css', '/styles.css', '/data.js',
+])
+
 const auditLogin = '/login?next=/message-audit'
 
 function form(audit, failed = false, overview = false) {
@@ -35,6 +41,7 @@ input,button{display:block;font:inherit;padding:12px;width:100%;border:1px solid
 button{background:#17677e;color:white;font-weight:600;border:0;margin:25px 0 0;cursor:pointer}p{color:#a33a34}
 </style></head><body><form action="${audit ? auditLogin : overview ? '/login?next=/overview' : '/login'}" method="post">
 <small>OAS × ${audit ? '芒果卡' : 'CHATBOT'}　/　${title}</small><h1>登录查看${title}</h1>
+${audit ? '<p>消息审计和自动测试需使用管理账号。</p>' : ''}
 <label>账号<input name="username" autocomplete="username" maxlength="100" required></label>
 <label>密码<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label>
 ${failed ? '<p role="alert">账号或密码不正确</p>' : ''}<button>登录</button></form></body></html>`,
@@ -116,14 +123,17 @@ async function route({ request, env, next }) {
   if (read && path === '/robots.txt') return next()
   if (path === '/api/mango-audit' && request.method === 'POST') return ingest(request, env, headers)
   if (!env.DASH_AUTH) return new Response('Login unavailable', { status: 503, headers })
-  const { login, key } = JSON.parse(env.DASH_AUTH)
+  const { login, key, reader } = JSON.parse(env.DASH_AUTH)
   if (!login?.includes(':') || !key || key.length < 32) return new Response(null, { status: 503, headers })
   const mac = await crypto.subtle.importKey('raw', bytes(key), { name: 'HMAC', hash: 'SHA-256' }, false, [
     'sign',
     'verify',
   ])
   const sign = (s) => crypto.subtle.sign('HMAC', mac, bytes(s))
-  const session = (t) => 'session:' + url.host + ':' + login + ':' + t
+  const hasReader = typeof reader === 'string' && /^[^:]+:.+$/.test(reader) && reader !== login
+  const session = (t, viewer) => viewer
+    ? 'reader:' + url.host + ':' + reader + ':' + t
+    : 'session:' + url.host + ':' + login + ':' + t
   const visit = request.method === 'POST' && url.pathname === '/api/visit'
   if (request.method === 'POST' && request.headers.get('Origin') !== url.origin)
     return new Response(null, { status: 403, headers })
@@ -153,21 +163,15 @@ async function route({ request, env, next }) {
     const data = await request.formData()
     const user = data.get('username'),
       pass = data.get('password')
-    if (
-      !user ||
-      user.includes(':') ||
-      !pass ||
-      !(await crypto.subtle.verify(
-        'HMAC',
-        mac,
-        await sign('login:' + login),
-        bytes('login:' + user + ':' + pass),
-      ))
-    )
-      return form(audit, true, overview)
+    if (!user || user.includes(':') || !pass) return form(audit, true, overview)
+    const supplied = bytes('login:' + user + ':' + pass)
+    const matches = async (account) => crypto.subtle.verify('HMAC', mac, await sign('login:' + account), supplied)
+    const viewer = !(await matches(login))
+    if (viewer && (!hasReader || !(await matches(reader)))) return form(audit, true, overview)
+    if (viewer && audit) return form(true, true, false)
     const expires = Date.now() + 1000 * seconds
     return redirect(
-      expires + '.' + btoa(String.fromCharCode(...new Uint8Array(await sign(session(expires))))),
+      expires + '.' + btoa(String.fromCharCode(...new Uint8Array(await sign(session(expires, viewer))))),
       destination,
     )
   }
@@ -180,20 +184,29 @@ async function route({ request, env, next }) {
       .find((x) => x.startsWith(cookie + '='))
       ?.slice(cookie.length + 1) || ''
   const parts = /^(\d{13})\.([A-Za-z0-9+/]{43}=)$/.exec(raw)
-  if (
-    !parts ||
-    Number(parts[1]) <= Date.now() ||
-    !(await crypto.subtle.verify(
-      'HMAC',
-      mac,
-      Uint8Array.from(atob(parts[2]), (c) => c.charCodeAt(0)),
-      bytes(session(parts[1])),
-    ))
-  ) {
+  const valid = async (viewer) => parts && Number(parts[1]) > Date.now() &&
+    crypto.subtle.verify('HMAC', mac, Uint8Array.from(atob(parts[2]), (c) => c.charCodeAt(0)),
+      bytes(session(parts[1], viewer)))
+  const admin = await valid(false)
+  const viewer = !admin && hasReader && await valid(true)
+  if (!admin && !viewer) {
     if (path === '/message-audit')
       return new Response(null, { status: 303, headers: { ...headers, Location: auditLogin, 'X-Mango-Parts': '1', 'X-Mango-Loop': '1', 'X-Mango-Memory': '1', 'X-Mango-Postback': '1', 'X-Mango-Progress': '1', 'X-Mango-Menu': '1' } })
     if (overview || ['/details', '/login'].includes(path)) return form(audit, false, overview)
     return new Response(null, { status: 401, headers })
+  }
+  if (viewer) {
+    if (read && path === '/message-audit')
+      return new Response(null, { status: 303, headers: { ...headers, Location: auditLogin } })
+    if (read && path === '/login') return form(audit, false, overview)
+    if (!visit && (!read || !readerPaths.has(path))) return new Response(null, { status: 403, headers })
+    if (path === '/details' || overview) {
+      const asset = privateAssets.get(overview ? '/reader-overview' : '/reader-details')
+      if (!asset) return new Response(null, { status: 503, headers })
+      return new Response(request.method === 'HEAD' ? null : asset[1], {
+        headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' },
+      })
+    }
   }
   if (visit) {
     if (await limited(env, request, sign, 'visit')) return new Response(null, { status: 429, headers })

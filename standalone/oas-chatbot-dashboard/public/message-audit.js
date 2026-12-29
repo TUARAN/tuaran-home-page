@@ -1,3 +1,4 @@
+import { postbackText } from '../lib/audit-postback.js'
 import { diagnosticText } from '../lib/answer-diagnostics.js'
 import { decisions, graph, flowLayout, flowOption, matchesTrial } from './intent-flow.js'
 
@@ -15,6 +16,7 @@ function memoryText(s) {
 
 const form = $('#filters')
 const states = {
+  silent: '仅记录',
   queued: '排队中',
   processing: '处理中',
   accepted: '已受理',
@@ -32,6 +34,7 @@ const states = {
   unconfirmed: '受理待确认',
 }
 const routes = {
+  postback: '按钮事件',
   safety: '安全处置',
   reset: '重置会话',
   business: '业务问答',
@@ -60,7 +63,7 @@ const routes = {
   fallback: '降级',
   unknown: '未记录',
 }
-const kinds = { text: '文字', single: '单卡', carousel: '横滑卡片', unknown: '未记录' }
+const kinds = { none: '未下发', text: '文字', single: '单卡', carousel: '横滑卡片', unknown: '未记录' }
 const success = new Set(['delivered', 'web', 'web_read', 'read', 'mixed', 'mixed_read'])
 const laneLabels = { none: '无回执', failed: '未送达', pending: '待确认', delivered: '已送达', read: '已读' }
 const errors = new Set(['failed', 'rejected', 'expired', 'interrupted'])
@@ -420,6 +423,11 @@ function render({ summary: s, rows, next, groups = [], flow = [] }) {
       )
     }
     const routeCell = el('td', routes[x.route])
+    if (x.postback) {
+      const { source, detail } = postbackText(x.postback)
+      routeCell.append(el('small', source))
+      section.append(el('p', source + ' · ' + detail))
+    }
     if (diagnostics) routeCell.append(el('small', diagnostics))
     row.append(
       arrived,

@@ -10,7 +10,11 @@ export const mangoHarness = `
   </header>
   <div class="harness-log">
     <h3>迭代记录 <small>北京时间 · 新到旧</small></h3>
-    <details open><summary>12 月 29 日 08:54 · cards1229b · 玩法详情配卡</summary>
+    <details open><summary>12 月 29 日 · post1444 · 按钮回传隔离验证</summary>
+      <p>底部菜单、卡片和悬浮按钮按来源和关键词分流。回复按钮使用登记过的关键词，点「问问详情」只回说明，手动提问仍可配卡。网页操作、旧绑定菜单、异常和未知指令只记审计。</p>
+      <p>隔离测试覆盖 UTF-8、Base64、重复回调、静默操作和详情防重复推卡。未发送短信。实际按钮是否上行到 OAS、终端展示与投递回执待真机核对。</p>
+    </details>
+    <details><summary>12 月 29 日 08:54 · cards1229b · 玩法详情配卡</summary>
       <p>158 项回归通过。正式预览 6 条，直接提问和口语描述都匹配了共创画室卡片。AI 全身入镜暂无可用卡片。预览未下发短信。</p>
     </details>
     <details><summary>12 月 29 日 08:53 · receipt1440 · 5G 与网页端分别记录</summary>

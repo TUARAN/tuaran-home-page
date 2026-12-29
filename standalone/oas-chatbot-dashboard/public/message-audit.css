@@ -17,6 +17,14 @@ body {
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
+#model-quota {
+  border-left: 3px solid currentColor;
+  padding: 8px 12px;
+  color: #ffca8a;
+  background: #242134;
+  font-size: 13px;
+}
+#model-quota.restored { color: var(--mint); background: #112729; }
 main {
   width: min(1260px, 94%);
   margin: auto;

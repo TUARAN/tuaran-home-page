@@ -256,7 +256,15 @@ $('#clear-flow').onclick = () => {
   for (const field of ['decision', 'route', 'state']) form.elements[field].value = ''
   search()
 }
-function render({ summary: s, rows, next, groups = [], flow = [] }) {
+function render({ summary: s, rows, next, groups = [], flow = [], quota }) {
+  const alert = $('#model-quota')
+  alert.hidden = !quota
+  if (quota) {
+    const status = quota.restored ? '模型调用已恢复 · ' + time(quota.restored) : '模型额度已耗尽 · 尚未检测到恢复，请联系开发人员'
+    alert.classList.toggle('restored', Boolean(quota.restored))
+    alert.textContent = status + '　｜　近 30 天全站最近一次额度事件 · 首次记录 ' +
+      time(quota.first) + ' · 影响 ' + quota.affected + ' 条消息（含本地降级）'
+  }
   try {
     renderFlow(flow, s.total)
   } catch {

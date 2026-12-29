@@ -325,12 +325,27 @@ export async function listAudit(url, env, headers) {
   const page = db
     .prepare('SELECT data' + where + cursor + ' ORDER BY created DESC,id DESC LIMIT 51')
     .bind(...args)
-  const [totals, items, grouped, paths] = await db.batch([summary, page, groups, flow])
+  // Provider-wide status must not change with a user, route or page filter.
+  const quota = db.prepare(`WITH events AS (
+    SELECT created,
+      (instr(data, '"model_quota"') > 0 OR instr(data, '"quota_paused"') > 0) AS hit,
+      (instr(data, '"quota_restored"') > 0 OR json_extract(data, '$.safety.tokens') > 0) AS success
+    FROM mango_audit WHERE created >= ?
+  ), last_hit AS (SELECT max(created) AS at FROM events WHERE hit),
+  bounds AS (
+    SELECT max(CASE WHEN success AND NOT hit AND created < at THEN created END) AS prior,
+           min(CASE WHEN success AND NOT hit AND created > at THEN created END) AS restored
+    FROM events CROSS JOIN last_hit
+  )
+  SELECT min(created) AS first, count(*) AS affected, max(restored) AS restored
+  FROM events CROSS JOIN bounds WHERE hit AND (prior IS NULL OR created > prior)`).bind(Date.now() - 30 * day)
+  const [totals, items, grouped, paths, incident] = await db.batch([summary, page, groups, flow, quota])
   const rows = items.results.slice(0, 50).map((x) => JSON.parse(x.data))
   const last = rows.at(-1)
   return Response.json(
     {
       summary: totals.results[0],
+      quota: incident.results[0]?.affected ? incident.results[0] : null,
       groups: grouped.results,
       flow: paths.results,
       rows: rows.map(({ user, ...row }) => {

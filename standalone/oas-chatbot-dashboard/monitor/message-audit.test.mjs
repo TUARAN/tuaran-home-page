@@ -646,3 +646,18 @@ test('postback audit keeps only codes, silent events never count as deliveries',
   }
   assert.equal((await send(env, [{ ...silent, delivered: 1 }])).status, 400)
 })
+
+test('quota incident is provider-wide, bounded by recovery, and excludes ordinary failures', async () => {
+  const env = fixture()
+  function event(i, code) {
+    return { ...row, created: now + i, id: i.toString(16).padStart(32, '0'), diagnostics: [code] }
+  }
+  assert.equal((await send(env, [event(1,'intent_timeout'),event(2,'model_rate')])).status,204)
+  assert.equal((await read(env)).quota, null)
+  await send(env, [event(3,'model_quota'),event(4,'quota_paused'),event(5,'intent_error')])
+  assert.deepEqual((await read(env,'state=failed')).quota, {first:now+3,affected:2,restored:null})
+  await send(env,[event(6,'quota_restored')])
+  assert.deepEqual((await read(env)).quota, {first:now+3,affected:2,restored:now+6})
+  await send(env,[event(7,'model_quota')])
+  assert.deepEqual((await read(env)).quota, {first:now+7,affected:1,restored:null})
+})

@@ -15,7 +15,7 @@ const states = [
   'rejected',
   'expired',
   'interrupted',
-  'web',
+  'web', 'web_read', 'read', 'mixed', 'mixed_read',
 ]
 const routes = [
   'safety',
@@ -66,6 +66,33 @@ const bytes = (s) => new TextEncoder().encode(s)
 const decode = (s) =>
   Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))
 const integer = (n, max) => Number.isSafeInteger(n) && n >= 0 && n <= max
+const sent = new Set(['delivered', 'web', 'read', 'web_read', 'mixed', 'mixed_read'])
+const laneStates = new Set(['none', 'pending', 'failed', 'delivered', 'read'])
+function validChannels(x) {
+  const parts = x.parts || [x]
+  if (!Array.isArray(x.channels) || x.channels.length !== parts.length) return false
+  const via = new Set()
+  let allRead = true
+  for (const [i, p] of parts.entries()) {
+    const pair = x.channels[i]
+    if (!pair || Object.keys(pair).length !== 2 || !laneStates.has(pair.mobile) || !laneStates.has(pair.web)) return false
+    const read = pair.mobile === 'read' || pair.web === 'read'
+    const ok = read || pair.mobile === 'delivered' || pair.web === 'delivered'
+    if (ok !== (p.delivered !== null) || ok !== sent.has(p.state)) return false
+    if (!ok) continue
+    const mobile = read ? pair.mobile === 'read' : pair.mobile === 'delivered'
+    const expected = mobile ? (read ? 'read' : 'delivered') : (read ? 'web_read' : 'web')
+    if (p.state !== expected || p.receipt === null || p.receipt < p.delivered) return false
+    via.add(mobile ? '5G' : 'H5')
+    allRead &&= read
+  }
+  if (parts.some(p => p.delivered === null)) return !sent.has(x.state) && x.delivered === null
+  const channel = via.size === 2 ? 'mixed' : [...via][0]
+  const expected = channel === 'mixed' ? (allRead ? 'mixed_read' : 'mixed')
+    : channel === '5G' ? (allRead ? 'read' : 'delivered') : (allRead ? 'web_read' : 'web')
+  return x.error === 'none' && x.channel === channel && x.state === expected &&
+    x.delivered === Math.max(...parts.map(p => p.delivered)) && x.receipt === Math.max(...parts.map(p => p.receipt))
+}
 // Ordered as the text introduction followed by the card. Platform IDs stay on OAS.
 function validParts(x) {
   const parts = x.parts
@@ -75,10 +102,16 @@ function validParts(x) {
     if (!part || Object.keys(part).length !== 4) return false
     if (!states.includes(part.state) && !(i === 1 && part.state === 'skipped')) return false
     if (!fields.every((k) => part[k] === null || integer(part[k], 30 * day))) return false
+    if (Object.hasOwn(x, 'channels')) {
+      if (part.state === 'skipped' && fields.some(k => part[k] !== null)) return false
+      continue
+    }
+    if (['read','web_read','mixed','mixed_read'].includes(part.state)) return false
     if ((part.state === 'delivered') !== (part.delivered !== null)) return false
     if (part.delivered !== null && part.receipt !== part.delivered) return false
     if (part.state === 'skipped' && fields.some((k) => part[k] !== null)) return false
   }
+  if (Object.hasOwn(x, 'channels')) return true
   const both = parts.every((p) => p.delivered !== null)
   return both
     ? x.state === 'delivered' && x.delivered === Math.max(...parts.map((p) => p.delivered))
@@ -90,12 +123,14 @@ function valid(x, now) {
     typeof x === 'object' &&
     Object.keys(x).length ===
       keys.length +
+        Number(Object.hasOwn(x, 'channels')) +
         Number(Object.hasOwn(x, 'decision')) +
         Number(Object.hasOwn(x, 'safety')) +
         Number(Object.hasOwn(x, 'diagnostics')) +
         Number(Object.hasOwn(x, 'parts')) &&
     (!Object.hasOwn(x, 'diagnostics') || validDiagnostics(x.diagnostics)) &&
     (!Object.hasOwn(x, 'parts') || validParts(x)) &&
+    (Object.hasOwn(x, 'channels') ? validChannels(x) : !['read','web_read','mixed','mixed_read'].includes(x.state) && x.channel !== 'mixed') &&
     (!Object.hasOwn(x, 'safety') || validSafety(x.safety, x.created)) &&
     (!Object.hasOwn(x, 'decision') || decisions.includes(x.decision)) &&
     keys.every((k) => Object.hasOwn(x, k)) &&
@@ -107,7 +142,7 @@ function valid(x, now) {
     states.includes(x.state) &&
     routes.includes(x.route) &&
     kinds.includes(x.kind) &&
-    ['none', '5G', 'H5', 'other'].includes(x.channel) &&
+    ['none', '5G', 'H5', 'other', 'mixed'].includes(x.channel) &&
     typeof x.error === 'string' &&
     /^(none|model|delivery|validation|interrupted|expired|timeout|unknown|(?:CSP|HTTP)-\d{3,6})$/.test(
       x.error,
@@ -246,14 +281,14 @@ export async function listAudit(url, env, headers) {
     COUNT(CASE WHEN json_extract(data,'$.safety.level')='high' THEN 1 END) high,
     COUNT(CASE WHEN json_extract(data,'$.safety.action') IN ('safe','deny') THEN 1 END) protected,
     COUNT(CASE WHEN accepted_ms IS NOT NULL OR state='accepted' THEN 1 END) accepted,
-    COUNT(delivered_ms) delivered,AVG(delivered_ms) mean,AVG(accepted_ms) apiMean,
+    COUNT(CASE WHEN delivered_ms IS NOT NULL OR (state='web' AND json_type(data,'$.parts') IS NULL) THEN 1 END) delivered,AVG(delivered_ms) mean,AVG(accepted_ms) apiMean,
     SUM(CASE WHEN state IN ('failed','rejected','expired','interrupted') THEN 1 ELSE 0 END) errors` +
         where,
     )
     .bind(...args)
   const groups = db
     .prepare(
-      `SELECT route, COUNT(*) total, COUNT(delivered_ms) delivered,
+      `SELECT route, COUNT(*) total, COUNT(CASE WHEN delivered_ms IS NOT NULL OR (state='web' AND json_type(data,'$.parts') IS NULL) THEN 1 END) delivered,
        AVG(json_extract(data,'$.classify')) classify,
        SUM(CASE WHEN state IN ('failed','rejected','expired','interrupted') THEN 1 ELSE 0 END) errors` +
         where +

@@ -157,6 +157,10 @@ test('overview, assets and telemetry require a session', async () => {
   const response = await login('fixture')
   assert.equal(response.headers.get('location'), '/details')
   const cookie = response.headers.get('set-cookie').split(';')[0]
+  assert.doesNotMatch(privateAssets.get('/details')[1], /card-lab|卡片模拟器/)
+  for (const path of ['/card-lab', '/card-lab.js', '/card-lab.css']) {
+    assert.equal((await page(path, { cookie })).status, 404)
+  }
   for (const [path, [type, body]] of privateAssets) {
     const r = await page(path, { cookie })
     assert.ok(r.headers.get('content-type').startsWith(type))

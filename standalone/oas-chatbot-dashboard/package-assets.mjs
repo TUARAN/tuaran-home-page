@@ -2,7 +2,6 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { labAssets } from './lab/build.mjs'
 import { inventory } from './lib/mango-inventory.mjs'
 import { renderDashboard } from './lib/render-dashboard.mjs'
 
@@ -58,7 +57,7 @@ export function bundle() {
     }
   }
   assets.push(['/card-images.json',['application/json',JSON.stringify(Object.fromEntries(entries))]])
-  return [...assets, ...labAssets()]
+  return assets
 }
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   writeFileSync(process.argv[2], 'export const privateAssets = new Map(' + JSON.stringify(bundle()) + ')\n')

@@ -1,3 +1,4 @@
+import { renderCards } from './card-preview.js'
 import { diagnosticText } from '../lib/answer-diagnostics.js'
 // Keep the original wording. Check the response contract, not a fixed forecast or programme list.
 const business = ['business_static', 'business_model', 'business']
@@ -204,6 +205,7 @@ export function mount(root) {
       data.append(node('p', path.join(' → '), 'auto-path'),
         node('p', '模型 ' + result.calls + ' 次 · 外部请求 ' + result.web + ' 次'),
         node('div', result.text, 'auto-reply'))
+      renderCards(data, result)
       if (result.cards.length) data.append(node('p', '卡片 · ' + result.cards.join('、')))
     }
     if (status === 'pending' && controller) details.open = false

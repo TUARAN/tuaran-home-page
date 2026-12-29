@@ -2,6 +2,7 @@
   box-sizing: border-box;
 }
 :root {
+  --surface:#171f2f;--border:#303a52;--muted:#a5b1cb;--accent:#67e4c7;--accent-soft:#173a2c;
   color-scheme: dark;
   --ink: #eff3ff;
   --dim: #a5b1cb;
@@ -528,7 +529,7 @@ td:first-child small {
   top: calc(50% - 11px);
   color: var(--mint);
 }
-#trial-result div { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+#trial-result > div { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 #trial-result p { margin: 4px 0 0; white-space: pre-wrap; color: var(--ink); }
 @media (max-width: 700px) {
   #trial { grid-template-columns: 1fr auto; }

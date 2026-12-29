@@ -1,0 +1,85 @@
+#co-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+#co-form input {
+  min-width: 0;
+  flex: 1 1 210px;
+  background: var(--bg-soft);
+  color: inherit;
+  border: 1px solid var(--border-strong);
+  padding: 11px;
+  border-radius: 8px;
+}
+#co-form button,
+.co-view button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent);
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--surface);
+  border-radius: 24px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.co-view {
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 12px;
+  text-align: left;
+}
+.co-strip,
+.co-float {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 3px 2px 10px;
+  scroll-snap-type: x proximity;
+}
+.co-tile {
+  scroll-snap-align: start;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 min(260px, 95%);
+  gap: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 13px;
+  overflow: hidden;
+}
+.co-tile img {
+  width: calc(100% + 26px);
+  max-width: none;
+  margin: -13px -13px 5px;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+}
+.co-tile p,
+.co-next p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.co-tile p {
+  flex: 1;
+}
+.co-view small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.co-float {
+  flex-wrap: wrap;
+}
+.co-next:not(:empty) {
+  padding: 10px;
+  border-left: 3px solid var(--accent);
+}
+.co-view button:hover,
+#co-form button:hover {
+  background: var(--accent-soft);
+}

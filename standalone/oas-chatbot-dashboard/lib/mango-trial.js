@@ -1,3 +1,4 @@
+import { safePlan } from './card-preview.js'
 import { validDiagnostics } from './answer-diagnostics.js'
 
 // The browser supplies only text. The preview endpoint accepts no recipient or delivery flags.
@@ -15,7 +16,9 @@ export async function trial(request, env, headers, send = fetch) {
   const { host, key } = JSON.parse(env.MANGO_TRIAL)
   if (!/^oas-[a-z0-9-]+\.oas\.139\.com$/.test(host)) return fail(503)
   const signer = await crypto.subtle.importKey('jwk', key, 'Ed25519', false, ['sign'])
-  const body = JSON.stringify({ ts: Date.now(), id: crypto.randomUUID(), text })
+  const position = request.headers.get('X-Preview-Button')
+  if (position && !['card','float'].includes(position)) return fail(400)
+  const body = JSON.stringify({ ts: Date.now(), id: crypto.randomUUID(), text, ...(position ? {position} : {}) })
   const signature = await crypto.subtle.sign('Ed25519', signer, new TextEncoder().encode(body))
   try {
     const res = await send('https://' + host + '/api/mango/preview-v1', {
@@ -43,8 +46,11 @@ export async function trial(request, env, headers, send = fetch) {
       !cards.every((x) => typeof x === 'string' && x.length <= 100)
     )
       return fail(422)
+    let cardPlan
+    try { if (result.cardPlan !== undefined) cardPlan = safePlan(result.cardPlan, cards) }
+    catch { return fail(422) }
     const diagnostics = validDiagnostics(result.diagnostics) ? result.diagnostics : undefined
-    return Response.json({ decision, route, level, calls, web, ms, text: reply, cards, diagnostics }, { headers })
+    return Response.json({ decision, route, level, calls, web, ms, text: reply, cards, diagnostics, cardPlan }, { headers })
   } catch (error) {
     if (error.name === 'TimeoutError') return fail(504)
     if (error.name === 'SyntaxError') return fail(422)

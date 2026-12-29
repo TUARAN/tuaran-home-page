@@ -10,6 +10,9 @@ const samples = [
   ['play', '来看看跨年宣传片吧！', ['跨年演唱会']],
   ['net_weather', '广州 12月31日 多云，10～19℃。来源：中央气象台'],
   ['net_search', '黄轩参演《示例剧》。来源：示例'],
+  ['net_search', '推荐芒果TV《示例剧》。来源：示例'],
+  ['net_search', '推荐芒果TV《示例剧》。来源：示例'],
+  ['net_search', '可以看芒果TV综艺《示例秀》。来源：示例'],
 ].map(([route, text, cards = []]) => ({ route, text, cards, ms: 123 }))
 
 test('private release suite follows audit and keeps six original prompts in order', () => {
@@ -22,6 +25,7 @@ test('private release suite follows audit and keeps six original prompts in orde
   assert.deepEqual(cases.map(c => c.question), [
     '广东号码怎么办理', '我喜欢曾沛慈，她最近在芒果有啥综艺', '超级现场怎么参与',
     '芒果tv跨年晚会', '跨年时候广州天气', '最近黄轩的剧是什么',
+    '给我推荐最近的热播剧', '给我推荐芒果TV最近的热播剧', '最近有什么好看的综艺',
   ])
 })
 
@@ -51,7 +55,7 @@ test('sequential preview only, keeps going after individual error without automa
     return Response.json(samples[seen.length - 1])
   })
   assert.deepEqual(seen, cases.map(c => ['/api/mango-trial', 'POST', c.question, 1]))
-  assert.deepEqual(results, ['pass', 'fail', 'pass', 'pass', 'pass', 'pass'])
+  assert.deepEqual(results, cases.map((_, i) => i === 1 ? 'fail' : 'pass'))
 })
 
 test('stop, session expiry and throttling prevent remaining calls', async () => {
@@ -92,4 +96,16 @@ test('automatic checks surface the processing stage instead of blaming delivery'
   assert.deepEqual(run('net_unverified', ['evidence_conflict']), ['review', '来源说法不一致'])
   assert.equal(run('net_search', ['search_timeout', 'retry_search', 'recovered'])[0], 'pass')
   assert.equal(run('net_error', ['raw text'])[1], '联网查询失败')
+})
+
+test('show discovery rejects the short drama feed, unnecessary clarification and mismatched cards', () => {
+  const check = (i, text, cards = [], route = 'net_search') => assess(cases[i], { text, cards, route })[0]
+  const intro = '芒果 TV《示例剧》可以看看。云包场还有观影券吗？\n来源：示例'
+  assert.equal(check(6, '红果短剧《示例剧》\n来源：示例'), 'fail')
+  assert.equal(check(7, '刚才说的是哪一项', [], 'ask'), 'fail')
+  assert.equal(check(6, intro, ['示例剧云包场']), 'pass')
+  assert.equal(check(7, intro, ['其他剧云包场']), 'fail')
+  assert.equal(check(8, intro, ['示例剧云包场']), 'fail')
+  assert.equal(check(6, intro), 'fail')
+  assert.equal(check(7, '推荐芒果TV《美顺与长生》\n来源：示例'), 'review')
 })

@@ -86,7 +86,7 @@ export function renderCards(parent, result) {
       const image = src || data[item.category]
       if (typeof image === 'string' && image.startsWith('data:image/jpeg;base64,')) img.src = image
       else img.hidden = true
-      if (!src) note.textContent += ' · 分类示意图'
+      if (!src && item.match !== 'category') note.textContent += ' · 分类示意图'
     })
     tile.append(
       img,

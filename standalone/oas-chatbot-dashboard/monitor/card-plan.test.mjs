@@ -174,3 +174,12 @@ test('authenticated dashboard exposes the SVG paths and class thumbnails', () =>
   for (const category of ['shows', 'benefits', 'creative'])
     assert.match(JSON.parse(files.get('/card-images.json')[1])[category], /^data:image\/jpeg;base64,/)
 })
+
+test('category covers never activate unavailable callback keys', () => {
+  const fallback = { ...picture, name: '会员权益通用封面' }
+  const input = { ...setup, assets: [fallback], names: [faq.name] }
+  assert.equal(plan(input).cards[0].cover.match, 'category')
+  for (const key of ['B26', 'B27']) {
+    assert.equal(plan({ ...input, rows: [{ ...faq, key }] }), undefined)
+  }
+})

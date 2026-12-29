@@ -1,0 +1,58 @@
+// Replay the live menu snapshot through XML parsing and the queue. Never send.
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Readable} from 'node:stream'
+import {DatabaseSync} from 'node:sqlite'
+import {randomUUID} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {uri} from '../csp-natural1228.mjs'
+import { menuRoutes, validPostback } from './audit-postback.mjs'
+import { inspectMenu } from './menu-route.mjs'
+import { makeHandler } from '../bridge-menu1477.mjs'
+import { guard } from './guard.mjs'
+import { router } from './next.mjs'
+const root = JSON.parse(readFileSync(new URL('menu.local', import.meta.url)))
+const buttons = []
+function collect(x) {
+  if (x.menu) x.menu.entries.forEach(collect)
+  if (x.reply) buttons.push(x)
+}
+collect(root)
+test('current menu inventory', () => {
+  assert.deepEqual(inspectMenu(root, menuRoutes),
+    { replies: 10, unknown: 0, renamed: 0, duplicate: 0, invalid: 0, missing: [] })
+})
+for (const button of buttons) {
+ const route = menuRoutes.find(r => r.title === button.reply.displayText)
+ test(route.key + ' via menu fixture', async t => {
+  t.mock.method(globalThis, 'fetch', async () => { throw Error('offline') })
+  const sender='tel:+8610000000000'
+  const db=new DatabaseSync(':memory:'), results=[]
+  t.after(()=>db.close())
+  const h=makeHandler({db,pathSecret:'local',token:'local',key:'test',
+    respond:guard(router('fixture','fixture'),'test'),
+    deliver:async(e,r)=>{results.push([e.postback,e.branch,r.text,r.cards]);return {senderMsgID:randomUUID()}}})
+  for(const enc of ['UTF-8','Base64']){
+    let body=JSON.stringify({response:button})
+    if(enc==='Base64')body=Buffer.from(body).toString('base64')
+    const xml='<inboundMessageNotification><inboundMessage><senderAddress>'+sender+'</senderAddress><destinationAddress>'+uri+'</destinationAddress><contentType>application/vnd.gsma.botsuggestion.response.v1.0+json</contentType><contentEncoding>'+enc+'</contentEncoding><bodyText><![CDATA['+body+']]></bodyText><contributionID>'+randomUUID()+'</contributionID></inboundMessage></inboundMessageNotification>'
+    const req=Object.assign(Readable.from([Buffer.from(xml)]),{url:'/api/mango/local/InboundMessageNotification/'+encodeURIComponent(uri),method:'POST',headers:{address:'10000000000'}})
+    let status
+    await h(req,{writeHead:n=>status=n,end(){}})
+    await new Promise(setImmediate)
+    assert.equal(status,204)
+    const [p,branch,text,cards] = results.at(-1) || []
+    console.log(route.key, enc, branch, cards?.length || 0)
+    assert.ok(validPostback(p, 'accepted'))
+    assert.equal(p.key, route.key)
+    assert.equal(p.label, 'menu' + route.key)
+    assert.ok(text)
+    if (route.key.startsWith('B')) assert.equal(branch, 'business_static')
+    if (['B27','B28'].includes(route.key)) assert.match(text, /请勿/)
+    if (route.key === 'B27') assert.ok(!cards?.length)
+    else assert.equal(cards?.length, 1)
+    if (route.card) assert.equal(cards[0], {B29:'动感地带芒果包办理',B22:'芒果卡权益专区',B25:'芒果卡俱乐部',B28:'号卡订单查询'}[route.card])
+  }
+  assert.equal(results.length,2)
+ })
+}

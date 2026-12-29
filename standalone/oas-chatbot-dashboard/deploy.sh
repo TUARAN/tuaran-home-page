@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Normal releases use the OAS plugin. Never replace the redirect with an accidental Pages deploy.
+if [[ "${OAS_RESTORE_LEGACY_PAGES:-}" != "1" ]]; then
+  echo "Use oas/build.sh for OAS. Legacy Pages restoration requires explicit opt-in." >&2
+  exit 1
+fi
+
 project_dir="$(cd "$(dirname "$0")" && pwd)"
 repo_dir="$(cd "$project_dir/../.." && pwd)"
 stage_dir="$(mktemp -d "${TMPDIR:-/private/tmp}/oas-chatbot-dashboard-pages.XXXXXX")"

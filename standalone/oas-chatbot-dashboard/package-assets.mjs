@@ -9,6 +9,7 @@ import { renderDashboard } from './lib/render-dashboard.mjs'
 const files = [
   'index.html',
   'app.js',
+  'doc-checks.js',
   'card-preview.js',
   'card-preview.css',
   'mango-auto-test.js',

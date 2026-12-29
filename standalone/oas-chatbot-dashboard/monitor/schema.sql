@@ -38,3 +38,9 @@ CREATE INDEX IF NOT EXISTS mango_audit_state ON mango_audit(state, created DESC)
 
 CREATE INDEX IF NOT EXISTS mango_actor ON mango_audit(json_extract(data,'$.user.actor'),created);
 CREATE INDEX IF NOT EXISTS mango_lookup ON mango_audit(json_extract(data,'$.user.lookup'),created);
+
+-- Only counts, field labels, row references and short content fingerprints.
+CREATE TABLE IF NOT EXISTS mango_doc_checks (
+  started INTEGER PRIMARY KEY,
+  report TEXT NOT NULL
+);

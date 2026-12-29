@@ -17,6 +17,12 @@ export function renderInventory(privateView) {
         : '<a href="/details#mango-inventory">登录查看接入和验证记录 ↗</a>'}
     </div>
     ${privateView ? '<p><a href="/card-lab">打开 5G 消息卡片模拟器 ↗</a> · 仅预览，不下发</p>' : ''}
+    ${privateView ? `<section id="doc-checks" aria-labelledby="doc-check-title">
+      <h3 id="doc-check-title">飞书语料同步</h3>
+      <p>每 2 小时检查一次 · 北京时间 · 最近 24 次。对照上次核验的文档快照，待确认项在处理前会持续显示。</p>
+      <p>业务 B、玩法 P、通用封面 UB / UA。资费、权益、目录、封面与跳转变更先复核。文案和关键词评估后再验证。</p>
+      <div id="doc-check-log">正在读取同步记录…</div>
+    </section>` : ''}
     ${privateView ? renderChapters() : overview}
   </section>`
 }

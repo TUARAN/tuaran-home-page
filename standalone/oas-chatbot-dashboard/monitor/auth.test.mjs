@@ -134,7 +134,7 @@ test('overview, assets and telemetry require a session', async () => {
   assert.match(await (await page('/overview', { cookie: homeCookie })).text(), /id="evaluation"/)
   for (const path of [
     '/overview.css', '/overview.js', '/charts.js', '/panel.css', '/panel.js',
-    '/api/status?hours=24', '/api/summary',
+    '/api/doc-checks', '/doc-checks.js', '/api/status?hours=24', '/api/summary',
     '/api/mango-audit',
     '/message-audit.js',
     '/mango-auto-test.js',
@@ -285,4 +285,17 @@ test('trial requires same origin and a session, rejects recipient data and limit
   const html = await (await page('/message-audit', { cookie })).text()
   assert.match(html, /id="trial-input"/)
   assert.match(html, /不下发短信/)
+})
+
+test('only the authenticated dashboard can read recent document checks', async () => {
+  db.exec('DELETE FROM dashboard_limits')
+  const cookie = (await login('fixture')).headers.get('set-cookie').split(';')[0]
+  const res = await onRequest({
+    request: new Request(origin + '/api/doc-checks', { headers: { cookie } }),
+    env: { ...env, HEALTH: { prepare: sql => ({ all: () => ({ results: db.prepare(sql).all() }) }) } },
+  })
+  assert.equal(res.status, 200)
+  assert.match(res.headers.get('cache-control'), /no-store/)
+  assert.deepEqual(await res.json(), [])
+  assert.match(privateAssets.get('/details')[1], /id="doc-checks"/)
 })

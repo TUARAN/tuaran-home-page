@@ -1,3 +1,4 @@
+import { getD1 } from '../lib/db/d1.js'
 import { trial } from '../lib/mango-trial.js'
 import {lookupActor} from '../lib/audit-user.js'
 import {ingest,listAudit} from '../lib/message-audit.js'
@@ -207,6 +208,15 @@ async function route({ request, env, next }) {
   }
   if (path === '/login')
     return new Response(null, { status: 303, headers: { ...headers, Location: destination } })
+  if (path === '/api/doc-checks') {
+    const { results } = await getD1(env).prepare(
+      'SELECT started, report FROM mango_doc_checks ORDER BY started DESC LIMIT 24',
+    ).all()
+    return Response.json(results.map(({ started, report }) => {
+      const { biz, play } = JSON.parse(report)
+      return { started, biz, play }
+    }), { headers })
+  }
   if (path === '/api/mango-audit') return listAudit(url, env, headers)
   if (['/api/history', '/api/status', '/api/summary'].includes(path)) {
     const res = await next()

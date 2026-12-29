@@ -743,3 +743,10 @@ h1 {
   html:has(#mango-menu:not([hidden])) { scroll-padding-top: 196px; }
   .arch-examples { top: 196px; }
 }
+#doc-checks { margin: 22px 0; font-size: 14px; line-height: 1.65; }
+#doc-checks h3 { margin-bottom: 8px; }
+#doc-checks p { color: var(--muted); margin: 4px 0; overflow-wrap: anywhere; }
+#doc-check-log { max-height: 440px; overflow: auto; margin-top: 12px; }
+#doc-check-log strong { color: var(--partial); }
+#doc-check-log details { border-top: 1px solid var(--border); padding: 10px 0; }
+#doc-check-log summary { color: var(--accent-2); cursor: pointer; font-weight: 600; }

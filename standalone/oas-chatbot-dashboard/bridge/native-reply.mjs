@@ -32,11 +32,11 @@ export async function nativeReply(event, session) {
         start: modelStart,
         end: modelEnd,
         blocked,
-        ms: budget(15000),
-        search: (source, topic, need, signal, focus, timeout) =>
+        ms: budget(43000),
+        search: (source, topic, need, signal, focus, timeout, attempt) =>
           !screen(source) &&
           !screen(topic) &&
-          publicEvidence(source, topic, need, signal, validFocus(focus, source), timeout),
+          publicEvidence(source, topic, need, signal, validFocus(focus, source), timeout, attempt),
         verify: (raw, e) => verify(raw, e.rows, e.task, e.topic, e.today),
       }),
     )

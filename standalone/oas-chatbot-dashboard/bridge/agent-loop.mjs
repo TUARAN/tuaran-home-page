@@ -48,7 +48,7 @@ export async function runLoop({
   available = () => false,
   now = Date.now,
 }) {
-  ms = Math.min(ms, 15000)
+  ms = Math.min(ms, 43000)
   const candidates = choices(rows, session, event)
   const meta = event.safety
   const memoryStart = performance.now()
@@ -61,6 +61,7 @@ export async function runLoop({
   const begin = performance.now(),
     seen = new Set()
   let agent,
+    retryArgs,
     evidence,
     subject,
     started,
@@ -86,6 +87,7 @@ export async function runLoop({
       required: ['topic', 'need'],
     },
     execute: async (id, args, signal) => {
+      const attempt = log.retry ? 1 : 0
       if (signal?.aborted || log.tools.length >= 2 || log.models.length >= 3) {
         abort('limit')
         throw Error('limit')
@@ -101,8 +103,9 @@ export async function runLoop({
         const { source, topic } = query
         const key = topic.normalize('NFKC').toLowerCase().replace(/\s/g, '')
         const left = ms - (performance.now() - begin)
-        if (seen.has(key) || left < 3500) return output('不要继续检索，按已有证据回答。')
+        if ((!attempt && seen.has(key)) || left < 3500) return output('不要继续检索，按已有证据回答。')
         seen.add(key)
+        if (!attempt) retryArgs = { ...args }
         const result = await search(
           source,
           topic,
@@ -110,22 +113,41 @@ export async function runLoop({
           signal,
           args.focus,
           Math.min(4500, Math.ceil(left - 2500)),
+          attempt,
         )
-        if (signal?.aborted || !result) return output('不可查询')
+        if (signal?.aborted) {
+          item.status = 'error'
+          return output('查询中止')
+        }
+        if (!result) {
+          retryArgs = undefined
+          return output('不可查询')
+        }
         if (!evidence) subject = topic
         if (!result.rows?.length) {
           item.status = 'empty'
           return output('未找到证据')
         }
         subject = topic
-        evidence = result
+        if (attempt && evidence) {
+          const titles = new Set(result.rows.map((r) => r.title))
+          const extra = evidence.rows.filter((r) => !titles.has(r.title)).slice(0, 3)
+          evidence = { ...result, rows: [...result.rows, ...extra] }
+        } else evidence = result
         item.status = 'ok'
         return output({
           rows: result.rows.map(({ title, body, date }, i) => ({ id: i + 1, title, body, date })),
           response_format:
             '现在只输出 JSON，不要直接输出聊天正文。每项最多 45 字，引用真实 id。推荐时给一两个具体名称及关联依据，避免只给类别、平台或背景。仅提供能核实的内容，禁止猜测榜单名次。格式 {"facts":[{"answer":"具体内容","ids":[1]}]}。查无证据输出 {"reason":"insufficient"}。',
         })
-      } catch {
+      } catch (err) {
+        if (
+          !signal?.aborted &&
+          err?.name !== 'TimeoutError' &&
+          err?.cause?.code !== 'ECONNRESET' &&
+          ![502, 503, 504].includes(err?.status)
+        )
+          retryArgs = undefined
         item.status = 'error'
         return output('服务异常，请使用已有证据，禁止重复请求。')
       } finally {
@@ -133,23 +155,34 @@ export async function runLoop({
       }
     },
   }
-  agent = new Agent({
-    initialState: { systemPrompt: persona + '\n' + systemPrompt, model, tools: [tool] },
-    toolExecution: 'sequential',
-    getApiKey: () => {
-      if (log.models.length >= 3 || log.stop !== 'error') {
-        abort('limit')
-        throw Error('limit')
-      }
-      const credential = key()
-      if (!credential) throw Error('provider')
-      start()
-      started = performance.now()
-      log.models.push(0)
-      return credential
-    },
-  })
-  agent.subscribe((e) => {
+  const createAgent = (tools) =>
+    new Agent({
+      initialState: {
+        systemPrompt:
+          persona +
+          '\n' +
+          systemPrompt +
+          '\n北京时间日期为' +
+          new Date(now() + 28800000).toISOString().slice(0, 10) +
+          '。时效问题须核对事件日期，最近发布的文章回顾旧事不能证明近期热度。只给时间范围内有依据的例子，缺少时间依据时输出 insufficient 对应的 JSON。',
+        model,
+        tools,
+      },
+      toolExecution: 'sequential',
+      getApiKey: () => {
+        if (log.models.length >= 3 || log.stop !== 'error') {
+          abort('limit')
+          throw Error('limit')
+        }
+        const credential = key()
+        if (!credential) throw Error('provider')
+        start()
+        started = performance.now()
+        log.models.push(0)
+        return credential
+      },
+    })
+  const observe = (e) => {
     if (e.type === 'turn_start') {
       if (log.turns >= 3) abort('limit')
       else log.turns++
@@ -162,38 +195,100 @@ export async function runLoop({
       }
       if (/insufficient_(quota|balance)/i.test(e.message.errorMessage || '')) quota = true
     }
-  })
-  const timer = setTimeout(() => abort('timeout'), ms)
+  }
+  agent = createAgent([tool])
+  agent.subscribe(observe)
+  const expire = () => abort('timeout')
+  let timer = setTimeout(expire, Math.min(ms, 15000))
   try {
     if (history.length) {
       meta.history = true
       meta.memory = { why: 'follow', refs: history.map((x) => meta.turn - x.turn).reverse(), us: memoryUs }
     }
     try {
-      await agent.prompt(
-        JSON.stringify({
-          history: history.map((x) => ({
-            turn: meta.turn - x.turn,
-            question: x.q,
-            answer: x.a,
-            titles: x.titles,
-            subject: x.subject,
-          })),
-          offers: candidates.map(({ key, name, keywords }) => [
-            key,
-            name,
-            ...keywords.filter((k) => event.text.includes(k)).slice(0, 3),
-          ]),
-          question: event.text,
-        }),
-      )
+      const input = {
+        history: history.map((x) => ({
+          turn: meta.turn - x.turn,
+          question: x.q,
+          answer: x.a,
+          titles: x.titles,
+          subject: x.subject,
+        })),
+        offers: candidates.map(({ key, name, keywords }) => [
+          key,
+          name,
+          ...keywords.filter((k) => event.text.includes(k)).slice(0, 3),
+        ]),
+        question: event.text,
+      }
+      await agent.prompt(JSON.stringify(input))
     } catch (error) {
       if (log.stop !== 'timeout' && log.stop !== 'limit') throw error
     }
-    const last = agent.state.messages.at(-1)
-    if (quota) {
-      log.stop = 'quota'
-      throw Error('model_quota')
+    const readAnswer = () => {
+      const last = agent.state.messages.at(-1)
+      if (quota) {
+        log.stop = 'quota'
+        throw Error('model_quota')
+      }
+      if (log.stop === 'timeout' || log.stop === 'limit') return ''
+      if (last?.role !== 'assistant' || last.stopReason !== 'stop') throw Error('incomplete')
+      const raw = last.content
+        .filter((x) => x.type === 'text')
+        .map((x) => x.text)
+        .join('')
+        .trim()
+      if (blocked(raw)) throw Error('blocked')
+      return raw
+    }
+    let raw = readAnswer()
+    let checked = raw && verifiedAnswer(raw, evidence, verify)
+    // Reuse the validated request and the same counters. The final reader has no tools.
+    const left = Math.floor(ms - (performance.now() - begin))
+    if (
+      retryArgs &&
+      log.tools.length === 1 &&
+      log.tools[0].status !== 'denied' &&
+      checked?.route !== 'net_search' &&
+      log.models.length < 3 &&
+      log.turns < 3 &&
+      left >= 7500 &&
+      (log.stop === 'timeout' || log.stop === 'error')
+    ) {
+      clearTimeout(timer)
+      if (started != null) {
+        log.models[log.models.length - 1] = elapsed(started)
+        started = null
+      }
+      const signal = new AbortController()
+      log.stop = 'error'
+      agent = createAgent([])
+      agent.subscribe(observe)
+      timer = setTimeout(() => {
+        signal.abort()
+        abort('timeout')
+      }, left)
+      log.retry = true
+      await tool.execute('retry', retryArgs, signal.signal)
+      if (!signal.signal.aborted && evidence) {
+        const rows = evidence.rows.map(({ title, body, date }, i) => ({ id: i + 1, title, body, date }))
+        try {
+          await agent.prompt(
+            JSON.stringify({
+              question: event.text,
+              subject,
+              history: history.map(({ q, a }) => [q, a]),
+              instruction:
+                '请用这组公开资料回答原问题。仅返回 JSON facts，每项含具体例子和支持该项的 ids。严格遵守原问题的时间范围，核对事件日期，不用过往案例代替近期结果。资料不足就说明不足。',
+              rows,
+            }),
+          )
+        } catch (error) {
+          if (!signal.signal.aborted) throw error
+        }
+        raw = readAnswer()
+        checked = raw && verifiedAnswer(raw, evidence, verify)
+      }
     }
     if (log.stop === 'limit' || log.stop === 'timeout') {
       event.branch = log.tools.length ? 'net_error' : 'model_retry'
@@ -203,29 +298,20 @@ export async function runLoop({
       ].slice(-5)
       return {
         text: log.tools.length
-          ? '这次没能及时核实结果。回复“继续”可以接着查，不用重发原问题。'
-          : '这次回复超时了。回复“继续”就可以接着聊，不用重发原问题。',
+          ? '这次查询超时了，我还没能核实结果。'
+          : '抱歉，这次处理超时了，暂时没能给出答案。',
       }
     }
-    if (log.stop !== 'error' || last?.role !== 'assistant' || last.stopReason !== 'stop')
-      throw Error('incomplete')
-    const raw = last.content
-      .filter((x) => x.type === 'text')
-      .map((x) => x.text)
-      .join('')
-      .trim()
-    if (blocked(raw)) throw Error('blocked')
     const { answer: body, offer } = parseReply(raw)
     let answer = body?.trim() ?? raw
     if (log.tools.length) {
-      const checked = verifiedAnswer(raw, evidence, verify)
       if (checked?.route !== 'net_search') {
         log.stop = 'weak'
         event.branch = 'net_error'
         answer =
           log.tools.some((x) => x.status === 'error') && !evidence
-            ? '查询服务暂时没有返回结果。稍后回复“继续”，我会接着查。'
-            : '现有资料还不足以确认。我可以换个角度查，回复“继续”就行。'
+            ? '查询服务暂时没有返回结果，我还无法核实这条信息。'
+            : '现有公开资料还不足以确认，暂时没有可靠的结论。'
       } else {
         event.branch = 'net_search'
         answer = checked.text
@@ -255,6 +341,7 @@ export async function runLoop({
         until: now() + 600000,
       },
     ].slice(-5)
+    if (log.stop === 'weak') return { text: answer }
     return recommend({ offer, candidates, event, session, answer, titles, available })
   } finally {
     clearTimeout(timer)

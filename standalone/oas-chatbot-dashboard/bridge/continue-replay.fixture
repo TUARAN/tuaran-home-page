@@ -1,0 +1,38 @@
+// Run as a separate CLI in continue1497 only. Real OAS reads, simulated notice, no delivery.
+import { registerHooks } from 'node:module'
+import { randomUUID } from 'node:crypto'
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+assert.equal(process.env.MANGO_AGENT_LOOP, '1')
+assert(import.meta.url.endsWith('/continue1497/continue-replay.mjs'))
+registerHooks({
+  load(url, context, next) {
+    const result = next(url, context)
+    if (!url.endsWith('/continue1497/agent-loop.mjs')) return result
+    const source = String(result.source)
+    const first = 'let checked = raw && verifiedAnswer(raw, evidence, verify)'
+    assert(source.includes(first))
+    return { ...result, source: source.replace(first, 'let checked = log.tools.length === 1 ? undefined : verifiedAnswer(raw, evidence, verify)') }
+  },
+})
+const { guard } = await import('./guard.mjs')
+const { router } = await import('./next.mjs')
+const { processMessage } = await import('./progress.mjs')
+const { gateway } = JSON.parse(fs.readFileSync(new URL('../../openclaw.json', import.meta.url)))
+const key = randomUUID()
+const run = guard(router(gateway.auth.token, key), key)
+const event = { text: '最近有没有比较火的cp', sender: 'tel:+8610000000000', contributionID: randomUUID(), started: Date.now() }
+const notices = []
+const reply = await processMessage({
+  created: event.started,
+  respond: () => run(event),
+  notify: async () => { notices.push(Date.now() - event.started); return { senderMsgID: 'mock' } },
+  record() {},
+  fallback: () => assert.fail('deadline'),
+})
+const { calls, web, loop } = event.safety
+console.log(JSON.stringify({ calls, web, loop, notices, text: reply.text.slice(0, 130) }))
+assert(loop.tools.length === 2 && calls <= 3 && web <= 2)
+assert(loop.retry || loop.tools.every(t => t.status !== 'denied'), 'expected automatic or SDK follow-up')
+assert.equal(notices.length, loop.ms >= 12000 ? 1 : 0)
+assert.doesNotMatch(reply.text, /回复“继续”|重发原问题/)

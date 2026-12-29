@@ -58,7 +58,8 @@ export function validLoop(x, calls) {
   return (
     !!x &&
     typeof x === 'object' &&
-    Object.keys(x).length === 5 &&
+    Object.keys(x).length === (Object.hasOwn(x, 'retry') ? 6 : 5) &&
+    (!Object.hasOwn(x, 'retry') || (x.retry === true && x.tools?.length === 2)) &&
     Number.isInteger(x.turns) &&
     x.turns >= 0 &&
     x.turns <= 5 &&
@@ -91,6 +92,8 @@ export function loopText(x, calls) {
     stops[x.stop],
     '总计 ' + x.ms + ' ms',
   ]
+  if (x.retry) stages.push(x.stop === 'done' ? '自动补查后已回答' : '已自动补查')
+  else if (x.tools.length === 2 && x.tools.every(t => t.status !== 'denied')) stages.push('模型主动二次检索')
   if (calls) stages.push('各次模型耗时 ' + x.models.join(' / ') + ' ms')
   if (x.tools.length)
     stages.push('工具执行 ' + x.tools.map((t) => outcomes[t.status] + ' ' + t.ms + ' ms').join(' / '))

@@ -190,9 +190,9 @@ const single = { ...setup, names: [faq.name] }
 test('one intent call personalizes a single card without changing route, buttons, images or shared copy', async () => {
   const event = { text: '我平时喜欢追剧，有什么会员权益' }
   let count = 0
-  const result = await withCopy(event, '原意图', async (prompt) => {
+  const result = await withCopy(event, '判断用户意图。原意图输入：{}', async (prompt) => {
     count++
-    assert.match(prompt, /原意图/)
+    assert.match(prompt, /^判断用户意图。原意图.*同时写card.*输入：{}$/)
     return JSON.stringify({ route: 'B22', mode: 'new', card: custom })
   })
   assert.equal(count, 1)
@@ -245,4 +245,13 @@ test('ordinary queries and postbacks preserve the prompt and original model erro
     }),
     /timeout/,
   )
+})
+
+test('monthly price synonyms are scoped to B3 and explicit text-only requests skip drafting', async () => {
+  const event = { text: '我是学生，想省钱，芒果卡哪款适合我' }
+  const card = { key: 'B3', title: '按需求选套餐', body: '想省点月费？先对比流量版和宽带版看看' }
+  const price = { ...faq, key: 'B3', question: '芒果卡多少钱一个月', source: '流量版和宽带版' }
+  await withCopy(event, '判断用户意图。', async () => JSON.stringify({ route: 'B3', card }))
+  assert.equal(plan({ ...single, event, rows: [price] }).cards[0].title, card.title)
+  assert.equal(await withCopy({ text: '我喜欢追剧，只发文字' }, '原提示', async (p) => p), '原提示')
 })

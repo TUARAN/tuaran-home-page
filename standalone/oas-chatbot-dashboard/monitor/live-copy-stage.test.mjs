@@ -38,7 +38,7 @@ test('isolate both OAS entry points and preserve primary and retry budgets', asy
     const calls = []
     const raw = await route({ text: '我是学生，想省钱' }, async (_, prompt, user, ms) => {
       calls.push(ms)
-      assert.match(prompt, /card对象/)
+      assert.match(prompt, /同时写card/)
       if (calls.length === 1) throw Error('temporary')
       return '{"route":"B3","card":{"key":"B3","title":"看看套餐","body":"对比套餐"}}'
     })

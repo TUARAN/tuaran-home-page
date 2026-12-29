@@ -670,10 +670,25 @@ h1 {
 #mango-reuse caption { text-align: left; font-size: 18px; font-weight: 700; padding-bottom: 10px; }
 #mango-reuse :is(th, td) { padding: 10px 4px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 #mango-reuse tbody th { font-weight: 400; }
-#mango-reuse thead th:first-child { width: 23%; }
-#mango-reuse thead th:nth-child(2) { width: 32%; }
+.reuse-scroll { max-width: 100%; overflow-x: auto; }
+#mango-reuse { min-width: 580px; }
+#mango-reuse caption small { display: block; margin-top: 6px; font-size: 13px; font-weight: 400; line-height: 1.6; }
+#mango-reuse thead th:first-child { width: 19%; }
+#mango-reuse thead th:nth-child(2) { width: 29%; }
+#mango-reuse thead th:last-child { width: 86px; }
 #mango-reuse :is(th, td) { vertical-align: top; padding-right: 12px; }
-@media (max-width: 520px) { #mango-reuse { font-size: 12px; } }
+#mango-reuse th[scope="col"] { font-weight: 650; background: color-mix(in srgb, currentColor 5%, transparent); }
+#mango-reuse .experience th { font-weight: 650; }
+#mango-reuse .reuse-light { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; font-size:13px; }
+.reuse-light::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--lamp); }
+.reuse-light.green { --lamp:#22c780; }
+.reuse-light.yellow { --lamp:#f4ba38; }
+.reuse-light.red { --lamp:#f25c63; }
+@media (max-width: 620px) {
+  #mango-reuse { font-size: 12px; }
+  #mango-reuse caption { max-width: calc(100vw - 60px); }
+  #mango-reuse .reuse-light { font-size:12px; }
+}
 .arch-layout {
   display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 2.4fr);
   align-items: start; gap: 20px; margin-top: 18px;

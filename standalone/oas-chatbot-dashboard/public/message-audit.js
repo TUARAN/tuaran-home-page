@@ -318,7 +318,44 @@ function renderBreakdown(view, breakdown, s) {
     return tr
   }))
 }
-function render({ summary: s, rows, next, groups = [], flow = [], quota, view = 'messages', breakdown = [] }) {
+function qualitySummary(q = {}) {
+  $('#latency').textContent = [
+    '最终受理 P95 ' + duration(q.p95) + '（' + (q.samples || 0) + '）',
+    '平均模型调用 ' + (q.measured ? q.avgCalls.toFixed(2) + ' 次' : '—') + '（' + (q.measured || 0) + '）',
+    q.loops ? '循环未完成或证据不足 ' + q.unresolved + ' / ' + q.loops : '暂无原生循环记录',
+  ].join('　·　')
+  const rate = (n,v) => n ? (100*v).toFixed(1) + '%（' + n + '）' : '未复核'
+  $('#ratings').textContent = ['首次有效回答率 ' + rate(q.firstN,q.effective),
+    '追问承接成功率 ' + rate(q.followN,q.followup), '不必要澄清率 ' + rate(q.clarifyN,q.avoidable),
+    '无效循环率 ' + rate(q.wastedN,q.wasted)].join('　·　')
+}
+function reviewPanel(x) {
+  const box=el('details','')
+  box.append(el('summary','人工复核 · 团队共享'), el('p','结合真机对话判断。首问、追问分别标注，只对发生澄清或循环的消息评价相应项目。无法判断的项目留空。'))
+  const fields=['首问已解决','追问承接正确','澄清多余','循环无效'].map((name,i)=>{
+    const label=el('label',name+' ')
+    const select=el('select','')
+    select.append(new Option('未评 / 不适用',''),new Option('是','1'),new Option('否','0'))
+    select.value=String(x.labels?.[i]??'')
+    label.append(select)
+    box.append(label)
+    return select
+  })
+  const save=el('button','保存复核')
+  save.type='button'
+  save.onclick=async()=>{
+    save.disabled=true
+    try{
+      const res=await fetch('/api/mango-review',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:x.id,labels:fields.map(f=>f.value===''?null:Number(f.value))})})
+      if(!res.ok)throw Error()
+      await load()
+    }catch{save.textContent='保存失败，重试';save.disabled=false}
+  }
+  box.append(save)
+  return box
+}
+function render({ quality, summary: s, rows, next, groups = [], flow = [], quota, view = 'messages', breakdown = [] }) {
   renderBreakdown(view, breakdown, s)
   const alert = $('#model-quota')
   alert.hidden = !quota
@@ -334,6 +371,7 @@ function render({ summary: s, rows, next, groups = [], flow = [], quota, view = 
     zoomControls.hidden = viewport.hidden = $('#flow-wrap').hidden = true
     $('#flow-summary').parentElement.open = true
   }
+  qualitySummary(quality)
   $('#coverage').textContent = s.assessed
     ? '已检查 ' +
       s.assessed +
@@ -424,6 +462,7 @@ function render({ summary: s, rows, next, groups = [], flow = [], quota, view = 
         '　·　投递错误 ' +
         (x.error === 'none' ? '—' : x.error),
     )
+    if(x.accepted!=null && x.state!=='silent')section.append(reviewPanel(x))
     x.channels?.forEach(({ mobile, web }, i) => {
       const name = x.parts ? (i ? '卡片' : '引导文字') : '回复'
       section.append(el('p', name + ' · 5G 终端' + laneLabels[mobile] + ' · 网页端' + laneLabels[web]))

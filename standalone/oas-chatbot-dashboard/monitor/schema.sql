@@ -44,3 +44,12 @@ CREATE TABLE IF NOT EXISTS mango_doc_checks (
   started INTEGER PRIMARY KEY,
   report TEXT NOT NULL
 );
+
+-- Shared human labels, independent of signed delivery updates. No message content.
+CREATE TABLE IF NOT EXISTS mango_review (
+  message_id TEXT PRIMARY KEY REFERENCES mango_audit(id) ON DELETE CASCADE,
+  effective INTEGER CHECK(effective IN(0,1)),
+  followup INTEGER CHECK(followup IN(0,1)),
+  avoidable INTEGER CHECK(avoidable IN(0,1)),
+  wasted INTEGER CHECK(wasted IN(0,1))
+) WITHOUT ROWID;

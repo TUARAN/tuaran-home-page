@@ -1,21 +1,33 @@
-// Static examples only. The live trial remains in the authenticated audit workspace.
-const capabilities = [
-  ['智能体运行时', 'OAS 官方 OpenClaw', '复用同一实例的 Agent SDK'],
-  ['模型调用与配置', '通过 Gateway 调用模型', 'SDK 读取同一 OAS 模型配置'],
-  ['Agent Loop 执行循环', '模型请求会进入 Gateway', '模型可读取检索结果后继续查询或回答'],
-  ['插件机制', '订阅号回调插件接收消息', '沿用原插件，未切换正式入口'],
-  ['会话管理', '按发送人隔离会话', '沿用隔离策略，SDK 会话与 Gateway 分开'],
-  ['上下文记忆', '中间件选择关联轮次', '带入 10 分钟内最近 5 轮连续问答及已核验作品名'],
-  ['工具调用', '模型不能自主调用工具', '只开放公开检索，最多执行 3 次'],
-  ['联网搜索', '自研中间件按需检索', '复用同一检索服务，来源核验后回答'],
-  ['任务规划', '模型规划，中间件执行', '模型决定直答、检索或继续查证，每条最多调用模型 4 次'],
-  ['Skills 技能体系', '未启用通用技能', '未扩展技能权限'],
-  ['Channel 消息通道', '订阅号开发者 API 直连', '沿用现有通道'],
-  ['芒果卡人设与推荐', '业务语料、玩法和作品关联推荐', '模型可建议内容或卡片，程序核对主题、偏好和素材，待联调'],
-  ['卡片目录', '飞书玩法库与业务问答库同步快照', '快照匹配 25 个候选主题（18 项玩法、7 个业务入口），素材有效性待线上核对'],
-  ['芒果卡片编排', '按审核素材组装卡片', '沿用卡片编排，模型不能指定链接或直接发送'],
-  ['运营商回执与审计', '记录消息、回执及处理耗时', '增记循环轮次、模型与工具耗时、结束原因'],
+// Deployment snapshot, not live telemetry. Keep measurements and targets distinct.
+const experience = [
+  ['智能程度', '追问承接成功率 ≥ 90%', '隔离回放中，“还有呢”能延续上一轮话题并补充新例子。正式对话样本待复核。', 'yellow'],
+  ['响应速度', '一般检索 ≤ 8 秒，最终受理 P95 ≤ 12 秒', '正式预览中，热门 CP 查询用时 13.53 秒，超过单次检索目标。P95 见消息审计。', 'red'],
+  ['回答质量', '首次有效回答率 ≥ 90%，不必要澄清率 ≤ 5%', '正式预览返回了具体组合，部分表述仍含糊。等待提醒不计为有效回答，质量按人工复核样本统计。', 'yellow'],
+  ['模型成本', '平均调用 ≤ 1.5 次，无效循环率 ≤ 3%', '套餐引导和 AI 写真均为 0 次，热门 CP 为 2 次。调用次数反映用量，实际费用还取决于 Token 和单价。', 'yellow'],
 ]
+const capabilities = [
+  ['智能体运行时', 'OAS 官方 OpenClaw', '存活、就绪均返回 200，已加载 quality1495。', 'green'],
+  ['模型调用与配置', 'Gateway 和 Agent SDK 共用 OAS 模型配置', '正式预览完成模型调用。', 'green'],
+  ['Agent Loop 执行循环', '模型请求会进入原生循环，本地快查可直接返回', '正式检索预览调用模型 2 次、联网 1 次。', 'green'],
+  ['插件机制', '订阅号回调由插件接收', '签名回调验签通过。', 'green'],
+  ['会话管理', '按发送人隔离，SDK 与 Gateway 分开管理', '隔离测试通过，切换后仍需真机多用户验证。', 'yellow'],
+  ['上下文记忆', '最近 10 分钟内最多 5 轮连续问答', '支持引用已核实的作品名，跨轮承接效果待复核。', 'yellow'],
+  ['工具调用', '只开放公开检索，每条最多 2 次', '重复主题不再出网，模型没有直接发送权限。', 'green'],
+  ['联网搜索', '原生循环复用自研中间件，逐项核对来源', '已能返回具体例子，检索结果和耗时仍有波动。', 'yellow'],
+  ['任务规划', '模型决定直答、查证或补查', '原生循环最多调用模型 3 次，处理预算 15 秒。', 'green'],
+  ['Skills 技能体系', '未启用通用技能', '维持现有权限范围，按业务需要评估。', 'yellow'],
+  ['Channel 消息通道', '通过订阅号开发者 API 直连', '未使用 Channel 插件，切换后待核实手机收信。', 'yellow'],
+  ['芒果卡人设与推荐', '模型建议主题，程序核验素材与偏好', '先回答问题，按需附加内容或卡片。推荐相关性待复核。', 'yellow'],
+  ['卡片目录', '飞书玩法库与业务问答库同步快照', '25 个候选中 24 个可组卡，AI 全身入镜未通过素材检查。', 'yellow'],
+  ['芒果卡片编排', '按审核素材组装，发送前复检', 'AI 写真正式预览成功组卡，用时 7 毫秒。', 'green'],
+  ['运营商回执与审计', '记录模型、工具、循环耗时和结束原因', '切换后队列无积压，投递和回答质量分别统计。', 'green'],
+]
+const lights = { green: '通过', yellow: '待复核', red: '未达标' }
+function statusRows(rows) {
+  return rows.map(([name, scope, evidence, light]) =>
+    `<tr><th scope="row">${name}</th><td>${scope}</td><td>${evidence}</td><td><span class="reuse-light ${light}">${lights[light]}</span></td></tr>`
+  ).join('')
+}
 
 export const mangoArchitecture = `
 <section class="content-width" id="mango-architecture" aria-labelledby="architecture-heading">
@@ -88,14 +100,21 @@ export const mangoArchitecture = `
       <p>消息审计单独跟踪等待提示，只有最终答复的回执计入答复送达。审计同时汇总路径、耗时和模型调用，分别记录文字与卡片在 5G 和网页端的送达、已读回执。</p>
     </figure>
   </div>
+  <div class="reuse-scroll" tabindex="0" role="region" aria-label="OpenClaw 能力复用与体验评估">
   <table id="mango-reuse">
-    <caption>OpenClaw 能力复用对照表</caption>
-    <thead><tr><th scope="col">能力</th><th scope="col">正式短信入口</th><th scope="col">原生循环 · 隔离版本</th></tr></thead>
-    <tbody>${capabilities.map(([name, live, isolated]) =>
-      `<tr><th scope="row">${name}</th><td>${live}</td><td>${isolated}</td></tr>`
-    ).join('')}</tbody>
+    <caption>OpenClaw 能力复用对照表
+      <small>兼顾智能程度、响应速度、回答质量和模型成本。正式短信入口已于 2026 年 12 月 29 日 17:19 切换至 quality1495（北京时间）。</small>
+      <small>绿灯表示列出的检查已通过，黄灯表示部分通过或缺少验证，红灯表示已测项目未达标。灯色按发布时的核验结果记录。预览耗时不含运营商投递。</small>
+    </caption>
+    <thead><tr><th scope="col">评估维度</th><th scope="col">目标</th><th scope="col">核验结果</th><th scope="col">状态</th></tr></thead>
+    <tbody class="experience">${statusRows(experience)}</tbody>
+    <tbody>
+      <tr><th scope="col">能力</th><th scope="col">正式短信入口</th><th scope="col">复用情况与验证依据</th><th scope="col">状态</th></tr>
+      ${statusRows(capabilities)}
+    </tbody>
   </table>
-  <p>正式入口按已核验的上线配置记录。隔离版本已验证公开检索和连续追问，新增推荐策略待真机验证。固定菜单和套餐仍优先使用业务配置与授权语料。</p>
+  </div>
+  <p>“我的套餐”正式预览用时 3 毫秒，直接提供查询指引。按时间和用户筛选的统计见<a href="/message-audit">消息审计</a>。</p>
   <section id="mango-capacity" aria-labelledby="capacity-heading">
     <header>
       <h3 id="capacity-heading">并发与容量</h3>

@@ -1,6 +1,7 @@
 import { catalog, choices } from '../bridge/mango-offer.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { planGuide, resolveQuery, verifiedAnswer } from '../bridge/quality.mjs'
 import { runLoop } from '../bridge/agent-loop.mjs'
 import { validLoop } from '../lib/answer-diagnostics.js'
 
@@ -24,6 +25,8 @@ function setup() {
         this.aborted = true
       }
       async prompt(input) {
+        if (overrides.pause) await new Promise((r) => setTimeout(r, overrides.pause))
+        if (this.aborted) return
         history.push(JSON.parse(input).history)
         assert.deepEqual(
           this.opts.initialState.tools.map((t) => t.name),
@@ -53,7 +56,7 @@ function setup() {
         key: () => 'mock',
         start: () => event.safety.calls++,
         end: () => {},
-        ms: 2000,
+        ms: 15000,
         now: () => clock,
         search: async (source, topic) => {
           queries.push(topic)
@@ -82,7 +85,7 @@ test('native loop only reuses verified titles and counts attempts separately fro
     ['denied', 'ok'],
   )
   assert.deepEqual(queries, ['综艺', '蓝天'])
-  assert.equal((await run(3, '重查', [{ topic: '重查' }, { topic: '重查' }])).stop, 'weak')
+  assert.equal((await run(3, '重查', [{ topic: '重查' }, { topic: '重查' }])).stop, 'done')
 })
 test('five recent exchanges, interruption and ten-minute expiry', async () => {
   const { run, history, tick } = setup()
@@ -105,10 +108,11 @@ test('limits and timeout never become a second execution path', async () => {
     [...Array(5)].map(() => ({ topic: '重复' })),
   )
   assert.equal(limited.stop, 'limit')
-  assert.equal(limited.models.length, 4)
-  assert.equal(limited.tools.length, 3)
+  assert.equal(limited.models.length, 3)
+  assert.equal(limited.tools.length, 2)
   const timed = await run(2, '等待', [{ topic: '等待' }], {
     ms: 1,
+    pause: 10,
     search: () => new Promise((r) => setTimeout(r, 10)),
   })
   assert.equal(timed.stop, 'timeout')
@@ -168,4 +172,43 @@ test('off-topic, unseen IDs, invalid assets, declined or repeated suggestions st
   for (const session of [{ skipOffers: true }, { shownActions: ['P41'] }, { offeredKeys: ['P41'] }]) {
     assert(!choices(rows, session, { safety: { turn: 4 } }).some((x) => x.key === 'P41'))
   }
+})
+
+test('a private plan request gives navigation without asking for credentials', () => {
+  const event = { text: '我的套餐' }
+  assert.match(planGuide(event).text, /中国移动 App/)
+  assert.equal(event.branch, 'help')
+  assert.equal(planGuide({ text: '我的套餐余量' }), undefined)
+  assert.equal(planGuide({ text: '我的套餐验证码123456' }), undefined)
+  assert.equal(planGuide({ text: '我的套餐', postback: {} }), undefined)
+})
+test('public queries preserve the original words, with the model providing only a separate focus', () => {
+  const q = '最近有没有比较火的cp'
+  assert.equal(resolveQuery({ topic: '最近比较火的CP' }, q, []).topic, '比较火的cp')
+  assert.equal(resolveQuery({ topic: '换个话题' }, q, []), undefined)
+  const history = [{ turn: 3, q, subject: '比较火的cp', titles: [] }]
+  assert.equal(resolveQuery({ topic: '再推荐一点', turn: 1 }, '还有呢', history, 4).topic, '比较火的cp')
+  assert.equal(resolveQuery({ topic: '更多', turn: 5 }, '还有呢', history, 4), undefined)
+})
+test('verify facts separately, keeping supported items and never forwarding unverified fragments', () => {
+  const raw = JSON.stringify({
+    facts: [
+      { answer: '节目甲', ids: [1] },
+      { answer: '虚构的冠军', ids: [2] },
+    ],
+  })
+  const result = verifiedAnswer(raw, {}, (item) =>
+    JSON.parse(item).ids[0] === 1
+      ? { route: 'net_search', text: '节目甲\n来源：example.org' }
+      : 'evidence_invalid',
+  )
+  const all=verifiedAnswer(raw,{},item=>({route:'net_search',text:JSON.parse(item).answer+'。\n来源：example.org'}))
+  assert.doesNotMatch(all.text,/。；/)
+  assert.equal(result.partial, true)
+  assert.match(result.text, /节目甲.*其他信息暂未核实/)
+  assert.doesNotMatch(result.text, /冠军/)
+  assert.equal(
+    verifiedAnswer(raw, {}, () => 'evidence_invalid'),
+    undefined,
+  )
 })

@@ -349,6 +349,18 @@ export async function listAudit(url, env, headers) {
         ' GROUP BY decision, route, state ORDER BY total DESC, decision, route, state',
     )
     .bind(...args)
+  // Rank final replies over the entire filtered cohort, before pagination. Exclude progress notices.
+  const quality = db.prepare(`WITH cohort AS (
+    SELECT id,accepted_ms,json_extract(data,'$.safety.calls') calls,
+      json_extract(data,'$.safety.loop.stop') stop,
+      row_number() OVER (ORDER BY accepted_ms IS NULL,accepted_ms) pos
+      ${where} AND state<>'silent')
+    SELECT count(accepted_ms) samples,avg(calls) avgCalls,count(calls) measured,
+      count(stop) loops,count(CASE WHEN stop IN ('weak','limit','timeout','error','quota') THEN 1 END) unresolved,
+      max(CASE WHEN pos=(SELECT (count(accepted_ms)*95+99)/100 FROM cohort) THEN accepted_ms END) p95,
+      avg(effective) effective,count(effective) firstN,avg(followup) followup,count(followup) followN,
+      avg(avoidable) avoidable,count(avoidable) clarifyN,avg(wasted) wasted,count(wasted) wastedN
+    FROM cohort LEFT JOIN mango_review ON message_id=id`).bind(...args)
   const before = p.get('before')
   let page, offset = 0
   if (view === 'messages') {
@@ -359,7 +371,7 @@ export async function listAudit(url, env, headers) {
       cursor = ' AND (created,id)<(?,?)'
       args.push(Number(time), key)
     }
-    page = db.prepare('SELECT data' + where + cursor + ' ORDER BY created DESC,id DESC LIMIT 51').bind(...args)
+    page = db.prepare('SELECT data,(SELECT json_array(effective,followup,avoidable,wasted) FROM mango_review WHERE message_id=id) labels' + where + cursor + ' ORDER BY created DESC,id DESC LIMIT 51').bind(...args)
   } else {
     if (before && !/^\d{1,8}$/.test(before)) return invalid()
     offset = Number(before || 0)
@@ -384,13 +396,14 @@ export async function listAudit(url, env, headers) {
   )
   SELECT min(created) AS first, count(*) AS affected, max(restored) AS restored
   FROM events CROSS JOIN bounds WHERE hit AND (prior IS NULL OR created > prior)`).bind(Date.now() - 30 * day)
-  const [totals, items, grouped, paths, incident] = await db.batch([summary, page, groups, flow, quota])
+  const [totals, items, grouped, paths, incident, metrics] = await db.batch([summary, page, groups, flow, quota, quality])
   const records = items.results.slice(0, 50)
-  const rows = view === 'messages' ? records.map((x) => JSON.parse(x.data)) : []
+  const rows = view === 'messages' ? records.map((x) => x.labels ? {...JSON.parse(x.data), labels:JSON.parse(x.labels)} : JSON.parse(x.data)) : []
   const last = rows.at(-1)
   return Response.json(
     {
       summary: totals.results[0],
+      quality: metrics.results[0],
       view,
       breakdown: view === 'messages' ? [] : records,
       quota: incident.results[0]?.affected ? incident.results[0] : null,
@@ -405,4 +418,21 @@ export async function listAudit(url, env, headers) {
     },
     { headers },
   )
+}
+
+export async function grade(request, env, headers) {
+  const invalid = () => new Response(null, { status: 400, headers })
+  if (request.headers.get('content-type') !== 'application/json' ||
+    !(Number(request.headers.get('content-length')) > 0 && Number(request.headers.get('content-length')) <= 256)) return invalid()
+  let value
+  try { value = await request.json() } catch { return invalid() }
+  if (!value || Object.keys(value).length !== 2 || typeof value.id !== 'string' ||
+    !/^[a-f0-9]{32}$/.test(value.id) || !Array.isArray(value.labels) || value.labels.length !== 4 ||
+    !value.labels.every(x => x === null || x === 0 || x === 1)) return invalid()
+  const db = getD1(env)
+  const result = await db.batch([db.prepare(`INSERT INTO mango_review(message_id,effective,followup,avoidable,wasted)
+    SELECT id,?,?,?,? FROM mango_audit WHERE id=? AND state<>'silent' AND accepted_ms IS NOT NULL
+    ON CONFLICT(message_id) DO UPDATE SET effective=excluded.effective,followup=excluded.followup,
+    avoidable=excluded.avoidable,wasted=excluded.wasted RETURNING message_id`).bind(...value.labels,value.id)])
+  return new Response(null, { status: result[0].results.length ? 204 : 404, headers })
 }

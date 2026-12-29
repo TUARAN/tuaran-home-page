@@ -1,7 +1,7 @@
 import { docCheckHistory } from '../lib/doc-check-history.js'
 import { trial } from '../lib/mango-trial.js'
 import {lookupActor} from '../lib/audit-user.js'
-import {ingest,listAudit} from '../lib/message-audit.js'
+import {grade,ingest,listAudit} from '../lib/message-audit.js'
 import { privateAssets } from '../lib/assets.js'
 const cookie = '__Host-oas-session'
 const seconds = 12 * 60 * 60
@@ -139,9 +139,10 @@ async function route({ request, env, next }) {
     if (!visit && (await limited(env, request, sign, 'login')))
       return new Response(null, { status: 429, headers })
   }
+  const grading = path === '/api/mango-review' && request.method === 'POST'
   const testing = path === '/api/mango-trial' && request.method === 'POST'
   const lookup = path === '/api/mango-user' && request.method === 'POST'
-  if (request.method === 'POST' && !lookup && !testing && !visit) {
+  if (request.method === 'POST' && !lookup && !testing && !grading && !visit) {
     if (url.pathname === '/logout') return redirect('', '/login')
     if (
       url.pathname !== '/login' ||
@@ -171,7 +172,7 @@ async function route({ request, env, next }) {
     )
   }
 
-  if (!read && !lookup && !testing && !visit) return new Response(null, { status: 405, headers })
+  if (!read && !lookup && !testing && !grading && !visit) return new Response(null, { status: 405, headers })
   const raw =
     request.headers
       .get('cookie')
@@ -197,6 +198,10 @@ async function route({ request, env, next }) {
   if (visit) {
     if (await limited(env, request, sign, 'visit')) return new Response(null, { status: 429, headers })
     return next()
+  }
+  if (grading) {
+    if (await limited(env, request, sign, 'grade')) return new Response(null, { status:429, headers })
+    return grade(request,env,headers)
   }
   if (testing) {
     if (await limited(env, request, sign, 'trial')) return new Response(null, {status:429,headers})

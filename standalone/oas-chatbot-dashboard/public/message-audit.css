@@ -556,3 +556,10 @@ td:first-child small {
   #views button { padding-inline: 9px; }
   #filters label:has(input[type=date]) { min-width: min(145px, 100%); }
 }
+
+#quality { margin: 12px 0; padding: 10px 0; border-bottom: 1px solid var(--border); }
+#quality summary, .detail summary { cursor: pointer; font-weight: 600; }
+#quality p { margin: 6px 0; font-variant-numeric: tabular-nums; }
+#quality small { opacity: .8; }
+.detail details { margin-top: 10px; white-space: normal; }
+.detail details label { display: inline-flex; gap: 6px; align-items: center; margin: 4px 12px 4px 0; }

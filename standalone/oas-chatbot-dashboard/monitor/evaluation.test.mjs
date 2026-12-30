@@ -65,8 +65,9 @@ test('public and private evaluation sections have different disclosure levels', 
   assert.ok(details.indexOf('id="mango-architecture"') < details.indexOf('id="mango-harness"'))
   const harness = details.match(/id="mango-harness"([\s\S]*?)<\/section>/)?.[1]
   const iterations = details.match(/id="mango-iterations"([\s\S]*?)<\/section>/)?.[1]
-  assert.match(iterations, /reference1519.*人物指代与话题切换.*待上线/)
-  assert.doesNotMatch(html, /reference1519/)
+  assert.match(iterations, /region1522.*号码归属地追问.*待上线/)
+  assert.match(iterations, /reference1519.*人物指代与话题切换.*已上线/)
+  assert.doesNotMatch(html, /region1522|reference1519/)
   assert.doesNotMatch(harness, /迭代记录|short1426/)
   assert.match(iterations, /迭代记录[\s\S]*short1426[\s\S]*近 3 轮[\s\S]*5 轮[\s\S]*latency1228[\s\S]*reason1228[\s\S]*related1228[\s\S]*tariff1228[\s\S]*plan1413/)
   assert.match(harness, /OpenClaw 入站插件/)

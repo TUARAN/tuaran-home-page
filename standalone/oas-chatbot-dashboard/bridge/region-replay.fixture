@@ -1,0 +1,46 @@
+// Run in isolation with the release's real window and dispatch. No delivery worker.
+import { router } from './next.mjs'
+import { guard } from './guard.mjs'
+import { randomUUID } from 'node:crypto'
+import assert from 'node:assert/strict'
+const key = randomUUID()
+import fs from 'node:fs'
+const live = process.argv.includes('--live-model')
+const token = live
+  ? JSON.parse(fs.readFileSync(new URL('../../openclaw.json', import.meta.url))).gateway.auth.token
+  : ''
+let calls = 0
+const run = guard(
+  router(
+    token,
+    key,
+    live
+      ? undefined
+      : async () => {
+          calls++
+          return JSON.stringify({ route: process.argv.includes('--product') ? 'B1' : 'B10' })
+        },
+  ),
+  key,
+)
+async function send(text) {
+  const event = { sender: 'tel:+8610000000000', text, contributionID: randomUUID(), started: Date.now() }
+  const result = await run(event)
+  return { event, result }
+}
+await send('你是谁')
+await send('你能干嘛')
+const first = await send('芒果卡优势')
+assert.match(first.result.text, /会员|芒果卡/)
+console.log('topic', first.event.businessKey, first.event.branch)
+const count = calls
+for (const expected of [/可领权益/, /10086/, /10086/]) {
+  const { event, result } = await send('我是广东号码')
+  assert.equal(event.branch, 'business_static')
+  assert.equal(event.safety.history, true)
+  assert.match(result.text, expected)
+  assert.equal(calls, count)
+  assert.equal(event.safety.calls, 0)
+  assert.equal(event.safety.web, 0)
+  console.log(event.safety.turn, event.branch, event.safety.calls, result.text.slice(0, 18))
+}

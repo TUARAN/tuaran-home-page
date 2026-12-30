@@ -58,7 +58,9 @@ test('public and private evaluation sections have different disclosure levels', 
   assert.match(details, /href="#demo-title">消息演示<\/a>\s*<a href="#mango-architecture">架构现状<\/a>\s*<a href="#mango-harness">Harness 现状/)
   const architecture = details.match(/id="mango-architecture"([\s\S]*?)<\/section>/)?.[1]
   assert.match(architecture, /按钮回传解析与事件分流 · 真机待验证[\s\S]*规则快查[\s\S]*模型规划[\s\S]*回复编排/)
-  assert.deepEqual([...architecture.matchAll(/name="mango-path" value="(\w+)"/g)].map(m => m[1]), ['direct', 'semantic', 'slow', 'menu', 'action'])
+  assert.deepEqual([...architecture.matchAll(/name="mango-path" value="(\w+)"/g)].map(m => m[1]), ['direct', 'semantic', 'slow', 'menu', 'action', 'dialog'])
+  assert.match(architecture, /id="mango-dialog-check".*正式短信 · summary1527.*隔离回放 · dialog1534.*你能干嘛.*我想比套餐.*我是广东号码.*啥啊.*真机待验证/s)
+  assert.doesNotMatch(html, /mango-dialog-check|套餐连续追问/)
   assert.match(architecture, /id="mango-response-timing"[\s\S]*12 秒 · 提醒[\s\S]*10 条等待语[\s\S]*45 秒 · 降级[\s\S]*60 秒 · 截止/)
   assert.match(details, /href="#mango-response-timing"/)
   assert.doesNotMatch(html, /mango-response-timing/)

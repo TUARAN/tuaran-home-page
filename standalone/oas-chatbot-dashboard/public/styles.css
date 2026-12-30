@@ -749,7 +749,13 @@ h1 {
 .arch-examples label:has(:checked) { color: var(--mango); background: var(--surface-2); }
 .arch-result { margin: 16px 0; padding-left: 12px; border-left: 2px solid var(--mango); }
 .arch-result b { display: block; color: var(--ink); }
-.arch-result p { display: none; }
+.arch-result p, .arch-dialog { display: none; }
+#mango-dialog-check { margin-block: 22px; scroll-margin-top: 160px; }
+#mango-dialog-check table { width: 100%; min-width: 510px; text-align: left; border-collapse: collapse; font-size: 14px; }
+#mango-dialog-check :is(th,td) { padding: 9px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+#mango-dialog-check th:first-child { width: 23%; }
+#mango-dialog-check thead { background: var(--surface-2); }
+.arch-layout:has([value="dialog"]:checked) .arch-dialog,
 .arch-layout:has([value="direct"]:checked) .arch-direct,
 .arch-layout:has([value="semantic"]:checked) .arch-semantic,
 .arch-layout:has([value="slow"]:checked) .arch-slow,
@@ -781,9 +787,9 @@ h1 {
 .arch-routes > div, .arch-output { padding: 8px; border: 1px solid var(--border-strong); }
 .arch-event, .arch-routes > div, .arch-output { border-radius: var(--radius-sm); }
 .arch-layout:has([value="slow"]:checked) .arch-timing,
-.arch-layout:has([value="direct"]:checked) .arch-fast,
+.arch-layout:has(:is([value="direct"],[value="dialog"]):checked) .arch-fast,
 .arch-layout:has([value="semantic"]:checked) .arch-model,
-.arch-layout:has(:is([value="direct"],[value="semantic"]):checked) .arch-output,
+.arch-layout:has(:is([value="direct"],[value="semantic"],[value="dialog"]):checked) .arch-output,
 .arch-layout:has(:is([value="menu"],[value="action"]):checked) .arch-event {
   border-color: var(--mango); color: var(--mango); background: color-mix(in srgb, var(--mango) 8%, transparent);
 }

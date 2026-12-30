@@ -122,3 +122,34 @@ test('仅固定的综艺追问允许在签名预览内建立两轮独立对话',
  assert.equal((await invoke('消息','variety-follow')).status,400)
  assert.equal((await invoke('有没有推荐','unknown')).status,400)
 })
+
+test('plan-follow signs a fixed scenario and discloses only four turn checks', async () => {
+  const pair = await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify'])
+  const key = await crypto.subtle.exportKey('jwk', pair.privateKey)
+  const env = { MANGO_TRIAL: JSON.stringify({ key, host: 'oas-test.oas.139.com' }) }
+  const turns = [false, true, true, true].map(history => ({
+    matched: true, history, calls: 0, web: 0, sender: 'private', sid: 'private',
+  }))
+  const invoke = (response, body = '你能干嘛', headers = {}) =>
+    trial(new Request('https://example.test/api/mango-trial', {
+      method: 'POST', body, headers: {
+        'content-length': String(Buffer.byteLength(body)), 'X-Trial-Scenario': 'plan-follow', ...headers,
+      },
+    }), env, {}, async (_, opts) => {
+      const signed = JSON.parse(opts.body)
+      assert.deepEqual(Object.keys(signed).sort(), ['id', 'scenario', 'text', 'ts'])
+      assert.equal(signed.scenario, 'plan-follow')
+      assert.equal(signed.text, '你能干嘛')
+      return Response.json(response)
+    })
+  const result = await (await invoke({ turns, ms: 7, text: 'private' })).json()
+  assert.equal(result.route, 'plan_follow')
+  assert.equal(result.turns.length, 4)
+  assert.doesNotMatch(JSON.stringify(result), /private|sender|sid/)
+  assert.equal((await invoke({ text: '旧版单轮结果', ms: 2 })).status, 422)
+  assert.equal((await invoke({ turns: turns.slice(1), ms: 7 })).status, 422)
+  assert.equal((await invoke({}, '我是广东号码')).status, 400)
+  assert.equal((await invoke({}, '你能干嘛', { 'X-Preview-Button': 'card' })).status, 400)
+  turns[2].history = 'true'
+  assert.equal((await invoke({ turns, ms: 7 })).status, 422)
+})

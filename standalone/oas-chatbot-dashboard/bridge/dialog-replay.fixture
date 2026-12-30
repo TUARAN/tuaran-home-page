@@ -42,3 +42,37 @@ for (const row of db.business) {
   assert.equal(commitTopic(s, e)?.name, row.name)
 }
 console.log('catalog', db.business.length)
+const { planPreview } = await import('./plan-preview.mjs')
+const { turns } = await planPreview(run, 'trial-' + randomUUID())
+assert.deepEqual(turns, [false, true, true, true].map(history => ({ history, matched: true, calls: 0, web: 0 })))
+console.log('plan-follow passed')
+
+// Exercise the generated preview handler with an ephemeral key outside the live key directory.
+const { generateKeyPairSync, sign } = await import('node:crypto')
+const { mkdtempSync, mkdirSync, symlinkSync, copyFileSync, writeFileSync, rmSync } = await import('node:fs')
+const { tmpdir } = await import('node:os')
+const tmp = mkdtempSync(tmpdir() + '/plan-preview-')
+try {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  mkdirSync(tmp + '/trial1408')
+  mkdirSync(tmp + '/candidate')
+  writeFileSync(tmp + '/trial1408/public.pem', publicKey.export({ format: 'pem', type: 'spki' }))
+  symlinkSync(new URL("./buttons.mjs", import.meta.url), tmp + "/candidate/buttons.mjs")
+  for (const file of ['preview.mjs', 'plan-preview.mjs'])
+    copyFileSync(new URL(file, import.meta.url), tmp + '/candidate/' + file)
+  const { preview } = await import(tmp + '/candidate/preview.mjs')
+  const handler = preview(run)
+  const raw = Buffer.from(JSON.stringify({ id: randomUUID(), ts: Date.now(), scenario: 'plan-follow', text: '你能干嘛' }))
+  const req = { method: 'POST', headers: { 'x-trial': sign(null, raw, privateKey).toString('base64') },
+    async *[Symbol.asyncIterator]() { yield raw } }
+  let status, result
+  const res = { writeHead(code) { status = code }, end(body) { result = JSON.parse(body) } }
+  await handler(req, res)
+  assert.equal(status, 200)
+  assert.deepEqual(result.turns, turns)
+  await handler(req, res)
+  assert.equal(status, 403)
+  console.log('signed preview passed')
+} finally {
+  rmSync(tmp, { recursive: true, force: true })
+}

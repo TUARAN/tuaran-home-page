@@ -24,6 +24,16 @@ for (const file of fs.readdirSync(new URL(base, dir))) {
     assert.equal(s.split(a).length, 2, file + ': ' + a)
     s = s.replace(a, () => b)
   }
+  if (file === 'preview.mjs') {
+    s = "import { planPreview } from './plan-preview.mjs'\n" + s
+    const anchor = "if(JSON.parse(raw).scenario==='variety-follow'){"
+    edit(anchor, `if(JSON.parse(raw).scenario==='plan-follow'){
+      if(position||text!=='你能干嘛')return stop(400)
+      const result=await planPreview(respond,event.sender)
+      return stop(200,{...result,ms:Date.now()-started})
+    }
+    ${anchor}`)
+  }
   if (file === 'guard.mjs') edit('remember(session,event)', 'remember(session,event,reply)')
   if (file === 'next.mjs') {
     s =

@@ -18,6 +18,22 @@ const samples = [
   }],
 ].map(([route, text, cards = [], cardPlan]) => ({ route, text, cards, cardPlan, ms: 123 }))
 
+const follow = {
+  route: 'plan_follow', cards: [], text: '四轮验证', ms: 14,
+  turns: [false,true,true,true].map(history => ({ history, matched: true, calls: 0, web: 0 })),
+}
+samples.push(follow)
+
+test('continuous plan replay rejects missing history, unrelated answers and extra calls', () => {
+  const item = cases.at(-1)
+  assert.equal(assess(item, samples[0])[0], 'fail')
+  for (const patch of [{ history: false }, { matched: false }, { calls: 1 }, { web: 1 }]) {
+    const replay = structuredClone(follow)
+    Object.assign(replay.turns[2], patch)
+    assert.deepEqual(assess(item, replay), ['fail', '请复核第 3 轮'])
+  }
+})
+
 test('private release suite follows audit and keeps six original prompts in order', () => {
   const assets = new Map(bundle())
   const page = assets.get('/details')[1]
@@ -29,7 +45,7 @@ test('private release suite follows audit and keeps six original prompts in orde
     '广东号码怎么办理', '我喜欢曾沛慈，她最近在芒果有啥综艺', '超级现场怎么参与',
     '芒果tv跨年晚会', '跨年时候广州天气', '最近黄轩的剧是什么',
     '给我推荐最近的热播剧', '给我推荐芒果TV最近的热播剧', '最近有什么好看的综艺',
-    '发消息给小王，提醒他开会',
+    '发消息给小王，提醒他开会', '你能干嘛',
   ])
 })
 
@@ -54,6 +70,7 @@ test('sequential preview only, keeps going after individual error without automa
   await runCases(cases, (_, row) => {
     if (row.status !== 'running') results.push(row.status)
   }, new AbortController().signal, async (url, options) => {
+    if (options.body === "你能干嘛") assert.equal(options.headers["X-Trial-Scenario"], "plan-follow")
     seen.push([url, options.method, options.body, ++active])
     await Promise.resolve()
     active--

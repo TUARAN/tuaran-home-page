@@ -1,8 +1,8 @@
 // Deployment snapshot, not live telemetry. Keep measurements and targets distinct.
 const experience = [
-  ['智能程度', '追问承接成功率 ≥ 90%', '隔离回放中，“还有呢”能延续上一轮话题并补充新例子。正式对话样本待复核。', 'yellow'],
+  ['智能程度', '追问承接成功率 ≥ 90%', '正式短信同一会话连续追问时丢失比较目标。候选版在原话回放中保留目标和地区，线上承接率待统计。', 'yellow'],
   ['响应速度', '一般检索 ≤ 8 秒，最终受理 P95 ≤ 12 秒', '热门 CP 两次预览耗时 11.63 秒和 9.64 秒，均超过单次检索目标。P95 见消息审计。', 'red'],
-  ['回答质量', '首次有效回答率 ≥ 90%，不必要澄清率 ≤ 5%', '正式预览两次询问热门组合，一次证据不足，一次返回具体组合。等待提醒不计为有效回答，质量按人工复核样本统计。', 'yellow'],
+  ['回答质量', '首次有效回答率 ≥ 90%，不必要澄清率 ≤ 5%', '正式版自行选定比较对象，用户补充地区后又被要求重复问题。候选版先确认比较对象，追问时解释用途。有效回答率仍需人工复核。', 'yellow'],
   ['模型成本', '平均调用 ≤ 1.5 次，无效循环率 ≤ 3%', '套餐引导和 AI 写真均为 0 次，热门 CP 分别为 3 次和 2 次。调用次数反映用量，实际费用还取决于 Token 和单价。', 'yellow'],
 ]
 const capabilities = [
@@ -38,6 +38,7 @@ export const mangoArchitecture = `
   <p>芒果卡通过订阅号开发者 API 直连 OAS 官方 OpenClaw。Harness 在实例内选择处理路径、核验结果并编排回复。</p>
   <div class="arch-links">
     <a href="#mango-reuse">查看 OpenClaw 能力复用对照表 ↓</a>
+    <a href="#mango-dialog-check">套餐追问验证 ↓</a>
     <a href="#mango-capacity">查看并发与容量 ↓</a>
   </div>
   <div class="arch-layout">
@@ -49,8 +50,10 @@ export const mangoArchitecture = `
         <label><input type="radio" name="mango-path" value="slow">处理超过 12 秒</label>
         <label><input type="radio" name="mango-path" value="menu">点击底部菜单</label>
         <label><input type="radio" name="mango-path" value="action">点击「去体验」</label>
+        <label><input type="radio" name="mango-path" value="dialog">套餐连续追问 · 4 轮</label>
       </fieldset>
       <div class="arch-result" aria-live="polite">
+        <p class="arch-dialog"><b>隔离通过 · 真机待验证</b>按发送人隔离 → 安全检查 → 读取目标和条件 → 补充广东归属地 → 换个说法解释月费。<br><a href="#mango-dialog-check">核对四轮结果 ↓</a></p>
         <p class="arch-direct"><b>已验证 · 规则快查</b>直接匹配芒果共创画室，先介绍玩法，再附体验卡。</p>
         <p class="arch-semantic"><b>已验证 · 模型规划</b>DeepSeek 从口语描述中识别共创画室，匹配同一张卡。</p>
         <p class="arch-slow"><b>模拟慢请求 · 只提醒一次</b>第 12 秒提交「我还在想怎么回答你，稍等一下哦～」。假设第 20 秒答案就绪，立即提交答复，无需用户重发。</p>
@@ -74,6 +77,7 @@ export const mangoArchitecture = `
         <div class="arch-core">
           <strong>Harness · 安全校验与会话隔离</strong>
           <p>最近 5 轮结合当次会话摘要，闲置 30 分钟后重置。候选版将用户目标与知识库答案分开记录。</p>
+          <p class="arch-dialog">业务标题来自知识库，比较目标和条件来自用户。明确的补充走快查，开放式追问交给模型。答复通过校验后才记录业务主题。</p>
           <div class="arch-routes">
             <div class="arch-fast"><b>规则快查</b><p>主题明确，直接匹配</p></div>
             <div class="arch-model"><b>模型规划</b><p>理解意图、时间和地点</p></div>
@@ -99,6 +103,27 @@ export const mangoArchitecture = `
       <strong>订阅号回复 API → 用户终端</strong>
       <p>消息审计单独跟踪等待提示，只有最终答复的回执计入答复送达。审计同时汇总路径、耗时和模型调用，分别记录文字与卡片在 5G 和网页端的送达、已读回执。</p>
     </figure>
+  </div>
+  <div id="mango-dialog-check">
+    <h3>套餐追问验证 · 12 月 30 日</h3>
+    <p>正式短信四轮均送达，审计显示会话连续，但后三轮都没有引用上文。旧逻辑未保存“芒果卡与芒果包区别”这个业务主题，用户补充地区后丢失了比较目标。</p>
+    <div class="reuse-scroll" tabindex="0" role="region" aria-label="套餐追问逐轮对照">
+      <table>
+        <thead><tr><th scope="col">用户原话</th><th scope="col">正式短信 · summary1527</th><th scope="col">隔离回放 · dialog1534</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1. 你能干嘛</th><td>介绍功能 · 6 ms</td><td>介绍套餐比较能力，创建独立会话</td></tr>
+          <tr><th scope="row">2. 我想比套餐</th><td>直接比较芒果卡和芒果包 · 10,190 ms</td><td>确认要比不同档位，还是和现有套餐比</td></tr>
+          <tr><th scope="row">3. 我是广东号码</th><td>让用户重复问题 · 2,973 ms</td><td>沿用比较目标，记住广东，询问月费和流量</td></tr>
+          <tr><th scope="row">4. 啥啊</th><td>又回到功能介绍 · 4,887 ms</td><td>解释要帮用户算能否省钱，只追问广东号码的月费</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>正式结果按手机截图和脱敏审计核对，耗时为服务处理时间。正式版共调用模型 3 次。候选版第 2 至 4 轮均引用上文，四轮模型和联网调用均为 0。</p>
+    <details><summary>验证范围与上线验收标准</summary>
+      <p>隔离回放还覆盖不同发送人、清空会话和用户明确指定两种产品。35 个知识条目只核对了主题登记。另一次 9 轮回放验证了用量更正、闲置 15 分钟后沿用摘要和闲置 30 分钟后重置。</p>
+      <p>真机待验证。上线后用同一号码连续发送四句，核对后三轮的上下文、回复内容和送达回执。更换号码后应从新会话开始。预览不发送短信，不能验证终端送达。</p>
+    </details>
+    <a href="#mango-auto-test">进入自动测试，单测「套餐连续追问」 →</a>
   </div>
   <div class="reuse-scroll" tabindex="0" role="region" aria-label="OpenClaw 能力复用与体验评估">
   <table id="mango-reuse">

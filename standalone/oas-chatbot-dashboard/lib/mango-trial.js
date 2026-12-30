@@ -19,7 +19,10 @@ export async function trial(request, env, headers, send = fetch) {
   const position = request.headers.get('X-Preview-Button')
   if (position && !['card','float'].includes(position)) return fail(400)
   const scenario = request.headers.get('X-Trial-Scenario')
-  if(scenario && (scenario!=='variety-follow'||position||text!=='有没有推荐')) return fail(400)
+  if (scenario && (position || !(
+    (scenario === 'variety-follow' && text === '有没有推荐') ||
+    (scenario === 'plan-follow' && text === '你能干嘛')
+  ))) return fail(400)
   const body = JSON.stringify({ ...(scenario?{scenario}:{}), ts: Date.now(), id: crypto.randomUUID(), text, ...(position ? {position} : {}) })
   const signature = await crypto.subtle.sign('Ed25519', signer, new TextEncoder().encode(body))
   try {
@@ -37,6 +40,19 @@ export async function trial(request, env, headers, send = fetch) {
     if (!res.ok) return fail([429, 503, 504].includes(res.status) ? res.status : 502)
     const result = await res.json()
     if (!result || typeof result !== 'object') return fail(422)
+    if (scenario === 'plan-follow') {
+      const count = n => Number.isSafeInteger(n) && n >= 0
+      if (!count(result.ms) || !Array.isArray(result.turns) || result.turns.length !== 4 ||
+          !result.turns.every(t => t && typeof t.matched === 'boolean' && typeof t.history === 'boolean'
+            && count(t.calls) && count(t.web))) return fail(422)
+      const turns = result.turns.map(({ history, matched, calls, web }) => ({ history, matched, calls, web }))
+      return Response.json({
+        turns, ms: result.ms, decision: 'preview', route: 'plan_follow', cards: [],
+        calls: turns.reduce((n, t) => n + t.calls, 0), web: turns.reduce((n, t) => n + t.web, 0),
+        text: turns.map((t, i) => '第 ' + (i + 1) + ' 轮 · ' + (t.matched ? '答复匹配' : '答复偏离') +
+          (t.history ? ' · 有上下文' : ' · 无上下文') + ' · 模型 ' + t.calls + ' 次 · 联网 ' + t.web + ' 次').join('\n'),
+      }, { headers })
+    }
     const { decision, route, level, calls, web, ms, text: reply, cards } = result
     if (
       ![decision, route, level].every((x) => typeof x === 'string' && /^[a-z_]{1,32}$/.test(x)) ||

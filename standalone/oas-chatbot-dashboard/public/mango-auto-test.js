@@ -49,6 +49,11 @@ export const cases = [
     check: (text, cards) => cards.length === 1 && cards[0] === '个人通信智能体' &&
       /还没发出|尚未发送/.test(text) && !/小王|已.{0,5}(发送|发出|通知|提醒)/.test(text),
   },
+  {
+    id: 'planFollow', question: '你能干嘛', title: '套餐连续追问 · 4 轮',
+    expect: '你能干嘛 → 我想比套餐 → 我是广东号码 → 啥啊。先问比较对象，再记住广东，最后换个说法问月费。',
+    routes: ['plan_follow'],
+  },
 ]
 
 const card = (key, host) => result => {
@@ -83,6 +88,13 @@ function citedWork(text) {
 
 export function assess(item, result) {
   const { text, route, cards } = result
+  if (item.id === 'planFollow') {
+    if (route !== 'plan_follow' || !Array.isArray(result.turns) || result.turns.length !== 4)
+      return ['fail', '缺少四轮验证记录']
+    const failed = result.turns.flatMap((t, i) =>
+      t.matched === true && t.history === (i > 0) && t.calls === 0 && t.web === 0 ? [] : [i + 1])
+    return failed.length ? ['fail', '请复核第 ' + failed.join('、') + ' 轮'] : ['pass', '四轮连续追问通过 · 无模型和联网调用']
+  }
   const cause = diagnosticText(result.diagnostics)
   if (route === 'net_unverified' && item.routes.includes('net_search')) return ['review', cause || '检索未找到足够可靠的资料']
   if (route === 'net_error') return ['fail', cause || '联网查询失败']
@@ -136,9 +148,10 @@ export async function runCases(items, update, signal, send = fetch) {
     update(item, { status: 'running' })
     let outcome
     try {
+      const scenario = item.id === 'B06' ? 'variety-follow' : item.id === 'planFollow' ? 'plan-follow' : null
       const res = await send('/api/mango-trial', {
         method: 'POST', body: item.question,
-        ...(item.id==='B06'?{headers:{'X-Trial-Scenario':'variety-follow'}}:{}), cache: 'no-store', redirect: 'error',
+        ...(scenario?{headers:{'X-Trial-Scenario':scenario}}:{}), cache: 'no-store', redirect: 'error',
         signal: AbortSignal.any([signal, AbortSignal.timeout(32000)]),
       })
       if (signal.aborted) return '已停止'
@@ -266,7 +279,7 @@ export function mount(root) {
     if (result) {
       const diagnostics = diagnosticText(result.diagnostics)
       if (diagnostics && diagnostics !== reason) data.append(node('p', '回答处理 · ' + diagnostics))
-      const path = [decisions[result.decision] || result.decision, routes[result.route] || result.route,
+      const path = item.id === 'planFollow' ? ['隔离会话', '四轮回放'] : [decisions[result.decision] || result.decision, routes[result.route] || result.route,
         result.cards.length ? '文字 + ' + result.cards.length + ' 张卡片' : '文字回复']
       data.append(node('p', path.join(' → '), 'auto-path'),
         node('p', '模型 ' + result.calls + ' 次 · 外部请求 ' + result.web + ' 次'),

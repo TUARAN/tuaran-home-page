@@ -341,6 +341,8 @@
     const section = mango
       ? (target.id === view ? 'mango-services' : target.closest('#mango-requirements, #mango-versions, #mango-inventory, #mango-services, #mango-architecture, #mango-harness, #mango-auto-test')?.id || 'demo-title')
       : view;
+    const activeSection = section === 'mango-inventory' &&
+      document.getElementById('mango-requirements') ? 'mango-requirements' : section;
     let title = '站点更新日志';
     document.querySelectorAll('.workspace-nav a').forEach((link) => {
       if (!log && link.hash === project) {
@@ -349,7 +351,7 @@
       } else link.removeAttribute('aria-current');
     });
     document.querySelectorAll('.project-menu a').forEach((link) => {
-      if (link.hash === '#' + section) {
+      if (link.hash === '#' + activeSection) {
         link.setAttribute('aria-current', 'location');
         title = link.textContent + ' · ' + title;
       } else link.removeAttribute('aria-current');

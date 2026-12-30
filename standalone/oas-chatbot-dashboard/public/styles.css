@@ -842,7 +842,10 @@ h1 {
   #doc-checks .filter { padding: 6px 9px; }
 }
 
-#mango-requirements { scroll-margin-top: 125px; padding-block: 24px; }
+#mango-requirements { padding-block: 24px 8px; }
+#mango-requirements .section-links { margin-block: 12px 22px; }
+#req-results { margin-top: 22px; }
+.req-scroll a { display: block; color: var(--accent-2); font-size: 13px; }
 #mango-requirements p { color:var(--muted); font-size:14px; line-height:1.7 }
 .req-scroll { overflow:auto; border:1px solid var(--line); border-radius:12px }
 .req-scroll table { width:100%; min-width:760px; border-collapse:collapse; font-size:14px; text-align:left }

@@ -225,7 +225,15 @@ export function mount(root) {
     get('status').textContent = message + ' · ' + done + ' / ' + cases.length
     get('counts').replaceChildren(...['pass', 'review', 'fail'].map(key =>
       node('span', labels[key] + ' ' + states.filter(s => s === key).length, key)))
-    if(batch)batch.disabled=!!controller
+    if (batch) {
+      batch.disabled = !!controller
+      const results = [...controls.values()].map(({ cell }) => cell.dataset.result)
+      const counts = Object.keys(labels).map(key => {
+        const count = results.filter(status => status === key).length
+        return count ? labels[key] + ' ' + count : ''
+      }).filter(Boolean)
+      document.getElementById('req-counts').textContent = '本机最近验证 · ' + counts.join(' · ')
+    }
     for(const {button} of controls.values())button.disabled=!!controller
     start.hidden = !!controller
     start.disabled = !!controller
@@ -237,7 +245,16 @@ export function mount(root) {
   function update(item, entry) {
     state.set(item.id, entry)
     const control=controls.get(item.id)
-    if(control) showStatus(control.cell, entry.status, finished(entry.status)?new Date().toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}):'')
+    if (control) {
+      const time = finished(entry.status) ? new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }) : ''
+      showStatus(control.cell, entry.status, time)
+      if (finished(entry.status)) {
+        const link = node('a', '查看本次结果')
+        link.href = '#req-result-' + item.id
+        link.setAttribute('aria-label', '查看本次结果 · ' + item.title)
+        control.cell.append(link)
+      }
+    }
     const { status, reason, result } = entry
     const { badge, data, button, timing, details } = rows.get(item.id)
     badge.textContent = labels[status]
@@ -290,6 +307,7 @@ export function mount(root) {
   cases.forEach((item, index) => {
     const row = node('article', '')
     const details = node('details', '')
+    if (requirements.includes(item)) details.id = 'req-result-' + item.id
     const summary = node('summary', '')
     const badge = node('span', '')
     const timing = node('span', '', 'auto-time')
@@ -312,7 +330,7 @@ export function mount(root) {
     cell.replaceChildren(node('span',labels[status]),node('small',time))
   }
   if(batch){
-    batch.onclick=()=>run(requirements,'对接期望需求')
+    batch.onclick=()=>run(requirements,'对接需求')
     for(const item of requirements){
       const tr=node('tr',''),cell=node('td',''),action=node('td',''),button=node('button','验证')
       button.type='button'

@@ -174,7 +174,7 @@ for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223', '
   handlers.click({ target: { closest: () => ({ hash: location.hash }) }, preventDefault() {} })
   assert.ok(chapter.open)
   for (const [hash, active] of [[location.hash, 'versions'], ...Array.from(shortcuts, ([key, view]) => ['#' + key, view]), ['#message-access', 'openclaw-demo'],
-    ['#mango-versions', 'openclaw-demo'], ['#mango-inventory', 'openclaw-demo'], ['#mango-architecture', 'openclaw-demo'], ['#mango-harness', 'openclaw-demo'], ['#mango-auto-test', 'openclaw-demo'],
+    ['#mango-requirements', 'openclaw-demo'], ['#mango-versions', 'openclaw-demo'], ['#mango-inventory', 'openclaw-demo'], ['#mango-architecture', 'openclaw-demo'], ['#mango-harness', 'openclaw-demo'], ['#mango-auto-test', 'openclaw-demo'],
     ['#openclaw-demo', 'openclaw-demo'], ['#iterations', 'iterations'], ['#evaluation', 'evaluation'], ['#overview', 'overview'], ['', 'monitor']]) {
     toggle.click()
     location.hash = hash
@@ -189,7 +189,7 @@ for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223', '
     assert.equal(nodes['#chatbot-menu'].hidden, mango || log)
     assert.equal(nodes['#mango-menu'].hidden, !mango)
     const selected = menu.filter(link => link['aria-current']).map(link => link.hash)
-    const mangoHash = hash === '#message-access' ? '#demo-title' : hash === '#openclaw-demo' ? '#mango-services' : hash
+    const mangoHash = hash === '#mango-inventory' ? '#mango-requirements' : hash === '#message-access' ? '#demo-title' : hash === '#openclaw-demo' ? '#mango-services' : hash
     assert.deepEqual(selected, log ? [] : [mango ? mangoHash : '#' + active])
     if (hash === '#mango-architecture') assert.match(document.title, /架构现状 · 芒果卡智能体/)
     if (hash === '#mango-harness') assert.match(document.title, /Harness 现状 · 芒果卡智能体/)

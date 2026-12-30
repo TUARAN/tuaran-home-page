@@ -1,0 +1,41 @@
+// Same guard and router as production, synthetic senders. No message worker or send API.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { guard } from './guard.mjs'
+import { router } from './next.mjs'
+const live = process.argv.includes('--live-model')
+const token = live
+  ? JSON.parse(fs.readFileSync(new URL('../../openclaw.json', import.meta.url))).gateway.auth.token
+  : ''
+const key = randomUUID()
+let now = Date.now()
+const dispatch = guard(
+  router(token, key, live ? undefined : async () => JSON.stringify({ route: 'B10' })),
+  key,
+  () => now,
+)
+async function send(text, expected, sender = 'tel:+8610000000000') {
+  const e = { text, sender, contributionID: randomUUID(), started: Date.now() }
+  const out = await dispatch(e)
+  console.log(e.safety.turn, e.branch, e.safety.calls, e.safety.web, out.text.slice(0, 120))
+  assert.match(out.text, expected)
+  assert.equal(e.safety.web, 0)
+  return e.safety
+}
+const start = await send(live ? '芒果卡优势' : '芒果卡有什么权益', /会员|芒果卡/)
+assert.equal(start.calls, 0)
+await send('我是广东号码', /广东/)
+await send('我每个月用50G流量', /50GB/)
+await send('我现在的套餐是99元', /99元/)
+await send('我喜欢看芒果TV', /芒果 TV/)
+await send('那你觉得我有必要换吗', /50GB.*99元.*广东/)
+await send('流量说错了，其实是35G', /35GB.*99元/)
+now += 15 * 60000
+const later = await send('那换芒果卡划算吗', /35GB.*99元.*广东/)
+assert.equal(later.sid, start.sid)
+assert.equal(later.calls, 0)
+if (live) await send('结合前面我说的情况，你会建议我保留原来的还是改用新的？', /35GB.*99元.*广东/)
+assert.notEqual((await send('芒果卡有什么权益', /会员/, 'tel:+8610000000001')).sid, start.sid)
+now += 1800000
+assert.notEqual((await send('芒果卡有什么权益', /会员/)).sid, start.sid)

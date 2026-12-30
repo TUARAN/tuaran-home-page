@@ -14,44 +14,41 @@ export function planGuide(event) {
   }
 }
 
-// Resolve only text supplied by the sender or a previously verified work.
+// Resolve only text supplied by the sender or a previously verified public reference.
 // An optional category is validated separately and cannot replace the topic.
 export function resolveQuery(args, question, history, currentTurn) {
   const index = args.turn ?? 0
   if (!Number.isInteger(index) || index < 0 || index > 5) return
   const prior = history.find((x) => currentTurn - x.turn === index)
   const text = index ? prior?.q : question
-  // A paraphrase can name a public anchor separately. The rewrite goes through
-  // the same focus validator as the existing model-supplied category.
-  if (typeof args.topic !== 'string') return
-  if (args.anchor !== undefined) {
-    if (typeof args.anchor !== 'string' || args.anchor.trim().length < 2) return
-    const anchor = args.anchor.trim()
-    if (!text || !args.topic.trim() || args.topic.length > 32 || !text.includes(anchor)) return
-    return { source: text, topic: anchor, expansion: args.topic.trim() }
-  }
+  if (!text || typeof args.topic !== 'string') return
   const topic = args.topic.trim().replace(/^《(.+)》$/u, '$1')
-  if (!text || !topic) return
-  const title = history.some((x) => (!index || prior === x) && x.titles.includes(topic))
-  if (title || text.includes(topic)) return { source: title ? topic : text, topic }
-  // Only recover a previously validated topic, never send the model's free-form paraphrase.
-  const normalize = (s) => s.normalize('NFKC').toLowerCase().replace(/\s/g, '')
-  const matches = history.filter(
-    (x) =>
-      x.subject &&
-      (!index || currentTurn - x.turn === index) &&
-      normalize(x.subject).length >= 2 &&
-      normalize(topic).includes(normalize(x.subject)),
-  )
-  const known = matches[0]
-  if (known && matches.every((x) => x.subject === known.subject))
-    return { source: known.subject, topic: known.subject }
+  if (!topic) return
+  const eligible = index ? [prior] : history
+  const known = (name) =>
+    eligible.some(
+      (x) =>
+        x.titles?.includes(name) ||
+        x.entities?.some((e) => e.name === name) ||
+        (!x.unresolved && x.subject === name),
+    )
+  if (args.anchor !== undefined) {
+    if (typeof args.anchor !== 'string' || topic.length > 32) return
+    const anchor = args.anchor.trim()
+    if (anchor.length < 2) return
+    if (known(anchor)) return { source: anchor, topic: anchor, expansion: topic }
+    if (text.includes(anchor)) return { source: text, topic: anchor, expansion: topic }
+    return
+  }
+  if (known(topic)) return { source: topic, topic }
+  if (text.includes(topic)) return { source: text, topic }
+  // A historical turn is not permission to substitute its old topic for a new one.
+  if (index) return
   // Recover an exact public span after punctuation changes or deletion of filler words.
   // Never transmit the ungrounded rewrite. Safety filters still check source and span.
   const q = text.normalize('NFKC').toLowerCase()
   const proposal = topic.normalize('NFKC').toLowerCase()
   if (q.includes(proposal)) return { source: text, topic: proposal }
-  if (index && prior?.subject) return { source: prior.subject, topic: prior.subject }
   for (let i = 1; i <= proposal.length - 2; i++) {
     const suffix = proposal.slice(i)
     if (
@@ -79,14 +76,46 @@ export function needsFormatting(raw) {
   )
 }
 
+// Keep only public labels present in both the accepted sentence and its cited rows.
+// Never index a raw model answer, a user profile or an unverified search excerpt.
+function references(labels, text, ids, evidence) {
+  if (!Array.isArray(labels) || !Array.isArray(ids)) return []
+  return labels.slice(0, 8).flatMap((item) => {
+    const { type, name } = item ?? {}
+    if (
+      !['person', 'work', 'place', 'event'].includes(type) ||
+      typeof name !== 'string' ||
+      !/^[\p{L}·][\p{L}· ]{1,29}$/u.test(name) ||
+      !text.includes(name)
+    )
+      return []
+    const cited = ids.some((id) => {
+      if (!Number.isInteger(id) || id < 1) return false
+      const row = evidence.rows?.[id - 1]
+      return row && (row.title?.includes(name) || row.body?.includes(name))
+    })
+    return cited ? [{ type, name }] : []
+  })
+}
+
 export function verifiedAnswer(raw, evidence, verify) {
   if (!evidence) return
   let parsed
   try {
     parsed = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ''))
   } catch {}
-  if (!Array.isArray(parsed?.facts)) return verify(raw, evidence)
+  if (!Array.isArray(parsed?.facts)) {
+    if (!Array.isArray(parsed?.entities)) return verify(raw, evidence)
+    const { entities, ...payload } = parsed
+    const result = verify(JSON.stringify(payload), evidence)
+    if (result?.route !== 'net_search') return result
+    return {
+      ...result,
+      entities: references(entities, result.text.split('\n来源：')[0], parsed.ids, evidence),
+    }
+  }
   if (!parsed.facts.length || parsed.facts.length > 3) return
+  const entities = new Map()
   const answers = [],
     sources = new Set()
   for (const fact of parsed.facts) {
@@ -96,6 +125,9 @@ export function verifiedAnswer(raw, evidence, verify) {
     const [text, source] = checked.text.split('\n来源：')
     if (!text || !source || answers.includes(text) || answers.join('\n').length + text.length > 168) continue
     answers.push(text)
+    for (const e of references(fact.entities ?? parsed.entities, text, fact.ids, evidence))
+      entities.set(e.name, e)
+
     for (const s of source.split('、')) sources.add(s)
   }
   if (!answers.length) return
@@ -103,6 +135,7 @@ export function verifiedAnswer(raw, evidence, verify) {
   return {
     route: 'net_search',
     partial,
+    entities: [...entities.values()].slice(0, 6),
     text: answers.join('\n') + (partial ? ' 其他信息暂未核实。' : '') + '\n来源：' + [...sources].join('、'),
   }
 }

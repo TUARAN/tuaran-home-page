@@ -36,6 +36,7 @@ function setup() {
         if (this.aborted) return
         const request = JSON.parse(input)
         const reader = !!request.rows
+        overrides.inspect?.(request, reader)
         if (!reader) history.push(request.history)
         assert.deepEqual(
           this.opts.initialState.tools.map((t) => t.name),
@@ -200,7 +201,8 @@ test('public queries preserve the original words, with the model providing only 
   assert.equal(resolveQuery({ topic: '最近比较火的CP' }, q, []).topic, '比较火的cp')
   assert.equal(resolveQuery({ topic: '换个话题' }, q, []), undefined)
   const history = [{ turn: 3, q, subject: '比较火的cp', titles: [] }]
-  assert.equal(resolveQuery({ topic: '再推荐一点', turn: 1 }, '还有呢', history, 4).topic, '比较火的cp')
+  assert.equal(resolveQuery({ topic: '再推荐一点', turn: 1 }, '还有呢', history, 4), undefined)
+  assert.equal(resolveQuery({ topic: '比较火的cp', turn: 1 }, '还有呢', history, 4).topic, '比较火的cp')
   assert.equal(resolveQuery({ topic: '更多', turn: 5 }, '还有呢', history, 4), undefined)
 })
 test('verify facts separately, keeping supported items and never forwarding unverified fragments', () => {
@@ -393,4 +395,80 @@ test('RPC limits stop further lookups without including provider messages in the
   assert.deepEqual(notes, ['search_rate'])
   assert.match(replies[0].text, /检索服务暂时受限/)
   assert.doesNotMatch(replies[0].text, /private/)
+})
+
+test('reference labels require both an accepted sentence and matching cited evidence', () => {
+  const text = '曾沛慈参加跨年演唱会，地点为广州南沙，演唱《一个人想着一个人》'
+  const rows = [{ title: text }, { body: '另一位嘉宾' }]
+  const entities = [
+    ['person', '曾沛慈'],
+    ['event', '跨年演唱会'],
+    ['place', '广州南沙'],
+    ['work', '一个人想着一个人'],
+    ['person', '另一位嘉宾'],
+    ['person', '未核实'],
+    ['other', '曾沛慈'],
+    ['person', '12345678'],
+  ].map(([type, name]) => ({ type, name }))
+  const verify = (raw) => {
+    const data = JSON.parse(raw)
+    assert.equal(data.entities, undefined)
+    return data.answer === text ? { route: 'net_search', text: text + '\n来源：示例' } : undefined
+  }
+  for (const payload of [
+    { answer: text, ids: [1], entities },
+    {
+      facts: [
+        { answer: text, ids: [1] },
+        { answer: '另一位嘉宾', ids: [2] },
+      ],
+      entities,
+    },
+  ]) {
+    const answer = verifiedAnswer(JSON.stringify(payload), { rows }, verify)
+    assert.deepEqual(answer.entities, entities.slice(0, 4))
+  }
+  const wrong = verifiedAnswer(JSON.stringify({ answer: text, ids: [2], entities }), { rows }, verify)
+  assert.deepEqual(wrong.entities, [])
+})
+test('a public person can be reused without silently restoring an old event', async () => {
+  const { run, history, queries } = setup()
+  const person = { type: 'person', name: '曾沛慈' }
+  const session = {}
+  const answer = '曾沛慈参加跨年演唱会'
+  await run(1, '跨年演唱会有谁', [{ topic: '跨年演唱会' }], {
+    session,
+    raw: JSON.stringify({ answer, ids: [1], entities: [person] }),
+    search: async () => ({ rows: [{ title: answer }] }),
+    verify: () => ({ route: 'net_search', text: answer + '\n来源：示例' }),
+  })
+  const loop = await run(2, '介绍一下她', [], { session, raw: '曾沛慈是歌手、演员。' })
+  assert.deepEqual(history[1][0].entities, [person])
+  assert.equal(loop.models.length, 1)
+  assert.equal(loop.tools.length, 0)
+  assert.equal(resolveQuery({ topic: '人物资料', turn: 2 }, '她最近的演出呢', session.dialog, 3), undefined)
+  await run(3, '她最近的演出呢', [{ turn: 2, topic: '曾沛慈', need: 'fresh', focus: '近期演出' }], {
+    session,
+  })
+  assert.deepEqual(queries, ['曾沛慈'])
+})
+test('a challenge resumes only the immediately unresolved question, not the old event or a different session', async () => {
+  const { run, tick } = setup()
+  const session = {}
+  await run(1, '介绍一下她的信息', [{ topic: '介绍' }], {
+    session,
+    raw: '{"reason":"insufficient"}',
+    search: async () => ({ rows: [] }),
+    verify: () => undefined,
+  })
+  const inputs = []
+  const inspect = (x) => inputs.push(x)
+  await run(2, '？？', [], { inspect, session })
+  assert.equal(inputs[0].question, '介绍一下她的信息')
+  assert.deepEqual(inputs[0].history, [])
+  await run(3, '？？', [], { inspect, session })
+  assert.equal(inputs[1].question, '？？')
+  tick()
+  await run(4, '介绍一下她', [], { inspect, session })
+  assert.deepEqual(inputs[2].history, [])
 })

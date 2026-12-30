@@ -1,3 +1,4 @@
+import { mangoIterations } from './mango-iterations.mjs'
 import { mangoArchitecture } from './mango-architecture.mjs'
 import { mangoHarness } from './mango-harness.mjs'
 import { renderInventory } from './mango-inventory.mjs'
@@ -40,14 +41,25 @@ export function renderDemo(privateView) {
     </div>
     <p>两套镜像均未接入芒果平台的套餐、权益和升级资格查询。手机收发记录见演示验证。</p>
   </section>
-  ${renderInventory(privateView)}
   ${privateView ? `<section class="content-width" id="mango-requirements" aria-labelledby="req-heading">
-    <div class="pulse-head"><h2 id="req-heading">对接期望需求</h2><button type="button" id="req-run">验证全部需求</button></div>
-    <p>12 月 30 日 · expect1505 · 正式签名预览 14 / 14 通过（业务 8 条、玩法 6 条）</p>
+    <h2 id="req-heading">需求与能力</h2>
+    <nav class="section-links" aria-label="需求与能力页内跳转">
+      <a href="#req-cases">对接需求</a>
+      <a href="#mango-inventory">能力支撑</a>
+      <a href="#doc-checks">文档同步</a>
+      <a href="#req-results">验证结果</a>
+      <a href="#mango-iterations">迭代记录</a>
+    </nav>
+    <div class="pulse-head"><h3 id="req-cases">对接需求</h3><button type="button" id="req-run">验证全部需求</button></div>
     <p>按文档案例验证实际答复和卡片报文。只做签名预览，不向手机发送消息。封面全量检查和真机点击需单独核验。</p>
     <div class="req-scroll" tabindex="0" role="region" aria-label="对接需求验收表"><table><thead><tr><th>来源</th><th>场景</th><th>验收要求</th><th>本机最近验证</th><th>操作</th></tr></thead><tbody id="req-list"></tbody></table></div>
-    <p><a href="#mango-auto-test">查看逐条答复和验证耗时 →</a> · <a href="#mango-inventory">查看文档同步差异 →</a></p>
+    <h3 id="req-results">验证结果</h3>
+    <p id="req-counts" role="status"></p>
+    <p>历史基线 · 12 月 30 日 · expect1505 · 正式签名预览 14 / 14 通过（业务 8 条、玩法 6 条）</p>
+    <p>本机最近验证仅保存状态和时间。运行后可从表内跳转查看本次答复和耗时。<a href="#mango-auto-test">打开自动测试 →</a></p>
+    ${mangoIterations}
   </section>` : ''}
+  ${renderInventory(privateView)}
   <section class="content-width" id="openclaw-demo" aria-labelledby="demo-title">
     <div class="demo-top"><span>演示专题　/　2026 年 12 月 25 日</span><b>回复已受理 · 终端待确认</b></div>
     <h2 id="demo-title">芒果卡智能体演示验证</h2>

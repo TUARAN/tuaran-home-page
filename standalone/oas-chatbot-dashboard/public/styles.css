@@ -583,10 +583,10 @@ h1 {
 #mango-harness a { color: var(--accent); font-weight: 600; }
 #mango-harness h2 { margin: 0; font-size: clamp(22px, 3vw, 30px); }
 #mango-harness p { margin: 5px 0; font-size: 13px; color: var(--muted); }
-.harness-log { margin-bottom: 16px; padding: 14px 18px; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); }
-.harness-log h3 { margin: 0 0 10px; font-size: 16px; }
-.harness-log small { color: var(--muted); font-size: 12px; font-weight: 400; }
-.harness-log details[open] summary { font-weight: 650; }
+#mango-iterations { margin-block: 22px 16px; font-size: 14px; line-height: 1.6; padding: 14px 18px; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); }
+#mango-iterations h3 { margin: 0 0 10px; font-size: 16px; }
+#mango-iterations small { color: var(--muted); font-size: 12px; font-weight: 400; }
+#mango-iterations details[open] summary { font-weight: 650; }
 .harness-layout { display: grid; gap: 16px; }
 .harness-layout { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); align-items: start; }
 .harness-layout :is(figure, aside) {
@@ -608,10 +608,10 @@ h1 {
 .card-flow .lit {color:var(--accent);stroke:var(--accent);stroke-width:2}
 .harness-layout figure {min-width:0}
 #mango-harness dl { margin: 0 0 12px; font-size: 13px; }
-#mango-harness dl div, #mango-harness details { padding-block: 9px; border-top: 1px solid var(--border); }
+#mango-harness dl div, #mango-harness details, #mango-iterations details { padding-block: 9px; border-top: 1px solid var(--border); }
 #mango-harness dt { color: var(--muted); }
 #mango-harness dd { margin: 0; font-weight: 650; }
-#mango-harness summary { color: var(--accent-2); cursor: pointer; }
+#mango-harness summary, #mango-iterations summary { color: var(--accent-2); cursor: pointer; }
 @media (max-width: 900px) {
   .harness-layout { grid-template-columns: minmax(0, 1fr); }
 }
@@ -842,7 +842,10 @@ h1 {
   #doc-checks .filter { padding: 6px 9px; }
 }
 
-#mango-requirements { scroll-margin-top: 125px; padding-block: 24px; }
+#mango-requirements { padding-block: 24px 8px; }
+#mango-requirements .section-links { margin-block: 12px 22px; }
+#req-results { margin-top: 22px; }
+.req-scroll a { display: block; color: var(--accent-2); font-size: 13px; }
 #mango-requirements p { color:var(--muted); font-size:14px; line-height:1.7 }
 .req-scroll { overflow:auto; border:1px solid var(--line); border-radius:12px }
 .req-scroll table { width:100%; min-width:760px; border-collapse:collapse; font-size:14px; text-align:left }

@@ -8,8 +8,8 @@ import { modelStart, modelEnd } from './guard.mjs'
 import { canExtract, plan, publicEvidence } from './network.mjs'
 import { verify } from './summary.mjs'
 import { budget } from './clock.mjs'
-import { blocked, modelFailure } from './diagnostics.mjs'
-export async function nativeReply(event, session) {
+import { blocked, modelFailure, note } from './diagnostics.mjs'
+export async function nativeReply(event, session, recentPlay) {
   if (!session || !event.safety || screen(event.text) || !canExtract(event.text)) return
   const task = plan(event.text, null, true)
   if (task && !['web', 'clarify'].includes(task.kind)) return
@@ -29,9 +29,11 @@ export async function nativeReply(event, session) {
         available,
         event,
         session,
+        recentPlay,
         start: modelStart,
         end: modelEnd,
         blocked,
+        note,
         ms: budget(43000),
         search: (source, topic, need, signal, focus, timeout, attempt) =>
           !screen(source) &&

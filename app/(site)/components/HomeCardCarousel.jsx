@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import HomeCarouselDots from './HomeCarouselDots'
+import HomeCarouselTimeline from './HomeCarouselTimeline'
 import { findShopItem } from '../../../lib/shop/shopCatalog'
 import HomeFilm from './HomeFilm'
 import { useHomeRotation } from './useHomeRotation.mjs'
@@ -15,7 +15,7 @@ export default function HomeCardCarousel({ rechargeSite, recharge, calendar }) {
   const offer = rechargeSite && findShopItem(rechargeSite.id)
   const slides = offer?.status === 'available' && offer.href ? ['recharge', 'reset', 'film'] : ['reset', 'film']
   const cards = { recharge, reset: calendar, film: <HomeFilm onOpenChange={setPlaying} /> }
-  const [active, select] = useHomeRotation(slides.length, paused || hovered || focused || playing)
+  const [active, select, fillRef] = useHomeRotation(slides.length, paused || hovered || focused || playing)
 
   return (
     <section
@@ -34,7 +34,7 @@ export default function HomeCardCarousel({ rechargeSite, recharge, calendar }) {
           </div>
         ))}
       </div>
-      <HomeCarouselDots slides={slides} active={active} select={select} paused={paused} setPaused={setPaused} />
+      <HomeCarouselTimeline slides={slides} active={active} select={select} fillRef={fillRef} paused={paused} setPaused={setPaused} />
     </section>
   )
 }

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="320" viewBox="0 0 960 320" role="img" aria-labelledby="title">
+<title id="title">把窗口变化留在同一条批注里</title>
+<rect width="960" height="320" fill="#f2f5f4"/>
+<g font-family="system-ui,sans-serif" fill="#163535">
+<text x="38" y="58" font-size="32" font-weight="700">把窗口变化留在同一条批注里</text>
+<rect x="36" y="90" rx="14" width="266" height="136" fill="#fff"/>
+<g text-anchor="middle" fill="#144744"><text x="169" y="149" font-size="25" font-weight="700">annotation</text>
+<text x="169" y="193" font-size="22">宽窗口 · 自动截图</text></g>
+<text x="323" y="169" text-anchor="middle" font-size="30">→</text>
+<rect x="346" y="90" rx="14" width="266" height="136" fill="#fff"/>
+<g text-anchor="middle" fill="#144744"><text x="479" y="149" font-size="25" font-weight="700">take screenshot</text>
+<text x="479" y="193" font-size="22">窄窗口 · 追加截图</text></g>
+<text x="633" y="169" text-anchor="middle" font-size="30">→</text>
+<rect x="656" y="90" rx="14" width="266" height="136" fill="#165952"/>
+<g text-anchor="middle" fill="#fff"><text x="789" y="149" font-size="25" font-weight="700">end annotation</text>
+<text x="789" y="193" font-size="22">输出一条记录</text></g>
+<text x="38" y="279" font-size="22">手动批注模式  /  开启自动截图后，开始口令会拍下第一张图。</text>
+</g></svg>

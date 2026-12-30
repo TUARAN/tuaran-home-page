@@ -18,7 +18,7 @@ export function renderInventory(privateView) {
     </div>
     ${privateView ? `<section id="doc-checks" aria-labelledby="doc-check-title">
       <div class="pulse-head">
-        <h3 id="doc-check-title">飞书语料同步</h3>
+        <h3 id="doc-check-title">飞书文档同步与改造跟踪</h3>
         <span>每 2 小时检查 · 北京时间</span>
       </div>
       <dl class="doc-clock">
@@ -27,18 +27,20 @@ export function renderInventory(privateView) {
         <div><dt>距下次同步</dt><dd id="doc-countdown" role="timer">—</dd></div>
       </dl>
       <p id="doc-wait" role="status"></p>
-      <p class="doc-advice">同步开始后，建议预留 10 分钟再查看结果。差异评估和发布可能需要更久，请等对应语料库显示「已验证上线」后再验证新内容。</p>
+      <p class="doc-advice">同步开始后，建议预留 10 分钟再查看结果。知识库以「已验证上线」为准。需求变更先评估再改造，测评变更先核对用例再回归。通过回归不代表已发布。</p>
       <div class="filter-bar" id="doc-check-filters" role="group" aria-label="筛选同步记录">
         <button type="button" class="filter active" data-filter="all" aria-pressed="true">全部</button>
         <button type="button" class="filter" data-filter="changed" aria-pressed="false">有变化</button>
-        <button type="button" class="filter" data-filter="review" aria-pressed="false">待确认</button>
+        <button type="button" class="filter" data-filter="review" aria-pressed="false">待评估 / 确认</button>
+        <button type="button" class="filter" data-filter="tracking" aria-pressed="false">改造与验证</button>
+        <button type="button" class="filter" data-filter="verified" aria-pressed="false">已验收</button>
         <button type="button" class="filter" data-filter="failed" aria-pressed="false">异常</button>
         <button type="button" class="filter" data-filter="published" aria-pressed="false">已上线</button>
       </div>
       <p id="doc-check-status" role="status">正在读取同步记录…</p>
-      <div class="test-table-wrap" tabindex="0" role="region" aria-label="双库检查历史">
+      <div class="test-table-wrap" tabindex="0" role="region" aria-label="四份文档检查历史">
         <table class="test-table" aria-labelledby="doc-check-title">
-          <thead><tr><th scope="col">检查时间</th><th scope="col">业务问答</th><th scope="col">玩法</th><th scope="col">明细</th></tr></thead>
+          <thead><tr><th scope="col">检查时间</th><th scope="col">业务问答</th><th scope="col">玩法知识</th><th scope="col">对接需求</th><th scope="col">测评用例</th><th scope="col">后续跟踪</th><th scope="col">明细</th></tr></thead>
           <tbody id="doc-check-log"></tbody>
         </table>
       </div>

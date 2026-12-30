@@ -1,15 +1,17 @@
 import { getD1 } from './db/d1.js'
 
 const pageSize = 12
+const sources = ['biz', 'play', 'requirements', 'tests']
+const anySource = (predicate) => sources.map((key) => predicate('$.' + key)).join(' OR ')
+const states = (values) => anySource((path) => `json_extract(report, '${path}.state') IN (${values})`)
 const filters = {
   all: '1',
-  changed:
-    "json_array_length(report, '$.biz.changes') > 0 OR json_array_length(report, '$.play.changes') > 0",
-  review: "'review' IN (json_extract(report,'$.biz.state'), json_extract(report,'$.play.state'))",
-  failed: ['biz', 'play']
-    .map((key) => "json_extract(report, '$." + key + ".state') IN ('failed','rejected')")
-    .join(' OR '),
-  published: "'published' IN (json_extract(report,'$.biz.state'), json_extract(report,'$.play.state'))",
+  changed: anySource((path) => `json_array_length(report, '${path}.changes') > 0`),
+  review: states("'review','assess'"),
+  tracking: states("'working','pending','testing','rejected'"),
+  failed: states("'failed','rejected'"),
+  published: states("'published'"),
+  verified: states("'verified'"),
 }
 
 export async function docCheckHistory(url, env, headers) {
@@ -31,8 +33,8 @@ export async function docCheckHistory(url, env, headers) {
     .bind(cursor === null ? Number.MAX_SAFE_INTEGER : Number(cursor), limit + 1)
     .all()
   const runs = results.slice(0, limit).map(({ started, report }) => {
-    const { biz, play } = JSON.parse(report)
-    return { started, biz, play }
+    const { biz, play, requirements, tests } = JSON.parse(report)
+    return legacy ? { started, biz, play } : { started, biz, play, requirements, tests }
   })
   if (legacy) return Response.json(runs, { headers })
   const latest =

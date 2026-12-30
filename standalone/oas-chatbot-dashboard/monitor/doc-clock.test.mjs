@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { syncClock } from '../public/doc-clock.js'
 
-const start = Date.parse('2026-12-29T17:45:21.380+08:00')
+const start = Date.parse('2026-12-29T17:45:57.019+08:00')
 const minute = 60000
 
 test('首次计划前没有记录或有手动记录，均按定时任务倒计时', () => {
@@ -34,6 +34,6 @@ test('计划到点后等待记录，半小时超时，迟到的记录不重置�
 
 test('跨日和标签页休眠后按当前时间恢复', () => {
   const clock = syncClock(Date.parse('2026-12-29T23:59:59.380+08:00'), start)
-  assert.equal(clock.next, Date.parse('2026-12-30T01:45:21.380+08:00'))
-  assert.equal(clock.countdown, '01:45:22')
+  assert.equal(clock.next, Date.parse('2026-12-30T01:45:57.019+08:00'))
+  assert.equal(clock.countdown, '01:45:58')
 })

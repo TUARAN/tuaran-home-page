@@ -879,3 +879,16 @@ h1 {
 #doc-releases { margin-bottom: 20px; }
 #doc-releases h4, #mango-iterations > h4 { margin: 10px 0; }
 #mango-menu a { white-space: normal; }
+
+.doc-grid { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); margin: 12px 0 24px; }
+.doc-grid table { min-width: 860px; width: 100%; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.doc-grid :is(td,th) { text-align: left; vertical-align: top; white-space: normal; overflow-wrap: anywhere; padding: 12px; font-size: 14px; line-height: 1.55; }
+.doc-grid thead th { background: var(--bg-soft); color: var(--muted); }
+.doc-grid small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.doc-grid td div + div { margin-top: 6px; }
+.doc-grid button { cursor: pointer; background: none; color: var(--accent-2); border: 0; padding: 0; text-align: left; }
+.doc-grid .doc-warning { color: var(--partial); }
+#doc-check-log button { display: block; }
+#doc-check-log .doc-selected-run, #doc-requirement-rows .doc-selected-run { background: var(--surface-2); }
+#doc-requirements + button { cursor: pointer; }
+#mango-requirements .doc-grid thead th:nth-child(2), #mango-requirements .doc-grid thead th:nth-child(3) { width: 25%; }

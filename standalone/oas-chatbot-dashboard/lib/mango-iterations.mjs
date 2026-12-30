@@ -1,8 +1,15 @@
 export const mangoIterations = `
+  <div id="doc-releases">
+    <h3 id="doc-release-title">文档发布 <small>最近 12 轮上线记录 · 北京时间</small></h3>
+    <div class="doc-grid" tabindex="0" role="region" aria-label="文档发布记录">
+      <table class="test-table" aria-labelledby="doc-release-title">
+        <thead><tr><th scope="col">检查时间</th><th scope="col">来源与快照</th><th scope="col">发布版本</th><th scope="col">上线核验时间</th><th scope="col">凭证</th><th scope="col">关联需求</th></tr></thead>
+        <tbody id="doc-release-rows"></tbody>
+      </table>
+    </div>
+  </div>
   <section id="mango-iterations" aria-labelledby="mango-iterations-title">
-    <h3 id="mango-iterations-title">迭代记录 <small>北京时间 · 新到旧</small></h3>
-    <div id="doc-releases">正在核对文档发布记录…</div>
-    <h4>工程迭代</h4>
+    <h3 id="mango-iterations-title">工程迭代记录 <small>北京时间 · 新到旧</small></h3>
     <details open><summary>12 月 30 日 · region1522 · 号码归属地追问（待上线）</summary>
       <p>介绍芒果卡权益或套餐后，用户补充号码归属地时，沿用上一轮业务主题。提供当地套餐或权益核实路径，不推断个人资格。换话题、换用户或会话过期后不沿用。</p></details>
     <details><summary>12 月 30 日 · reference1519 · 人物指代与话题切换（09:48:23 已上线）</summary>

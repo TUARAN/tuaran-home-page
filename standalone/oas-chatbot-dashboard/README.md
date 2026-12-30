@@ -87,6 +87,8 @@ UAT 安装时可在本机凭证 JSON 加入 `UAT_MODEL_KEY`。每轮使用该凭
 
 看板只对管理员显示四份文档的计划和发布记录。Mac 保留文档正文、候选、验证证据和回滚点。手动与定时任务共用一个采集器，下一次抓取从实际启动算起两小时。手动抓取会立即生成计划，开发评估按原有两小时任务处理。
 
+管理员从同步记录或文档发布表选择检查轮次。接口 `/api/doc-checks?run=毫秒时间戳` 按历史报告还原该轮差异与状态，开发建议和验收提示按当前来源规则生成。需求以来源、基线和快照归组，重复快照可回看首次记录。读取失败、未检查、无变化及已忽略的来源不计入新增需求。固定回归用例独立于检查轮次，浏览器中的验证结果不作为该轮的发布凭证。
+
 在私有采集目录保留现有抓取脚本、调度、基线和密钥。按相对路径安装 `lib/doc-cycle.js`、`monitor/doc-{plan,record,queue,diff,tracking}.mjs`、`monitor/send-report.mjs`。在该目录运行 `node monitor/doc-record.mjs RUN` 处理本轮，RUN 为任务启动的毫秒时间戳。仅重建本地计划使用 `node monitor/doc-plan.mjs RUN`。评估任务用 `node monitor/doc-queue.mjs` 汇总 assessment-last 后的定时和手动记录，归并相同快照。旧轮次只留痕，只有 worker-run.json 当前轮可启动开发。每轮的 `plan.json` 记录各来源的差异、动作、验收条件和风险，按来源、基线及快照归并进度。读取失败或无基线时保留原数据。
 
 - 对接需求和测评只跟踪改造和验收，沿用 working、testing、verified 或 rejected。验收不等于发布。

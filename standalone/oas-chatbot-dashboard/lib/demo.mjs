@@ -47,14 +47,27 @@ export function renderDemo(privateView) {
       <a href="#doc-checks">文档同步</a>
       <a href="#doc-plan">差异与开发计划</a>
       <a href="#doc-history">同步记录</a>
-      <a href="#req-cases">对接需求</a>
+      <a href="#doc-requirements">本轮需求</a>
+      <a href="#req-cases">固定回归用例</a>
       <a href="#req-results">验证结果</a>
-      <a href="#mango-iterations">版本迭代</a>
+      <a href="#doc-releases">文档发布</a>
+      <a href="#mango-iterations">工程迭代</a>
       <a href="#mango-inventory">能力支撑</a>
     </nav>
     ${docSync}
-    <div class="pulse-head"><h3 id="req-cases">对接需求</h3><button type="button" id="req-run">验证全部需求</button></div>
-    <p>按文档案例验证实际答复和卡片报文。只做签名预览，不向手机发送消息。封面全量检查和真机点击需单独核验。</p>
+    <div class="pulse-head">
+      <h3 id="doc-requirements" tabindex="-1">本轮需求</h3>
+      <button type="button" class="filter" id="doc-latest" hidden>返回最新检查</button>
+    </div>
+    <p id="doc-selected" role="status">正在读取检查轮次…</p>
+    <div class="doc-grid" tabindex="0" role="region" aria-label="本轮需求明细">
+      <table class="test-table" aria-labelledby="doc-requirements">
+        <thead><tr><th scope="col">来源与快照</th><th scope="col">本轮差异</th><th scope="col">开发与验收</th><th scope="col">状态与风险</th><th scope="col">首次记录</th></tr></thead>
+        <tbody id="doc-requirement-rows"></tbody>
+      </table>
+    </div>
+    <div class="pulse-head"><h3 id="req-cases">固定回归用例</h3><button type="button" id="req-run">验证全部用例</button></div>
+    <p>14 条固定用例跨轮次复用，验证结果仅保存在当前浏览器，不代表本轮需求已验收。只做签名预览，不向手机发送消息。封面全量检查和真机点击需单独核验。</p>
     <div class="req-scroll" tabindex="0" role="region" aria-label="对接需求验收表"><table><thead><tr><th>来源</th><th>场景</th><th>验收要求</th><th>本机最近验证</th><th>操作</th></tr></thead><tbody id="req-list"></tbody></table></div>
     <h3 id="req-results">验证结果</h3>
     <p id="req-counts" role="status"></p>

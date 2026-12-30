@@ -140,9 +140,139 @@ function detail(key, name, row, action) {
   return box
 }
 
-function renderCycle({ latest, plan = [], releases = [] }) {
+let selectedRun = null,
+  selectedSource = null
+const latestButton = byId('doc-latest')
+function selectRun(started, source) {
+  selectedSource = source
+  selectedRun = started
+  latestButton.hidden = started === null
+  byId('doc-selected').textContent = '正在读取检查轮次…'
+  byId('doc-requirement-rows').replaceChildren()
+  refresh().then(() => {
+    if (started !== selectedRun || root.closest('[hidden]')) return
+    const heading = byId('doc-requirements')
+    heading.focus({ preventScroll: true })
+    heading.scrollIntoView({ block: 'start' })
+  })
+}
+latestButton.onclick = () => selectRun(null)
+
+function runButton(started, text, source) {
+  const button = el('button', text)
+  button.type = 'button'
+  button.setAttribute('aria-label', text + ' · ' + time.format(started))
+  button.onclick = () => selectRun(started, source)
+  return button
+}
+function emptyTable(body, columns, message) {
+  const row = el('tr', '')
+  const cell = el('td', message)
+  cell.colSpan = columns
+  row.append(cell)
+  body.replaceChildren(row)
+}
+function sourceCell(item) {
+  const cell = el('th', item.name)
+  cell.scope = 'row'
+  cell.append(el('small', item.snapshot || '快照未记录'))
+  return cell
+}
+function renderRequirements(trace, plan) {
+  const body = byId('doc-requirement-rows')
+  const caption = byId('doc-selected')
+  body.replaceChildren()
+  if (!trace) {
+    caption.textContent = '暂无检查轮次'
+    return emptyTable(body, 5, '尚未收到同步报告')
+  }
+  const mode = { manual: '手动', timer: '定时' }[trace.trigger] || '历史'
+  const fresh = trace.items.filter((item) => item.firstSeen === trace.started).length
+  const missing = plan
+    .filter((item) => ['absent', 'failed'].includes(item.state))
+    .map((item) => item.name)
+  caption.textContent =
+    time.format(trace.started) +
+    ' · ' +
+    mode +
+    '检查 · 新增 ' +
+    fresh +
+    ' 组 · 延续 ' +
+    (trace.items.length - fresh) +
+    ' 组' +
+    (missing.length ? ' · 未核对：' + missing.join('、') : '')
+  if (!trace.items.length)
+    return emptyTable(
+      body,
+      5,
+      missing.length
+        ? '已检查的来源暂无可关联需求，未核对的来源保留原基线。'
+        : '本轮暂无可关联的需求差异。',
+    )
+  const ordered = [...trace.items].sort(
+    (a, b) => Number(b.key === selectedSource) - Number(a.key === selectedSource),
+  )
+  for (const item of ordered) {
+    const planItem = plan.find((entry) => entry.key === item.key)
+    const row = el('tr', '')
+    if (item.key === selectedSource) row.className = 'doc-selected-run'
+    const changes = el('td', '')
+    for (const change of planItem.changes) changes.append(el('div', change))
+    const work = el('td', planItem.work)
+    work.append(el('small', '验收 · ' + planItem.check))
+    const state = el('td', '')
+    const badge = el('strong', labels[planItem.state] || '未记录')
+    badge.className = 'doc-state'
+    badge.dataset.state = planItem.state
+    state.append(badge)
+    if (planItem.note !== badge.textContent) state.append(el('small', planItem.note))
+    if (planItem.risk !== 'clear' && planItem.action !== planItem.check && planItem.action !== planItem.work)
+      state.append(el('small', planItem.action))
+    for (const step of item.progress) state.append(el('small', time.format(step.at) + ' · ' + step.note))
+    if (item.release) state.append(el('small', item.release.version || '缺少发布凭证'))
+    const origin = el('td', '')
+    if (item.firstSeen === trace.started) origin.textContent = '本轮首次记录'
+    else origin.append(runButton(item.firstSeen, time.format(item.firstSeen), item.key))
+    row.append(
+      sourceCell({ name: planItem.name, snapshot: planItem.version }),
+      changes,
+      work,
+      state,
+      origin,
+    )
+    body.append(row)
+  }
+}
+function renderReleases(releases) {
+  const body = byId('doc-release-rows')
+  body.replaceChildren()
+  if (!releases.length) return emptyTable(body, 6, '尚无文档上线记录')
+  for (const item of releases) {
+    const row = el('tr', '')
+    const action = el('td', '')
+    const link = runButton(item.started, '查看本轮', item.key)
+    link.setAttribute('aria-label', '查看' + time.format(item.started) + '的' + item.name + '需求')
+    action.append(link)
+    const proof = el('td', item.evidence ? '已核验' : '缺少发布凭证')
+    if (item.evidence) proof.append(el('small', item.evidence))
+    else proof.className = 'doc-warning'
+    row.append(
+      el('td', time.format(item.started)),
+      sourceCell(item),
+      el('td', item.version || '未记录'),
+      el('td', item.at ? time.format(item.at) : '未记录'),
+      proof,
+      action,
+    )
+    body.append(row)
+  }
+}
+
+function renderCycle({ latest, trace, plan = [], releases = [] }) {
   const list = byId('doc-plan-list')
-  byId('doc-plan-time').textContent = latest ? '最近一次检查 · ' + time.format(latest) : ''
+  byId('doc-plan-time').textContent = trace
+    ? (trace.started === latest ? '最近一次检查 · ' : '历史检查 · ') + time.format(trace.started)
+    : ''
   list.replaceChildren()
   if (!plan.length) list.textContent = '暂无开发计划'
   for (const item of plan) {
@@ -165,26 +295,8 @@ function renderCycle({ latest, plan = [], releases = [] }) {
     if (item.risk === 'review' && item.state !== 'testing') card.append(el('p', '验收 · ' + item.check))
     list.append(card)
   }
-  const log = byId('doc-releases')
-  log.replaceChildren(el('h4', '文档发布 · 最近 12 轮上线记录'))
-  if (!releases.length) log.append(el('p', '尚无文档上线记录。待确认和验收中的变更见同步记录。'))
-  for (const item of releases) {
-    const row = el('details', '')
-    row.append(
-      el(
-        'summary',
-        time.format(item.at || item.started) +
-          ' · ' +
-          item.name +
-          ' · ' +
-          (item.version || '历史记录，缺少发布凭证'),
-      ),
-    )
-    row.append(el('p', '采集于 ' + time.format(item.started) + ' · 快照 ' + (item.snapshot || '未记录')))
-    if (item.evidence) row.append(el('p', '线上已核验 · 本机证据指纹 ' + item.evidence))
-    if (item.changes.length) row.append(el('p', item.changes.join('；')))
-    log.append(row)
-  }
+  renderRequirements(trace, plan)
+  renderReleases(releases)
 }
 
 function render(runs) {
@@ -232,7 +344,8 @@ function render(runs) {
     }
     toggle(expanded.has(extra.id))
     button.onclick = () => toggle(extra.hidden)
-    action.append(button)
+    action.append(button, runButton(run.started, '需求'))
+    if (run.started === selectedRun) line.className = 'doc-selected-run'
     line.append(stamp, ...cells, track, action)
     root.append(line, extra)
   }
@@ -338,6 +451,7 @@ async function refresh(newFilter = filter, newPages = pages) {
   request?.abort()
   const active = (request = new AbortController())
   const query = new URLSearchParams({ filter: newFilter })
+  if (selectedRun !== null) query.set('run', selectedRun)
   if (newPages.at(-1)) query.set('before', newPages.at(-1))
   prev.disabled = next.disabled = true
   statusLine.textContent = '正在读取同步记录…'
@@ -370,7 +484,9 @@ async function refresh(newFilter = filter, newPages = pages) {
     if (!active.signal.aborted) {
       byId('doc-plan-time').textContent = ''
       byId('doc-plan-list').textContent = '开发计划暂不可用'
-      byId('doc-releases').textContent = '文档发布记录暂不可用'
+      byId('doc-selected').textContent = '本轮需求暂不可用'
+      emptyTable(byId('doc-requirement-rows'), 5, '请重新选择检查轮次')
+      emptyTable(byId('doc-release-rows'), 6, '文档发布记录暂不可用')
       latest = undefined
       byId('doc-last').textContent = '暂不可用'
       tick()

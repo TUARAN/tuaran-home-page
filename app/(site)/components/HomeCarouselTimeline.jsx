@@ -9,12 +9,15 @@ const labels = {
   film: { zh: '短片', en: 'Film' },
 }
 
-export default function HomeCarouselDots({ slides, active, select, paused, setPaused }) {
+export default function HomeCarouselTimeline({ slides, active, select, fillRef, paused, setPaused }) {
   const Toggle = paused ? IconPlayerPlayFilled : IconPlayerPauseFilled
   return (
-    <div className={styles.controls}>
+    <div className={styles.controls} data-slide={slides[active]}>
       {slides.map((id, index) => (
-        <button key={id} type="button" className={styles.dot} aria-current={active === index ? 'true' : undefined} onClick={() => select(index)}>
+        <button key={id} type="button" className={styles.segment} aria-current={active === index ? 'true' : undefined} onClick={() => select(index)}>
+          <span className={styles.track} aria-hidden="true">
+            {active === index && <span className={styles.fill} ref={fillRef} />}
+          </span>
           <span className="sr-only"><T {...labels[id]} /></span>
         </button>
       ))}

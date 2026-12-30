@@ -1,7 +1,14 @@
 import { catalog, choices } from '../bridge/mango-offer.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { planGuide, resolveQuery, verifiedAnswer } from '../bridge/quality.mjs'
+import {
+  planGuide,
+  resolveQuery,
+  verifiedAnswer,
+  previousPlay,
+  needsFormatting,
+  searchResult,
+} from '../bridge/quality.mjs'
 import { runLoop } from '../bridge/agent-loop.mjs'
 import { validLoop } from '../lib/answer-diagnostics.js'
 
@@ -42,7 +49,7 @@ function setup() {
             role: 'assistant',
             stopReason: step ? 'toolUse' : 'stop',
             usage: { totalTokens: 42 },
-            content: [{ type: 'text', text: overrides.raw || '回答' }],
+            content: [{ type: 'text', text: (reader && overrides.corrected) || overrides.raw || '回答' }],
           }
           this.state.messages.push(message)
           this.emit({ type: 'message_end', message })
@@ -97,8 +104,11 @@ test('five recent exchanges, interruption and ten-minute expiry', async () => {
     history[6].map((x) => x.turn),
     [5, 4, 3, 2, 1],
   )
-  await run(9, '换题')
-  assert.deepEqual(history.at(-1), [])
+  await run(9, '刚才第二个呢')
+  assert.deepEqual(
+    history.at(-1).map((x) => x.turn),
+    [5, 4, 3, 2],
+  )
   tick()
   await run(10, '继续')
   assert.deepEqual(history.at(-1), [])
@@ -146,10 +156,10 @@ test('synced play and registered business rows drive suggestions, without anothe
   assert.deepEqual(replies[0].cards, ['旧片修复'])
   assert.equal(replies[0].fallback, '先解决你的问题。')
   await run(2, '想积分兑换', [], proposal('B89', '积分兑换'))
-  assert.equal(replies[1].cards, undefined)
+  assert.deepEqual(replies[1].cards, ['会员中心'])
   await run(3, '天气', [])
   await run(4, '了解积分兑换', [], proposal('B89', '积分兑换', 'text'))
-  assert.match(replies[3].text, /会员中心/)
+  assert.doesNotMatch(replies[3].text, /会员中心/)
   assert.equal(replies[3].cards, undefined)
 })
 test('verified works can select a different document theme, without changing the answer or source', async () => {
@@ -223,6 +233,7 @@ test('automatic recovery changes search strategy once and commits one verified e
   const { run, history, replies } = setup()
   const attempts = []
   const loop = await run(1, '近期新剧', [{ topic: '新剧', need: 'fresh' }], {
+    raw: JSON.stringify({ reason: 'insufficient' }),
     search: async (source, topic, need, signal, focus, ms, attempt) => {
       attempts.push([source, topic, attempt])
       return { rows: [{ title: attempt ? '蓝天' : '背景' }] }
@@ -269,7 +280,7 @@ test('weak results end automatically, no extra round for denials, quota, rate li
       15000,
       2,
     ],
-    [async () => ({ rows: [{}] }), 15000, 2],
+    [async () => ({ rows: [{}] }), 15000, 1],
   ]) {
     const { run, replies } = setup()
     const loop = await run(1, '新剧推荐', [{ topic: '新剧' }], { search, ms, verify: () => undefined })
@@ -277,4 +288,109 @@ test('weak results end automatically, no extra round for denials, quota, rate li
     assert.equal(loop.tools.length, count)
     assert.doesNotMatch(replies[0].text, /继续|重发|回答$/)
   }
+})
+
+test('preserve model order and verified sources for discovery, narrow requests and rankings', () => {
+  const facts = ['湖南卫视恋综组合乙', '短剧组合甲', '其他综艺丙'].map((answer, i) => ({
+    answer,
+    ids: [i + 1],
+  }))
+  for (const list of [facts, [facts[1]], facts.slice().reverse()]) {
+    const answer = verifiedAnswer(JSON.stringify({ facts: list }), {}, (raw) => {
+      const { answer, ids } = JSON.parse(raw)
+      return { route: 'net_search', text: answer + '\n来源：source' + ids[0] }
+    })
+    assert.equal(
+      answer.text,
+      list.map((f) => f.answer).join('\n') + '\n来源：' + list.map((f) => 'source' + f.ids[0]).join('、'),
+    )
+  }
+})
+
+test('semantic expansion must keep a real anchor and passes through the separate focus channel', async () => {
+  const { run } = setup(),
+    calls = []
+  const args = { topic: '恋爱综艺搭档', anchor: 'CP', need: 'fresh' }
+  assert.equal(resolveQuery(args, '找个综艺', []), undefined)
+  assert.equal(resolveQuery({ ...args, turn: 1 }, 'CP', [], 3), undefined)
+  await run(1, '近期热门CP', [args], {
+    search: async (q, topic, need, signal, focus) => {
+      calls.push([topic, focus])
+      return { rows: [{ title: '资料' }] }
+    },
+  })
+  assert.deepEqual(calls, [['CP', '恋爱综艺搭档']])
+})
+
+test('missing citations use a tool-free reader and still require successful verification', async () => {
+  for (const pass of [true, false]) {
+    const { run, queries, replies } = setup()
+    const loop = await run(1, '最新综艺', [{ topic: '综艺' }], {
+      raw: '《蓝天》',
+      corrected: '{"answer":"《蓝天》","ids":[1]}',
+      verify: (raw) =>
+        pass && raw.includes('ids') ? { route: 'net_search', text: '《蓝天》\n来源：样例' } : undefined,
+    })
+    assert.equal(loop.repair, true)
+    assert.equal(loop.models.length, 3)
+    assert.deepEqual(queries, ['综艺'])
+    assert.equal(loop.stop, pass ? 'done' : 'weak')
+    assert.equal(replies[0].text.includes('蓝天'), pass)
+  }
+})
+test('semantic play choice needs no copied alias and does not authorize business actions', async () => {
+  const { run, replies } = setup()
+  await run(1, '想把录像变清楚', [], proposal('P41', '把录像变清楚'))
+  assert.deepEqual(replies[0].cards, ['旧片修复'])
+  await run(2, '想看看最近的电影', [], proposal('B89', '最近的电影'))
+  assert.equal(replies[1].cards, undefined)
+})
+
+test('an intervening card and an older topic are both available without reopening expired or other sessions', async () => {
+  const cards = [{ name: '写真' }]
+  const session = {
+    dialog: [{ turn: 1, until: 1000, subject: '综艺', titles: [], q: '推荐综艺', a: '节目甲' }],
+  }
+  const prev = { code: 'P1' }
+  assert.equal(previousPlay(prev, session, 3, cards, 20), cards[0])
+  assert.equal(previousPlay(prev, {}, 3, cards, 20), undefined)
+  assert.equal(previousPlay(prev, session, 3, cards, 1000), undefined)
+  assert.equal(previousPlay(prev, session, 7, cards, 20), undefined)
+  for (const old of [{ code: 'B1' }, { code: 'DETAIL1', list: [1, 2] }])
+    assert.equal(previousPlay(old, session, 3, cards, 20), undefined)
+  const { run, history, replies } = setup()
+  await run(3, '回到前面的综艺，还有哪些？', [], { session, recentPlay: '写真', raw: '节目乙' })
+  assert.equal(history[0][0].turn, 2)
+  assert.equal(replies[0].text, '节目乙')
+  await run(4, '这个玩法的详情', [], { session, recentPlay: '写真', raw: '{"playDetail":true}' })
+  assert.deepEqual(replies[1], { playDetail: true })
+  await run(5, '你好', [], { session: {}, raw: '{"playDetail":true}' })
+  assert.equal(replies[2].playDetail, undefined)
+  assert.deepEqual(history.at(-1), [])
+})
+test('explicit lack of evidence and rejected claims do not take the format-only path', () => {
+  assert.equal(needsFormatting('{"reason":"insufficient"}'), false)
+  assert.equal(needsFormatting('{"answer":"待核实","ids":[1]}'), false)
+  assert.equal(needsFormatting('{"facts":[{"answer":"无引用"}]}'), true)
+  assert.equal(needsFormatting('原始回复'), true)
+})
+
+test('RPC limits stop further lookups without including provider messages in the answer', async () => {
+  assert.deepEqual(searchResult('{"result":{"content":["quota"]}}'), { content: ['quota'] })
+  assert.throws(() => searchResult('{"error":{"message":"Rate limit reached"}}'), { status: 429 })
+  assert.throws(() => searchResult('{"error":{"message":"unknown"}}'), { message: 'provider', name: 'Error' })
+  const { run, replies } = setup(),
+    notes = []
+  let count = 0
+  await run(1, '新剧和综艺', [{ topic: '新剧' }, { topic: '综艺' }], {
+    note: (code) => notes.push(code),
+    search: async () => {
+      count++
+      return searchResult('{"result":{"isError":true,"content":[{"text":"private quota"}]}}')
+    },
+  })
+  assert.equal(count, 1)
+  assert.deepEqual(notes, ['search_rate'])
+  assert.match(replies[0].text, /检索服务暂时受限/)
+  assert.doesNotMatch(replies[0].text, /private/)
 })

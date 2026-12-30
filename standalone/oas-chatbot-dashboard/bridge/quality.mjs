@@ -21,9 +21,18 @@ export function resolveQuery(args, question, history, currentTurn) {
   if (!Number.isInteger(index) || index < 0 || index > 5) return
   const prior = history.find((x) => currentTurn - x.turn === index)
   const text = index ? prior?.q : question
-  const topic = args.topic?.trim().replace(/^《(.+)》$/u, '$1')
+  // A paraphrase can name a public anchor separately. The rewrite goes through
+  // the same focus validator as the existing model-supplied category.
+  if (typeof args.topic !== 'string') return
+  if (args.anchor !== undefined) {
+    if (typeof args.anchor !== 'string' || args.anchor.trim().length < 2) return
+    const anchor = args.anchor.trim()
+    if (!text || !args.topic.trim() || args.topic.length > 32 || !text.includes(anchor)) return
+    return { source: text, topic: anchor, expansion: args.topic.trim() }
+  }
+  const topic = args.topic.trim().replace(/^《(.+)》$/u, '$1')
   if (!text || !topic) return
-  const title = history.some((x) => x.titles.includes(topic))
+  const title = history.some((x) => (!index || prior === x) && x.titles.includes(topic))
   if (title || text.includes(topic)) return { source: title ? topic : text, topic }
   // Only recover a previously validated topic, never send the model's free-form paraphrase.
   const normalize = (s) => s.normalize('NFKC').toLowerCase().replace(/\s/g, '')
@@ -53,6 +62,23 @@ export function resolveQuery(args, question, history, currentTurn) {
   }
   return
 }
+// A missing citation structure can be repaired without fetching the same facts.
+// An explicit lack of evidence or a rejected factual claim still needs research.
+export function needsFormatting(raw) {
+  if (!raw) return false
+  let value
+  try {
+    value = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ''))
+  } catch {
+    return true
+  }
+  if (value?.reason === 'insufficient') return false
+  const facts = Array.isArray(value?.facts) ? value.facts : [value]
+  return !facts.some(
+    (x) => typeof x?.answer === 'string' && x.answer.trim() && Array.isArray(x.ids) && x.ids.length > 0,
+  )
+}
+
 export function verifiedAnswer(raw, evidence, verify) {
   if (!evidence) return
   let parsed
@@ -79,4 +105,30 @@ export function verifiedAnswer(raw, evidence, verify) {
     partial,
     text: answers.join('\n') + (partial ? ' 其他信息暂未核实。' : '') + '\n来源：' + [...sources].join('、'),
   }
+}
+
+// Preserve authoritative menu/list actions. Only ambiguous play vs. conversation
+// turns need both the prior card name and the bounded native conversation.
+export function previousPlay(prev, session, turn, plays, now = Date.now()) {
+  const match = /^(?:P|DETAIL)(\d+)$/.exec(prev?.code)
+  if (
+    !match ||
+    prev.list?.length ||
+    !session?.dialog?.some((x) => x.until > now && turn > x.turn && turn - x.turn <= 5)
+  )
+    return
+  return plays[Number(match[1]) - 1]
+}
+
+// Only inspect RPC errors. Never expose provider diagnostics or search document text.
+export function searchResult(raw) {
+  const { error, result } = JSON.parse(raw)
+  if (!error && result && !result.isError) return result
+  const reason = JSON.stringify(error ?? result?.content ?? '').slice(0, 4096)
+  if (
+    error?.code === 429 ||
+    /quota|rate[ _-]?limit|too many requests|usage[ _-]?limit|credits|限流|限频|额度/i.test(reason)
+  )
+    throw Object.assign(Error('provider'), { status: 429 })
+  throw Error('provider')
 }

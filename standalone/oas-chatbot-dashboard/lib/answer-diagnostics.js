@@ -10,7 +10,7 @@ const labels = {
   intent_blocked: '意图判断受限',
   search_timeout: '检索超时',
   search_error: '检索服务异常',
-  search_rate: '检索服务限频',
+  search_rate: '检索服务受限（频率或额度）',
   search_empty: '未搜到结果',
   evidence_weak: '资料不足',
   evidence_conflict: '来源说法不一致',
@@ -58,7 +58,8 @@ export function validLoop(x, calls) {
   return (
     !!x &&
     typeof x === 'object' &&
-    Object.keys(x).length === (Object.hasOwn(x, 'retry') ? 6 : 5) &&
+    Object.keys(x).length === (Object.hasOwn(x, 'retry') || Object.hasOwn(x, 'repair') ? 6 : 5) &&
+    (!Object.hasOwn(x, 'repair') || (x.repair === true && x.tools?.length === 1)) &&
     (!Object.hasOwn(x, 'retry') || (x.retry === true && x.tools?.length === 2)) &&
     Number.isInteger(x.turns) &&
     x.turns >= 0 &&
@@ -92,8 +93,10 @@ export function loopText(x, calls) {
     stops[x.stop],
     '总计 ' + x.ms + ' ms',
   ]
+  if (x.repair) stages.push('复用原资料整理引用')
   if (x.retry) stages.push(x.stop === 'done' ? '自动补查后已回答' : '已自动补查')
-  else if (x.tools.length === 2 && x.tools.every(t => t.status !== 'denied')) stages.push('模型主动二次检索')
+  else if (x.tools.length === 2 && x.tools.every((t) => t.status !== 'denied'))
+    stages.push('模型主动二次检索')
   if (calls) stages.push('各次模型耗时 ' + x.models.join(' / ') + ' ms')
   if (x.tools.length)
     stages.push('工具执行 ' + x.tools.map((t) => outcomes[t.status] + ' ' + t.ms + ' ms').join(' / '))

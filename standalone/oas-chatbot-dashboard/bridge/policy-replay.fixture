@@ -1,0 +1,66 @@
+// Run in order1506 as policy-replay.mjs with MANGO_AGENT_LOOP=1. No delivery.
+// Use --baseline for the previous release. Read results for relevance, time and order.
+import fs from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import assert from 'node:assert/strict'
+assert.equal(process.env.MANGO_AGENT_LOOP, '1')
+const version = process.argv.includes('--baseline') ? 'expect1505' : 'order1506'
+// Observe transport status only. No endpoints, credentials or response bodies in diagnostics.
+const send = globalThis.fetch
+globalThis.fetch = async (...args) => {
+  const result = await send(...args)
+  if (!result.ok) console.log('HTTP', result.status)
+  return result
+}
+const { guard } = await import('../' + version + '/guard.mjs')
+const { router } = await import('../' + version + '/next.mjs')
+const { gateway } = JSON.parse(fs.readFileSync(new URL('../../openclaw.json', import.meta.url)))
+const key = randomUUID()
+const run = guard(router(gateway.auth.token, key), key)
+const cases = [
+  ['account', '我的套餐', 0],
+  ['open', '最近有没有比较火的cp', 3],
+  ['play', 'AI写真', 0],
+  ['follow', '回到刚才的 CP，还有其他组合吗？', 3],
+  ['narrow', '只看短剧，最近有哪些热门搭档？', 3],
+  ['decline', '别推卡片，解释一下什么是CP', 3],
+]
+const issues = []
+for (const [id, text, limit] of cases) {
+  const event = { text, sender: 'tel:+8610000000000', contributionID: randomUUID(), started: Date.now() }
+  const reply = await run(event)
+  const { calls, web, history, loop, tokens } = event.safety
+  console.log(
+    JSON.stringify({
+      id,
+      version,
+      ms: Date.now() - event.started,
+      calls,
+      web,
+      tokens,
+      history,
+      route: event.branch,
+      stop: loop?.stop,
+      repair: loop?.repair,
+      retry: loop?.retry,
+      cards: reply.cards?.length || 0,
+      reply: reply.text.slice(0, 140),
+    }),
+  )
+  if (['open', 'follow', 'narrow'].includes(id) && event.branch !== 'net_search')
+    issues.push(id + '-unverified')
+  if (
+    calls > limit ||
+    web > 2 ||
+    (loop?.tools.length || 0) > 2 ||
+    !reply.text ||
+    (id === 'account' && !reply.text.includes('中国移动 App')) ||
+    (id === 'play' && !reply.cards?.includes(text)) ||
+    (id === 'decline' && reply.cards?.length) ||
+    (version === 'order1506' &&
+      id === 'follow' &&
+      (!history || event.branch === 'detail' || reply.cards?.length))
+  )
+    issues.push(id)
+}
+assert.deepEqual(issues, [])

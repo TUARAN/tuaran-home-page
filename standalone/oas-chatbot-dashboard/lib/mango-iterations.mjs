@@ -1,8 +1,15 @@
 export const mangoIterations = `
+  <div id="doc-releases">
+    <h3 id="doc-release-title">文档发布 <small>最近 12 轮上线记录 · 北京时间</small></h3>
+    <div class="doc-grid" tabindex="0" role="region" aria-label="文档发布记录">
+      <table class="test-table" aria-labelledby="doc-release-title">
+        <thead><tr><th scope="col">检查时间</th><th scope="col">来源与快照</th><th scope="col">发布版本</th><th scope="col">上线核验时间</th><th scope="col">凭证</th><th scope="col">关联需求</th></tr></thead>
+        <tbody id="doc-release-rows"></tbody>
+      </table>
+    </div>
+  </div>
   <section id="mango-iterations" aria-labelledby="mango-iterations-title">
-    <h3 id="mango-iterations-title">迭代记录 <small>北京时间 · 新到旧</small></h3>
-    <div id="doc-releases">正在核对文档发布记录…</div>
-    <h4>工程迭代</h4>
+    <h3 id="mango-iterations-title">工程迭代记录 <small>北京时间 · 新到旧</small></h3>
     <details open><summary>12 月 30 日 · dialog1534 · 套餐比较与业务追问（隔离验证通过，待上线）</summary>
       <p>正式审计中，同一会话连续 4 轮未引用上文。原逻辑遗漏了芒果卡与芒果包对比条目。候选版把业务主题与套餐比较目标分开，按知识库标题关联后续解释。</p>
       <p>新增「套餐连续追问」自动测试。<a href="#mango-dialog-check">查看逐轮对照、验证范围和真机验收标准</a>。</p></details>

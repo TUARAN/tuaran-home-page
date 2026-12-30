@@ -157,12 +157,14 @@ test('文档同步与迭代开发只有一个目录入口，保留旧锚点和�
   const admin = assets.get('/details')[1]
   assert.match(menu(admin), /href="#mango-requirements">文档同步与迭代开发</)
   assert.doesNotMatch(menu(admin), /#mango-inventory|对接期望需求/)
-  for (const id of ['mango-requirements', 'mango-inventory', 'req-cases', 'doc-checks', 'req-results', 'mango-iterations']) {
+  for (const id of ['mango-requirements', 'mango-inventory', 'req-cases', 'doc-checks', 'doc-requirements', 'req-results', 'doc-releases', 'mango-iterations']) {
     assert.equal(admin.split('id="' + id + '"').length, 2)
     assert.ok(admin.includes('href="#' + id + '"'))
   }
   assert.match(admin, /id="mango-requirements"(?:(?!<\/section>)[\s\S])*id="mango-iterations"/)
   const reader = assets.get('/reader-details')[1]
   assert.match(menu(reader), /href="#mango-inventory">语料与接口</)
-  assert.doesNotMatch(reader, /req-counts|req-run|req-results|mango-iterations|文档同步与迭代开发/)
+  assert.match(admin, /id="doc-requirements"[\s\S]*id="doc-requirement-rows"[\s\S]*id="req-cases">固定回归用例/)
+  assert.match(admin, /id="doc-releases"[\s\S]*<table [^>]*aria-labelledby="doc-release-title"[\s\S]*id="doc-release-rows"/)
+  assert.doesNotMatch(reader, /doc-requirement-rows|doc-release-rows|req-counts|req-run|req-results|mango-iterations|文档同步与迭代开发/)
 })

@@ -16,6 +16,9 @@ const filters = {
 }
 
 export async function docCheckHistory(url, env, headers) {
+  const selected = url.searchParams.get('run')
+  if (selected !== null && !/^\d{13}$/.test(selected))
+    return new Response(null, { status: 400, headers })
   const filter = url.searchParams.get('filter') ?? 'all'
   const cursor = url.searchParams.get('before')
   if (!Object.hasOwn(filters, filter) || (cursor !== null && !/^\d{13}$/.test(cursor)))
@@ -42,14 +45,16 @@ export async function docCheckHistory(url, env, headers) {
     filter === 'all' && !cursor
       ? (runs[0]?.started ?? null)
       : await db.prepare('SELECT MAX(started) AS latest FROM mango_doc_checks').first('latest')
-  // The latest plan and release history must not change when a user pages through older runs.
-  let current = runs[0]
-  if (latest && latest !== current?.started) {
+  // Keep the selected inspection independent of the history filter and page.
+  const started = selected === null ? latest : Number(selected)
+  let current = runs.find((run) => run.started === started)
+  if (started !== null && !current) {
     const { results } = await db
       .prepare('SELECT report FROM mango_doc_checks WHERE started = ?')
-      .bind(latest)
+      .bind(started)
       .all()
-    current = results[0] && JSON.parse(results[0].report)
+    if (!results[0]) return new Response(null, { status: 404, headers })
+    current = JSON.parse(results[0].report)
   }
   const { results: published } = await db
     .prepare(
@@ -62,9 +67,59 @@ export async function docCheckHistory(url, env, headers) {
   const releases = releaseRecords(
     published.map(({ started, report }) => ({ ...JSON.parse(report), started })),
   )
-  const plan = current ? developmentPlan({ ...current, started: latest }) : []
+  const plan = current ? developmentPlan({ ...current, started }) : []
+  const trace = current ? await traceRequirements(db, current, started, plan) : null
   return Response.json(
-    { runs, latest, plan, releases, next: results.length > pageSize ? runs.at(-1).started : null },
+    {
+      runs,
+      latest,
+      plan,
+      trace,
+      releases,
+      next: results.length > pageSize ? runs.at(-1).started : null,
+    },
     { headers },
   )
+}
+
+// Look up the original observation against the same baseline, even outside the visible page.
+// Keys come exclusively from developmentPlan's four fixed sources.
+async function traceRequirements(db, current, started, plan) {
+  const candidates = plan.filter(
+    (item) =>
+      item.version &&
+      item.changes.length &&
+      !['same', 'absent', 'failed', 'ignored'].includes(item.state),
+  )
+  const items = []
+  const releases = releaseRecords([{ ...current, started }])
+  for (const item of candidates) {
+    const path = '$.' + item.key
+    const { results } = await db
+      .prepare(
+        `SELECT MIN(started) AS firstSeen FROM mango_doc_checks
+       WHERE started <= ? AND json_extract(report, ?) = ?
+       AND json_extract(report, ?) IS ?
+       AND json_array_length(report, ?) > 0
+       AND json_extract(report, ?) NOT IN ('same','absent','failed','ignored')`,
+      )
+      .bind(
+        started,
+        path + '.version',
+        item.version,
+        path + '.base',
+        item.base ?? null,
+        path + '.changes',
+        path + '.state',
+      )
+      .all()
+    const release = releases.find((record) => record.key === item.key)
+    items.push({
+      key: item.key,
+      firstSeen: results[0].firstSeen,
+      progress: current[item.key].progress || [],
+      release,
+    })
+  }
+  return { started, trigger: current.trigger, items }
 }

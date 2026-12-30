@@ -300,7 +300,7 @@ test('only the authenticated dashboard can read recent document checks', async (
   })
   assert.equal(res.status, 200)
   assert.match(res.headers.get('cache-control'), /no-store/)
-  assert.deepEqual(await res.json(), { runs: [], latest: null, plan: [], releases: [], next: null })
+  assert.deepEqual(await res.json(), { runs: [], latest: null, plan: [], trace: null, releases: [], next: null })
   assert.ok(privateAssets.has('/doc-clock.js'))
   assert.doesNotMatch(privateAssets.get('/')[1], /id="doc-countdown"/)
   assert.match(privateAssets.get('/details')[1], /id="doc-last"[\s\S]*id="doc-due"[\s\S]*id="doc-countdown"[\s\S]*手动同步会顺延下次计划/)

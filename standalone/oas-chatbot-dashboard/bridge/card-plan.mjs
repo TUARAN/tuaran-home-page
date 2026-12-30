@@ -56,7 +56,7 @@ function variant(row, group, now, event, random, general) {
 
 export function selectCover(row, assets, question, now, groups, event, random = Math.random) {
   const picked = variant(row, groups?.[row.key], now, event, random)
-  if (picked || row.key === 'P18') return picked
+  if (picked || row.key === 'P18' || row.key === 'B35') return picked
   if (groups?.UB || groups?.UA) {
     const key = row.kind === 'business' ? 'UB' : row.category === 'creative' ? 'UA' : null
     return key ? variant(row, groups[key], now, event, random, key) : undefined
@@ -79,7 +79,7 @@ export function selectCover(row, assets, question, now, groups, event, random = 
   return asset && { asset, match: 'category' }
 }
 function open(row, assets, now) {
-  if (!row.href) return
+  if (!safeUrl(row.href)) return
   const asset = assets.find(
     (a) =>
       a.materialType === 6 &&
@@ -89,7 +89,7 @@ function open(row, assets, now) {
       safeUrl(a.shortUrl),
   )
   if (!asset) return
-  const label =
+  const label = ({B15:'设置来电',B22:'进入专区',B23:'设置彩铃',B24:'查看通知',B25:'进入俱乐部',B29:'查看办理',B35:'查看领取条件'})[row.key] || (
     row.key === 'P18'
       ? '立即开通'
       : row.key === 'B28'
@@ -102,50 +102,9 @@ function open(row, assets, now) {
               ? '逛周边'
               : /会员日|芒盒/.test(row.name)
                 ? '查看活动'
-                : '去体验'
+                : '去体验')
   return { type: 'action', label, url: asset.shortUrl, host: new URL(row.href).hostname }
 }
-const related = {
-  B1: [2, 3, 10],
-  B2: [3, 10, 11],
-  B3: [4, 5, 7],
-  B4: [5, 7, 6],
-  B5: [4, 7, 10],
-  B8: [9, 29],
-  B9: [3, 8],
-  B10: [11, 13, 22],
-  B11: [13, 10],
-  B17: [21, 10],
-  B22: [11, 13, 10],
-  B29: [8, 9],
-  P13: [17, 21, 10],
-  P14: [10, 11],
-  P15: [21, 10],
-  P17: [11, 10],
-}
-const labels = {
-  2: '如何办理',
-  3: '套餐资费',
-  4: '流量版详情',
-  5: '宽带版详情',
-  6: '定向流量范围',
-  7: '套餐外资费',
-  8: '芒果包资费',
-  9: '两者区别',
-  10: '有哪些权益',
-  11: '会员怎么领',
-  13: '权益有效期',
-  17: '芒盒怎么玩',
-  21: '会员日时间',
-  22: '怎么进专区',
-  29: '芒果包办理',
-}
-const reply = (row) => ({
-  type: 'reply',
-  key: row.key,
-  label: labels[row.key.slice(1)] || '查看说明',
-  keyword: row.question,
-})
 export function plan({
   event,
   groups,
@@ -163,14 +122,14 @@ export function plan({
   const byKey = new Map(rows.map((r) => [r.key, r]))
   for (const name of names) {
     const row = rows.find((x) => x.name === name)
-    // Binding and the unverified seasonal campaign have no registered reply action.
+    // Keep unverified seasonal and account binding entries disabled.
     if (!row || ['B26', 'B27'].includes(row.key)) return
     const draft = copies[row.version],
       cover = selectCover(row, assets, question, now, groups, event, random)
     if (!validCopy(row, draft) || !cover) return
-    const live = row.key !== 'P18' && names.length === 1 && liveCopy(event, row)
+    const live = row.key !== 'P18' && row.key !== 'B35' && names.length === 1 && liveCopy(event, row)
     const copy = live || draft
-    const button = row.kind === 'play' || row.key === 'B28' ? open(row, assets, now) : reply(row)
+    const button = open(row, assets, now)
     if (!button) return
     const work = name.endsWith('云包场') ? name.slice(0, -3) : ''
     const title = work && [...name].length <= 10 && !copy.title.includes(work) ? name : copy.title
@@ -198,12 +157,6 @@ export function plan({
     used.add(b.key)
     floats.push(b)
   }
-  for (const c of cards) {
-    for (const id of related[c.key] || []) {
-      const row = byKey.get('B' + id)
-      if (row && !clean(question).includes(clean(row.question))) add(reply(row))
-    }
-  }
   if (cards.every((c) => c.category === 'creative') && cards.length === 1) {
     const preferred = /照片|写真|滤镜|换装/.test(question) ? [3, 2, 5, 4] : [12, 11, 3, 2]
     for (const id of preferred) {
@@ -215,7 +168,8 @@ export function plan({
   return { cards, floats }
 }
 function suggestion(b, p, t) {
-  const data = JSON.stringify({ p, t, ...(b.keyword ? { k: b.keyword } : {}) })
+  if (b.type !== 'action' || !safeUrl(b.url)) throw Error('Invalid destination')
+  const data = JSON.stringify({ p, t })
   if (Buffer.byteLength(b.label) > 25 || Buffer.byteLength(data) > 256) throw Error('Invalid button')
   return {
     [b.type]: {

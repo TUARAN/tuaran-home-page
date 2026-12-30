@@ -45,6 +45,7 @@ const faq = {
   kind: 'business',
   name: '权益专区',
   key: 'B22',
+  href:'https://example.org/faq',
   version: 'two',
   question: '芒果卡权益专区在哪',
   source: '会员权益专区',
@@ -55,7 +56,8 @@ const copies = {
   one: { title: '一起看春日', body: '看看还有没有观影券' },
   two: { title: '权益专区', body: '去看看有哪些会员权益' },
 }
-const assets = [picture, link, { ...picture, name: faq.name + '玩法封面' }]
+const faqLink={...link,name:faq.name+'体验入口',url:faq.href,shortUrl:'https://example.org/f'}
+const assets = [picture, link, faqLink, { ...picture, name: faq.name + '玩法封面' }]
 const setup = { rows, assets, now, names: [work.name, faq.name], question: '想看春日和权益', copies }
 test('material hash invalidates stale copy, no online generation for existing copy', async () => {
   const row = { id: 1, name: '春日', row: ['春日', '', '', '一起追剧'] }
@@ -102,17 +104,18 @@ test('art precedence, expiry and missing or incorrect destination', () => {
 })
 test('carousel has a single set of recommendations and controlled callback identifiers', () => {
   const p = plan(setup)
-  assert.equal(p.floats.length, 3)
-  assert.equal(plan({ ...setup, seen: ['B11', 'B10'] }).floats.length, 1)
+  assert.equal(p.floats.length, 0)
+  assert.equal(plan({ ...setup, seen: ['B11', 'B10'] }).floats.length, 0)
   const body = message(p, 'demo')
   const [a, b] = body.contents[0].message.generalPurposeCardCarousel.content
   assert.equal(a.suggestions[0].action.urlAction.openUrl.url, link.shortUrl)
-  assert.deepEqual(JSON.parse(b.suggestions[0].reply.postback.data), {
+  assert.deepEqual(JSON.parse(b.suggestions[0].action.postback.data), {
     p: 'card',
     t: 'demo',
-    k: faq.question,
+
   })
-  assert.equal(JSON.parse(body.suggestions[0].reply.postback.data).p, 'float')
+  assert.equal(b.suggestions[0].action.urlAction.openUrl.url,faqLink.shortUrl)
+  assert.doesNotMatch(JSON.stringify(body), /"reply"/)
   assert.equal(a.media.mediaUrl, picture.maapUrl)
   assert.equal(
     message(p, 'demo', true).contents[0].message.generalPurposeCardCarousel.content[0].media.mediaUrl,
@@ -133,7 +136,7 @@ test('preview strips secrets and rejects malformed cards', () => {
   assert.doesNotMatch(JSON.stringify(p), /https:|materialId|sender/)
   for (const invalid of [
     { ...p, items: [] },
-    { ...p, floats: [...p.floats, ...p.floats] },
+    { ...p, floats: Array(4).fill({label:'打开',host:'example.org'}) },
     { ...p, floats: [{ label: '打开', host: 'evil/x' }] },
   ])
     assert.throws(() => safePlan(invalid, setup.names))
@@ -169,7 +172,7 @@ test('authenticated dashboard exposes the SVG paths and uses only document cover
   const files = new Map(bundle())
   const html = files.get('/details')[1]
   assert.match(html, /id="co-form"/)
-  assert.match(html, /<svg class="card-flow"[^]*?是否需要卡片[^]*?悬浮按钮推荐[^]*?校验失败[^]*?纯文字回答/)
+  assert.match(html, /<svg class="card-flow"[^]*?相关且有入口[^]*?可选直达按钮[^]*?校验失败[^]*?纯文字回答/)
   assert.equal((html.match(/data-flow="/g) || []).length, 4)
   for (const category of ['shows', 'benefits', 'creative'])
     assert.equal(JSON.parse(files.get('/card-images.json')[1])[category], undefined)
@@ -177,7 +180,7 @@ test('authenticated dashboard exposes the SVG paths and uses only document cover
 
 test('category covers never activate unavailable callback keys', () => {
   const fallback = { ...picture, name: '会员权益通用封面' }
-  const input = { ...setup, assets: [fallback], names: [faq.name] }
+  const input = { ...setup, assets: [fallback,faqLink], names: [faq.name] }
   assert.equal(plan(input).cards[0].cover.match, 'category')
   for (const key of ['B26', 'B27']) {
     assert.equal(plan({ ...input, rows: [{ ...faq, key }] }), undefined)
@@ -333,4 +336,10 @@ test('preview accepts only a bounded style identifier, never a remote image URL'
     view.items[0].variant = key
     assert.equal(safePlan(view,single.names).items[0].variant,undefined)
   }
+})
+
+test('通用封面不能触发无链接、过期链接或错配入口的业务卡',()=>{
+ for(const href of [null, '/', 'https://example.org/other'])assert.equal(plan({...single,rows:[{...faq,href}]}),undefined)
+ for(const change of [{until:now},{mainAuditStatus:1},{shortUrl:'javascript:void(0)'}])
+   assert.equal(plan({...single,assets:[picture,{...faqLink,...change}]}),undefined)
 })

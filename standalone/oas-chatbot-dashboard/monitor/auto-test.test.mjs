@@ -115,3 +115,21 @@ test('show discovery rejects the short drama feed, unnecessary clarification and
   assert.equal(check(6, intro), 'fail')
   assert.equal(check(7, '推荐芒果TV《美顺与长生》\n来源：示例'), 'review')
 })
+
+import { requirements } from '../public/mango-auto-test.js'
+test('对接需求仅在管理视图出现，14 个独立场景均可执行',async()=>{
+ const assets=new Map(bundle())
+ assert.match(assets.get('/details')[1],/id="mango-requirements"/)
+ for(const [path,[mime,body]] of assets)if(mime==='text/html'&&path!=='/details')assert.doesNotMatch(body,/mango-requirements/)
+ assert.equal(new Set(requirements.map(x=>x.id)).size,14)
+ const sent=[]
+ await runCases(requirements,()=>{},new AbortController().signal,async(url,options)=>{
+  sent.push(options.headers?.['X-Trial-Scenario'])
+  return {ok:true,json:async()=>({text:'示例',ms:1,cards:[],route:'ask'})}
+ })
+ assert.deepEqual(sent.filter(Boolean),['variety-follow'])
+ const assessOne=(id,patch)=>assess(requirements.find(x=>x.id===id),{route:'business_static',text:'会员权益',cards:[],...patch})[0]
+ assert.equal(assessOne('B08',{}),'pass')
+ assert.equal(assessOne('B08',{cards:['权益']}),'fail')
+ assert.equal(assessOne('B04',{cards:['会员'],text:'10 天',cardPlan:{items:[{variant:'B35-1',button:{keyword:'重复'}}],floats:[]}}),'fail')
+})

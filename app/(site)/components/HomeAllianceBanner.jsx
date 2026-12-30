@@ -1,7 +1,7 @@
 'use client'
 
 import { useHomeRotation } from './useHomeRotation.mjs'
-import HomeCarouselTimeline from './HomeCarouselTimeline'
+import HomeCarouselArrows from './HomeCarouselArrows'
 import HomeFilm from './HomeFilm'
 import HomeCodexResetCard from './HomeCodexResetCard'
 import HomeRechargeCard from './HomeRechargeCard'
@@ -47,7 +47,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
   const canRecharge = offer?.status === 'available' && Boolean(offer.href)
   const slides = canRecharge ? ['alliance', 'recharge', 'reset', 'film'] : ['alliance', 'reset', 'film']
   const [playing, setPlaying] = useState(false)
-  const [paused, setPaused] = useState(false)
+  const [hovered, setHovered] = useState(false)
   const [touching, setTouching] = useState(false)
   const [focused, setFocused] = useState(false)
   const [open, setOpen] = useState(false)
@@ -61,7 +61,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
   const dialogRef = useRef(null)
   const closeRef = useRef(null)
 
-  const [slideIndex, select, fillRef] = useHomeRotation(slides.length, open || playing || paused || touching || focused, true)
+  const [slideIndex, move] = useHomeRotation(slides.length, open || playing || hovered || touching || focused, true)
   const currentSlide = slides[slideIndex]
 
   useEffect(() => {
@@ -214,6 +214,8 @@ export default function HomeAllianceBanner({ rechargeSite }) {
           className="home-alliance-banner-h5"
           aria-label="博主联盟、智充社、重置日历与短片"
           aria-roledescription="轮播"
+          onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true) }}
+          onPointerLeave={() => setHovered(false)}
           onTouchStart={() => setTouching(true)}
           onTouchEnd={() => setTouching(false)}
           onTouchCancel={() => setTouching(false)}
@@ -277,7 +279,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
           <div className="home-alliance-h5-card" aria-hidden={currentSlide !== 'film'} inert={currentSlide !== 'film'}>
             <HomeFilm onOpenChange={setPlaying} />
           </div>
-          <HomeCarouselTimeline slides={slides} active={slideIndex} select={select} fillRef={fillRef} paused={paused} setPaused={setPaused} />
+          <HomeCarouselArrows move={move} />
         </section>
       </div>
 

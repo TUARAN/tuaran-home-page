@@ -1,43 +1,30 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 export function useHomeRotation(count, stopped, mobile = false) {
   const [index, setIndex] = useState(0)
-  const active = index % count
-  const fillRef = useRef(null)
-  const animation = useRef(null)
-
-  // 让进度条本身驱动换页，暂停、切屏后沿用原来的播放位置。
-  useEffect(() => {
-    if (count < 2 || !fillRef.current?.animate) return
-    const progress = fillRef.current.animate(
-      [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
-      { duration: 4000, fill: 'both' },
-    )
-    animation.current = progress
-    progress.onfinish = () => setIndex((active + 1) % count)
-    return () => {
-      progress.onfinish = null
-      progress.cancel()
-      animation.current = null
-    }
-  }, [active, count])
+  const move = useCallback(step => {
+    setIndex(current => (current + step + count) % count)
+  }, [count])
 
   useEffect(() => {
+    if (stopped || count < 2) return
     const viewport = window.matchMedia('(max-width: 767px)')
+    let timer
     function syncRotation() {
-      const progress = animation.current
-      if (!progress || progress.playState === 'finished') return
-      if (stopped || viewport.matches !== mobile || document.hidden) progress.pause()
-      else progress.play()
+      window.clearInterval(timer)
+      if (viewport.matches === mobile && !document.hidden) {
+        timer = window.setInterval(() => move(1), 4000)
+      }
     }
     syncRotation()
     viewport.addEventListener('change', syncRotation)
     document.addEventListener('visibilitychange', syncRotation)
     return () => {
+      window.clearInterval(timer)
       viewport.removeEventListener('change', syncRotation)
       document.removeEventListener('visibilitychange', syncRotation)
     }
-  }, [active, count, stopped, mobile])
+  }, [count, stopped, mobile, move])
 
-  return [active, setIndex, fillRef]
+  return [index % count, move]
 }

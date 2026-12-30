@@ -1,0 +1,70 @@
+// Seed synthetic history in this process only. Never import the delivery worker.
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { guard, offerSession } from './guard.mjs'
+import { router } from './next.mjs'
+assert.equal(process.env.MANGO_AGENT_LOOP, '1')
+const { gateway } = JSON.parse(fs.readFileSync(new URL('../../openclaw.json', import.meta.url)))
+const key = randomUUID(),
+  route = router(gateway.auth.token, key)
+const speaker = '曾沛慈'
+const initial = {
+  q: '可以去她微博查吗',
+  a: '公开报道提到曾沛慈加盟湖南卫视跨年演唱会，在广州南沙登台。',
+  subject: '湖南卫视跨年演唱会',
+  titles: [],
+}
+const cases = [
+  ['profile', '介绍一下她的信息', {}],
+  ['challenge', '？？', { failed: true }],
+  ['profile-short', '介绍一下她', { labels: true }],
+  ['ambiguous', '介绍一下她', { pair: true }],
+]
+const issues = []
+for (const [id, text, { failed, labels, pair }] of cases) {
+  const run = guard(async (event) => {
+    const session = offerSession()
+    const until = Date.now() + 600000
+    session.turn = event.safety.turn = failed ? 3 : 2
+    session.dialog = [
+      {
+        ...initial,
+        turn: 1,
+        until,
+        ...(labels ? { entities: [{ type: 'person', name: speaker }] } : {}),
+        ...(pair ? { a: '两位嘉宾为曾沛慈和张韶涵。' } : {}),
+      },
+    ]
+    if (failed)
+      session.dialog.push({
+        q: '介绍一下她的信息',
+        a: '现有公开资料还不足以确认。',
+        unresolved: true,
+        turn: 2,
+        until,
+        titles: [],
+        subject: initial.subject,
+      })
+    return route(event)
+  }, key)
+  const event = { text, sender: 'tel:+8610000000000', contributionID: randomUUID(), started: Date.now() }
+  const reply = await run(event)
+  const { calls, web, history } = event.safety
+  console.log(
+    JSON.stringify({
+      id,
+      route: event.branch,
+      calls,
+      web,
+      history,
+      ms: Date.now() - event.started,
+      answer: reply.text.slice(0, 120),
+    }),
+  )
+  const useful = pair
+    ? reply.text.includes(speaker) && reply.text.includes('张韶涵') && /^[^？?。！\n]{1,50}[？?]$/u.test(reply.text.trim())
+    : reply.text.includes(speaker) && /歌手|演员|音乐|演唱过/.test(reply.text) && !reply.text.includes('跨年')
+  if (!useful || !history || web || calls !== 1 || reply.cards?.length) issues.push(id)
+}
+assert.deepEqual(issues, [])

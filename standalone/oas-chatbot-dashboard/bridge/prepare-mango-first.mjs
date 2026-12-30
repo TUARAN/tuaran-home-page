@@ -2,7 +2,8 @@
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 const dir = new URL('.', import.meta.url)
-assert(dir.pathname.endsWith('/order1506/'))
+const version = 'reference1519'
+assert(dir.pathname.endsWith('/' + version + '/'))
 const read = (f) => fs.readFileSync(new URL(f, dir), 'utf8')
 const write = (f, s) => fs.writeFileSync(new URL(f, dir), s, { mode: 0o600 })
 const entry = read('../../extensions/mango-inbound/index.js')
@@ -49,8 +50,11 @@ for (const file of fs.readdirSync(new URL(base, dir))) {
     s = "import {previousPlay} from './quality.mjs'\n" + s
   }
   if (file === 'menu-replay.test.mjs') write('menu.local', read(base + 'menu.local'))
-  write(file, s.replaceAll('bridge-expect1505.mjs', 'bridge-order1506.mjs'))
+  write(file, s.replaceAll('bridge-expect1505.mjs', 'bridge-' + version + '.mjs'))
 }
-write('../bridge-order1506.mjs', read('../bridge-expect1505.mjs').replaceAll('expect1505/', 'order1506/'))
+write(
+  '../bridge-' + version + '.mjs',
+  read('../bridge-expect1505.mjs').replaceAll('expect1505/', version + '/'),
+)
 write('index.before', entry)
-write('index.new', entry.replace('bridge-expect1505.mjs', 'bridge-order1506.mjs'))
+write('index.new', entry.replace('bridge-expect1505.mjs', 'bridge-' + version + '.mjs'))

@@ -53,6 +53,20 @@ export function resolveQuery(args, question, history, currentTurn) {
   }
   return
 }
+// Brand order is a tie-breaker for open discovery, never a popularity ranking.
+function supportedBrand(text, ids, rows) {
+  const brands = [/芒果\s*TV/iu, /湖南卫视/u]
+  return brands.some(
+    (brand) =>
+      brand.test(text) &&
+      ids.some((id) => {
+        if (!Number.isInteger(id) || id < 1) return false
+        const row = rows?.[id - 1]
+        return row && (brand.test(row.title || '') || brand.test(row.body || ''))
+      }),
+  )
+}
+
 export function verifiedAnswer(raw, evidence, verify) {
   if (!evidence) return
   let parsed
@@ -61,6 +75,7 @@ export function verifiedAnswer(raw, evidence, verify) {
   } catch {}
   if (!Array.isArray(parsed?.facts)) return verify(raw, evidence)
   if (!parsed.facts.length || parsed.facts.length > 3) return
+  const items = []
   const answers = [],
     sources = new Set()
   for (const fact of parsed.facts) {
@@ -68,7 +83,13 @@ export function verifiedAnswer(raw, evidence, verify) {
     const checked = verify(JSON.stringify({ answer: fact.answer, ids: fact.ids }), evidence)
     if (checked?.route !== 'net_search') continue
     const [text, source] = checked.text.split('\n来源：')
-    if (!text || !source || answers.includes(text) || answers.join('\n').length + text.length > 168) continue
+    if (!text || !source) continue
+    const preferred = parsed.order === 'discovery' && supportedBrand(text, fact.ids, evidence.rows)
+    items.push({ text, source, preferred })
+  }
+  items.sort((a, b) => Number(b.preferred) - Number(a.preferred))
+  for (const { text, source } of items) {
+    if (answers.includes(text) || [...answers, text].join('\n').length > 168) continue
     answers.push(text)
     for (const s of source.split('、')) sources.add(s)
   }

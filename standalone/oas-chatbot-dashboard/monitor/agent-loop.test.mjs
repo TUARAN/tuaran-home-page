@@ -278,3 +278,32 @@ test('weak results end automatically, no extra round for denials, quota, rate li
     assert.doesNotMatch(replies[0].text, /继续|重发|回答$/)
   }
 })
+
+test('discovery moves supported Mango items before short dramas, preserving sources and other items', () => {
+  const facts = ['短剧组合甲', '湖南卫视恋综组合乙', '综艺组合丙'].map((answer, i) => ({
+    answer,
+    ids: [i + 1],
+  }))
+  const rows = [{ title: '短剧组合甲' }, { body: '湖南卫视年度盘点' }, { title: '综艺组合丙' }]
+  const verify = (raw) => {
+    const { answer, ids } = JSON.parse(raw)
+    return { route: 'net_search', text: answer + '\n来源：source' + ids[0] }
+  }
+  const render = (order) => verifiedAnswer(JSON.stringify({ order, facts }), { rows }, verify).text
+  assert.equal(
+    render('discovery'),
+    '湖南卫视恋综组合乙\n短剧组合甲\n综艺组合丙\n来源：source2、source1、source3',
+  )
+  for (const mode of [undefined, 'ranking', 'specified']) assert.match(render(mode), /^短剧组合甲/)
+  rows[1].body = '其他平台'
+  assert.match(render('discovery'), /^短剧组合甲/)
+  rows[1].body = '芒果TV节目'
+  facts[1].answer = '芒果 TV 节目乙'
+  assert.match(render('discovery'), /^芒果 TV 节目乙/)
+  const rejected = verifiedAnswer(JSON.stringify({ order: 'discovery', facts }), { rows }, (raw) =>
+    JSON.parse(raw).ids[0] === 2 ? undefined : verify(raw),
+  )
+  assert.doesNotMatch(rejected.text, /芒果|source2/)
+  facts[0].answer = '甲'.repeat(165)
+  assert.match(render('discovery'), /^芒果 TV 节目乙/)
+})

@@ -18,6 +18,7 @@
     <div class="content-width workspace-row">
       <strong class="workspace-name"><span>OAS</span> 联调工作台</strong>
       <nav class="workspace-nav" aria-label="智能体">
+        <button type="button" id="directory-toggle" aria-expanded="false" aria-controls="project-directory">目录</button>
         <a href="#monitor">Chatbot 智能体</a>
         <a href="#openclaw-demo">芒果卡智能体</a>
       </nav>
@@ -25,23 +26,26 @@
         <a href="/overview">巡检概览 ↗</a>
         <form action="/logout" method="post"><button>退出登录</button></form>
       </div>
-      <nav class="project-menu" id="chatbot-menu" aria-label="Chatbot 智能体功能">
-        <a href="#monitor">服务巡检</a>
-        <a href="#evaluation">专项测评</a>
-        <a href="#overview">能力验收</a>
-        <a href="#versions">镜像档案</a>
-      </nav>
-      <nav class="project-menu" id="mango-menu" aria-label="芒果卡智能体功能" hidden>
-        <a href="#mango-services">服务现状</a>
-        <a href="/message-audit">消息审计 ↗</a>
-        <a href="#mango-auto-test">自动测试</a>
-        <a href="#mango-versions">镜像档案</a>
-        <a href="#mango-inventory">语料与接口</a>
-        <a href="#mango-requirements">对接期望需求</a>
-        <a href="#demo-title">消息演示</a>
-        <a href="#mango-architecture">架构现状</a>
-        <a href="#mango-harness">Harness 现状</a>
-      </nav>
+      <aside id="project-directory" aria-label="功能目录">
+        <strong>功能目录</strong>
+        <nav class="project-menu" id="chatbot-menu" aria-label="Chatbot 智能体功能">
+          <a href="#monitor">服务巡检</a>
+          <a href="#evaluation">专项测评</a>
+          <a href="#overview">能力验收</a>
+          <a href="#versions">镜像档案</a>
+        </nav>
+        <nav class="project-menu" id="mango-menu" aria-label="芒果卡智能体功能" hidden>
+          <a href="#mango-services">服务现状</a>
+          <a href="/message-audit">消息审计 ↗</a>
+          <a href="#mango-auto-test">自动测试</a>
+          <a href="#mango-versions">镜像档案</a>
+          <a href="#mango-inventory">语料与接口</a>
+          <a href="#mango-requirements">对接期望需求</a>
+          <a href="#demo-title">消息演示</a>
+          <a href="#mango-architecture">架构现状</a>
+          <a href="#mango-harness">Harness 现状</a>
+        </nav>
+      </aside>
     </div>
   </header>
   <main id="top">

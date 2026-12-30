@@ -32,7 +32,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-padding-top: 126px; }
+html { scroll-padding-top: 68px; }
 body {
   margin: 0;
   background: var(--bg);
@@ -392,11 +392,34 @@ h1 {
 }
 .workspace-name { grid-row: 1 / 3; padding-right: 28px; border-right: 1px solid var(--border); }
 .session { grid-column: 3; grid-row: 1 / 3; justify-self: end; }
-.workspace-nav, .project-menu { grid-column: 2; }
+.workspace-nav { grid-column: 2; }
 .workspace-nav, .project-menu { --project-color: var(--accent); }
 .workspace-nav a[href="#openclaw-demo"], #mango-menu { --project-color: #ffc38e; }
 .workspace-nav { gap: 24px; }
-.project-menu { gap: 6px; padding: 8px 0 10px; overflow-x: auto; }
+#directory-toggle { display: none; }
+#project-directory {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 192px;
+  height: calc(100dvh - 54px);
+  padding: 22px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-soft);
+  border-right: 1px solid var(--border);
+}
+#project-directory strong {
+  display: block;
+  margin: 0 14px 14px;
+  font-size: 12px;
+  letter-spacing: .1em;
+  color: var(--muted);
+}
+.project-menu { flex-direction: column; align-items: stretch; gap: 5px; }
+@media (min-width: 981px) {
+  body:has(#project-directory:not([hidden])) #top { margin-left: 192px; }
+}
 .workspace-name { font-size: 16px; white-space: nowrap; }
 .workspace-name span {
   display: inline-block;
@@ -480,12 +503,12 @@ h1 {
   #top #latency { height: 280px; }
 }
 @media (max-width: 980px) {
-  html { scroll-padding-top: 160px; }
+  html { scroll-padding-top: 112px; }
   .workspace-row { grid-template-columns: 1fr auto; column-gap: 8px; padding-top: 10px; }
   .workspace-name, .session { grid-row: 1; }
   .workspace-name { border: 0; padding: 0; }
   .session { grid-column: 2; }
-  .workspace-nav, .project-menu { grid-column: 1 / -1; }
+  .workspace-nav { grid-column: 1 / -1; }
   .workspace-nav { gap: 0; }
   .workspace-nav a { padding: 12px 0 9px; font-size: 12px; }
   .workspace-name { font-size: 14px; }
@@ -525,8 +548,30 @@ h1 {
 .section-links a { color: var(--accent-2); text-decoration: none; }
 .section-links a:hover, .section-links a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 980px) {
-  .workspace-nav a, .project-menu a { flex: 1; text-align: center; }
-  .project-menu a { padding-inline: 5px; font-size: 12px; }
+  .workspace-nav a { flex: 1; text-align: center; }
+  #directory-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    background: var(--surface-2);
+  }
+  #directory-toggle::before { content: "☰"; }
+  #directory-toggle[aria-expanded="true"]::before { content: "×"; }
+  .workspace-bar:has(#directory-toggle[aria-expanded="false"]) #project-directory { display: none; }
+  #project-directory {
+    height: auto;
+    max-height: calc(100dvh - 130px);
+    width: min(260px, 90vw);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 14px 28px #0004;
+  }
+  .project-menu a { padding-block: 12px; }
+  .session { flex-wrap: wrap; justify-content: end; }
+
 }
 
 /* Private Mango workspace · verified Harness flow */
@@ -749,15 +794,8 @@ h1 {
   .arch-runtime, .arch-core { padding: 10px; }
 }
 @media (max-width: 580px) {
-  html:has(#mango-menu:not([hidden])) { scroll-padding-top: 206px; }
   .arch-timing ol { grid-template-columns: 1fr; }
   .arch-examples label { font-size: 13px; padding: 7px; }
-}
-@media (min-width: 581px) and (max-width: 1280px) {
-  #mango-menu:not([hidden]) { flex-wrap: wrap; }
-  #mango-menu a { flex: 1 0 auto; padding-inline: 7px; text-align: center; }
-  html:has(#mango-menu:not([hidden])) { scroll-padding-top: 196px; }
-  .arch-examples { top: 196px; }
 }
 #doc-checks { margin: 22px 0; font-size: 14px; line-height: 1.65; }
 #doc-checks h3 { margin-bottom: 8px; }

@@ -117,7 +117,13 @@ for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223', '
   let scrolled = false
   const document = {
     addEventListener(name, handler) { handlers[name] = handler },
-    querySelector: key => nodes[key] ??= { addEventListener() {}, scrollIntoView() {} },
+    querySelector: key => nodes[key] ??= {
+      addEventListener(name, handler) { this[name] = handler },
+      scrollIntoView() {},
+      getAttribute(name) { return this[name] },
+      setAttribute(name, value) { this[name] = value },
+      focus() { this.focused = true },
+    },
     querySelectorAll: selector => {
       if (selector === '[data-view]') return panes
       if (selector === '.workspace-nav a') return links
@@ -156,6 +162,13 @@ for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223', '
   assert.deepEqual(requests, [['/api/visit', 'POST']])
   assert.match(nodes['#daily-visits'].textContent, /（PV）5 .*（UV）2/)
   assert.equal(nodes['#daily-visits'].hidden, false)
+  const toggle = nodes['#directory-toggle']
+  assert.equal(toggle['aria-expanded'], 'false')
+  toggle.click()
+  assert.equal(toggle['aria-expanded'], 'true')
+  handlers.keydown({ key: 'Escape' })
+  assert.equal(toggle['aria-expanded'], 'false')
+  assert.ok(toggle.focused)
   assert.ok(chapter.open && scrolled)
   chapter.open = false
   handlers.click({ target: { closest: () => ({ hash: location.hash }) }, preventDefault() {} })
@@ -163,8 +176,12 @@ for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223', '
   for (const [hash, active] of [[location.hash, 'versions'], ...Array.from(shortcuts, ([key, view]) => ['#' + key, view]), ['#message-access', 'openclaw-demo'],
     ['#mango-versions', 'openclaw-demo'], ['#mango-inventory', 'openclaw-demo'], ['#mango-architecture', 'openclaw-demo'], ['#mango-harness', 'openclaw-demo'], ['#mango-auto-test', 'openclaw-demo'],
     ['#openclaw-demo', 'openclaw-demo'], ['#iterations', 'iterations'], ['#evaluation', 'evaluation'], ['#overview', 'overview'], ['', 'monitor']]) {
+    toggle.click()
     location.hash = hash
     handlers.hashchange()
+    assert.equal(toggle['aria-expanded'], 'false')
+    assert.equal(nodes['#project-directory'].hidden, active === 'iterations')
+    assert.equal(toggle.hidden, active === 'iterations')
     assert.deepEqual(panes.filter(pane => !pane.hidden).map(pane => pane.dataset.view), [active])
     const mango = active === 'openclaw-demo'
     const log = active === 'iterations'

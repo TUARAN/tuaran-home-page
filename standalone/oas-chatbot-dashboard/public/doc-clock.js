@@ -1,6 +1,6 @@
 // T3 interval anchor. Update with the task if it is rescheduled.
 // Manual runs and delayed reports must never move this estimate.
-const anchor = Date.parse('2026-12-29T09:45:21.380Z')
+const anchor = Date.parse('2026-12-29T09:45:57.019Z')
 const interval = 2 * 60 * 60 * 1000
 
 export function syncClock(now, latest) {

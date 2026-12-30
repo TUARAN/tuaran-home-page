@@ -9,18 +9,21 @@ function normalize(input, kind) {
   const rows = Array.isArray(input) ? input : input?.rows
   const meta = {}
   if (!Array.isArray(input)) {
+    const external = input?.externalCases === true
     const { cases, history, headers: extra, notes } = input || {}
     if (
       !Array.isArray(notes) ||
       !notes.length ||
       !notes.every((v) => typeof v === 'string' && v.trim()) ||
       !Array.isArray(extra) ||
-      extra.length !== 2 ||
-      extra[0]?.[0] !== '序号' ||
-      extra[1]?.[0] !== '日期'
+      extra.length !== (external ? 1 : 2) ||
+      (external
+        ? cases !== undefined || !history?.some?.((r) => /Badcase.*迁移.*测评/i.test(r?.[1]))
+        : extra[0]?.[0] !== '序号') ||
+      extra.at(-1)?.[0] !== '日期'
     )
       throw Error('schema')
-    for (const [i, list] of [cases, history].entries()) {
+    for (const [i, list] of (external ? [history] : [cases, history]).entries()) {
       if (
         !Array.isArray(list) ||
         !list.length ||
@@ -29,11 +32,12 @@ function normalize(input, kind) {
             !Array.isArray(r) ||
             r.length !== extra[i].length ||
             r.some((x) => typeof x !== 'string' || !x.trim()) ||
-            (!i && r[0] !== String(j + 1)),
+            (!external && !i && r[0] !== String(j + 1)),
         )
       )
         throw Error('incomplete')
     }
+    if (external) meta.externalCases = true
     Object.assign(meta, { cases, history, extra, notes })
   }
   let order, commonWidth
@@ -111,7 +115,9 @@ export function compare(kind, base, latest) {
     const a = prev.meta[field] || [],
       b = cur.meta[field] || []
     if (JSON.stringify(a) === JSON.stringify(b)) continue
-    if (field === 'cases') {
+    if (field === 'cases' && cur.meta.externalCases) {
+      changes.push('原 ' + a.length + ' 条反例迁至独立测评库，待核验覆盖')
+    } else if (field === 'cases') {
       for (let i = 0; i < Math.max(a.length, b.length); i++)
         if (JSON.stringify(a[i]) !== JSON.stringify(b[i]))
           changes.push(
@@ -134,7 +140,10 @@ export function compare(kind, base, latest) {
     if (before.ref !== row.ref) fields.push('顺序')
     if (!fields.length) continue
     edited++
-    if (row.common || fields.some((f) => !['关键词', '触发关键词', '文字回答', '简介', '答案'].includes(f)))
+    if (
+      row.common ||
+      fields.some((f) => !['关键词', '触发关键词', '文字回答', '简介', '答案'].includes(f))
+    )
       review = true
     changes.push(row.ref + ' ' + fields.map((f) => (f.includes('封面') ? '封面' : f)).join('、'))
   }
@@ -145,6 +154,7 @@ export function compare(kind, base, latest) {
       changes.push(row.ref + ' 删除')
     }
   return {
+    ...(cur.meta.externalCases && !prev.meta.externalCases ? { reason: 'migration' } : {}),
     count: cur.count,
     covers: cur.covers,
     base: prev.version,

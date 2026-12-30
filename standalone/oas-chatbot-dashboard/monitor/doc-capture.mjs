@@ -35,9 +35,13 @@ export async function collect(p) {
     return { tables, notes: [...notes] }
   })
 
+  return parseKnowledge(data)
+}
+
+export function parseKnowledge(data) {
   const ts = Object.values(data.tables)
   if (
-    ts.length !== 8 ||
+    ![6, 8].includes(ts.length) ||
     ts.some((rows, i) =>
       i % 2 === 0
         ? rows.length !== 1
@@ -56,9 +60,55 @@ export async function collect(p) {
     throw Error('incomplete')
   return {
     rows: ts.slice(0, 4).flat(),
-    cases: ts[5],
-    history: ts[7],
-    headers: [ts[4][0], ts[6][0]],
+    ...(ts.length === 8 ? { cases: ts[5] } : { externalCases: true }),
+    history: ts.at(-1),
+    headers: ts.length === 8 ? [ts[4][0], ts[6][0]] : [ts[4][0]],
     notes: data.notes.filter((x) => x && x.length < 3000),
   }
+}
+
+// Reference documents can contain prose, tables or both. Never import them as answers.
+export async function collectReference(p) {
+  await p.waitForFunction(
+    () =>
+      document.querySelector('.bear-web-x-container [data-block-id]') ||
+      /没有访问权限|没有权限访问/.test(document.body.innerText),
+    null,
+    { timeout: 15000 },
+  )
+  const data = await p.evaluate(async () => {
+    const root = document.querySelector('.bear-web-x-container')
+    if (!root) return { error: 'access' }
+    const blocks = new Map()
+    for (let y = 0; y < root.scrollHeight + 480; y += 400) {
+      if (y > 100000) return { error: 'incomplete' }
+      root.scrollTop = y
+      await new Promise((r) => setTimeout(r, 230))
+      for (const el of root.querySelectorAll('[data-block-id]')) {
+        if (el.querySelector('[data-block-id]') || el.closest('table')) continue
+        const value = el.innerText?.replaceAll('\u200b', '').trim()
+        if (value) blocks.set(el.dataset.blockId, value)
+      }
+      for (const table of root.querySelectorAll('table')) {
+        const id = table.closest('[data-block-id]')?.dataset.blockId
+        if (!id) return { error: 'schema' }
+        Array.from(table.rows).forEach((r, i) => {
+          const k = id + '-' + table.rows.length + '-' + i
+          const v = Array.from(r.cells, (c) => c.innerText.replaceAll('\u200b', '').trim()).join('\t')
+          if (!blocks.has(k) || blocks.get(k).length < v.length) blocks.set(k, v)
+        })
+      }
+    }
+    return { title: document.title, blocks: [...blocks.values()] }
+  })
+  if (data.error) throw Error(data.error)
+  if (!/芒果卡/.test(data.title)) throw Error('schema')
+  const key = /测评|测试|Badcase/i.test(data.title)
+    ? 'tests'
+    : /需求/.test(data.title)
+      ? 'requirements'
+      : null
+  if (!key) throw Error('schema')
+  if (data.blocks.length < 2 || data.blocks.some((x) => !x.trim())) throw Error('incomplete')
+  return { key, blocks: data.blocks }
 }

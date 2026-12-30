@@ -1,6 +1,10 @@
 import { syncClock } from './doc-clock.js'
 
 const labels = {
+  absent: '当时未检查',
+  working: '改造中',
+  testing: '待回归',
+  verified: '已验收',
   same: '无变化',
   review: '待确认',
   assess: '待评估',
@@ -11,6 +15,10 @@ const labels = {
   ignored: '评估无需变更',
 }
 const reasons = {
+  migration: '测评章节已迁出，保留原回归用例',
+  baseline: '首次读取，待确认基线',
+  rules: '需核对回复策略',
+  cases: '需核对测评覆盖',
   access: '文档访问受限',
   schema: '表头或结构变化',
   incomplete: '数据不完整',
@@ -54,6 +62,43 @@ const measures = [
   ['removed', '删除'],
 ]
 
+const sources = [
+  ['biz', '业务问答', '核对语料、权益和办理入口'],
+  ['play', '玩法知识', '核对活动、封面及跳转'],
+  ['requirements', '对接需求', '评估意图、回复与卡片策略，登记改造范围'],
+  ['tests', '测评用例', '核对原用例覆盖，补充回归并记录结果'],
+]
+const acceptance = {
+  biz: '业务运营 · 核对标准答案与办理条件，验证原问法、同义问法和不推卡场景',
+  play: '玩法运营 · 核对活动有效期、封面和直达链接，验证相关与无关问法',
+  requirements: '智能体开发 · 说明改造范围，逐条关联正例与反例，隔离验证后记录版本',
+  tests: '测试维护 · 按前置上下文、输入和预期检查覆盖率，记录通过项和失败项',
+}
+function follow(row, action) {
+  switch (row.state) {
+    case 'absent':
+    case 'same':
+      return ''
+    case 'failed':
+      return row.reason === 'access' ? '恢复读取权限后复查' : '复查采集结果，保留原数据'
+    case 'rejected':
+      return '修复失败项后重新验证'
+    case 'pending':
+      return '等待发布并核对线上版本'
+    case 'testing':
+      return '执行隔离回归，记录结果'
+    case 'working':
+      return '完成改造后提交回归'
+    case 'verified':
+      return '验收完成'
+    case 'published':
+      return '已核验线上版本'
+    case 'ignored':
+      return '无需改造'
+    default:
+      return row.reason === 'migration' ? '对照独立测评库核查迁移' : action
+  }
+}
 function summary(row) {
   const td = el('td', '')
   const state = el('span', labels[row.state] || '未知')
@@ -66,18 +111,30 @@ function summary(row) {
   return td
 }
 
-function detail(name, row) {
+function detail(key, name, row, action) {
   const box = el('div', '')
-  box.append(el('b', name))
+  box.append(el('b', name + ' · ' + (labels[row.state] || '未知')))
   if (row.version) {
     const snapshot =
       row.base && row.base !== row.version
         ? row.base.slice(0, 8) + ' → ' + row.version.slice(0, 8)
         : row.version.slice(0, 8)
-    box.append(el('p', row.count + ' 条语料 · ' + row.covers + ' 张通用封面 · 快照 ' + snapshot))
+    box.append(
+      el(
+        'p',
+        row.count +
+          (row.covers == null ? ' 个内容块' : ' 条语料 · ' + row.covers + ' 张通用封面') +
+          ' · 快照 ' +
+          snapshot,
+      ),
+    )
   }
   if (reasons[row.reason]) box.append(el('p', reasons[row.reason]))
   if (row.changes?.length) box.append(el('p', row.changes.join('；')))
+  if (action) box.append(el('p', '建议分工与验收 · ' + acceptance[key]))
+  if (action) box.append(el('p', '后续跟踪 · ' + action))
+  for (const item of row.progress || [])
+    box.append(el('p', time.format(item.at) + ' · ' + labels[item.state] + ' · ' + item.note))
   return box
 }
 
@@ -99,8 +156,18 @@ function render(runs) {
       content = el('td', '')
     extra.id = 'doc-run-' + run.started
     extra.className = 'doc-extra'
-    content.colSpan = 4
-    content.append(detail('业务问答', run.biz), detail('玩法', run.play))
+    content.colSpan = 7
+    const track = el('td', '')
+    const groups = new Map()
+    const cells = sources.map(([key, name, action]) => {
+      const row = run[key] ?? { state: 'absent' }
+      const hint = follow(row, action)
+      if (hint) groups.set(hint, [...(groups.get(hint) || []), name])
+      content.append(detail(key, name, row, hint))
+      return summary(row)
+    })
+    for (const [hint, names] of groups) track.append(el('small', names.join('、') + ' · ' + hint))
+    if (!groups.size) track.textContent = '—'
     extra.append(content)
     button.setAttribute('aria-controls', extra.id)
     function toggle(open) {
@@ -112,7 +179,7 @@ function render(runs) {
     toggle(expanded.has(extra.id))
     button.onclick = () => toggle(extra.hidden)
     action.append(button)
-    line.append(stamp, summary(run.biz), summary(run.play), action)
+    line.append(stamp, ...cells, track, action)
     root.append(line, extra)
   }
 }

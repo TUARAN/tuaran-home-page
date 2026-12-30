@@ -810,10 +810,12 @@ h1 {
 #doc-checks .filter-bar { margin-bottom: 10px; }
 #doc-checks .overdue { color: var(--partial); }
 #doc-checks .test-table-wrap { border: 1px solid var(--border); border-radius: var(--radius); }
-#doc-checks table { min-width: 430px; font-size: 14px; font-variant-numeric: tabular-nums; table-layout: fixed; }
+#doc-checks table { min-width: 890px; font-size: 14px; font-variant-numeric: tabular-nums; table-layout: fixed; }
 #doc-checks :is(td, th) { vertical-align: middle; width: auto; padding: 10px 14px; }
 #doc-checks thead th { color: var(--muted); background: var(--bg-soft); font-size: 12px; }
-#doc-checks th:first-child { width: 24%; }
+#doc-checks th:first-child { width: 138px; }
+#doc-checks th:nth-child(6) { width: 21%; }
+#doc-checks .test-table-wrap { overflow-x: auto; }
 #doc-checks thead th:last-child { width: 76px; }
 #doc-check-log th { font-size: inherit; letter-spacing: normal; color: var(--ink-2); font-weight: 500; }
 #doc-check-log tr:not(.doc-extra):hover { background: var(--surface-2); }
@@ -822,16 +824,16 @@ h1 {
 #doc-check-log .doc-extra td { background: var(--bg-soft); text-align: left; color: var(--ink); }
 #doc-check-log .doc-extra div + div { margin-top: 10px; }
 .doc-state { color: var(--muted); }
-.doc-state[data-state="published"] { color: var(--pass); }
-.doc-state:is([data-state="review"],[data-state="assess"],[data-state="pending"]) { color: var(--partial); }
+.doc-state:is([data-state="verified"],[data-state="published"]) { color: var(--pass); }
+.doc-state:is([data-state="working"],[data-state="testing"],[data-state="review"],[data-state="assess"],[data-state="pending"]) { color: var(--partial); }
 .doc-state:is([data-state="failed"],[data-state="rejected"]) { color: var(--blocked); }
 .doc-pages { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
 .doc-pages span { margin-right: auto; }
 .doc-pages button:disabled { opacity: .45; cursor: default; pointer-events: none; }
 @media (max-width: 600px) {
-  #doc-checks table { min-width: 0; font-size: 12px; }
+  #doc-checks table { min-width: 680px; font-size: 12px; }
   #doc-checks :is(td, th) { padding: 8px 4px; overflow-wrap: anywhere; }
-  #doc-checks th:first-child { width: 28%; }
+  #doc-checks th:first-child { width: 92px; }
   #doc-checks thead th:last-child { width: 40px; }
   #doc-checks .filter { padding: 6px 9px; }
 }

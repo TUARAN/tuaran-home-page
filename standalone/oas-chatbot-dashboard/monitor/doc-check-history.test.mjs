@@ -50,6 +50,17 @@ test('按两库状态查全部历史，翻页时新增记录不重复，最新�
     )
     assert.equal(data.latest, base + 29)
   }
+  const ref = {
+    biz: { state: 'same' },
+    play: { state: 'same' },
+    requirements: { state: 'working', changes: ['修改'] },
+    tests: { state: 'verified' },
+  }
+  db.prepare('INSERT INTO mango_doc_checks VALUES (?,?)').run(base + 30, JSON.stringify(ref))
+  for (const f of ['tracking', 'verified', 'changed'])
+    assert.deepEqual((await page('filter=' + f)).runs[0], { started: base + 30, ...ref })
+  assert.equal((await page('filter=all')).runs[1].tests, undefined)
+  assert.equal((await page(''))[0].requirements, undefined)
   for (const query of ['before=abc', 'filter=constructor', 'filter=unknown'])
     assert.equal((await get(query)).status, 400)
 })

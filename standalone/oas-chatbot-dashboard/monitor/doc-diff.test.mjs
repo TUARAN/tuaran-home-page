@@ -49,3 +49,50 @@ test('四列封面、按名读取、独立跟踪反例和说明，不回传原�
   assert.doesNotMatch(JSON.stringify(b), /原文/)
   assert.throws(() => compare('biz', next, { ...next, cases: [] }))
 })
+
+import { parseKnowledge } from './doc-capture.mjs'
+import { compareReference, advance } from './doc-tracking.mjs'
+test('章节迁出必须有迁移记录，不能误报删除或吞掉历史', () => {
+  const history = [['日期值', 'Badcase 统一迁移至测评库']]
+  const data = {
+    tables: [
+      rows.slice(0, 1),
+      rows.slice(1, 2),
+      rows.slice(2, 3),
+      rows.slice(3),
+      [['日期', '说明']],
+      history,
+    ],
+    notes: ['说明'],
+  }
+  const now = parseKnowledge(data)
+  const old = {
+    rows,
+    cases: [['1', '反例']],
+    headers: [
+      ['序号', '内容'],
+      ['日期', '说明'],
+    ],
+    notes: ['说明'],
+    history,
+  }
+  const result = compare('biz', old, now)
+  assert.equal(result.reason, 'migration')
+  assert.equal(result.removed, 0)
+  assert.doesNotMatch(result.changes.join(), /删除/)
+  assert.equal(compare('biz', now, now).state, 'same')
+  assert.throws(() => compare('biz', old, { ...now, history: [['日期值', '其他']] }))
+})
+test('独立文档先评估，按版本留痕，回归证据不能省略', () => {
+  const doc = { blocks: ['甲', '乙', '丙'] }
+  const row = compareReference('tests', doc, { blocks: ['甲', '机密', '乙', '丙'] })
+  assert.equal(row.added, 1)
+  assert.equal(row.edited, 0)
+  assert.doesNotMatch(JSON.stringify(row), /机密/)
+  assert.equal(compareReference('requirements', null, doc).state, 'review')
+  assert.throws(() => compareReference('tests', doc, { blocks: [] }))
+  const test = advance(row, 'testing', '核对用例', 1)
+  assert.throws(() => advance(test, 'verified', '完成', 2))
+  assert.throws(() => advance(test, 'published', '完成', 2, true))
+  assert.equal(advance(test, 'verified', '回归通过', 2, true).progress.length, 2)
+})

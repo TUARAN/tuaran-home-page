@@ -47,6 +47,7 @@ export function dashboard(origin, env) {
         'x-audit-time',
         'x-audit-signature',
         'x-preview-button',
+        'x-trial-scenario',
         'x-report-signature',
       ]) {
         if (req.headers[key]) headers.set(key, req.headers[key])

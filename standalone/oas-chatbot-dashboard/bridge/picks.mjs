@@ -13,7 +13,7 @@ export function planPick(text, prev, db, available, model) {
   if (!q || q.length > 58 || exclude.test(q)) return
   const more =
     prev?.state?.pick &&
-    /^(?:那|能不能)?(?:还有呢|还有吗|还有别的吗|其他的呢|换一部|再来一部|再推荐一部|换一个|再来一个|还有什么好看的)$/.test(
+    /^(?:那|能不能)?(?:还有呢|还有吗|还有别的吗|其他的呢|换一部|再来一部|再推荐一部|换一个|再来一个|还有什么好看的|有没有推荐(?:的|吗)?|推荐一个)$/.test(
       q,
     )
   const kind = more
@@ -32,7 +32,7 @@ export function planPick(text, prev, db, available, model) {
     ''
   if (!more) {
     const rest = q.replace(
-      /(?:芒果(?:tv)?|湖南卫视|麻烦|请问|你好|帮忙|请|一下子|一下|一两部|两部|最近|近期|现在|目前|当下|在播|热播中|热门|热播|正播|正在播出|正在播|给我|帮我|可以|能不能|有没有|有哪些|什么|有啥|推荐|安利|想看|好看|值得|适合|追剧|值得追|追|下饭|一部|一些|几部|个|几个|新剧|电视剧|连续剧|国产剧|剧集|综艺节目|综艺|剧|节目|一档|几档|的|在|有|上|想|看|我|吗|呢|呀|啊|吧|来|点|下|,)/gi,
+      /(?:芒果(?:tv)?|湖南卫视|麻烦|请问|你好|帮忙|请|一下子|一下|一两部|两部|最近|近期|现在|目前|当下|在播|热播中|热门|热播|正播|正在播出|正在播|给我|帮我|可以|能不能|有没有|有哪些|什么|有啥|推荐|安利|想看|好看|值得|适合|追剧|值得追|追|下饭|一部|一些|几部|个|几个|新剧|电视剧|连续剧|国产剧|剧集|新综艺|综艺节目|综艺|剧|节目|一档|几档|的|在|有|上|想|看|我|吗|呢|呀|啊|吧|来|点|下|,)/gi,
       '',
     )
     if (
@@ -192,6 +192,13 @@ export function pickTop(rows) {
 }
 // Only the title, source host and a small vocabulary of confirmed descriptors leave this module.
 export function pickAnswer(t, rows) {
+  if (t.pick==='综艺' && rows.length>1 && rows.some(r=>r.title!==rows[0].title)) {
+    const items=rows.map(r=>{
+      const tag=r.body.match(/沉浸推理|推理|音乐|旅行|户外|美食|喜剧|舞台|竞技|真人秀/)?.[0]
+      return tag?r.title+'（'+tag+'）':r.title
+    })
+    return {route:'net_search',text:'最近想看芒果TV的综艺，可以先看看'+items.join('、')+'。\n来源：'+[...new Set(rows.map(r=>r.host.replace(/^www\./i,'')))].join('、')}
+  }
   const title = rows[0].title
   const body = rows.map((r) => r.body).join(' ')
   const drama = t.pick === '电视剧'
@@ -240,4 +247,22 @@ export function pickAnswer(t, rows) {
       '\n来源：' +
       [...new Set(rows.map((r) => r.host.replace(/^www\./, '')))].join('、'),
   }
+}
+
+// Keep drama selection singular for the same-title booking rule.
+export function varietyRows(rows) {
+  const best = new Map()
+  for (const r of rows) {
+    const old = best.get(r.title)
+    if (!old || r.score > old.score || (r.score === old.score && r.date > old.date))
+      best.set(r.title,r)
+  }
+  return [...best.values()].sort((a,b)=>b.score-a.score||b.date.localeCompare(a.date)).slice(0,3)
+}
+export function confirmedPick(text, prev) {
+  const last=prev?.state?.last
+  if (!prev?.state?.pick || prev.lookup!=='net_search'||!last?.includes('芒果TV'))return
+  if (/^(?:那)?芒果(?:tv)?的呢[？?。]*$/i.test(text.trim()))return '刚才查到的就是芒果TV的节目。'+last
+  const titles=last.match(/《[^》]+》(?:（[^）]+）)?/g)
+  if(titles?.length>1&&/^(?:那)?有没有推荐(?:的|吗)?[？?。]*$/.test(text.trim())) return '这几档里，我会先看'+titles[0]+'。在芒果TV就能找到，想换个口味也可以试试'+titles[1]+'。'
 }

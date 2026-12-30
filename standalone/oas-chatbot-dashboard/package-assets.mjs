@@ -40,7 +40,7 @@ export function bundle() {
   // Build the shared view without the private corpus, audit UI or trial scripts.
   const shared = readFileSync(new URL('public/index.html', import.meta.url), 'utf8')
     .replace(/<section class="content-width" id="mango-auto-test"[\s\S]*?<\/section>/, '')
-    .replace(/<a (?:class="chip" )?href="(?:\/message-audit|#mango-(?:auto-test|versions|architecture|harness)|#retest-\d+|#meeting-\d+)">[^<]*<\/a>/g, '')
+    .replace(/<a (?:class="chip" )?href="(?:\/message-audit|#mango-(?:auto-test|requirements|versions|architecture|harness)|#retest-\d+|#meeting-\d+)">[^<]*<\/a>/g, '')
     .replace(/<script type="module" src="\/(?:mango-auto-test|doc-checks)\.js"><\/script>/g, '')
     .replace('<link rel="stylesheet" href="/card-preview.css" />', '')
     .replace('联调工作台</strong>', '联调工作台 · 只读</strong>')

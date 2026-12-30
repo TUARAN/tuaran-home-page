@@ -5,7 +5,38 @@ const headers = {
   play: ['玩法名称', '触发关键词', '文字回答', '卡片封面（URL 地址）', '简介', 'H5链接'],
   common: ['编号', '风格', '封面标题与副标题', '封面URL', '适用场景'],
 }
-function normalize(rows, kind) {
+function normalize(input, kind) {
+  const rows = Array.isArray(input) ? input : input?.rows
+  const meta = {}
+  if (!Array.isArray(input)) {
+    const { cases, history, headers: extra, notes } = input || {}
+    if (
+      !Array.isArray(notes) ||
+      !notes.length ||
+      !notes.every((v) => typeof v === 'string' && v.trim()) ||
+      !Array.isArray(extra) ||
+      extra.length !== 2 ||
+      extra[0]?.[0] !== '序号' ||
+      extra[1]?.[0] !== '日期'
+    )
+      throw Error('schema')
+    for (const [i, list] of [cases, history].entries()) {
+      if (
+        !Array.isArray(list) ||
+        !list.length ||
+        list.some(
+          (r, j) =>
+            !Array.isArray(r) ||
+            r.length !== extra[i].length ||
+            r.some((x) => typeof x !== 'string' || !x.trim()) ||
+            (!i && r[0] !== String(j + 1)),
+        )
+      )
+        throw Error('incomplete')
+    }
+    Object.assign(meta, { cases, history, extra, notes })
+  }
+  let order, commonWidth
   const map = new Map()
   const prefix = kind === 'biz' ? 'B' : 'P'
   let common = false,
@@ -17,24 +48,45 @@ function normalize(rows, kind) {
     const values = row.map((v) => v.replace(/\r\n?/g, '\n').trim())
     const key = values[0]
     if (!i || key === '编号') {
-      if (common || JSON.stringify(values) !== JSON.stringify(headers[i ? 'common' : kind]))
+      const expected = headers[i ? 'common' : kind]
+      const required = i ? expected.slice(0, 4) : expected
+      if (
+        common ||
+        values[0] !== expected[0] ||
+        new Set(values).size !== values.length ||
+        !required.every((v) => values.includes(v)) ||
+        values.some((v) => !expected.includes(v))
+      )
         throw Error('schema')
+      order = expected.filter((v) => values.includes(v)).map((v) => values.indexOf(v))
+      if (i) commonWidth = order.length
       common = !!i
       continue
     }
     const fields = headers[common ? 'common' : kind]
-    if (!key || values.length !== fields.length || values.some((v) => !v || v === '?') || map.has(key))
+    if (!key || values.length !== order.length || values.some((v) => !v || v === '?') || map.has(key))
       throw Error('incomplete')
     if (common && !/^U[AB]\d+$/.test(key)) throw Error('schema')
-    map.set(key, { values, fields, ref: common ? 'U' + prefix + ++covers : prefix + ++count, common })
+    map.set(key, {
+      values: order.map((i) => values[i]),
+      fields: fields.slice(0, order.length),
+      ref: common ? 'U' + prefix + ++covers : prefix + ++count,
+      common,
+    })
   }
   if (!count || !covers) throw Error('incomplete')
   return {
     map,
+    meta,
+    commonWidth,
     count,
     covers,
     version: createHash('sha256')
-      .update(JSON.stringify([...map.values()].map((x) => x.values)))
+      .update(
+        JSON.stringify(
+          [...map.values()].map((x) => x.values).concat(Object.keys(meta).length ? [meta] : []),
+        ),
+      )
       .digest('hex')
       .slice(0, 16),
   }
@@ -49,6 +101,25 @@ export function compare(kind, base, latest) {
     removed = 0,
     edited = 0,
     review = false
+  if (prev.commonWidth !== cur.commonWidth) changes.push('通用封面适用场景列变化')
+  for (const [field, label] of Object.entries({
+    cases: '反例',
+    history: '更新说明',
+    extra: '附表结构',
+    notes: '维护说明',
+  })) {
+    const a = prev.meta[field] || [],
+      b = cur.meta[field] || []
+    if (JSON.stringify(a) === JSON.stringify(b)) continue
+    if (field === 'cases') {
+      for (let i = 0; i < Math.max(a.length, b.length); i++)
+        if (JSON.stringify(a[i]) !== JSON.stringify(b[i]))
+          changes.push(
+            label + ' ' + (i + 1) + (a[i] ? (b[i] ? ' 修改' : ' 删除') : ' 新增') + '，待核对测试',
+          )
+    } else changes.push(label + '有变化')
+  }
+  if (changes.length) review = true
   for (const [key, row] of cur.map) {
     const before = prev.map.get(key)
     if (!before) {
@@ -57,7 +128,9 @@ export function compare(kind, base, latest) {
       changes.push(row.ref + ' 新增')
       continue
     }
-    const fields = row.fields.filter((_, i) => before.values[i] !== row.values[i])
+    const fields = row.fields.filter(
+      (_, i) => i < before.values.length && before.values[i] !== row.values[i],
+    )
     if (before.ref !== row.ref) fields.push('顺序')
     if (!fields.length) continue
     edited++

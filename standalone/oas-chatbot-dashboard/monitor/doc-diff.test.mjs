@@ -26,3 +26,26 @@ test('正文、链接、封面与新增独立计数，报告不含正文或链�
   assert.equal(compare('biz', now, rows).removed, 1)
   assert.doesNotMatch(JSON.stringify(diff), /example|答案二|新答案|问题二/)
 })
+test('四列封面、按名读取、独立跟踪反例和说明，不回传原文', () => {
+  const next = {
+    rows: rows.map((r) =>
+      r[0] === '编号' || r[0] === 'UB01' ? r.slice(0, 4) : [r[0], r[2], r[1], ...r.slice(3)],
+    ),
+    cases: [['1', '敏感原文']],
+    history: [['日期值', '变更']],
+    headers: [
+      ['序号', '案例'],
+      ['日期', '内容'],
+    ],
+    notes: ['规范'],
+  }
+  const a = compare('biz', rows, next)
+  assert.equal(a.edited, 0)
+  assert.equal(a.state, 'review')
+  assert.equal(compare('biz', next, next).state, 'same')
+  const b = compare('biz', next, { ...next, cases: [['1', '变化原文']] })
+  assert.notEqual(b.base, b.version)
+  assert.match(b.changes.join(), /反例 1 修改/)
+  assert.doesNotMatch(JSON.stringify(b), /原文/)
+  assert.throws(() => compare('biz', next, { ...next, cases: [] }))
+})

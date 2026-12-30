@@ -109,3 +109,16 @@ test('Workers accepts the signed preview request and never follows a redirect', 
   assert.equal((await preview()).status, 502)
   assert.deepEqual(calls, Array(2).fill('https://oas-fixture.oas.139.com/api/mango/preview-v1'))
 })
+
+test('仅固定的综艺追问允许在签名预览内建立两轮独立对话',async()=>{
+ const pair=await crypto.subtle.generateKey('Ed25519',true,['sign','verify'])
+ const key=await crypto.subtle.exportKey('jwk',pair.privateKey)
+ const env={MANGO_TRIAL:JSON.stringify({key,host:'oas-test.oas.139.com'})}
+ const invoke=(text,scenario)=>trial(new Request('https://example.test/api/mango-trial',{method:'POST',body:text,headers:{'content-length':String(Buffer.byteLength(text)),'X-Trial-Scenario':scenario}}),env,{},async(_,opts)=>{
+   assert.equal(JSON.parse(opts.body).scenario,'variety-follow')
+   return new Response(null,{status:429})
+ })
+ assert.equal((await invoke('有没有推荐','variety-follow')).status,429)
+ assert.equal((await invoke('消息','variety-follow')).status,400)
+ assert.equal((await invoke('有没有推荐','unknown')).status,400)
+})

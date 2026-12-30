@@ -41,7 +41,7 @@ export function developmentPlan(run) {
     const { state, version, base, reason } = row
     const changes = Array.isArray(row.changes) ? row.changes : []
     const id = [key, base || 'initial', version || run.started].join('/')
-    const plan = { key, name, id, state, version, base, changes, check }
+    const plan = { key, name, id, state, version, base, changes, work, check }
     const scope = changes.filter((text) => /^(?:UB|UA|B|P)\d+ /.test(text)).slice(0, 6)
     const task = scope.length ? '按 ' + scope.join('、') + ' 逐项处理。' + work : work
     const step = (risk, note, action) => ({ ...plan, risk, note, action })
@@ -84,6 +84,7 @@ export function releaseRecords(runs) {
       if (!records.has(id))
         records.set(id, {
           started: run.started,
+          key: item.key,
           name: item.name,
           snapshot: item.version,
           changes: item.changes,

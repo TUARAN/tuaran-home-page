@@ -1,5 +1,6 @@
 // Launch from the collector directory. Each invocation updates one signed report.
 import fs from 'node:fs'
+import { mark, closeTicket } from './doc-job.mjs'
 import { compareReference, advance } from './doc-tracking.mjs'
 import { compare } from './doc-diff.mjs'
 import { sendReport } from './send-report.mjs'
@@ -38,10 +39,19 @@ const report = fs.existsSync(dir + 'report.json')
 if (['manual', 'timer'].includes(process.env.DOC_TRIGGER)) report.trigger = process.env.DOC_TRIGGER
 if (kind) {
   const latest = fs.existsSync('worker-run.json') ? read('worker-run').started : Number(run)
-  if (Number(run) !== latest && !['published', 'rejected'].includes(state))
-    throw Error('superseded collection')
   if (!['biz', 'play', ...references].includes(kind)) throw Error('invalid source')
   const row = report[kind]
+  if (Number(run) !== latest && state !== 'published') {
+    const latestRow = read('runs/' + latest + '/report')[kind]
+    if (
+      !['working', 'testing', 'verified'].includes(state) ||
+      !latestRow?.version ||
+      latestRow.version !== row?.version ||
+      latestRow.base !== row.base ||
+      ['failed', 'absent', 'same', 'ignored'].includes(latestRow.state)
+    )
+      throw Error('superseded collection')
+  }
   const next = inspect(kind)
   if (
     !row?.version ||
@@ -70,12 +80,7 @@ if (kind) {
       !['assess', 'pending', 'review', 'rejected', 'working', 'testing'].includes(row.state)
     )
       throw Error('invalid disposition')
-    if (
-      state !== 'review' &&
-      (row.state === 'review' ||
-        compare(kind, read(kind + '.base'), read(dir + kind)).state === 'review')
-    )
-      throw Error('review required')
+    if (state === 'ignored' && row.state === 'review') throw Error('review required')
     if (['published', 'ignored'].includes(state) && !evidence) throw Error('missing evidence')
     if (state === 'testing' && row.state !== 'working') throw Error('implementation required')
     if (state === 'published') {
@@ -100,6 +105,10 @@ if (kind) {
     ]
     Object.assign(row, { state, reason, progress })
   }
+  if (['working', 'testing', 'verified', 'published'].includes(state)) {
+    const job = await mark(run, kind, report[kind], state)
+    report[kind].approval = { mode: job.mode, risk: job.risk, decided: job.decided }
+  }
   if (!['verified', 'published', 'ignored'].includes(state))
     save(kind + '.' + row.version + '.progress', report[kind])
 }
@@ -114,4 +123,5 @@ for (const k of ['biz', 'play', ...references]) {
   if (row.version && current.version === row.version && current.base === row.base)
     save(k + '.base', read(dir + k))
 }
+closeTicket(run, report)
 console.log(run, '记录已写入 OAS')

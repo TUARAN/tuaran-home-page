@@ -1,8 +1,15 @@
 export const mangoIterations = `
+  <div id="doc-releases">
+    <h3 id="doc-release-title">文档发布 <small>最近 12 轮上线记录 · 北京时间</small></h3>
+    <div class="doc-grid" tabindex="0" role="region" aria-label="文档发布记录">
+      <table class="test-table" aria-labelledby="doc-release-title">
+        <thead><tr><th scope="col">检查时间</th><th scope="col">来源与快照</th><th scope="col">发布版本</th><th scope="col">上线核验时间</th><th scope="col">凭证</th><th scope="col">关联需求</th></tr></thead>
+        <tbody id="doc-release-rows"></tbody>
+      </table>
+    </div>
+  </div>
   <section id="mango-iterations" aria-labelledby="mango-iterations-title">
-    <h3 id="mango-iterations-title">迭代记录 <small>北京时间 · 新到旧</small></h3>
-    <div id="doc-releases">正在核对文档发布记录…</div>
-    <h4>工程迭代</h4>
+    <h3 id="mango-iterations-title">工程迭代记录 <small>北京时间 · 新到旧</small></h3>
     <details open><summary>12 月 30 日 · summary1527 · 跨轮会话摘要（隔离验证通过，待上线）</summary>
       <p>同一发送人连续回放 9 轮。第 7 轮把月用量从 50GB 更正为 35GB，模拟闲置 15 分钟后，第 8 轮直接比较套餐，第 9 轮由模型理解开放式追问。两轮都沿用 99 元月费和广东归属地，分别调用模型 0 次和 1 次，联网均为 0 次。</p>
       <p>切换发送人、模拟闲置 30 分钟后分别建立新会话。正式短信多用户验证待完成。</p></details>

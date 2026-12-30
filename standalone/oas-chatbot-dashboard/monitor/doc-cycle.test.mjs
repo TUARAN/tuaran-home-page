@@ -93,7 +93,13 @@ test('Mac 从手动采集到回归、发布、重试，上传失败不能推进�
   put('worker-run', { started })
   writeFileSync(
     join(dir, 'mock.mjs'),
-    "globalThis.fetch=async()=>new Response(null,{status:process.env.FAIL?'503':204})",
+    `globalThis.fetch=async(url,opts)=>{
+      if(url.endsWith('/doc-worker')){
+        const {run}=JSON.parse(opts.body)
+        return Response.json({task:{...JSON.parse((await import('node:fs')).readFileSync('approval-ticket.json')),state:run.state,mode:'manual',risk:'low'}})
+      }
+      return new Response(null,{status:process.env.FAIL?503:204})
+    }`,
   )
   const record = (args = [], fail = false) => {
     const result = spawnSync(
@@ -133,10 +139,26 @@ test('Mac 从手动采集到回归、发布、重试，上传失败不能推进�
   assert.equal(plan.items[0].state, 'assess')
   assert.doesNotMatch(JSON.stringify(plan), /原始答案|测试专用私有词/)
   assert.ok(!record(['biz', 'published', 'copy']))
+  assert.ok(!record(['biz', 'working', 'copy']))
+  put('approval-ticket', {
+    id: plan.items[0].id,
+    token: 'a'.repeat(64),
+    run: started,
+    key: 'biz',
+    base: plan.items[0].base,
+    snapshot: plan.items[0].version,
+  })
   assert.ok(record(['biz', 'working', 'copy']))
+  put('worker-run', { started: second })
+  const newer = get('runs/' + second + '/report')
+  put('runs/' + second + '/report', { ...newer, biz: { ...newer.biz, version: 'changed' } })
+  assert.ok(!record(['biz', 'testing', 'copy']))
+  put('runs/' + second + '/report', newer)
   assert.ok(record(['biz', 'testing', 'copy']))
+  put('worker-run', { started })
   const row = get(run + 'report').biz
   writeFileSync(join(dir, run + 'biz.verified.md'), 'private evidence')
+  put(run + 'biz.cutover', { started, snapshot: row.version, state: 'verified' })
   put(run + 'biz.release', {
     started,
     kind: 'biz',

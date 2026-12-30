@@ -64,3 +64,13 @@ CREATE TABLE IF NOT EXISTS doc_schedule (
   phase TEXT NOT NULL DEFAULT 'idle',
   trigger TEXT
 );
+
+CREATE TABLE IF NOT EXISTS doc_approvals (
+  id TEXT PRIMARY KEY,
+  source TEXT NOT NULL,
+  started INTEGER NOT NULL,
+  revision INTEGER NOT NULL,
+  state TEXT NOT NULL,
+  data TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS doc_approval_state ON doc_approvals(state,started);

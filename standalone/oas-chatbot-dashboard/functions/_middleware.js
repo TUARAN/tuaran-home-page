@@ -149,11 +149,12 @@ async function route({ request, env, next }) {
     if (!visit && (await limited(env, request, sign, 'login')))
       return new Response(null, { status: 429, headers })
   }
+  const approval = path === '/api/doc-approval' && request.method === 'POST'
   const syncNow = path === '/api/doc-sync' && request.method === 'POST'
   const grading = path === '/api/mango-review' && request.method === 'POST'
   const testing = path === '/api/mango-trial' && request.method === 'POST'
   const lookup = path === '/api/mango-user' && request.method === 'POST'
-  if (request.method === 'POST' && !syncNow && !lookup && !testing && !grading && !visit) {
+  if (request.method === 'POST' && !approval && !syncNow && !lookup && !testing && !grading && !visit) {
     if (url.pathname === '/logout') return redirect('', '/login')
     if (
       url.pathname !== '/login' ||
@@ -177,7 +178,7 @@ async function route({ request, env, next }) {
     )
   }
 
-  if (!read && !syncNow && !lookup && !testing && !grading && !visit) return new Response(null, { status: 405, headers })
+  if (!read && !approval && !syncNow && !lookup && !testing && !grading && !visit) return new Response(null, { status: 405, headers })
   const raw =
     request.headers
       .get('cookie')
@@ -212,6 +213,14 @@ async function route({ request, env, next }) {
   if (visit) {
     if (await limited(env, request, sign, 'visit')) return new Response(null, { status: 429, headers })
     return next()
+  }
+  if (path === '/api/doc-approval' && (read || approval)) {
+    if (!admin || !env.docApproval) return new Response(null,{status:403,headers})
+    if (read) return Response.json(env.docApproval(),{headers})
+    if (request.headers.get('content-type') !== 'application/json') return new Response(null,{status:400,headers})
+    const input=await request.json().catch(()=>null)
+    const result=env.docApproval(input)
+    return Response.json(result || {error:'stale'},{status:result?200:409,headers})
   }
   if (path === '/api/doc-sync' && (read || syncNow)) {
     if (!admin || !env.docSchedule) return new Response(null, {status:403,headers})

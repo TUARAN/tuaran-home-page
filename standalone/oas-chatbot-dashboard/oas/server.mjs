@@ -1,3 +1,4 @@
+import { approvals, decide, claim, progress } from './doc-approval.mjs'
 import { schedule } from './doc-schedule.mjs'
 import { receiveReport, signedPayload } from './sync.mjs'
 import { onRequest } from '../functions/_middleware.js'
@@ -28,7 +29,11 @@ export function mountLinks(text) {
 export function dashboard(origin, env) {
   if (new URL(origin).origin !== origin || !origin.startsWith('https://'))
     throw Error('Invalid dashboard origin')
-  env = { ...env, docSchedule: (command) => schedule(env.HEALTH, command) }
+  env = {
+    ...env,
+    docApproval: (input) => (input === undefined ? approvals(env.HEALTH) : decide(env.HEALTH, input)),
+    docSchedule: (command) => schedule(env.HEALTH, command),
+  }
   return async (req, res) => {
     const finish = (code) => res.writeHead(code, { 'Cache-Control': 'no-store' }).end()
     try {
@@ -72,11 +77,16 @@ export function dashboard(origin, env) {
         if (typeof data === 'number') return finish(data)
         if (
           data.source !== 'doc-worker' ||
-          !['poll', 'finish', 'fail'].includes(data.command) ||
+          !['poll', 'finish', 'fail', 'claim', 'progress'].includes(data.command) ||
           Math.abs(Date.now() - data.sent) > 30000
         )
           return finish(400)
-        const result = schedule(env.HEALTH, data.command, Date.now(), data.run)
+        const result =
+          data.command === 'claim'
+            ? { task: claim(env.HEALTH, data.run?.token) }
+            : data.command === 'progress'
+              ? { task: progress(env.HEALTH, data.run) }
+              : schedule(env.HEALTH, data.command, Date.now(), data.run)
         return res
           .writeHead(200, { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' })
           .end(JSON.stringify(result))

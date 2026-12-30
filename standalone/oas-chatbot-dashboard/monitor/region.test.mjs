@@ -52,3 +52,11 @@ test('不跨话题、过期、菜单、隐私及非业务问题', () => {
   assert.equal(session()('我是广东号码', 4, 'a', {}).reply, undefined)
   assert.equal(session('B10', Date.now() - 1)('我是广东号码').reply, undefined)
 })
+
+test('产品介绍和权益介绍两种路由都保留查询入口，不让用户重述', () => {
+  for (const code of ['B1', 'B2', 'B3', 'B4', 'B5', 'B10', 'B11']) {
+    const { reply } = session(code)('我是广东号码')
+    assert.match(reply.text, /广东.*权益.*可领权益/)
+    assert.doesNotMatch(reply.text, /关键词|稍后再试|我记得|你刚才说的/)
+  }
+})

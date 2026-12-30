@@ -23,12 +23,6 @@ export function regionReply(event, prior, contexts, user) {
   const rights = !text.includes('能办') && (prior.code === 'B10' || prior.code === 'B11')
   const repeats =
     prior.region === province && prior.regionRights === rights ? (prior.regionRepeats ?? 0) + 1 : 0
-  const again = repeats > 0
-  const intro = again ? '我记得你说的是' + province + '号码。' : '你用的是' + province + '号码。'
-  const answer = rights
-    ? '芒果卡的会员等权益要看当地套餐，我查不到你号码的实际领取资格。已办理的话，用这个号码登录中国移动 App，打开「我的 → 我的权益 → 可领权益」查看芒果 TV 会员等权益。'
-    : '芒果卡在各省的在售档位和活动可能不同。我查不到这个号码的可办档位，请用它登录中国移动 App 搜索「芒果卡」，查看当地资费和办理条件。'
-  const tip = rights && !again ? '还没办卡的话，可以先在 App 搜索「芒果卡」查看当地套餐。' : ''
   contexts.set(user, {
     ...prior,
     turn,
@@ -45,22 +39,33 @@ export function regionReply(event, prior, contexts, user) {
     event.safety.memory = { ...event.safety.memory, why: 'constraint', refs: [1] }
   }
   if (repeats >= 2) {
-    const question = rights ? '我的套餐能领芒果 TV 会员吗？在哪领？' : '我能办哪些档位？每月多少钱？'
+    const question = rights
+      ? '我的芒果卡能领芒果 TV 会员吗？在哪领？'
+      : '我的号码能办哪款芒果卡？每月多少钱？'
     return {
       text:
-        '可以直接这样问 10086：“我是' +
+        '想核实的话，可以直接问 10086：“我的号码归属地是' +
         province +
-        '号码用户，想了解芒果卡。' +
+        '，' +
         question +
-        '”这里不用发完整手机号。',
+        '”不用在这里发手机号。',
+    }
+  }
+  if (repeats === 1) {
+    return {
+      text:
+        province +
+        '在售的套餐和活动可能跟其他省不同。' +
+        (rights
+          ? '如果权益页没显示会员，可以请 10086 帮你核对。也可以把套餐名称发我，我帮你看看里面写了哪些权益。'
+          : '如果页面上有几档可选，把月费和流量发我，我帮你比较一下。也可以请 10086 核实能办哪一档。'),
     }
   }
   return {
-    text:
-      intro +
-      (again
-        ? '如果 App 里没显示，可以拨打 10086，请客服核实该号码的芒果卡' +
-          (rights ? '会员权益和领取条件。' : '可办档位和资费。')
-        : answer + tip),
+    text: rights
+      ? province +
+        '号码能领哪些芒果卡权益，要看你办的套餐。想看芒果 TV 会员怎么领，用这个号码登录中国移动 App，点「我的 → 我的权益 → 可领权益」。还没办卡的话，可以搜「芒果卡」看看当地有哪些套餐。'
+      : province +
+        '号码适用的芒果卡档位和权益，以当地套餐为准。登录中国移动 App，搜「芒果卡」看当地资费和办理条件。已经办了的话，点「我的 → 我的权益 → 可领权益」就能查看可领的会员权益。',
   }
 }

@@ -1,4 +1,5 @@
-import { receiveReport } from './sync.mjs'
+import { schedule } from './doc-schedule.mjs'
+import { receiveReport, signedPayload } from './sync.mjs'
 import { onRequest } from '../functions/_middleware.js'
 import { onRequestGet as history } from '../functions/api/history.js'
 import { onRequestGet as status } from '../functions/api/status.js'
@@ -27,10 +28,12 @@ export function mountLinks(text) {
 export function dashboard(origin, env) {
   if (new URL(origin).origin !== origin || !origin.startsWith('https://'))
     throw Error('Invalid dashboard origin')
+  env = { ...env, docSchedule: (command) => schedule(env.HEALTH, command) }
   return async (req, res) => {
     const finish = (code) => res.writeHead(code, { 'Cache-Control': 'no-store' }).end()
     try {
-      if (!req.url.startsWith('/') || req.url.startsWith('//') || req.url.includes('\\')) return finish(400)
+      if (!req.url.startsWith('/') || req.url.startsWith('//') || req.url.includes('\\'))
+        return finish(400)
       const url = new URL(req.url, origin)
       if (url.pathname !== prefix && !url.pathname.startsWith(prefix + '/')) return finish(404)
       url.pathname = url.pathname.slice(prefix.length) || '/'
@@ -64,7 +67,22 @@ export function dashboard(origin, env) {
       })
       if (url.pathname === '/api/report' && req.method === 'POST')
         return finish(receiveReport(request, Buffer.concat(chunks), env))
-      const next = () => routes.get(url.pathname)?.({ request, env }) ?? new Response(null, { status: 404 })
+      if (url.pathname === '/api/doc-worker' && req.method === 'POST') {
+        const data = signedPayload(request, Buffer.concat(chunks), env)
+        if (typeof data === 'number') return finish(data)
+        if (
+          data.source !== 'doc-worker' ||
+          !['poll', 'finish', 'fail'].includes(data.command) ||
+          Math.abs(Date.now() - data.sent) > 30000
+        )
+          return finish(400)
+        const result = schedule(env.HEALTH, data.command, Date.now(), data.run)
+        return res
+          .writeHead(200, { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' })
+          .end(JSON.stringify(result))
+      }
+      const next = () =>
+        routes.get(url.pathname)?.({ request, env }) ?? new Response(null, { status: 404 })
       const response = await onRequest({ request, env, next })
       const location = response.headers.get('location')
       if (location?.startsWith('/')) response.headers.set('location', prefix + location)

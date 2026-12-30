@@ -1,6 +1,8 @@
 export const mangoIterations = `
   <section id="mango-iterations" aria-labelledby="mango-iterations-title">
     <h3 id="mango-iterations-title">迭代记录 <small>北京时间 · 新到旧</small></h3>
+    <div id="doc-releases">正在核对文档发布记录…</div>
+    <h4>工程迭代</h4>
     <details open><summary>12 月 30 日 · reference1519 · 人物指代与话题切换（隔离验证，待上线）</summary>
       <p>从活动资讯追问人物介绍时，先确定指代对象，再根据当前问题回答。公众人物的稳定公开信息可直接介绍，近期动态需查证。多人指代不清时先澄清。上轮查证未完成，紧接着只发问号时重新处理未答问题。</p>
       <p>同一会话内最多参考最近 10 分钟、5 轮记录。人物、作品、地点和事件名称须同时出现在已核实的回答和对应引文中，才能作为新的检索依据。检索词不匹配时不再自动替换成旧活动名称。</p>

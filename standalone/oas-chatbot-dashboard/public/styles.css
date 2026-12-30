@@ -856,3 +856,26 @@ h1 {
 .req-scroll [data-result="pass"] {color:var(--accent-2)}
 .req-scroll [data-result="fail"] {color:#cd503a}
 .req-scroll button {color:var(--accent-2); background:none; border:0; cursor:pointer}
+
+#doc-plan-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 12px;
+  margin: 12px 0 24px;
+}
+#doc-plan-list article {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+#doc-plan-list header { display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; }
+#doc-plan-list small { color: var(--muted); font-variant-numeric: tabular-nums; }
+#doc-plan-list [data-risk] { font-size: 13px; font-weight: 600; }
+#doc-plan-list [data-risk="blocked"] { color: #ff998a; }
+#doc-plan-list [data-risk="review"] { color: var(--partial); }
+#doc-plan-list [data-risk="clear"] { color: var(--accent-2); }
+#doc-releases { margin-bottom: 20px; }
+#doc-releases h4, #mango-iterations > h4 { margin: 10px 0; }
+#mango-menu a { white-space: normal; }

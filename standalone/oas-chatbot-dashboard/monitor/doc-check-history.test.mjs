@@ -33,6 +33,9 @@ test('按两库状态查全部历史，翻页时新增记录不重复，最新�
   const second = await page('before=' + first.next)
   const last = await page('before=' + second.next)
   assert.equal(last.next, null)
+  assert.deepEqual(last.plan, (await page('filter=all')).plan)
+  assert.equal(last.releases.length, 1)
+  assert.equal(last.releases[0].version, null)
   assert.deepEqual(
     [...first.runs, ...second.runs, ...last.runs].map((r) => r.started),
     Array.from({ length: 28 }, (_, i) => base + 28 - i),

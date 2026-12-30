@@ -1,3 +1,4 @@
+import { developmentPlan, releaseRecords } from './doc-cycle.js'
 import { getD1 } from './db/d1.js'
 
 const pageSize = 12
@@ -41,8 +42,29 @@ export async function docCheckHistory(url, env, headers) {
     filter === 'all' && !cursor
       ? (runs[0]?.started ?? null)
       : await db.prepare('SELECT MAX(started) AS latest FROM mango_doc_checks').first('latest')
+  // The latest plan and release history must not change when a user pages through older runs.
+  let current = runs[0]
+  if (latest && latest !== current?.started) {
+    const { results } = await db
+      .prepare('SELECT report FROM mango_doc_checks WHERE started = ?')
+      .bind(latest)
+      .all()
+    current = results[0] && JSON.parse(results[0].report)
+  }
+  const { results: published } = await db
+    .prepare(
+      'SELECT started, report FROM mango_doc_checks WHERE (' +
+        filters.published +
+        ') ORDER BY started DESC LIMIT ?',
+    )
+    .bind(pageSize)
+    .all()
+  const releases = releaseRecords(
+    published.map(({ started, report }) => ({ ...JSON.parse(report), started })),
+  )
+  const plan = current ? developmentPlan({ ...current, started: latest }) : []
   return Response.json(
-    { runs, latest, next: results.length > pageSize ? runs.at(-1).started : null },
+    { runs, latest, plan, releases, next: results.length > pageSize ? runs.at(-1).started : null },
     { headers },
   )
 }

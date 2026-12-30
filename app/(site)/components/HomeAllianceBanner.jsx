@@ -1,7 +1,7 @@
 'use client'
 
 import { useHomeRotation } from './useHomeRotation.mjs'
-import HomeCarouselDots from './HomeCarouselDots'
+import HomeCarouselTimeline from './HomeCarouselTimeline'
 import HomeFilm from './HomeFilm'
 import HomeCodexResetCard from './HomeCodexResetCard'
 import HomeRechargeCard from './HomeRechargeCard'
@@ -61,7 +61,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
   const dialogRef = useRef(null)
   const closeRef = useRef(null)
 
-  const [slideIndex, select] = useHomeRotation(slides.length, open || playing || paused || touching || focused, true)
+  const [slideIndex, select, fillRef] = useHomeRotation(slides.length, open || playing || paused || touching || focused, true)
   const currentSlide = slides[slideIndex]
 
   useEffect(() => {
@@ -277,7 +277,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
           <div className="home-alliance-h5-card" aria-hidden={currentSlide !== 'film'} inert={currentSlide !== 'film'}>
             <HomeFilm onOpenChange={setPlaying} />
           </div>
-          <HomeCarouselDots slides={slides} active={slideIndex} select={select} paused={paused} setPaused={setPaused} />
+          <HomeCarouselTimeline slides={slides} active={slideIndex} select={select} fillRef={fillRef} paused={paused} setPaused={setPaused} />
         </section>
       </div>
 

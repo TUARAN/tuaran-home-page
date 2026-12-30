@@ -21,7 +21,7 @@ const dependencies = {
   'next/image': () => null,
   'react-dom': require('react-dom'),
   './useHomeRotation.mjs': rotation,
-  './HomeCardCarousel.module.css': { slide: 'slide', dot: 'dot', controls: 'controls' },
+  './HomeCardCarousel.module.css': { slide: 'slide', segment: 'segment', fill: 'fill', controls: 'controls' },
   './HomeFilm.module.css': { nodes: 'nodes', sweep: 'sweep' },
   './HomeRechargeCard.module.css': { card: 'card' },
   '../../../lib/ai/codexResets': codexResets,
@@ -98,7 +98,7 @@ test('手机首页默认展示博主联盟，智充社共用卡片并保留推�
   dependencies['./HomeRechargeCard'] = Card
   dependencies['./HomeCodexResetCard'] = (await loadComponent('HomeCodexResetCard')).default
   dependencies['./HomeFilm'] = (await loadComponent('HomeFilm')).default
-  dependencies['./HomeCarouselDots'] = (await loadComponent('HomeCarouselDots')).default
+  dependencies['./HomeCarouselTimeline'] = (await loadComponent('HomeCarouselTimeline')).default
   const Banner = (await loadComponent('HomeAllianceBanner')).default
   const site = SECONDARY_SITES.find((item) => item.id === 'gptplus')
   const renderBanner = (rechargeSite) => renderToStaticMarkup(React.createElement(Banner, { rechargeSite }))
@@ -107,7 +107,8 @@ test('手机首页默认展示博主联盟，智充社共用卡片并保留推�
   assert.doesNotMatch(initial, /aria-pressed/)
   const slides = initial.split('class="home-alliance-h5-card"')
   assert.equal(slides.length, 5)
-  assert.equal(initial.match(/class="dot"/g)?.length, 4)
+  assert.equal(initial.match(/class="segment"/g)?.length, 4)
+  assert.equal(initial.match(/class="fill"/g)?.length, 1)
   assert.equal(initial.match(/aria-current="true"/g)?.length, 1)
   assert.match(slides[4], /^ aria-hidden="true" inert=""[^]*播放短片[^]*class="controls"/)
   assert.doesNotMatch(initial, /<video|\.mp4|home-promo-pause/)
@@ -115,7 +116,7 @@ test('手机首页默认展示博主联盟，智充社共用卡片并保留推�
   assert.match(slides[2], /^ aria-hidden="true" inert=""[^]*东尼智充社/)
   assert.match(slides[3], /^ aria-hidden="true" inert=""[^]*href="\/codex-reset"[^]*查看日历/)
   const fallback = renderBanner({ id: 'unavailable' })
-  assert.equal(fallback.match(/class="dot"/g)?.length, 3)
+  assert.equal(fallback.match(/class="segment"/g)?.length, 3)
   assert.match(fallback, /博主联盟[^]*Codex 重置日历[^]*播放短片[^]*暂停轮播/)
   assert.doesNotMatch(fallback, /home_recharge/)
   const mobile = renderToStaticMarkup(React.createElement(Card, { site, mobile: true }))
@@ -134,13 +135,14 @@ test('桌面轮播仅展示一项，智充社下架时跳过，短片仅在轮�
   assert.doesNotMatch(styles, /url\(/)
   assert.doesNotMatch(styles.slice(styles.indexOf('.film {')), /infinite/)
   dependencies['./HomeFilm'] = (await loadComponent('HomeFilm')).default
-  dependencies['./HomeCarouselDots'] = (await loadComponent('HomeCarouselDots')).default
+  dependencies['./HomeCarouselTimeline'] = (await loadComponent('HomeCarouselTimeline')).default
   const Carousel = (await loadComponent('HomeCardCarousel')).default
   const render = rechargeSite => renderToStaticMarkup(React.createElement(Carousel, {
     rechargeSite, recharge: 'recharge-card', calendar: 'calendar-card',
   }))
   const html = render(SECONDARY_SITES.find(site => site.id === 'gptplus'))
-  assert.equal(html.match(/class="dot"/g)?.length, 3)
+  assert.equal(html.match(/class="segment"/g)?.length, 3)
+  assert.equal(html.match(/class="fill"/g)?.length, 1)
   assert.equal(html.match(/aria-current="true"/g)?.length, 1)
   assert.match(html, /播放短片.*class="controls".*sr-only">东尼智充社.*sr-only">重置日历.*sr-only">短片.*暂停轮播/)
   assert.doesNotMatch(html, /aria-pressed/)

@@ -5,56 +5,56 @@
   inset: auto 0 0;
   z-index: 3;
   display: flex;
+  align-items: center;
   justify-content: center;
   pointer-events: none;
-  color: var(--site-muted);
+  color: var(--sem-warn-ink);
 }
+
+.controls[data-slide='reset'] { color: #80421d; }
+:global(.dark) .controls[data-slide='reset'] { color: #efcdab; }
 
 .controls button {
   display: grid;
   place-items: center;
-  width: 1.75rem;
   height: 2rem;
   pointer-events: auto;
-  border-radius: 50%;
+  border-radius: .5rem;
 }
-.controls button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-.dot::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+.controls button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.segment { width: 1.875rem; }
+.segment[aria-current] { width: 3.875rem; }
+.track {
+  width: calc(100% - 6px);
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 19%, transparent);
+}
+.segment[aria-current] .track, .segment:hover .track {
+  background: color-mix(in srgb, currentColor 38%, transparent);
+}
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transform: scaleX(0);
+  transform-origin: left;
   background: currentColor;
-  opacity: .45;
 }
-.dot[aria-current]::before, .dot:hover::before { opacity: 1; }
-.dot[aria-current]::before { transform: scale(1.35); }
-.toggle { position: absolute; right: .75rem; }
-.carousel .controls { color: var(--sem-warn-ink); }
+.toggle { width: 2rem; opacity: .8; }
+.toggle:hover { opacity: 1; }
 
+@media (prefers-reduced-motion: no-preference) {
+  .segment { transition: width .32s cubic-bezier(.22, 1, .36, 1); }
+  .track { transition: background-color .2s ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fill { transform: none !important; }
+}
 @media (max-width: 767px) {
-  .controls { color: #465bd8; }
-  :global(.dark) .controls { color: #aebeff; }
-
-  .controls .dot { width: 1.125rem; }
-  .controls .dot[aria-current] { width: 1.875rem; }
-  .controls .dot::before {
-    width: 5px;
-    height: 5px;
-    border-radius: 999px;
-    opacity: .28;
-  }
-  .controls .dot[aria-current]::before {
-    width: 19px;
-    transform: none;
-    opacity: 1;
-  }
-  .controls .toggle {
-    position: static;
-    margin-left: .25rem;
-    opacity: .75;
-  }
-  .controls button:focus-visible { outline-offset: 0; border-radius: .375rem; }
+  .controls, .controls[data-slide='reset'] { color: #465bd8; }
+  :global(.dark) .controls, :global(.dark) .controls[data-slide='reset'] { color: #aebeff; }
 }
 
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); }

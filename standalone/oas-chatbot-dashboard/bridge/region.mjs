@@ -12,8 +12,9 @@ export function numberProvince(text) {
   return provinces.has(province) && /号|归属地|移动/.test(text) ? province : undefined
 }
 
-export function regionReply(event, prior, contexts, user) {
-  if (event.postback || !prior || !/^B(?:[1-5]|10|11)$/.test(prior.code)) return
+export function regionReply(event, prior, contexts, user, topic) {
+  if (event.postback || !prior || topic?.key !== prior.code || !['plan', 'rights'].includes(topic?.kind))
+    return
   const turn = event.safety?.turn
   if (
     !Number.isInteger(turn) ||
@@ -25,7 +26,7 @@ export function regionReply(event, prior, contexts, user) {
   const text = event.text.trim()
   const province = numberProvince(text)
   if (!province) return
-  const rights = !text.includes('能办') && (prior.code === 'B10' || prior.code === 'B11')
+  const rights = !text.includes('能办') && topic.kind === 'rights'
   const repeats =
     prior.region === province && prior.regionRights === rights ? (prior.regionRepeats ?? 0) + 1 : 0
   contexts.set(user, {

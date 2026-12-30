@@ -487,3 +487,17 @@ test('ambiguous plan follow-up uses the existing agent without passing personal 
   assert.deepEqual(replies.at(-1), { comparePlan: true })
   assert.deepEqual(queries, [])
 })
+test('model may request a catalog explanation, without seeing earlier raw business messages', async () => {
+  const { run, replies, queries } = setup()
+  const session = { business: { key: 'B99', turn: 3, name: '如何开启铃声', kind: 'service' } }
+  await run(4, '能换种方式说吗', [], {
+    session,
+    raw: '{"explainBusiness":true}',
+    inspect(input) {
+      assert.equal(input.businessTopic, '如何开启铃声')
+      assert.equal(input.plan, undefined)
+    },
+  })
+  assert.deepEqual(replies.at(-1), { explainBusiness: true })
+  assert.deepEqual(queries, [])
+})

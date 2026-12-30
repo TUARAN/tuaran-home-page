@@ -1,3 +1,4 @@
+import { stageTopic } from '../bridge/business-context.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -20,6 +21,11 @@ function scenario() {
       branch: code ? 'business_static' : 'general',
     }
     const result = continuePlan(session, event, source, model)
+    if (code)
+      stageTopic(event, {
+        id: Number(code.slice(1)),
+        name: code === 'B10' ? '芒果卡有什么权益' : '芒果卡流量版套餐包含什么',
+      })
     remember(session, event)
     return result?.text
   }

@@ -6,7 +6,10 @@ function session(code = 'B10', until = Date.now() + 600000) {
   const bank = new Map([['a', { code, until, turn: 3, root: 3 }]])
   return (text, turn = 4, user = 'a', postback) => {
     const event = { text, safety: { turn }, postback }
-    const reply = regionReply(event, bank.get(user), bank, user)
+    const reply = regionReply(event, bank.get(user), bank, user, {
+      key: code,
+      kind: ['B10', 'B11'].includes(code) ? 'rights' : /^B[1-5]$/.test(code) ? 'plan' : 'service',
+    })
     return { event, reply, saved: bank.get(user) }
   }
 }

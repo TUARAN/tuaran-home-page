@@ -6,12 +6,12 @@ const experience = [
   ['模型成本', '平均调用 ≤ 1.5 次，无效循环率 ≤ 3%', '套餐引导和 AI 写真均为 0 次，热门 CP 分别为 3 次和 2 次。调用次数反映用量，实际费用还取决于 Token 和单价。', 'yellow'],
 ]
 const capabilities = [
-  ['智能体运行时', 'OAS 官方 OpenClaw', '存活、就绪均返回 200，入口 access1524 调用 region1522。', 'green'],
+  ['智能体运行时', 'OAS 官方 OpenClaw', '存活、就绪均返回 200，已加载 summary1527，保留号码访问控制。', 'green'],
   ['模型调用与配置', 'Gateway 和 Agent SDK 共用 OAS 模型配置', '正式预览完成模型调用。', 'green'],
   ['Agent Loop 执行循环', '模型请求会进入原生循环，本地快查可直接返回', '正式检索预览调用模型 2 次、联网 1 次。', 'green'],
   ['插件机制', '订阅号回调由插件接收', '签名回调验签通过。', 'green'],
-  ['会话管理', '按发送人隔离，Harness 管理候选版摘要', '候选版已验证不同发送人、模拟闲置 15 分钟续问和 30 分钟重置。真机待复核。', 'yellow'],
-  ['上下文记忆', '近 5 轮明细与更早的结构化摘要', '候选版第 9 轮能沿用广东号码、99 元月费及更正后的 35GB 用量。摘要不额外调用模型。', 'yellow'],
+  ['会话管理', '按发送人隔离，Harness 管理当次会话摘要', '已验证不同发送人、模拟闲置 15 分钟续问和 30 分钟重置。真机待复核。', 'yellow'],
+  ['上下文记忆', '近 5 轮明细与更早的结构化摘要', '正式版已支持跨轮摘要。候选版统一记录业务主题，补充归属地或要求解释时沿用比较目标，待真机复核。', 'yellow'],
   ['工具调用', '只开放公开检索，每条最多 2 次', '相同查询去重。仅对未核实的公开主题换角度补查一次。', 'green'],
   ['联网搜索', '原生循环复用自研中间件，逐项核对来源', '已能返回具体例子，检索结果和耗时仍有波动。', 'yellow'],
   ['任务规划', '模型决定直答、查证或补查', '最多调用模型 3 次，首轮限时 15 秒。自动补查与原问题共用 45 秒处理时间。', 'green'],
@@ -73,7 +73,7 @@ export const mangoArchitecture = `
         <div class="arch-step">需要回复的消息</div>
         <div class="arch-core">
           <strong>Harness · 安全校验与会话隔离</strong>
-          <p>正式版按需读取近 3 至 5 轮。候选版在短期上下文之外保留当次会话摘要，闲置 30 分钟后重置。</p>
+          <p>最近 5 轮结合当次会话摘要，闲置 30 分钟后重置。候选版将用户目标与知识库答案分开记录。</p>
           <div class="arch-routes">
             <div class="arch-fast"><b>规则快查</b><p>主题明确，直接匹配</p></div>
             <div class="arch-model"><b>模型规划</b><p>理解意图、时间和地点</p></div>
@@ -103,7 +103,7 @@ export const mangoArchitecture = `
   <div class="reuse-scroll" tabindex="0" role="region" aria-label="OpenClaw 能力复用与体验评估">
   <table id="mango-reuse">
     <caption>OpenClaw 能力复用对照表
-      <small>兼顾智能程度、响应速度、回答质量和模型成本。正式短信入口为 access1524，对话版本为 region1522。会话摘要 summary1527 已通过隔离验证，待上线。</small>
+      <small>兼顾智能程度、响应速度、回答质量和模型成本。正式短信入口为 summary1527，保留 access1524 号码访问控制。业务追问 dialog1534 已通过隔离验证，待上线。</small>
       <small>绿灯表示列出的检查已通过，黄灯表示部分通过或缺少验证，红灯表示已测项目未达标。灯色按发布时的核验结果记录。预览耗时不含运营商投递。</small>
     </caption>
     <thead><tr><th scope="col">评估维度</th><th scope="col">目标</th><th scope="col">核验结果</th><th scope="col">状态</th></tr></thead>

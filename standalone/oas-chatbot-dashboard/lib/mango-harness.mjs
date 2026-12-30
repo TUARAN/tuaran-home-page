@@ -5,7 +5,7 @@ export const mangoHarness = `
   <header>
     <div>
       <h2 id="harness-heading">Harness 现状</h2>
-      <p>正式环境 · 入口 access1524 · 对话 region1522 · 回执 receipt1440 · 2026 年 12 月 30 日（北京时间）</p>
+      <p>正式环境 · 入口 summary1527 · 号码访问控制 access1524 · 回执 receipt1440 · 2026 年 12 月 30 日（北京时间）</p>
     </div>
     <a href="#mango-reuse">OpenClaw 能力复用对照表 ↑</a>
     <a href="/message-audit">查看实际消息与回执 ↗</a>
@@ -16,7 +16,10 @@ export const mangoHarness = `
       <h3>智能卡片编排能力（Card Orchestration）</h3>
       <p>选择路径查看消息如何分流。单卡可按需求实时改写文案。每张卡从对应条目的有效封面中随机选一款，同一条消息保持一致。</p>
       ${cardFlow()}
-      <details open><summary>会话摘要 · 隔离验证通过，待上线</summary>
+      <details open><summary>业务追问 · 隔离验证通过，待上线</summary>
+      <p>“我想比套餐”先确认比较对象。用户补充“我是广东号码”后继续了解月费和用量。用户追问“啥啊”时，解释为什么需要月费，一次只问一个问题。</p>
+      <p>普通业务答复、菜单和卡片共用知识库标题。只有相关的套餐问题才使用月费和流量等条件。换话题或清空会话后不把上一个业务问题带入新话题。</p></details>
+      <details><summary>会话摘要 · 已上线</summary>
       <p>近 5 轮保留业务条件变更，更早的条件合并为摘要。用户把月用量从 50GB 更正为 35GB 后，比较套餐时只用 35GB。换话题暂停引用，明确回到套餐再继续。</p>
       <p>归属地、用量、月费、预算和芒果 TV 偏好来自用户自述。比较时使用资费库，定向流量单独核算。归属地无法证明办理资格。公开问答最多保留 6 个已核实名称，不把旧摘要当作最新证据。</p>
       <p>OpenClaw 负责意图理解，Harness 在回复通过安全检查后合并业务条件。摘要不保存完整手机号，不写入长期记忆。短期明细保留 10 分钟，会话闲置 30 分钟、清空会话或重启后重置。</p></details>

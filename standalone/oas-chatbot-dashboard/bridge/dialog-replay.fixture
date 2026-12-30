@@ -1,0 +1,44 @@
+// Isolated production router and guard. Do not import the delivery worker.
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { guard } from './guard.mjs'
+import { router } from './next.mjs'
+import { current } from './corpus.mjs'
+import { catalogTopic, commitTopic } from './business-context.mjs'
+const db = current(),
+  key = randomUUID()
+const run = guard(
+  router('', key, async () => {
+    throw Error('unexpected model call')
+  }),
+  key,
+)
+const sender = 'tel:+8610000000000'
+async function send(text, expected, history = false, who = sender) {
+  const e = { text, sender: who, started: Date.now(), contributionID: randomUUID() }
+  const reply = await run(e)
+  console.log(e.safety.turn, e.branch, e.safety.history, e.safety.calls, reply.text.slice(0, 85))
+  assert.match(reply.text, expected)
+  assert.equal(e.safety.calls, 0)
+  assert.equal(e.safety.web, 0)
+  assert.equal(e.safety.history, history)
+  return e
+}
+await send('你能干嘛', /套餐/)
+await send('我想比套餐', /每月/, true)
+await send('我是广东号码', /广东.*流量/, true)
+await send('啥啊', /广东.*一个月/, true)
+await send('我现在的套餐是99元', /流量/, true)
+await send('每月用50G流量', /50GB.*99元.*广东/, true)
+await send('我想比套餐', /每月/, false, 'tel:+8610000000001')
+await send('清空会话', /新会话/)
+await send('芒果卡和芒果包有什么区别', /叠加包/)
+await send('我是广东号码', /广东.*流量/, true)
+await send('啥啊', /广东.*一个月/, true)
+for (const row of db.business) {
+  const e = { branch: 'business_static', businessKey: 'B' + row.id, safety: { turn: 1 } },
+    s = {}
+  catalogTopic(db, e)
+  assert.equal(commitTopic(s, e)?.name, row.name)
+}
+console.log('catalog', db.business.length)

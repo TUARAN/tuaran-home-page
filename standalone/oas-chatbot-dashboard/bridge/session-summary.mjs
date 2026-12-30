@@ -1,9 +1,9 @@
+import { commitTopic, markFollow, needsExplanation, wantsComparison } from './business-context.mjs'
 // Only typed, user-provided constraints survive the short window. No transcripts,
 // phone numbers, model-generated prices or inferred account entitlements.
 import { numberProvince } from './region.mjs'
 
 export const idleMs = 30 * 60_000
-const business = /^B(?:[1-5]|10|11)$/
 const topic = /芒果卡|手机套餐|刚才的套餐|之前的套餐|回到套餐/
 // Unambiguous short comparisons can skip the model. Leave open-ended wording to Agent.
 const compare =
@@ -61,21 +61,33 @@ function merge(state) {
   return Object.assign({}, state?.base, ...(state?.recent || []).map((x) => x.fields))
 }
 
-export function remember(session, event) {
+export function remember(session, event, reply) {
   const staged = pending.get(event)
   pending.delete(event)
   const prior = session.plan
-  const valid = business.test(event.businessKey) && /^business_(static|model)$/.test(event.branch)
+  if (event.branch === 'help' && /比比套餐|比较套餐|对比套餐/.test(reply?.text || ''))
+    session.offeredComparison = event.safety.turn
+  const context = commitTopic(session, event)
+  const valid = context?.kind === 'plan' || context?.kind === 'rights'
+  const opening = staged?.opening
   if (session.publicLabels) session.publicLabels.until = session.end
   if (!valid && !staged) {
-    if (prior) prior.active = false
+    if (prior && !(event.branch === 'ask' && prior.active && prior.lastTurn === event.safety.turn - 1))
+      prior.active = false
     return
   }
   const state = prior ?? { base: {}, recent: [] }
   state.active = true
-  state.code = valid ? event.businessKey : state.code
+  if (opening) state.code = undefined
+  else if (valid) state.code = context.key
+  state.comparing = !!(
+    opening ||
+    staged?.comparing ||
+    (valid && context.kind === 'plan' && /比较|对比|区别/.test(context.name))
+  )
+  state.lastTurn = event.safety.turn
   const fields =
-    staged ?? (event.postback || unsafe.test(clean(event.text)) ? {} : extract(clean(event.text)))
+    staged?.fields ?? (event.postback || unsafe.test(clean(event.text)) ? {} : extract(clean(event.text)))
   const turn = event.safety.turn
   state.recent.push({ turn, fields })
   while (state.recent.length && turn - state.recent[0].turn >= 5) {
@@ -117,22 +129,63 @@ function advice(f, source, correction = false) {
   return intro + lead + tier.cost + '元档含' + tier.gb + 'GB通用流量。' + caution + tip + location
 }
 
-export function continuePlan(session, event, source, modelComparison = false) {
+export function continuePlan(session, event, source, modelComparison = false, unspecifiedPair = false) {
   const prior = session?.plan
-  if (!prior || event.postback) return
+  if (!session || event.postback) return
   const text = clean(event.text)
+  const opening = wantsComparison(text) || unspecifiedPair
+  if (opening) {
+    const known = merge(prior)
+    if (prior?.active || session.offeredComparison === event.safety.turn - 1)
+      markFollow(event, event.safety.turn - 1)
+    else event.decision = 'rule'
+    event.branch = 'business_static'
+    pending.set(event, { opening: true, fields: {} })
+    return {
+      text:
+        known.gb != null && known.price != null
+          ? '你想拿现在的套餐和芒果卡比，还是比较芒果卡的不同档位？'
+          : '可以呀。你想比芒果卡的不同档位，还是跟现在的套餐比？如果是后者，告诉我现在每月花多少钱就行。',
+      source: '',
+    }
+  }
+  if (!prior) return
   if ((!prior.active && !topic.test(text)) || unsafe.test(text) || text.length > 60) return
+  const clarify = prior.active && prior.comparing && needsExplanation(text)
   const fields = extract(text)
   if (fields.budget != null && !/^(?:我|我的)?(?:手机|套餐|每月|每个月|芒果卡)?预算|^最多|^不超过/.test(text))
     return
   const ask = modelComparison || (compare.test(text) && /换|划算|值得|怎么选|要不要|有必要/.test(text))
-  if (!ask && !Object.keys(fields).length) return
-  if (!ask && /[?？]|怎么办|什么|怎么|能否|能不能|多少|可以吗|也有吗|能办吗/.test(text)) return
+  if (!ask && !clarify && !Object.keys(fields).length) return
+  if (!ask && !clarify && /[?？]|怎么办|什么|怎么|能否|能不能|多少|可以吗|也有吗|能办吗/.test(text)) return
   const previous = merge(prior)
   const facts = { ...previous, ...fields }
   const catalog = source()
   let reply
-  if (ask) reply = advice(facts, catalog)
+  if (clarify) {
+    const region = facts.province ? '你这个' + facts.province + '号' : '你现在'
+    reply =
+      '我刚才没说清楚。' +
+      (facts.price == null && facts.gb == null
+        ? '我想帮你算算换套餐能不能省钱。' + region + '一个月交多少钱？'
+        : facts.gb == null
+          ? '月费我知道了，还想了解你每个月大约用多少 GB 流量。'
+          : facts.price == null
+            ? '流量用量已经有了，你现在一个月交多少钱？'
+            : advice(facts, catalog))
+  } else if (fields.province && prior.active && prior.comparing) {
+    reply =
+      '好的，按' +
+      fields.province +
+      '号码来比。' +
+      (facts.price == null && facts.gb == null
+        ? '你现在每月花多少钱，大概用多少 GB 流量？我帮你算算换芒果卡值不值。'
+        : facts.gb == null
+          ? '你每月大概用多少 GB 流量？'
+          : facts.price == null
+            ? '你现在一个月的月费是多少？'
+            : advice(facts, catalog))
+  } else if (ask) reply = advice(facts, catalog)
   else if (fields.province)
     reply =
       fields.province +
@@ -154,8 +207,12 @@ export function continuePlan(session, event, source, modelComparison = false) {
   else if (facts.price == null && facts.budget == null)
     reply = '每月用' + facts.gb + 'GB，得分开看通用和定向流量。你现在每月花多少钱？'
   else reply = advice(facts, catalog)
-  pending.set(event, fields)
-  event.businessKey = prior.code
+  pending.set(event, {
+    fields,
+    comparing: prior.comparing || ask || fields.gb != null || fields.price != null,
+  })
+  if (prior.code && prior.active) event.businessKey = prior.code
+  markFollow(event, prior.lastTurn)
   event.branch = 'business_static'
   event.decision = 'context'
   event.safety.history = true
@@ -199,5 +256,6 @@ export function rememberPublic(session, entry, now) {
 export function planHint(session) {
   if (!session.plan?.active) return
   const facts = merge(session.plan)
-  if (Object.keys(facts).length) return { topic: '芒果卡套餐比较', conditions: Object.keys(facts) }
+  if (session.plan.comparing || Object.keys(facts).length)
+    return { topic: '芒果卡套餐比较', conditions: Object.keys(facts) }
 }

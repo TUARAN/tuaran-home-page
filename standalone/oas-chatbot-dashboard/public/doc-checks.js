@@ -131,11 +131,60 @@ function detail(key, name, row, action) {
   }
   if (reasons[row.reason]) box.append(el('p', reasons[row.reason]))
   if (row.changes?.length) box.append(el('p', row.changes.join('；')))
+  if (row.state === 'published' && row.release?.version)
+    box.append(el('p', '发布版本 · ' + row.release.version))
   if (action) box.append(el('p', '建议分工与验收 · ' + acceptance[key]))
   if (action) box.append(el('p', '后续跟踪 · ' + action))
   for (const item of row.progress || [])
     box.append(el('p', time.format(item.at) + ' · ' + labels[item.state] + ' · ' + item.note))
   return box
+}
+
+function renderCycle({ latest, plan = [], releases = [] }) {
+  const list = byId('doc-plan-list')
+  byId('doc-plan-time').textContent = latest ? '最近一次检查 · ' + time.format(latest) : ''
+  list.replaceChildren()
+  if (!plan.length) list.textContent = '暂无开发计划'
+  for (const item of plan) {
+    const card = el('article', '')
+    const head = el('header', '')
+    const tag = el('span', item.note)
+    tag.dataset.risk = item.risk
+    head.append(el('strong', item.name), tag)
+    card.append(head)
+    if (item.version)
+      card.append(el('small', '快照 ' + item.version.slice(0, 8) + ' · ' + labels[item.state]))
+    if (item.changes.length)
+      card.append(
+        el(
+          'p',
+          item.changes.slice(0, 3).join('；') + (item.changes.length > 3 ? '。其余见同步明细。' : ''),
+        ),
+      )
+    card.append(el('p', item.action))
+    if (item.risk === 'review' && item.state !== 'testing') card.append(el('p', '验收 · ' + item.check))
+    list.append(card)
+  }
+  const log = byId('doc-releases')
+  log.replaceChildren(el('h4', '文档发布 · 最近 12 轮上线记录'))
+  if (!releases.length) log.append(el('p', '尚无文档上线记录。待确认和验收中的变更见同步记录。'))
+  for (const item of releases) {
+    const row = el('details', '')
+    row.append(
+      el(
+        'summary',
+        time.format(item.at || item.started) +
+          ' · ' +
+          item.name +
+          ' · ' +
+          (item.version || '历史记录，缺少发布凭证'),
+      ),
+    )
+    row.append(el('p', '采集于 ' + time.format(item.started) + ' · 快照 ' + (item.snapshot || '未记录')))
+    if (item.evidence) row.append(el('p', '线上已核验 · 本机证据指纹 ' + item.evidence))
+    if (item.changes.length) row.append(el('p', item.changes.join('；')))
+    log.append(row)
+  }
 }
 
 function render(runs) {
@@ -309,6 +358,7 @@ async function refresh(newFilter = filter, newPages = pages) {
       btn.classList.toggle('active', selected)
       btn.setAttribute('aria-pressed', String(selected))
     }
+    renderCycle(data)
     render(data.runs)
     latest = data.latest
     const last = Math.max(latest || 0, schedule?.started || 0)
@@ -318,6 +368,9 @@ async function refresh(newFilter = filter, newPages = pages) {
     byId('doc-check-page').textContent = '第 ' + pages.length + ' 页 · 本页 ' + data.runs.length + ' 次'
   } catch {
     if (!active.signal.aborted) {
+      byId('doc-plan-time').textContent = ''
+      byId('doc-plan-list').textContent = '开发计划暂不可用'
+      byId('doc-releases').textContent = '文档发布记录暂不可用'
       latest = undefined
       byId('doc-last').textContent = '暂不可用'
       tick()

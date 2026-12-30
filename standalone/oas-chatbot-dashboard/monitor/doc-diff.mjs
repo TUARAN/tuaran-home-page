@@ -37,6 +37,24 @@ function normalize(input, kind) {
       )
         throw Error('incomplete')
     }
+    if (input.media !== undefined) {
+      const fields = [
+        ['节目名称', '内容简介', '参与嘉宾', '类型与当前状态', '热梗与出圈看点'],
+        ['剧名', '内容简介', '主演（主创）', '类型与播出信息', '热梗与出圈看点'],
+      ]
+      if (kind !== 'play' || input.media.length !== 4) throw Error('schema')
+      for (const [i, key] of ['shows', 'dramas'].entries()) {
+        const [head, body] = input.media.slice(i * 2, i * 2 + 2)
+        if (JSON.stringify(head) !== JSON.stringify([fields[i]])) throw Error('schema')
+        if (
+          !body.length ||
+          body.some((row) => row.length !== 5 || row.some((v) => !v.trim())) ||
+          new Set(body.map((r) => r[0])).size !== body.length
+        )
+          throw Error('incomplete')
+        meta[key] = body
+      }
+    }
     if (external) meta.externalCases = true
     Object.assign(meta, { cases, history, extra, notes })
   }
@@ -105,6 +123,17 @@ export function compare(kind, base, latest) {
     removed = 0,
     edited = 0,
     review = false
+  for (const [key, label] of [
+    ['shows', '综艺'],
+    ['dramas', '影视'],
+  ]) {
+    const a = prev.meta[key] || [],
+      b = cur.meta[key] || []
+    if (JSON.stringify(a) !== JSON.stringify(b))
+      changes.push(
+        label + '资料 ' + a.length + ' → ' + b.length + ' 条，独立于玩法，待核对内容及播出时效',
+      )
+  }
   if (prev.commonWidth !== cur.commonWidth) changes.push('通用封面适用场景列变化')
   for (const [field, label] of Object.entries({
     cases: '反例',

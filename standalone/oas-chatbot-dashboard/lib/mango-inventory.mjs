@@ -16,9 +16,24 @@ export function renderInventory(privateView) {
         ? '<a href="/mango-inventory.md" download="芒果卡智能体-服务语料与原生接口清单-20261229.md">下载完整清单（Markdown）↓</a>'
         : '<a href="/details#mango-inventory">登录查看接入和验证记录 ↗</a>'}
     </div>
-    ${privateView ? `<section id="doc-checks" aria-labelledby="doc-check-title">
+    ${privateView ? renderChapters() : overview}
+  </section>`
+}
+
+function renderChapters() {
+  const [, ...chapters] = inventory.split(/^## /m)
+  return chapters.map((chapter, index) => {
+    const firstLine = chapter.indexOf('\n')
+    return `<details${index === 2 ? ' open' : ''}${index === 0 ? ' id="mango-versions"' : ''}>
+      <summary>${chapter.slice(0, firstLine)}</summary>
+      <div class="inventory-body">${marked.parse(chapter.slice(firstLine))}</div>
+    </details>`
+  }).join('')
+}
+
+export const docSync = `<div id="doc-checks" role="region" aria-labelledby="doc-check-title">
       <div class="pulse-head">
-        <h3 id="doc-check-title">飞书文档同步与改造跟踪</h3>
+        <h3 id="doc-check-title">四份飞书文档同步</h3>
         <div class="doc-actions"><span>每 2 小时检查 · 北京时间</span>
           <button id="doc-sync-now" class="filter active" type="button" disabled>立即同步</button></div>
       </div>
@@ -29,7 +44,11 @@ export function renderInventory(privateView) {
         <div><dt>距下次同步</dt><dd id="doc-countdown" role="timer">—</dd></div>
       </dl>
       <p id="doc-wait" role="status"></p>
-      <p class="doc-advice">手动同步实际开始后，下次自动检查顺延 2 小时。建议预留 10 分钟再查看结果。知识库以「已验证上线」为准。需求变更先评估再改造，测评变更先核对用例再回归。通过回归不代表已发布。</p>
+      <p class="doc-advice">Mac 在任务启动后两小时再次抓取。手动同步会顺延下次计划。读取失败保留原基线，验收通过后仍需核对线上版本。</p>
+      <h3 id="doc-plan">差异与开发计划</h3>
+      <p id="doc-plan-time"></p>
+      <div id="doc-plan-list">正在读取四份文档的最新计划…</div>
+      <h3 id="doc-history">同步与开发记录</h3>
       <div class="filter-bar" id="doc-check-filters" role="group" aria-label="筛选同步记录">
         <button type="button" class="filter active" data-filter="all" aria-pressed="true">全部</button>
         <button type="button" class="filter" data-filter="changed" aria-pressed="false">有变化</button>
@@ -52,18 +71,4 @@ export function renderInventory(privateView) {
         <button type="button" class="filter" id="doc-next" disabled>下一页</button>
       </div>
       <p>每行对照上次核验的快照。待确认的差异可能重复显示。B 为业务，P 为玩法，UB / UA 为通用封面。</p>
-    </section>` : ''}
-    ${privateView ? renderChapters() : overview}
-  </section>`
-}
-
-function renderChapters() {
-  const [, ...chapters] = inventory.split(/^## /m)
-  return chapters.map((chapter, index) => {
-    const firstLine = chapter.indexOf('\n')
-    return `<details${index === 2 ? ' open' : ''}${index === 0 ? ' id="mango-versions"' : ''}>
-      <summary>${chapter.slice(0, firstLine)}</summary>
-      <div class="inventory-body">${marked.parse(chapter.slice(firstLine))}</div>
-    </details>`
-  }).join('')
-}
+    </div>`

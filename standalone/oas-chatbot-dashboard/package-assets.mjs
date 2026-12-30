@@ -39,7 +39,7 @@ export function bundle() {
   assets.push(['/', ['text/html', renderDashboard(site('index.html'), false)]])
   // Build the shared view without the private corpus, audit UI or trial scripts.
   const shared = readFileSync(new URL('public/index.html', import.meta.url), 'utf8')
-    .replace('<a href="#mango-requirements">需求与能力</a>', '<a href="#mango-inventory">语料与接口</a>')
+    .replace('<a href="#mango-requirements">文档同步与迭代开发</a>', '<a href="#mango-inventory">语料与接口</a>')
     .replace(/<section class="content-width" id="mango-auto-test"[\s\S]*?<\/section>/, '')
     .replace(/<a (?:class="chip" )?href="(?:\/message-audit|#mango-(?:auto-test|requirements|versions|architecture|harness)|#retest-\d+|#meeting-\d+)">[^<]*<\/a>/g, '')
     .replace(/<script type="module" src="\/(?:mango-auto-test|doc-checks)\.js"><\/script>/g, '')

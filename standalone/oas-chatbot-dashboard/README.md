@@ -82,3 +82,14 @@ UAT 安装时可在本机凭证 JSON 加入 `UAT_MODEL_KEY`。每轮使用该凭
 - 上行入队时开始计时。排队结束后进入处理阶段，意图判断包含在处理时间内。受理和终端送达均为从入队起算的累计时间，不能再与阶段时间相加。展示 5G 回执到达时间，不推断用户已读。
 - 查询接口使用现有管理会话，读响应禁止缓存。仅接收实例签名的定长字段集合。每条记录按递增版本更新，延迟到达的旧快照不能覆盖新状态。入站请求限 32 KiB、40 条，签名时间容差 5 分钟。实例只向生产域名推送。生产实例配置 MANGO_AUDIT_PUBLIC_KEY 为 Ed25519 公钥的原始 32 字节 base64url 编码，签名私钥只保留在发件实例上。禁止将签名私钥或报文正文写入仓库。
 - 列表每页 50 条，按入队时间与编号倒序。统计基于完整筛选范围，平均值只统计有耗时的样本。仅展示近 30 天，成功写入时清理超期行。无写入时不会执行物理清理。重建实例时先更新验证公钥，再核对待传数量和最新入队时间。
+
+## 文档同步与迭代开发
+
+看板只对管理员显示四份文档的计划和发布记录。Mac 保留文档正文、候选、验证证据和回滚点。手动与定时任务共用一个采集器，下一次抓取从实际启动算起两小时。手动抓取会立即生成计划，开发评估按原有两小时任务处理。
+
+在私有采集目录保留现有抓取脚本、调度、基线和密钥。按相对路径安装 `lib/doc-cycle.js`、`monitor/doc-{plan,record,queue,diff,tracking}.mjs`、`monitor/send-report.mjs`。在该目录运行 `node monitor/doc-record.mjs RUN` 处理本轮，RUN 为任务启动的毫秒时间戳。仅重建本地计划使用 `node monitor/doc-plan.mjs RUN`。评估任务用 `node monitor/doc-queue.mjs` 汇总 assessment-last 后的定时和手动记录，归并相同快照。旧轮次只留痕，只有 worker-run.json 当前轮可启动开发。每轮的 `plan.json` 记录各来源的差异、动作、验收条件和风险，按来源、基线及快照归并进度。读取失败或无基线时保留原数据。
+
+- 对接需求和测评只跟踪改造和验收，沿用 working、testing、verified 或 rejected。验收不等于发布。
+- 业务和玩法只有经评估确认的低风险措辞、同义词可按原流程自动更新。对 `node monitor/doc-record.mjs RUN biz` 依次追加 `working copy` 和 `testing copy`，玩法改用 play。遇业务规则、链接、权益、素材、增删或迁移，保留待确认。测试失败登记 `rejected check`，不可发布登记 `pending offline`。
+- 隔离回归、线上核验通过后在 `runs/RUN/` 写入 `biz.verified.md` 和 `biz.release.json`（玩法用 play）。JSON 要有 started、kind、base、snapshot（本轮 version）、version（实际发布版本）、at（上线核验毫秒时间）、rollback（私有回滚点）、regression 和 online（均为 true）。再登记 `published copy`。登记命令只记结果，不执行部署。报告仅携带版本、快照、时间和证据摘要，不传回滚点或原文。上报失败时重试同一 RUN，不重复上线。签名上报成功才推进基线。
+- 部署时保留线上已有的工程迭代分页与独立验收记录。文档发布从签名报告读取，旧记录缺少版本凭证时明确标出。

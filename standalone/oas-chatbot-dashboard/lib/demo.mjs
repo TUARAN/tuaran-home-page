@@ -1,3 +1,4 @@
+import { mangoIterations } from './mango-iterations.mjs'
 import { mangoArchitecture } from './mango-architecture.mjs'
 import { mangoHarness } from './mango-harness.mjs'
 import { renderInventory } from './mango-inventory.mjs'
@@ -47,6 +48,7 @@ export function renderDemo(privateView) {
       <a href="#mango-inventory">能力支撑</a>
       <a href="#doc-checks">文档同步</a>
       <a href="#req-results">验证结果</a>
+      <a href="#mango-iterations">迭代记录</a>
     </nav>
     <div class="pulse-head"><h3 id="req-cases">对接需求</h3><button type="button" id="req-run">验证全部需求</button></div>
     <p>按文档案例验证实际答复和卡片报文。只做签名预览，不向手机发送消息。封面全量检查和真机点击需单独核验。</p>
@@ -55,6 +57,7 @@ export function renderDemo(privateView) {
     <p id="req-counts" role="status"></p>
     <p>历史基线 · 12 月 30 日 · expect1505 · 正式签名预览 14 / 14 通过（业务 8 条、玩法 6 条）</p>
     <p>本机最近验证仅保存状态和时间。运行后可从表内跳转查看本次答复和耗时。<a href="#mango-auto-test">打开自动测试 →</a></p>
+    ${mangoIterations}
   </section>` : ''}
   ${renderInventory(privateView)}
   <section class="content-width" id="openclaw-demo" aria-labelledby="demo-title">

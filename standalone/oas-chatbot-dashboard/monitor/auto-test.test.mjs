@@ -140,11 +140,12 @@ test('需求与能力只有一个目录入口，保留旧锚点和只读边界',
   const admin = assets.get('/details')[1]
   assert.match(menu(admin), /href="#mango-requirements">需求与能力</)
   assert.doesNotMatch(menu(admin), /#mango-inventory|对接期望需求/)
-  for (const id of ['mango-requirements', 'mango-inventory', 'req-cases', 'doc-checks', 'req-results']) {
+  for (const id of ['mango-requirements', 'mango-inventory', 'req-cases', 'doc-checks', 'req-results', 'mango-iterations']) {
     assert.equal(admin.split('id="' + id + '"').length, 2)
     assert.ok(admin.includes('href="#' + id + '"'))
   }
+  assert.match(admin, /id="mango-requirements"(?:(?!<\/section>)[\s\S])*id="mango-iterations"/)
   const reader = assets.get('/reader-details')[1]
   assert.match(menu(reader), /href="#mango-inventory">语料与接口</)
-  assert.doesNotMatch(reader, /req-counts|req-run|req-results|需求与能力/)
+  assert.doesNotMatch(reader, /req-counts|req-run|req-results|mango-iterations|需求与能力/)
 })

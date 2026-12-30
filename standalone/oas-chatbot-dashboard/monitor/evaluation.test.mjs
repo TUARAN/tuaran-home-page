@@ -64,13 +64,15 @@ test('public and private evaluation sections have different disclosure levels', 
   assert.doesNotMatch(html, /mango-response-timing/)
   assert.ok(details.indexOf('id="mango-architecture"') < details.indexOf('id="mango-harness"'))
   const harness = details.match(/id="mango-harness"([\s\S]*?)<\/section>/)?.[1]
-  assert.match(harness, /迭代记录[\s\S]*short1426[\s\S]*近 3 轮[\s\S]*5 轮[\s\S]*latency1228[\s\S]*reason1228[\s\S]*related1228[\s\S]*tariff1228[\s\S]*plan1413/)
+  const iterations = details.match(/id="mango-iterations"([\s\S]*?)<\/section>/)?.[1]
+  assert.doesNotMatch(harness, /迭代记录|short1426/)
+  assert.match(iterations, /迭代记录[\s\S]*short1426[\s\S]*近 3 轮[\s\S]*5 轮[\s\S]*latency1228[\s\S]*reason1228[\s\S]*related1228[\s\S]*tariff1228[\s\S]*plan1413/)
   assert.match(harness, /OpenClaw 入站插件/)
   assert.match(harness, /混合架构 · 规则快查与模型规划/)
   assert.match(harness, /根据请求选择一条路径[\s\S]*规则快查[\s\S]*模型规划[\s\S]*按任务核验/)
   assert.match(harness, /DeepSeek 判断意图/)
   assert.match(harness, /分段回执/)
-  assert.match(harness, /plan1413[\s\S]*模型规划上限<\/dt><dd>12 秒[\s\S]*路由共享预算<\/dt><dd>25 秒/)
+  assert.match(harness, /模型规划上限<\/dt><dd>12 秒[\s\S]*路由共享预算<\/dt><dd>25 秒/)
   assert.match(harness, /核对目标城市和每个日期/)
   assert.match(harness, /不能推算整体提速/)
   assert.match(harness, /href="\/message-audit"/)

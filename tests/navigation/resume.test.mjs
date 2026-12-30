@@ -7,6 +7,9 @@ import {
   RESUME_DESCRIPTION,
   RESUME_PATH,
   resumeExperience,
+  resumeMetrics,
+  resumeProjects,
+  resumeSkills,
   resumeOpenSource,
   resumeProfile,
   resumeSummary,
@@ -40,12 +43,26 @@ test('about page exposes a job resume entry that routes to the printable CV', as
 
 test('resume content stays within public facts and does not invent employers', () => {
   assert.equal(resumeProfile.name, '涂阿燃')
-  assert.match(resumeProfile.intent, /AI 前沿部署/)
-  assert.ok(resumeExperience.some((job) => job.org === '矩联科技'))
+  assert.match(resumeProfile.headline, /AI Harness 工程师.*FDE/)
+  assert.equal(resumeExperience[0].org, '某大型央企')
+  assert.equal(resumeExperience[0].period, '2021 — 至今')
+  assert.equal(resumeExperience.filter(job => job.period.includes('至今')).length, 1)
+  const content = JSON.stringify([RESUME_DESCRIPTION, resumeProfile, resumeExperience, resumeSkills, resumeProjects, resumeSummary])
+  assert.doesNotMatch(content, /矩联科技|前端|Web 工程|React|Tailwind|Next\.js/)
   assert.doesNotMatch(
     [RESUME_DESCRIPTION, resumeProfile.headline, resumeSummary, ...resumeExperience.map((job) => job.title)].join('\n'),
     /矩联科技负责人|技术与产品负责人|现负责矩联科技/,
   )
   assert.ok(resumeExperience.every((job) => !/腾讯|阿里|字节|华为|百度/.test(job.org)))
   assert.equal(resumeOpenSource.items.length, OPENCLAW_ACHIEVEMENT_COUNT)
+})
+
+test('resume separates project evidence from employment and reports scoped counts', () => {
+  assert.deepEqual(resumeProjects.map(project => project.name), ['大互动智能体', '芒果卡智能体', '结算智核官'])
+  const [writing, mango, audit] = resumeProjects.map(project => project.bullets.join(' '))
+  assert.match(writing, /7,000 字符.*4 步、45 秒.*95 个任务、232 条平台回报.*101 条标记为已发布/)
+  assert.match(mango, /意图.*隔离子进程.*不加载短信投递进程.*10 道.*8 种/)
+  assert.match(audit, /6 个任务归为 3 类 Skill.*缺少新合同记录/)
+  assert.equal(resumeMetrics[0].value, String(OPENCLAW_ACHIEVEMENT_COUNT))
+  assert.equal(resumeOpenSource.items.filter(item => item.featured).length, 4)
 })

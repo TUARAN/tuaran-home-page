@@ -11664,7 +11664,9 @@ body:has(.x-mutual-page) footer a:hover {
   color: #7a8696;
 }
 
-@media (max-width: 720px) {
+@media screen and (max-width: 720px) {
+  .resume-main { grid-row: 1; }
+
   .resume-hero {
     flex-direction: column-reverse;
     padding: 1.35rem 1.15rem 1.15rem 1.45rem;
@@ -11727,6 +11729,29 @@ body:has(.x-mutual-page) footer a:hover {
     border-radius: 0 !important;
     box-shadow: none !important;
   }
+
+  .resume-grid { grid-template-columns: minmax(0, 30%) minmax(0, 70%); }
+  .resume-hero { padding: 8pt 15pt; }
+  .resume-kicker, .resume-intent { display: none; }
+  .resume-name { margin: 0; font-size: 19pt; }
+  .resume-headline, .resume-hero .resume-body { margin-top: 3pt; }
+  .resume-h2 { font-size: 10.5pt; margin-top: 0; }
+  .resume-h3 { font-size: 9.5pt; }
+  .resume-stats { margin-bottom: 5pt; }
+  .resume-stats div { padding: 2pt; }
+  .resume-bullets { margin-top: 2pt; }
+  .resume-bullets li { margin-top: 1pt; }
+  .resume-contact-list li { margin-top: 4pt; }
+  .resume-aside, .resume-main { padding: 8pt 10pt; }
+  .resume-section + .resume-section { margin-top: 7pt; }
+  .resume-section > header { margin-bottom: 4pt; break-after: avoid; }
+  .resume-timeline > li, .resume-aside section, .resume-stats { break-inside: avoid; }
+  .resume-timeline > li + li, .resume-works > li + li { margin-top: 6pt; }
+  .resume-body, .resume-muted, .resume-bullets li, .resume-contact-list {
+    font-size: 8.75pt;
+    line-height: 1.38;
+  }
+  .resume-footer { padding: 5pt 12pt; }
 
   .resume-link {
     color: #0f766e !important;

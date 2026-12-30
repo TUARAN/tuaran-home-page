@@ -9,7 +9,9 @@ import {
   resumeContacts,
   resumeEducation,
   resumeExperience,
+  resumeMetrics,
   resumeOpenSource,
+  resumeProjects,
   resumeProfile,
   resumeSameAs,
   resumeSkills,
@@ -29,7 +31,9 @@ export const metadata = {
     'TUARAN',
     '求职简历',
     '简历',
+    'AI Harness 工程师',
     'AI 前沿部署工程师',
+    'Forward Deployed Engineer',
     'FDE',
     'AI Agent',
   ],
@@ -57,9 +61,10 @@ const resumeStructuredData = {
     '@id': 'https://2aran.com/about#person',
     name: resumeProfile.name,
     alternateName: ['TUARAN', ...resumeProfile.aliases],
-    jobTitle: ['AI Agent 前沿部署工程师（FDE）'],
+    jobTitle: resumeExperience[0].title,
+    knowsAbout: resumeSkills.flatMap(group => [group.label, ...group.items]),
     url: 'https://2aran.com/about',
-    email: 'mailto:tuaran666@gmail.com',
+    email: resumeContacts.find(item => item.label === '邮箱')?.href,
     address: {
       '@type': 'PostalAddress',
       addressLocality: resumeProfile.location,
@@ -115,9 +120,9 @@ export default function ResumePage() {
                 {resumeProfile.name}
                 <span className="resume-name-en">{resumeProfile.nameEn}</span>
               </h1>
-              <p className="resume-headline">{resumeProfile.headline}</p>
-              <p className="resume-intent">求职方向：{resumeProfile.intent}</p>
-              <p className="resume-aliases">{resumeProfile.aliases.join(' · ')}</p>
+              <p className="resume-headline">求职方向 · {resumeProfile.headline}</p>
+              <p className="resume-intent">{resumeProfile.intent}</p>
+              <p className="resume-body mt-3">{resumeSummary}</p>
             </div>
           </div>
 
@@ -157,7 +162,7 @@ export default function ResumePage() {
 
               <ResumeSection kicker="Cert" title="认证">
                 <ul className="space-y-2">
-                  {resumeCertifications.map((item) => (
+                  {resumeCertifications.filter(item => item.featured).map((item) => (
                     <li key={item.name}>
                       <Link href={item.href} className="resume-link">
                         {item.name}
@@ -167,79 +172,6 @@ export default function ResumePage() {
                         <br />
                         {item.note}
                       </p>
-                    </li>
-                  ))}
-                </ul>
-              </ResumeSection>
-            </aside>
-
-            <div className="resume-main">
-              <ResumeSection kicker="Summary" title="概述">
-                <p className="resume-body">{resumeSummary}</p>
-              </ResumeSection>
-
-              <ResumeSection kicker="Experience" title="经历">
-                <ol className="resume-timeline">
-                  {resumeExperience.map((job) => (
-                    <li key={`${job.org}-${job.period}`}>
-                      <div className="resume-job-head">
-                        <h3 className="resume-h3">
-                          {job.title}
-                          <span> · {job.org}</span>
-                        </h3>
-                        <p className="resume-period">{job.period}</p>
-                      </div>
-                      <ul className="resume-bullets">
-                        {job.bullets.map((bullet) => (
-                          <li key={bullet}>{bullet}</li>
-                        ))}
-                      </ul>
-                    </li>
-                  ))}
-                </ol>
-              </ResumeSection>
-
-              <ResumeSection kicker="Writing" title="写作与出版">
-                <div className="resume-stats">
-                  {resumeWriting.stats.map((stat) => (
-                    <div key={stat.label}>
-                      <strong>{stat.value}</strong>
-                      <span>{stat.label}</span>
-                    </div>
-                  ))}
-                </div>
-                <p className="resume-period mb-2">{resumeWriting.period}</p>
-                <ul className="resume-bullets">
-                  {resumeWriting.bullets.map((bullet) => (
-                    <li key={bullet}>{bullet}</li>
-                  ))}
-                </ul>
-                <ul className="resume-works">
-                  {resumeWorks.map((work) => (
-                    <li key={work.title}>
-                      {work.href ? (
-                        <a href={work.href} target="_blank" rel="noreferrer" className="resume-link">{work.title}</a>
-                      ) : (
-                        <span>{work.title}</span>
-                      )}
-                      <span className="resume-muted"> {work.meta}</span>
-                    </li>
-                  ))}
-                </ul>
-              </ResumeSection>
-
-              <ResumeSection kicker="Open Source" title="开源">
-                <p className="resume-body mb-2">
-                  <a href={resumeOpenSource.href} target="_blank" rel="noreferrer" className="resume-link">
-                    {resumeOpenSource.title}
-                  </a>
-                </p>
-                <ul className="resume-bullets">
-                  {resumeOpenSource.items.map((item) => (
-                    <li key={item.href}>
-                      <a href={item.href} target="_blank" rel="noreferrer" className="resume-link">
-                        {item.title}
-                      </a>
                     </li>
                   ))}
                 </ul>
@@ -259,12 +191,94 @@ export default function ResumePage() {
                   </div>
                 ))}
               </ResumeSection>
+
+              <ResumeSection kicker="Writing" title="写作与出版">
+                <p className="resume-body">{resumeWriting.summary}</p>
+                <ul className="resume-works">
+                  {resumeWorks.map((work) => (
+                    <li key={work.title}>
+                      {work.href ? (
+                        <a href={work.href} target="_blank" rel="noreferrer" className="resume-link">{work.title}</a>
+                      ) : (
+                        <span>{work.title}</span>
+                      )}
+                      <span className="resume-muted"> {work.meta}</span>
+                    </li>
+                  ))}
+                </ul>
+              </ResumeSection>
+            </aside>
+
+            <div className="resume-main">
+              <ResumeSection kicker="Projects" title="智能体项目经历">
+                <div className="resume-stats">
+                  {resumeMetrics.map(stat => (
+                    <div key={stat.label}>
+                      <strong>{stat.value}</strong>
+                      <span>{stat.label}</span>
+                    </div>
+                  ))}
+                </div>
+                <ol className="resume-timeline">
+                  {resumeProjects.map(project => (
+                    <li key={project.name}>
+                      <h3 className="resume-h3">
+                        {project.href ? (
+                          <a className="resume-link" href={project.href} target="_blank" rel="noreferrer">{project.name}</a>
+                        ) : project.name}
+                        <span> · {project.focus}</span>
+                      </h3>
+                      <ul className="resume-bullets">
+                        {project.bullets.map(bullet => <li key={bullet}>{bullet}</li>)}
+                      </ul>
+                    </li>
+                  ))}
+                </ol>
+              </ResumeSection>
+
+              <ResumeSection kicker="Experience" title="工作经历">
+                <ol className="resume-timeline">
+                  {resumeExperience.map((job) => (
+                    <li key={`${job.org}-${job.period}`}>
+                      <div className="resume-job-head">
+                        <h3 className="resume-h3">
+                          {job.org}
+                          <span> · {job.title}</span>
+                        </h3>
+                        <p className="resume-period">{job.period}</p>
+                      </div>
+                      <ul className="resume-bullets">
+                        {job.bullets.map((bullet) => (
+                          <li key={bullet}>{bullet}</li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ol>
+              </ResumeSection>
+
+              <ResumeSection kicker="Open Source" title="OpenClaw · 代表性修复">
+                <p className="resume-body mb-2">
+                  <a href={resumeOpenSource.href} target="_blank" rel="noreferrer" className="resume-link">
+                    {resumeOpenSource.title}
+                  </a>
+                </p>
+                <ul className="resume-bullets">
+                  {resumeOpenSource.items.filter(item => item.featured).map((item) => (
+                    <li key={item.href}>
+                      <a href={item.href} target="_blank" rel="noreferrer" className="resume-link">
+                        {item.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </ResumeSection>
             </div>
           </div>
 
           <footer className="resume-footer">
             <span>https://2aran.com{RESUME_PATH}</span>
-            <span>广州 · 可打印 · 可另存 PDF</span>
+            <span>{resumeProfile.location} · {resumeProfile.nameEn}</span>
           </footer>
         </article>
       </div>

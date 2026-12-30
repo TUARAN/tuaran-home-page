@@ -19,15 +19,17 @@ export function renderInventory(privateView) {
     ${privateView ? `<section id="doc-checks" aria-labelledby="doc-check-title">
       <div class="pulse-head">
         <h3 id="doc-check-title">飞书文档同步与改造跟踪</h3>
-        <span>每 2 小时检查 · 北京时间</span>
+        <div class="doc-actions"><span>每 2 小时检查 · 北京时间</span>
+          <button id="doc-sync-now" class="filter active" type="button" disabled>立即同步</button></div>
       </div>
+      <p id="doc-sync-progress" role="status">正在连接同步服务…</p>
       <dl class="doc-clock">
         <div><dt>上次同步开始</dt><dd id="doc-last">读取中…</dd></div>
         <div><dt>下次同步计划（预计）</dt><dd id="doc-due">—</dd></div>
         <div><dt>距下次同步</dt><dd id="doc-countdown" role="timer">—</dd></div>
       </dl>
       <p id="doc-wait" role="status"></p>
-      <p class="doc-advice">同步开始后，建议预留 10 分钟再查看结果。知识库以「已验证上线」为准。需求变更先评估再改造，测评变更先核对用例再回归。通过回归不代表已发布。</p>
+      <p class="doc-advice">手动同步实际开始后，下次自动检查顺延 2 小时。建议预留 10 分钟再查看结果。知识库以「已验证上线」为准。需求变更先评估再改造，测评变更先核对用例再回归。通过回归不代表已发布。</p>
       <div class="filter-bar" id="doc-check-filters" role="group" aria-label="筛选同步记录">
         <button type="button" class="filter active" data-filter="all" aria-pressed="true">全部</button>
         <button type="button" class="filter" data-filter="changed" aria-pressed="false">有变化</button>

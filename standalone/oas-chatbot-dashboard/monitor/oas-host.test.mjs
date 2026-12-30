@@ -32,7 +32,8 @@ test('OAS HTTP adapter protects assets, audit, history, previews and login', asy
   const server = createServer(
     dashboard(origin, {
       HEALTH,
-      DASH_AUTH: JSON.stringify({ login: 'test:test', key: 'x'.repeat(40) }),
+      REPORT_KEY: 'a'.repeat(64),
+      DASH_AUTH: JSON.stringify({ reader: 'test:read', login: 'test:test', key: 'x'.repeat(40) }),
     }),
   )
   server.listen(0, '127.0.0.1')
@@ -42,7 +43,10 @@ test('OAS HTTP adapter protects assets, audit, history, previews and login', asy
     HEALTH.close()
   })
   const get = (path, options) =>
-    fetch('http://127.0.0.1:' + server.address().port + prefix + path, { redirect: 'manual', ...options })
+    fetch('http://127.0.0.1:' + server.address().port + prefix + path, {
+      redirect: 'manual',
+      ...options,
+    })
   assert.equal((await get('/api/mango-audit')).status, 401)
   assert.equal((await get('/api/mango-audit', { method: 'POST', body: '{}' })).status, 403)
   assert.equal((await get('/doc-clock.js')).status, 401)
@@ -55,6 +59,45 @@ test('OAS HTTP adapter protects assets, audit, history, previews and login', asy
   assert.match(mountLinks(privateAssets.get('/message-audit.js')[1]), /from '.\/lib\/audit-postback.js'/)
   assert.match(mountLinks(privateAssets.get('/doc-checks.js')[1]), /\/api\/dashboard\/api\/doc-checks/)
   const headers = { cookie: login.headers.get('set-cookie').split(';')[0], origin }
+  const sync = '/api/doc-sync'
+  assert.equal((await get(sync)).status, 401)
+  const reader = await get('/login', {
+    ...post,
+    headers: { origin },
+    body: new URLSearchParams({ username: 'test', password: 'read' }),
+  })
+  const cookie = reader.headers.get('set-cookie').split(';')[0]
+  assert.equal((await get(sync, { method: 'POST', headers: { cookie, origin } })).status, 403)
+  assert.equal(
+    (await get(sync, { method: 'POST', headers: { ...headers, origin: 'https://other.example' } }))
+      .status,
+    403,
+  )
+  assert.equal((await get(sync, { method: 'POST', headers })).status, 503)
+  const { createHmac } = await import('node:crypto')
+  const poll = async () => {
+    const body = JSON.stringify({ source: 'doc-worker', sent: Date.now(), command: 'poll' })
+    const signature = createHmac('sha256', 'a'.repeat(64)).update(body).digest('hex')
+    return (
+      await get('/api/doc-worker', {
+        method: 'POST',
+        headers: { 'x-report-signature': signature },
+        body,
+      })
+    ).json()
+  }
+  assert.equal((await get('/api/doc-worker', { method: 'POST', body: '{}' })).status, 403)
+  HEALTH.prepare("INSERT INTO mango_doc_checks VALUES(?, '{}')").bind(Date.now()).all()
+  // Schedule was initialized before the worker first connected.
+  HEALTH.prepare('UPDATE doc_schedule SET due=?')
+    .bind(Date.now() + 300000)
+    .all()
+  assert.equal((await poll()).job, null)
+  assert.equal((await get(sync, { method: 'POST', headers })).status, 202)
+  const { job } = await poll()
+  assert.equal(job.trigger, 'manual')
+  assert.equal((await (await get(sync, { headers })).json()).due, job.started + 7200000)
+  assert.equal((await poll()).job, null)
   for (const path of [
     '/',
     '/details',
@@ -92,7 +135,8 @@ test('only signed reports reach OAS, repeated uploads stay idempotent', async (t
   async function send(entry, key = REPORT_KEY) {
     const body = JSON.stringify({ sent: now, started: now - 1000, finished: now, report: {}, ...entry })
     const mac = createHmac('sha256', key).update(body).digest('hex')
-    return (await fetch(endpoint, { method: 'POST', headers: { 'X-Report-Signature': mac }, body })).status
+    return (await fetch(endpoint, { method: 'POST', headers: { 'X-Report-Signature': mac }, body }))
+      .status
   }
   assert.equal(await send({ source: 'mac' }, 'bad'), 403)
   assert.equal(await send({ source: 'mac', sent: now - 360000 }), 400)
@@ -110,7 +154,8 @@ test('only signed reports reach OAS, repeated uploads stay idempotent', async (t
 test('old addresses go straight to OAS without queries, POST bodies or API forwarding', async () => {
   const { redirect } = await import('../oas/redirect.mjs')
   const to = 'https://oas-example.oas.139.com'
-  const old = (path, method = 'GET') => redirect(new Request('https://old.example' + path, { method }), to)
+  const old = (path, method = 'GET') =>
+    redirect(new Request('https://old.example' + path, { method }), to)
   for (const path of ['/', '/details', '/overview', '/message-audit']) {
     const r = old(path + '?next=https://other.example')
     assert.equal(r.status, 302)

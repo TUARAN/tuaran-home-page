@@ -148,7 +148,12 @@ function render(runs) {
     const [day, clock] = time.format(run.started).split(' ')
     const stamp = el('th', day)
     stamp.scope = 'row'
-    stamp.append(el('small', clock))
+    stamp.append(
+      el(
+        'small',
+        clock + (run.trigger === 'manual' ? ' · 手动' : run.trigger === 'timer' ? ' · 自动' : ''),
+      ),
+    )
     const action = el('td', ''),
       button = el('button', '')
     button.type = 'button'
@@ -184,14 +189,87 @@ function render(runs) {
   }
 }
 
-let latest
+let latest,
+  schedule,
+  offset = 0,
+  syncTimer,
+  checking = false
+const syncButton = byId('doc-sync-now')
+const progress = byId('doc-sync-progress')
+async function updateSync(manual = false) {
+  if (!syncButton || (!manual && (document.hidden || root.closest('[hidden]')))) return
+  if (checking && !manual) return
+  const token = (checking = {})
+  clearTimeout(syncTimer)
+  if (manual) {
+    syncButton.disabled = true
+    progress.textContent = '正在提交同步请求…'
+  }
+  try {
+    const res = await fetch('/api/doc-sync', {
+      method: manual ? 'POST' : 'GET',
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    })
+    const data = await res.json()
+    if (token !== checking) return
+    if (!res.ok || !Number.isSafeInteger(data.due)) throw Error(data.error)
+    const finished = schedule?.started !== data.started || schedule?.phase !== data.phase
+    schedule = data
+    offset = data.now - Date.now()
+    const { phase, started, online, trigger } = data
+    const busy = phase === 'running' || phase === 'queued'
+    const label = trigger === 'manual' ? '手动' : '自动'
+    syncButton.disabled = busy || !online
+    syncButton.textContent =
+      phase === 'queued' ? '等待启动' : phase === 'running' ? '同步中…' : '立即同步'
+    progress.classList.toggle('busy', busy)
+    progress.textContent =
+      phase === 'queued'
+        ? '已提交，等待本机接收。启动后更新下次计划。'
+        : phase === 'running'
+          ? label + '同步中 · 正在检查四份文档'
+          : !online
+            ? '本机同步服务离线，恢复连接后可手动同步。'
+            : phase === 'failed'
+              ? '本轮未收到完整报告，请检查本机任务或重试。'
+              : phase === 'expired'
+                ? '本次请求超时，原计划保持不变。'
+                : phase === 'done'
+                  ? label + '检查已结束，各文档结果见记录。'
+                  : '同步服务在线'
+    if (started) byId('doc-last').textContent = time.format(Math.max(latest || 0, started))
+    if (finished && phase === 'done') refresh(filter, [null])
+    tick()
+  } catch (e) {
+    if (token !== checking) return
+    syncButton.disabled = true
+    progress.textContent =
+      e.message === 'offline' ? '本机同步服务离线，未启动。' : '暂时无法确认同步状态，正在重新连接。'
+  } finally {
+    if (token === checking) {
+      checking = false
+      syncTimer = setTimeout(
+        () => updateSync(),
+        ['queued', 'running'].includes(schedule?.phase) ? 2500 : 15000,
+      )
+    }
+  }
+}
+if (syncButton) {
+  syncButton.onclick = () => updateSync(true)
+  window.addEventListener('hashchange', () => updateSync())
+  document.addEventListener('visibilitychange', () => updateSync())
+  updateSync()
+}
 function tick() {
   if (document.hidden || !root || root.closest('[hidden]')) return
-  const { next, countdown, waiting, delayed } = syncClock(Date.now(), latest)
+  const { next, countdown, waiting, delayed } = syncClock(Date.now() + offset, latest, schedule?.due)
   byId('doc-due').textContent = time.format(next)
   byId('doc-countdown').textContent = countdown
   const hint = byId('doc-wait')
-  const stale = latest && Date.now() - latest > 150 * 60000
+  const stale = !schedule && latest && Date.now() - latest > 150 * 60000
   const message =
     latest === undefined
       ? ''
@@ -233,7 +311,8 @@ async function refresh(newFilter = filter, newPages = pages) {
     }
     render(data.runs)
     latest = data.latest
-    byId('doc-last').textContent = latest ? time.format(latest) : '暂无记录'
+    const last = Math.max(latest || 0, schedule?.started || 0)
+    byId('doc-last').textContent = last ? time.format(last) : '暂无记录'
     tick()
     statusLine.textContent = data.runs.length ? '' : latest ? '没有符合条件的记录' : '尚无检查记录'
     byId('doc-check-page').textContent = '第 ' + pages.length + ' 页 · 本页 ' + data.runs.length + ' 次'

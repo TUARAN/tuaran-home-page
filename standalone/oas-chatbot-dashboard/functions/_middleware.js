@@ -149,10 +149,11 @@ async function route({ request, env, next }) {
     if (!visit && (await limited(env, request, sign, 'login')))
       return new Response(null, { status: 429, headers })
   }
+  const syncNow = path === '/api/doc-sync' && request.method === 'POST'
   const grading = path === '/api/mango-review' && request.method === 'POST'
   const testing = path === '/api/mango-trial' && request.method === 'POST'
   const lookup = path === '/api/mango-user' && request.method === 'POST'
-  if (request.method === 'POST' && !lookup && !testing && !grading && !visit) {
+  if (request.method === 'POST' && !syncNow && !lookup && !testing && !grading && !visit) {
     if (url.pathname === '/logout') return redirect('', '/login')
     if (
       url.pathname !== '/login' ||
@@ -176,7 +177,7 @@ async function route({ request, env, next }) {
     )
   }
 
-  if (!read && !lookup && !testing && !grading && !visit) return new Response(null, { status: 405, headers })
+  if (!read && !syncNow && !lookup && !testing && !grading && !visit) return new Response(null, { status: 405, headers })
   const raw =
     request.headers
       .get('cookie')
@@ -211,6 +212,12 @@ async function route({ request, env, next }) {
   if (visit) {
     if (await limited(env, request, sign, 'visit')) return new Response(null, { status: 429, headers })
     return next()
+  }
+  if (path === '/api/doc-sync' && (read || syncNow)) {
+    if (!admin || !env.docSchedule) return new Response(null, {status:403,headers})
+    if (syncNow && (url.search || request.body)) return new Response(null,{status:400,headers})
+    const state = env.docSchedule(syncNow ? 'request' : 'status')
+    return Response.json(state,{status: state.error ? 503 : syncNow ? 202 : 200,headers})
   }
   if (grading) {
     if (await limited(env, request, sign, 'grade')) return new Response(null, { status:429, headers })

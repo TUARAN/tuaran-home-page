@@ -798,6 +798,10 @@ h1 {
   .arch-examples label { font-size: 13px; padding: 7px; }
 }
 #doc-checks { margin: 22px 0; font-size: 14px; line-height: 1.65; }
+#doc-checks .doc-actions { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+#doc-sync-now:disabled { opacity:.65; cursor:default; }
+#doc-checks #doc-sync-progress { margin-bottom:12px; }
+#doc-checks #doc-sync-progress.busy { color:var(--accent-2); }
 #doc-checks h3 { margin-bottom: 8px; }
 #doc-checks p { color: var(--muted); margin: 4px 0; overflow-wrap: anywhere; }
 #doc-checks .pulse-head { align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }

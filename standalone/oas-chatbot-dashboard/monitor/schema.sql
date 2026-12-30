@@ -53,3 +53,14 @@ CREATE TABLE IF NOT EXISTS mango_review (
   avoidable INTEGER CHECK(avoidable IN(0,1)),
   wasted INTEGER CHECK(wasted IN(0,1))
 ) WITHOUT ROWID;
+
+-- One schedule shared by all dashboard sessions and the signed collector.
+CREATE TABLE IF NOT EXISTS doc_schedule (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  requested INTEGER,
+  started INTEGER,
+  due INTEGER NOT NULL,
+  heartbeat INTEGER,
+  phase TEXT NOT NULL DEFAULT 'idle',
+  trigger TEXT
+);

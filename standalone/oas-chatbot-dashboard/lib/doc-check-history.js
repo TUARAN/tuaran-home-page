@@ -33,8 +33,8 @@ export async function docCheckHistory(url, env, headers) {
     .bind(cursor === null ? Number.MAX_SAFE_INTEGER : Number(cursor), limit + 1)
     .all()
   const runs = results.slice(0, limit).map(({ started, report }) => {
-    const { biz, play, requirements, tests } = JSON.parse(report)
-    return legacy ? { started, biz, play } : { started, biz, play, requirements, tests }
+    const { biz, play, requirements, tests, trigger } = JSON.parse(report)
+    return legacy ? { started, biz, play } : { started, biz, play, requirements, tests, trigger }
   })
   if (legacy) return Response.json(runs, { headers })
   const latest =

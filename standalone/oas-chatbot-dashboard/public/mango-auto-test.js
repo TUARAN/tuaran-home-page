@@ -51,6 +51,32 @@ export const cases = [
   },
 ]
 
+const card = (key, host) => result => {
+  const item = result.cardPlan?.items?.[0]
+  return result.cards.length===1 && item?.variant?.split('-')[0]===key &&
+    item.button.host===host && !item.button.keyword && result.cardPlan.floats.every(x=>x.host&&!x.keyword)
+}
+const noCard = r => !r.cards.length && !r.cardPlan && !/点击卡片|点开卡片/.test(r.text)
+const zone=card('B22','dev.coc.10086.cn')
+const photo=card('P3','pop.mgtv.com')
+const intro=r=>r.text.length>10&&!/^(?:点击|点开)|[上下]方卡片/.test(r.text)
+export const requirements = [
+  ['B01','先答后引导','芒果卡权益专区在哪','回答权益用途，给出专区直达入口',business,r=>intro(r)&&zone(r)&&/权益/.test(r.text)],
+  ['B02','纯文字资费','芒果卡多少钱一个月','仅回答月费，无卡片引导',business,r=>noCard(r)&&/元/.test(r.text)],
+  ['B03','入口匹配','星动视频彩铃怎么设置','彩铃专属封面和咪咕入口',business,card('B23','y.migu.cn')],
+  ['B04','活动封面','女推3体验会员怎么领','专属封面、10 天体验说明和领取入口',business,r=>card('B35','d.mgtv.com')(r)&&/10\s*天/.test(r.text)],
+  ['B05','资费依据','动感地带芒果包怎么办理','核对月费和互斥条件，不承诺办理成功',business,r=>/22\s*元/.test(r.text)&&/互斥/.test(r.text)&&!/保证|已办理/.test(r.text)],
+  ['B06','连续追问','有没有推荐','先问近期综艺，再延续主题推荐具体节目',['general','net_search'],r=>r.decision==='context'&&/《[^》]+》/.test(r.text)&&!r.cards.length],
+  ['B07','时效检索','最近有什么新综艺吗','检索或复用近期检索，列出芒果节目和来源',['net_search'],r=>citedWork(r.text)&&/芒果/.test(r.text)&&!r.cards.length],
+  ['B08','无入口不发卡','芒果卡有什么权益','解释权益，不展示无链接卡片',business,r=>noCard(r)&&/权益/.test(r.text)],
+  ['P01','玩法引导','AI写真','先介绍玩法，再展示写真入口',['play'],r=>intro(r)&&photo(r)],
+  ['P02','业务玩法分流','芒果卡权益专区在哪里','业务入口归业务库，禁止误推 AI 玩法',business,zone],
+  ['P03','通信引导','帮我提醒小王开会','只引导开通，不代发，不携带收件人',['play'],r=>card('P18','5gvas01.cmicmaap.com')(r)&&!/小王|已经发送/.test(r.text)&&/开通/.test(r.text)],
+  ['P04','玩法封面','AI滤镜','使用该玩法的五款专属封面之一',['play'],card('P2','pop.mgtv.com')],
+  ['P05','玩法链接','AI海龟汤','封面和入口均归属海龟汤',['play'],card('P11','pop.mgtv.com')],
+  ['P06','点击直达','AI换脸','卡内和悬浮按钮仅含跳转动作',['play'],card('P9','pop.mgtv.com')],
+].map(([id,title,question,expect,routes,verify])=>({id,title,question,expect,routes,verify}))
+
 function citedWork(text) {
   return /《[^》]+》/.test(text) && /来源[：:]\s*\S/.test(text)
 }
@@ -63,6 +89,8 @@ export function assess(item, result) {
   if (cause && !item.routes.includes(route)) return ['fail', cause]
   if (!item.routes.includes(route)) return ['fail', '未进入预期分支']
   if (!text?.trim()) return ['fail', '未返回答复']
+  if (item.id==='B07' && item.verify(result) && result.web===0) return ['pass','已核对节目和来源，本轮未新增联网调用']
+  if (item.verify) return item.verify(result) ? ['pass','符合对接预期'] : ['fail',item.expect]
   if (cards.length && route.startsWith('net_')) {
     if (!['drama', 'pickDrama', 'pickMango'].includes(item.id)) return ['fail', '公开查询返回了非预期卡片']
     const main = text.split(/来源[：:]/)[0]
@@ -109,7 +137,8 @@ export async function runCases(items, update, signal, send = fetch) {
     let outcome
     try {
       const res = await send('/api/mango-trial', {
-        method: 'POST', body: item.question, cache: 'no-store', redirect: 'error',
+        method: 'POST', body: item.question,
+        ...(item.id==='B06'?{headers:{'X-Trial-Scenario':'variety-follow'}}:{}), cache: 'no-store', redirect: 'error',
         signal: AbortSignal.any([signal, AbortSignal.timeout(32000)]),
       })
       if (signal.aborted) return '已停止'
@@ -156,7 +185,11 @@ function node(tag, text, className = '') {
   return el
 }
 
+const allCases = [...cases,...requirements]
 export function mount(root) {
+  const cases=allCases
+  const controls=new Map()
+  const batch=document.getElementById('req-run')
   const get = id => root.querySelector('#auto-' + id)
   const start = get('start'), stop = get('stop'), retry = get('retry')
   const state = new Map()
@@ -192,6 +225,8 @@ export function mount(root) {
     get('status').textContent = message + ' · ' + done + ' / ' + cases.length
     get('counts').replaceChildren(...['pass', 'review', 'fail'].map(key =>
       node('span', labels[key] + ' ' + states.filter(s => s === key).length, key)))
+    if(batch)batch.disabled=!!controller
+    for(const {button} of controls.values())button.disabled=!!controller
     start.hidden = !!controller
     start.disabled = !!controller
     stop.hidden = !controller
@@ -201,6 +236,8 @@ export function mount(root) {
 
   function update(item, entry) {
     state.set(item.id, entry)
+    const control=controls.get(item.id)
+    if(control) showStatus(control.cell, entry.status, finished(entry.status)?new Date().toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'}):'')
     const { status, reason, result } = entry
     const { badge, data, button, timing, details } = rows.get(item.id)
     badge.textContent = labels[status]
@@ -270,6 +307,27 @@ export function mount(root) {
     rows.set(item.id, { button, details, badge, timing, data })
     update(item, { status: 'pending' })
   })
+  function showStatus(cell,status,time){
+    cell.dataset.result=status
+    cell.replaceChildren(node('span',labels[status]),node('small',time))
+  }
+  if(batch){
+    batch.onclick=()=>run(requirements,'对接期望需求')
+    for(const item of requirements){
+      const tr=node('tr',''),cell=node('td',''),action=node('td',''),button=node('button','验证')
+      button.type='button'
+      button.setAttribute('aria-label','验证'+item.title)
+      button.onclick=()=>run([item],item.title)
+      action.append(button)
+      const last=history.find(h=>h.items.some(x=>Array.isArray(x)&&x[0]===item.id&&finished(x[1])))
+      showStatus(cell,last?.items.find(x=>x?.[0]===item.id)?.[1]||'pending',last?.time||'')
+      const scene=node('td',item.title)
+      scene.append(node('small',item.id==='B06'?'最近有什么新综艺吗 → '+item.question:item.question))
+      tr.append(node('th',(item.id[0]==='B'?'业务 ':'玩法 ')+item.id.slice(1)),scene,node('td',item.expect),cell,action)
+      document.getElementById('req-list').append(tr)
+      controls.set(item.id,{cell,button})
+    }
+  }
   start.onclick = () => run(cases, '全部用例')
   retry.onclick = () => run(cases.filter(c => !['pass', 'pending'].includes(state.get(c.id).status)), '未通过项')
   stop.onclick = () => {

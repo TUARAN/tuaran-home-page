@@ -1,0 +1,38 @@
+import fs from 'node:fs'
+import {randomUUID} from 'node:crypto'
+import assert from 'node:assert/strict'
+import {guard} from './guard.mjs'
+import {router} from './next.mjs'
+import {compose} from './card-runtime.mjs'
+import {current} from './corpus.mjs'
+const {gateway}=JSON.parse(fs.readFileSync('../../openclaw.json'))
+const key=randomUUID(), run=guard(router(gateway.auth.token,key),key)
+const sender='trial-'+randomUUID()
+async function ask(text){
+ const e={text,sender,started:Date.now(),contributionID:randomUUID()}
+ const r=await run(e)
+ console.log(e.branch,e.safety.web,r.cards?.length||0,r.text.slice(0,80))
+ assert.doesNotMatch(r.text,/上下方|[上下]方卡片|点「怎么进专区」/)
+ return {...r,e}
+}
+const first=await ask('最近有什么新综艺吗')
+assert.equal(first.e.branch,'net_search')
+assert(first.e.safety.web && first.text.includes('《'))
+const more=await ask('有没有推荐')
+assert(['net_search','general'].includes(more.e.branch))
+assert(more.e.safety.history && more.text.includes('《'))
+const mango=await ask('芒果的呢')
+assert(!mango.e.safety.web && mango.text.includes('芒果TV'))
+const benefits=await ask('芒果卡有什么权益')
+assert(!benefits.cards?.length&&!benefits.e.safety.web)
+const db=current()
+for(const id of [15,22,23,24,25,28,29,35]){
+ const r=await ask(db.business[id-1].name)
+ assert.equal(r.cards?.length,1)
+ const body=compose({...r.e,sender:'tel:+8610000000000'},r.text,'demo',r.cards)
+ for(const k of ['bodyText','h5BodyText','iosBodyText']){
+ const a=body[k].contents[0].message.generalPurposeCard.content.suggestions[0]
+ assert(a.action.urlAction.openUrl.url.startsWith('https://')&&!a.reply)
+ }
+}
+console.log('PASS')

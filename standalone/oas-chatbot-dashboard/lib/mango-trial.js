@@ -18,7 +18,9 @@ export async function trial(request, env, headers, send = fetch) {
   const signer = await crypto.subtle.importKey('jwk', key, 'Ed25519', false, ['sign'])
   const position = request.headers.get('X-Preview-Button')
   if (position && !['card','float'].includes(position)) return fail(400)
-  const body = JSON.stringify({ ts: Date.now(), id: crypto.randomUUID(), text, ...(position ? {position} : {}) })
+  const scenario = request.headers.get('X-Trial-Scenario')
+  if(scenario && (scenario!=='variety-follow'||position||text!=='有没有推荐')) return fail(400)
+  const body = JSON.stringify({ ...(scenario?{scenario}:{}), ts: Date.now(), id: crypto.randomUUID(), text, ...(position ? {position} : {}) })
   const signature = await crypto.subtle.sign('Ed25519', signer, new TextEncoder().encode(body))
   try {
     const res = await send('https://' + host + '/api/mango/preview-v1', {

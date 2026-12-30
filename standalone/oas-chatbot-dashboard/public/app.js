@@ -317,7 +317,7 @@
     $('#mango-menu').hidden = !mango;
     const project = mango ? '#openclaw-demo' : '#monitor';
     const section = mango
-      ? (target.id === view ? 'mango-services' : target.closest('#mango-versions, #mango-inventory, #mango-services, #mango-architecture, #mango-harness, #mango-auto-test')?.id || 'demo-title')
+      ? (target.id === view ? 'mango-services' : target.closest('#mango-requirements, #mango-versions, #mango-inventory, #mango-services, #mango-architecture, #mango-harness, #mango-auto-test')?.id || 'demo-title')
       : view;
     let title = '站点更新日志';
     document.querySelectorAll('.workspace-nav a').forEach((link) => {

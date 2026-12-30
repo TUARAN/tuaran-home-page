@@ -797,3 +797,15 @@ h1 {
   #doc-checks thead th:last-child { width: 40px; }
   #doc-checks .filter { padding: 6px 9px; }
 }
+
+#mango-requirements { scroll-margin-top: 125px; padding-block: 24px; }
+#mango-requirements p { color:var(--muted); font-size:14px; line-height:1.7 }
+.req-scroll { overflow:auto; border:1px solid var(--line); border-radius:12px }
+.req-scroll table { width:100%; min-width:760px; border-collapse:collapse; font-size:14px; text-align:left }
+.req-scroll :is(th,td) { padding:12px; text-align:left; border-bottom:1px solid var(--line); white-space:normal; line-height:1.55 }
+.req-scroll tr:hover,.req-scroll thead { background:var(--surface-2) }
+.req-scroll td:nth-child(3) { width:42% }
+.req-scroll small { display:block; color:var(--muted) }
+.req-scroll [data-result="pass"] {color:var(--accent-2)}
+.req-scroll [data-result="fail"] {color:#cd503a}
+.req-scroll button {color:var(--accent-2); background:none; border:0; cursor:pointer}

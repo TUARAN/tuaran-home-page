@@ -10,9 +10,12 @@ const db = current()
 const rows = sources(db, load('approved.json'))
 for (const row of rows) if (row.kind === 'play') row.href = db.play.find((x) => x.name === row.name)?.row[4]
 const { matched, newRows } = load('extra.json')
+const links = load('verified-links.json')
+for (const row of rows) if (row.kind === 'business' && links[row.key]?.question === row.question)
+  row.href = links[row.key].href
 // Order tracking is a self-service page. Never ask for account verification in chat.
 const order = rows.find((r) => r.key === 'B28' && r.name === '号卡订单查询')
-if (order) order.href = newRows.find((v) => v[0] === order.name)?.[4]
+if (order && order.href !== newRows.find((v) => v[0] === order.name)?.[4]) delete order.href
 const optional = (f) => (existsSync(new URL(f, import.meta.url)) ? load(f) : {})
 const copies = optional('card-drafts.json')
 const groups = optional('cover-groups.json')
@@ -47,7 +50,7 @@ export function arrange(event, result) {
   if (declinesCard(event.text) || event.postback?.result === 'detail' || session?.skipOffers)
     return { text: result.fallback || result.text }
   let names = result.cards
-  if (!names?.length && /^business/.test(event.branch) && !event.postback && event.businessKey) {
+  if (!names?.length && /^business/.test(event.branch) && (!event.postback || (event.postback.source === 'menu' && event.postback.result === 'matched')) && event.businessKey) {
     const row = rows.find((x) => x.key === event.businessKey)
     if (row && available(row.name)) names = [row.name]
   }
@@ -75,3 +78,6 @@ export function compose(event, text, id, names) {
     h5BodyText: message(p, id, true),
   }
 }
+
+import { catalog as offerCatalog } from './mango-offer.mjs'
+export const offerRows = offerCatalog(rows.filter(row=>row.key!=='B35' && row.href),load('approved.json'))

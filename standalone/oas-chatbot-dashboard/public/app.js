@@ -304,6 +304,25 @@
     });
   }
 
+  function initDirectory() {
+    const toggle = $('#directory-toggle');
+    const directory = $('#project-directory');
+    const expanded = () => toggle.getAttribute('aria-expanded') === 'true';
+    toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(!expanded())));
+    document.addEventListener('click', (event) => {
+      if (expanded() && !toggle.contains(event.target) &&
+          (!directory.contains(event.target) || event.target.closest('a'))) {
+        toggle.setAttribute('aria-expanded', 'false');
+      }
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && expanded()) {
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.focus();
+      }
+    });
+  }
+
   function showWorkspace() {
     const target = document.getElementById(window.location.hash.slice(1));
     const view = target?.closest('[data-view]')?.dataset.view || 'monitor';
@@ -313,6 +332,9 @@
     document.querySelector('.query-bar').hidden = !['monitor', 'evaluation'].includes(view);
     const mango = view === 'openclaw-demo';
     const log = view === 'iterations';
+    $('#directory-toggle').hidden = log;
+    $('#directory-toggle').setAttribute('aria-expanded', 'false');
+    $('#project-directory').hidden = log;
     $('#chatbot-menu').hidden = mango || log;
     $('#mango-menu').hidden = !mango;
     const project = mango ? '#openclaw-demo' : '#monitor';
@@ -452,6 +474,7 @@
     renderTests();
     renderChapters();
     initCharts();
+    initDirectory();
     // A repeated fragment click does not emit hashchange.
     document.addEventListener('click', (event) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

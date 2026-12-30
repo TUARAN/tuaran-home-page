@@ -1,0 +1,31 @@
+// Run in isolation with the release's real window and dispatch. No delivery worker.
+import { router } from './next.mjs'
+import { guard } from './guard.mjs'
+import { randomUUID } from 'node:crypto'
+import assert from 'node:assert/strict'
+const key = randomUUID()
+let calls = 0
+const run = guard(
+  router('', key, async () => {
+    calls++
+    return JSON.stringify({ route: 'B10' })
+  }),
+  key,
+)
+async function send(text) {
+  const event = { sender: 'tel:+8610000000000', text, contributionID: randomUUID(), started: Date.now() }
+  const result = await run(event)
+  return { event, result }
+}
+await send('你是谁')
+await send('你能干嘛')
+const first = await send('芒果卡优势')
+assert.match(first.result.text, /会员/)
+const count = calls
+for (const expected of [/可领权益/, /10086/, /10086/]) {
+  const { event, result } = await send('我是广东号码')
+  assert.equal(event.branch, 'business_static')
+  assert.equal(event.safety.history, true)
+  assert.match(result.text, expected)
+  assert.equal(calls, count)
+}

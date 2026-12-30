@@ -222,24 +222,25 @@ function renderApprovals({ items, archive, now }) {
     }
   }
   for (const row of items) {
-    const card = el('article', '')
-    const heading = el(
-      'strong',
-      sourceName(row.key) + ' · ' + riskLabels[row.risk] + ' · ' + approvalLabels[row.state],
-    )
-    heading.dataset.risk = row.risk
-    card.append(heading, el('small', '快照 ' + row.snapshot + ' · ' + time.format(row.created)))
-    card.append(
-      el('p', '影响范围 · ' + row.impact.join('；')),
-      el('p', '建议 · ' + row.suggestion),
-      el('p', '验收 · ' + row.check),
-    )
+    const tr = el('tr', '')
+    const source = sourceCell({ name: sourceName(row.key), snapshot: row.snapshot })
+    source.append(el('small', time.format(row.created)))
+    const status = el('td', '')
+    const risk = el('strong', riskLabels[row.risk])
+    risk.dataset.risk = row.risk
+    status.append(risk, el('div', approvalLabels[row.state]))
+    const impact = el('td', '')
+    for (const change of row.impact) impact.append(el('div', change))
+    const proposal = el('td', '')
+    const suggestion = el('div', row.suggestion)
+    proposal.append(suggestion, el('small', '验收 · ' + row.check))
+    const result = el('td', '')
     const actions = el('div', '')
     actions.className = 'doc-actions'
     if (row.state === 'waiting') {
-      const clock = el('span', row.edited ? '修改后需明确同意' : '高风险需人工同意')
+      const clock = el('small', row.edited ? '修改后需明确同意' : '高风险需人工同意')
       if (row.deadline) clock.dataset.deadline = row.deadline
-      card.append(clock)
+      status.append(clock)
       const submit = (action, suggestion) =>
         loadApprovals({ id: row.id, revision: row.revision, action, suggestion })
       const edit = () => {
@@ -247,28 +248,34 @@ function renderApprovals({ items, archive, now }) {
         field.value = row.suggestion
         field.maxLength = 300
         field.setAttribute('aria-label', sourceName(row.key) + '修改建议')
+        suggestion.replaceChildren(field)
         actions.replaceChildren(
-          field,
           el('small', '保存后停止默认同意，需重新确认。请勿填写链接、账号或个人信息。'),
           decisionButton('保存建议', () => submit('edit', field.value)),
           decisionButton('取消', () => {
-            field.remove()
+            suggestion.textContent = row.suggestion
+            showActions()
             loadApprovals()
           }),
         )
         field.focus()
       }
-      actions.append(
-        decisionButton('同意', () => submit('approve')),
-        decisionButton('驳回', () => submit('reject')),
-        decisionButton('修改建议', edit),
-      )
-    } else
-      actions.append(el('small', modeLabel(row) + (row.decided ? ' · ' + time.format(row.decided) : '')))
-    card.append(actions)
-    approvalBox.append(card)
+      const showActions = () =>
+        actions.replaceChildren(
+          decisionButton('同意', () => submit('approve')),
+          decisionButton('驳回', () => submit('reject')),
+          decisionButton('修改建议', edit),
+        )
+      showActions()
+      result.append(actions)
+    } else {
+      result.textContent = modeLabel(row)
+      if (row.decided) result.append(el('small', time.format(row.decided)))
+    }
+    tr.append(source, status, impact, proposal, result)
+    approvalBox.append(tr)
   }
-  if (!items.length) approvalBox.append(el('p', '当前没有可审批的差异。读取异常的来源保留原基线。'))
+  if (!items.length) emptyTable(approvalBox, 5, '当前没有可审批的差异。读取异常的来源保留原基线。')
   const body = byId('doc-approval-log')
   body.replaceChildren()
   if (!archive.length) emptyTable(body, 6, '暂无审批记录')
@@ -326,6 +333,7 @@ async function loadApprovals(input) {
       : '低风险 30 分钟、中风险 2 小时未操作默认同意。高风险和修改后的建议须明确同意。'
   } catch (e) {
     retryAfter = Date.now() + 15000
+    if (!approvalBox.children.length) emptyTable(approvalBox, 5, '审批数据暂不可用')
     approvalStatus.textContent = e.message.startsWith('审批')
       ? e.message
       : '暂时无法核对审批状态，请刷新后重试。'

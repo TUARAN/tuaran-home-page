@@ -1,3 +1,4 @@
+import { permitsReport, reconcile } from './doc-approval.mjs'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 // Separate from login and the Ed25519 audit feed. Accept only the two local report formats.
@@ -32,6 +33,7 @@ export function receiveReport(request, raw, env, now = Date.now()) {
     return 400
   const db = env.HEALTH
   if (source === 'docs' && report.biz?.state && report.play?.state) {
+    if (!permitsReport(db, started, report)) return 409
     db.batch([
       db
         .prepare(
@@ -39,6 +41,7 @@ export function receiveReport(request, raw, env, now = Date.now()) {
         )
         .bind(started, JSON.stringify(report)),
     ])
+    reconcile(db, now)
   } else if (
     ['mac', 'mac-prod'].includes(source) &&
     Number.isSafeInteger(finished) &&

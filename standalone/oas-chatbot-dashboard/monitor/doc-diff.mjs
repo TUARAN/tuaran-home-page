@@ -155,6 +155,10 @@ export function compare(kind, base, latest) {
     } else changes.push(label + '有变化')
   }
   if (changes.length) review = true
+  let copyOnly = true
+  const clean = (value) => value.normalize('NFKC').replace(/[，。！？、,!?\s]/g, '')
+  const sensitive =
+    /[0-9@:/]|资费|收费|套餐|免费|权益|开通|办理|承诺|保证|取消|有效期|隐私|认证|密码|号码|验证码|身份|支付|链接|https?/i
   for (const [key, row] of cur.map) {
     const before = prev.map.get(key)
     if (!before) {
@@ -168,6 +172,14 @@ export function compare(kind, base, latest) {
     )
     if (before.ref !== row.ref) fields.push('顺序')
     if (!fields.length) continue
+    for (const field of fields) {
+      const i = row.fields.indexOf(field)
+      if (i < 0) continue
+      const a = before.values[i],
+        b = row.values[i]
+      if (sensitive.test(a) || sensitive.test(b)) review = true
+      if (!field.includes('关键词') && clean(a) !== clean(b)) copyOnly = false
+    }
     edited++
     if (
       row.common ||
@@ -184,6 +196,7 @@ export function compare(kind, base, latest) {
     }
   return {
     ...(cur.meta.externalCases && !prev.meta.externalCases ? { reason: 'migration' } : {}),
+    ...(!review && changes.length && copyOnly ? { copyOnly: true } : {}),
     count: cur.count,
     covers: cur.covers,
     base: prev.version,

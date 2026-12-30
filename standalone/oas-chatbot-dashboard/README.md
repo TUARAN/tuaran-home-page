@@ -95,3 +95,12 @@ UAT 安装时可在本机凭证 JSON 加入 `UAT_MODEL_KEY`。每轮使用该凭
 - 业务和玩法只有经评估确认的低风险措辞、同义词可按原流程自动更新。对 `node monitor/doc-record.mjs RUN biz` 依次追加 `working copy` 和 `testing copy`，玩法改用 play。遇业务规则、链接、权益、素材、增删或迁移，保留待确认。测试失败登记 `rejected check`，不可发布登记 `pending offline`。
 - 隔离回归、线上核验通过后在 `runs/RUN/` 写入 `biz.verified.md` 和 `biz.release.json`（玩法用 play）。JSON 要有 started、kind、base、snapshot（本轮 version）、version（实际发布版本）、at（上线核验毫秒时间）、rollback（私有回滚点）、regression 和 online（均为 true）。再登记 `published copy`。登记命令只记结果，不执行部署。报告仅携带版本、快照、时间和证据摘要，不传回滚点或原文。上报失败时重试同一 RUN，不重复上线。签名上报成功才推进基线。
 - 部署时保留线上已有的工程迭代分页与独立验收记录。文档发布从签名报告读取，旧记录缺少版本凭证时明确标出。
+
+### 四文档审批与执行
+
+OAS 启动时从 monitor/schema.sql 创建审批表。看板、静态资源、functions、lib、oas 和 schema 必须一起更新，保留线上数据库、分页与增量迭代记录。先验证只读账号被拒绝、管理员可查看、签名领取可用，再启用 Mac。旧报告缺少敏感值检查标记时走人工审批。
+
+- 每轮保留原报告。来源、基线、快照共同标识一次变更。低风险关键词等待 30 分钟，中风险标点或空白调整等待 2 小时。读取失败暂停，高风险或修改后的建议需人工同意。审批和抓取使用独立时钟。
+- Mac 私有采集目录保留原有采集服务。将 monitor 下 doc-job、doc-record、doc-worker、doc-dispatch、doc-diff、doc-plan、doc-queue、doc-tracking、send-report 模块及 lib/doc-cycle.js 和 bridge/doc-cutover.mjs 按目录复制到 cycle1533。单独每 30 秒从采集目录运行 node cycle1533/monitor/doc-dispatch.mjs。仅在 cycle1533/active 存在时领取，并向私有 trigger.url 发送空对象。移除开关可停领，已切换的版本仍须完成核验或回滚。票据、触发地址、原始差异及证据仅保存在私有目录。
+- 执行任务通过 doc-job.mjs take 恢复原单。按 working、testing 上报，回归通过并有同轮证据才允许 deploying。业务和玩法仅切换经验证的数据候选。真实实例须准备原入口、候选入口、回归结果及独立的 verify-live.mjs 探针，验证健康、就绪、签名、预览和队列。任一缺失停止切换。候选核验失败恢复旧入口再验证，回滚失败单独告警。需求与测评按 verified 验收，不能标为已上线。
+- 只有发布回执、切换结果、版本和快照匹配后才登记 published。上传失败重传原报告，禁止重复切换。归档保存建议、影响范围、决策方式、风险、阶段和版本，失败保留原基线。

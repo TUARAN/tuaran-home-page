@@ -99,10 +99,13 @@ function follow(row, action) {
       return row.reason === 'migration' ? '对照独立测评库核查迁移' : action
   }
 }
-function summary(row) {
+function summary(row, key) {
   const td = el('td', '')
   const state = el('span', labels[row.state] || '未知')
   state.className = 'doc-state'
+  if (row.version && ['review', 'assess', 'working', 'testing', 'pending'].includes(row.state)) {
+    state.dataset.approvalId = [key, row.base || 'initial', row.version].join('/')
+  }
   state.dataset.state = row.state
   td.append(state)
   const counts = measures.filter(([key]) => row[key] > 0).map(([key, title]) => title + ' ' + row[key])
@@ -139,6 +142,201 @@ function detail(key, name, row, action) {
     box.append(el('p', time.format(item.at) + ' · ' + labels[item.state] + ' · ' + item.note))
   return box
 }
+
+// Decisions are made by OAS. The browser only displays the server deadline.
+const approvalBox = byId('doc-decisions'),
+  approvalStatus = byId('doc-decision-status')
+const approvalLabels = {
+  waiting: '待确认',
+  paused: '读取异常，已暂停',
+  approved: '已同意，等待 Mac 领取',
+  rejected: '已驳回',
+  working: '开发中',
+  testing: '回归测试中',
+  deploying: '上线核验中',
+  verified: '已验收',
+  published: '已上线',
+  failed: '执行失败',
+  rolled_back: '已回滚',
+  rollback_failed: '回滚异常',
+  superseded: '快照已更新',
+}
+const riskLabels = { low: '低风险', medium: '中风险', high: '高风险' }
+const modeLabel = (row) =>
+  row.mode === 'timeout'
+    ? '超时同意'
+    : row.mode === 'manual'
+      ? row.state === 'rejected'
+        ? '人工驳回'
+        : '人工同意'
+      : '—'
+const sourceName = (key) => sources.find(([id]) => id === key)?.[1] || key
+let approvalOffset = 0,
+  approvalBusy = false,
+  approvalTimer,
+  retryAfter = 0
+function approvalTick() {
+  let due = false
+  for (const clock of approvalBox.querySelectorAll('[data-deadline]')) {
+    const seconds = Math.max(
+      0,
+      Math.ceil((Number(clock.dataset.deadline) - Date.now() - approvalOffset) / 1000),
+    )
+    clock.textContent = seconds
+      ? '距默认同意 ' +
+        [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+          .map((n) => String(n).padStart(2, '0'))
+          .join(':')
+      : '正在核对审批状态…'
+    if (!seconds) due = true
+  }
+  if (
+    due &&
+    Date.now() > retryAfter &&
+    !approvalBusy &&
+    !document.hidden &&
+    !approvalBox.querySelector('textarea')
+  )
+    loadApprovals()
+}
+function decisionButton(label, onClick) {
+  const button = el('button', label)
+  button.type = 'button'
+  button.className = 'filter'
+  button.onclick = onClick
+  return button
+}
+function renderApprovals({ items, archive, now }) {
+  approvalOffset = now - Date.now()
+  approvalBox.replaceChildren()
+  const lookup = new Map([...archive, ...items].map((row) => [row.id, row]))
+  for (const badge of root.querySelectorAll('[data-approval-id]')) {
+    const row = lookup.get(badge.dataset.approvalId)
+    if (!row) continue
+    badge.textContent = approvalLabels[row.state]
+    badge.dataset.state = row.state
+    if (items.includes(row) && row.state === 'waiting') {
+      const link = el('a', '处理审批')
+      link.href = '#doc-approval'
+      badge.append(el('br', ''), link)
+    }
+  }
+  for (const row of items) {
+    const card = el('article', '')
+    const heading = el(
+      'strong',
+      sourceName(row.key) + ' · ' + riskLabels[row.risk] + ' · ' + approvalLabels[row.state],
+    )
+    heading.dataset.risk = row.risk
+    card.append(heading, el('small', '快照 ' + row.snapshot + ' · ' + time.format(row.created)))
+    card.append(
+      el('p', '影响范围 · ' + row.impact.join('；')),
+      el('p', '建议 · ' + row.suggestion),
+      el('p', '验收 · ' + row.check),
+    )
+    const actions = el('div', '')
+    actions.className = 'doc-actions'
+    if (row.state === 'waiting') {
+      const clock = el('span', row.edited ? '修改后需明确同意' : '高风险需人工同意')
+      if (row.deadline) clock.dataset.deadline = row.deadline
+      card.append(clock)
+      const submit = (action, suggestion) =>
+        loadApprovals({ id: row.id, revision: row.revision, action, suggestion })
+      const edit = () => {
+        const field = el('textarea', '')
+        field.value = row.suggestion
+        field.maxLength = 300
+        field.setAttribute('aria-label', sourceName(row.key) + '修改建议')
+        actions.replaceChildren(
+          field,
+          el('small', '保存后停止默认同意，需重新确认。请勿填写链接、账号或个人信息。'),
+          decisionButton('保存建议', () => submit('edit', field.value)),
+          decisionButton('取消', () => {
+            field.remove()
+            loadApprovals()
+          }),
+        )
+        field.focus()
+      }
+      actions.append(
+        decisionButton('同意', () => submit('approve')),
+        decisionButton('驳回', () => submit('reject')),
+        decisionButton('修改建议', edit),
+      )
+    } else
+      actions.append(el('small', modeLabel(row) + (row.decided ? ' · ' + time.format(row.decided) : '')))
+    card.append(actions)
+    approvalBox.append(card)
+  }
+  if (!items.length) approvalBox.append(el('p', '当前没有可审批的差异。读取异常的来源保留原基线。'))
+  const body = byId('doc-approval-log')
+  body.replaceChildren()
+  if (!archive.length) emptyTable(body, 6, '暂无审批记录')
+  for (const item of archive) {
+    const tr = el('tr', '')
+    const detail = el('details', '')
+    detail.append(el('summary', '变更与过程'), el('p', item.impact.join('；')))
+    for (const e of item.events)
+      detail.append(
+        el(
+          'p',
+          time.format(e.at) +
+            ' · ' +
+            approvalLabels[e.state] +
+            (e.suggestion ? ' · ' + e.suggestion : ''),
+        ),
+      )
+    if (item.evidence) detail.append(el('small', '证据指纹 ' + item.evidence.slice(0, 12)))
+    const td = el('td', '')
+    td.append(detail, runButton(item.run || item.started, '关联需求', item.key))
+    tr.append(
+      sourceCell({ name: sourceName(item.key), snapshot: item.snapshot }),
+      el('td', riskLabels[item.risk]),
+      el('td', modeLabel(item)),
+      el('td', approvalLabels[item.state]),
+      el('td', item.version || '—'),
+      td,
+    )
+    body.append(tr)
+  }
+  approvalTick()
+}
+async function loadApprovals(input) {
+  if (approvalBusy || root.closest('[hidden]')) return
+  approvalBusy = true
+  clearTimeout(approvalTimer)
+  try {
+    const options = { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12000) }
+    if (input) {
+      const response = await fetch('/api/doc-approval', {
+        ...options,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      if (!response.ok) throw Error('审批未生效，请核对建议内容或刷新后检查最新状态。')
+    }
+    const response = await fetch('/api/doc-approval', options)
+    if (!response.ok) throw Error()
+    const data = await response.json()
+    if (!input && approvalBox.querySelector('textarea')) return
+    renderApprovals(data)
+    approvalStatus.textContent = input
+      ? '已保存，审批状态已更新。'
+      : '低风险 30 分钟、中风险 2 小时未操作默认同意。高风险和修改后的建议须明确同意。'
+  } catch (e) {
+    retryAfter = Date.now() + 15000
+    approvalStatus.textContent = e.message.startsWith('审批')
+      ? e.message
+      : '暂时无法核对审批状态，请刷新后重试。'
+  } finally {
+    approvalBusy = false
+    approvalTimer = setTimeout(() => {
+      if (!document.hidden && !approvalBox.querySelector('textarea')) loadApprovals()
+    }, 30000)
+  }
+}
+if (approvalBox) setInterval(approvalTick, 1000)
 
 let selectedRun = null,
   selectedSource = null
@@ -226,7 +424,11 @@ function renderRequirements(trace, plan) {
     badge.dataset.state = planItem.state
     state.append(badge)
     if (planItem.note !== badge.textContent) state.append(el('small', planItem.note))
-    if (planItem.risk !== 'clear' && planItem.action !== planItem.check && planItem.action !== planItem.work)
+    if (
+      planItem.risk !== 'clear' &&
+      planItem.action !== planItem.check &&
+      planItem.action !== planItem.work
+    )
       state.append(el('small', planItem.action))
     for (const step of item.progress) state.append(el('small', time.format(step.at) + ' · ' + step.note))
     if (item.release) state.append(el('small', item.release.version || '缺少发布凭证'))
@@ -330,7 +532,7 @@ function render(runs) {
       const hint = follow(row, action)
       if (hint) groups.set(hint, [...(groups.get(hint) || []), name])
       content.append(detail(key, name, row, hint))
-      return summary(row)
+      return summary(row, key)
     })
     for (const [hint, names] of groups) track.append(el('small', names.join('、') + ' · ' + hint))
     if (!groups.size) track.textContent = '—'
@@ -472,6 +674,7 @@ async function refresh(newFilter = filter, newPages = pages) {
       btn.classList.toggle('active', selected)
       btn.setAttribute('aria-pressed', String(selected))
     }
+    if (!approvalBox.querySelector('textarea')) loadApprovals()
     renderCycle(data)
     render(data.runs)
     latest = data.latest

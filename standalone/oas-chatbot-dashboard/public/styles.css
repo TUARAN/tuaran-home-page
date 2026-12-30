@@ -892,3 +892,17 @@ h1 {
 #doc-check-log .doc-selected-run, #doc-requirement-rows .doc-selected-run { background: var(--surface-2); }
 #doc-requirements + button { cursor: pointer; }
 #mango-requirements .doc-grid thead th:nth-child(2), #mango-requirements .doc-grid thead th:nth-child(3) { width: 25%; }
+
+#doc-decisions { display: grid; gap: 12px; margin: 12px 0 24px; }
+#doc-decisions article { padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+#doc-decisions small { display: block; color: var(--muted); }
+#doc-decisions [data-risk=high] { color: var(--blocked); }
+#doc-decisions [data-risk=medium] { color: var(--partial); }
+#doc-decisions [data-risk=low] { color: var(--pass); }
+#doc-decisions .doc-actions { margin-top: 10px; }
+#doc-decisions textarea { width: 100%; min-height: 96px; background: var(--bg); color: var(--ink); padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); }
+#doc-decisions [data-deadline] { color: var(--partial); font-variant-numeric: tabular-nums; }
+#doc-approval-log summary { color: var(--accent-2); cursor: pointer; }
+#doc-check-log a { color: var(--accent-2); font-size: 12px; }
+#doc-check-log [data-state="waiting"] { color: var(--partial); }
+#doc-check-log :is([data-state="approved"],[data-state="verified"]) { color: var(--pass); }

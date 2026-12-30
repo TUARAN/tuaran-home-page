@@ -48,6 +48,9 @@ export const docSync = `<div id="doc-checks" role="region" aria-labelledby="doc-
       <h3 id="doc-plan">差异与开发计划</h3>
       <p id="doc-plan-time"></p>
       <div id="doc-plan-list">正在读取四份文档的最新计划…</div>
+      <h3 id="doc-approval">变更审批 · 最新快照</h3>
+      <p id="doc-decision-status" role="status">正在核对审批状态…</p>
+      <div id="doc-decisions"></div>
       <h3 id="doc-history">同步与开发记录</h3>
       <div class="filter-bar" id="doc-check-filters" role="group" aria-label="筛选同步记录">
         <button type="button" class="filter active" data-filter="all" aria-pressed="true">全部</button>

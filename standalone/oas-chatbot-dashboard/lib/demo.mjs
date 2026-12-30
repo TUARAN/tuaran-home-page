@@ -46,10 +46,12 @@ export function renderDemo(privateView) {
     <nav class="section-links" aria-label="文档同步与迭代开发页内跳转">
       <a href="#doc-checks">文档同步</a>
       <a href="#doc-plan">差异与开发计划</a>
+      <a href="#doc-approval">变更审批</a>
       <a href="#doc-history">同步记录</a>
       <a href="#doc-requirements">本轮需求</a>
       <a href="#req-cases">固定回归用例</a>
       <a href="#req-results">验证结果</a>
+      <a href="#doc-archive">审批与执行记录</a>
       <a href="#doc-releases">文档发布</a>
       <a href="#mango-iterations">工程迭代</a>
       <a href="#mango-inventory">能力支撑</a>
@@ -73,6 +75,13 @@ export function renderDemo(privateView) {
     <p id="req-counts" role="status"></p>
     <p>历史基线 · 12 月 30 日 · expect1505 · 正式签名预览 14 / 14 通过（业务 8 条、玩法 6 条）</p>
     <p>本机最近验证仅保存状态和时间。运行后可从表内跳转查看本次答复和耗时。<a href="#mango-auto-test">打开自动测试 →</a></p>
+    <h3 id="doc-archive">审批与执行记录</h3>
+    <div class="doc-grid" role="region" tabindex="0" aria-label="审批与执行记录">
+      <table class="test-table" aria-labelledby="doc-archive">
+        <thead><tr><th scope="col">来源与快照</th><th scope="col">风险</th><th scope="col">审批方式</th><th scope="col">执行状态</th><th scope="col">版本</th><th scope="col">记录</th></tr></thead>
+        <tbody id="doc-approval-log"></tbody>
+      </table>
+    </div>
     ${mangoIterations}
   </section>` : ''}
   ${renderInventory(privateView)}

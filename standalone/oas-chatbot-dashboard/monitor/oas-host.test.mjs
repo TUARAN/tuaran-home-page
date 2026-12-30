@@ -59,6 +59,14 @@ test('OAS HTTP adapter protects assets, audit, history, previews and login', asy
   assert.match(mountLinks(privateAssets.get('/message-audit.js')[1]), /from '.\/lib\/audit-postback.js'/)
   assert.match(mountLinks(privateAssets.get('/doc-checks.js')[1]), /\/api\/dashboard\/api\/doc-checks/)
   const headers = { cookie: login.headers.get('set-cookie').split(';')[0], origin }
+  const approval = '/api/doc-approval'
+  assert.equal((await get(approval)).status, 401)
+  assert.equal((await get(approval, { headers })).status, 200)
+  assert.equal(
+    (await get(approval, { method: 'POST', headers: { ...headers, origin: 'https://other.example' } }))
+      .status,
+    403,
+  )
   const sync = '/api/doc-sync'
   assert.equal((await get(sync)).status, 401)
   const reader = await get('/login', {
@@ -68,6 +76,8 @@ test('OAS HTTP adapter protects assets, audit, history, previews and login', asy
   })
   const cookie = reader.headers.get('set-cookie').split(';')[0]
   assert.equal((await get(sync, { method: 'POST', headers: { cookie, origin } })).status, 403)
+  assert.equal((await get(approval, { headers: { cookie, origin } })).status, 403)
+  assert.equal((await get(approval, { method: 'POST', headers: { cookie, origin } })).status, 403)
   assert.equal(
     (await get(sync, { method: 'POST', headers: { ...headers, origin: 'https://other.example' } }))
       .status,
@@ -75,8 +85,8 @@ test('OAS HTTP adapter protects assets, audit, history, previews and login', asy
   )
   assert.equal((await get(sync, { method: 'POST', headers })).status, 503)
   const { createHmac } = await import('node:crypto')
-  const poll = async () => {
-    const body = JSON.stringify({ source: 'doc-worker', sent: Date.now(), command: 'poll' })
+  const poll = async (command = 'poll', run) => {
+    const body = JSON.stringify({ source: 'doc-worker', sent: Date.now(), command, run })
     const signature = createHmac('sha256', 'a'.repeat(64)).update(body).digest('hex')
     return (
       await get('/api/doc-worker', {
@@ -98,6 +108,33 @@ test('OAS HTTP adapter protects assets, audit, history, previews and login', asy
   assert.equal(job.trigger, 'manual')
   assert.equal((await (await get(sync, { headers })).json()).due, job.started + 7200000)
   assert.equal((await poll()).job, null)
+  const token = '7'.repeat(64)
+  const report = {
+    biz: { state: 'review', base: 'old', version: 'new', changes: ['B1 答案'] },
+    play: { state: 'same' },
+  }
+  const body = JSON.stringify({ source: 'docs', started: job.started, sent: Date.now(), report })
+  const signature = createHmac('sha256', 'a'.repeat(64)).update(body).digest('hex')
+  assert.equal(
+    (await get('/api/report', { method: 'POST', headers: { 'x-report-signature': signature }, body }))
+      .status,
+    204,
+  )
+  assert.equal((await poll('claim', { token })).task, null)
+  const {
+    items: [{ id, revision }],
+  } = await (await get(approval, { headers })).json()
+  const approve = () =>
+    get(approval, {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ id, revision, action: 'approve' }),
+    })
+  assert.equal((await approve()).status, 200)
+  assert.equal((await approve()).status, 409)
+  assert.equal((await poll('claim', { token })).task.mode, 'manual')
+  assert.equal((await poll('progress', { token, id, state: 'testing' })).task.state, 'testing')
+  assert.doesNotMatch(await (await get(approval, { headers })).text(), new RegExp(token))
   for (const path of [
     '/',
     '/details',

@@ -472,3 +472,18 @@ test('a challenge resumes only the immediately unresolved question, not the old 
   await run(4, '介绍一下她', [], { inspect, session })
   assert.deepEqual(inputs[2].history, [])
 })
+
+test('ambiguous plan follow-up uses the existing agent without passing personal amounts to search', async () => {
+  const { run, replies, queries } = setup()
+  const session = { plan: { active: true, base: { province: '广东', price: 99, gb: 35 }, recent: [] } }
+  await run(9, '你会建议我保留原来的还是改用新的？', [], {
+    session,
+    raw: '{"comparePlan":true}',
+    inspect(input) {
+      assert.deepEqual(input.plan.conditions, ['province', 'price', 'gb'])
+      assert.doesNotMatch(JSON.stringify(input.plan), /广东|99|35/)
+    },
+  })
+  assert.deepEqual(replies.at(-1), { comparePlan: true })
+  assert.deepEqual(queries, [])
+})

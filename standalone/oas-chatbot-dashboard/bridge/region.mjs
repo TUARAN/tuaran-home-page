@@ -7,6 +7,11 @@ const provinces = new Set(
 const number =
   /^(?:那|如果)?(?:我是|我用的是|我的|我是用的|我这边是|我是说)?(?:手机号码?|号码|归属地)?(?:归属地)?(?:是|在|为)?([\p{Script=Han}]{2,3}?)(?:省|市)?(?:的)?(?:移动)?(?:的)?(?:手机号码?|号码|号)?(?:呢|啊|呀|可以吗|也有吗|能办吗)?[?？!！。]*$/u
 
+export function numberProvince(text) {
+  const province = number.exec(text.trim())?.[1]
+  return provinces.has(province) && /号|归属地|移动/.test(text) ? province : undefined
+}
+
 export function regionReply(event, prior, contexts, user) {
   if (event.postback || !prior || !/^B(?:[1-5]|10|11)$/.test(prior.code)) return
   const turn = event.safety?.turn
@@ -18,8 +23,8 @@ export function regionReply(event, prior, contexts, user) {
   )
     return
   const text = event.text.trim()
-  const province = number.exec(text)?.[1]
-  if (!provinces.has(province) || !/号|归属地|移动/.test(text)) return
+  const province = numberProvince(text)
+  if (!province) return
   const rights = !text.includes('能办') && (prior.code === 'B10' || prior.code === 'B11')
   const repeats =
     prior.region === province && prior.regionRights === rights ? (prior.regionRepeats ?? 0) + 1 : 0

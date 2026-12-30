@@ -118,6 +118,7 @@ for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223', '
   const document = {
     addEventListener(name, handler) { handlers[name] = handler },
     querySelector: key => nodes[key] ??= {
+      querySelectorAll: () => key === '#mango-menu' ? menu.filter(link => link.hash.startsWith('#mango-') || link.hash === '#demo-title') : [],
       addEventListener(name, handler) { this[name] = handler },
       scrollIntoView() {},
       getAttribute(name) { return this[name] },
@@ -152,7 +153,7 @@ for (const id of ['meeting-1218', 'retest-1221', 'retest-1222', 'retest-1223', '
   }
   const charts = new Map()
   const echarts = { init: node => ({ resize() {}, setOption: option => charts.set(node, option) }) }
-  vm.runInNewContext(app, { document, fetch, Event, window: {
+  vm.runInNewContext(app, { document, fetch, Event, requestAnimationFrame() {}, window: {
     echarts,
     OAS_DASHBOARD_DATA: data, location,
     addEventListener(name, handler) { handlers[name] = handler },

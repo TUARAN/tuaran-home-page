@@ -49,8 +49,7 @@ export function renderDemo(privateView) {
       <a href="#doc-approval">变更审批</a>
       <a href="#doc-history">同步记录</a>
       <a href="#doc-requirements">本轮需求</a>
-      <a href="#req-cases">固定回归用例</a>
-      <a href="#req-results">验证结果</a>
+      <a href="#req-results">回归结果</a>
       <a href="#doc-archive">审批与执行记录</a>
       <a href="#doc-releases">文档发布</a>
       <a href="#mango-iterations">工程迭代</a>
@@ -68,13 +67,12 @@ export function renderDemo(privateView) {
         <tbody id="doc-requirement-rows"></tbody>
       </table>
     </div>
-    <div class="pulse-head"><h3 id="req-cases">固定回归用例</h3><button type="button" id="req-run">验证全部用例</button></div>
-    <p>14 条固定用例跨轮次复用，验证结果仅保存在当前浏览器，不代表本轮需求已验收。只做签名预览，不向手机发送消息。封面全量检查和真机点击需单独核验。</p>
-    <div class="req-scroll" tabindex="0" role="region" aria-label="对接需求验收表"><table><thead><tr><th>来源</th><th>场景</th><th>验收要求</th><th>本机最近验证</th><th>操作</th></tr></thead><tbody id="req-list"></tbody></table></div>
-    <h3 id="req-results">验证结果</h3>
-    <p id="req-counts" role="status"></p>
-    <p>历史基线 · 12 月 30 日 · expect1505 · 正式签名预览 14 / 14 通过（业务 8 条、玩法 6 条）</p>
-    <p>本机最近验证仅保存状态和时间。运行后可从表内跳转查看本次答复和耗时。<a href="#mango-auto-test">打开自动测试 →</a></p>
+    <div class="pulse-head">
+      <h3 id="req-results">固定回归结果</h3>
+      <a href="#req-cases">查看用例与验证详情 →</a>
+    </div>
+    <p id="req-counts" role="status">正在读取本机回归结果…</p>
+    <p>汇总当前浏览器最近 10 轮中各用例的最近一次判定，不能代替本轮需求验收。</p>
     <h3 id="doc-archive">审批与执行记录</h3>
     <div class="doc-grid" role="region" tabindex="0" aria-label="审批与执行记录">
       <table class="test-table" aria-labelledby="doc-archive">

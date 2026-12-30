@@ -323,6 +323,54 @@
     });
   }
 
+  // Menu order differs from document order. Measure the visible pane, including nested chapters.
+  function initMangoScroll() {
+    const menu = $('#mango-menu');
+    const pane = $('[data-view="openclaw-demo"]');
+    const bar = $('.workspace-bar');
+    const links = [...menu.querySelectorAll('a[href^="#"]')];
+    const sections = links.map(link => ({
+      link, target: document.getElementById(link.hash.slice(1)),
+    })).filter(item => item.target);
+    const inventory = document.getElementById('mango-inventory');
+    const documents = links.find(link => link.hash === '#mango-requirements');
+    if (inventory && documents) sections.push({ link: documents, target: inventory });
+    let scheduled = false;
+    function sync() {
+      scheduled = false;
+      if (pane.hidden || menu.hidden) return;
+      const line = Math.max(bar.getBoundingClientRect().bottom + 24,
+        parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) + 44 || 0);
+      const bottom = window.scrollY > 0 &&
+        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      let active = links[0], nearest = -Infinity;
+      for (const { link, target } of sections) {
+        const rect = target.getBoundingClientRect();
+        if (!rect.height || (target.id === 'mango-versions' && rect.bottom <= line)) continue;
+        if (rect.top > nearest && (rect.top <= line || bottom)) {
+          nearest = rect.top;
+          active = link;
+        }
+      }
+      if (!active || active.hasAttribute('aria-current')) return;
+      for (const link of links) link.removeAttribute('aria-current');
+      active.setAttribute('aria-current', 'location');
+    }
+    function schedule() {
+      if (scheduled || pane.hidden) return;
+      scheduled = true;
+      requestAnimationFrame(sync);
+    }
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    pane.addEventListener('toggle', schedule, true);
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(schedule);
+      observer.observe(pane);
+      for (const { target } of sections) observer.observe(target);
+    }
+  }
+
   function showWorkspace() {
     const target = document.getElementById(window.location.hash.slice(1));
     const view = target?.closest('[data-view]')?.dataset.view || 'monitor';
@@ -477,6 +525,7 @@
     renderChapters();
     initCharts();
     initDirectory();
+    initMangoScroll();
     // A repeated fragment click does not emit hashchange.
     document.addEventListener('click', (event) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

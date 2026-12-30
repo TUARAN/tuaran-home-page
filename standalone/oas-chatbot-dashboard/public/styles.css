@@ -644,6 +644,9 @@ h1 {
 }
 .auto-panel progress { display: block; margin: 12px 0; width: 100%; height: 8px; accent-color: var(--accent); }
 #auto-list { padding-block: 0; }
+#auto-list .auto-bar { padding-block: 14px; border-bottom: 1px solid var(--border); }
+#auto-list h3 { margin: 0; font-size: 16px; }
+#req-cases { border-top: 1px solid var(--border); scroll-margin-top: 20px; }
 #auto-list article, #auto-list summary { display: grid; gap: 16px; align-items: center; }
 #auto-list article { grid-template-columns: minmax(0, 1fr) auto; padding-block: 14px; align-items: start; }
 #auto-list article + article { border-top: 1px solid var(--border); }
@@ -845,17 +848,7 @@ h1 {
 #mango-requirements { padding-block: 24px 8px; }
 #mango-requirements .section-links { margin-block: 12px 22px; }
 #req-results { margin-top: 22px; }
-.req-scroll a { display: block; color: var(--accent-2); font-size: 13px; }
 #mango-requirements p { color:var(--muted); font-size:14px; line-height:1.7 }
-.req-scroll { overflow:auto; border:1px solid var(--line); border-radius:12px }
-.req-scroll table { width:100%; min-width:760px; border-collapse:collapse; font-size:14px; text-align:left }
-.req-scroll :is(th,td) { padding:12px; text-align:left; border-bottom:1px solid var(--line); white-space:normal; line-height:1.55 }
-.req-scroll tr:hover,.req-scroll thead { background:var(--surface-2) }
-.req-scroll td:nth-child(3) { width:42% }
-.req-scroll small { display:block; color:var(--muted) }
-.req-scroll [data-result="pass"] {color:var(--accent-2)}
-.req-scroll [data-result="fail"] {color:#cd503a}
-.req-scroll button {color:var(--accent-2); background:none; border:0; cursor:pointer}
 
 #doc-plan-list {
   display: grid;

@@ -118,7 +118,15 @@
           <progress id="auto-progress" aria-label="巡检进度" value="0"></progress>
           <p>依次测试，可能调用模型或联网。不下发短信，不计入消息审计。通过表示分流与答复要点匹配，时效和事实仍需人工核对。</p>
         </div>
-        <div id="auto-list"></div>
+        <div id="auto-list">
+          <div class="auto-bar"><h3>专项测试</h3><a href="#req-cases">跳到固定回归 ↓</a></div>
+          <div id="auto-special"></div>
+          <div class="auto-bar" id="req-cases">
+            <h3>固定回归用例</h3>
+            <button id="req-run" type="button" disabled>仅测固定回归</button>
+          </div>
+          <div id="auto-regression"></div>
+        </div>
         <details class="auto-history">
           <summary>本机巡检记录</summary>
           <p>此浏览器保留最近 10 轮的时间与判定，不保存答复正文。刷新或离开页面会中止正在执行的测试。</p>

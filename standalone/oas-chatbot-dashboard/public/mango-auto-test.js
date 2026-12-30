@@ -188,18 +188,29 @@ function node(tag, text, className = '') {
 const allCases = [...cases,...requirements]
 export function mount(root) {
   const cases=allCases
-  const controls=new Map()
+  const recent = new Map()
   const batch=document.getElementById('req-run')
   const get = id => root.querySelector('#auto-' + id)
   const start = get('start'), stop = get('stop'), retry = get('retry')
   const state = new Map()
   const rows = new Map()
   let controller
+  let scope = cases
   let history = []
   try {
     const entries = JSON.parse(localStorage.getItem(logKey))
     if (Array.isArray(entries)) history = entries.filter(e => e && typeof e.time === 'string' && Array.isArray(e.items)).slice(0, 10)
   } catch { /* Storage may be unavailable in a private browsing session. */ }
+
+  for (const item of requirements) {
+    for (const entry of history) {
+      const match = entry.items.find(pair => Array.isArray(pair) && pair[0] === item.id && finished(pair[1]))
+      if (match) {
+        recent.set(item.id, { status: match[1], time: entry.time })
+        break
+      }
+    }
+  }
 
   function renderHistory() {
     const list = get('log')
@@ -218,23 +229,25 @@ export function mount(root) {
   }
 
   function refresh(message) {
-    const states = [...state.values()].map(entry => entry.status)
+    const states = scope.map(item => state.get(item.id).status)
     const done = states.filter(finished).length
-    get('progress').max = cases.length
+    get('progress').max = scope.length
     get('progress').value = done
-    get('status').textContent = message + ' · ' + done + ' / ' + cases.length
+    get('status').textContent = (scope === requirements ? '固定回归 · ' : '') + message + ' · ' + done + ' / ' + scope.length
     get('counts').replaceChildren(...['pass', 'review', 'fail'].map(key =>
       node('span', labels[key] + ' ' + states.filter(s => s === key).length, key)))
     if (batch) {
       batch.disabled = !!controller
-      const results = [...controls.values()].map(({ cell }) => cell.dataset.result)
+      const results = requirements.map(item => {
+        const status = state.get(item.id)?.status
+        return status === 'running' ? status : recent.get(item.id)?.status || 'pending'
+      })
       const counts = Object.keys(labels).map(key => {
         const count = results.filter(status => status === key).length
         return count ? labels[key] + ' ' + count : ''
       }).filter(Boolean)
-      document.getElementById('req-counts').textContent = '本机最近验证 · ' + counts.join(' · ')
+      document.getElementById('req-counts').textContent = '本机固定回归 ' + requirements.length + ' 条 · ' + counts.join(' · ')
     }
-    for(const {button} of controls.values())button.disabled=!!controller
     start.hidden = !!controller
     start.disabled = !!controller
     stop.hidden = !controller
@@ -244,24 +257,18 @@ export function mount(root) {
 
   function update(item, entry) {
     state.set(item.id, entry)
-    const control=controls.get(item.id)
-    if (control) {
-      const time = finished(entry.status) ? new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }) : ''
-      showStatus(control.cell, entry.status, time)
-      if (finished(entry.status)) {
-        const link = node('a', '查看本次结果')
-        link.href = '#req-result-' + item.id
-        link.setAttribute('aria-label', '查看本次结果 · ' + item.title)
-        control.cell.append(link)
-      }
-    }
     const { status, reason, result } = entry
-    const { badge, data, button, timing, details } = rows.get(item.id)
+    const { badge, data, button, timing, details, previous } = rows.get(item.id)
+    if (requirements.includes(item) && finished(status)) {
+      recent.set(item.id, { status, time: new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' }) })
+    }
+    const last = recent.get(item.id)
     badge.textContent = labels[status]
     badge.className = 'auto-badge ' + status
     timing.textContent = result ? (result.ms < 1000 ? result.ms + ' ms' : (result.ms / 1000).toFixed(1) + ' s') : ''
     button.textContent = status === 'pending' ? '单测' : '重测'
     data.replaceChildren(node('p', '预期 · ' + item.expect))
+    if (last) previous.textContent = '最近验证 · ' + labels[last.status] + ' · ' + last.time
     if (reason) data.append(node('strong', reason))
     if (result) {
       const diagnostics = diagnosticText(result.diagnostics)
@@ -279,8 +286,9 @@ export function mount(root) {
     if (status === 'running' || finished(status)) refresh('巡检中')
   }
 
-  async function run(items, label) {
+  async function run(items, label, group = items === requirements ? requirements : cases) {
     if (controller || !items.length) return
+    scope = group
     controller = new AbortController()
     stop.disabled = false
     const time = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' })
@@ -317,37 +325,23 @@ export function mount(root) {
     button.setAttribute('aria-label', '测试 ' + item.question)
     button.onclick = () => run([item], item.title)
     const title = node('span', '', 'auto-case')
-    title.append(node('small', String(index + 1).padStart(2, '0') + '  /  ' + item.title), node('b', item.question))
+    const fixed = requirements.includes(item)
+    const code = fixed ? (item.id[0] === 'B' ? '业务 ' : '玩法 ') + item.id.slice(1) : String(index + 1).padStart(2, '0')
+    title.append(node('small', code + '  /  ' + item.title),
+      node('b', item.id === 'B06' ? '最近有什么新综艺吗 → ' + item.question : item.question))
+    const previous = node('small', '')
+    if (fixed) title.append(previous)
     summary.append(title, timing, badge)
     details.append(summary, data)
     row.append(details, button)
-    get('list').append(row)
-    rows.set(item.id, { button, details, badge, timing, data })
+    get(fixed ? 'regression' : 'special').append(row)
+    rows.set(item.id, { button, details, badge, timing, data, previous })
     update(item, { status: 'pending' })
   })
-  function showStatus(cell,status,time){
-    cell.dataset.result=status
-    cell.replaceChildren(node('span',labels[status]),node('small',time))
-  }
-  if(batch){
-    batch.onclick=()=>run(requirements,'对接需求')
-    for(const item of requirements){
-      const tr=node('tr',''),cell=node('td',''),action=node('td',''),button=node('button','验证')
-      button.type='button'
-      button.setAttribute('aria-label','验证'+item.title)
-      button.onclick=()=>run([item],item.title)
-      action.append(button)
-      const last=history.find(h=>h.items.some(x=>Array.isArray(x)&&x[0]===item.id&&finished(x[1])))
-      showStatus(cell,last?.items.find(x=>x?.[0]===item.id)?.[1]||'pending',last?.time||'')
-      const scene=node('td',item.title)
-      scene.append(node('small',item.id==='B06'?'最近有什么新综艺吗 → '+item.question:item.question))
-      tr.append(node('th',(item.id[0]==='B'?'业务 ':'玩法 ')+item.id.slice(1)),scene,node('td',item.expect),cell,action)
-      document.getElementById('req-list').append(tr)
-      controls.set(item.id,{cell,button})
-    }
-  }
+  batch.textContent = '仅测固定回归（' + requirements.length + '）'
+  batch.onclick = () => run(requirements, '固定回归')
   start.onclick = () => run(cases, '全部用例')
-  retry.onclick = () => run(cases.filter(c => !['pass', 'pending'].includes(state.get(c.id).status)), '未通过项')
+  retry.onclick = () => run(scope.filter(c => !['pass', 'pending'].includes(state.get(c.id).status)), '未通过项', scope)
   stop.onclick = () => {
     stop.disabled = true
     controller?.abort()

@@ -147,7 +147,12 @@ test('文档同步与迭代开发只有一个目录入口，保留旧锚点和�
   assert.match(admin, /id="mango-requirements"(?:(?!<\/section>)[\s\S])*id="mango-iterations"/)
   const reader = assets.get('/reader-details')[1]
   assert.match(menu(reader), /href="#mango-inventory">语料与接口</)
-  assert.match(admin, /id="doc-requirements"[\s\S]*id="doc-requirement-rows"[\s\S]*id="req-cases">固定回归用例/)
+  assert.match(admin, /id="doc-requirements"[\s\S]*id="doc-requirement-rows"[\s\S]*id="req-results">固定回归结果/)
+  const docs = admin.slice(admin.indexOf('id="mango-requirements"'), admin.indexOf('id="mango-inventory"'))
+  assert.match(docs, /href="#req-cases">查看用例与验证详情/)
+  assert.doesNotMatch(docs, /id="req-(list|run|cases)"|req-scroll/)
+  assert.match(admin, /id="mango-auto-test"[\s\S]*id="req-cases"[\s\S]*id="req-run"[\s\S]*id="auto-regression"/)
+  assert.doesNotMatch(admin, /id="req-list"/)
   assert.match(admin, /id="doc-releases"[\s\S]*<table [^>]*aria-labelledby="doc-release-title"[\s\S]*id="doc-release-rows"/)
   const approvals = admin.match(/<table [^>]*aria-labelledby="doc-approval">([\s\S]*?)<\/table>/)[1]
   assert.deepEqual([...approvals.matchAll(/<th scope="col">([^<]+)</g)].map((m) => m[1]), [
@@ -155,4 +160,41 @@ test('文档同步与迭代开发只有一个目录入口，保留旧锚点和�
   ])
   assert.match(approvals, /<tbody id="doc-decisions"><\/tbody>/)
   assert.doesNotMatch(reader, /doc-decisions|doc-approval|doc-requirement-rows|doc-release-rows|req-counts|req-run|req-results|mango-iterations|文档同步与迭代开发/)
+})
+
+test('自动测试只挂载一份固定用例，复用历史，批测仅执行 14 项并同步摘要', async t => {
+  const { mount } = await import('../public/mango-auto-test.js')
+  const element = () => ({
+    children: [], append(...nodes) { this.children.push(...nodes) },
+    replaceChildren(...nodes) { this.children = nodes }, setAttribute() {},
+  })
+  const nodes = new Map()
+  function get(id) {
+    if (!nodes.has(id)) nodes.set(id, element())
+    return nodes.get(id)
+  }
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push(options.body)
+    return { ok: false, status: 500 }
+  })
+  for (const [key, value] of Object.entries({
+    document: { getElementById: get, createElement: element },
+    localStorage: { getItem: () => JSON.stringify([{ time: '09:00', items: [['B01', 'pass'], ['apply', 'pass']] }]), setItem() {} },
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+    t.after(() => original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key])
+  }
+  mount({ querySelector: selector => get(selector.slice(1)) })
+  assert.equal(get('auto-special').children.length, 10)
+  assert.equal(get('auto-regression').children.length, 14)
+  assert.match(get('req-counts').textContent, /待测试 13 · 通过 1/)
+  await get('req-run').onclick()
+  assert.deepEqual(calls, requirements.map(item => item.question))
+  assert.match(get('auto-status').textContent, /14 \/ 14/)
+  assert.match(get('req-counts').textContent, /失败 14/)
+  await get('auto-start').onclick()
+  assert.equal(calls.length, 14 + 24)
+  assert.equal(get('auto-progress').max, 24)
 })

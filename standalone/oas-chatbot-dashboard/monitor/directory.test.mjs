@@ -98,3 +98,46 @@ test('introduction groups four destinations by project and keeps the service sna
   assert.ok(html.indexOf('id="mango-heading"') > html.indexOf('id="evaluation"'))
   assert.ok(html.indexOf('id="mango-services"') > html.indexOf('id="mango-heading"'))
 })
+
+test('芒果卡目录按正文位置更新，兼容反向滚动、嵌套档案、页底和工作区切换', () => {
+  const script = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8')
+  const ids = ['mango-services', 'mango-auto-test', 'mango-versions', 'mango-requirements',
+    'demo-title', 'mango-architecture', 'mango-harness']
+  const links = ids.map(id => ({
+    hash: '#' + id,
+    hasAttribute(key) { return !!this[key] },
+    setAttribute(key, value) { this[key] = value },
+    removeAttribute(key) { delete this[key] },
+  }))
+  const events = {}
+  const window = { scrollY: 0, innerHeight: 800, addEventListener(k, fn) { events[k] = fn } }
+  const pane = { addEventListener(k, fn) { events[k] = fn } }
+  const menu = { querySelectorAll: () => links }
+  const sections = {}
+  for (const [i, id] of [...ids, 'mango-inventory'].entries()) {
+    const y = [0, 4200, 1300, 500, 1800, 2300, 3300, 1100][i]
+    sections[id] = { id, getBoundingClientRect() {
+      const top = y - window.scrollY, height = id === 'mango-versions' ? 150 : 500
+      return { top, height, bottom: top + height }
+    } }
+  }
+  vm.runInNewContext(script.slice(script.indexOf('function initMangoScroll'), script.indexOf('function showWorkspace')) + 'initMangoScroll()', {
+    window, document: { documentElement: { scrollHeight: 4600 }, getElementById: id => sections[id] },
+    $: selector => selector === '#mango-menu' ? menu : selector === '.workspace-bar'
+      ? { getBoundingClientRect: () => ({ bottom: 68 }) } : pane,
+    requestAnimationFrame: fn => fn(), getComputedStyle: () => ({ scrollPaddingTop: '68px' }),
+  })
+  const check = (y, id) => {
+    window.scrollY = y
+    events.scroll()
+    assert.deepEqual(links.filter(link => link['aria-current']).map(link => link.hash), ['#' + id])
+  }
+  check(0, 'mango-services')
+  check(3250, 'mango-harness')
+  check(2700, 'mango-architecture')
+  check(1200, 'mango-versions')
+  check(1450, 'mango-requirements')
+  check(3800, 'mango-auto-test')
+  pane.hidden = true
+  check(0, 'mango-auto-test')
+})

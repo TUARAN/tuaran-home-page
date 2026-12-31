@@ -13,7 +13,7 @@ import JsonLd from './components/JsonLd'
 import { buildSiteEntityGraph } from '../../lib/site/siteEntity'
 
 const SITE_TITLE = '涂阿燃的网络日志'
-const SITE_DESCRIPTION = 'AI Agent 落地、社会观察、技术情报与知识库。'
+const SITE_DESCRIPTION = '智能体工程落地、社会观察、技术情报与知识库。'
 
 const structuredData = buildSiteEntityGraph({
   headline: SITE_TITLE,

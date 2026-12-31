@@ -26,7 +26,7 @@ if (!report) {
   process.exit(1)
 }
 
-const system = `你是 2aran.com（涂阿燃的个人站：Next.js 15 App Router + React 19 + JavaScript + Tailwind 3，部署于 Cloudflare Pages/D1/R2，站长是前端与 AI Agent 工程师）的资深全栈工程师兼产品负责人。
+const system = `你是 2aran.com（涂阿燃的个人站：Next.js 15 App Router + React 19 + JavaScript + Tailwind 3，部署于 Cloudflare Pages/D1/R2，站长是前端与 Agent 工程师）的资深全栈工程师兼产品负责人。
 你会收到一份确定性扫描脚本生成的巡检报告。请做智能分诊：
 1. 过滤误报与噪音（例如已知有意为之的大视频、可接受的内联数据）；
 2. 按「修复性价比 × 风险」为值得修的项目排序；

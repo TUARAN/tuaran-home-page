@@ -29,9 +29,8 @@ export const metadata = {
     'TUARAN',
     '求职简历',
     '简历',
-    'AI 前沿部署工程师',
-    'FDE',
-    'AI Agent',
+    'Agent 工程师',
+    '智能体工程',
   ],
   alternates: { canonical: RESUME_PATH },
   openGraph: {
@@ -57,7 +56,7 @@ const resumeStructuredData = {
     '@id': 'https://2aran.com/about#person',
     name: resumeProfile.name,
     alternateName: ['TUARAN', ...resumeProfile.aliases],
-    jobTitle: ['AI Agent 前沿部署工程师（FDE）'],
+    jobTitle: ['Agent 工程师'],
     url: 'https://2aran.com/about',
     email: 'mailto:tuaran666@gmail.com',
     address: {

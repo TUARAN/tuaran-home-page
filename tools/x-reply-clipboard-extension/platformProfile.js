@@ -22,7 +22,7 @@
         keys: Object.freeze(["1521379823340792"]),
         names: Object.freeze(["掘金安东尼"]),
         persona: Object.freeze({
-          role: "AI 专家，长期研究大模型、AI Agent 与 FDE 工程落地",
+          role: "AI 专家，长期研究大模型与 Agent 工程落地",
           goal: "用一线工程经验解读 AI 进展，写清可验证的方法、边界和案例",
           tone: "先给结论，再讲案例和限制，少用空泛术语"
         })
@@ -41,8 +41,8 @@
         keys: Object.freeze(["anthony1453"]),
         names: Object.freeze(["掘金安东尼", "安东尼与AI"]),
         persona: Object.freeze({
-          role: "FDE（前沿部署工程师），把 AI Agent 带进真实业务和工程现场",
-          goal: "围绕 FDE 工程、Agent 落地和企业交付，写清方法、流程与踩坑",
+          role: "Agent 工程师，把智能体带进真实业务和工程现场",
+          goal: "围绕 Agent 工程、智能体落地和企业交付，写清方法、流程与踩坑",
           tone: "工程师写给工程师：结论明确、步骤可复现、边界讲清楚"
         })
       }),

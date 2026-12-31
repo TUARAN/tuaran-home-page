@@ -66,7 +66,7 @@ export default function ArticleFooterCta({ contentKey = '' } = {}) {
           <div className="flex-1">
             <div className="text-[15px] font-semibold text-[#15140f] dark:text-gray-100">关于站长 →</div>
             <p className="mt-0.5 text-[12px] leading-5 text-[#666] dark:text-gray-400">
-              AI Agent FDE · 社会观察 · 政企方案
+              Agent 工程师 · 社会观察 · 政企方案
             </p>
           </div>
         </Link>

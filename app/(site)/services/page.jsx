@@ -72,7 +72,7 @@ const productLinks = [
   {
     href: 'https://frontendnext.com/',
     label: '前端周看',
-    desc: '前端、AI Agent 与大模型技术情报站',
+    desc: '前端、智能体与大模型技术情报站',
   },
   {
     href: '/tools/aran-distributor',

@@ -384,3 +384,17 @@ test('首页日历整卡链接到日历，Beta 图解提供微信联系且没有
   assert.match(guide, /复制微信号/)
   assert.doesNotMatch(guide, /<(form|input|select|textarea)\b|任务大厅/)
 })
+
+test('轮播进出场同步横移，方向由左右操作决定，不切换透明度', () => {
+  for (const step of [1, -1]) {
+    const card = { animate: (frames, options) => ({ frames, options }) }
+    const [exit, enter] = rotation.slideCards(card, card, step)
+    assert.deepEqual(exit.options, enter.options)
+    assert.deepEqual(exit.frames.map(f => f.transform), ['translateX(0%)', `translateX(${-100 * step}%)`])
+    assert.deepEqual(enter.frames.map(f => f.transform), [`translateX(${100 * step}%)`, 'translateX(0%)'])
+    for (const frame of [...exit.frames, ...enter.frames]) {
+      assert.equal(frame.visibility, 'visible')
+      assert.ok(!('opacity' in frame))
+    }
+  }
+})

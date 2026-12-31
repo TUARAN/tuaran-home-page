@@ -1580,13 +1580,7 @@
 
     .home-alliance-h5-card[aria-hidden="true"] {
       visibility: hidden;
-      opacity: 0;
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-      .home-alliance-h5-card {
-        transition: opacity 300ms ease, visibility 300ms;
-      }
+      pointer-events: none;
     }
 
     .home-alliance-h5-card .home-recharge-contact {

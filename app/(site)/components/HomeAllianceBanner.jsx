@@ -61,7 +61,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
   const dialogRef = useRef(null)
   const closeRef = useRef(null)
 
-  const [slideIndex, move] = useHomeRotation(slides.length, open || playing || hovered || touching || focused, true)
+  const [slideIndex, move, stackRef] = useHomeRotation(slides.length, open || playing || hovered || touching || focused, true)
   const currentSlide = slides[slideIndex]
 
   useEffect(() => {
@@ -211,6 +211,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
         </section>
 
         <section
+          ref={stackRef}
           className="home-alliance-banner-h5"
           aria-label="博主联盟、智充社、重置日历与短片"
           aria-roledescription="轮播"

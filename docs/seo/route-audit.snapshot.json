@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "summary": {
-    "routes": 285,
+    "routes": 287,
     "redirects": 26,
     "private": 78,
-    "registeredStatic": 133,
-    "indexable": 151,
-    "canonical": 178,
-    "openGraph": 106,
-    "jsonLd": 76,
+    "registeredStatic": 135,
+    "indexable": 153,
+    "canonical": 180,
+    "openGraph": 108,
+    "jsonLd": 78,
     "errors": 8,
     "warnings": 139
   },
@@ -70,6 +70,40 @@
     {
       "path": "/about/resume",
       "file": "app/(site)/about/resume/page.jsx",
+      "kind": "static",
+      "registered": true,
+      "indexable": true,
+      "sitemap": true,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": true,
+        "jsonLd": true,
+        "ogUrls": []
+      }
+    },
+    {
+      "path": "/about/resume/agent",
+      "file": "app/(site)/about/resume/agent/page.jsx",
+      "kind": "static",
+      "registered": true,
+      "indexable": true,
+      "sitemap": true,
+      "signals": {
+        "canonical": true,
+        "canonicalValues": [],
+        "noindex": "inherited",
+        "openGraph": true,
+        "jsonLd": true,
+        "ogUrls": [
+          "https://2aran.com/about/resume/agent"
+        ]
+      }
+    },
+    {
+      "path": "/about/resume/general",
+      "file": "app/(site)/about/resume/general/page.jsx",
       "kind": "static",
       "registered": true,
       "indexable": true,

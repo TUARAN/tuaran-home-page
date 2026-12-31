@@ -26,6 +26,9 @@ const blockedExactNames = new Set([
 
 const allowedExactNames = new Set([
   'public/books/the-crowd-zh.pdf',
+  'public/resumes/apply.pdf',
+  'public/resumes/agent.pdf',
+  'public/resumes/general.pdf',
   '.env.example',
   'output/x-reply-clipboard-extension-v3.6.1.zip',
   'output/x-reply-clipboard-extension-v3.6.2.zip',

@@ -4,6 +4,7 @@ import test from 'node:test'
 
 import { OPENCLAW_ACHIEVEMENT_COUNT } from '../../lib/site/openClawAchievements.js'
 import {
+  editions,
   RESUME_DESCRIPTION,
   RESUME_PATH,
   resumeExperience,
@@ -30,7 +31,9 @@ test('about page exposes a job resume entry that routes to the printable CV', as
   assert.match(about, /求职简历/)
   assert.equal([...about.matchAll(/求职简历/g)].length, 1)
   assert.doesNotMatch(about, /求职简历[\s\S]{0,80}→/)
-  assert.match(resumePage, /求职简历/)
+  const paper = await readFile(new URL('../../app/(site)/about/resume/Resume.jsx', import.meta.url), 'utf8')
+  assert.match(resumePage, /edition="apply"/)
+  assert.match(paper, /专业技能[\s\S]*工作经历[\s\S]*项目经历[\s\S]*教育背景与认证/)
   assert.match(resumePage, /application\/ld\+json/)
   assert.match(resumePage, /canonical: RESUME_PATH/)
   assert.doesNotMatch(resumePage, /next\/image|resume-portrait|resumeProfile\.avatar/)
@@ -65,4 +68,18 @@ test('resume separates project evidence from employment and reports scoped count
   assert.match(audit, /6 个任务归为 3 类 Skill.*缺少新合同记录/)
   assert.equal(resumeMetrics[0].value, String(OPENCLAW_ACHIEVEMENT_COUNT))
   assert.equal(resumeOpenSource.items.filter(item => item.featured).length, 4)
+})
+
+test('print editions and the full portfolio have independent links and PDFs', async () => {
+  assert.deepEqual(Object.values(editions).map(item => item.path), [RESUME_PATH, RESUME_PATH + '/agent', RESUME_PATH + '/general'])
+  for (const [key, { path }] of Object.entries(editions)) {
+    assert.ok(STATIC_PAGE_REGISTRY.some(item => item.path === path && item.sitemap))
+    const pdf = await readFile(new URL(`../../public/resumes/${key}.pdf`, import.meta.url))
+    assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
+    const page = await readFile(new URL(`../../app/(site)${path}/page.jsx`, import.meta.url), 'utf8')
+    assert.ok(page.includes(`edition="${key}"`))
+    if (key === 'general') assert.match(page, /resume-grid[\s\S]*写作与出版[\s\S]*webProject[\s\S]*OpenClaw/)
+  }
+  assert.match(editions.apply.projects[0].title, /结算/)
+  assert.match(JSON.stringify(editions.agent), /7,000 字符.*10 道问答题.*#169537/)
 })

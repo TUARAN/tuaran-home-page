@@ -14,7 +14,7 @@ import { X_CHROME_FREE_PATHS } from '../../../lib/site/xSiteRoutes'
 
 // X大互动页面自带 XSiteFrame 导航；短路径与改写目标都从 xSiteRoutes 派生，新增页面不必在这里再登记。
 const HIDE_CHROME_PATHS = new Set([
-  '/about', '/about/resume', '/web-llm', '/web-llm/embed', '/archives/agent-world-cup',
+  '/about', '/about/resume', '/about/resume/agent', '/about/resume/general', '/web-llm', '/web-llm/embed', '/archives/agent-world-cup',
   ...X_CHROME_FREE_PATHS,
 ])
 const HIDE_HEADER_PATHS = new Set(['/spacex', '/tools/workbuddy-acp-bridge'])

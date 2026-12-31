@@ -14,7 +14,7 @@ export default function HomeCardCarousel({ rechargeSite, recharge, calendar }) {
   const offer = rechargeSite && findShopItem(rechargeSite.id)
   const slides = offer?.status === 'available' && offer.href ? ['recharge', 'reset', 'film'] : ['reset', 'film']
   const cards = { recharge, reset: calendar, film: <HomeFilm onOpenChange={setPlaying} /> }
-  const [active, move] = useHomeRotation(slides.length, hovered || focused || playing)
+  const [active, move, stackRef] = useHomeRotation(slides.length, hovered || focused || playing)
 
   return (
     <section
@@ -26,7 +26,7 @@ export default function HomeCardCarousel({ rechargeSite, recharge, calendar }) {
       onFocus={event => setFocused(event.target.matches(':focus-visible'))}
       onBlur={() => setFocused(false)}
     >
-      <div className={styles.stack}>
+      <div ref={stackRef} className={styles.stack}>
         {slides.map((id, index) => (
           <div key={id} className={styles.slide} aria-hidden={index !== active} inert={index !== active}>
             {cards[id]}

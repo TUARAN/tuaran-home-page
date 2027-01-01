@@ -7932,7 +7932,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.equal(X_EXTENSION_LATEST_VERSION, '5.53.6')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.match(content, /\$\{score\}分/)
-  assert.match(backgroundSource, /SCHEDULE_PRIORITY_HINT = "按队列轮转；旧优先级分数不影响排班"/)
+  assert.match(backgroundSource, /SCHEDULE_PRIORITY_HINT = "评论回复最高优先；其余任务按分数与等待时长动态调度，同分再看队列"/)
   assert.match(backgroundSource, /MAX_TASK_PRIORITY = 10/)
   assert.ok(manifest.host_permissions.includes('https://x.com/*'))
   assert.ok(manifest.host_permissions.includes('https://twitter.com/*'))
@@ -8457,7 +8457,7 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.doesNotMatch(content, /data-xrc-docs-close/)
   assert.match(resourcePage, /href="https:\/\/x\.2aran\.com\/theory#quick-start"/)
   assert.match(docsPage, /id="flow"/)
-  assert.match(docsPage, /跑完一次回到队尾/)
+  assert.match(docsPage, /按动态优先级选一项执行/)
   assert.match(docsPage, /TaskShelf/)
   assert.doesNotMatch(docsPage, /下载派生清单|deriveTaskBundle|派生清单/)
   assert.match(docsPage, /id="states"/)
@@ -8515,7 +8515,7 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(docsPage, /不去别人帖子的评论区反复对话/)
   assert.match(docsPage, /换账号后按新账号重新判断/)
   assert.match(docsPage, /短、友好、自然/)
-  assert.match(docsPage, /排班按队列轮流：评论三项先排在前面，轮到就跑大约 10 分钟，然后回到队尾/)
+  assert.match(docsPage, /排班按动态优先级：评论回复始终最高优先/)
   assert.match(docsPage, /PromptVoteLedger/)
   assert.match(docsPage, /卡片左侧勾选是否参与自动排班/)
   assert.match(docsPage, /点「收起」折叠/)
@@ -8549,7 +8549,9 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(docsPage, /共用同一套评论限制冷却[\s\S]*第一次等待 1 小时，再次受限等待 2 小时，第三次 4 小时，第四次及以后 8 小时/)
   assert.match(docsPage, /其中一个撞到限制，三项一起等待[\s\S]*后台保存截止时间并立即让出执行位[\s\S]*有一条评论成功就清除连续受限计数/)
   assert.match(docsPage, /回关和关注候选看到速度限制，或页面已经写出超过限制、本次结束时，这次任务结束，两项一起进入 30 分钟共享冷却/)
-  assert.match(docsPage, /开局顺序固定：评论回复、回复私信、评论首页、评论大V、发布文字图片帖/)
+  assert.match(docsPage, /评论回复始终最高优先/)
+  assert.match(docsPage, /每等待 30 分钟加 1 分，最多加 8 分/)
+  assert.match(docsPage, /发布互关帖默认参与每个 X 账号排班/)
   assert.doesNotMatch(docsPage, /比较有效分/)
   assert.match(docsPage, /回关粉丝只处理昵称或简介含汉字的账号/)
   assert.match(docsPage, /评论首页默认采用这组边界测试/)
@@ -8877,33 +8879,29 @@ test('single tab scheduler honors time windows, cooldowns and the premium postin
       kol: { lastRunAt: afternoon - 180_000 },
     },
   }, afternoon).filter((mode) => ['timeline', 'notifications', 'kol'].includes(mode))
-  assert.deepEqual(threeComments, ['notifications', 'timeline', 'kol'])
+  assert.deepEqual(threeComments, ['notifications', 'kol', 'timeline'])
   const queued = { queue: background.scheduleQueue({}), items: {} }
   background.rotateScheduleQueue(queued, 'notifications')
   assert.equal(queued.queue.at(-1), 'notifications')
-  assert.equal(background.dueTaskModes(queued, afternoon).filter((mode) => ['timeline', 'notifications', 'kol'].includes(mode))[0], 'timeline')
+  assert.equal(background.dueTaskModes(queued, afternoon).filter((mode) => ['timeline', 'notifications', 'kol'].includes(mode))[0], 'notifications')
 })
 
-test('drag reorder changes the queue order used for due tasks', () => {
+test('drag reorder changes the queue order used for equal-priority due tasks', () => {
   const now = Date.parse('2026-10-28T13:00:00+08:00')
   const plan = {
-    current: 'kol',
-    queue: ['kol', 'notifications', 'timeline'],
+    current: '',
+    queue: ['kol', 'timeline', 'notifications'],
     items: {},
-    rules: background.normalizedTaskRules({}),
+    rules: background.normalizedTaskRules({ notifications: { enabled: false } }),
   }
-  const original = background.scheduleQueue(plan)
-  assert.deepEqual(background.moveScheduleQueueTask(plan, 'kol', 'timeline'), original)
-  assert.deepEqual(background.moveScheduleQueueTask(plan, 'timeline', 'kol'), original)
-  plan.queue = background.moveScheduleQueueTask(plan, 'timeline', 'notifications')
-  assert.deepEqual(plan.queue.slice(0, 3), ['kol', 'timeline', 'notifications'])
-  assert.equal(background.dueTaskModes(plan, now).filter((mode) => ['timeline', 'notifications'].includes(mode))[0], 'timeline')
-  assert.deepEqual(background.moveScheduleQueueTask(plan, 'timeline', 'notifications', true).slice(0, 3),
-    ['kol', 'notifications', 'timeline'])
+  const moved = background.moveScheduleQueueTask(plan, 'timeline', 'kol')
+  assert.deepEqual(moved.slice(0, 2), ['timeline', 'kol'])
+  const tie = { ...plan, queue: moved }
+  assert.equal(background.dueTaskModes(tie, now).filter((mode) => ['timeline', 'kol'].includes(mode))[0], 'timeline')
   assert.equal(background.moveScheduleQueueTask(plan, 'timeline').at(-1), 'timeline')
 })
 
-test('due comment tasks keep queue order while manual starts and cooldowns apply', () => {
+test('due comment tasks prioritize own replies and the longest-waiting task', () => {
   const now = Date.parse('2026-10-28T13:00:00+08:00')
   const plan = {
     enabledAt: now - 6 * 60 * 60000,
@@ -8915,7 +8913,7 @@ test('due comment tasks keep queue order while manual starts and cooldowns apply
     },
   }
   const due = background.dueTaskModes(plan, now)
-  assert.deepEqual(due.filter((mode) => ['timeline', 'notifications', 'kol'].includes(mode)), ['notifications', 'timeline', 'kol'])
+  assert.deepEqual(due.filter((mode) => ['timeline', 'notifications', 'kol'].includes(mode)), ['notifications', 'kol', 'timeline'])
 
   const manual = { ...plan, items: { ...plan.items, notifications: { manualRequestedAt: now } } }
   assert.equal(background.dueTaskModes(manual, now)[0], 'notifications')
@@ -9075,7 +9073,7 @@ test('cleanup defaults to bounded slow segments and keeps a longer occupancy pas
   assert.equal(rules['likes-posts'].minGapMs, background.LIKE_MIN_GAP_MS)
   assert.equal(rules['likes-posts'].pace, 'slow')
   assert.equal(rules['likes-replies'].priority, rules['likes-posts'].priority)
-  assert.equal(rules.notifications.priority, 8)
+  assert.equal(rules.notifications.priority, 10)
   assert.equal(rules.timeline.priority, 8)
   assert.equal(rules.kol.priority, 8)
   assert.equal(rules.timeline.priority, 8)
@@ -9223,7 +9221,7 @@ test('existing schedule receives the daily follow-back cadence and new default w
   } } }
   try {
     const plan = await background.readTaskSchedule()
-    assert.equal(plan.rules.notifications.priority, 8)
+    assert.equal(plan.rules.notifications.priority, 10)
     assert.equal(plan.commentEqualPriorityVersion, 1)
     assert.equal(plan.rules.notifications.pace, 'boundary')
     assert.equal(plan.notificationPaceDefaultVersion, 4)
@@ -9365,7 +9363,7 @@ test('untouched default scores move up one point and a hand-edited score stays',
   } } }
   try {
     const plan = await background.readTaskSchedule()
-    assert.equal(plan.rules.notifications.priority, 8)
+    assert.equal(plan.rules.notifications.priority, 10)
     assert.equal(plan.rules.notifications.pace, 'boundary')
     assert.equal(plan.rules.timeline.priority, 8)
     assert.equal(plan.rules['mutual-unfollow'].priority, 3)
@@ -9389,7 +9387,7 @@ test('untouched default scores move up one point and a hand-edited score stays',
   } } }
   try {
     const plan = await background.readTaskSchedule()
-    assert.equal(plan.rules.notifications.priority, 7)
+    assert.equal(plan.rules.notifications.priority, 10)
     assert.equal(plan.rules.notifications.pace, 'boundary')
     assert.equal(plan.rules.timeline.priority, 8)
     assert.equal(plan.rules['likes-posts'].minGapMs, background.LIKE_MIN_GAP_MS)
@@ -9649,9 +9647,10 @@ test('follow rate limits release the shared schedule slot immediately', async ()
   }
 })
 
-test('stored priority does not override the queue or follow cooldown', () => {
+test('stored priority steers due order while own replies and follow cooldown stay protected', () => {
   const now = Date.parse('2026-11-12T12:00:00+08:00')
   const plan = {
+    enabledAt: now - 60000,
     sharedFollowTodayCount: 40,
     rules: background.defaultTaskRules(),
     items: {
@@ -9662,7 +9661,8 @@ test('stored priority does not override the queue or follow cooldown', () => {
   plan.rules['mutual-targetFollow'].priority = 10
   plan.rules.timeline.priority = 1
   const due = background.dueTaskModes(plan, now)
-  assert.ok(due.indexOf('timeline') < due.indexOf('mutual-targetFollow'))
+  assert.equal(due[0], 'notifications')
+  assert.ok(due.indexOf('mutual-targetFollow') < due.indexOf('timeline'))
   assert.ok(due.includes('mutual-followBack'))
   plan.sharedFollowTodayCount = 300
   assert.deepEqual(background.dueTaskModes(plan, now), due)
@@ -9739,7 +9739,7 @@ test('a waiting schedule keeps its shared tab and reuses it when the next task i
   const now = Date.parse('2026-10-28T13:00:00+08:00')
   let clock = now
   Date.now = () => clock
-  const otherModes = ['kol', 'article', 'prune-posts', 'prune-replies', 'poster-x', 'timeline', 'notifications', 'likes-posts', 'likes-replies', 'poster-premium', 'poster-x', 'mutual-followBack', 'mutual-targetFollow', 'mutual-searchFollow', 'mutual-unfollow']
+  const otherModes = ['kol', 'article', 'prune-posts', 'prune-replies', 'poster-x', 'timeline', 'notifications', 'likes-posts', 'likes-replies', 'poster-premium', 'poster-mutual', 'mutual-followBack', 'mutual-targetFollow', 'mutual-searchFollow', 'mutual-unfollow']
   const local = { xrcTaskSchedule: {
     enabled: true, strategyVersion: 4, current: '', workTabId: 11, startedAt: 0,
     priorityOrderVersion: 1, followBackNightVersion: 1, likeDetectionVersion: 2, replyRiskVersion: 1,
@@ -10659,7 +10659,7 @@ test('a counted reload keeps its count while the page is idle during the boot ho
         notifications: { reloadAttempts: 1, resumeAt: now + 50_000, reason: '已重启 1 次，已在同一页签重新装载', lastStartError: '执行页没有回报启动结果' },
         timeline: { blocked: true }, kol: { blocked: true },
         'likes-posts': { blocked: true }, 'likes-replies': { blocked: true },
-        'mutual-followBack': { blocked: true }, 'mutual-targetFollow': { blocked: true }, 'mutual-searchFollow': { blocked: true },
+        'mutual-followBack': { blocked: true }, 'mutual-targetFollow': { blocked: true },
       },
     },
     xrcPluginRuntime: {
@@ -10738,7 +10738,8 @@ test('a finished notification scan reports stopped instead of staying on 启动�
         notifications: { reloadAttempts: 1, lastStartError: '执行页没有回报启动结果' },
         timeline: { blocked: true }, kol: { blocked: true },
         'likes-posts': { blocked: true }, 'likes-replies': { blocked: true },
-        'mutual-followBack': { blocked: true }, 'mutual-targetFollow': { blocked: true }, 'mutual-searchFollow': { blocked: true },
+        'poster-mutual': { blocked: true }, 'mutual-searchFollow': { blocked: true },
+        'mutual-followBack': { blocked: true }, 'mutual-targetFollow': { blocked: true },
       },
     },
     xrcPluginRuntime: {
@@ -10876,6 +10877,7 @@ test('a follow page that already hit the rate limit skips instead of restarting'
         'mutual-targetFollow': { reloadAttempts: 1, lastStartError: '执行页没有回报启动结果' },
         notifications: { blocked: true }, timeline: { blocked: true }, kol: { blocked: true },
         'likes-posts': { blocked: true }, 'likes-replies': { blocked: true },
+        'poster-mutual': { blocked: true }, 'mutual-searchFollow': { blocked: true },
         'mutual-followBack': { blocked: true },
       },
     },
@@ -12054,7 +12056,7 @@ test('X account action denial is recognized as a restriction in every action mod
   }
 })
 
-test('notification priority 10 migrates to 8 while other hand-tuned scores stay', async () => {
+test('notification priority 10 stays top while other hand-tuned scores stay', async () => {
   const previousChrome = globalThis.chrome
   const stored = { xrcTaskSchedule: {
     enabled: false, current: '', items: {},
@@ -12075,9 +12077,10 @@ test('notification priority 10 migrates to 8 while other hand-tuned scores stay'
   } } }
   try {
     const plan = await background.readTaskSchedule()
-    assert.equal(plan.rules.notifications.priority, 8)
+    assert.equal(plan.rules.notifications.priority, 10)
     assert.equal(plan.rules.timeline.priority, 6)
     assert.equal(plan.notificationsPriorityVersion, 1)
+    assert.equal(plan.notificationsTopPriorityVersion, 1)
   } finally {
     globalThis.chrome = previousChrome
   }
@@ -12098,14 +12101,14 @@ test('existing comment defaults converge to 8 without changing other custom scor
   } } }
   try {
     const plan = await background.readTaskSchedule()
-    assert.equal(plan.rules.notifications.priority, 8)
+    assert.equal(plan.rules.notifications.priority, 10)
     assert.equal(plan.rules.timeline.priority, 8)
     assert.equal(plan.rules.kol.priority, 6)
     assert.equal(plan.commentPrioritySwapVersion, 1)
     assert.equal(plan.commentEqualPriorityVersion, 1)
     assert.equal(plan.timelineEqualPriorityVersion, 1)
     const again = await background.readTaskSchedule()
-    assert.equal(again.rules.notifications.priority, 8)
+    assert.equal(again.rules.notifications.priority, 10)
     assert.equal(again.rules.timeline.priority, 8)
     const rotated = background.dueTaskModes({ ...plan, enabled: true, items: {
       notifications: { lastRunAt: Date.now() - 60_000 },
@@ -13328,4 +13331,96 @@ test('X task titles collapse nested unread counts and labels without stripping o
   assert.equal(strip('@tuaranx · 评论回复 · 评论回复'), '')
   assert.equal(strip('(2) @someone · Original / X'), '(2) @someone · Original / X')
   assert.equal(strip('评论首页 · Home / X'), 'Home / X')
+})
+
+test('smart scheduler prioritizes own-tweet replies and ages waiting tasks', () => {
+  const now = Date.parse('2026-10-28T13:00:00+08:00')
+  const base = {
+    enabledAt: now - 6 * 60 * 60000,
+    rules: {
+      notifications: { enabled: true, priority: 10, minGapMs: 0 },
+      timeline: { enabled: true, priority: 8, minGapMs: 0 },
+      kol: { enabled: true, priority: 8, minGapMs: 0 },
+      'likes-posts': { enabled: true, priority: 4, minGapMs: 0 },
+    },
+    items: {},
+  }
+  assert.equal(background.dueTaskModes({ ...base, queue: ['likes-posts', 'kol', 'timeline', 'notifications'] }, now)[0], 'notifications')
+  const aged = {
+    ...base,
+    items: {
+      notifications: { resumeAt: now + 60000 },
+      timeline: { lastRunAt: now - 5 * 60000 },
+      'likes-posts': { lastRunAt: now - 4 * 60 * 60000 },
+    },
+  }
+  const due = background.dueTaskModes(aged, now)
+  assert.equal(due.includes('notifications'), false)
+  assert.ok(due.indexOf('likes-posts') < due.indexOf('timeline'))
+})
+
+test('poster-mutual is enabled by default for every X account and limited to six daily slots', async () => {
+  const previousChrome = globalThis.chrome
+  const previousDateNow = Date.now
+  assert.equal(background.defaultTaskRules()['poster-mutual'].enabled, true)
+  assert.equal(background.normalizedTaskRules({})['poster-mutual'].enabled, true)
+
+  const migrated = { xrcTaskSchedule: {
+    enabled: true, current: '', items: {},
+    rules: { 'poster-mutual': { enabled: false } },
+  } }
+  globalThis.chrome = { storage: { local: {
+    async get(key) { return { [key]: migrated[key] } },
+    async set(value) { Object.assign(migrated, value) },
+  } }, alarms: { async create() {}, async clear() {} } }
+  try {
+    const plan = await background.readTaskSchedule()
+    assert.equal(plan.rules['poster-mutual'].enabled, true)
+    assert.equal(plan.posterMutualDefaultVersion, 1)
+    assert.equal(migrated.xrcTaskSchedule.rules['poster-mutual'].enabled, true)
+  } finally {
+    globalThis.chrome = previousChrome
+  }
+
+  const at = (time) => Date.parse(`2026-10-28T${time}:00+08:00`)
+  const rules = background.normalizedTaskRules({})
+  const base = { enabledAt: at('07:00'), rules, items: {} }
+  assert.equal(background.dueTaskModes(base, at('07:59')).includes('poster-mutual'), false)
+  assert.equal(background.dueTaskModes(base, at('08:00')).includes('poster-mutual'), true)
+  assert.equal(background.dueTaskModes(base, at('09:30')).includes('poster-mutual'), true)
+  assert.equal(background.dueTaskModes(base, at('22:00')).includes('poster-mutual'), false)
+
+  const stored = { xrcTaskSchedule: {
+    enabled: false, current: 'poster-mutual', items: {},
+    rules: background.defaultTaskRules(), posterMutualDefaultVersion: 1,
+  } }
+  globalThis.chrome = { storage: { local: {
+    async get(key) { return { [key]: stored[key] } },
+    async set(value) { Object.assign(stored, value) },
+  } }, alarms: { async create() {}, async clear() {} } }
+  try {
+    const slots = ['09:00', '10:05', '12:05', '14:05', '16:05', '18:35']
+    for (const time of slots) {
+      const now = at(time)
+      Date.now = () => now
+      await background.noteScheduledAction({ task: 'tweet-post', result: 'success' })
+      const plan = await background.readTaskSchedule()
+      if (time === '09:00') {
+        assert.equal(plan.items['poster-mutual'].mutualDaily.count, 1)
+        assert.equal(plan.items['poster-mutual'].mutualNextAt, at('10:00'))
+        assert.equal(background.dueTaskModes(plan, at('09:30')).includes('poster-mutual'), false)
+        assert.equal(background.dueTaskModes(plan, at('10:00')).includes('poster-mutual'), true)
+      }
+    }
+    const plan = await background.readTaskSchedule()
+    assert.equal(plan.items['poster-mutual'].mutualDaily.count, 6)
+    assert.equal(plan.items['poster-mutual'].mutualNextAt, Date.parse('2026-10-29T08:00:00+08:00'))
+    assert.match(plan.items['poster-mutual'].reason, /6\/6/)
+    Date.now = () => at('20:00')
+    assert.equal(background.dueTaskModes(plan, at('20:00')).includes('poster-mutual'), false)
+    assert.equal(background.dueTaskModes(plan, Date.parse('2026-10-29T08:00:00+08:00')).includes('poster-mutual'), true)
+  } finally {
+    globalThis.chrome = previousChrome
+    Date.now = previousDateNow
+  }
 })

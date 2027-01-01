@@ -9269,6 +9269,8 @@
   function taskScheduleConfigMarkup(mode, label) {
     const listField = mode === "kol"
         ? `<p class="xrc-config-note" data-xrc-kol-status role="status">${kolRosterStatusText()}</p>`
+        : mode === "poster-mutual"
+        ? `<p class="xrc-config-note">默认每个 X 账号启用；每天最多 6 条，按 08–10、10–12、12–14、14–16、16–18:30、18:30–22 六个时段排班，每段最多 1 条。</p>`
         : "";
     if (!listField) return "";
     return `<section class="xrc-task-schedule-config" data-xrc-task-schedule-config="${mode}" data-xrc-schedule-rule="${mode}" aria-label="${label}说明">
@@ -9295,7 +9297,8 @@
   }
 
   function defaultSchedulePriority(mode) {
-    return mode === "timeline" || mode === "notifications" || mode === "reply-dm" || mode === "kol" || mode === "poster-premium" ? 8
+    return mode === "notifications" ? 10
+      : mode === "timeline" || mode === "reply-dm" || mode === "kol" || mode === "poster-premium" ? 8
       : mode === "poster" || (mode === "poster-x" || mode === "poster-mutual" || mode === "poster-xhs") || mode === "article" || mode === "site-forward" || mode === "community-share" || mode === "community-copy" ? 7
       : ["likes-posts", "likes-replies"].includes(mode) ? 6
       : mode === "mutual-followBack" ? 7
@@ -9308,7 +9311,7 @@
 
   function scheduleRuleEnabled(mode, rule) {
     if (typeof rule?.enabled === "boolean") return rule.enabled;
-    return !["reply-dm", "mutual-unfollow", "mutual-unfollowNonSc", "prune-posts", "prune-replies", "poster", "poster-premium", "poster-x", "poster-mutual", "poster-xhs", "article", "site-forward", "community-share", "community-copy"].includes(mode);
+    return !["reply-dm", "mutual-unfollow", "mutual-unfollowNonSc", "prune-posts", "prune-replies", "poster", "poster-premium", "poster-x", "poster-xhs", "article", "site-forward", "community-share", "community-copy"].includes(mode);
   }
 
   function syncScheduleCardRuleControls(row, mode) {

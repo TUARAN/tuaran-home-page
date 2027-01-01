@@ -142,21 +142,24 @@ test('X 监控与排班在 X 站后台，主站不再保留插件监控页', asy
   assert.match(community, /x-workbench\/ops/)
 })
 
-test('首页在智能体卡片之后渲染插件现场，日历默认展开并按账号切换', async () => {
-  const [home, section] = await Promise.all([
+test('首页按平台页签渲染 MonitorSection，账号选择由首页统一管理', async () => {
+  const [home, section, picker] = await Promise.all([
     source('app/(x)/x-workbench/WorkbenchClient.jsx'),
     source('app/(x)/x-workbench/MonitorSection.jsx'),
+    source('app/(x)/x-workbench/PlatformPicker.jsx'),
   ])
-  assert.match(home, /<PlatformPicker/)
-  assert.match(home, /<MonitorSection platform="x" \/>/)
-  assert.ok(home.indexOf('<MonitorSection platform="x" />') > home.indexOf('id="agents"'))
-  assert.match(home, /<MonitorSection platform="juejin" \/>/)
-  assert.match(home, /<MonitorSection platform="xhs" \/>/)
-  assert.match(home, /<MonitorSection platform="csdn" \/>/)
-  assert.match(home, /<MonitorSection platform="zhihu" \/>/)
-  assert.match(home, /<MonitorSection platform="toutiao" \/>/)
+  assert.match(home, /<PlatformDataBoard platform=\{platform\} onSelect=\{selectPlatform\} \/>/)
+  assert.match(home, /<MonitorSection/)
+  assert.match(home, /view=\{detailTab\}/)
+  assert.match(home, /account=\{platform === 'x' \? account : ''\}/)
+  assert.match(home, /onAccountChange=\{selectAccount\}/)
+  assert.match(home, /const DETAIL_TABS =/)
+  assert.match(home, /setDetailTab/)
+  assert.match(home, /useWorkbenchPlatform/)
+  assert.match(picker, /if \(next !== 'x'\) url\.searchParams\.delete\('account'\)/)
   assert.match(section, /workbenchPlatform\(platform\).label/)
-  assert.ok(home.includes('<MonitorSection platform="github" />'))
+  assert.match(section, /view = 'accounts'/)
+  assert.match(section, /onAccountChange/)
   assert.match(section, /useState\(true\)/) // calendarOpen 默认展开
   assert.match(section, /OBSERVED_AGENTS/)
   assert.match(section, /platform=\$\{encodeURIComponent\(platform\)\}/)
@@ -168,7 +171,7 @@ test('首页在智能体卡片之后渲染插件现场，日历默认展开并�
   assert.match(section, /owner=\{platform === 'x' && data\?\.owner\}/)
   assert.match(section, /owner && OBSERVED_AGENTS\.some/)
   assert.match(section, /admin\.2aran\.com\/admin\/operation-tasks\?account=.*encodeURIComponent\(device.accountHandle\)/)
-  assert.match(section, /URLSearchParams\(window.location.search\).get\('account'\)/)
+  assert.doesNotMatch(section, /URLSearchParams\(window.location.search\).get\('account'\)/)
   assert.doesNotMatch(section, /\/commands|method: 'POST'|operation_actions/) // 只给入口，站长指令仍在 ops
   assert.doesNotMatch(section, /s\[`/)
 })

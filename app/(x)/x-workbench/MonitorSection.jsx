@@ -105,9 +105,9 @@ function DeviceCard({ device, latestVersion, owner }) {
   )
 }
 
-export default function MonitorSection({ platform = 'x' }) {
+export default function MonitorSection({ platform = 'x', view = 'accounts', account: accountProp = '', onAccountChange }) {
   const [date, setDate] = useState(todayInShanghai)
-  const [account, setAccount] = useState(platform === 'x' ? DEFAULT_MONITOR_ACCOUNT : '')
+  const [account, setAccount] = useState(platform === 'x' ? String(accountProp || DEFAULT_MONITOR_ACCOUNT) : '')
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -139,12 +139,10 @@ export default function MonitorSection({ platform = 'x' }) {
   }, [platform])
 
   useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get('account')?.toLowerCase()
-    const matched = OBSERVED_AGENTS.find(agent => agent.handle.toLowerCase() === requested)
-    const defaultAccount = platform === 'x' ? (matched?.handle || DEFAULT_MONITOR_ACCOUNT) : ''
+    const defaultAccount = platform === 'x' ? String(accountProp || DEFAULT_MONITOR_ACCOUNT) : ''
     setAccount(defaultAccount)
     load({ nextAccount: defaultAccount })
-  }, [platform, load])
+  }, [platform, accountProp, load])
   useEffect(() => {
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') load({ quiet: true })
@@ -161,6 +159,10 @@ export default function MonitorSection({ platform = 'x' }) {
   const changeAccount = (next) => {
     const handle = String(next || '').trim()
     if (!handle || handle.toLowerCase() === account.toLowerCase()) return
+    if (typeof onAccountChange === 'function') {
+      onAccountChange(handle)
+      return
+    }
     setAccount(handle)
     load({ nextAccount: handle })
   }
@@ -187,28 +189,21 @@ export default function MonitorSection({ platform = 'x' }) {
   const minDate = data?.minDate || adjacentDate(todayInShanghai(), -365)
   const maxDate = data?.maxDate || todayInShanghai()
   const today = todayInShanghai()
+  const showAccounts = view === 'all' || view === 'accounts'
+  const showMonitor = view === 'all' || view === 'monitor'
+  const showInteractions = view === 'all' || view === 'interactions'
 
   return (
     <>
-      {platform !== 'x' ? (
-        <section id="accounts" className={u.section}>
-          <div className={u.sectionHead}>
-            <span className={u.sectionMark} aria-hidden="true" />
-            <h2 className={u.sectionTitle}>账号现场</h2>
-            <p className={u.sectionQ}>{platformLabel} 账号资料、粉丝数与关注数</p>
-          </div>
-          <p className={s.sectionNote}>资料更新：头像、昵称、简介、粉丝数、关注数约每 24 小时刷新一次。</p>
+      {showAccounts && platform !== 'x' ? (
+        <section id="accounts" className={s.tabBody}>
+          <h3 className={u.subHead}>{platformLabel} 账号资料</h3>
           <AccountProfiles profiles={data?.accountProfiles || []} />
         </section>
       ) : null}
-      <section id="monitor" className={u.section}>
-      <div className={u.sectionHead}>
-        <span className={u.sectionMark} aria-hidden="true" />
-        <h2 className={u.sectionTitle}>插件现场</h2>
-        <p className={u.sectionQ}>{platformLabel} 账号的实时状态与历史</p>
-      </div>
-      <p className={s.sectionNote}>心跳更新：插件约 1–2 分钟上报一次，5 分钟内无心跳算离线；动作成功后上报回执。</p>
-
+      {showMonitor ? (
+      <section id="monitor" className={s.tabBody}>
+      <h3 className={u.subHead}>运行状态</h3>
       {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}
 
       <div className={s.monitorBoard}>
@@ -262,14 +257,10 @@ export default function MonitorSection({ platform = 'x' }) {
         ) : null}
       </div>
       </section>
+      ) : null}
 
-      <section id="interactions" className={u.section}>
-      <div className={u.sectionHead}>
-        <span className={u.sectionMark} aria-hidden="true" />
-        <h2 className={u.sectionTitle}>互动现场</h2>
-        <p className={u.sectionQ}>任务回执、近 14 天趋势与单日动作</p>
-      </div>
-      <p className={s.sectionNote}>统计更新：X 日报约每小时汇总；非 X 动作回执成功后计入当日统计。</p>
+      {showInteractions ? (
+      <section id="interactions" className={s.tabBody}>
       <div className={`${u.card} ${u.flush} ${s.calendarPanel}`}>
         <button
           type="button"
@@ -381,6 +372,7 @@ export default function MonitorSection({ platform = 'x' }) {
         ) : null}
       </div>
       </section>
+      ) : null}
     </>
   )
 }

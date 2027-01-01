@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { IconArrowRight } from '@tabler/icons-react'
 
 import { AdminIcon } from '../../../lib/admin/adminIcons'
-import { AdminPage } from './ui'
+import { AdminButton, AdminPage } from './ui'
 
 /**
  * 后台一级工作台的轻量入口页。
@@ -61,9 +61,19 @@ function PlannedCards({ items }) {
   )
 }
 
-export default function WorkspaceHub({ title, description, eyebrow, flow, items, sections = [], planned = [] }) {
+export default function WorkspaceHub({ title, description, eyebrow, flow, items, sections = [], planned = [], sectionNav = false }) {
   return (
     <AdminPage title={title} description={description}>
+      {sectionNav && sections.length > 1 ? (
+        <nav aria-label={title + '分类'} className="mb-6 flex flex-wrap gap-2">
+          {sections.map(section => (
+            <AdminButton key={section.id} href={`#group-${section.id}`} size="sm">
+              {section.title}
+              <span className="ml-1 text-xs tabular-nums opacity-75">{section.items.length}</span>
+            </AdminButton>
+          ))}
+        </nav>
+      ) : null}
       {flow?.length ? (
         <section className="mb-9 border-y border-[#d9d9cf] py-4 dark:border-[#26313e] md:grid md:grid-cols-[180px_1fr] md:items-center md:gap-6">
           <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#858779] dark:text-[#8e9ab0]">
@@ -91,7 +101,8 @@ export default function WorkspaceHub({ title, description, eyebrow, flow, items,
         {sections.map((section) => (
           <section
             key={section.title}
-            className="border-t border-[#d9d9cf] py-7 first:border-t-0 first:pt-0 dark:border-[#26313e] md:grid md:grid-cols-[240px_1fr] md:gap-10"
+            id={sectionNav ? `group-${section.id}` : undefined}
+            className="scroll-mt-24 border-t border-[#d9d9cf] py-7 first:border-t-0 first:pt-0 dark:border-[#26313e] md:grid md:grid-cols-[240px_1fr] md:gap-10"
           >
             <div className="mb-4 md:mb-0">
               <h2 className="text-[15px] font-semibold text-[#15140f] dark:text-gray-100">{section.title}</h2>

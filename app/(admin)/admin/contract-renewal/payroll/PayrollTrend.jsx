@@ -4,7 +4,7 @@ import * as echarts from 'echarts/core'
 import { BarChart, LineChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
-import Link from 'next/link'
+import { AdminButton, AdminPage } from '../../../components/ui'
 import { useEffect, useRef, useState } from 'react'
 
 echarts.use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer])
@@ -131,17 +131,16 @@ export default function PayrollTrend() {
   const latest = summary?.monthly.at(-1)
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
-      <p className="mb-1 font-mono text-[11px] tracking-wide text-[#8b8d82]">个人密文 · 工作汇报</p>
-      <h1 className="font-serif text-[1.7rem] font-semibold tracking-[-0.02em] text-[#15140f] dark:text-gray-100">薪资走势</h1>
-      <p className="mt-2 max-w-2xl text-[13px] leading-6 text-[#5f6158] dark:text-gray-400">
-        数字来自整理后的工资单 JSON，只从私有存储读取。月薪走势不含多次发薪。柱状图把年度应发拆成月薪和额外发放。
-      </p>
-      <div className="mt-3 flex gap-4 text-[13px]">
-        <Link href="/admin/contract-renewal" className="text-[#376552] underline-offset-4 hover:underline dark:text-[#9dceb8]">工作汇报</Link>
-        <Link href="/admin/tony-scrape" className="text-[#376552] underline-offset-4 hover:underline dark:text-[#9dceb8]">抓取任务</Link>
-      </div>
-
+    <AdminPage
+      title="薪资走势"
+      description="工资单从私有存储读取。月薪走势不含多次发薪，年度应发分为月薪和额外发放。"
+      actions={
+        <>
+          <AdminButton href="/admin/contract-renewal">工作汇报</AdminButton>
+          <AdminButton href="/admin/tony-scrape">抓取任务</AdminButton>
+        </>
+      }
+    >
       {state.status === 'loading' ? <p className="mt-8 text-[13px] text-[#8b8d82]">正在读取私有台账。</p> : null}
       {state.status === 'unavailable' ? <p className="mt-8 text-[13px] text-[#5f6158]">这台环境没有私有文档存储，看板读不到台账。</p> : null}
       {state.status === 'empty' ? <p className="mt-8 text-[13px] leading-6 text-[#5f6158]">私有台账还没有放进存储。对象放到私有文档桶之后，这里才会有图。</p> : null}
@@ -230,6 +229,6 @@ export default function PayrollTrend() {
           </section>
         </div>
       ) : null}
-    </div>
+    </AdminPage>
   )
 }

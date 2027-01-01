@@ -1,5 +1,6 @@
 import AdminPageGate from '../../../components/AdminPageGate'
 import { AdminButton, AdminPage, Section, StatusPill } from '../../../components/ui'
+import { resolveAdminTrail } from '../../../../../lib/admin/adminRoutes'
 import { PROTAL_TASK } from '../../../../../lib/admin/tonyScrapeTasks'
 import { PROTAL_CATALOG_URL, PROTAL_GUIDES, protalSections } from '../../../../../lib/admin/protalResources'
 import { readMaintenanceMatcher } from '../../../../../lib/content/maintenanceRuntime'
@@ -7,8 +8,10 @@ import ProtalDirectory from './ProtalDirectory'
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
+const directoryTitle = resolveAdminTrail(PROTAL_TASK.boardHref).at(-1).label
+
 export const metadata = {
-  title: PROTAL_TASK.title,
+  title: directoryTitle,
   robots: { index: false, follow: false },
 }
 
@@ -30,9 +33,9 @@ export default async function ProtalResourcesPage() {
   const [items, maintenance] = await Promise.all([readPublicCatalog(), readMaintenanceMatcher()])
   const sections = protalSections(items, maintenance.isHref)
   return (
-    <AdminPageGate label={PROTAL_TASK.title} returnTo={PROTAL_TASK.boardHref} description="资料目录仅站长本人可见。">
+    <AdminPageGate label={directoryTitle} returnTo={PROTAL_TASK.boardHref} description="资料目录仅站长本人可见。">
       <AdminPage
-        title={PROTAL_TASK.title}
+        title={directoryTitle}
         description="在 NAS 查中国移动办公门户的流程、手册和制度原件。在站内查公司、人物、产品和业务背景。"
         actions={<AdminButton href="/admin/tony-scrape">东尼抓取任务台</AdminButton>}
       >

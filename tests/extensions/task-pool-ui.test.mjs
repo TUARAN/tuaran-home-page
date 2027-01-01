@@ -12,7 +12,7 @@ const text = node => tree(node).map(node => node.textContent).filter(Boolean).jo
 function fixture(platform = 'x') {
   function createElement(tag) {
     return {
-      tag, dataset: {}, classList: { add() {} }, children: [], value: '',
+      tag, dataset: {}, classList: { add() {}, toggle() {} }, children: [], value: '',
       setAttribute(name, value) { this[name] = value },
       addEventListener() {},
       append(...items) { this.children.push(...items) },
@@ -33,7 +33,7 @@ function fixture(platform = 'x') {
   const update = () => board.update({}, 'alice')
   const list = pool?.children.find(node => node.className === 'ia-pool-list')
   const reload = pool && tree(pool).find(node => node.tag === 'button')
-  return { state, document, pool, open, update, list, reload, buildPool: ctx.XrcTaskPool.buildPool }
+  return { state, document, pool, open, update, list, reload, taskCards: ctx.PlatformBoard.taskCards, buildPool: ctx.XrcTaskPool.buildPool }
 }
 
 function card(platform, account, action, fields = {}) {
@@ -77,18 +77,18 @@ test('任务池显示状态、额度、冷却与最近选择，组合筛选区�
   const x = card('x', 'alice', '对话', { label: '回复私信', quota: '2/10', active: true, eligibleReason: '正在执行' })
   const waiting = card('juejin', 'alice', '对话', { eligibleReason: '冷却中', nextAt: now + 1800000,
     lastRunAt: now - 60000, lastResult: '提交成功', reason: '等待下一轮' })
-  const disabled = card('xhs', '', '创作', { enabled: false, eligibleReason: '未参与排班' })
-  state.response.pool.cards = [disabled, waiting, card('csdn', 'writer', '表态'), x, card('x', 'alice', '传播'),
+  const paused = card('xhs', '', '创作', { paused: true, eligibleReason: '排班已暂停' })
+  state.response.pool.cards = [paused, waiting, card('csdn', 'writer', '表态'), x, card('x', 'alice', '传播'),
     card('github', 'secret', '创作'), card('constructor', 'secret', '未知')]
   state.response.pool.decision = { key: x.key, at: now, source: 'harness', label: x.label }
   await open()
   assert.doesNotMatch(text(pool), /secret|github|未知/)
   assert.match(text(pool), /共 5 项 · 可执行 2 · 占用中 1/)
   assert.match(text(pool), /最近调度 .* Harness .* 回复私信/)
-  assert.deepEqual(list.children.map(node => node.dataset.state), ['active', 'ready', 'ready', 'waiting', 'off'])
+  assert.deepEqual(list.children.map(node => node.dataset.state), ['active', 'ready', 'ready', 'waiting', 'waiting'])
   assert.match(text(list.children[0]), /回复私信 .*执行中.*优先级 5 · 动态分 8 · 额度 2\/10/)
   assert.match(text(list), /冷却中 .*冷却至 01-01 08:30 等待下一轮 最近 01-01 07:59 提交成功/)
-  assert.match(text(list), /未参与排班 小红书 · 未识别账号/)
+  assert.match(text(list), /排班已暂停 小红书 · 未识别账号/)
   assert.deepEqual(tree(pool).filter(node => ['input', 'button'].includes(node.tag)), [reload])
 
   const [platform, account, action] = tree(pool).filter(node => node.tag === 'select')
@@ -119,7 +119,7 @@ test('任务池显示状态、额度、冷却与最近选择，组合筛选区�
 test('按后台归一化结果展示动态分和执行位占用，切换账号时不显示旧调度', async () => {
   const { state, pool, list, open, reload, buildPool } = fixture('xhs')
   const sources = [
-    { platform: 'x', account: 'alice', tasks: [{ id: 'reply-dm', label: '回复私信', priority: 8, lastRunAt: now - 3600000 }] },
+    { platform: 'x', account: 'alice', persona: { goal: '优先处理私信，内部备注不公开' }, tasks: [{ id: 'reply-dm', enabled: false, label: '回复私信', priority: 8, lastRunAt: now - 3600000 }] },
     { platform: 'xhs', account: 'alice', tasks: [{ id: 'poster', label: '笔记发布', active: true, lastResult: 'published' }] }
   ]
   const decision = { key: 'xhs:alice:poster', label: '笔记发布', source: 'fallback', at: now }
@@ -128,7 +128,9 @@ test('按后台归一化结果展示动态分和执行位占用，切换账号�
   assert.match(text(pool), /可执行 0 · 占用中 1/)
   assert.match(text(pool), /规则回退 · 小红书 · alice · 笔记发布/)
   assert.match(text(list), /笔记发布 创作 执行中 .*最近 已发布/)
-  assert.match(text(list), /回复私信 对话 其他平台正在执行 .*优先级 8 · 动态分 10/)
+  assert.match(text(list), /回复私信 对话 其他平台正在执行 .*优先级 8 · 动态分 14/)
+  assert.match(text(list), /人设策略 · 私信优先 · 账号目标 · 私信 \+4/)
+  assert.doesNotMatch(text(pool), /内部备注|勾选|未参与排班/)
   sources[1].tasks[0].phase = 'starting'
   state.response.pool = buildPool(sources, { now: now + 10000 })
   await reload.onclick()
@@ -156,4 +158,57 @@ test('读取失败可重试，刷新失败明确标记旧数据', async () => {
   await reload.onclick()
   assert.match(text(pool), /更新失败，仍显示 01-01 08:00 的记录/)
   assert.match(text(list), /可执行/)
+})
+
+test('统一排班只显示一个平台总开关，忽略旧勾选，保留频率、单次执行与核对', async () => {
+  const { taskCards, document } = fixture('juejin')
+  const list = document.createElement('div')
+  const tasks = [{ id: 'a', label: '发布', hasPace: true }, { id: 'b', label: '签到' }]
+  const calls = []
+  let pending = true
+  const render = scheduleEnabled => taskCards(list, tasks, { a: false, b: true }, task => ({
+    status: '候选', pace: 'slow', runDisabled: task.id === 'a' && pending,
+    onRun: () => calls.push(task.id),
+    onPace: value => calls.push(value),
+    onReview: task.id === 'a' && pending ? () => calls.push('review') : null
+  }), {
+    scheduleEnabled,
+    async onSchedule(value) { calls.push(value); await Promise.resolve(); render(value) }
+  })
+  render(false)
+  const [header, first, second] = list.children
+  assert.equal(first.dataset.taskCard, 'a')
+  assert.equal(second.dataset.taskCard, 'b')
+  assert.doesNotMatch(text(list), /加入排班|已排班|未排班/)
+  assert.equal(tree(list).some(node => node.tag === 'input'), false)
+  const toggle = header.children[1]
+  assert.equal(toggle.textContent, '启动排班')
+  const details = first.children[0]
+  details.open = true
+  const [run, review] = tree(details).filter(node => node.tag === 'button')
+  assert.equal(run.disabled, true)
+  assert.equal(review.hidden, false)
+  review.onclick()
+  pending = false
+  render(false)
+  assert.equal(review.hidden, true)
+  assert.equal(run.disabled, false)
+  run.onclick()
+  const select = tree(details).find(node => node.tag === 'select')
+  select.value = 'fast'
+  select.onchange()
+  await Promise.all([toggle.onclick(), toggle.onclick()])
+  assert.equal(toggle.textContent, '暂停排班')
+  assert.equal(list.children[1].children[0], details)
+  assert.equal(details.open, true)
+  await toggle.onclick()
+  assert.deepEqual(calls, ['review', 'a', 'fast', true, false])
+  taskCards(list, tasks, {}, () => ({}), {
+    scheduleEnabled: false,
+    async onSchedule() { throw Error('无法连接扩展后台') }
+  })
+  await toggle.onclick()
+  assert.equal(toggle.disabled, false)
+  assert.equal(toggle.textContent, '启动排班')
+  assert.match(text(header), /无法连接扩展后台/)
 })

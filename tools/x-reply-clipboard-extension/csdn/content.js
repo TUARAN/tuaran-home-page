@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.54.0"; } catch { return "5.54.0"; }
+    try { return chrome.runtime?.getManifest?.().version || "6.0.0"; } catch { return "6.0.0"; }
   })();
 
   let panel;
@@ -103,8 +103,9 @@
   }
 
   async function pausePreviousSchedule() {
-    if (sessionChanged() && core.TASKS.some((task) => settings.enabled[task.id])) {
-      for (const task of core.TASKS) settings.enabled[task.id] = false;
+    if (sessionChanged() && (settings.scheduleEnabled
+      || core.TASKS.some(({ id }) => taskState[id].needsReview && !taskState[id].reviewAccount))) {
+      settings = core.normalizeSettings({ ...settings, scheduleEnabled: false, broadcastNeedsPreparation: true }, taskState);
       if (loginName()) {
         await runtimeMessage({ type: "csdnia-pause-previous", previous: settings.username });
       }
@@ -132,8 +133,10 @@
     if (running || scheduler?.activeTask === TASK_ID && scheduler?.running) return "执行中";
     if (!loginName()) return "请先登录 CSDN";
     if (sessionChanged()) return "登录账号已变化，请保存群发设置后重新排班";
-    if (!settings.enabled.broadcast || !settings.username) return "未加入排班";
-    if (taskState.broadcast.needsReview) return "待核对发送记录，核对后取消再勾选";
+    if (taskState.broadcast.needsReview) return "待核对发送记录";
+    if (!settings.username) return "请先在「我的」保存群发设置";
+    if (settings.broadcastNeedsPreparation) return "待重新准备群发";
+    if (!settings.scheduleEnabled) return "自动排班已暂停";
     const nextAt = Number(taskState.broadcast.nextAt) || 0;
     if (nextAt > Date.now()) return `下次 ${timeLeft(nextAt)}`;
     return "待执行";
@@ -147,7 +150,7 @@
     const feed = core.FEED_TASKS.map((task) => {
       const used = core.dailyCount(task.id, taskState);
       const next = Number(taskState[task.id]?.nextAt) || 0;
-      const phase = !settings.enabled?.[task.id] ? "未加入排班" : used >= core.dailyLimit(task.id) ? "今日已达上限"
+      const phase = !settings.enabled?.[task.id] ? "自动排班已暂停" : used >= core.dailyLimit(task.id) ? "今日已达上限"
         : taskState[task.id]?.needsReview ? "待核对" : next > Date.now() ? `下次 ${timeLeft(next)}` : "待执行";
       return `${task.label} ${used}/${core.dailyLimit(task.id)} ${phase}`;
     }).join("；");
@@ -244,8 +247,7 @@
     if (core.TASKS.some((task) => settings.enabled?.[task.id] && taskState[task.id]?.needsReview)) return "待核对";
     if (!loginName()) return "未登录";
     if (sessionChanged()) return "已暂停";
-    if (core.TASKS.some((task) => settings.enabled?.[task.id])) return "已排班";
-    return taskState.broadcast.lastError ? "已暂停" : "待命";
+    return settings.scheduleEnabled ? "智能排班" : "已暂停";
   }
 
   function combinedHistory() {
@@ -305,10 +307,39 @@
     }
   }
 
+  function confirmTaskReview(task, prepare = false) {
+    const login = loginName();
+    if (!login || !settings.username || sessionChanged()) {
+      showView("mine");
+      setStatus("请先核对当前账号并保存群发设置。");
+      return;
+    }
+    const { audience, content } = settings;
+    const reviewKey = core.reviewKey(taskState[task.id]);
+    showView("chat");
+    const confirmation = globalThis.XrcPanelShell?.chatConfirm?.(ui.thread, {
+      title: prepare ? "重新准备群发" : "核对上次结果",
+      text: prepare
+        ? `账号「${login}」将向${audienceLabel()}发送以下文案。请先核对发送记录，避免重复群发。确认后，自动排班开启时可再次发送。\n\n${content}`
+        : `请先在 CSDN 核对「${task.label}」上次的提交记录。确认后保留冷却时间和额度。${task.id === TASK_ID ? "再次群发前还需重新准备。" : "自动排班开启时可再次执行。"}`,
+      confirmLabel: prepare ? "确认重新准备" : "已核对结果",
+      cancelLabel: "先不",
+      onConfirm: async () => {
+        if (loginName() !== login) return { message: "登录账号已变化，请重新核对。" };
+        const result = await runtimeMessage({
+          type: "csdnia-review-task", task: task.id, login, reviewKey, prepare,
+          ...(prepare ? { audience, content } : {})
+        });
+        await refreshPanel();
+        return { message: result.ok ? (prepare ? "已重新准备群发。" : "已核对上次结果。") : result.error || "核对失败" };
+      }
+    });
+    if (!confirmation) setStatus("当前无法显示确认卡，请刷新页面后再试。");
+  }
+
   function renderTaskCard() {
     if (!ui.taskCards) return;
-    const scheduled = Object.fromEntries(core.TASKS.map((task) => [task.id, Boolean(settings.enabled?.[task.id])]));
-    PlatformBoard.taskCards(ui.taskCards, core.TASKS, scheduled, task => {
+    PlatformBoard.taskCards(ui.taskCards, core.TASKS, settings.enabled, task => {
       if (task.id === TASK_ID) {
         return {
           status: taskStatus(),
@@ -316,29 +347,20 @@
           running,
           nextAt: taskState.broadcast.nextAt,
           review: taskState.broadcast.needsReview,
+          completed: settings.broadcastNeedsPreparation && taskState.broadcast.lastResult === "success",
           failed: !sessionChanged() && taskState.broadcast.lastResult === "failed",
           disabled: running,
-          runDisabled: taskState.broadcast.needsReview,
+          runDisabled: taskState.broadcast.needsReview || settings.broadcastNeedsPreparation || taskState.broadcast.nextAt > Date.now(),
+          reviewLabel: taskState.broadcast.needsReview ? "核对结果" : "重新准备群发",
+          reviewDisabled: running || Boolean(scheduler?.running || pendingConfirm),
+          onReview: taskState.broadcast.needsReview || settings.broadcastNeedsPreparation
+            ? () => confirmTaskReview(task, !taskState.broadcast.needsReview) : undefined,
           meta: `群发对象：${audienceLabel()}`,
           note: sessionChanged() ? taskStatus() : running && ui.statusLine?.textContent || (taskState.broadcast.lastRunAt
             ? `上次 ${formatTime(taskState.broadcast.lastRunAt)} · ${taskState.broadcast.lastResult === "success" ? "成功" : (taskState.broadcast.lastError || "未完成")}`
             : "还没有群发记录"),
           runLabel: running ? "群发中…" : "群发粉丝私信",
           onRun: () => runBroadcast({ manual: true }),
-          async onToggle(enabled) {
-            const login = loginName();
-            if (enabled) {
-              try { checkAccount(settings.username || login); }
-              catch (error) {
-                setStatus(error.message);
-                showView("mine");
-                return;
-              }
-            }
-            const result = await runtimeMessage({ type: "csdnia-task-set", task: TASK_ID, enabled, login });
-            appendAgentMessage("assistant", result.ok ? `${task.label}${enabled ? "已加入排班" : "已移出排班"}。` : (result.error || "任务设置失败"));
-            await refreshPanel();
-          }
         };
       }
       const itemState = taskState[task.id] || {};
@@ -349,7 +371,7 @@
         || (scheduler?.running && scheduler?.activeTask === task.id));
       const atLimit = used >= limit;
       const status = active ? "执行中"
-        : !settings.enabled?.[task.id] ? "未加入排班"
+        : !settings.enabled?.[task.id] ? "自动排班已暂停"
         : atLimit ? `今日已达上限 ${used}/${limit}`
         : itemState.needsReview ? "待核对上次结果"
         : nextAt > Date.now() ? `今日 ${used}/${limit} · 下次 ${timeLeft(nextAt)}`
@@ -364,7 +386,7 @@
         failed: itemState.lastResult === "failed",
         completed: atLimit,
         disabled: active,
-        runDisabled: Boolean(itemState.needsReview) || atLimit,
+        runDisabled: Boolean(itemState.needsReview) || atLimit || nextAt > Date.now(),
         pace: settings.pace?.[task.id] || "medium",
         meta: `今日 ${used}/${limit}`,
         note: itemState.lastRunAt
@@ -384,20 +406,9 @@
           }
           await refreshPanel();
         },
-        async onToggle(enabled) {
-          const login = loginName();
-          if (enabled) {
-            try { checkAccount(settings.username || login); }
-            catch (error) {
-              setStatus(error.message);
-              showView("mine");
-              return;
-            }
-          }
-          const result = await runtimeMessage({ type: "csdnia-task-set", task: task.id, enabled, login });
-          appendAgentMessage("assistant", result.ok ? `${label}${enabled ? "已加入排班" : "已移出排班"}。` : (result.error || "任务设置失败"));
-          await refreshPanel();
-        },
+        onReview: itemState.needsReview ? () => confirmTaskReview(task) : undefined,
+        reviewLabel: "核对结果",
+        reviewDisabled: active || Boolean(scheduler?.running),
         async onPace(value, labelText) {
           await loadState();
           settings.pace = { ...(settings.pace || {}), [task.id]: core.normalizePace(value) };
@@ -406,6 +417,14 @@
           await refreshPanel();
         }
       };
+    }, {
+      scheduleEnabled: settings.scheduleEnabled,
+      async onSchedule(enabled) {
+        const result = await runtimeMessage({ type: "csdnia-schedule-set", enabled, login: loginName() });
+        if (!result.ok) showView("mine");
+        setStatus(result.ok ? `CSDN 自动排班已${enabled ? "开启" : "暂停"}` : result.error || "排班设置失败");
+        await refreshPanel();
+      }
     });
   }
 
@@ -474,18 +493,16 @@
       entry = { key: `review:${feedReview.id}`, state: "waiting", task: feedReview.id, text: `「${feedReview.label}」上次结果待核对，请先确认` };
     } else if (pending.needsReview) {
       entry = { key: "review:broadcast", state: "waiting", task: "broadcast", text: "上次群发结果还没确认，请先核对 CSDN 发送记录" };
-    } else if (!settings.enabled.broadcast) {
-      entry = pending.lastResult === "success"
-        ? { key: `done:broadcast:${pending.lastRunAt || ""}`, state: "ok", task: "broadcast", text: "上次粉丝群发已提交，排班已暂停" }
-        : { key: "idle:off", state: "unknown", text: "粉丝群发没有开启排班" };
-    } else if (!settings.username) {
-      entry = { key: "bind", state: "paused", text: "请确认群发对象后排班" };
+    } else if (!settings.scheduleEnabled) {
+      entry = { key: "idle:off", state: "paused", text: "CSDN 自动排班已暂停" };
+    } else if (!settings.username || settings.broadcastNeedsPreparation) {
+      entry = { key: "prepare:broadcast", state: "waiting", task: "broadcast", text: taskStatus() };
     } else if (pending.lastError) {
       entry = { key: `error:${pending.lastError}`, state: "failed", task: "broadcast", text: `上次群发没有完成：${pending.lastError}` };
     } else if (scheduler?.waiting) {
       entry = { key: `waiting:${scheduler.waiting}`, state: "waiting", text: scheduler.waiting };
     } else if (pending.nextAt > Date.now()) {
-      entry = { key: "scheduled", state: "waiting", text: "粉丝群发已排班，等待下次检查" };
+      entry = { key: "scheduled", state: "waiting", text: "粉丝群发等待下次检查" };
     } else {
       entry = { key: "idle:on", state: "waiting", text: "等待执行粉丝群发" };
     }
@@ -506,10 +523,9 @@
     const feedEnabled = core.FEED_TASKS.filter((task) => settings.enabled?.[task.id]);
     const feedSummary = feedEnabled.map((task) => `${task.label} ${core.dailyCount(task.id, taskState)}/${core.dailyLimit(task.id)}`).join("、");
     const summary = sessionChanged() ? taskStatus() : pending.needsReview ? "上次群发结果还没确认，请先核对 CSDN 发送记录。"
-      : !settings.enabled.broadcast ? (pending.lastResult === "success" ? "上次粉丝群发已提交，排班已暂停。" : "我在待命，粉丝群发没有开启排班。")
-      : !settings.username ? "请确认群发对象后排班。"
+      : !settings.scheduleEnabled || !settings.username || settings.broadcastNeedsPreparation ? taskStatus()
       : pending.lastError ? `上次群发没有完成。原因是${pending.lastError}`
-      : pending.nextAt > Date.now() ? `粉丝群发已排班，我会在 ${formatTime(pending.nextAt)} 再检查。`
+      : pending.nextAt > Date.now() ? `粉丝群发等待中，我会在 ${formatTime(pending.nextAt)} 再检查。`
       : "我在等待粉丝群发任务执行。";
     const withFeed = feedSummary && !sessionChanged() ? `${summary} 文章互动：${feedSummary}。` : summary;
     XrcPanelShell.liveMessage(ui.thread, running ? "我正在核对账号和额度，处理粉丝群发。" :
@@ -664,16 +680,15 @@
       return;
     }
     const changed = Boolean(settings.username) && settings.username.toLowerCase() !== username.toLowerCase();
-    const enabled = changed
-      ? Object.fromEntries(core.TASKS.map((task) => [task.id, false]))
-      : { ...settings.enabled, broadcast: Boolean(settings.username && settings.enabled.broadcast) };
     const next = core.normalizeSettings({
       ...settings,
-      enabled,
+      scheduleEnabled: !changed && settings.scheduleEnabled,
+      broadcastNeedsPreparation: changed || !settings.username || settings.broadcastNeedsPreparation
+        || ui.audienceSelect.value !== settings.audience,
       username,
       audience: ui.audienceSelect.value,
       content
-    });
+    }, taskState);
     await chrome.storage.local.set({ [core.SETTINGS_KEY]: next });
     settings = next;
     settingsDirty = false;
@@ -735,14 +750,19 @@
     try {
       await loadState();
       if (taskState.broadcast.needsReview) {
-        setStatus("请先核对 CSDN 群发记录，确认后取消再勾选排班。");
+        setStatus("请在看板核对 CSDN 群发记录。");
         return { ok: false, error: "待核对" };
       }
+      if (settings.broadcastNeedsPreparation || taskState.broadcast.nextAt > Date.now()) {
+        showView("board");
+        setStatus(taskStatus());
+        return { ok: false, error: taskStatus() };
+      }
       if (!manual && (!settings.username || core.nextDueTask({ settings, state: taskState, prefer: TASK_ID }) !== TASK_ID)) {
-        return { ok: false, error: "未到执行时间或未排班" };
+        return { ok: false, error: "未到执行时间或平台排班已暂停" };
       }
       const username = settings.username || (manual ? loginName() : "");
-      const plan = { ...settings, username };
+      const plan = { ...settings, username, reviewKey: core.reviewKey(taskState.broadcast) };
       if (manual) {
         let payload;
         try { payload = await prepareBroadcast(plan); }
@@ -818,7 +838,8 @@
         return { ok: false, error: error.message };
       }
     }
-    const claim = await runtimeMessage({ type: "csdnia-task-activity", task: TASK_ID, running: true, manual, account: loginName() });
+    const claim = await runtimeMessage({ type: "csdnia-task-activity", task: TASK_ID, running: true, manual,
+      account: loginName(), reviewKey: plan.reviewKey });
     if (!claim.ok) {
       setStatus(claim.error || "无法确认排班状态，未提交");
       return claim;
@@ -839,7 +860,7 @@
       fans = core.fansForAudience(counts, audience);
       if (!fans) throw new Error(fans === 0 ? "当前对象没有粉丝" : "未读到当前对象的粉丝数");
       await loadState();
-      if ((!manual && !settings.enabled.broadcast) || (settings.username || (manual ? loginName() : "")) !== username || settings.content !== content || settings.audience !== audience) {
+      if (settings.broadcastNeedsPreparation || (!manual && !settings.scheduleEnabled) || (settings.username || (manual ? loginName() : "")) !== username || settings.content !== content || settings.audience !== audience) {
         throw new Error("排班或群发设置已变更，请重新确认");
       }
       checkAccount(username);
@@ -861,12 +882,12 @@
       });
       completed = saved.ok;
       if (!completed) {
-        setStatus("已提交，排班已暂停。本机记录保存失败，请在 CSDN 核对，勿重复发送。");
+        setStatus("已提交，群发已暂停。本机记录保存失败，请在 CSDN 核对，勿重复发送。");
         return { ok: true, recorded: false };
       }
       quota = { ...quota, at: 0, reminds: { ...(quota.reminds || {}), [core.audienceById(audience).remainKey]: remainAfter } };
       setStatus("CSDN 粉丝群发已提交，请留意私信送达情况");
-      appendAgentMessage("assistant", `已向${audienceLabel()}提交群发私信（约 ${fans || "—"} 人）。排班已自动暂停，避免重复推送同一批文章。`);
+      appendAgentMessage("assistant", `已向${audienceLabel()}提交群发私信（约 ${fans || "—"} 人）。再次群发前请在看板重新准备。`);
       return { ok: true };
     } catch (error) {
       const code = error?.code || "api-error";

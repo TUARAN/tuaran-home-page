@@ -42,21 +42,23 @@ async function fixture() {
   return { ctx, store, session, receipt, plan, source, cards }
 }
 
-test('X adapters expose every scheduled task, including opt-in DM with the same checkbox, priority and hard interval', async () => {
-  const { plan, source, cards } = await fixture()
+test('All X tasks enter the pool despite legacy flags, with priority and the DM interval intact', async () => {
+  const { plan, source, cards, ctx, store } = await fixture()
+  for (const rule of Object.values(plan.rules)) rule.enabled = false
   const value = await source()
+  assert.equal(value.tasks.length, 22)
+  assert.ok(value.tasks.every(task => task.enabled))
   assert.equal(value.platform, 'x')
   assert.equal(value.account, 'Alice')
   assert.deepEqual(Array.from(value.tasks, task => task.taskId).sort(), Object.keys(plan.rules).sort())
   assert.ok(value.tasks.every(task => task.action && task.label !== task.taskId))
   const initial = await cards()
-  assert.equal(initial.notifications.alwaysFirst, true)
+  assert.equal(initial.notifications.priority, 10)
   assert.equal(initial['reply-dm'].action, '对话')
   assert.equal(initial['reply-dm'].priority, 8)
-  assert.equal(initial['reply-dm'].enabled, false)
-  assert.equal(initial['reply-dm'].eligibleReason, '未参与排班')
-  plan.rules['reply-dm'] = { enabled: true, priority: 6, minGapMs: 0 }
-  assert.equal((await cards())['reply-dm'].eligibleReason, '')
+  assert.equal(initial['reply-dm'].eligibleReason, '')
+  plan.rules['reply-dm'] = { enabled: false, priority: 6, minGapMs: 0 }
+  assert.ok(ctx.dueTaskModes(plan, now).includes('reply-dm'))
   plan.items['reply-dm'] = { lastRunAt: now - min, manualRequestedAt: now }
   const dm = (await cards())['reply-dm']
   assert.equal(dm.priority, 6)
@@ -64,6 +66,11 @@ test('X adapters expose every scheduled task, including opt-in DM with the same 
   assert.equal(dm.eligibleReason, '冷却中')
   assert.equal((await cards(now + 9 * min))['reply-dm'].eligibleReason, '')
   assert.equal(plan.items['reply-dm'].manualRequestedAt, now)
+  assert.ok(Object.values(store.xrcTaskSchedule.rules).every(rule => !rule.enabled))
+  await ctx.readTaskSchedule()
+  assert.ok(Object.values(store.xrcTaskSchedule.rules).every(rule => rule.enabled))
+  assert.equal(store.xrcTaskSchedule.rules['reply-dm'].priority, 6)
+  assert.equal(store.xrcTaskSchedule.rules['reply-dm'].minGapMs, 10 * min)
 })
 
 test('X session must be live and match the plan, including the assigned tab and login challenge', async () => {
@@ -217,9 +224,11 @@ function chatFixture({ search = '?xrcAssistant=reply-dm&xrcStart=1', isWorkTab =
   return { sent, schedule, events, button, probe, begin }
 }
 
-test('Copied DM URLs, other accounts and unchecked automatic runs cannot begin a scan', async () => {
-  for (const options of [{ isWorkTab: false }, { handle: 'Bob' }, { enabled: false }]) {
+test('Copied DM URLs, other accounts, paused or blocked assignments cannot begin a scan', async () => {
+  for (const [options, patch] of [[{ isWorkTab: false }], [{ handle: 'Bob' }], [{}, { enabled: false }],
+    [{}, { items: { 'reply-dm': { manualStopped: true } } }], [{}, { items: { 'reply-dm': { blocked: true } } }]]) {
     const chat = chatFixture(options)
+    Object.assign(chat.schedule, patch)
     await chat.begin()
     assert.equal((await chat.probe('xrc-task-start')).ok, false)
     assert.equal(chat.sent.some(m => m.type === 'xrc-runtime-task-state'), false)
@@ -230,8 +239,8 @@ test('Copied DM URLs, other accounts and unchecked automatic runs cannot begin a
   assert.equal(cooling.sent.some(m => m.type === 'xrc-runtime-task-state'), false)
 })
 
-test('A checked or explicitly requested DM runs once, answers live identity probes and hands off to the worker', async () => {
-  for (const options of [{}, { enabled: false, manual: true }]) {
+test('An assigned DM runs once even with legacy opt-out, answers live identity probes and hands off to the worker', async () => {
+  for (const options of [{}, { enabled: false }, { enabled: false, manual: true }]) {
     const chat = chatFixture(options)
     assert.equal((await chat.probe('xrc-session-account')).accountHandle, 'Alice')
     await chat.begin()
@@ -252,23 +261,227 @@ test('A pending DM launch is cancelled by a stop, while the old manual entry onl
   assert.equal((await legacy.probe('xrc-task-start')).needNavigate, true)
 })
 
-test('The X library checkbox persists DM participation without clearing a saved wait or touching other rules', async () => {
-  const content = src('content.js')
-  const tasks = content.match(/  const FLOW_TASKS = Object\.freeze\(\[[\s\S]*?\n  \]\);/)[0]
-  const save = content.match(/      const saveParticipation = async \(mode, enabled\) => \{[\s\S]*?const setParticipation = [\s\S]*?\n      \};/)[0]
-  const taskSchedule = { rules: { timeline: { enabled: true }, 'reply-dm': { enabled: false, priority: 8, minGapMs: 10 * min } },
-    items: { 'reply-dm': { resumeAt: now + min } } }
-  const ctx = vm.createContext({
-    taskSchedule, TASK_MODE_LABELS: { 'reply-dm': '回复私信' }, liveScheduleOccupant: () => '',
-    ensureScheduleRuleDefaults: (_, rule) => rule, feedback() {}, renderPanel() {},
-    sendExtensionMessage: async message => ({ rules: message.rules })
-  })
-  vm.runInContext(`${tasks} let participationSaving = false, participationQueue = Promise.resolve(); ${save}; globalThis.toggle = setParticipation`, ctx)
-  for (const enabled of [true, false]) {
-    await ctx.toggle('reply-dm', enabled)
-    assert.equal(ctx.taskSchedule.rules['reply-dm'].enabled, enabled)
-    assert.equal(ctx.taskSchedule.rules['reply-dm'].minGapMs, 10 * min)
-    assert.equal(ctx.taskSchedule.items['reply-dm'].resumeAt, now + min)
-    assert.equal(ctx.taskSchedule.rules.timeline.enabled, true)
+test('Legacy schedule-set toggles stay inert while valid Shanghai windows are applied to paused plans', async () => {
+  const { ctx, plan, store } = await fixture()
+  plan.enabled = false
+  plan.rules.timeline.priority = 7
+  plan.items.timeline = { manualStopped: true, reason: '已手动停止' }
+  const before = structuredClone(plan)
+  const patch = rules => ctx.executeRemoteCommand({ command: 'schedule-set', mode: JSON.stringify({ rules }) })
+  assert.match(await patch({ timeline: { enabled: false }, kol: { window: 'unknown' } }), /已忽略/)
+  assert.deepEqual(structuredClone(store.xrcTaskSchedule), before)
+  await patch({ timeline: { enabled: false, window: 'peak' }, kol: { window: 'overnight' }, unknown: { window: 'day' } })
+  const saved = store.xrcTaskSchedule
+  assert.equal(saved.enabled, false)
+  assert.equal(saved.rules.timeline.priority, 7)
+  assert.equal(saved.rules.timeline.enabled, true)
+  assert.equal(saved.items.timeline.manualStopped, true)
+  assert.equal(saved.rules.unknown, undefined)
+  const open = (mode, time) => ctx.taskWindowOpen(mode, saved.rules[mode], at(time))
+  assert.equal(open('timeline', '08:00'), true)
+  assert.equal(open('timeline', '10:00'), false)
+  assert.equal(open('timeline', '18:00'), true)
+  assert.equal(open('timeline', '20:00'), false)
+  assert.equal(open('kol', '22:00'), true)
+  assert.equal(open('kol', '05:59'), true)
+  assert.equal(open('kol', '06:00'), false)
+})
+
+test('Premium migration keeps the evening slots and later window edits narrow fixed slots', async () => {
+  const { ctx, plan, cards } = await fixture()
+  delete plan.taskWindowVersion
+  plan.rules['poster-premium'].window = 'day'
+  plan.rules['poster-premium'].dailyQuota = 10
+  assert.equal((await cards(at('20:00')))['poster-premium'].eligibleReason, '')
+  assert.equal((await cards(at('21:30')))['poster-premium'].eligibleReason, '')
+  assert.equal(plan.rules['poster-premium'].window, 'day')
+  await ctx.applyRemoteScheduleConfig({ rules: { 'poster-premium': { window: 'day' } } })
+  assert.equal((await cards(at('20:00')))['poster-premium'].nextAt, at('08:00', '02'))
+  assert.equal((await cards(at('09:15')))['poster-premium'].nextAt, at('09:30'))
+})
+
+test('Manual stop survives global restart and late heartbeats, and resume preserves holds', async () => {
+  const { ctx, plan, store } = await fixture()
+  const until = Date.now() + 40 * min
+  ctx.syncWorkbenchProfile = async () => {}
+  plan.enabled = false
+  plan.items.timeline = { resumeAt: until, reason: 'X 提示疑似自动化' }
+  plan.items.kol = { blocked: true, reason: '账号待核对' }
+  for (const mode of ['timeline', 'kol']) await ctx.markManualTaskStop(mode)
+  await ctx.openAllTasks(null, '@alice', '', { tick: false })
+  assert.equal(store.xrcTaskSchedule.enabled, true)
+  const beat = mode => ctx.updatePluginRuntime({ active: true, phase: 'running', mode }, { tab: { id: 2 } })
+  await beat('timeline')
+  assert.equal(store.xrcPluginRuntime.tasks.timeline, undefined)
+  await beat('notifications')
+  for (const mode of ['timeline', 'kol']) {
+    assert.equal(store.xrcTaskSchedule.items[mode].manualStopped, true)
+    assert.equal((await ctx.resumeManualTask(mode)).ok, true)
+    assert.equal(store.xrcTaskSchedule.items[mode].manualStopped, false)
   }
+  const { timeline, kol } = store.xrcTaskSchedule.items
+  assert.equal(timeline.resumeAt, until)
+  assert.equal(timeline.reason, 'X 提示疑似自动化')
+  assert.equal(kol.blocked, true)
+  assert.equal(kol.reason, '账号待核对')
+  assert.equal(store.xrcTaskSchedule.current, '')
+  assert.equal((await ctx.resumeManualTask('unknown')).ok, false)
+})
+
+test('Resuming a task honors shared cooldowns received during its manual stop', async () => {
+  const { ctx, plan, store } = await fixture()
+  plan.enabled = false
+  const until = Date.now() + 40 * min
+  const modes = ['timeline', 'mutual-followBack']
+  for (const mode of modes) await ctx.markManualTaskStop(mode)
+  const stopped = store.xrcTaskSchedule
+  ctx.applySharedReplyRisk(stopped, { streak: 1, resumeAt: until, reason: 'X 提示疑似自动化' })
+  ctx.applySharedFollowWait(stopped, until, '共享关注冷却', 1)
+  for (const mode of modes) {
+    assert.equal((await ctx.resumeManualTask(mode)).ok, true)
+    const item = store.xrcTaskSchedule.items[mode]
+    assert.equal(item.manualStopped, false)
+    assert.equal(item.resumeAt, until)
+    assert.match(item.reason, /疑似自动化|共享关注冷却/)
+  }
+  assert.equal(store.xrcTaskSchedule.enabled, false)
+})
+
+test('Remote starts keep the global pause, account and risk checks and request the same coordinator slot', async () => {
+  const { ctx, plan, session } = await fixture()
+  const started = []
+  ctx.markManualTaskStart = async (mode, sender) => { started.push([mode, sender]); return { ok: true, assigned: false } }
+  const start = () => ctx.executeRemoteCommand({ command: 'task-start', mode: 'timeline' })
+  plan.enabled = false
+  await assert.rejects(start(), /请先恢复/)
+  plan.enabled = true
+  session.handle = 'Bob'
+  await assert.rejects(start(), /登录账号/)
+  session.handle = 'alice'
+  plan.items.timeline = { blocked: true }
+  await assert.rejects(start(), /受限/)
+  plan.items.timeline = { resumeAt: Date.now() + min, reason: 'X 提示疑似自动化' }
+  await assert.rejects(start(), /受限/)
+  assert.deepEqual(started, [])
+  plan.items.timeline = {}
+  assert.match(await start(), /等待调度/)
+  assert.deepEqual(started, [['timeline', null]])
+})
+
+test('A remote command can read a budget and acknowledge the poll without blocking the receipt queue', { timeout: 3000 }, async () => {
+  const store = { xrcCommunityReport: { secret: 'test', deviceId: 'device-12345678', accountHandle: 'alice', queue: [] }, xrcDailyReports: [] }
+  const requests = []
+  const command = { id: 'run-1', command: 'task-start', mode: 'timeline' }
+  const ctx = vm.createContext({
+    chrome: { runtime: { getManifest: () => ({ version: 'test' }) }, storage: { local: {
+      async get(key) { return { [key]: store[key] } },
+      async set(value) { Object.assign(store, value) }
+    } } },
+    fetch: async (_url, options) => {
+      requests.push(JSON.parse(options.body))
+      return { ok: true, json: async () => ({ commands: requests.length === 1 ? [command] : [] }) }
+    }
+  })
+  vm.runInContext(src('receipt.js'), ctx)
+  const receipt = ctx.XrcCommunityReceipt
+  receipt.setCommandHandler(async commands => {
+    await receipt.commentDailyBudget('alice')
+    return commands.map(({ id }) => ({ id, status: 'done' }))
+  })
+  await receipt.heartbeatFromBackground('alice', { force: true })
+  assert.equal(requests.length, 2)
+  assert.deepEqual(requests[1].commandResults, [{ id: 'run-1', status: 'done' }])
+})
+
+test('One-shot X starts use pool eligibility and release focus when hard gates reject them', async () => {
+  for (const [mode, alter, reason] of [
+    ['poster-en', () => {}, /语言/],
+    ['timeline', ({ receipt }) => { receipt.commentDailyBudget = async () => null }, /额度暂时读不到/],
+    ['poster', ({ receipt }) => { receipt.postDailyBudget = async () => ({ ok: true, count: 25, cap: 25, reached: true }) }, /额度已到/],
+    ['likes-posts', ({ store }) => { store['xrcAutoLikeCooldownV2:alice'] = { until: now + min } }, /冷却/],
+    ['site-forward', ({ plan }) => { plan.items['site-forward'].uncertainDate = '2027-01-01' }, /待核对/],
+    ['reply-dm', ({ plan }) => { plan.items['reply-dm'].lastRunAt = now - min }, /冷却/],
+    ['poster-premium', () => {}, /冷却/],
+  ]) {
+    const data = await fixture()
+    const { plan, store, source, ctx, cards } = data
+    ctx.Date = class extends Date { static now() { return now } }
+    plan.manualFocusMode = mode
+    plan.items[mode] = { manualRequestedAt: now }
+    alter(data)
+    const pool = ctx.XrcTaskPool.buildPool([await source()], { now })
+    const selected = pool.cards.find(card => card.taskId === mode)
+    assert.match(selected.eligibleReason, reason)
+    assert.equal(await ctx.pendingManualCard(pool), null)
+    assert.equal(store.xrcTaskSchedule.manualFocusMode, '')
+    assert.equal(store.xrcTaskSchedule.items[mode].manualRequestedAt, 0)
+    assert.doesNotMatch((await cards()).notifications.eligibleReason, /手动任务/)
+  }
+})
+
+test('A manual X request waits for the shared slot and rechecks eligibility before dispatch', async () => {
+  const { ctx, plan, source, receipt, store } = await fixture()
+  ctx.Date = class extends Date { static now() { return now } }
+  plan.manualFocusMode = 'timeline'
+  plan.items.timeline = { manualRequestedAt: now }
+  const pool = ctx.XrcTaskPool.buildPool([await source()], { now })
+  const manual = await ctx.pendingManualCard(pool)
+  assert.equal(manual.taskId, 'timeline')
+  assert.equal(await ctx.pendingManualCard({ cards: [...pool.cards, { platform: 'csdn', active: true }] }), null)
+  assert.equal(store.xrcTaskSchedule.manualFocusMode, 'timeline')
+  receipt.commentDailyBudget = async () => ({ ok: false, uncertain: true })
+  let dispatches = 0
+  ctx.dispatchNextTask = async () => { dispatches++ }
+  const result = await ctx.dispatchProfileCard(manual, { manual: true })
+  assert.equal(result.ok, false)
+  assert.equal(dispatches, 0)
+  assert.equal(store.xrcTaskSchedule.manualFocusMode, '')
+})
+
+test('Requesting a manual run cannot erase a live block or shared risk deadline', async () => {
+  const { ctx, plan, store } = await fixture()
+  const until = Date.now() + min
+  plan.items.poster = { limitedStreak: 1, resumeAt: until, reason: 'X 提示疑似自动化' }
+  plan.items.timeline = { blocked: true, reason: '账号待核对' }
+  plan.items['mutual-followBack'] = { resumeAt: until, reason: '共享关注冷却' }
+  const before = structuredClone(plan)
+  for (const mode of ['poster', 'timeline', 'mutual-followBack']) {
+    assert.equal((await ctx.markManualTaskStart(mode, null)).ok, false)
+    await assert.rejects(ctx.executeRemoteCommand({ command: 'task-start', mode }), /受限/)
+  }
+  assert.deepEqual(structuredClone(store.xrcTaskSchedule), before)
+})
+
+test('A capped one-shot request preserves blocks and longer waits on sibling tasks', async () => {
+  for (const [mode, sibling, read] of [
+    ['poster', 'poster-x', 'postDailyBudget'],
+    ['community-share', 'community-copy', 'communityDailyBudget'],
+    ['notifications', 'timeline', 'commentDailyBudget']
+  ]) {
+    const { ctx, receipt, plan, store } = await fixture()
+    plan.enabled = false
+    const until = Date.now() + 40 * min
+    plan.items[sibling] = { blocked: true, manualStopped: true, resumeAt: until, reason: '已手动停止 · 账号待核对' }
+    receipt[read] = async () => ({ ok: true, cap: 20, count: 20, reached: true, resumeAt: until - min })
+    await ctx.markManualTaskStart(mode, null)
+    assert.equal(store.xrcTaskSchedule.items[mode].manualRequestedAt, 0)
+    assert.equal(store.xrcTaskSchedule.items[mode].resumeAt, until - min)
+    const held = store.xrcTaskSchedule.items[sibling]
+    assert.equal(held.blocked, true)
+    assert.equal(held.manualStopped, true)
+    assert.equal(held.resumeAt, until)
+    assert.equal(held.reason, '已手动停止 · 账号待核对')
+  }
+})
+
+test('X 预计候选和任务池共用人设权重与等待补偿，不复用其他账号的策略', async () => {
+  const { ctx, plan, source } = await fixture()
+  const pool = ctx.XrcTaskPool.buildPool([{ ...await source(), persona: { goal: '优先私信' } }], { now })
+  await ctx.XrcTaskPool.remember(pool)
+  const first = accountHandle => ctx.dueTaskModes({ ...plan, accountHandle }, now)
+    .find(mode => mode === 'notifications' || mode === 'reply-dm')
+  assert.equal(first('ALICE'), 'reply-dm')
+  assert.equal(first('Bob'), 'notifications')
+  plan.items.notifications = { lastRunAt: now - 4 * 60 * min }
+  assert.equal(first('ALICE'), 'notifications')
 })

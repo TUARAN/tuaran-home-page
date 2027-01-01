@@ -11,7 +11,6 @@
   let statusNode;
   let activeTab = task || "checkin";
   let settingsOpen = false;
-  let pendingStart = "";
   let modelReady = false;
   let activeView = "chat";
   const TASK_LABELS = Object.fromEntries(core.TASKS.map(item => [item.id, item.label]));
@@ -230,9 +229,6 @@
   async function handleAgentChip(action) {
     if (action === "checkin") {
       appendAgentMessage("user", "签到补签");
-      const { settings } = await load();
-      settings.enabled.checkin = true;
-      await saveSettings(settings);
       if (task === "checkin") {
         await runCheckinNow({ force: true });
       } else {
@@ -253,9 +249,19 @@
     }
   }
   async function scheduleWritingTask(name) {
-    if (!await setTaskEnabled(name, true)) return;
     const { settings, state } = await load();
-    appendAgentMessage("assistant", `${TASK_LABELS[name]}已加入排班。${taskStatusText(name, settings, state)}`);
+    if (!settings.scheduleEnabled) {
+      showView("board");
+      appendAgentMessage("assistant", "掘金自动排班已暂停。可在看板恢复，或单次执行这项任务。");
+      return;
+    }
+    if (name !== core.FOLLOW_TASK && !modelReady) {
+      showSettings(true);
+      status("模型未就绪，请在「我的」查看模型状态");
+      return;
+    }
+    await kickScheduler(name);
+    appendAgentMessage("assistant", `「${TASK_LABELS[name]}」已在统一任务池中。${taskStatusText(name, settings, state)}`);
   }
   async function handleAgentSubmit(text) {
     const value = String(text || "").trim();
@@ -263,7 +269,7 @@
     appendAgentMessage("user", value);
     if (/看板|任务卡|任务|排班|点赞|评论/.test(value)) {
       showView("board");
-      appendAgentMessage("assistant", "已打开看板，可以看数据、勾选或立即执行单个掘金任务。");
+      appendAgentMessage("assistant", "已打开看板，可查看数据、调整排班或单次执行任务。");
       return;
     }
     if (/签到|补签/.test(value)) {
@@ -291,7 +297,8 @@
     }
   }
   async function makeupCheckins({ force = false } = {}) {
-    const { settings, state } = await load();
+    const { settings: saved, state, scheduler } = await load();
+    const settings = core.executionSettings(saved, scheduler);
     if (!core.makeupCheckinEnabled(settings)) return;
     if (!force && !core.shouldRunMakeup(settings, state)) return;
     if (force) await clearMakeupSweepIfPending();
@@ -423,7 +430,8 @@
     if (!editor) throw new Error("没有找到沸点编辑器");
     if (editor.textContent.trim()) throw new Error("沸点编辑器已有内容，已暂停避免覆盖");
     const draft = await generate("pin");
-    if (!(await load()).settings.enabled.pin) return;
+    const current = await load();
+    if (!core.executionSettings(current.settings, current.scheduler).enabled.pin) return;
     if (!await isSiteActive()) return;
     editor.focus();
     const paragraphs = draft.body.split(/\n\n+/).map((part) => part.trim()).filter(Boolean);
@@ -574,8 +582,8 @@
     if (!editor) throw new Error("文章编辑器尚未就绪，已暂停");
     if (editor.title.value.trim() || articleEditorText(editor)) throw new Error("文章编辑器已有内容，已暂停避免覆盖");
     const draft = await generate("article");
-    const currentSettings = (await load()).settings;
-    if (!currentSettings.enabled.article) return;
+    const current = await load();
+    if (!core.executionSettings(current.settings, current.scheduler).enabled.article) return;
     if (!await isSiteActive()) return;
     const active = await waitArticleEditor();
     if (!active) throw new Error("文章编辑器已关闭，已暂停");
@@ -626,8 +634,8 @@
       await autoCheckinIfNeeded();
       return;
     }
-    const { settings, state } = await load();
-    if (!core.shouldRun(task, settings, state)) return;
+    const { settings, state, scheduler } = await load();
+    if (!core.shouldRun(task, core.executionSettings(settings, scheduler), state)) return;
     running = true;
     let claimId = "";
     let activitySent = false;
@@ -695,7 +703,6 @@
     }
   }
   function showSettings(open) {
-    if (!open) pendingStart = "";
     if (open && panel) panel.dataset.collapsed = "false";
     showView(open ? "mine" : "chat");
     if (open) {
@@ -708,11 +715,11 @@
       const used = core.dailyCount(name, state);
       const limit = core.dailyLimit(name);
       const next = state[name + "NextAt"] || 0;
-      const phase = !settings.enabled[name] ? "未加入排班" : used >= limit ? "今日已达上限"
+      const phase = !settings.enabled[name] ? "自动排班已暂停" : used >= limit ? "今日已达上限"
         : next > Date.now() ? "下次 " + timeLeft(next) : "待执行";
       return (name === core.FOLLOW_TASK ? "今日已关注 " : "今日已提交 ") + used + "/" + limit + " · " + phase;
     }
-    if (!settings.enabled?.[name]) return "未加入排班";
+    if (!settings.enabled?.[name]) return "自动排班已暂停";
     if (name === "checkin") {
       if (state.checkinDay === core.dayKey()) {
         if (state.makeupBlockedDay === core.dayKey()) return "今日已签到 · 补签受阻";
@@ -734,9 +741,8 @@
     if (ui.taskCards) renderTaskCards({ settings, state, scheduler });
     const days = core.reportDays(state);
     ui.board.update(days, accountHandle());
-    const count = core.TASKS.filter(item => settings.enabled[item.id]).length;
     const pending = task === "checkin" ? ` · 待补签 ${core.listMakeupDayElements(document).length} 天` : "";
-    ui.boardHint.textContent = `已排班 ${count}/${core.TASKS.length} · 文章只存草稿 · ${modelReady ? "模型就绪" : "模型未就绪"}${pending}`;
+    ui.boardHint.textContent = `${settings.scheduleEnabled ? "智能排班" : "排班已暂停"} · ${core.TASKS.length} 项候选 · 文章只存草稿 · ${modelReady ? "模型就绪" : "模型未就绪"}${pending}`;
   }
   function renderTaskCards({ settings, state, scheduler }) {
     PlatformBoard.taskCards(ui.taskCards, core.TASKS, settings.enabled, item => {
@@ -747,22 +753,23 @@
       const atLimit = core.dailyCount(item.id, state) >= core.dailyLimit(item.id);
       const signed = checkin && state.checkinDay === core.dayKey();
       const local = running && task === item.id;
+      const review = core.needsReview(item.id, state);
       const nextAt = checkin ? state.checkinRetryAt : state[item.id + "NextAt"];
       return {
         status: taskStatusText(item.id, settings, state),
         scheduler, nextAt,
         running: local || (feedActive && !expired),
-        review: expired || state[item.id + "NeedsReview"] || Boolean(state[item.id + "Pending"]?.sourceId),
+        review,
+        onReview: review ? () => confirmReview(item, state) : undefined,
+        reviewLabel: "核对结果",
+        reviewDisabled: Boolean(scheduler?.running || local || (feedActive && !expired)),
         failed: state[item.id + "Failed"] || (signed && state.makeupBlockedDay === core.dayKey()),
         completed: checkin ? signed && !core.shouldRunMakeup(settings, state)
           : atLimit,
         pace: settings.pace?.[item.id] || (item.id === "article" ? "slow" : "medium"),
-        runDisabled: atLimit || feed && !core.shouldRun(item.id, { enabled: { [item.id]: true } }, state),
-        note: expired ? "上次执行中断，请核对结果" : (local && !feed && statusNode?.textContent) || state[item.id + "Note"],
-        async onToggle(enabled) {
-          await setTaskEnabled(item.id, enabled);
-          await renderBoardData();
-        },
+        runDisabled: review || atLimit || (!checkin && !core.shouldRun(item.id, { enabled: { [item.id]: true } }, state)),
+        note: expired ? "上次执行中断，请核对结果"
+          : review ? "请先核对上次结果" : (local && !feed && statusNode?.textContent) || state[item.id + "Note"],
         async onPace(value, label) {
           const current = (await load()).settings;
           current.pace = { ...(current.pace || {}), [item.id]: value };
@@ -774,6 +781,13 @@
           return openTask(item.id);
         }
       };
+    }, {
+      scheduleEnabled: settings.scheduleEnabled,
+      async onSchedule(enabled) {
+        const result = await chrome.runtime.sendMessage({ type: "jjia-schedule-set", enabled });
+        status(result?.ok ? `掘金自动排班已${enabled ? "开启" : "暂停"}` : result?.error || "排班设置失败");
+        await refreshPanel();
+      }
     });
   }
   // 整框状态边：与 X 共用 statusLight.js 的级别与颜色。
@@ -788,7 +802,7 @@
     const { settings, state, scheduler } = snapshot;
     const enabledIds = core.TASKS.filter(item => settings.enabled[item.id]).map(item => item.id);
     const active = scheduler?.activeTask && scheduler?.running ? scheduler.activeTask : "";
-    const review = core.TASKS.find(item => state[item.id + "NeedsReview"] || Boolean(state[item.id + "Pending"]?.sourceId));
+    const review = core.TASKS.find(item => core.needsReview(item.id, state));
     const failed = core.TASKS.find(item => state[item.id + "Failed"]);
     let entry;
     if (active) {
@@ -803,11 +817,11 @@
       entry = { key: `failed:${failed.id}`, state: "failed", task: failed.id,
         text: `「${failed.label}」上次未完成${state[failed.id + "Note"] ? " · " + state[failed.id + "Note"] : ""}` };
     } else if (!enabledCount) {
-      entry = { key: "idle:none", state: "unknown", text: "当前没有加入排班的任务" };
+      entry = { key: "idle:none", state: "unknown", text: "掘金自动排班已暂停" };
     } else {
       const notes = enabledIds.map(id => [id, state[id + "Note"]]).filter(([, text]) => text);
       entry = { key: `idle:${enabledIds.join(",")}`, state: "unknown",
-        text: `已排班：${enabledIds.map(id => TASK_LABELS[id] || id).join("、")}${notes.length ? " · 上次：" + notes.map(([id, text]) => `${TASK_LABELS[id] || id}${text}`).join("；") : ""}` };
+        text: `候选任务有${enabledIds.map(id => TASK_LABELS[id] || id).join("、")}${notes.length ? " · 上次：" + notes.map(([id, text]) => `${TASK_LABELS[id] || id}${text}`).join("；") : ""}` };
     }
     void activity.note(entry);
   }
@@ -851,25 +865,24 @@
       ui.footerNote.textContent = state.checkinDay === core.dayKey() && !makeupCount ? "今日签到补签已完成" : "对话里可直接说「签到补签」";
     }
   }
-  async function setTaskEnabled(name, enabled) {
-    const { settings } = await load();
-    if (enabled && name !== "checkin" && !["like", "follow"].includes(core.feedTask(name)?.action) && !modelReady) {
-      pendingStart = name;
-      showSettings(true);
-      status("模型未就绪，请在「我的」展开模型状态查看原因");
-      return false;
-    }
-    if (core.feedTask(name)) {
-      const saved = await chrome.runtime.sendMessage({ type: "jjia-feed-toggle", task: name, enabled });
-      if (!saved?.ok) { status("排班设置未保存"); return false; }
-    } else {
-      settings.enabled[name] = enabled;
-      await saveSettings(settings);
-    }
-    await refreshPanel();
-    status(enabled ? `${TASK_LABELS[name] || name}已加入排班，按到期顺序一次执行一个` : `${TASK_LABELS[name] || name}已移出排班`);
-    if (enabled) await kickScheduler(name);
-    return true;
+  function confirmReview(item, state) {
+    const reviewKey = core.reviewKey(item.id, state);
+    const expected = accountHandle();
+    showView("chat");
+    const confirmed = globalThis.XrcPanelShell?.chatConfirm?.(ui.agentThread, {
+      title: "核对上次结果",
+      text: `请先在掘金核对「${item.label}」的提交记录。确认后解除本项拦截，自动排班开启时可能再次执行。`,
+      confirmLabel: "已核对，解除拦截",
+      cancelLabel: "先不",
+      onConfirm: async () => {
+        const account = await globalThis.JuejinFeed.currentUser();
+        if (expected !== account) return { message: "登录账号已变化，请重新核对。" };
+        const result = await chrome.runtime.sendMessage({ type: "jjia-review-task", task: item.id, reviewKey, account });
+        await refreshPanel();
+        return { message: result?.ok ? "已核对，原有冷却和额度保留。" : result?.error || "核对失败" };
+      }
+    });
+    if (!confirmed) status("当前无法显示确认卡，请刷新页面后再试");
   }
   async function render() {
     if (panel) return;
@@ -953,12 +966,7 @@
     ui.modelCard = globalThis.XrcPanelShell?.modelCard?.("juejin", {
       onStatus: (result) => {
         modelReady = result?.ready === true;
-        const resume = pendingStart;
-        if (modelReady && resume) {
-          pendingStart = "";
-          setTaskEnabled(resume, true).catch(() => {});
-        }
-        else refreshPanel().catch(() => {});
+        refreshPanel().catch(() => {});
       }
     });
     if (ui.modelCard) ui.settingsPane.append(ui.modelCard.element);
@@ -968,31 +976,11 @@
       // 邀请码只存在统一设置（或掘金单独设置）里，掘金设置不再留副本。
       delete current.secret;
       await saveSettings(current);
-      const resume = pendingStart;
       await refreshModelReady();
-      if (resume && !modelReady) { status("模型未就绪，请展开模型状态查看原因"); return; }
       await refreshPanel(); status("设置已保存"); showSettings(false);
-      if (resume && modelReady) await setTaskEnabled(resume, true);
     };
     ui.settingsPane.append(save);
-    const reset = element("button", "jjia-reset", "清除待确认任务"); reset.type = "button";
-    reset.onclick = () => {
-      showView("chat");
-      const confirmed = shell.chatConfirm?.(ui.agentThread, {
-        title: "需要你确认",
-        text: "请先核对沸点是否发布、文章是否保存为草稿；清除后可能重复生成。",
-        confirmLabel: "确认清除",
-        cancelLabel: "先不",
-        onConfirm: async () => {
-          await updateBackground({ type: "jjia-clear-pending" });
-          await refreshPanel();
-          status("待确认任务已清除");
-          return { message: "已清除待确认任务。" };
-        }
-      });
-      if (!confirmed) status("当前无法显示确认卡，请刷新页面后再试");
-    };
-    ui.settingsPane.append(reset); panel.append(ui.settingsPane);
+    panel.append(ui.settingsPane);
 
     const footer = element("div", "jjia-footer");
     statusNode = element("p", "jjia-status"); statusNode.hidden = true;

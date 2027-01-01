@@ -37,9 +37,9 @@ function serializeClaim(work) {
 }
 
 async function claimTask(task) {
-  const stored = await chrome.storage.local.get([JuejinInteractionCore.STORAGE_KEY, JuejinInteractionCore.STATE_KEY]);
-  const settings = JuejinInteractionCore.normalizeSettings(stored[JuejinInteractionCore.STORAGE_KEY]);
-  const state = stored[JuejinInteractionCore.STATE_KEY] || {};
+  const snapshot = await readJuejinStorage();
+  const { state, scheduler } = snapshot;
+  const settings = JuejinInteractionCore.executionSettings(snapshot.settings, scheduler);
   if (!JuejinInteractionCore.shouldRun(task, settings, state)) return { ok: false, error: "not-due" };
   const claimId = crypto.randomUUID();
   state[task + "Pending"] = { phase: "claim", claimId, createdAt: Date.now() };
@@ -56,11 +56,11 @@ async function releaseTask(task, claimId) {
   return { ok: true };
 }
 
-async function markPending(task, claimId, sourceId, marker) {
+async function markPending(task, claimId, sourceId, marker, account) {
   const stored = await chrome.storage.local.get(JuejinInteractionCore.STATE_KEY);
   const state = stored[JuejinInteractionCore.STATE_KEY] || {};
   if (state[task + "Pending"]?.phase !== "claim" || state[task + "Pending"]?.claimId !== claimId) return { ok: false, error: "claim-lost" };
-  state[task + "Pending"] = { claimId, sourceId, marker, mode: "daily" };
+  state[task + "Pending"] = { claimId, sourceId, marker, mode: "daily", account };
   await chrome.storage.local.set({ [JuejinInteractionCore.STATE_KEY]: state });
   return { ok: true };
 }
@@ -108,11 +108,26 @@ async function updateState(message) {
     state[message.task + "LastRunAt"] = Date.now();
     state[message.task + "Failed"] = true;
     state[message.task + "Note"] = "上次未完成，稍后重试";
-  } else if (message.type === "jjia-clear-pending") {
-    state.pinPending = "";
-    state.articlePending = "";
   } else return { ok: false };
   await chrome.storage.local.set({ [JuejinInteractionCore.STATE_KEY]: state });
+  return { ok: true };
+}
+
+async function reviewJuejinTask({ task, account, reviewKey }) {
+  const core = JuejinInteractionCore;
+  const { state, scheduler } = await readJuejinStorage();
+  const busy = juejinScheduler.busyError(await juejinScheduler.reconcile(scheduler));
+  if (busy) throw new Error(busy);
+  if (!core.TASKS.some(item => item.id === task) || !core.needsReview(task, state)
+    || reviewKey !== core.reviewKey(task, state)) throw new Error("任务记录已变化，请重新核对");
+  const owner = state[task + "Pending"]?.account || (state.feedRun?.task === task && state.feedRun.account) || state[task + "ReviewAccount"];
+  if (!/^[1-9]\d+$/.test(account) || (owner && account !== owner)) throw new Error("请使用原登录账号核对结果");
+  if (state[task + "Pending"] && state[task + "Pending"].phase !== "claim") state[task + "Pending"] = "";
+  if (state.feedRun?.task === task) delete state.feedRun;
+  state[task + "NeedsReview"] = false;
+  delete state[task + "ReviewAccount"];
+  state[task + "Note"] = "上次结果已人工核对";
+  await chrome.storage.local.set({ [core.STATE_KEY]: state });
   return { ok: true };
 }
 
@@ -169,7 +184,8 @@ async function generate(task, account = "", displayName = "") {
 // The scheduler owns one tab. Claim, reserve and finish share the existing state write queue.
 async function advanceJuejinFeed(message, sender) {
   const core = JuejinInteractionCore;
-  const { state, settings, scheduler } = await readJuejinStorage();
+  const { state, settings: saved, scheduler } = await readJuejinStorage();
+  const settings = core.executionSettings(saved, scheduler);
   const task = scheduler.activeTask;
   const spec = core.feedTask(task);
   const now = Date.now();
@@ -229,6 +245,7 @@ async function advanceJuejinFeed(message, sender) {
   run.phase = "submitted";
   run.at = now;
   state[task + "NeedsReview"] = true;
+  state[task + "ReviewAccount"] = run.account;
   state[task + "NextAt"] = now + core.feedInterval(task);
   state[task + "Daily"] = { day: core.dayKey(now), count: core.dailyCount(task, state, now) + 1 };
   const seen = (state.feedSeen ||= {});
@@ -286,7 +303,7 @@ async function askJuejinCommentModel(system, data) {
 async function draftJuejinComment(message, sender) {
   const { state, scheduler, settings } = await readJuejinStorage();
   const run = state.feedRun;
-  if (run?.phase !== "detail" || run.token !== message.token || !settings.enabled?.[run.task]
+  if (run?.phase !== "detail" || run.token !== message.token || !JuejinInteractionCore.executionSettings(settings, scheduler).enabled[run.task]
     || scheduler.tabId !== sender.tab?.id || scheduler.activeTask !== run.task) throw new Error("评论任务已失效");
   const text = String(message.text || "").trim().slice(0, 4500);
   if (text.length < 12) throw new Error("正文不足，本轮跳过");
@@ -323,13 +340,17 @@ async function draftJuejinComment(message, sender) {
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message?.type === "jjia-feed-toggle" && JuejinInteractionCore.feedTask(message.task)) {
-    serializeScheduler(async () => {
-      const { settings } = await readJuejinStorage();
-      settings.enabled = { ...settings.enabled, [message.task]: !!message.enabled };
-      await chrome.storage.local.set({ [JuejinInteractionCore.STORAGE_KEY]: settings });
+  if (message?.type === "jjia-schedule-set") {
+    serializeScheduler(() => serializeClaim(async () => {
+      const settings = await juejinScheduler.setSchedule(message.enabled);
+      if (settings.scheduleEnabled) await kickJuejinScheduler();
       return { ok: true };
-    }).then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
+    })).then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
+  if (message?.type === "jjia-review-task") {
+    serializeScheduler(() => serializeClaim(() => reviewJuejinTask(message)))
+      .then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
     return true;
   }
   if (message?.type === "jjia-feed") {
@@ -347,14 +368,14 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
   if (message?.type === "jjia-mark-pending" && ["pin", "article"].includes(message.task)) {
-    serializeClaim(() => markPending(message.task, message.claimId, message.sourceId, message.marker)).then(sendResponse).catch((error) => sendResponse({ ok: false, error: error.message }));
+    serializeClaim(() => markPending(message.task, message.claimId, message.sourceId, message.marker, message.account)).then(sendResponse).catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
   }
   if (message?.type === "jjia-complete-task" && ["pin", "article"].includes(message.task)) {
     serializeClaim(() => completeTask(message.task, message.claimId, message.account)).then(sendResponse).catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
   }
-  if (["jjia-checkin-state", "jjia-reopen-makeup", "jjia-makeup-success", "jjia-makeup-sweep", "jjia-defer-task", "jjia-clear-pending"].includes(message?.type)) {
+  if (["jjia-checkin-state", "jjia-reopen-makeup", "jjia-makeup-success", "jjia-makeup-sweep", "jjia-defer-task"].includes(message?.type)) {
     serializeClaim(() => updateState(message)).then(sendResponse).catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
   }
@@ -452,9 +473,10 @@ async function runJuejinTaskNow(task, { focus = true, adoptTabId = null } = {}) 
   if (!JuejinInteractionCore.PATHS[task]) throw new Error("未知掘金任务");
   const openTabs = await openJuejinTabs();
   if (!openTabs.length) throw new Error("请先打开掘金页面");
-  const { settings, state, scheduler: stored } = await readJuejinStorage();
+  const { state, scheduler: stored } = await readJuejinStorage();
   const busy = juejinScheduler.busyError(await juejinScheduler.reconcile(stored));
   if (busy) return { ok: false, error: busy };
+  if (JuejinInteractionCore.needsReview(task, state)) return { ok: false, error: "请先核对上次结果" };
   if (JuejinInteractionCore.dailyCount(task, state) >= JuejinInteractionCore.dailyLimit(task)) {
     return { ok: false, error: "今日已达上限" };
   }
@@ -462,16 +484,13 @@ async function runJuejinTaskNow(task, { focus = true, adoptTabId = null } = {}) 
     if (!JuejinInteractionCore.shouldRun(task, { enabled: { [task]: true } }, state)) {
       return { ok: false, error: "未到执行时间或今日已达上限" };
     }
-    settings.enabled = { ...settings.enabled, [task]: true };
-    await chrome.storage.local.set({ [JuejinInteractionCore.STORAGE_KEY]: settings });
-    const tab = await juejinScheduler.ensureTab(task, { adoptTabId });
+    const tab = await juejinScheduler.ensureTab(task, { adoptTabId, manual: true });
     return { ok: true, tabId: tab.id, task };
   }
-  settings.enabled[task] = true;
-  if (!settings.enabled.makeupCheckin) settings.enabled.makeupCheckin = true;
-  if (task !== "checkin") state[task + "NextAt"] = 0;
-  await chrome.storage.local.set({ [JuejinInteractionCore.STORAGE_KEY]: settings, [JuejinInteractionCore.STATE_KEY]: state });
-  const tab = await juejinScheduler.ensureTab(task, { focus, adoptTabId: Number.isInteger(adoptTabId) ? adoptTabId : openTabs[0]?.id });
+  if (task !== "checkin" && !JuejinInteractionCore.shouldRun(task, { enabled: { [task]: true } }, state)) {
+    return { ok: false, error: "未到执行时间或任务尚未结束" };
+  }
+  const tab = await juejinScheduler.ensureTab(task, { focus, manual: true, adoptTabId: Number.isInteger(adoptTabId) ? adoptTabId : openTabs[0]?.id });
   return { ok: true, tabId: tab?.id || null, task };
 }
 
@@ -491,7 +510,7 @@ async function updateJuejinActivity(message, sender) {
       return { ok: false };
     }
     await writeScheduler({ tabId, activeTask: task, ownerDocument: sender.documentId || "", poolAccount: manual ? "" : scheduler.poolAccount,
-      running: true, activeAt: Date.now(), dispatchedAt: 0, waiting: "" });
+      manual: manual || scheduler.manual, running: true, activeAt: Date.now(), dispatchedAt: 0, waiting: "" });
   } else {
     if (!sameOwner || !scheduler.running) return { ok: false };
     await writeScheduler(createPlatformScheduler.IDLE);

@@ -214,10 +214,17 @@
     return now + (code === "quota" || code === "limited" ? limitRetryMs : retryMs);
   }
 
+  // 三站旧版的“停止全部”会把清单里每一项都写成 false。单项偏好不再用于筛选。
+  function scheduleDefaults(tasks, raw) {
+    const scheduleEnabled = typeof raw?.scheduleEnabled === "boolean" ? raw.scheduleEnabled
+      : !tasks.every(({ id }) => raw?.enabled?.[id] === false);
+    return { scheduleEnabled, enabled: Object.fromEntries(tasks.map(({ id }) => [id, scheduleEnabled])) };
+  }
+
   const api = Object.freeze({
     CATEGORIES, MAINTAIN, TASKS, category, categoryOf, labelOf,
     ACTIONS, FEED_ACTION_SPECS, actionDefinition, actionOf, taskSpec, taskPolicy,
-    buildActionTasks, validateActionTarget, retryAt,
+    buildActionTasks, validateActionTarget, retryAt, scheduleDefaults,
   });
   root.InteractionTaxonomy = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

@@ -3,6 +3,7 @@
 if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "modelAccess.js", "platformProfile.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "outcomeExperiment.js", "outcomeLookback.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js", "platformBoard.js", "actionTaxonomy.js", "platformReceipt.js", "taskPool.js", "platformScheduler.js", "feedPlatform.js", "juejin/core.js", "juejin/receipt.js", "juejin/background.js", "xhs/tasks.js", "xhs/poster.js", "xhs/receipt.js", "xhs/background.js", "csdn/core.js", "csdn/receipt.js", "csdn/background.js", "zhihu/core.js", "zhihu/receipt.js", "zhihu/background.js", "toutiao/core.js", "toutiao/receipt.js", "toutiao/background.js", "github/ghCli.js", "github/discovery.js", "github/background.js", "directMessages.js", "taskPoolX.js", "taskPoolPlatforms.js", "profileCoordinator.js");
 
 const leaderboard = globalThis.XrcLeaderboard || (typeof require === "function" ? require("./leaderboard.js") : null);
+const taskPoolApi = globalThis.XrcTaskPool || (typeof require === "function" ? require("./taskPool.js") : null);
 const taskEngineApi = globalThis.XrcTaskEngine || (typeof require === "function" ? require("./taskEngine.js") : null);
 const kolRoster = globalThis.XrcKolRoster || (typeof require === "function" ? require("./kolRoster.js") : null);
 
@@ -2769,7 +2770,6 @@ function selfHealUsed(item, now = Date.now()) {
 function selfHealable(plan, mode) {
   const item = plan.items?.[mode] || {};
   if (!plan.enabled || !item.blocked || item.manualStopped) return false;
-  if (!normalizedTaskRules(plan.rules)[mode]?.enabled) return false;
   if (!sameAccount(item.blockedAccount, plan.accountHandle)) return false;
   const text = `${item.reason || ""} ${item.lastStartError || ""}`;
   if (/^系统超限|疑似自动化/u.test(text) || systemLimitText(item.reason, item.lastStartError)) return false;
@@ -3117,7 +3117,7 @@ async function isTaskUnlimitedMode(mode) {
 }
 
 function defaultTaskPriority(mode) {
-  // 自己推文下的评论回复始终优先；其余任务按分数与等待时长动态调度。
+  // 这里只定义基础分，人设和等待补偿由统一任务池计算。
   if (mode === "notifications") return 10;
   if (mode === "timeline" || mode === "kol" || mode === "poster-premium") return 8;
   if (mode === "poster" || mode === "poster-en" || (mode === "poster-x" || mode === "poster-mutual" || mode === "poster-xhs") || mode === "article" || mode === "site-forward" || mode === "community-share" || mode === "community-copy") return 7;
@@ -3127,18 +3127,6 @@ function defaultTaskPriority(mode) {
   if (mode === "mutual-unfollow" || mode === "mutual-unfollowNonSc") return 3;
   if (mode === "prune-posts" || mode === "prune-replies") return 2;
   return 1;
-}
-
-const SCHEDULER_AGING_STEP_MS = 30 * 60 * 1000;
-const SCHEDULER_AGING_MAX = 8;
-
-function schedulerScore(mode, item, rule, plan, now = Date.now()) {
-  const base = Math.max(1, Math.min(MAX_TASK_PRIORITY, Number(rule?.priority) || defaultTaskPriority(mode)));
-  if (mode === "notifications") return 100 + base;
-  const lastRunAt = Number(item?.lastRunAt) || 0;
-  const reference = lastRunAt || Number(plan?.enabledAt) || now;
-  const aging = Math.min(SCHEDULER_AGING_MAX, Math.floor(Math.max(0, now - reference) / SCHEDULER_AGING_STEP_MS));
-  return base + aging;
 }
 
 function followSessionGapMs(pace) {
@@ -3233,15 +3221,16 @@ function nextMutualPostAt(now = Date.now(), publishedToday = 0) {
 
 function defaultTaskRules() {
   return Object.fromEntries(QUEUED_TASKS.map((mode) => [mode, {
-    enabled: !["reply-dm", "mutual-unfollow", "mutual-unfollowNonSc", "prune-posts", "prune-replies", "poster", "poster-en", "poster-premium", "poster-x", "article", "site-forward", "community-share", "community-copy"].includes(mode),
+    // Keep the legacy field for older panels. Membership is the task registry.
+    enabled: true,
     priority: defaultTaskPriority(mode),
     pace: ["prune-posts", "prune-replies", "mutual-unfollow", "mutual-unfollowNonSc"].includes(mode) ? "slow" : mode === "timeline" ? "boundary"
       : mode === "mutual-targetFollow" || mode === "mutual-followBack" || mode === "mutual-searchFollow" ? "fast"
       : mode === "notifications" ? "boundary"
       : mode === "kol" || mode === "poster" || mode === "poster-en" || (mode === "poster-x" || mode === "poster-mutual" || mode === "poster-xhs") || mode === "article" || mode === "community-share" || mode === "community-copy" || ["likes-posts", "likes-replies"].includes(mode) ? "slow"
       : "medium",
-    window: mode === "poster-premium" ? "day" : "all",
-      minGapMs: mode === "reply-dm" ? REPLY_DM_GAP_MS
+    window: "all",
+    minGapMs: mode === "reply-dm" ? REPLY_DM_GAP_MS
       : mode === "site-forward" ? SITE_FORWARD_RETRY_MS
       : mode === "community-share" || mode === "community-copy" ? COMMUNITY_SHARE_RETRY_MS
       : mode === "article" ? articleMinGapMs("slow")
@@ -3268,7 +3257,7 @@ function normalizedTaskRules(value) {
     const legacyLikeGap = likeMode && requestedGap === LEGACY_LIKE_GAP_MS;
     const legacyPruneGap = mode === "prune-posts" && requestedGap === LEGACY_PRUNE_GAP_MS;
     defaults[mode] = {
-      enabled: typeof rule.enabled === "boolean" ? rule.enabled : defaults[mode].enabled,
+      enabled: true,
       priority: Math.max(1, Math.min(MAX_TASK_PRIORITY, Number(rule.priority) || defaults[mode].priority)),
       pace,
       window: ["all", "day", "peak", "overnight"].includes(rule.window) ? rule.window : defaults[mode].window,
@@ -3300,6 +3289,10 @@ function taskWindowOpen(mode, rule, now) {
   if (mode === "poster-mutual" && mutualPostSlotIndex(now) < 0) return false;
   if (mode === "community-copy" && !communityCopySlotOpen(now)) return false;
   if (mode === "site-forward" && minutes < 14 * 60) return false;
+  // Remote windows use the same Shanghai hours as X_SCHEDULE_WINDOWS.
+  if (rule?.window === "day") return minutes >= 8 * 60 && minutes < 20 * 60;
+  if (rule?.window === "peak") return (minutes >= 8 * 60 && minutes < 10 * 60) || (minutes >= 18 * 60 && minutes < 20 * 60);
+  if (rule?.window === "overnight") return minutes >= 22 * 60 || minutes < 6 * 60;
   return true;
 }
 
@@ -3354,9 +3347,8 @@ function rotateScheduleQueue(plan, mode) {
 
 function moveScheduleQueueTask(plan, mode, targetMode, after = false) {
   const queue = scheduleQueue(plan);
-  if (!queue.includes(mode) || mode === plan.current || !plan.rules?.[mode]?.enabled ||
-      (targetMode && (!queue.includes(targetMode) || targetMode === mode ||
-        targetMode === plan.current || !plan.rules?.[targetMode]?.enabled))) return queue;
+  if (!queue.includes(mode) || mode === plan.current ||
+      (targetMode && (!queue.includes(targetMode) || targetMode === mode || targetMode === plan.current))) return queue;
   const order = queue.filter((item) => item !== mode);
   const index = targetMode ? order.indexOf(targetMode) + Number(after) : order.length;
   order.splice(index, 0, mode);
@@ -3433,6 +3425,14 @@ function dueTaskModes(plan, now = Date.now()) {
   const manualFocusMode = scheduledManualFocusMode(plan, now);
   const queue = scheduleQueue(plan);
   const planGated = Boolean(dailyPlanGate(plan, now));
+  // X shows a local estimate while the coordinator selects across platforms.
+  // Use only a recent, matching account's weights. Do not store them in rules.
+  const report = taskPoolApi?.reportFor?.("x", plan.accountHandle, now);
+  const weights = new Map(report?.tasks.map(task => [task.id, task.weight]));
+  const score = ({ mode, item, rule }) => taskPoolApi.cardScore({
+    priority: rule.priority, lastRunAt: Number(item.lastRunAt) || 0, enabledAt: Number(plan.enabledAt) || 0,
+    strategyWeight: weights.get(mode) || 0
+  }, now);
   return QUEUED_TASKS.map((mode, index) => ({ mode, index, item: plan.items?.[mode] || {}, rule: rules[mode] }))
     .filter(({ mode, item, rule }) => {
       if (manualFocusMode && mode !== manualFocusMode) return false;
@@ -3459,7 +3459,7 @@ function dueTaskModes(plan, now = Date.now()) {
       const mutualDone = item.mutualDaily?.date === shanghaiDateKey(now) ? Math.max(0, Number(item.mutualDaily.count) || 0) : 0;
       const mutualSlotWait = mode === "poster-mutual" && !mayBypassWait && mutualDone < MUTUAL_POST_DAILY_LIMIT && Number(item.mutualNextAt) > now;
       const mutualCapped = mode === "poster-mutual" && mutualDone >= MUTUAL_POST_DAILY_LIMIT;
-      return (rule.enabled || manualFocusMode === mode) && !item.blocked && !manualStopped && !forwardedToday && !copyDone
+      return !item.blocked && !manualStopped && !forwardedToday && !copyDone
         && !mutualSlotWait && !mutualCapped
         && (mayBypassWait || Number(item.resumeAt || 0) <= now)
         && (mayBypassWait || gapUntil <= now)
@@ -3469,12 +3469,9 @@ function dueTaskModes(plan, now = Date.now()) {
       const manualA = Number(a.item.manualRequestedAt) > 0;
       const manualB = Number(b.item.manualRequestedAt) > 0;
       if (manualA !== manualB) return manualA ? -1 : 1;
-      if (a.mode === "notifications" || b.mode === "notifications") {
-        if (a.mode !== b.mode) return a.mode === "notifications" ? -1 : 1;
-      }
-      const scoreA = schedulerScore(a.mode, a.item, a.rule, plan, now);
-      const scoreB = schedulerScore(b.mode, b.item, b.rule, plan, now);
-      if (scoreA !== scoreB) return scoreB - scoreA;
+      const difference = score(b) - score(a);
+      if (difference) return difference;
+      if ((a.mode === "notifications") !== (b.mode === "notifications")) return a.mode === "notifications" ? -1 : 1;
       const waitA = Number(a.item.lastRunAt) || 0;
       const waitB = Number(b.item.lastRunAt) || 0;
       if (waitA !== waitB) return waitA - waitB;
@@ -3560,7 +3557,7 @@ function scheduleTimeline(plan, now = Date.now()) {
     const rule = rules[mode];
     const manualStopped = Boolean(item.manualStopped) && !isScheduleWaitReason(item.reason);
     const status = !plan.enabled ? "paused" : manualFocusMode && mode !== manualFocusMode ? "held"
-      : !rule.enabled && manualFocusMode !== mode ? "disabled" : manualStopped ? "stopped"
+      : manualStopped ? "stopped"
       : item.blocked ? "blocked" : due.includes(mode) ? "ready" : "scheduled";
     const mutualDone = item.mutualDaily?.date === shanghaiDateKey(now) ? Math.max(0, Number(item.mutualDaily.count) || 0) : 0;
     const mutualReadyAt = mode === "poster-mutual"
@@ -3585,8 +3582,16 @@ async function readTaskSchedule({ readOnly = false } = {}) {
     : { enabled: false, current: "", manualFocusMode: "", cursor: 0, items: {} };
   const storedLikeGapIsLegacy = ["likes-posts", "likes-replies"].some((mode) => Number(plan.rules?.[mode]?.minGapMs) === LEGACY_LIKE_GAP_MS);
   const storedPruneGapIsLegacy = Number(plan.rules?.["prune-posts"]?.minGapMs) === LEGACY_PRUNE_GAP_MS;
+  const legacyParticipation = QUEUED_TASKS.some(mode => plan.rules?.[mode]?.enabled === false);
   plan.rules = normalizedTaskRules(plan.rules);
-  let scheduleMigrated = healStaleManualStops(plan) || storedLikeGapIsLegacy || storedPruneGapIsLegacy;
+  let scheduleMigrated = healStaleManualStops(plan) || legacyParticipation || storedLikeGapIsLegacy || storedPruneGapIsLegacy;
+  // The old "day" default was only a label. Keep the 20:00 and 21:30
+  // fixed card slots open when upgrading, then respect explicit window edits.
+  if (!plan.taskWindowVersion) {
+    if (plan.rules["poster-premium"].window === "day") plan.rules["poster-premium"].window = "all";
+    plan.taskWindowVersion = 1;
+    scheduleMigrated = true;
+  }
   if (plan.cleanupPaceVersion !== 1) {
     for (const mode of ["prune-posts", "prune-replies"]) {
       plan.rules[mode] = { ...plan.rules[mode], pace: "slow", minGapMs: cleanupMinGapMs("slow") };
@@ -3798,18 +3803,6 @@ async function readTaskSchedule({ readOnly = false } = {}) {
     plan.followBackSessionGapVersion = 1;
     scheduleMigrated = true;
   }
-  if ((plan.cautiousQueueVersion || 0) < 1) {
-    for (const mode of ["poster", "poster-premium", "article"]) {
-      if (plan.rules?.[mode]) plan.rules[mode].enabled = false;
-    }
-    plan.cautiousQueueVersion = 1;
-    scheduleMigrated = true;
-  }
-  if ((plan.posterMutualDefaultVersion || 0) < 1) {
-    plan.rules["poster-mutual"] = { ...plan.rules["poster-mutual"], enabled: true };
-    plan.posterMutualDefaultVersion = 1;
-    scheduleMigrated = true;
-  }
   if ((plan.targetFollowTurnVersion || 0) < 1) {
     const item = plan.items?.["mutual-targetFollow"];
     const remain = Number(item?.resumeAt) - Date.now();
@@ -3883,8 +3876,8 @@ async function readTaskSchedule({ readOnly = false } = {}) {
         plan.items[mode] = {
           ...item,
           blocked: false,
-          resumeAt: item.manualStopped ? 0 : Date.now() + replyRiskCooldownMs(streak),
-          reason: item.manualStopped ? "已手动停止" : `X 提示疑似自动化，第 ${streak} 次冷却后自动重试`
+          resumeAt: Math.max(Number(item.resumeAt) || 0, Date.now() + replyRiskCooldownMs(streak)),
+          reason: `${item.manualStopped ? "已手动停止 · " : ""}X 提示疑似自动化，第 ${streak} 次冷却后自动重试`
         };
       }
     }
@@ -3915,8 +3908,8 @@ async function readTaskSchedule({ readOnly = false } = {}) {
       plan.items[mode] = {
         ...item,
         blocked: false,
-        resumeAt: item.manualStopped ? 0 : Date.now() + postRiskDelayMs(streak),
-        reason: item.manualStopped ? "已手动停止" : postRiskReason(streak)
+        resumeAt: Math.max(Number(item.resumeAt) || 0, Date.now() + postRiskDelayMs(streak)),
+        reason: item.manualStopped ? `已手动停止 · ${postRiskReason(streak)}` : postRiskReason(streak)
       };
     }
     plan.postRiskVersion = 1;
@@ -3928,28 +3921,19 @@ async function readTaskSchedule({ readOnly = false } = {}) {
 function applySharedReplyRisk(plan, { streak, resumeAt, reason, provisional = false }) {
   const nextStreak = Math.max(0, Number(streak) || 0);
   const nextResumeAt = Math.max(0, Number(resumeAt) || 0);
-  const nextReason = String(reason || "").slice(0, 160);
+  const nextReason = String(reason || "").replace(/^已手动停止 · /u, "").slice(0, 160);
   for (const mode of REPLY_TASKS) {
     const prior = plan.items?.[mode] || {};
-    if (prior.manualStopped) {
-      plan.items[mode] = {
-        ...prior,
-        blocked: false,
-        limitedStreak: nextStreak,
-        resumeAt: 0,
-        reason: prior.reason || "已手动停止"
-      };
-      continue;
-    }
+    const keepReason = prior.blocked || Number(prior.resumeAt) > nextResumeAt;
     plan.items[mode] = {
       ...prior,
-      blocked: false,
+      blocked: Boolean(prior.blocked),
       manualRequestedAt: 0,
-      recoveryAttempts: 0,
+      recoveryAttempts: prior.blocked ? prior.recoveryAttempts : 0,
       limitedStreak: nextStreak,
       provisionalRisk: provisional,
-      resumeAt: nextResumeAt,
-      reason: nextReason
+      resumeAt: Math.max(Number(prior.resumeAt) || 0, nextResumeAt),
+      reason: keepReason ? prior.reason : prior.manualStopped ? `已手动停止 · ${nextReason}` : nextReason
     };
   }
   return plan;
@@ -3958,13 +3942,13 @@ function applySharedReplyRisk(plan, { streak, resumeAt, reason, provisional = fa
 function clearSharedReplyRisk(plan, { keepReason = "" } = {}) {
   for (const mode of REPLY_TASKS) {
     const prior = plan.items?.[mode] || {};
+    if (prior.blocked || prior.manualStopped) continue;
     plan.items[mode] = {
       ...prior,
-      blocked: false,
       limitedStreak: 0,
       provisionalRisk: false,
-      resumeAt: prior.manualStopped ? 0 : 0,
-      reason: prior.manualStopped ? (prior.reason || "已手动停止") : keepReason
+      resumeAt: 0,
+      reason: keepReason
     };
   }
   return plan;
@@ -4119,10 +4103,11 @@ function stampNamedDailyCap(plan, modes, reason, resumeAt) {
     const item = plan.items?.[mode] || {};
     plan.items[mode] = {
       ...item,
-      blocked: false,
+      blocked: Boolean(item.blocked),
       manualRequestedAt: 0,
       resumeAt: Math.max(Number(item.resumeAt) || 0, resumeAt),
-      reason: item.manualStopped ? String(item.reason || "已手动停止") : reason
+      reason: item.blocked || Number(item.resumeAt) > resumeAt ? item.reason
+        : item.manualStopped ? `已手动停止 · ${reason}` : reason
     };
   }
   return true;
@@ -4486,7 +4471,7 @@ async function settleCurrentTask(plan, runtime, now) {
     unlimited: await isTaskUnlimitedMode(current),
     firstDue,
     firstDueManualAt: plan.items?.[firstDue]?.manualRequestedAt,
-    ruleEnabled: Boolean(plan.rules?.[current]?.enabled),
+    ruleEnabled: true,
     manualFocusMode: plan.manualFocusMode,
     stopIsWait: isScheduleWaitReason(item.reason),
     // A page that has finished booting and is already on this task's URL can
@@ -4801,7 +4786,7 @@ async function readRecentAlerts(handle, now) {
 function nextWaitingTask(plan, now) {
   let next = null;
   for (const [mode, item] of Object.entries(plan.items || {})) {
-    if (!plan.rules?.[mode]?.enabled || item?.blocked) continue;
+    if (!QUEUED_TASKS.includes(mode) || item?.blocked || item?.manualStopped) continue;
     const at = Number(item?.resumeAt) || 0;
     if (at > now && (!next || at < next.at)) next = { mode, label: TASK_TITLE_LABELS[mode] || mode, at, reason: String(item.reason || "").slice(0, 80) };
   }
@@ -4823,7 +4808,7 @@ async function readRunFacts(now = Date.now()) {
   const due = plan.enabled ? dueTaskModes({ ...plan, sharedFollowTodayCount: await readSharedFollowTodayCount(now) }, now) : [];
   const next = nextWaitingTask(plan, now);
   const blocked = Object.entries(plan.items || {})
-    .filter(([mode, item]) => plan.rules?.[mode]?.enabled && item?.blocked)
+    .filter(([mode, item]) => QUEUED_TASKS.includes(mode) && item?.blocked)
     .map(([mode, item]) => ({ mode, label: TASK_TITLE_LABELS[mode] || mode, reason: String(item.reason || "").slice(0, 120) }));
   const alertKinds = {};
   for (const entry of alerts) alertKinds[entry.kind] = (alertKinds[entry.kind] || 0) + (Number(entry.count) || 1);
@@ -4891,10 +4876,9 @@ async function readTaskDetails(query = "", now = Date.now()) {
   const due = new Set(plan.enabled ? dueTaskModes({ ...plan, sharedFollowTodayCount: followCount }, now) : []);
   const needle = String(query || "").trim().toLowerCase();
   const tasks = [];
-  for (const [mode, rule] of Object.entries(plan.rules || {})) {
+  for (const mode of QUEUED_TASKS) {
     const label = TASK_TITLE_LABELS[mode] || mode;
     if (needle && !label.toLowerCase().includes(needle) && !mode.toLowerCase().includes(needle)) continue;
-    if (!rule?.enabled && !needle) continue;
     const item = plan.items?.[mode] || {};
     const resumeAt = Number(item.resumeAt) || 0;
     const state = plan.current === mode ? "running"
@@ -4904,7 +4888,7 @@ async function readTaskDetails(query = "", now = Date.now()) {
             : due.has(mode) ? "due" : "idle";
     tasks.push({
       task: label,
-      enabled: rule?.enabled === true,
+      enabled: true,
       state: TASK_STATE_LABELS[state],
       reason: String(item.reason || "").slice(0, 240),
       ...(resumeAt > now ? { resumeAt: clockTime(resumeAt) } : {}),
@@ -4933,13 +4917,29 @@ async function cachedOutcomeFacts(handle) {
 const PROFILE_POOL_ALARM = "xrc-profile-pool";
 const POOL_DECISION_KEY = "xrcPoolDecision";
 
+function schedulePersona(platform, account, stored) {
+  if (!account) return {};
+  if (platform !== "x") {
+    const profiles = globalThis.XrcPlatformProfile;
+    return profiles?.profileOf(stored[profiles.STORAGE_KEY] || {}, platform, account)?.persona || {};
+  }
+  const key = String(account).replace(/^@/u, "").toLowerCase();
+  const local = stored[AGENT_PROFILE_KEY]?.accounts?.[key]?.persona;
+  const fallback = globalThis.XrcInteractionAgentPool?.personaForHandle(key);
+  return { role: local?.role || fallback?.role, goal: local?.goal || fallback?.goal };
+}
+
 async function readUnifiedTaskPool(now = Date.now(), { reconcile = false } = {}) {
   const [x, others, stored] = await Promise.all([
     globalThis.XrcPoolX.source(now, { reconcile }),
     globalThis.XrcPoolPlatforms.sources(now, { reconcile }),
-    chrome.storage.local.get(POOL_DECISION_KEY)
+    chrome.storage.local.get([POOL_DECISION_KEY, AGENT_PROFILE_KEY, globalThis.XrcPlatformProfile.STORAGE_KEY])
   ]);
-  const pool = globalThis.XrcTaskPool.buildPool([x, ...others], { now });
+  const sources = [x, ...others].map(source => ({
+    ...source, persona: schedulePersona(source.platform, source.account, stored)
+  }));
+  const pool = globalThis.XrcTaskPool.buildPool(sources, { now });
+  await globalThis.XrcTaskPool.remember(pool, reconcile);
   const decision = stored[POOL_DECISION_KEY];
   if (decision && pool.cards.some(card => card.key === decision.key)) pool.decision = decision;
   return pool;
@@ -4950,8 +4950,20 @@ async function pendingManualCard(pool) {
   const mode = scheduledManualFocusMode(plan);
   const item = plan.items?.[mode];
   if (!plan.enabled || plan.current || !mode || !Number(item?.manualRequestedAt) || item.autoStartRecoveredAt) return null;
-  return pool.cards.find(card => card.platform === "x" && card.taskId === mode
-    && card.accountMatched && card.pageReady && !card.blocked && !card.quotaReached);
+  if (pool.cards.some(card => card.active)) return null;
+  const card = pool.cards.find(card => card.platform === "x" && card.taskId === mode);
+  const reason = globalThis.XrcTaskPool.eligibleReason(card);
+  if (!reason && accountHandleFrom(plan.accountHandle) && sameAccount(card.account, plan.accountHandle)) return card;
+
+  // A rejected one-shot request must not keep every other X task waiting
+  // for an unavailable quota, a different posting language or a risk hold.
+  plan.manualFocusMode = "";
+  plan.manualStartTabId = 0;
+  plan.items[mode] = { ...item, manualRequestedAt: 0,
+    reason: item.blocked || item.manualStopped || Number(item.resumeAt) > Date.now()
+      ? item.reason : reason || "账号不匹配" };
+  await saveTaskSchedule(plan);
+  return null;
 }
 
 async function dispatchProfileCard(card, { manual = false } = {}) {
@@ -5022,7 +5034,7 @@ function installProfileCoordinator() {
 function agentHarnessTools() {
   const facts = () => readRunFacts(Date.now());
   return {
-    "taskPool.snapshot": { kind: "read", describe: "读取四平台统一任务池：平台、账号、任务、启用、状态、优先级和可执行过滤；选择任务前先读此工具", run: async () => {
+    "taskPool.snapshot": { kind: "read", describe: "读取四平台统一任务池：平台、账号、人设策略、全量任务、状态、动态分和等待原因；选择任务前先读此工具", run: async () => {
       const pool = await readUnifiedTaskPool();
       return { ...pool, eligible: globalThis.XrcTaskPool.eligibleTasks(pool).map(card => card.key) };
     } },
@@ -5136,12 +5148,14 @@ function shouldShareFollowWait(reason) {
 function applySharedFollowWait(plan, until, reason, streak = 0) {
   for (const mode of SHARED_FOLLOW_MODES) {
     const item = plan.items?.[mode] || {};
+    const detail = String(reason || "共享关注冷却").slice(0, 160);
     plan.items[mode] = {
       ...item,
-      blocked: false,
-      resumeAt: item.manualStopped ? 0 : Math.max(Number(item.resumeAt) || 0, Number(until) || 0),
+      blocked: Boolean(item.blocked),
+      resumeAt: Math.max(Number(item.resumeAt) || 0, Number(until) || 0),
       limitedStreak: Math.max(Number(item.limitedStreak) || 0, streak),
-      reason: item.manualStopped ? String(item.reason || "已手动停止") : String(reason || "共享关注冷却").slice(0, 160)
+      reason: item.blocked || Number(item.resumeAt) > until ? item.reason
+        : item.manualStopped ? `已手动停止 · ${detail}` : detail
     };
   }
 }
@@ -5193,7 +5207,7 @@ async function noteScheduledAction(event) {
     if (SHARED_FOLLOW_MODES.includes(mode)) {
       for (const followMode of SHARED_FOLLOW_MODES) {
         const followItem = plan.items[followMode] || {};
-        plan.items[followMode] = { ...followItem, blocked: false, limitedStreak: 0 };
+        plan.items[followMode] = { ...followItem, limitedStreak: 0 };
       }
     }
   } else {
@@ -5346,7 +5360,7 @@ async function openAllTasks(sender, accountHandle = "", sourceMode = "", { tick 
   syncWorkbenchProfile(handle).catch(() => {});
   const plan = await readTaskSchedule();
   const resumeSchedule = plan.enabled === true;
-  if (plan.accountHandle && handle && plan.accountHandle !== handle) {
+  if (plan.accountHandle && handle && !sameAccount(plan.accountHandle, handle)) {
     if (plan.enabled) throw new Error("当前 X 账号与排班账号不一致，请先暂停全流程并确认账号");
     releaseAccountRuntime(plan);
   }
@@ -5354,9 +5368,6 @@ async function openAllTasks(sender, accountHandle = "", sourceMode = "", { tick 
   plan.manualFocusMode = "";
   plan.accountHandle = handle;
   plan.enabledAt = Date.now();
-  for (const mode of FLOW_TASKS) {
-    if (plan.items?.[mode]?.manualStopped) plan.items[mode] = { ...plan.items[mode], manualStopped: false, resumeAt: 0 };
-  }
   const oldTabs = await readTaskTabs();
   const liveTabId = async (id) => {
     const tabId = Number(id);
@@ -5372,7 +5383,7 @@ async function openAllTasks(sender, accountHandle = "", sourceMode = "", { tick 
     ? sourceMode : "";
   const runningTask = QUEUED_TASKS.find((mode) => ["running", "paused"].includes(runtime.tasks?.[mode]?.phase)
     && Number.isInteger(Number(oldTabs[mode])));
-  const keptMode = sourceTask || runningTask || "";
+  const keptMode = [sourceTask, runningTask].find(mode => mode && !plan.items[mode]?.manualStopped && !plan.items[mode]?.blocked) || "";
   let workTabId = await liveTabId(sender?.tab?.id);
   if (!workTabId && keptMode) workTabId = await liveTabId(oldTabs[keptMode]);
   if (!workTabId) workTabId = await liveTabId(plan.workTabId);
@@ -5393,7 +5404,7 @@ async function openAllTasks(sender, accountHandle = "", sourceMode = "", { tick 
     const item = plan.items[mode] || {};
     plan.items[mode] = { ...item,
       resumeAt: Math.max(Number(item.resumeAt) || 0, Number(runtime.tasks?.[mode]?.waitUntil) || Date.now()),
-      reason: "已转入单页签排班" };
+      reason: item.manualStopped || item.blocked || Number(item.resumeAt) > Date.now() ? item.reason : "已转入单页签排班" };
     await saveTaskSchedule(plan);
     if (!await suspendScheduledTask(mode, plan.items[mode].reason, {
       keepTab: tabId === workTabId,
@@ -5615,14 +5626,9 @@ async function verifyTaskRuntime(runtime, now = Date.now()) {
   };
 }
 
-const RUNTIME_REPORT_MODES = Object.freeze([
-  "notifications", "reply-dm", "timeline", "kol", "poster-premium", "poster", "poster-x", "poster-mutual", "article", "site-forward", "community-share",
-  "likes-posts", "likes-replies",
-  "mutual-followBack", "mutual-targetFollow", "mutual-searchFollow", "mutual-unfollow", "mutual-unfollowNonSc",
-  "prune-posts", "prune-replies"
-]);
+const RUNTIME_REPORT_MODES = Object.freeze([...QUEUED_TASKS]);
 const RUNTIME_REPORT_STALE_MS = 90 * 1000;
-const SCHEDULE_PRIORITY_HINT = "Harness 从统一任务池选择下一项。回退时优先评论回复，其余按分数和等待时长排序。";
+const SCHEDULE_PRIORITY_HINT = "根据账号目标和定位选择任务，按动态分与等待时间轮换，同分优先评论回复。";
 
 globalThis.XrcCommunityReceipt?.setRuntimeProvider(async () => {
   const runtime = await verifyTaskRuntime(await readPluginRuntime({ prune: true }));
@@ -5635,13 +5641,12 @@ globalThis.XrcCommunityReceipt?.setRuntimeProvider(async () => {
   const withPriority = (row, mode) => ({
     ...row,
     priority: Math.max(1, Math.min(MAX_TASK_PRIORITY, Number(rules[mode]?.priority) || defaultTaskPriority(mode))),
-    enabled: rules[mode]?.enabled === true,
+    enabled: true,
     window: ["all", "day", "peak", "overnight"].includes(rules[mode]?.window) ? rules[mode].window : "all"
   });
   const tasks = RUNTIME_REPORT_MODES.map((mode) => {
     const task = runtime.tasks?.[mode];
     const queued = schedule.items?.[mode] || {};
-    const ruleEnabled = rules[mode]?.enabled === true;
     const updatedAt = Number(task?.updatedAt) || 0;
     const fresh = updatedAt > 0 && now - updatedAt <= RUNTIME_REPORT_STALE_MS;
     const resumeAt = Number(queued.resumeAt) || 0;
@@ -5649,13 +5654,13 @@ globalThis.XrcCommunityReceipt?.setRuntimeProvider(async () => {
 
     // Prefer schedule halt flags over stale runtime rows, matching local four-state facing.
     const manualStopped = Boolean(queued.manualStopped) && !isScheduleWaitReason(queuedReason);
-    if (manualStopped || schedule.rules?.[mode]?.enabled === false) {
+    if (manualStopped) {
       return withPriority({
         mode,
         phase: "idle",
         startedAt: 0,
         updatedAt: updatedAt || now,
-        detail: manualStopped ? (queuedReason || "已手动停止") : "未参与排班",
+        detail: queuedReason || "已手动停止",
         waitUntil: 0
       }, mode);
     }
@@ -5717,7 +5722,7 @@ globalThis.XrcCommunityReceipt?.setRuntimeProvider(async () => {
       }, mode);
     }
 
-    if (schedule.enabled && ruleEnabled) {
+    if (schedule.enabled) {
       const ready = readyModes.has(mode) || (resumeAt > 0 && resumeAt <= now);
       const detail = ready
         ? (queuedReason || "已到期，等待进入轮班")
@@ -5783,7 +5788,7 @@ globalThis.XrcCommunityReceipt?.setRuntimeProvider(async () => {
       facing,
       rules: QUEUED_TASKS.map((mode) => ({
         mode,
-        enabled: rules[mode]?.enabled === true,
+        enabled: true,
         priority: Math.max(1, Math.min(MAX_TASK_PRIORITY, Number(rules[mode]?.priority) || defaultTaskPriority(mode))),
         window: ["all", "day", "peak", "overnight"].includes(rules[mode]?.window) ? rules[mode].window : "all"
       }))
@@ -5798,22 +5803,12 @@ async function applyRemoteScheduleConfig(raw) {
   }
   const patch = parsed?.rules;
   if (!patch || typeof patch !== "object") throw new Error("排班配置无法识别");
+  const entries = QUEUED_TASKS.filter(mode => ["all", "day", "peak", "overnight"].includes(patch[mode]?.window));
+  if (!entries.length) return "全部 X 任务已纳入候选，旧版单项勾选设置已忽略";
   const plan = await readTaskSchedule();
-  const rules = normalizedTaskRules(plan.rules);
-  const skipped = [];
-  for (const mode of QUEUED_TASKS) {
-    const next = patch[mode];
-    if (!next || typeof next !== "object") continue;
-    if (typeof next.enabled === "boolean") {
-      if (!next.enabled && plan.enabled && plan.current === mode) skipped.push(TASK_TITLE_LABELS[mode] || mode);
-      else rules[mode].enabled = next.enabled;
-    }
-    // Keep stored legacy priority values for compatibility; remote edits no longer change them.
-  }
-  plan.rules = normalizedTaskRules(rules);
+  for (const mode of entries) plan.rules[mode].window = patch[mode].window;
   await saveTaskSchedule(plan);
-  if (plan.enabled) await tickTaskSchedule();
-  return skipped.length ? `已保存排班；${skipped.join("、")}正在执行，未移出` : "已保存排班";
+  return "已保存 X 任务时段";
 }
 
 // A newer local build was seen at least a minute ago and is waiting for tasks to end.
@@ -5856,72 +5851,17 @@ async function executeRemoteCommand(command) {
     if (!mode) throw new Error("无法识别目标任务");
     if (type === "task-start") {
       const plan = await readTaskSchedule();
-      if (plan.items[mode]?.blocked || plan.items[mode]?.manualStopped
-        || (REPLY_TASKS.includes(mode) && REPLY_TASKS.some((replyMode) => Number(plan.items?.[replyMode]?.limitedStreak) > 0
-          || Number(plan.items?.[replyMode]?.resumeAt) > Date.now()))) {
-        if (REPLY_TASKS.includes(mode)) {
-          clearSharedReplyRisk(plan, { keepReason: "人工重新启动" });
-          for (const replyMode of REPLY_TASKS) {
-            plan.items[replyMode] = {
-              ...(plan.items[replyMode] || {}),
-              blocked: false,
-              manualStopped: false,
-              limitedStreak: 0,
-              resumeAt: 0,
-              reason: replyMode === mode ? "人工重新启动" : ""
-            };
-          }
-        } else {
-          plan.items[mode] = { ...plan.items[mode], blocked: false, manualStopped: false, limitedStreak: 0, resumeAt: 0, reason: "人工重新启动" };
-        }
-        await saveTaskSchedule(plan);
+      if (!plan.enabled) throw new Error("请先恢复 X 排班，再请求单次运行");
+      const account = accountHandleFrom(await globalThis.XrcCommunityReceipt?.sessionHandle?.());
+      if (!account || !accountHandleFrom(plan.accountHandle) || !sameAccount(account, plan.accountHandle)) throw new Error("请核对当前 X 登录账号");
+      if (manualTaskRestricted(mode, plan.items[mode])) {
+        throw new Error("任务受限或等待人工检查，请先核对任务状态");
       }
-      const runtime = await readPluginRuntime();
-      const resumePausedFlow = runtime.flow?.phase === "paused" && runtime.flow.intent === "manual";
-      if (resumePausedFlow) {
-        runtime.flow = { phase: "starting", updatedAt: Date.now() };
-        await chrome.storage.local.set({ [PLUGIN_RUNTIME_KEY]: runtime });
-      }
-      try {
-        const launched = await focusTaskTab(mode, null, { start: true, accountHandle: handle });
-        const deadline = Date.now() + 30000;
-        let active = false;
-        while (Date.now() < deadline) {
-          await new Promise((resolve) => setTimeout(resolve, 500));
-          const current = await verifyTaskRuntime(await readPluginRuntime({ prune: true }));
-          active = Number(current.tasks?.[mode]?.tabId) === launched.tabId
-            && ["running", "paused"].includes(current.tasks[mode]?.phase);
-          if (active) break;
-        }
-        if (!active) throw new Error("任务窗口已打开，但未确认开始运行；请检查该任务窗口的状态与模型设置");
-      } catch (error) {
-        if (resumePausedFlow) {
-          const current = await readPluginRuntime();
-          if (current.flow?.phase === "starting") {
-            current.flow = { phase: "paused", intent: "manual", updatedAt: Date.now() };
-            await chrome.storage.local.set({ [PLUGIN_RUNTIME_KEY]: current });
-          }
-        }
-        throw error;
-      }
-      return `已启动 ${mode}`;
+      const result = await markManualTaskStart(mode, null);
+      if (!result.ok) throw new Error(result.error || "未能请求启动");
+      return result.assigned ? `已安排 ${mode}` : `已请求 ${mode}，等待调度`;
     }
-    const plan = await readTaskSchedule();
-    if (plan.enabled) {
-      plan.items[mode] = { ...(plan.items[mode] || {}), manualStopped: true, resumeAt: 0, reason: "已手动停止" };
-      await saveTaskSchedule(plan);
-    }
-    await stopAllTaskTabs("站长后台已停止该任务", { modes: [mode], phase: "stopped" });
-    if (plan.enabled && QUEUED_TASKS.includes(mode) && await suspendScheduledTask(mode, "站长后台已停止该任务")) {
-      if (plan.current === mode) {
-        const latest = await readTaskSchedule();
-        recordScheduleSegment(latest, mode, "站长后台已停止该任务");
-        latest.current = "";
-        latest.startedAt = 0;
-        await saveTaskSchedule(latest);
-      }
-      await tickTaskSchedule();
-    }
+    await markManualTaskStop(mode, true);
     return `已停止 ${mode}`;
   }
   if (type === "ext-update") {
@@ -5974,27 +5914,8 @@ function updatePluginRuntime(message, sender) {
       if (!Number.isInteger(tabId)) throw new Error("无法识别任务页签");
       const plan = await readTaskSchedule();
       if ((plan.detachedReplyTabIds || []).includes(tabId)) return { ok: true, runtime };
-      if (message?.phase === "running") {
-        if (REPLY_TASKS.includes(mode) && (plan.items?.[mode]?.blocked || plan.items?.[mode]?.manualStopped
-          || REPLY_TASKS.some((replyMode) => Number(plan.items?.[replyMode]?.limitedStreak) > 0
-            || Number(plan.items?.[replyMode]?.resumeAt) > Date.now()))) {
-          clearSharedReplyRisk(plan, { keepReason: "人工重新启动" });
-          for (const replyMode of REPLY_TASKS) {
-            plan.items[replyMode] = {
-              ...(plan.items[replyMode] || {}),
-              blocked: false,
-              manualStopped: false,
-              limitedStreak: 0,
-              resumeAt: 0,
-              reason: replyMode === mode ? "人工重新启动" : ""
-            };
-          }
-          await saveTaskSchedule(plan);
-        } else if (plan.items?.[mode]?.blocked || plan.items?.[mode]?.manualStopped) {
-          plan.items[mode] = { ...plan.items[mode], blocked: false, manualStopped: false, limitedStreak: 0, resumeAt: 0, reason: "人工重新启动" };
-          await saveTaskSchedule(plan);
-        }
-      }
+      // A late heartbeat is not confirmation to cancel a stop or a risk hold.
+      if (plan.items?.[mode]?.manualStopped || plan.items?.[mode]?.blocked) return { ok: true, runtime };
       const legacyPauseIsFresh = runtime.flow?.phase === "paused" && !runtime.flow.intent
         && Date.now() - Number(runtime.flow.updatedAt || 0) < 15000;
       if (runtime.flow?.phase === "stopping" || runtime.tasks[mode]?.phase === "stopping"
@@ -6055,12 +5976,12 @@ async function completeCommunityShare(sender, status, mode = "community-share") 
         }
       }
       recordScheduleSegment(plan, taskMode, reason, now);
+      const item = plan.items[taskMode] || {};
       plan.items[taskMode] = {
-        ...(plan.items[taskMode] || {}),
+        ...item,
         lastRunAt: now,
-        resumeAt,
-        manualStopped: false,
-        reason
+        resumeAt: Math.max(Number(item.resumeAt) || 0, resumeAt),
+        reason: item.manualStopped || item.blocked || Number(item.resumeAt) > resumeAt ? item.reason : reason
       };
       plan.current = "";
       plan.startedAt = 0;
@@ -6116,13 +6037,14 @@ async function completeUnfollowScanFailure(sender, message) {
     const failedMode = plan.current === "mutual-unfollowNonSc" ? "mutual-unfollowNonSc" : "mutual-unfollow";
     if ((plan.current === "mutual-unfollow" || plan.current === "mutual-unfollowNonSc") && Number(plan.workTabId) === tabId) {
       recordScheduleSegment(plan, failedMode, reason, now);
+      const item = plan.items[failedMode] || {};
+      const retryAt = now + 15 * 60 * 1000;
       plan.items[failedMode] = {
-        ...(plan.items[failedMode] || {}),
+        ...item,
         lastRunAt: now,
-        resumeAt: now + 15 * 60 * 1000,
+        resumeAt: Math.max(Number(item.resumeAt) || 0, retryAt),
         manualRequestedAt: 0,
-        manualStopped: false,
-        reason
+        reason: item.manualStopped || item.blocked || Number(item.resumeAt) > retryAt ? item.reason : reason
       };
       plan.current = "";
       plan.startedAt = 0;
@@ -6218,7 +6140,11 @@ async function markManualTaskStop(mode, stopTab = false) {
   const runtime = await readPluginRuntime();
   const wasActive = plan.enabled ? plan.current === mode : Boolean(runtime.tasks?.[mode]);
   if (plan.manualFocusMode === mode) plan.manualFocusMode = "";
-  plan.items[mode] = { ...(plan.items[mode] || {}), manualStopped: true, manualRequestedAt: 0, resumeAt: 0, reason: "已手动停止" };
+  const prior = plan.items[mode] || {};
+  const retain = prior.blocked || Number(prior.resumeAt) > Date.now();
+  const reason = prior.manualStopped ? prior.reason
+    : retain && prior.reason ? `已手动停止 · ${prior.reason}` : "已手动停止";
+  plan.items[mode] = { ...prior, manualStopped: true, manualRequestedAt: 0, reason };
   await saveTaskSchedule(plan);
   const suspended = plan.enabled && wasActive && QUEUED_TASKS.includes(mode)
     ? await suspendScheduledTask(mode, "已手动停止", { keepTab: true })
@@ -6237,9 +6163,31 @@ async function markManualTaskStop(mode, stopTab = false) {
   return { ok: true };
 }
 
+// Restore eligibility only. The next normal cycle still checks account,
+// execution slot, time window, quotas, risk flags and the previous deadline.
+async function resumeManualTask(mode) {
+  if (!QUEUED_TASKS.includes(mode)) return { ok: false, error: "无法识别目标任务" };
+  const plan = await readTaskSchedule();
+  const item = plan.items[mode];
+  if (!item?.manualStopped) return { ok: true };
+  const reason = String(item.reason || "").replace(/^已手动停止(?: · )?/u, "");
+  plan.items[mode] = { ...item, manualStopped: false, manualRequestedAt: 0, reason };
+  await saveTaskSchedule(plan);
+  return { ok: true };
+}
+
+function manualTaskRestricted(mode, item) {
+  return Boolean(item?.blocked || Number(item?.resumeAt) > Date.now() && (Number(item.limitedStreak) > 0
+    || SHARED_FOLLOW_MODES.includes(mode)
+    || /疑似自动化|风控|风险|限制冷却|上限|额度|受限|待核对|超过限制|今日.*已到|rate-limited|risk-blocked|automation-restricted/iu.test(item.reason || "")));
+}
+
 async function markManualTaskStart(mode, sender) {
   if (!FLOW_TASKS.includes(mode)) return { ok: false, error: "无法识别目标任务" };
   const plan = await readTaskSchedule();
+  if (plan.enabled && manualTaskRestricted(mode, plan.items[mode])) {
+    return { ok: false, error: "任务受限或等待人工检查，请先核对任务状态" };
+  }
   if (mode === "reply-dm") {
     if (!plan.enabled) return { ok: false, error: "请先启动 X 排班，再请求检查私信" };
     const item = plan.items[mode] || {};
@@ -6281,10 +6229,10 @@ async function markManualTaskStart(mode, sender) {
     const capReason = capActive ? commentDailyCapReason(capBudget) : "";
     const holdUntil = Math.max(riskActive ? riskUntil : 0, capUntil);
     const holdActive = holdUntil > Date.now();
-    const holdReason = capActive && capUntil >= (riskActive ? riskUntil : 0) ? capReason : riskReason;
-    if (!riskActive) clearSharedReplyRisk(plan);
+    const holdReason = capActive && capUntil >= (riskActive ? riskUntil : 0) ? capReason : riskReason.replace(/^已手动停止 · /u, "");
     for (const replyMode of REPLY_TASKS) {
       const prior = plan.items[replyMode] || {};
+      if (replyMode !== mode && (!holdActive || prior.blocked || Number(prior.resumeAt) >= holdUntil)) continue;
       plan.items[replyMode] = {
         ...prior,
         manualStopped: replyMode === mode ? false : Boolean(prior.manualStopped),
@@ -6292,10 +6240,10 @@ async function markManualTaskStart(mode, sender) {
         limitedStreak: riskActive ? Number(prior.limitedStreak) || 0 : 0,
         recoveryAttempts: replyMode === mode ? 0 : Number(prior.recoveryAttempts) || 0,
         reloadAttempts: replyMode === mode ? 0 : Number(prior.reloadAttempts) || 0,
-        resumeAt: holdActive && (replyMode === mode || !prior.manualStopped) ? holdUntil : 0,
+        resumeAt: holdActive ? holdUntil : 0,
         manualRequestedAt: replyMode === mode && !holdActive ? Date.now() : 0,
-        reason: holdActive && (replyMode === mode || !prior.manualStopped) ? holdReason
-          : replyMode === mode ? "已请求优先启动" : prior.manualStopped ? (prior.reason || "已手动停止") : ""
+        reason: !holdActive ? "已请求优先启动"
+          : replyMode !== mode && prior.manualStopped ? `已手动停止 · ${holdReason}` : holdReason
       };
     }
   } else if (typeof POST_TASKS !== "undefined" && POST_TASKS.includes(mode)) {
@@ -6315,20 +6263,8 @@ async function markManualTaskStart(mode, sender) {
     const capReason = capActive ? postDailyCapReason(capBudget) : "";
     const holdActive = capUntil > Date.now();
     if (holdActive) {
-      for (const postMode of POST_TASKS) {
-        const prior = plan.items[postMode] || {};
-        plan.items[postMode] = {
-          ...prior,
-          manualStopped: postMode === mode ? false : Boolean(prior.manualStopped),
-          blocked: false,
-          limitedStreak: 0,
-          recoveryAttempts: postMode === mode ? 0 : Number(prior.recoveryAttempts) || 0,
-          reloadAttempts: postMode === mode ? 0 : Number(prior.reloadAttempts) || 0,
-          resumeAt: postMode === mode || !prior.manualStopped ? capUntil : Number(prior.resumeAt) || 0,
-          manualRequestedAt: 0,
-          reason: postMode === mode || !prior.manualStopped ? capReason : (prior.reason || "已手动停止")
-        };
-      }
+      plan.items[mode] = { ...plan.items[mode], manualStopped: false, recoveryAttempts: 0, reloadAttempts: 0 };
+      stampNamedDailyCap(plan, POST_TASKS, capReason, capUntil);
     } else {
       const item = plan.items[mode] || {};
       plan.items[mode] = { ...item, manualStopped: false, blocked: false, limitedStreak: 0, recoveryAttempts: 0, reloadAttempts: 0, resumeAt: 0,
@@ -6351,20 +6287,8 @@ async function markManualTaskStart(mode, sender) {
     const capReason = capActive ? communityDailyCapReason(capBudget) : "";
     const holdActive = capUntil > Date.now();
     if (holdActive) {
-      for (const communityMode of COMMUNITY_TASKS) {
-        const prior = plan.items[communityMode] || {};
-        plan.items[communityMode] = {
-          ...prior,
-          manualStopped: communityMode === mode ? false : Boolean(prior.manualStopped),
-          blocked: false,
-          limitedStreak: 0,
-          recoveryAttempts: communityMode === mode ? 0 : Number(prior.recoveryAttempts) || 0,
-          reloadAttempts: communityMode === mode ? 0 : Number(prior.reloadAttempts) || 0,
-          resumeAt: communityMode === mode || !prior.manualStopped ? capUntil : Number(prior.resumeAt) || 0,
-          manualRequestedAt: 0,
-          reason: communityMode === mode || !prior.manualStopped ? capReason : (prior.reason || "已手动停止")
-        };
-      }
+      plan.items[mode] = { ...plan.items[mode], manualStopped: false, recoveryAttempts: 0, reloadAttempts: 0 };
+      stampNamedDailyCap(plan, COMMUNITY_TASKS, capReason, capUntil);
     } else {
       const item = plan.items[mode] || {};
       plan.items[mode] = { ...item, manualStopped: false, blocked: false, limitedStreak: 0, recoveryAttempts: 0, reloadAttempts: 0, resumeAt: 0,
@@ -6386,6 +6310,10 @@ async function markManualTaskStart(mode, sender) {
     } catch (error) {
       // The scheduler will report a missing tab and retry it on the next tick.
     }
+  }
+  if (plan.enabled && updated.current !== mode && updated.manualFocusMode !== mode
+    && !Number(updated.items?.[mode]?.manualRequestedAt)) {
+    return { ok: false, error: updated.items?.[mode]?.reason || "启动条件已变化" };
   }
   return { ok: true, assigned: updated.current === mode, current: updated.current || "" };
 }
@@ -6565,10 +6493,13 @@ async function finishSiteForward(result) {
     const plan = await readTaskSchedule();
     const mode = "site-forward";
     const item = { ...(plan.items?.[mode] || {}) };
-    item.manualStopped = Boolean(result?.stopped);
-    item.resumeAt = result?.stopped ? 0 : Number(result?.resumeAt) || now + SITE_FORWARD_RETRY_MS;
+    item.manualStopped = Boolean(item.manualStopped || result?.stopped);
+    const retryAt = result?.stopped ? 0 : Number(result?.resumeAt) || now + SITE_FORWARD_RETRY_MS;
+    if (!item.blocked && Number(item.resumeAt || 0) <= retryAt) {
+      item.reason = item.manualStopped ? "已手动停止" : String(result?.detail || "转发站长帖等待下次排班").slice(0, 160);
+    }
+    item.resumeAt = Math.max(Number(item.resumeAt) || 0, retryAt);
     if (result?.uncertainDate) item.uncertainDate = result.uncertainDate;
-    item.reason = String(result?.detail || "转发站长帖等待下次排班").slice(0, 160);
     item.lastRunAt = now;
     plan.items[mode] = item;
     if (plan.current === mode) {
@@ -7059,6 +6990,12 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
       markManualTaskStop(validTaskMode(message.mode), Boolean(message.stopTab))
         .then(sendResponse)
         .catch((error) => sendResponse({ ok: false, error: error?.message || "任务停止状态没有保存" }));
+      return true;
+    }
+    if (message?.type === "xrc-task-manual-resume") {
+      serializeProfileWork(() => resumeManualTask(message.mode))
+        .then(sendResponse)
+        .catch((error) => sendResponse({ ok: false, error: error?.message || "任务恢复状态没有保存" }));
       return true;
     }
     if (message?.type === "xrc-task-manual-start") {

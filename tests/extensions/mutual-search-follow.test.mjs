@@ -82,7 +82,7 @@ test('X 面板、任务货架和大互动理论都登记搜索互关任务卡', 
   assert.match(docs, /id="mutual-search"/)
   assert.match(docs, /#互关/)
   assert.match(docs, /搜索互关/)
-  assert.match(docs, /二十项/)
+  assert.match(docs, /二十二项/)
 })
 
 test('搜索互关先收 #互关 推文作者，再逐个资料页关注并保留队列进度', async () => {

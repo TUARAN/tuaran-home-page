@@ -384,7 +384,6 @@
   let lastScheduleReadAt = 0;
   let scheduleRefreshPromise = null;
   let selectedTaskMode = sessionStorage.getItem("xrcSelectedTaskMode") || "timeline";
-  let taskLibraryOpen = true;
   let deskHome = sessionStorage.getItem("xrcDeskHome") !== "0";
   let scheduleDeskOpen = false;
   let alertsDeskOpen = false;
@@ -2441,6 +2440,25 @@
     void refreshScheduleView();
   }
 
+  async function resumeTaskInSchedule(mode) {
+    const item = taskSchedule.items?.[mode];
+    if (!item?.manualStopped || isScheduleWaitReason(item.reason) || isTaskActionBusy(mode)) return;
+    setTaskActionBusy(mode, true);
+    try {
+      const result = await sendExtensionMessage({ type: "xrc-task-manual-resume", mode });
+      if (!result?.ok) throw new Error(result?.error || "恢复排班失败");
+      await refreshScheduleView();
+      state.status = `${TASK_MODE_LABELS[mode]}已恢复为候选任务`;
+    } catch (error) {
+      state.status = error?.message || "恢复排班失败";
+    } finally {
+      setTaskActionBusy(mode, false);
+      const feedback = document.getElementById(PANEL_ID)?.querySelector("[data-xrc-workspace-feedback]");
+      if (feedback) feedback.textContent = state.status;
+      renderPanel();
+    }
+  }
+
   function setTaskDisclosure(row, button, expanded) {
     const mode = button.dataset.xrcInspectTask;
     const name = TASK_MODE_LABELS[mode] || "任务";
@@ -2448,14 +2466,30 @@
     if (!actions) {
       actions = document.createElement("div");
       actions.className = "ia-task-actions";
-      actions.id = "xrc-actions-" + (row.classList.contains("xrc-library-card") ? "library-" : "queue-") + mode;
+      actions.id = "xrc-actions-queue-" + mode;
       button.setAttribute("aria-controls", actions.id);
       const target = TASK_DOCS_TARGETS[mode]?.[0]?.replace(/^xrc-docs-/, "");
       const controls = document.createElement("button");
       controls.type = "button";
       controls.textContent = mode === "reply-dm" ? "打开私信" : "启停与设置";
       controls.addEventListener("click", () => openTaskSubpage(mode));
-      actions.append(PlatformBoard.ruleLink(target, name), controls);
+      const resume = document.createElement("button");
+      resume.type = "button";
+      resume.dataset.xrcTaskResume = mode;
+      resume.textContent = "恢复排班";
+      resume.title = "解除手动暂停，等待下一次调度";
+      resume.hidden = row.dataset.manuallyPaused !== "true";
+      resume.addEventListener("click", async () => {
+        resume.disabled = true;
+        try { await resumeTaskInSchedule(mode); }
+        finally { resume.disabled = false; }
+      });
+      actions.append(PlatformBoard.ruleLink(target, name), controls, resume);
+      if (mode === "reply-dm") {
+        const notice = document.createElement("small");
+        notice.textContent = "每轮最多检查 10 个个人会话，至少间隔 10 分钟。每个会话最近最多 8 条文字会交给已配置的模型，自动回复问候和简单问题。打开会话可能标为已读。";
+        actions.append(notice);
+      }
       row.querySelector(".xrc-schedule-item-main").append(actions);
     }
     actions.hidden = !expanded;
@@ -2693,7 +2727,7 @@
   // Gap / queue / completed-slice copy is not a manual stop. Stale flags must not paint red.
   function isScheduleWaitReason(reason) {
     const text = String(reason || "").trim();
-    if (!text || /已手动停止|未参与排班|站长后台已停止/u.test(text)) return false;
+    if (!text || /已手动停止|站长后台已停止/u.test(text)) return false;
     return /等待下次排班|等待间隔|短轮已结束|本轮动作已完成|已转入单页签排班|更高优先级|安全轮换|等待下次运行|排队中|等待安排|夜间回关|等待精品|等待卡片|等待每周|点赞短轮|今日评论已到|今日评论额度暂时读不到|日发帖上限|今日发帖已到|今日发帖额度暂时读不到|今日社群已到|今日社群额度暂时读不到/u.test(text);
   }
 
@@ -2754,8 +2788,6 @@
         status = "stopping";
       } else if (scheduled.blocked && !foreignSchedule && !foreignBlock) {
         status = "blocked";
-      } else if (taskSchedule.rules?.[key]?.enabled === false) {
-        status = "missing";
       } else if (scheduled.manualStopped && !(taskSchedule.enabled && isScheduleWaitReason(scheduled.reason))) {
         status = "missing";
       } else if (fresh && task.phase === "paused") {
@@ -2771,11 +2803,7 @@
         status = "waiting";
       }
       counts[status] += 1;
-      const manuallyStopped = scheduled.manualStopped && !(taskSchedule.enabled && isScheduleWaitReason(scheduled.reason));
-      const ruleEnabled = taskSchedule.rules?.[key]?.enabled;
-      const inSchedule = ruleEnabled === false || manuallyStopped
-        ? false : ruleEnabled === true || status !== "missing";
-      return { key, label, status, inSchedule };
+      return { key, label, status };
     });
     const facing = {
       running: counts.running,
@@ -2783,32 +2811,13 @@
       needs: counts.blocked + counts.unknown,
       stopped: counts.missing
     };
-    const scheduledTasks = tasks.filter((task) => task.inSchedule);
-    const scheduledRunning = scheduledTasks.filter((task) => task.status === "running").length;
-    const scheduledNeeds = scheduledTasks.filter((task) => task.status === "blocked" || task.status === "unknown").length;
-    const scheduledWaiting = scheduledTasks.length - scheduledRunning - scheduledNeeds;
-    const scheduledDetails = [`${scheduledRunning} 项运行中`, `${scheduledWaiting} 项等待中`];
-    if (scheduledNeeds) scheduledDetails.push(`${scheduledNeeds} 项需处理`);
-    const scheduledCount = scheduledTasks.length;
-    const unscheduledCount = tasks.length - scheduledCount;
-    const text = `${scheduledCount} 项已排班（${scheduledDetails.join("，")}） · ${unscheduledCount} 项未排班`;
-    return {
-      counts,
-      facing,
-      tasks,
-      text,
-      scheduledCount,
-      unscheduledCount,
-      scheduledRunning,
-      scheduledWaiting,
-      scheduledNeeds
-    };
+    const text = `共 ${tasks.length} 项 · ${facing.running} 项运行中 · ${facing.waiting} 项等待中 · ${facing.needs} 项需处理 · ${facing.stopped} 项已停止`;
+    return { counts, facing, tasks, text };
   }
 
   function flowTaskDot(task, alerts, accountHandle) {
     const account = String(accountHandle || "").replace(/^@/u, "").toLowerCase();
-    // Unscheduled stays grey even if an old alert remains for that task.
-    if (!task.inSchedule) return { state: "missing", title: `${task.label}：未排班` };
+    if (task.status === "missing" || task.status === "stopped") return { state: "missing", title: `${task.label}：已停止` };
     const alert = (alerts || []).find((entry) => entry.task === task.key
       && (!entry.accountHandle || (account && String(entry.accountHandle).toLowerCase() === account)));
     if (alert) return { state: "alert", title: `${task.label}：执行报警 · ${alert.message}` };
@@ -2819,8 +2828,7 @@
     if (task.status === "running") {
       return { state: "running", title: `${task.label}：${userStateLabelForTask(task.status)}` };
     }
-    // Idle, stopped, stopping, and queued participants all read as waiting.
-    return { state: "waiting", title: `${task.label}：${userStateLabelForTask(task.status === "missing" ? "waiting" : task.status)}` };
+    return { state: "waiting", title: `${task.label}：${userStateLabelForTask(task.status)}` };
   }
 
   function liveScheduleOccupant(now = Date.now()) {
@@ -3072,7 +3080,7 @@
         if (!result?.ok) throw new Error(result?.error || "无法停止单项任务");
         taskSchedule.items = {
           ...taskSchedule.items,
-          [mode]: { ...taskSchedule.items?.[mode], manualStopped: true, resumeAt: 0, reason: "已手动停止" }
+          [mode]: { ...taskSchedule.items?.[mode], manualStopped: true, reason: "已手动停止" }
         };
       } catch (error) {
         state.status = error?.message || "无法停止单项任务";
@@ -3167,7 +3175,7 @@
     else if (status === "等待手动任务") status = "等待手动任务";
     else if (wait?.kind === "queue" || /^(已到期|排队中)$/u.test(status)) status = "等待安排";
     else if (status === "本次已完成") status = "等待下次排班";
-    if (!status) status = task.rule?.enabled === false ? "可添加到排班" : "等待安排";
+    if (!status) status = "等待安排";
     const reason = String(task.reason || wait?.detail || "").trim();
     if (reason && (wait?.kind === "cooldown" || wait?.kind === "comment-cap" || wait?.kind === "post-cap" || wait?.kind === "community-cap" || /启动失败|执行未确认|启动未确认/u.test(reason))) status += ` · 原因：${reason}`;
     if (Number(wait?.remaining) > 0) status += ` · 剩余 ${formatClock(wait.remaining)}`;
@@ -3193,7 +3201,7 @@
       return joinScheduleFields([
         ["剩余", eta],
         ["说明", eta ? "当前没有可运行任务；各任务卡片显示冷却或失败原因，到期后重新排班"
-          : "当前没有可运行任务；查看任务卡片确认是否未勾选、已停止或启动失败"]
+          : "当前没有可运行任务，请查看任务卡片上的等待或停止原因"]
       ]);
     }
     return joinScheduleFields([
@@ -3281,7 +3289,7 @@
       return { kind: "time-slot", label: "等待卡片档位", detail: "到固定发帖时间后继续", remaining };
     }
     if (remaining && (mode === "mutual-unfollow" || mode === "mutual-unfollowNonSc" || mode === "prune-posts" || mode === "prune-replies")) {
-      return { kind: "time-slot", label: "等待每周清理", detail: "到期后自动加入排班", remaining };
+      return { kind: "time-slot", label: "等待每周清理", detail: "到期后可执行", remaining };
     }
     if (remaining) {
       return { kind: "timer", label: "等待下次运行", detail: "倒计时结束后继续", remaining };
@@ -3323,13 +3331,12 @@
       || taskSchedule.current !== mode && Number(item.manualRequestedAt) <= 0 && !deferredReply);
   }
 
-  // Desk queue sorts by who becomes ready first; stopped / disabled sink to the end.
+  // Stopped and blocked tasks remain visible at the end of the queue.
   function scheduleReadinessAt(mode, now = Date.now()) {
     const future = taskSchedule.timeline?.future?.find((entry) => entry.mode === mode);
-    const rule = taskSchedule.rules?.[mode] || {};
     const item = taskSchedule.items?.[mode] || {};
     const manualStopped = Boolean(item.manualStopped) && !isScheduleWaitReason(item.reason);
-    if (rule.enabled === false && taskSchedule.manualFocusMode !== mode || manualStopped || item.blocked
+    if (manualStopped || item.blocked
       || ["stopped", "blocked", "paused", "disabled", "held"].includes(String(future?.status || ""))) {
       return Number.POSITIVE_INFINITY;
     }
@@ -3598,10 +3605,7 @@
   function scheduleItemPulse(mode, preview, overviewTask) {
     if (overviewTask?.status === "running") return "running";
     const item = taskSchedule.items?.[mode] || {};
-    const rule = taskSchedule.rules?.[mode] || {};
     if (overviewTask?.status === "blocked" || overviewTask?.status === "unknown" || item.blocked) return "stopped";
-    // Unchecked = not in rotation; keep off the red「手动停止」pulse and just desaturate the card.
-    if (rule.enabled === false && taskSchedule.manualFocusMode !== mode) return "";
     if (item.manualStopped && !isScheduleWaitReason(item.reason)) return "stopped";
     // Single-tab schedule: only one runs; every other participant stays yellow while queued / cooling.
     if (taskSchedule.enabled) {
@@ -3671,7 +3675,6 @@
       if (!taskSchedule.enabled && status === USER_STATE_LABELS.waiting && !overview?.status) {
         status = USER_STATE_LABELS.stopped;
       }
-      if (rule.enabled === false && taskSchedule.manualFocusMode !== mode) status = USER_STATE_LABELS.stopped;
       return {
         mode,
         label,
@@ -3744,16 +3747,16 @@
     const wait = nowMode ? scheduledWaitInfo(nowMode, now) : null;
     const starting = Boolean(nowMode) && wait?.kind === "starting";
     const preview = schedulePreview(now);
-    const enabled = (mode) => taskSchedule.rules?.[mode]?.enabled !== false || taskSchedule.manualFocusMode === mode;
+    const available = mode => overview.tasks.some(task => task.key === mode && !["blocked", "missing"].includes(task.status));
     let nextMode = "";
-    if (preview.next && preview.next !== nowMode && enabled(preview.next)) nextMode = preview.next;
+    if (preview.next && preview.next !== nowMode && available(preview.next)) nextMode = preview.next;
     if (!nextMode) {
       const future = Array.isArray(taskSchedule.timeline?.future) ? taskSchedule.timeline.future : [];
-      nextMode = future.find((entry) => ["ready", "scheduled"].includes(entry.status) && entry.mode !== nowMode && enabled(entry.mode))?.mode || "";
+      nextMode = future.find((entry) => ["ready", "scheduled"].includes(entry.status) && entry.mode !== nowMode && available(entry.mode))?.mode || "";
     }
     if (!nextMode) {
       nextMode = (Array.isArray(taskSchedule.dueModes) ? taskSchedule.dueModes : [])
-        .find((mode) => mode !== nowMode && enabled(mode)) || "";
+        .find((mode) => mode !== nowMode && available(mode)) || "";
     }
     return { runningMode, currentMode, nowMode, nextMode, starting };
   }
@@ -3851,7 +3854,6 @@
     const board = dialog?.querySelector("[data-xrc-schedule-board]");
     if (!board) return;
     const list = board.querySelector("[data-xrc-schedule-list]");
-    const historyRoot = (typeof document?.getElementById === "function" && document.getElementById(PANEL_ID)) || dialog;
     if (!scheduleLoaded) {
       list?.replaceChildren?.();
       return;
@@ -3872,17 +3874,14 @@
     const nowTask = nowMode ? byMode.get(nowMode) : null;
     const ordered = nowTask ? [nowTask, ...waitingQueue] : waitingQueue;
     // Who is ready soonest becomes「下一」when no queued task is due.
-    const dueMode = dueModes.find((mode) => mode !== nowMode && byMode.has(mode));
+    const dueMode = dueModes.find((mode) => mode !== nowMode && byMode.has(mode) && scheduleReadinessAt(mode, readinessNow) < Infinity);
     const nextMode = dueMode || waitingQueue
-      .filter((task) => scheduleRuleEnabled(task.mode, task.rule)
-        && scheduleReadinessAt(task.mode, readinessNow) < Infinity)
+      .filter((task) => scheduleReadinessAt(task.mode, readinessNow) < Infinity)
       .sort((a, b) => scheduleReadinessAt(a.mode, readinessNow) - scheduleReadinessAt(b.mode, readinessNow))[0]?.mode || "";
-    const commentLottery = false;
-    const lotteryModes = [];
     const focusDeferred = scheduleManualFocusDeferred(readinessNow);
     const candidateModes = waitingQueue
       .map((task) => task.mode)
-      .filter((mode) => mode && mode !== nextMode && scheduleRuleEnabled(mode, byMode.get(mode)?.rule));
+      .filter((mode) => mode && mode !== nextMode);
     const timelineFuture = taskSchedule.timeline?.future;
     // Upsert in place. Full replaceChildren every second restarted the green orbit mid-edge.
     const keepModes = new Set(ordered.map((task) => task.mode));
@@ -3897,21 +3896,6 @@
         row.className = "xrc-schedule-item";
         row.dataset.mode = task.mode;
         row.dataset.xrcScheduleRule = task.mode;
-        const rail = document.createElement("div");
-        rail.className = "xrc-schedule-card-rail";
-        const enable = document.createElement("label");
-        enable.className = "xrc-schedule-card-enable";
-        enable.title = "勾选后参与排班";
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.dataset.xrcScheduleEnabled = "1";
-        checkbox.setAttribute("aria-label", `${task.label}参与排班`);
-        enable.append(checkbox);
-        const mark = document.createElement("i");
-        mark.className = "xrc-schedule-mark xrc-schedule-card-mark";
-        mark.setAttribute("aria-hidden", "true");
-        mark.hidden = true;
-        rail.append(enable, mark);
         const main = document.createElement("div");
         main.className = "xrc-schedule-item-main";
         const body = document.createElement("div");
@@ -3940,10 +3924,8 @@
         dots.className = "xrc-schedule-wait-dots";
         dots.setAttribute("aria-hidden", "true");
         for (let dotIndex = 0; dotIndex < 6; dotIndex += 1) dots.append(document.createElement("i"));
-        row.append(rail, main, orbit, dots);
+        row.append(main, orbit, dots);
       }
-      const enabled = scheduleRuleEnabled(task.mode, task.rule) || taskSchedule.manualFocusMode === task.mode;
-      row.classList.toggle("is-disabled", !enabled);
       syncScheduleCardRuleControls(row, task.mode);
       const pulse = scheduleItemPulse(task.mode, preview, overviewByMode[task.mode]);
       if (pulse) row.dataset.pulse = pulse;
@@ -3954,19 +3936,6 @@
         : candidateRank >= 0 ? "candidate" : "";
       if (phase) row.dataset.phase = phase;
       else delete row.dataset.phase;
-      // Current slot is already in rotation; participation checkbox is for queued cards only.
-      const enable = row.querySelector(".xrc-schedule-card-enable");
-      const cardMark = row.querySelector(".xrc-schedule-card-mark");
-      const enableInput = enable?.querySelector?.("[data-xrc-schedule-enabled]");
-      if (phase === "now") {
-        if (enable) enable.hidden = true;
-        if (cardMark) cardMark.hidden = false;
-        if (enableInput) enableInput.disabled = true;
-      } else {
-        if (enable) enable.hidden = false;
-        if (cardMark) cardMark.hidden = true;
-        if (enableInput) enableInput.disabled = false;
-      }
       if (phase === "next") row.dataset.warmth = "0";
       else if (phase === "candidate" && pulse !== "stopped") row.dataset.warmth = String(Math.min(candidateRank + 1, 5));
       else delete row.dataset.warmth;
@@ -3985,7 +3954,7 @@
             tag.className = "xrc-desk-phase-tag";
             tag.textContent = phase === "now" ? (pulse === "running" ? "当前正在执行" : pulse === "stopped" ? "当前已暂停" : "当前等待中")
               : taskSchedule.manualFocusMode && !focusDeferred && task.mode !== taskSchedule.manualFocusMode ? "等待手动任务" : phase === "next" ? "下一任务"
-              : commentLottery && lotteryModes.includes(task.mode) ? "等概率候选" : "候选任务";
+              : "候选任务";
             label.append(tag);
           }
           label.append(document.createTextNode(task.label));
@@ -4011,121 +3980,38 @@
       }
       if (status) {
         const waitReason = isScheduleWaitReason(task.reason) || isScheduleWaitReason(futureEntry?.reason);
-        status.textContent = !enabled
-          ? "未参与"
-          : userStateLabelForTask(
-            pulse === "running" || overviewStatus === "running" ? "running"
-              : pulse === "waiting" || overviewStatus === "waiting" || overviewStatus === "stopping"
-                || futureEntry?.status === "ready" || futureEntry?.status === "scheduled"
-                || (taskSchedule.enabled && waitReason && pulse !== "stopped") ? "waiting"
-              : overviewStatus === "blocked" || overviewStatus === "unknown" ? "blocked"
-              : "missing"
-          );
+        status.textContent = userStateLabelForTask(
+          pulse === "running" || overviewStatus === "running" ? "running"
+            : overviewStatus === "blocked" || overviewStatus === "unknown" ? "blocked"
+            : pulse === "stopped" ? "missing"
+            : pulse === "waiting" || overviewStatus === "waiting" || overviewStatus === "stopping"
+              || futureEntry?.status === "ready" || futureEntry?.status === "scheduled"
+              || (taskSchedule.enabled && waitReason) ? "waiting"
+            : "missing"
+        );
       }
       if (note) {
-        if (!enabled) note.textContent = "未加入排班，可手动启动";
-        else {
-          const liveDetail = pulse === "running" ? String((typeof deskPluginRuntime === "function" ? deskPluginRuntime() : pluginRuntime)?.tasks?.[task.mode]?.detail || "").trim() : "";
-          const wait = pulse === "running"
-            ? { kind: "running", label: liveDetail && liveDetail.length <= 36 && !isScheduleWaitReason(liveDetail) ? liveDetail : "正在运行" }
-            : (taskSchedule.manualFocusMode && !focusDeferred && task.mode !== taskSchedule.manualFocusMode) || pulse === "waiting"
-              ? scheduledWaitInfo(task.mode)
-              : null;
-          note.textContent = formatScheduleCardNote(task, wait);
-        }
+        const liveDetail = pulse === "running" ? String((typeof deskPluginRuntime === "function" ? deskPluginRuntime() : pluginRuntime)?.tasks?.[task.mode]?.detail || "").trim() : "";
+        const wait = pulse === "running"
+          ? { kind: "running", label: liveDetail && liveDetail.length <= 36 && !isScheduleWaitReason(liveDetail) ? liveDetail : "正在运行" }
+          : (taskSchedule.manualFocusMode && !focusDeferred && task.mode !== taskSchedule.manualFocusMode) || pulse === "waiting"
+            ? scheduledWaitInfo(task.mode)
+            : null;
+        note.textContent = formatScheduleCardNote(task, wait);
       }
-      const desk = board.closest?.("[data-xrc-schedule-desk]");
-      row.hidden = !enabled && task.mode !== nowMode;
-      row.draggable = enabled && phase !== "now";
+      const paused = Boolean(taskSchedule.items?.[task.mode]?.manualStopped && !isScheduleWaitReason(task.reason));
+      row.dataset.manuallyPaused = String(paused);
+      const resume = row.querySelector("[data-xrc-task-resume]");
+      if (resume) resume.hidden = !paused;
+      row.draggable = phase !== "now";
       row.title = row.draggable ? "拖拽调整排班顺序" : "";
       // Only move when order changed — appendChild every tick restarts CSS animations.
       const current = list.children[index];
       if (current !== row) list.insertBefore(row, current || null);
     }
     const desk = board.closest?.("[data-xrc-schedule-desk]");
-    const library = desk?.querySelector("[data-xrc-library-list]");
-    if (library) {
-      for (const category of TASK_CATEGORIES) {
-        if (library.querySelector(`[data-xrc-library-group="${category.id}"]`)) continue;
-        const section = document.createElement("section");
-        section.className = "xrc-library-group";
-        section.dataset.xrcLibraryGroup = category.id;
-        section.innerHTML = `<h4><i aria-hidden="true"></i><span></span></h4><ul class="xrc-library-list"></ul>`;
-        section.querySelector("i").textContent = category.icon;
-        section.querySelector("span").textContent = category.label;
-        library.append(section);
-      }
-      let count = 0;
-      const libraryTasks = [...ordered];
-      for (const task of libraryTasks) {
-        const enabled = scheduleRuleEnabled(task.mode, task.rule) || taskSchedule.manualFocusMode === task.mode;
-        if (enabled || task.mode === nowMode) count++;
-        const category = taskCategory(task.mode);
-        const groupList = category ? library.querySelector(`[data-xrc-library-group="${category.id}"] ul`) : library;
-        let card = library.querySelector(`[data-mode="${task.mode}"]`);
-        if (!card) {
-          card = document.createElement("li"); card.dataset.mode = task.mode;
-          card.className = "xrc-schedule-item xrc-library-card";
-          card.innerHTML = `<label class="xrc-schedule-card-enable"><input type="checkbox" data-xrc-library-enable></label><div class="xrc-schedule-item-main"><div class="xrc-schedule-item-body"><div class="xrc-schedule-item-head"><strong><span data-xrc-library-name></span></strong><div class="xrc-schedule-item-side"><span class="xrc-schedule-item-status">可添加</span><button type="button" class="xrc-schedule-card-go">查看</button></div></div><small></small></div></div>`;
-          if (category) {
-            const badge = document.createElement("span");
-            badge.className = "xrc-task-category-badge";
-            badge.dataset.category = category.id;
-            const icon = document.createElement("span");
-            icon.className = "xrc-task-category-icon";
-            icon.setAttribute("aria-hidden", "true");
-            icon.textContent = category.icon;
-            badge.append(icon, document.createTextNode(category.label));
-            card.querySelector("strong").append(badge);
-          }
-          if (["poster-x", "poster-xhs"].includes(task.mode)) {
-            const badge = document.createElement("span");
-            badge.className = "xrc-task-debug-badge";
-            badge.textContent = "调试中";
-            card.querySelector("strong").append(badge);
-          }
-          const enter = card.querySelector("button");
-          enter.dataset.xrcInspectTask = task.mode;
-          enter.setAttribute("aria-expanded", "false");
-          enter.title = "查看" + task.label;
-          groupList.append(card);
-        }
-        card.draggable = task.mode !== nowMode;
-        card.querySelector("[data-xrc-library-name]").textContent = task.label;
-        const checkbox = card.querySelector("input");
-        checkbox.checked = enabled; checkbox.disabled = task.mode === nowMode;
-        checkbox.setAttribute("aria-label", `${task.label}参与排班`);
-        card.querySelector("small").textContent = task.mode === "reply-dm"
-          ? "勾选后每轮最多检查 10 个个人会话，至少间隔 10 分钟。每个会话最近最多 8 条文字会交给已配置的模型，自动回复问候和简单问题。打开会话可能标为已读。"
-          : formatScheduleCardNote(task, null);
-        card.dataset.selected = String(enabled);
-        card.hidden = Boolean(enabled || task.mode === nowMode);
-      }
-      const modeOrder = todayTasksForAccount().map(([mode]) => mode);
-      modeOrder.splice(modeOrder.indexOf("notifications") + 1, 0, "reply-dm");
-      for (const section of library.querySelectorAll("[data-xrc-library-group]")) {
-        const list = section.querySelector("ul");
-        const cards = [...section.querySelectorAll(".xrc-library-card")]
-          .sort((left, right) => modeOrder.indexOf(left.dataset.mode) - modeOrder.indexOf(right.dataset.mode));
-        const inOrder = cards.every((card, index) => list.children[index] === card);
-        if (!inOrder) for (const card of cards) list.append(card);
-        section.hidden = !cards.some((card) => !card.hidden);
-      }
-      desk.querySelector("[data-xrc-queue-count]").textContent = `共 ${libraryTasks.length} 项 · 已排班 ${count} · 未排班 ${libraryTasks.length - count}`;
-      desk.querySelector("[data-xrc-library-empty]").hidden = [...library.querySelectorAll(".xrc-library-card")].some((card) => !card.hidden);
-    }
-    const empty = desk?.querySelector("[data-xrc-task-empty]");
-    if (empty) empty.hidden = [...list.children].some((row) => !row.hidden);
-  }
-
-  function syncTaskLibrary(panel, open) {
-    // Schedule desk always shows both columns; there is no collapse/lock control.
-    const expanded = Boolean(open);
-    panel.dataset.taskLibrary = expanded ? "open" : "closed";
-    const library = panel.querySelector(".xrc-library-column");
-    if (library) library.hidden = !expanded;
-    const feedback = panel.querySelector("[data-xrc-workspace-feedback]");
-    if (feedback) feedback.hidden = !expanded;
+    const count = desk?.querySelector("[data-xrc-queue-count]");
+    if (count) count.textContent = `共 ${ordered.length} 项`;
   }
 
   function syncDebugDraftTools(panel, mode) {
@@ -4405,9 +4291,6 @@
     const waitingQueue = [...byMode.values()]
       .filter((task) => task.mode !== nowMode)
       .sort((a, b) => {
-        const aOff = a.rule?.enabled === false ? 1 : 0;
-        const bOff = b.rule?.enabled === false ? 1 : 0;
-        if (aOff !== bOff) return aOff - bOff;
         const readyDiff = scheduleReadinessAt(a.mode, now) - scheduleReadinessAt(b.mode, now);
         if (readyDiff) return readyDiff;
         const queue = Array.isArray(taskSchedule.queue) ? taskSchedule.queue : [];
@@ -4419,39 +4302,31 @@
       });
     const nowTask = nowMode ? byMode.get(nowMode) : null;
     const ordered = nowTask ? [nowTask, ...waitingQueue] : waitingQueue;
-    const firstReady = waitingQueue.find((task) => scheduleRuleEnabled(task.mode, task.rule)
-      && scheduleReadinessAt(task.mode, now) < Number.POSITIVE_INFINITY);
+    const firstReady = waitingQueue.find((task) => scheduleReadinessAt(task.mode, now) < Number.POSITIVE_INFINITY);
     const nextMode = firstReady?.mode || "";
     const focusDeferred = scheduleManualFocusDeferred(now);
     const candidateModes = waitingQueue
       .map((task) => task.mode)
-      .filter((mode) => mode && mode !== nextMode && scheduleRuleEnabled(mode, byMode.get(mode)?.rule));
+      .filter((mode) => mode && mode !== nextMode);
     const cards = [];
     for (const task of ordered) {
-      const enabled = scheduleRuleEnabled(task.mode, task.rule) || taskSchedule.manualFocusMode === task.mode;
       const overviewStatus = overviewByMode[task.mode]?.status;
-      const pulse = enabled || task.mode === nowMode
-        ? scheduleItemPulse(task.mode, preview, overviewByMode[task.mode])
-        : "";
+      const pulse = scheduleItemPulse(task.mode, preview, overviewByMode[task.mode]);
       const candidateRank = candidateModes.indexOf(task.mode);
-      const phase = !enabled && task.mode !== nowMode ? "off"
-        : task.mode === nowMode ? "now"
+      const phase = task.mode === nowMode ? "now"
         : task.mode === nextMode ? "next"
-        : candidateRank >= 0 ? "candidate" : "off";
-      const phaseLabel = phase === "off" ? "未排班"
-        : phase === "now" ? (pulse === "running" ? "执行中" : pulse === "stopped" ? "已暂停" : "占用中")
+        : "candidate";
+      const phaseLabel = phase === "now" ? (pulse === "running" ? "执行中" : pulse === "stopped" ? "已暂停" : "占用中")
         : taskSchedule.manualFocusMode && !focusDeferred && task.mode !== taskSchedule.manualFocusMode ? "等手动"
         : phase === "next" ? "下一"
-        : phase === "candidate" ? "候选" : "未排班";
-      const status = phase === "off"
-        ? "可添加"
-        : userStateLabelForTask(
-          pulse === "running" || overviewStatus === "running" ? "running"
-            : pulse === "waiting" || overviewStatus === "waiting" || overviewStatus === "stopping"
-              || (taskSchedule.enabled && pulse !== "stopped") ? "waiting"
-            : overviewStatus === "blocked" || overviewStatus === "unknown" ? "blocked"
-            : "missing"
-        );
+        : "候选";
+      const status = userStateLabelForTask(
+        pulse === "running" || overviewStatus === "running" ? "running"
+          : pulse === "waiting" || overviewStatus === "waiting" || overviewStatus === "stopping"
+            || (taskSchedule.enabled && pulse !== "stopped") ? "waiting"
+          : overviewStatus === "blocked" || overviewStatus === "unknown" ? "blocked"
+          : "missing"
+      );
       cards.push({
         key: task.mode,
         placeholder: false,
@@ -4495,7 +4370,6 @@
         delete card.dataset.mode;
         card.dataset.placeholder = "1";
       } else {
-        // Keep mode for off / 未排班 cards so the whole card (and category badge) opens task detail.
         card.dataset.mode = key;
         delete card.dataset.placeholder;
       }
@@ -4655,7 +4529,7 @@
     const mode = pause || model.status === "stopping" ? "pause" : "start";
     toggle.hidden = !pause && !start && !busy;
     toggle.dataset.mode = mode;
-    toggle.textContent = mode === "pause" ? "暂停全部" : "启动已选任务";
+    toggle.textContent = mode === "pause" ? "暂停全部" : "启动排班";
     toggle.disabled = busy || (!pause && !start);
     toggle.title = mode === "pause" ? "暂停全部任务与排班" : "开始排班";
     toggle.setAttribute("aria-label", toggle.title);
@@ -6043,7 +5917,7 @@
       return soonest;
     }
     for (const [mode, item] of Object.entries(taskSchedule.items || {})) {
-      if (item?.manualStopped || item?.blocked || taskSchedule.rules?.[mode]?.enabled === false) continue;
+      if (item?.manualStopped || item?.blocked) continue;
       consider(item?.resumeAt);
     }
     consider(state.waitUntil);
@@ -9315,24 +9189,18 @@
       : 1;
   }
 
-  function scheduleRuleEnabled(mode, rule) {
-    if (typeof rule?.enabled === "boolean") return rule.enabled;
-    return !["reply-dm", "mutual-unfollow", "mutual-unfollowNonSc", "prune-posts", "prune-replies", "poster", "poster-premium", "poster-x", "poster-xhs", "article", "site-forward", "community-share", "community-copy"].includes(mode);
-  }
-
   function syncScheduleCardRuleControls(row, mode) {
     if (!row || !mode) return;
     const rule = taskSchedule.rules?.[mode] || {};
-    const enabled = row.querySelector("[data-xrc-schedule-enabled]");
     const priority = row.querySelector("[data-xrc-schedule-priority]");
-    if (enabled && document.activeElement !== enabled) enabled.checked = scheduleRuleEnabled(mode, rule);
     if (priority && document.activeElement !== priority) priority.value = String(rule.priority || defaultSchedulePriority(mode));
   }
 
   function ensureScheduleRuleDefaults(mode, rule = {}) {
     const next = { ...rule };
+    delete next.enabled;
     if (!next.priority) next.priority = defaultSchedulePriority(mode);
-    if (!next.window) next.window = mode === "poster-premium" ? "day" : "all";
+    if (!next.window) next.window = "all";
     if (!next.pace) {
       next.pace = mode === "timeline" ? "boundary"
         : mode === "mutual-searchFollow" ? "fast"
@@ -9348,8 +9216,6 @@
       const mode = row.dataset.xrcScheduleRule || row.dataset.xrcTaskScheduleConfig;
       if (!mode) return;
       const next = ensureScheduleRuleDefaults(mode, rules[mode] || {});
-      const enabled = row.querySelector("[data-xrc-schedule-enabled]");
-      if (enabled) next.enabled = Boolean(enabled.checked);
       const priority = row.querySelector("[data-xrc-schedule-priority]");
       if (priority) next.priority = Number(priority.value) || defaultSchedulePriority(mode);
       rules[mode] = next;
@@ -9364,29 +9230,6 @@
       renderPanel();
     } catch (error) {
       state.status = error?.message || "排班设置保存失败";
-      renderPanel();
-    }
-  }
-
-  async function enableAllScheduleTasks(panel = document.getElementById(PANEL_ID)) {
-    const rules = { ...(taskSchedule.rules || {}) };
-    for (const [mode] of flowTasksForAccount()) {
-      rules[mode] = { ...ensureScheduleRuleDefaults(mode, rules[mode] || {}), enabled: true };
-    }
-    panel?.querySelectorAll("[data-xrc-schedule-enabled]").forEach((input) => {
-      input.checked = true;
-    });
-    try {
-      const saved = await sendExtensionMessage({
-        type: "xrc-schedule-config-set",
-        rules,
-        sliceSeconds: Number(taskSchedule.sliceSeconds) || 30
-      });
-      taskSchedule = { ...taskSchedule, rules: saved.rules, sliceSeconds: saved.sliceSeconds };
-      state.status = "全部任务已加入自动排班";
-      renderPanel();
-    } catch (error) {
-      state.status = error?.message || "全自动排班设置失败";
       renderPanel();
     }
   }
@@ -9663,7 +9506,6 @@
     const account = String(currentAccountHandle() || taskSchedule.accountHandle || "").replace(/^@/u, "").toLowerCase();
     const exhausted = Object.entries(taskSchedule.items || {}).find(([mode, item]) => item?.blocked
       && Number(item.reloadAttempts) >= 3
-      && taskSchedule.rules?.[mode]?.enabled !== false
       && (!item.blockedAccount || !account || String(item.blockedAccount).replace(/^@/u, "").toLowerCase() === account));
     if (exhausted) signals.startFailed = `「${TASK_MODE_LABELS[exhausted[0]] || exhausted[0]}」重启 3 次仍未确认启动`;
     return signals;
@@ -9727,12 +9569,10 @@
         const now = Date.now();
         const { nextMode } = homeLiveModes(now);
         const modes = flowTasksForAccount();
-        const scheduledCount = modes.filter(([mode]) => scheduleRuleEnabled(mode, taskSchedule.rules?.[mode])
-          || taskSchedule.manualFocusMode === mode || taskSchedule.current === mode).length;
         const wait = nextMode ? scheduledWaitInfo(nextMode, now) : null;
         return {
           enabled: taskSchedule.enabled === true,
-          scheduledCount, totalCount: modes.length,
+          totalCount: modes.length,
           nextLabel: nextMode ? (TASK_MODE_LABELS[nextMode] || nextMode) : "",
           nextAt: wait?.remaining > 0 ? now + wait.remaining : 0,
           sliceStartedAt: Number(taskSchedule.startedAt) || 0,
@@ -10109,7 +9949,7 @@
                 <div class="xrc-home-schedule-summary xrc-flow-overview" data-xrc-flow-overview hidden>
                   <div class="xrc-home-schedule-carousel" data-xrc-schedule-carousel data-page="0">
                     <div class="xrc-home-schedule-viewport">
-                      <div class="xrc-home-schedule-track" data-xrc-schedule-track aria-label="已排班任务"></div>
+                      <div class="xrc-home-schedule-track" data-xrc-schedule-track aria-label="全部任务"></div>
                     </div>
                     <div class="xrc-home-schedule-dots" data-xrc-schedule-dots role="tablist" aria-label="排班任务分页"></div>
                   </div>
@@ -10155,12 +9995,12 @@
             <div class="xrc-alerts-groups" data-xrc-alerts-groups></div>
           </div>
         </div>
-        <div class="xrc-body xrc-schedule-desk" data-xrc-schedule-desk hidden aria-label="看板：排班与数据。二十项任务由后台排班，共用一个执行页签">
+        <div class="xrc-body xrc-schedule-desk" data-xrc-schedule-desk hidden aria-label="看板：排班与数据">
           <header class="xrc-docs-head xrc-page-head xrc-subpage-head xrc-schedule-subnav" data-xrc-schedule-subnav>
             <div>
               <small>BOARD</small>
               <strong>看板</strong>
-              <span data-xrc-workspace-feedback role="status">拖拽已排班卡片调整队列顺序，勾选任务加入排班。</span>
+              <span data-xrc-workspace-feedback role="status">按账号人设选择任务，共用一个执行位。</span>
             </div>
             <button type="button" data-xrc-schedule-close aria-label="关闭看板">×</button>
             <button type="button" class="xrc-desk-pause" data-xrc-schedule-toggle data-mode="pause">暂停全部</button>
@@ -10174,8 +10014,7 @@
               <p class="xrc-report-status" data-xrc-daily-status role="status">只统计插件确认成功的操作，按当前账号保存。</p>
             </section>
             <div class="xrc-task-workspace" data-xrc-task-workspace>
-            <section class="xrc-queue-column" data-xrc-drop="queue" aria-label="已排班"><h3>已排班 <small data-xrc-queue-count></small></h3>
-            <p data-xrc-task-empty hidden>从未排班列表勾选或拖入任务。</p>
+            <section class="xrc-queue-column" data-xrc-drop="queue" aria-label="全部任务"><h3>全部任务 <small data-xrc-queue-count></small></h3>
             <section class="xrc-schedule-board" data-xrc-schedule-board aria-label="实时排班情况">
               <ul class="xrc-desk-now-list" aria-label="当前任务">
                 <li class="xrc-schedule-item" data-phase="now" data-pulse="waiting" data-xrc-desk-now-row role="status" hidden>
@@ -10191,10 +10030,7 @@
               </ul>
               <ul data-xrc-schedule-list></ul>
             </section>
-            </section>
-            <section id="xrc-task-library" class="xrc-library-column" data-xrc-drop="library" aria-label="未排班">
-            <h3>未排班 <small>勾选加入排班</small></h3>
-            <div data-xrc-library-list></div><p data-xrc-library-empty hidden>全部任务已加入排班。</p></section></div>
+            </section></div>
           </div>
         </div>
         <div class="xrc-task-subnav xrc-subpage-head xrc-page-head" data-xrc-task-subnav data-xrc-task-subpage hidden>
@@ -10771,32 +10607,8 @@
       });
       panel.querySelector("[data-xrc-schedule-toggle]")?.addEventListener("click", onScheduleToggle);
       const desk = panel.querySelector("[data-xrc-schedule-desk]");
-      let participationSaving = false;
-      let participationQueue = Promise.resolve();
+      let orderSaving = false;
       const feedback = (text) => { desk.querySelector("[data-xrc-workspace-feedback]").textContent = text; };
-      const saveParticipation = async (mode, enabled) => {
-        if (!FLOW_TASKS.some(([key]) => key === mode)) return;
-        if (mode === liveScheduleOccupant()) { feedback("请先在「启停与设置」中暂停当前任务。"); renderPanel(); return; }
-        participationSaving = true;
-        try {
-          const rules = { ...taskSchedule.rules, [mode]: { ...ensureScheduleRuleDefaults(mode, taskSchedule.rules?.[mode]), enabled } };
-          const saved = await sendExtensionMessage({ type: "xrc-schedule-config-set", rules, sliceSeconds: Number(taskSchedule.sliceSeconds) || 30 });
-          taskSchedule = { ...taskSchedule, rules: saved.rules };
-          feedback(`${TASK_MODE_LABELS[mode] || "任务"}${enabled ? "已加入排班" : "已移出排班"}`);
-        } catch (error) { feedback(error?.message || "保存失败，请重试"); }
-        finally { participationSaving = false; renderPanel(); }
-      };
-      // 每次在上一笔写回之后再合并规则，连续勾选不会丢掉第二项。
-      const setParticipation = (mode, enabled) => {
-        const save = () => saveParticipation(mode, enabled);
-        participationQueue = participationQueue.then(save, save);
-        return participationQueue;
-      };
-      desk.addEventListener("change", (event) => {
-        if (!event.target.matches("[data-xrc-library-enable], [data-xrc-schedule-enabled]")) return;
-        event.stopPropagation();
-        void setParticipation(event.target.closest("[data-mode]").dataset.mode, event.target.checked);
-      });
       let draggingRow = null;
       let dropRow = null;
       const clearDropTarget = () => {
@@ -10809,21 +10621,20 @@
       };
       desk.addEventListener("dragstart", (event) => {
         const row = event.target.closest("[data-mode][draggable='true']");
-        if (!row || !scheduleDeskOpen || participationSaving) { event.preventDefault(); return; }
+        if (!row || !scheduleDeskOpen || orderSaving) { event.preventDefault(); return; }
         draggingRow = row;
         event.dataTransfer.setData("text/plain", row.dataset.mode);
         event.dataTransfer.effectAllowed = "move";
         feedback("拖到卡片上半部插在前面，下半部插在后面。");
       });
       desk.querySelectorAll("[data-xrc-drop]").forEach((zone) => {
-        const toQueue = zone.dataset.xrcDrop === "queue";
         const targetRow = (event) => event.target.closest("[data-xrc-schedule-list] > [draggable='true']");
         zone.addEventListener("dragover", (event) => {
           if (!draggingRow) return;
           event.preventDefault();
           event.dataTransfer.dropEffect = "move";
           zone.classList.add("is-drag-over");
-          const row = toQueue && draggingRow.closest("[data-xrc-schedule-list]") ? targetRow(event) : null;
+          const row = targetRow(event);
           if (dropRow !== row) clearDropTarget();
           if (row && row !== draggingRow) {
             dropRow = row;
@@ -10841,24 +10652,20 @@
           clearDropTarget();
           const source = draggingRow;
           draggingRow = null;
-          if (!source || participationSaving) return;
+          if (!source || orderSaving) return;
           const mode = source.dataset.mode;
-          if (!toQueue || !source.closest("[data-xrc-schedule-list]")) {
-            void setParticipation(mode, toQueue);
-            return;
-          }
           const target = targetRow(event);
           if (target === source || event.target.closest('[data-phase="now"]')) return;
-          participationSaving = true;
+          orderSaving = true;
           try {
             const { queue, dueModes, timeline } = await sendExtensionMessage({
               type: "xrc-schedule-queue-move", mode, targetMode: target?.dataset.mode,
               after: target ? dropPosition(target, event) === "after" : false
             });
             taskSchedule = { ...taskSchedule, queue, dueModes, timeline };
-            feedback("排班顺序已保存，未到运行时间的任务会先跳过。");
+            feedback("队列顺序已保存，实际执行还会考虑人设、优先级和冷却。");
           } catch (error) { feedback(error?.message || "队列排序保存失败"); }
-          finally { participationSaving = false; renderPanel(); }
+          finally { orderSaving = false; renderPanel(); }
         });
       });
       desk.addEventListener("dragend", () => {
@@ -10943,7 +10750,7 @@
       });
       panel.addEventListener("change", (event) => {
         const target = event.target;
-        if (target?.matches?.("[data-xrc-schedule-enabled], [data-xrc-schedule-priority]")) {
+        if (target?.matches?.("[data-xrc-schedule-priority]")) {
           void collectAndSaveScheduleRules(panel);
           return;
         }
@@ -11083,15 +10890,17 @@
         });
       });
       panel.querySelector("[data-xrc-task-page-refresh]")?.addEventListener("click", () => { void refreshOccupiedPage(); });
-      panel.querySelector("[data-xrc-task-manual-pause]")?.addEventListener("click", async () => {
-        const mode = viewTaskKey();
+      panel.querySelector("[data-xrc-task-manual-pause]")?.addEventListener("click", async (event) => {
+        const mode = event.currentTarget.dataset.mode || viewTaskKey();
         if (!TASK_MODE_LABELS[mode] || isTaskActionBusy(mode)) return;
+        const item = taskSchedule.items?.[mode];
+        if (item?.manualStopped && !isScheduleWaitReason(item.reason)) return resumeTaskInSchedule(mode);
         setTaskActionBusy(mode, true);
         renderPanel();
         try {
           const result = await sendExtensionMessage({ type: "xrc-task-manual-stop", mode, stopTab: true });
           if (!result?.ok) throw new Error(result?.error || "暂停当前任务失败");
-          taskSchedule.items = { ...taskSchedule.items, [mode]: { ...taskSchedule.items?.[mode], manualStopped: true, resumeAt: 0, reason: "已手动停止" } };
+          taskSchedule.items = { ...taskSchedule.items, [mode]: { ...taskSchedule.items?.[mode], manualStopped: true, reason: "已手动停止" } };
           state.status = `${TASK_MODE_LABELS[mode]}已手动暂停`;
         } catch (error) {
           state.status = error?.message || "暂停当前任务失败";
@@ -11801,8 +11610,6 @@
     panel.dataset.assistantMode = viewMode;
     panel.dataset.replyMode = state.replyMode;
     panel.dataset.desk = deskHome ? "home" : "task";
-    taskLibraryOpen = true;
-    syncTaskLibrary(panel, deskHome && scheduleDeskOpen);
     panel.dataset.xrcPage = reportOpen ? "report" : monitorOpen ? "monitor" : hubOpen ? "hub" : scheduleDeskOpen ? "schedule" : alertsDeskOpen ? "alerts" : "main";
     syncReportPage(panel);
     const desk = panel.querySelector("[data-xrc-schedule-desk]");
@@ -11842,12 +11649,14 @@
     const pauseButton = panel.querySelector("[data-xrc-task-manual-pause]");
     if (pauseButton) {
       const pauseMode = homeLiveTab === "next" ? liveModes.nextMode : (liveModes.nowMode || viewKey);
-      const paused = Boolean(taskSchedule.items?.[pauseMode]?.manualStopped);
+      const item = taskSchedule.items?.[pauseMode];
+      const paused = item?.manualStopped && !isScheduleWaitReason(item.reason);
       const busy = isTaskActionBusy(pauseMode || viewKey);
+      pauseButton.dataset.mode = pauseMode || viewKey;
       pauseButton.hidden = homeLiveTab === "next";
-      pauseButton.disabled = paused || busy;
-      pauseButton.textContent = busy ? "正在暂停…" : paused ? "已手动暂停" : "暂停任务";
-      pauseButton.title = paused ? "重新启动请使用本页的启动按钮" : `只暂停${TASK_MODE_LABELS[pauseMode || viewKey] || "当前任务"}`;
+      pauseButton.disabled = busy;
+      pauseButton.textContent = busy ? "处理中…" : paused ? "恢复排班" : "暂停任务";
+      pauseButton.title = paused ? "解除手动暂停，等待下一次调度" : `只暂停${TASK_MODE_LABELS[pauseMode || viewKey] || "当前任务"}`;
     }
     syncAllTaskScheduleConfigs(panel);
     renderTodaySummary(panel);

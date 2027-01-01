@@ -4,6 +4,7 @@ import * as drafts from '../../../../lib/x/workbench/routes/drafts'
 import * as leaderboard from '../../../../lib/x/workbench/routes/leaderboard'
 import * as monitor from '../../../../lib/x/workbench/routes/monitor'
 import * as observe from '../../../../lib/x/workbench/routes/observe'
+import * as pool from '../../../../lib/x/workbench/routes/pool'
 import * as pairing from '../../../../lib/x/workbench/routes/pairing'
 import * as profile from '../../../../lib/x/workbench/routes/profile'
 import * as radar from '../../../../lib/x/workbench/routes/radar'
@@ -15,7 +16,7 @@ import * as usage from '../../../../lib/x/workbench/routes/usage'
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
 
-const routes = { accounts, bridge, drafts, leaderboard, monitor, observe, pairing, profile, radar, rewrite, schedules, topics, usage }
+const routes = { accounts, bridge, drafts, leaderboard, monitor, observe, pairing, profile, radar, rewrite, schedules, topics, usage, pool }
 
 function dispatch(request) {
   const name = new URL(request.url).pathname.slice('/api/x-workbench/'.length)

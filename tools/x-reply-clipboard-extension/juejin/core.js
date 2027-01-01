@@ -48,9 +48,10 @@
   function normalizeSettings(raw) {
     const saved = { ...raw };
     delete saved.mode;
+    const schedule = taxonomy.scheduleDefaults(TASKS, saved);
     return {
       ...saved,
-      enabled: { ...Object.fromEntries(TASKS.map(({ id }) => [id, true])), makeupCheckin: true, ...saved.enabled },
+      ...schedule, enabled: { ...schedule.enabled, makeupCheckin: schedule.scheduleEnabled },
       pace: { pin: "medium", article: "slow", ...saved.pace }
     };
   }
@@ -82,8 +83,22 @@
     const daily = state?.[task + "Daily"];
     return daily?.day === dayKey(now) ? Math.max(0, Number(daily.count) || 0) : 0;
   }
+  function needsReview(task, state) {
+    const pending = state?.[task + "Pending"];
+    return Boolean(state?.[task + "NeedsReview"] || (pending && pending.phase !== "claim")
+      || (state?.feedRun?.task === task && state.feedRun.phase === "submitted"));
+  }
+  function reviewKey(task, state) {
+    return String(state[task + "Pending"]?.claimId || state[task + "Pending"]?.marker || (state.feedRun?.task === task && state.feedRun.token)
+      || state[task + "LastRunAt"] || state[task + "NextAt"] || "legacy");
+  }
+  // 手动启动只授权这一轮，避免把暂停中的整站改为开启。
+  function executionSettings(settings, scheduler) {
+    if (!scheduler?.manual || !scheduler.activeTask) return settings;
+    return { ...settings, enabled: { ...settings.enabled, [scheduler.activeTask]: true, makeupCheckin: true } };
+  }
   function shouldRun(task, settings, state, now = Date.now()) {
-    if (!settings?.enabled?.[task]) return false;
+    if (!settings?.enabled?.[task] || needsReview(task, state)) return false;
     if (task === "checkin") {
       const inRetry = (state?.checkinRetryAt || 0) > now;
       const todayDone = state?.checkinDay === dayKey(now);
@@ -434,7 +449,7 @@
   const api = {
     FEED_TASKS, FEED_INTERVAL, FEED_LIMIT, FOLLOW_TASK, FOLLOW_INTERVAL, FOLLOW_LIMIT, feedTask, feedInterval, pickFeedTarget,
     PATHS, TASKS, PROFILES, STORAGE_KEY, STATE_KEY, dailyLimit, TASK_NAMES, normalizeSettings, dayKey, intervalMs, taskFromPath,
-    hasApiKey, makeupCheckinEnabled, shouldRunMakeup, dailyCount, shouldRun, nextDueTask, isVisibleElement, elementText,
+    hasApiKey, makeupCheckinEnabled, shouldRunMakeup, dailyCount, needsReview, reviewKey, executionSettings, shouldRun, nextDueTask, isVisibleElement, elementText,
     signinDayContainer, parseSigninMonth, makeupDayKeyFromElement, shanghaiDayUnixSeconds, requestMakeupSupplement,
     listMakeupDayElements, makeupPendingOnPage, pickMakeupDayElement, pickMakeupActivateTargets, checkinReward, makeupModalVisible,
     pickMakeupConfirmButton, pickMakeupSuccessDismiss, pickMakeupDismissButton, makeupBlockedText,

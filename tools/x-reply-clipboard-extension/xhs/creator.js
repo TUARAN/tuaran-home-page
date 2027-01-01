@@ -661,12 +661,12 @@
     renderPanel();
   }
 
-  async function startPosterTask() {
+  async function startPosterTask(manual = false) {
     if (state.running || state.loopPromise) return;
     if (!posterApi.isPublishPath(location.pathname)) return;
     const stored = await storageGet("xhsiaTasks");
     const settings = globalThis.XhsInteractionTasks?.normalizeSettings(stored?.xhsiaTasks) || { enabled: { poster: true }, pace: { poster: state.pace } };
-    if (!settings.enabled.poster) return;
+    if (!manual && !settings.enabled.poster) return;
     state.pace = posterApi.postScheduleProfile(settings.pace.poster).id;
     state.running = true;
     state.stopping = false;
@@ -896,7 +896,7 @@
     });
     chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
       if (message?.type !== "xhsia-run-task" || message.task !== "poster") return undefined;
-      ready.then(startPosterTask).then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));
+      ready.then(() => startPosterTask(message.manual)).then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));
       return true;
     });
     chrome.storage?.onChanged?.addListener((changes, area) => {

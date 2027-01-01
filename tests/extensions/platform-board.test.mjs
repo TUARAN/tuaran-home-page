@@ -96,7 +96,7 @@ test('CSDN 以接口结果核对会话，提交前持久化防重标记，结果
   }
 })
 
-test('CSDN 旧版结果不明保留勾选等待核对，重新排班后清除旧倒计时', async () => {
+test('CSDN 旧版结果不明时，恢复排班保留待核对记录，核对后仍须等待冷却并重新准备', async () => {
   const data = { csdniaSettings: { enabled: { broadcast: true, 'article-like': false, 'article-comment': false, follow: false } }, csdniaState: { broadcast: { lastResult: 'failed', nextAt: Date.now() + 900000, total: 4 } } }
   const ctx = { CsdnInteractionCore: csdn, chrome: { storage: { local: {
     get: async () => structuredClone(data),
@@ -107,13 +107,17 @@ test('CSDN 旧版结果不明保留勾选等待核对，重新排班后清除旧
   assert.equal(blocked.task, '')
   assert.equal(data.csdniaSettings.enabled.broadcast, true)
   assert.equal(data.csdniaState.broadcast.total, 4)
-  assert.equal(data.csdniaSettings.enabled.broadcast, true)
-  await ctx.saveCsdnTaskSetting('broadcast', true, 'writer')
+  const nextAt = data.csdniaState.broadcast.nextAt
+  await ctx.setCsdnSchedule(true, 'writer')
   assert.equal(data.csdniaSettings.username, 'writer')
-  await assert.rejects(ctx.saveCsdnTaskSetting('broadcast', true, 'other'), /核对/)
-  await assert.rejects(ctx.saveCsdnTaskSetting('broadcast', true, ''), /核对/)
+  assert.equal(csdn.normalizeState(data.csdniaState).broadcast.needsReview, true)
+  await assert.rejects(ctx.setCsdnSchedule(true, 'other'), /核对/)
+  await assert.rejects(ctx.setCsdnSchedule(true, ''), /核对/)
   assert.equal(data.csdniaSettings.username, 'writer')
-  assert.equal(data.csdniaState.broadcast.nextAt, 0)
+  await ctx.reviewCsdnTask('broadcast', 'writer')
+  assert.equal(data.csdniaState.broadcast.needsReview, false)
+  assert.equal(data.csdniaSettings.broadcastNeedsPreparation, true)
+  assert.equal(data.csdniaState.broadcast.nextAt, nextAt)
   assert.equal(data.csdniaState.broadcast.total, 4)
 })
 
@@ -374,7 +378,7 @@ test('CSDN 未配置时回显登录账号，切号后仅显示当前会话，保
   ctx.chrome.runtime = { sendMessage(message, respond) {
     assert.equal(message.type, 'csdnia-pause-previous')
     assert.equal(message.previous, '2503_91389547')
-    data.csdniaSettings.enabled.broadcast = false
+    data.csdniaSettings = csdn.normalizeSettings({ ...data.csdniaSettings, scheduleEnabled: false, broadcastNeedsPreparation: true })
     respond({ ok: true })
   } }
   await ctx.pausePreviousSchedule()
@@ -382,6 +386,8 @@ test('CSDN 未配置时回显登录账号，切号后仅显示当前会话，保
   assert.equal(data.csdniaSettings.username, '2503_91389547')
   await ctx.saveSettingsFromForm()
   assert.equal(data.csdniaSettings.username, 'aifs2025')
+  assert.equal(data.csdniaSettings.scheduleEnabled, false)
+  assert.equal(data.csdniaSettings.broadcastNeedsPreparation, true)
   assert.equal(data.csdniaSettings.enabled.broadcast, false)
   assert.equal(data.csdniaSettings.content, '原文案')
   assert.equal(data.csdniaSettings.audience, 'active')
@@ -458,16 +464,16 @@ test('掘金接入共享任务卡，运行中、每日上限和中断反馈随�
   Object.assign(ctx, { core: jj, running: false, ui: { taskCards: list } })
   const source = read('juejin/content.js')
   vm.runInContext(source.slice(source.indexOf('  function taskStatusText'), source.indexOf('  // 整框状态边')), ctx)
-  const settings = { enabled: { articleLike: true } }
+  const settings = jj.normalizeSettings({ enabled: { articleLike: true } })
   const writing = { enabled: { pin: true, article: true } }
   const today = jj.dayKey()
   assert.match(ctx.taskStatusText('pin', writing, { pinDaily: { day: today, count: 1 } }), /今日已发布 1\/2 · 待执行/)
   assert.match(ctx.taskStatusText('article', writing, { articleDaily: { day: today, count: 1 } }), /今日已存草稿 1\/1 · 今日已达上限/)
   const state = { feedRun: { task: 'articleLike', dispatch: Date.now() } }
   ctx.renderTaskCards({ settings, state })
-  const card = list.children[1]
-  const details = card.children[1]
-  const run = details.children[2].children[0]
+  const card = list.children.find(node => node.dataset.taskCard === 'articleLike')
+  const details = card.children.find(node => node.tag === 'details')
+  const run = details.children[2].children.find(node => node.dataset.taskRun === 'articleLike')
   assert.equal(card.dataset.running, 'true')
   assert.equal(run.disabled, true)
   state.feedRun.dispatch -= 121000
@@ -479,7 +485,7 @@ test('掘金接入共享任务卡，运行中、每日上限和中断反馈随�
   assert.equal(run.disabled, true)
 })
 
-test('CSDN 额度不足延后检查，明确未提交的旧失败可恢复，取消后不复活', async () => {
+test('CSDN 额度不足延后检查，明确未提交的旧失败可恢复，整站暂停后不会重启', async () => {
   for (const input of [{ remain: 0 }, { fail: 'quota' }]) {
     const { result } = await broadcast(input)
     assert.equal(result.needsReview, false)
@@ -490,12 +496,12 @@ test('CSDN 额度不足延后检查，明确未提交的旧失败可恢复，取
   const off = { enabled: { broadcast: false }, username: 'writer' }
   const migrated = csdn.normalizeSettings(off, failed)
   assert.equal(migrated.enabled.broadcast, true)
-  migrated.enabled.broadcast = false
+  migrated.scheduleEnabled = false
   assert.equal(csdn.normalizeSettings(migrated, failed).enabled.broadcast, false)
-  assert.equal(csdn.normalizeSettings(off, {}).enabled.broadcast, false)
+  assert.equal(csdn.normalizeSettings(off, {}).enabled.broadcast, true)
 })
 
-test('CSDN 调度完成保留勾选，重试时间生效，结果不明或已提交都不能自动重复群发', async () => {
+test('CSDN 调度遵守重试时间，结果不明或已提交都不能自动重复群发', async () => {
   const ctx = fixture()
   const data = { csdniaSettings: { username: 'writer', enabled: { broadcast: true, 'article-like': false, 'article-comment': false, follow: false } } }
   ctx.CsdnInteractionCore = csdn
@@ -504,28 +510,37 @@ test('CSDN 调度完成保留勾选，重试时间生效，结果不明或已提
   vm.runInContext(read('platformScheduler.js') + read('csdn/background.js'), ctx)
   const nextAt = Date.now() + 900000
   await ctx.completeCsdnTaskCycle({ task: 'broadcast', result: 'failed', nextAt, error: '未提交：读取失败' })
-  const due = now => csdn.nextDueTask({ settings: data.csdniaSettings, state: data.csdniaState, now })
+  const due = now => csdn.shouldRun('broadcast', data.csdniaSettings, data.csdniaState, now)
   assert.equal(data.csdniaSettings.enabled.broadcast, true)
-  assert.equal(due(nextAt - 1), '')
-  assert.equal(due(nextAt), 'broadcast')
+  assert.equal(due(nextAt - 1), false)
+  assert.equal(due(nextAt), true)
   await ctx.updateCsdnTaskActivity({ task: 'broadcast', running: true })
-  await ctx.reserveCsdnSubmission({ username: 'writer', content: csdn.DEFAULT_CONTENT, audience: 'all', manual: true })
-  assert.equal(due(nextAt), '')
+  const request = { username: 'writer', content: csdn.DEFAULT_CONTENT, audience: 'all', manual: true }
+  await assert.rejects(ctx.reserveCsdnSubmission(request), /核对/)
+  data.csdniaState.broadcast.nextAt = 0
+  await ctx.reserveCsdnSubmission(request)
+  assert.equal(due(nextAt), false)
   await ctx.completeCsdnTaskCycle({ task: 'broadcast', result: 'failed', needsReview: true })
   assert.ok(data.csdniaSettings.enabled.broadcast)
-  assert.equal(due(nextAt + 10000000), '')
-  await ctx.saveCsdnTaskSetting('broadcast', true, 'writer')
-  assert.equal(due(nextAt), 'broadcast')
+  assert.equal(due(nextAt + 10000000), false)
+  await ctx.reviewCsdnTask('broadcast', 'writer')
+  assert.equal(due(nextAt), false)
+  await ctx.reviewCsdnTask('broadcast', 'writer', { ...request, prepare: true })
+  assert.equal(due(nextAt), true)
   await ctx.completeCsdnTaskCycle({ task: 'broadcast', result: 'success' })
-  assert.equal(due(nextAt), '')
+  assert.equal(due(nextAt), false)
+  assert.equal(csdn.shouldRun('article-like', data.csdniaSettings, data.csdniaState, nextAt), true)
 })
 
-test('新平台配置默认全选，显式关闭不覆盖，掘金旧高频配置也只写草稿', () => {
+test('新平台配置默认全量排班，旧单项关闭失效，旧整站停止保留，掘金旧高频配置也只写草稿', () => {
   const xhs = require('../../tools/x-reply-clipboard-extension/xhs/tasks.js')
   for (const core of [jj, xhs, csdn]) {
     const first = core.TASKS[0].id
     for (const task of core.TASKS) assert.equal(core.normalizeSettings().enabled[task.id], true)
-    assert.equal(core.normalizeSettings({ enabled: { [first]: false } }).enabled[first], false)
+    assert.equal(core.normalizeSettings({ enabled: { [first]: false } }).enabled[first], true)
+    const enabled = Object.fromEntries(core.TASKS.map(task => [task.id, false]))
+    assert.equal(core.normalizeSettings({ enabled }).scheduleEnabled, false)
+    assert.equal(core.normalizeSettings({ enabled, scheduleEnabled: true }).enabled[first], true)
   }
   const settings = jj.normalizeSettings({ mode: 'classic' })
   assert.equal(settings.mode, undefined)
@@ -764,14 +779,14 @@ test('首页状态气泡随任务原位更新，不重复追加或改变历史�
   assert.match(shell.taskSentence({}, labels, false), /待命/)
 })
 
-test('回复私信归入对话类任务卡，勾选后进入排班并可拖拽', () => {
+test('回复私信归入对话类候选任务卡，保留风险提示与排序', () => {
   const src = read('content.js')
   assert.equal(taxonomy.categoryOf('x', 'reply-dm').id, 'talk')
   assert.match(src, /\["reply-dm", "回复私信"\]/)
-  assert.match(src, /libraryTasks = \[\.\.\.ordered\]/)
+  assert.match(src, /每轮最多检查 10 个个人会话.*打开会话可能标为已读/)
   assert.doesNotMatch(src, /manualOnly: true/)
-  assert.match(src, /card\.draggable = task\.mode !== nowMode/)
-  assert.match(src, /checkbox\.disabled = task\.mode === nowMode/)
+  assert.match(src, /row\.draggable = phase !== "now"/)
+  assert.doesNotMatch(src, /xrcScheduleEnabled|xrcLibraryEnable/)
   assert.doesNotMatch(src, /<h4>单独启动|✉/)
 })
 
@@ -835,12 +850,12 @@ test('小红书发布失败、限流和成功分别显示，评论进度不串�
   }
 })
 
-test('CSDN 失败保留勾选，额度冷却等待，待核对不能重发，成功暂停静止', () => {
+test('CSDN 全部任务进入候选，群发冷却、待核对和成功后不能重发', () => {
   const ctx = fixture()
   const list = ctx.document.createElement('div')
   const settings = csdn.normalizeSettings({ username: 'writer', enabled: { broadcast: true } })
   const broadcast = { lastRunAt: Date.now(), nextAt: Date.now() + 60000 }
-  Object.assign(ctx, { core: csdn, loginName: () => 'writer', TASK_ID: csdn.TASK_ID, ui: { taskCards: list }, settings, running: false, scheduler: {}, taskState: { broadcast } })
+  Object.assign(ctx, { core: csdn, loginName: () => 'writer', TASK_ID: csdn.TASK_ID, ui: { taskCards: list }, settings, pendingConfirm: null, running: false, scheduler: {}, taskState: { broadcast } })
   const source = read('csdn/content.js')
   for (const [start, end] of [['formatTime', 'statusSentence'], ['renderTaskCard', 'renderSettingsFields']]) {
     vm.runInContext(source.slice(source.indexOf('  function ' + start), source.indexOf('  function ' + end)), ctx)
@@ -855,12 +870,12 @@ test('CSDN 失败保留勾选，额度冷却等待，待核对不能重发，成
   }
   for (const [lastResult, needsReview, pulse] of [['failed', false, 'stopped'], ['limited', false, 'waiting'], ['failed', true, 'stopped'], ['success', false, 'idle']]) {
     Object.assign(broadcast, { lastResult, needsReview })
-    settings.enabled.broadcast = lastResult !== 'success'
+    settings.broadcastNeedsPreparation = lastResult === 'success'
     ctx.renderTaskCard()
     const card = findCard(list, 'broadcast')
     assert.equal(card.dataset.pulse, pulse)
-    assert.equal(card.children[0].children[0].checked, settings.enabled.broadcast)
-    assert.equal(card.children[1].children[2].children[0].disabled, needsReview)
+    assert.equal(card.children.some(child => child.tag === 'label'), false)
+    assert.equal(card.children[0].children[2].children[0].disabled, true)
   }
 })
 

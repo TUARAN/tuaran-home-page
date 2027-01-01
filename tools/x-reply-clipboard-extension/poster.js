@@ -1487,6 +1487,7 @@
       await loadPremiumDaily();
     }
     await loadPublishList();
+    if (state.postKind === POST_KIND_MUTUAL) state.nextPostAt = 0;
     if (state.postKind === "x") {
       if (state.nextPostAt > Date.now()) { emit("图文草稿等待下次排班"); return; }
       const held = await holdPostDailyCap();
@@ -1717,6 +1718,8 @@
         if (state.postKind === POST_KIND_PREMIUM) {
           await bumpPremiumDaily();
           state.nextPostAt = nextPremiumPostAt(Date.now() + 1);
+        } else if (state.postKind === POST_KIND_MUTUAL) {
+          state.nextPostAt = 0;
         } else {
           state.nextPostAt = scheduleNextNormalPostAt(Date.now(), Math.random, state.schedulePace, {
             queueRemaining: state.publishQueue.length,

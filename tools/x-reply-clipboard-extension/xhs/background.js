@@ -232,6 +232,63 @@ async function completeXhsTaskCycle(message) {
   xhsScheduler.kickLater(1200);
   return state;
 }
+async function stopAllXhsPlugin(extraTabId = null) {
+  const core = xhsTaskCore();
+  const { settings } = await readXhsSchedulerStorage();
+  const disabled = core.disableAll(settings);
+  const tabs = await xhsScheduler.openTabs().catch(() => []);
+  const tabIds = new Set(tabs.map((tab) => tab?.id).filter(Number.isInteger));
+  if (Number.isInteger(extraTabId)) tabIds.add(extraTabId);
+  await chrome.storage.local.set({ [core.SETTINGS_KEY]: disabled });
+  const posterKey = globalThis.XhsInteractionPoster?.POSTER_SESSION_KEY || "xhsiaPosterSession";
+  const storedPoster = await chrome.storage.local.get(posterKey);
+  const posterSession = storedPoster?.[posterKey];
+  if (posterSession && typeof posterSession === "object") {
+    await chrome.storage.local.set({ [posterKey]: { ...posterSession, running: false, stopping: true, status: "插件已停止" } });
+  }
+  await Promise.allSettled([...tabIds].map((tabId) => new Promise((resolve) => {
+    try {
+      chrome.tabs.sendMessage(tabId, { type: "xhsia-stop-all" }, () => {
+        void chrome.runtime.lastError;
+        resolve();
+      });
+    } catch { resolve(); }
+  })));
+  await writeXhsScheduler({ activeTask: "", running: false, activeAt: 0, dispatchedAt: 0, ownerDocument: "", tabId: null, waiting: "" });
+  return { ok: true, settings: disabled };
+}
+
+async function clearXhsSiteData(senderTabId = null) {
+  await stopAllXhsPlugin(senderTabId);
+  const tabs = await xhsScheduler.openTabs().catch(() => []);
+  const tabIds = tabs.map((tab) => tab?.id).filter(Number.isInteger);
+  if (Number.isInteger(senderTabId)) tabIds.unshift(senderTabId);
+  const targetTabId = tabIds[0];
+  if (!Number.isInteger(targetTabId)) throw new Error("没有可清理的小红书页面");
+  await chrome.debugger.attach({ tabId: targetTabId }, "1.3");
+  try {
+    const target = { tabId: targetTabId };
+    const cookieResult = await chrome.debugger.sendCommand(target, "Storage.getCookies").catch(() => ({ cookies: [] }));
+    for (const cookie of cookieResult?.cookies || []) {
+      const domain = String(cookie?.domain || "");
+      if (!/(^|\.)xiaohongshu\.com$/i.test(domain)) continue;
+      const params = { name: cookie.name, domain: cookie.domain, path: cookie.path };
+      if (cookie.partitionKey) params.partitionKey = cookie.partitionKey;
+      await chrome.debugger.sendCommand(target, "Network.deleteCookies", params).catch(() => {});
+    }
+    for (const origin of [
+      "https://www.xiaohongshu.com",
+      "https://xiaohongshu.com",
+      "https://creator.xiaohongshu.com",
+    ]) {
+      await chrome.debugger.sendCommand(target, "Storage.clearDataForOrigin", { origin, storageTypes: "all" }).catch(() => {});
+    }
+  } finally {
+    await chrome.debugger.detach({ tabId: targetTabId }).catch(() => {});
+  }
+  return { ok: true };
+}
+
 async function runXhsAgentHarness(message) {
   const chat = globalThis.xrcChatCompletion;
   if (typeof chat !== "function") throw new Error("模型接口未就绪，请重载扩展");
@@ -283,6 +340,18 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
       readXhsSchedulerStorage()
         .then(({ settings, state, scheduler }) => sendResponse({ ok: true, settings, state, scheduler }))
         .catch((error) => sendResponse({ ok: false, error: error?.message || "任务状态读取失败" }));
+      return true;
+    }
+    if (message?.type === "xhsia-stop-all") {
+      serializeXhsScheduler(() => stopAllXhsPlugin(sender?.tab?.id))
+        .then(sendResponse)
+        .catch((error) => sendResponse({ ok: false, error: error?.message || "停止插件失败" }));
+      return true;
+    }
+    if (message?.type === "xhsia-clear-cache") {
+      serializeXhsScheduler(() => clearXhsSiteData(sender?.tab?.id))
+        .then(sendResponse)
+        .catch((error) => sendResponse({ ok: false, error: error?.message || "清理缓存失败" }));
       return true;
     }
     if (message?.type === "xhsia-task-set") {

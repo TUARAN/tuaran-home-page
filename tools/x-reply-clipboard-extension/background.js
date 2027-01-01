@@ -3115,8 +3115,9 @@ async function isTaskUnlimitedMode(mode) {
 }
 
 function defaultTaskPriority(mode) {
-  // 三项评论默认同为 8 分；同时到期时在排班启动前等概率抽选。
-  if (mode === "timeline" || mode === "notifications" || mode === "kol" || mode === "poster-premium") return 8;
+  // 自己推文下的评论回复始终优先；其余任务按分数与等待时长动态调度。
+  if (mode === "notifications") return 10;
+  if (mode === "timeline" || mode === "kol" || mode === "poster-premium") return 8;
   if (mode === "poster" || mode === "poster-en" || (mode === "poster-x" || mode === "poster-mutual" || mode === "poster-xhs") || mode === "article" || mode === "site-forward" || mode === "community-share" || mode === "community-copy") return 7;
   if (["likes-posts", "likes-replies"].includes(mode)) return 6;
   if (mode === "mutual-followBack" || mode === "mutual-targetFollow" || mode === "mutual-searchFollow") return 7;
@@ -3124,6 +3125,18 @@ function defaultTaskPriority(mode) {
   if (mode === "mutual-unfollow" || mode === "mutual-unfollowNonSc") return 3;
   if (mode === "prune-posts" || mode === "prune-replies") return 2;
   return 1;
+}
+
+const SCHEDULER_AGING_STEP_MS = 30 * 60 * 1000;
+const SCHEDULER_AGING_MAX = 8;
+
+function schedulerScore(mode, item, rule, plan, now = Date.now()) {
+  const base = Math.max(1, Math.min(MAX_TASK_PRIORITY, Number(rule?.priority) || defaultTaskPriority(mode)));
+  if (mode === "notifications") return 100 + base;
+  const lastRunAt = Number(item?.lastRunAt) || 0;
+  const reference = lastRunAt || Number(plan?.enabledAt) || now;
+  const aging = Math.min(SCHEDULER_AGING_MAX, Math.floor(Math.max(0, now - reference) / SCHEDULER_AGING_STEP_MS));
+  return base + aging;
 }
 
 function followSessionGapMs(pace) {
@@ -3188,9 +3201,37 @@ function communityCopySlotOpen(now = Date.now()) {
   return Boolean(communityCopySlotId(shanghaiMinutesOfDay(now)));
 }
 
+// 互关帖每天最多 6 条，分布在 6 个时段里，每个时段最多发 1 条。
+const MUTUAL_POST_WINDOWS = Object.freeze([
+  Object.freeze([8 * 60, 10 * 60]),
+  Object.freeze([10 * 60, 12 * 60]),
+  Object.freeze([12 * 60, 14 * 60]),
+  Object.freeze([14 * 60, 16 * 60]),
+  Object.freeze([16 * 60, 18 * 60 + 30]),
+  Object.freeze([18 * 60 + 30, 22 * 60])
+]);
+const MUTUAL_POST_DAILY_LIMIT = MUTUAL_POST_WINDOWS.length;
+
+function mutualPostSlotIndex(now = Date.now()) {
+  const minutes = shanghaiMinutesOfDay(now);
+  return MUTUAL_POST_WINDOWS.findIndex(([start, end]) => minutes >= start && minutes < end);
+}
+
+function nextMutualPostAt(now = Date.now(), publishedToday = 0) {
+  const dayStart = Date.parse(`${shanghaiDateKey(now)}T00:00:00+08:00`);
+  const firstAt = dayStart + MUTUAL_POST_WINDOWS[0][0] * 60000;
+  if (publishedToday >= MUTUAL_POST_DAILY_LIMIT) return firstAt + 24 * 60 * 60 * 1000;
+  const current = mutualPostSlotIndex(now);
+  if (current >= 0 && current < MUTUAL_POST_WINDOWS.length - 1) {
+    return dayStart + MUTUAL_POST_WINDOWS[current + 1][0] * 60000;
+  }
+  if (current < 0 && now < firstAt) return firstAt;
+  return firstAt + 24 * 60 * 60 * 1000;
+}
+
 function defaultTaskRules() {
   return Object.fromEntries(QUEUED_TASKS.map((mode) => [mode, {
-    enabled: !["reply-dm", "mutual-unfollow", "mutual-unfollowNonSc", "prune-posts", "prune-replies", "poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "article", "site-forward", "community-share", "community-copy"].includes(mode),
+    enabled: !["reply-dm", "mutual-unfollow", "mutual-unfollowNonSc", "prune-posts", "prune-replies", "poster", "poster-en", "poster-premium", "poster-x", "article", "site-forward", "community-share", "community-copy"].includes(mode),
     priority: defaultTaskPriority(mode),
     pace: ["prune-posts", "prune-replies", "mutual-unfollow", "mutual-unfollowNonSc"].includes(mode) ? "slow" : mode === "timeline" ? "boundary"
       : mode === "mutual-targetFollow" || mode === "mutual-followBack" || mode === "mutual-searchFollow" ? "fast"
@@ -3254,6 +3295,7 @@ function taskWindowOpen(mode, rule, now) {
   const shanghai = new Date(now + 8 * 60 * 60000);
   const minutes = shanghai.getUTCHours() * 60 + shanghai.getUTCMinutes();
   if (mode === "poster-premium" && !cardSlotMinutes(rule?.dailyQuota).some((slot) => minutes >= slot && minutes < slot + 15)) return false;
+  if (mode === "poster-mutual" && mutualPostSlotIndex(now) < 0) return false;
   if (mode === "community-copy" && !communityCopySlotOpen(now)) return false;
   if (mode === "site-forward" && minutes < 14 * 60) return false;
   return true;
@@ -3411,7 +3453,11 @@ function dueTaskModes(plan, now = Date.now()) {
       const forwardedToday = mode === "site-forward" && (item.successDate === shanghaiDateKey(now) || item.uncertainDate === shanghaiDateKey(now));
       const copySlot = mode === "community-copy" ? communityCopySlotId(shanghaiMinutesOfDay(now)) : "";
       const copyDone = mode === "community-copy" && copySlot && String(item.copySlots?.[copySlot] || "") === shanghaiDateKey(now);
+      const mutualDone = item.mutualDaily?.date === shanghaiDateKey(now) ? Math.max(0, Number(item.mutualDaily.count) || 0) : 0;
+      const mutualSlotWait = mode === "poster-mutual" && !mayBypassWait && mutualDone < MUTUAL_POST_DAILY_LIMIT && Number(item.mutualNextAt) > now;
+      const mutualCapped = mode === "poster-mutual" && mutualDone >= MUTUAL_POST_DAILY_LIMIT;
       return (rule.enabled || manualFocusMode === mode) && !item.blocked && !manualStopped && !forwardedToday && !copyDone
+        && !mutualSlotWait && !mutualCapped
         && (mayBypassWait || Number(item.resumeAt || 0) <= now)
         && (mayBypassWait || gapUntil <= now)
         && (mayBypassWait || taskWindowOpen(mode, rule, now));
@@ -3420,9 +3466,15 @@ function dueTaskModes(plan, now = Date.now()) {
       const manualA = Number(a.item.manualRequestedAt) > 0;
       const manualB = Number(b.item.manualRequestedAt) > 0;
       if (manualA !== manualB) return manualA ? -1 : 1;
-      if (commentReplyRestricted(plan, now) && (a.mode === "notifications" || b.mode === "notifications")) {
+      if (a.mode === "notifications" || b.mode === "notifications") {
         if (a.mode !== b.mode) return a.mode === "notifications" ? -1 : 1;
       }
+      const scoreA = schedulerScore(a.mode, a.item, a.rule, plan, now);
+      const scoreB = schedulerScore(b.mode, b.item, b.rule, plan, now);
+      if (scoreA !== scoreB) return scoreB - scoreA;
+      const waitA = Number(a.item.lastRunAt) || 0;
+      const waitB = Number(b.item.lastRunAt) || 0;
+      if (waitA !== waitB) return waitA - waitB;
       const queueA = queue.indexOf(a.mode);
       const queueB = queue.indexOf(b.mode);
       return (queueA < 0 ? a.index : queueA) - (queueB < 0 ? b.index : queueB);
@@ -3482,7 +3534,7 @@ function nextTaskWindowAt(mode, rule, earliest) {
 function isScheduleWaitReason(reason) {
   const text = String(reason || "").trim();
   if (!text || /已手动停止|未参与排班|站长后台已停止/u.test(text)) return false;
-    return /等待下次排班|等待间隔|短轮已结束|本轮动作已完成|已转入单页签排班|更高优先级|安全轮换|等待下次运行|排队中|等待安排|夜间回关|等待精品|等待卡片|等待每周|点赞短轮|今日评论已到|今日评论额度暂时读不到|今日发帖已到|今日发帖额度暂时读不到|今日社群已到|今日社群额度暂时读不到/u.test(text);
+    return /等待下次排班|等待间隔|短轮已结束|本轮动作已完成|已转入单页签排班|更高优先级|安全轮换|等待下次运行|排队中|等待安排|夜间回关|等待精品|等待卡片|等待每周|点赞短轮|今日评论已到|今日评论额度暂时读不到|今日发帖已到|今日发帖额度暂时读不到|今日社群已到|今日社群额度暂时读不到|今日互关帖|互关帖等待下一时段/u.test(text);
 }
 
 function healStaleManualStops(plan) {
@@ -3507,8 +3559,12 @@ function scheduleTimeline(plan, now = Date.now()) {
     const status = !plan.enabled ? "paused" : manualFocusMode && mode !== manualFocusMode ? "held"
       : !rule.enabled && manualFocusMode !== mode ? "disabled" : manualStopped ? "stopped"
       : item.blocked ? "blocked" : due.includes(mode) ? "ready" : "scheduled";
+    const mutualDone = item.mutualDaily?.date === shanghaiDateKey(now) ? Math.max(0, Number(item.mutualDaily.count) || 0) : 0;
+    const mutualReadyAt = mode === "poster-mutual"
+      ? (mutualDone >= MUTUAL_POST_DAILY_LIMIT ? nextMutualPostAt(now, mutualDone) : Math.max(0, Number(item.mutualNextAt) || 0))
+      : 0;
     const readyAt = status === "ready" ? now : status === "scheduled"
-      ? nextTaskWindowAt(mode, rule, Math.max(now, Number(item.resumeAt) || 0, taskGapReadyAt(item, rule, now))) : 0;
+      ? nextTaskWindowAt(mode, rule, Math.max(now, Number(item.resumeAt) || 0, taskGapReadyAt(item, rule, now), mutualReadyAt)) : 0;
     return { mode, status, readyAt, reason: String(item.reason || "").slice(0, 100), order: due.indexOf(mode), index };
   }).sort((a, b) => {
     const rank = (entry) => entry.status === "ready" ? 0 : entry.status === "scheduled" ? 1 : 2;
@@ -3594,6 +3650,11 @@ async function readTaskSchedule() {
   if (plan.commentEqualPriorityVersion !== 1) {
     if (Number(plan.rules.notifications.priority) === 9) plan.rules.notifications.priority = 8;
     plan.commentEqualPriorityVersion = 1;
+    scheduleMigrated = true;
+  }
+  if ((plan.notificationsTopPriorityVersion || 0) < 1) {
+    plan.rules.notifications.priority = defaultTaskPriority("notifications");
+    plan.notificationsTopPriorityVersion = 1;
     scheduleMigrated = true;
   }
   if (plan.timelineEqualPriorityVersion !== 1) {
@@ -3739,6 +3800,11 @@ async function readTaskSchedule() {
       if (plan.rules?.[mode]) plan.rules[mode].enabled = false;
     }
     plan.cautiousQueueVersion = 1;
+    scheduleMigrated = true;
+  }
+  if ((plan.posterMutualDefaultVersion || 0) < 1) {
+    plan.rules["poster-mutual"] = { ...plan.rules["poster-mutual"], enabled: true };
+    plan.posterMutualDefaultVersion = 1;
     scheduleMigrated = true;
   }
   if ((plan.targetFollowTurnVersion || 0) < 1) {
@@ -4994,6 +5060,15 @@ async function noteScheduledAction(event) {
       if (mode === "article" || mode === "site-forward") item.resumeAt = Number(event.resumeAt) || 0;
       else item.resumeAt = 0;
     }
+    if (mode === "poster-mutual") {
+      const at = Date.now();
+      const count = item.mutualDaily?.date === today ? Math.max(0, Number(item.mutualDaily.count) || 0) + 1 : 1;
+      item.mutualDaily = { date: today, count };
+      item.mutualNextAt = nextMutualPostAt(at, count);
+      item.reason = count >= MUTUAL_POST_DAILY_LIMIT
+        ? `今日互关帖 ${count}/${MUTUAL_POST_DAILY_LIMIT} 已发完，明天继续`
+        : `今日互关帖 ${count}/${MUTUAL_POST_DAILY_LIMIT}，等待下一时段`;
+    }
     plan.items[mode] = item;
     if (REPLY_TASKS.includes(mode)) {
       // One successful reply means the account-level comment limit lifted for all three.
@@ -5437,7 +5512,7 @@ const RUNTIME_REPORT_MODES = Object.freeze([
   "prune-posts", "prune-replies"
 ]);
 const RUNTIME_REPORT_STALE_MS = 90 * 1000;
-const SCHEDULE_PRIORITY_HINT = "按队列轮转；旧优先级分数不影响排班";
+const SCHEDULE_PRIORITY_HINT = "评论回复最高优先；其余任务按分数与等待时长动态调度，同分再看队列";
 
 globalThis.XrcCommunityReceipt?.setRuntimeProvider(async () => {
   const runtime = await verifyTaskRuntime(await readPluginRuntime({ prune: true }));

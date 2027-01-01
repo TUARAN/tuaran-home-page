@@ -70,8 +70,20 @@
     panel.dataset.xhsiaStudio = "1";
     const activity = XrcPanelShell.createActivity ? XrcPanelShell.createActivity(panel, "xhs", { buttonClass: "xhsia-icon" }) : null;
     const closeButton = header.querySelector("[data-xhsia-close]");
+    const cacheButton = element("button", "xhsia-cache-plugin", "清理缓存");
+    cacheButton.type = "button";
+    cacheButton.dataset.xhsiaCachePlugin = "";
+    cacheButton.title = "清理小红书站点缓存和登录状态，并停止小红书任务";
+    cacheButton.setAttribute("aria-label", "清理缓存");
+    const stopButton = element("button", "xhsia-stop-plugin", "停止插件");
+    stopButton.type = "button";
+    stopButton.dataset.xhsiaStopPlugin = "";
+    stopButton.title = "停止小红书任务并暂停自动排班";
+    stopButton.setAttribute("aria-label", "停止插件");
     if (activity) closeButton?.before(activity.button);
     closeButton?.before(XrcPanelShell.sizeButton(panel, "xhsia-icon"));
+    closeButton?.before(stopButton);
+    closeButton?.before(cacheButton);
 
     const tabs = XrcPanelShell.navigation("xhsia", "小红书", setView);
     tabs.dataset.xhsiaStudio = "1";
@@ -211,6 +223,62 @@
       void activity.note(entry);
     }
 
+    let stopBusy = false;
+    let cacheBusy = false;
+    let cacheConfirming = false;
+    function paintStopButton() {
+      const enabled = taskApi.TASKS.some((task) => data.settings.enabled?.[task.id]);
+      const active = enabled || Boolean(data.scheduler?.running || data.scheduler?.activeTask || data.facts?.running);
+      stopButton.disabled = stopBusy || !active;
+      stopButton.textContent = stopBusy ? "停止中…" : active ? "停止插件" : "已停止";
+      cacheButton.disabled = cacheBusy || cacheConfirming;
+      cacheButton.textContent = cacheBusy ? "清理中…" : "清理缓存";
+    }
+
+    cacheButton.addEventListener("click", () => {
+      if (cacheBusy || cacheConfirming || stopBusy) return;
+      cacheConfirming = true;
+      paintStopButton();
+      XrcPanelShell.chatConfirm(thread, {
+        title: "清理小红书缓存？",
+        text: "会停止小红书任务，清除小红书的站点缓存、本地存储和登录状态；其他平台不受影响。清理后需要重新打开登录页扫码。",
+        confirmLabel: "清理",
+        cancelLabel: "取消",
+        async onConfirm() {
+          cacheConfirming = false;
+          cacheBusy = true;
+          paintStopButton();
+          try {
+            const result = await runtimeMessage({ type: "xhsia-clear-cache" });
+            if (!result?.ok) return { error: result?.error || "清理缓存失败" };
+            appendMessage("assistant", "已清理小红书站点缓存和登录状态，请重新打开登录页扫码。");
+            return { message: "已清理小红书缓存。" };
+          } finally {
+            cacheBusy = false;
+            await refresh().catch(() => {});
+          }
+        },
+        onSettled() {
+          cacheConfirming = false;
+          cacheBusy = false;
+          paintStopButton();
+        }
+      });
+    });
+
+    stopButton.addEventListener("click", async () => {
+      if (stopBusy) return;
+      stopBusy = true;
+      paintStopButton();
+      try {
+        const result = await runtimeMessage({ type: "xhsia-stop-all" });
+        appendMessage("assistant", result?.ok ? "已停止小红书插件和自动排班。需要恢复时到看板重新勾选任务。" : (result?.error || "停止插件失败"));
+      } finally {
+        stopBusy = false;
+        await refresh().catch(() => {});
+      }
+    });
+
     let revision = 0;
     async function refresh() {
       const current = ++revision;
@@ -240,6 +308,7 @@
           board.error("本机日报读取失败，请刷新页面。");
         }
       }
+      paintStopButton();
       paintFrame();
       noteActivity();
       return data;

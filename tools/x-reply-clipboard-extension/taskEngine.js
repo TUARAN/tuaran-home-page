@@ -202,6 +202,7 @@
       if (f.haltedCurrent) return String(item.reason || "任务已停止");
       if (f.disabledCurrent) return "已从排班中停用";
       if (f.manualDue) return "另一项任务已请求优先启动，安全轮换";
+      if (mode === "poster-mutual" && num(item?.mutualNextAt) > now) return String(item?.reason || "互关帖等待下一时段").slice(0, 160);
       if (f.runFinished && WEEKLY_CLEANUP_MODES.includes(mode)) {
         if (mode === "mutual-unfollowNonSc") return "等待每周清理非简中";
         if (mode === "mutual-unfollow") return "等待每周清理";

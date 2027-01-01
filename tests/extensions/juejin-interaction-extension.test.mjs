@@ -325,7 +325,11 @@ test('homepage tabs switch panels while starting a task opens its page', async (
 
 async function exerciseArticle(mode) {
   const content = await readFile(new URL('content.js', root), 'utf8')
-  const draft = { title: '测试草稿', body: '正文内容'.repeat(120), sourceId: 'source-1' }
+  const draft = {
+    title: '测试草稿',
+    body: '> ✨ 涂阿燃 · AI Agent 工程师（FDE）· 技术作者 · 社区 KOL，粉丝 5 万+\n> 📚 持续出版多部[技术作品](https://2aran.com/resources/books)\n> 🔗 更多请关注个人[网络日志](https://2aran.com)\n\n## 正文\n\n真正的文章第一段。\n\n第二段。',
+    sourceId: 'source-1',
+  }
   const store = { jjiaSettings: { apiKey: 'sk-test-123456', mode, enabled: { article: true }, pace: { article: 'slow' } }, jjiaState: {} }
   const title = { value: '', dispatchEvent() {} }
   const saveStatus = { textContent: '已保存至草稿箱' }
@@ -346,10 +350,12 @@ async function exerciseArticle(mode) {
     },
   }
   class FakeInput {}
-  Object.defineProperty(FakeInput.prototype, 'value', { set(value) { this._value = value } })
+  Object.defineProperty(FakeInput.prototype, 'value', { get() { return this._value || '' }, set(value) { this._value = value } })
   Object.setPrototypeOf(title, FakeInput.prototype)
   Object.defineProperty(title, 'value', { get() { return this._value || '' }, set(value) { this._value = value } })
   const tagInput = { dispatchEvent() {} }
+  const summary = { dispatchEvent() {} }
+  Object.defineProperty(summary, 'value', { get() { return this._value || '' }, set(value) { this._value = value } })
   const createElement = (tagName) => ({ tagName, children: [], style: {}, dataset: {}, textContent: '', value: '', append(...items) { this.children.push(...items) }, setAttribute() {} })
   const context = {
     JuejinInteractionCore: core,
@@ -385,6 +391,7 @@ async function exerciseArticle(mode) {
         if (selector === '.editor-header .status-text') return saveStatus
         if (selector === '.publish-popup .category-list') return category
         if (selector === '.tag-input input.byte-select__input') return tagInput
+        if (selector === '.summary-box textarea') return summary
         return null
       },
       querySelectorAll(selector) {
@@ -396,6 +403,7 @@ async function exerciseArticle(mode) {
       },
     },
     HTMLInputElement: FakeInput,
+    HTMLTextAreaElement: FakeInput,
     Event: class {},
     window: fakeWindow,
     crypto: { randomUUID() { return 'nonce-1' } },
@@ -406,7 +414,7 @@ async function exerciseArticle(mode) {
   }
   vm.runInNewContext(content, context)
   for (let index = 0; index < 8; index += 1) await new Promise((resolve) => setImmediate(resolve))
-  return { store, publish, category, tag, confirm, redirects }
+  return { store, publish, category, tag, confirm, summary, redirects }
 }
 
 test('daily mode saves an article draft and never clicks publish', async () => {
@@ -418,11 +426,13 @@ test('daily mode saves an article draft and never clicks publish', async () => {
 })
 
 test('classic mode opens article publishing flow and waits for confirmation', async () => {
-  const { store, publish, category, tag, confirm, redirects } = await exerciseArticle('classic')
+  const { store, publish, category, tag, confirm, summary, redirects } = await exerciseArticle('classic')
   assert.equal(publish.clicks, 1)
   assert.equal(category.clicks, 1)
   assert.equal(tag.clicks, 1)
   assert.equal(confirm.clicks, 1)
+  assert.equal(summary.value, '真正的文章第一段。')
+  assert.doesNotMatch(summary.value, /涂阿燃|持续出版多部|技术作品/)
   assert.equal(core.dailyCount('article', store.jjiaState), 0)
   assert.equal(store.jjiaState.articlePending.mode, 'classic')
   assert.deepEqual(redirects, [])

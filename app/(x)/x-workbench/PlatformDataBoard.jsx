@@ -10,6 +10,7 @@ const API = '/api/x-workbench/monitor'
 const REFRESH_MS = 60000
 const ACTION_LABELS = { success: '确认成功', failed: '失败', limited: '受限', skipped: '跳过' }
 const PLATFORM_MARKS = { x: 'X', juejin: '掘', xhs: '红', csdn: 'C', zhihu: '知', toutiao: '头', github: 'GH' }
+const PLATFORM_BETAS = new Set(WORKBENCH_PLATFORMS.filter((platform) => platform.beta).map((platform) => platform.id))
 
 const emptyRow = (platform) => ({
   platformId: platform.id,
@@ -57,92 +58,55 @@ function statusText(row) {
   if (row.loading) return '读数中'
   if (!row.ok) return row.error || '读取失败'
   const needs = (row.blocked || 0) + (row.login || 0)
-  if (row.online > 0) return needs > 0 ? `${row.online} 在线 · ${needs} 需处理` : `${row.online} 个在线`
-  if (row.blocked > 0) return `账号验证 ${row.blocked}`
-  if (row.login > 0) return `登录失效 ${row.login}`
-  if ((row.offline || 0) > 0 || (row.devices || 0) > 0) return `离线 ${row.offline ?? row.devices}`
+  if (needs > 0) return `${row.online || 0} 在线 · ${needs} 需处理`
+  if ((row.online || 0) > 0) return `${row.online} 个在线`
   if ((row.pending || 0) > 0) return `未启动 ${row.pending}`
+  if ((row.offline || 0) > 0 || (row.devices || 0) > 0) return `离线 ${row.offline ?? row.devices}`
   return '暂无实例'
 }
 
 function statusTone(row) {
   if (row.loading) return 'loading'
   if (!row.ok) return 'error'
+  if ((row.blocked || 0) + (row.login || 0) > 0) return 'attention'
   if (row.online > 0) return 'online'
-  if ((row.blocked || 0) + (row.login || 0) + (row.pending || 0) > 0) return 'attention'
+  if ((row.pending || 0) > 0) return 'attention'
   return 'offline'
 }
 
-function actionBar(row) {
-  const total = row.success + row.failed + row.limited + row.skipped
-  if (!total) return null
-  return (
-    <div className={styles.actionBar} aria-label="今日动作构成">
-      {row.success > 0 ? <span data-kind="success" style={{ flexGrow: row.success }} /> : null}
-      {row.failed > 0 ? <span data-kind="failed" style={{ flexGrow: row.failed }} /> : null}
-      {row.limited > 0 ? <span data-kind="limited" style={{ flexGrow: row.limited }} /> : null}
-      {row.skipped > 0 ? <span data-kind="skipped" style={{ flexGrow: row.skipped }} /> : null}
-    </div>
-  )
-}
-
-function PlatformCard({ row }) {
+function PlatformRow({ row, active, onSelect }) {
   const mark = PLATFORM_MARKS[row.platformId] || row.label.slice(0, 1)
-  const total = row.ok ? row.success + row.failed + row.limited + row.skipped : null
+  const metricsReady = row.ok && !row.loading
+  const abnormal = metricsReady ? row.failed + row.limited + row.skipped : null
+  const onlineText = metricsReady ? `${formatNumber(row.online)}/${formatNumber(row.devices)}` : '—'
+  const meta = row.loading
+    ? '正在读取公开回执…'
+    : row.ok
+      ? `${formatAge(row.lastSeenAt)}${row.selectedDate ? ` · ${row.selectedDate}` : ''}`
+      : (row.error || '未读到平台数据')
   return (
-    <article className={styles.platformCard} data-platform={row.platformId} aria-label={`${row.label}数据`}>
-      <header className={styles.cardHead}>
-        <span className={styles.mark} aria-hidden="true">{mark}</span>
-        <div className={styles.cardIdentity}>
-          <h4>{row.label}</h4>
-          <small>{row.ok ? `${formatAge(row.lastSeenAt)}${row.selectedDate ? ` · ${row.selectedDate}` : ''}` : row.loading ? '正在读取公开回执…' : '未读到平台数据'}</small>
-        </div>
-        <span className={styles.status} data-tone={statusTone(row)}>{statusText(row)}</span>
-      </header>
-
-      {row.loading ? (
-        <div className={styles.skeletonGrid} aria-hidden="true">
-          <span /><span /><span /><span />
-        </div>
-      ) : row.ok ? (
-        <>
-          <div className={styles.statGrid}>
-            <div className={styles.stat}><small>平台账号</small><strong>{formatNumber(row.accounts)}</strong></div>
-            <div className={styles.stat}><small>在线实例</small><strong>{formatNumber(row.online)}<em>/{formatNumber(row.devices)}</em></strong></div>
-            <div className={styles.stat}><small>今日确认</small><strong>{formatNumber(row.success)}</strong></div>
-            <div className={styles.stat}><small>今日异常</small><strong>{formatNumber(row.failed + row.limited + row.skipped)}</strong></div>
-          </div>
-          <div className={styles.stateLine} aria-label="实例状态分类">
-            <span>在线 {formatNumber(row.online)}</span>
-            <span>离线 {formatNumber(row.offline)}</span>
-            <span data-tone="attention">账号验证 {formatNumber(row.blocked)}</span>
-            <span data-tone="attention">登录失效 {formatNumber(row.login)}</span>
-            <span>未启动 {formatNumber(row.pending)}</span>
-            {row.staleDevices > 0 ? <span data-tone="muted">旧版本离线 {formatNumber(row.staleDevices)} 已排除</span> : null}
-          </div>
-          {actionBar(row)}
-          <div className={styles.cardFoot}>
-            <span>资料 {formatNumber(row.profiles)} 条 · 粉丝 {formatNumber(row.followers)} · 关注 {formatNumber(row.following)}</span>
-            <span>任务 {formatNumber(row.taskCount)} 项{total == null ? '' : ` · 动作 ${formatNumber(total)}`}</span>
-          </div>
-          {row.topTasks.length ? (
-            <div className={styles.taskStrip} aria-label="今日主要动作">
-              {row.topTasks.map((task) => (
-                <span key={task.task}>
-                  {task.label} <b>{task.success}</b>
-                  {task.failed + task.limited + task.skipped > 0 ? <em>/{task.failed + task.limited + task.skipped}</em> : null}
-                </span>
-              ))}
-            </div>
-          ) : <p className={styles.cardEmpty}>今日暂无确认动作</p>}
-        </>
-      ) : (
-        <div className={styles.cardError} role="status">
-          <strong>读取失败</strong>
-          <span>{row.error || '公开监控暂时不可用，稍后重试。'}</span>
-        </div>
-      )}
-    </article>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      data-platform={row.platformId}
+      className={`${styles.platformRow} ${active ? styles.platformRowOn : ''}`}
+      onClick={() => onSelect?.(row.platformId)}
+    >
+      <span className={styles.mark} aria-hidden="true">{mark}</span>
+      <span className={styles.rowIdentity}>
+        <strong>
+          {row.label}
+          {PLATFORM_BETAS.has(row.platformId) ? <span className={styles.beta}>beta</span> : null}
+        </strong>
+        <small>{meta}</small>
+      </span>
+      <span className={styles.rowStatus} data-tone={statusTone(row)}>{statusText(row)}</span>
+      <span className={styles.rowMetric}><b>{onlineText}</b><small>在线 / 实例</small></span>
+      <span className={styles.rowMetric}><b>{metricsReady ? formatNumber(row.success) : '—'}</b><small>今日确认</small></span>
+      <span className={styles.rowMetric}><b>{abnormal == null ? '—' : formatNumber(abnormal)}</b><small>今日异常</small></span>
+      <span className={styles.rowAction} aria-hidden="true">{active ? '当前' : '查看'}</span>
+    </button>
   )
 }
 
@@ -206,7 +170,7 @@ function PlatformActionChart({ rows }) {
         observer.observe(node)
       }
     }
-    draw().catch(() => { /* chart failure should not block platform cards */ })
+    draw().catch(() => { /* chart failure should not block platform rows */ })
     return () => {
       cancelled = true
       observer?.disconnect?.()
@@ -230,25 +194,26 @@ function PlatformActionChart({ rows }) {
   )
 }
 
-export default function PlatformDataBoard() {
+export default function PlatformDataBoard({ platform = 'x', onSelect } = {}) {
   const [rows, setRows] = useState(() => WORKBENCH_PLATFORMS.map(emptyRow))
   const [loading, setLoading] = useState(true)
   const [updatedAt, setUpdatedAt] = useState(0)
   const [refreshError, setRefreshError] = useState('')
+  const [chartOpen, setChartOpen] = useState(false)
   const requestRef = useRef(0)
 
   const load = useCallback(async () => {
     const requestId = ++requestRef.current
     setLoading(true)
     setRefreshError('')
-    const results = await Promise.all(WORKBENCH_PLATFORMS.map(async (platform) => {
+    const results = await Promise.all(WORKBENCH_PLATFORMS.map(async (item) => {
       try {
-        const response = await fetch(`${API}?platform=${encodeURIComponent(platform.monitorPlatform)}`, { credentials: 'include', cache: 'no-store' })
+        const response = await fetch(`${API}?platform=${encodeURIComponent(item.monitorPlatform)}`, { credentials: 'include', cache: 'no-store' })
         const payload = await response.json().catch(() => null)
-        if (!response.ok) return { ...summarizePlatformMonitor(platform, { ok: false, error: `HTTP ${response.status}` }), error: `HTTP ${response.status}` }
-        return summarizePlatformMonitor(platform, payload)
+        if (!response.ok) return { ...summarizePlatformMonitor(item, { ok: false, error: `HTTP ${response.status}` }), error: `HTTP ${response.status}` }
+        return summarizePlatformMonitor(item, payload)
       } catch {
-        return { ...summarizePlatformMonitor(platform, { ok: false, error: '网络不可用' }), error: '网络不可用' }
+        return { ...summarizePlatformMonitor(item, { ok: false, error: '网络不可用' }), error: '网络不可用' }
       }
     }))
     if (requestId !== requestRef.current) return
@@ -278,14 +243,15 @@ export default function PlatformDataBoard() {
   const allLoading = loading && !updatedAt
   const hasReady = totals.ready > 0
   const totalText = (value) => hasReady ? formatNumber(value) : '—'
+  const needs = totals.blocked + totals.login
 
   return (
-    <section id="platform-data-board" className={styles.board} aria-label="全平台实时数据看板" aria-busy={allLoading}>
+    <section id="platform-overview" className={styles.board} aria-label="全平台总览" aria-busy={allLoading}>
       <header className={styles.header}>
         <div>
-          <p className={styles.kicker}><span className={styles.liveDot} aria-hidden="true" />PLATFORM PULSE / LIVE</p>
-          <h2 className={styles.title}>全平台实时数据看板</h2>
-          <p className={styles.subtitle}>汇总七个平台的插件心跳、账号资料与今日动作回执。未上报显示「—」，不按 0 计算。</p>
+          <p className={styles.kicker}><span className={styles.liveDot} aria-hidden="true" />PLATFORM OVERVIEW / LIVE</p>
+          <h2 className={styles.title}>平台总览</h2>
+          <p className={styles.subtitle}>先看哪个平台需要处理，再进入下方当前平台详情。未上报显示「—」，不按 0 计算。</p>
         </div>
         <div className={styles.headerSide}>
           <span className={styles.stamp}>{selectedDate ? `数据日期 ${selectedDate}` : '数据日期 —'} · 更新 {formatTime(updatedAt)}</span>
@@ -297,17 +263,34 @@ export default function PlatformDataBoard() {
 
       <div className={styles.totals} aria-label="全平台汇总">
         <div><small>接入平台</small><strong>{totals.platforms}</strong><span>{totals.ready}/{totals.platforms} 已读到</span></div>
-        <div><small>在线实例</small><strong>{totalText(totals.online)}<em>/{totalText(totals.devices)}</em></strong><span>普通离线 {totalText(totals.offline)} · 账号验证 {totalText(totals.blocked)} · 登录失效 {totalText(totals.login)}</span></div>
-        <div><small>今日确认成功</small><strong>{totalText(totals.success)}</strong><span>已确认动作回执</span></div>
-        <div><small>今日异常</small><strong>{totalText(totals.failed + totals.limited + totals.skipped)}</strong><span>失败 {totalText(totals.failed)} · 受限 {totalText(totals.limited)} · 跳过 {totalText(totals.skipped)}</span></div>
+        <div><small>在线实例</small><strong>{totalText(totals.online)}<em>/{totalText(totals.devices)}</em></strong><span>需处理 {totalText(needs)} · 离线 {totalText(totals.offline)}</span></div>
+        <div><small>今日确认成功</small><strong>{totalText(totals.success)}</strong><span>失败 {totalText(totals.failed)} · 受限 {totalText(totals.limited)}</span></div>
+        <div><small>今日异常</small><strong>{totalText(totals.failed + totals.limited + totals.skipped)}</strong><span>含跳过 {totalText(totals.skipped)}，按平台回执汇总</span></div>
       </div>
 
       {refreshError ? <p className={styles.notice} role="status">{refreshError}</p> : null}
-      <PlatformActionChart rows={rows} />
-      <div className={styles.grid}>
-        {rows.map((row) => <PlatformCard key={row.platformId} row={row} />)}
+
+      <div className={styles.selector} role="tablist" aria-label="选择平台">
+        {rows.map((row) => (
+          <PlatformRow key={row.platformId} row={row} active={row.platformId === platform} onSelect={onSelect} />
+        ))}
       </div>
-      <p className={styles.footnote}>账号资料与粉丝、关注数约每 24 小时刷新；心跳约 1–2 分钟一次，5 分钟无心跳算离线。旧版本离线实例已从在线分母排除；账号验证、登录失效与普通离线分开统计。X 的账号按账号池展示，其他平台按当前登录账号展示。</p>
+
+      <div className={styles.chartBar}>
+        <button
+          type="button"
+          className={styles.chartToggle}
+          aria-expanded={chartOpen}
+          onClick={() => setChartOpen((open) => !open)}
+        >
+          {chartOpen ? '收起动作分布图' : '查看今日动作分布图'}
+        </button>
+        <details className={styles.scope}>
+          <summary>统计口径与刷新节奏</summary>
+          <p>心跳约 1–2 分钟一次，5 分钟无心跳算离线；动作成功后上报回执。X 日报约每小时汇总；账号资料与粉丝、关注快照约每 24 小时刷新。旧版本离线实例不占在线分母；账号验证、登录失效与普通离线分开统计。</p>
+        </details>
+      </div>
+      {chartOpen ? <PlatformActionChart rows={rows} /> : null}
     </section>
   )
 }

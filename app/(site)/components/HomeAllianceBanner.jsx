@@ -1,7 +1,7 @@
 'use client'
 
 import { useHomeRotation } from './useHomeRotation.mjs'
-import HomeCarouselTimeline from './HomeCarouselTimeline'
+import HomeCarouselArrows from './HomeCarouselArrows'
 import HomeFilm from './HomeFilm'
 import HomeCodexResetCard from './HomeCodexResetCard'
 import HomeRechargeCard from './HomeRechargeCard'
@@ -16,8 +16,8 @@ import { WECHAT_CONTACT } from '../../../lib/site/contactChannels'
 const ALLIANCE_URL = 'https://blogger-alliance.cn/'
 
 const ALLIANCE_STATS = [
-  { value: 41, suffix: '+', label: '技术博主', labelEn: 'Creators', aria: '41 位以上技术博主' },
-  { value: 140, suffix: '万+', label: '科技粉丝', labelEn: 'Followers', aria: '覆盖 140 万以上科技粉丝' },
+  { value: 49, suffix: '+', label: '技术博主', labelEn: 'Creators', aria: '49 位以上技术博主' },
+  { value: 155, suffix: '万+', label: '科技粉丝', labelEn: 'Followers', aria: '覆盖 155 万以上科技粉丝' },
   { value: 300, suffix: '篇+', label: '累计投放', labelEn: 'Posts', aria: '累计投放 300 篇以上' },
   { value: 660, suffix: '万+', label: '累计曝光', labelEn: 'Impressions', aria: '累计 660 万以上曝光' },
   { value: 20, suffix: '+', label: '辐射社群', labelEn: 'Communities', aria: '辐射 20+ 社群' },
@@ -31,10 +31,10 @@ const ALLIANCE_COPIES = [
     h5En: 'Launch reach · trusted reviews · leads',
   },
   {
-    zh: '40位+ 博主矩阵联动，一文内容分发 30+ 平台，帮你的产品拿下百万曝光 👀',
-    en: '40+ creators distribute each story across 30+ platforms to help your product reach millions 👀',
-    h5Zh: '40+ 博主 · 一文分发 30+ 平台',
-    h5En: '40+ creators · 30+ platforms per story',
+    zh: '49 位博主矩阵联动，一文内容分发 30+ 平台，帮你的产品拿下百万曝光 👀',
+    en: '49 creators distribute each story across 30+ platforms to help your product reach millions 👀',
+    h5Zh: '49 位博主 · 一文分发 30+ 平台',
+    h5En: '49 creators · 30+ platforms per story',
   },
 ]
 
@@ -47,7 +47,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
   const canRecharge = offer?.status === 'available' && Boolean(offer.href)
   const slides = canRecharge ? ['alliance', 'recharge', 'reset', 'film'] : ['alliance', 'reset', 'film']
   const [playing, setPlaying] = useState(false)
-  const [paused, setPaused] = useState(false)
+  const [hovered, setHovered] = useState(false)
   const [touching, setTouching] = useState(false)
   const [focused, setFocused] = useState(false)
   const [open, setOpen] = useState(false)
@@ -61,7 +61,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
   const dialogRef = useRef(null)
   const closeRef = useRef(null)
 
-  const [slideIndex, select, fillRef] = useHomeRotation(slides.length, open || playing || paused || touching || focused, true)
+  const [slideIndex, move, stackRef] = useHomeRotation(slides.length, open || playing || hovered || touching || focused, true)
   const currentSlide = slides[slideIndex]
 
   useEffect(() => {
@@ -211,9 +211,12 @@ export default function HomeAllianceBanner({ rechargeSite }) {
         </section>
 
         <section
+          ref={stackRef}
           className="home-alliance-banner-h5"
           aria-label="博主联盟、智充社、重置日历与短片"
           aria-roledescription="轮播"
+          onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true) }}
+          onPointerLeave={() => setHovered(false)}
           onTouchStart={() => setTouching(true)}
           onTouchEnd={() => setTouching(false)}
           onTouchCancel={() => setTouching(false)}
@@ -277,7 +280,7 @@ export default function HomeAllianceBanner({ rechargeSite }) {
           <div className="home-alliance-h5-card" aria-hidden={currentSlide !== 'film'} inert={currentSlide !== 'film'}>
             <HomeFilm onOpenChange={setPlaying} />
           </div>
-          <HomeCarouselTimeline slides={slides} active={slideIndex} select={select} fillRef={fillRef} paused={paused} setPaused={setPaused} />
+          <HomeCarouselArrows move={move} />
         </section>
       </div>
 

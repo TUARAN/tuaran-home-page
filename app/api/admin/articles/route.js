@@ -3,6 +3,7 @@ import { getOwnerOrReject } from '../../../../lib/admin/adminAuth'
 import { EMPTY_ARTICLE_DOC, normalizeSlug, normalizeTags, rowToArticlePost } from '../../../../lib/article/articlePosts'
 import { normalizeArticleDocument } from '../../../../lib/article/articleDocument.mjs'
 import { getD1 } from '../../../../lib/db/d1'
+import { summaryFromArticle } from '../../../../lib/site/articleSummary.js'
 
 export const runtime = 'edge'
 export const dynamic = 'force-dynamic'
@@ -41,13 +42,14 @@ export async function POST(req) {
   if (document.error) return Response.json({ error: document.error }, { status: 400 })
   const { content, contentText } = document
   const tags = normalizeTags(body?.tags)
+  const summary = summaryFromArticle({ summary: body?.summary, plainText: contentText, title, max: 500 })
   try {
     await db.prepare(
       `INSERT INTO article_posts
        (id, slug, title, summary, cover_url, content_json, content_text, tags_json, status, revision, created_at, updated_at, published_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, ?, ?, NULL)`
     ).bind(
-      id, slug, title, String(body?.summary || '').trim().slice(0, 500),
+      id, slug, title, summary,
       String(body?.coverUrl || '').trim().slice(0, 1000), JSON.stringify(content),
       contentText, JSON.stringify(tags), now, now
     ).run()

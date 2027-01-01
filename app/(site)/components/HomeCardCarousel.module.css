@@ -2,72 +2,55 @@
 
 .controls {
   position: absolute;
-  inset: auto 0 0;
+  inset: 50% 0 auto;
+  transform: translateY(-50%);
   z-index: 3;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   pointer-events: none;
-  color: var(--sem-warn-ink);
 }
-
-.controls[data-slide='reset'] { color: #80421d; }
-:global(.dark) .controls[data-slide='reset'] { color: #efcdab; }
 
 .controls button {
   display: grid;
   place-items: center;
-  height: 2rem;
-  pointer-events: auto;
+  width: 1.5rem;
+  height: 2.75rem;
+  color: var(--site-ink);
+  opacity: var(--arrow-opacity, 0);
   border-radius: .5rem;
 }
-.controls button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
-.segment { width: 1.875rem; }
-.segment[aria-current] { width: 3.875rem; }
-.track {
-  width: calc(100% - 6px);
-  height: 3px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 19%, transparent);
+
+@media (any-hover: hover) {
+  .carousel:hover .controls,
+  :global(.home-alliance-banner-h5):hover .controls {
+    --arrow-opacity: .5;
+  }
+  .carousel:hover .controls button,
+  :global(.home-alliance-banner-h5):hover .controls button { pointer-events: auto; }
+  .controls button:hover { opacity: 1; }
 }
-.segment[aria-current] .track, .segment:hover .track {
-  background: color-mix(in srgb, currentColor 38%, transparent);
+
+.controls button:focus-visible {
+  opacity: 1;
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
-.fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  transform: scaleX(0);
-  transform-origin: left;
-  background: currentColor;
-}
-.toggle { width: 2rem; opacity: .8; }
-.toggle:hover { opacity: 1; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .segment { transition: width .32s cubic-bezier(.22, 1, .36, 1); }
-  .track { transition: background-color .2s ease; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .fill { transform: none !important; }
-}
-@media (max-width: 767px) {
-  .controls, .controls[data-slide='reset'] { color: #465bd8; }
-  :global(.dark) .controls, :global(.dark) .controls[data-slide='reset'] { color: #aebeff; }
+  .controls button { transition: opacity .18s ease; }
 }
 
-.stack { display: grid; grid-template-columns: minmax(0, 1fr); }
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 1.375rem;
+}
 .slide { grid-area: 1 / 1; display: grid; min-width: 0; }
-.slide[aria-hidden='true'] { visibility: hidden; opacity: 0; pointer-events: none; }
+.slide[aria-hidden='true'] { visibility: hidden; pointer-events: none; }
 .slide > :is(aside, section) > :first-child {
   height: 100%;
-  padding-bottom: 2rem;
   grid-template-rows: auto 1fr auto;
 }
-.slide > figure { display: flex; flex-direction: column; padding-bottom: 1.5rem; }
+.slide > figure { display: flex; flex-direction: column; }
 .slide > figure > button { flex: 1; aspect-ratio: auto; min-height: 8rem; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .slide { transition: opacity .25s ease; }
-}

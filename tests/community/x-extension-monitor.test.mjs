@@ -189,7 +189,7 @@ test('remote commands enqueue and return on the next heartbeat report', async ()
   assert.equal(finished.commandsFinished, 1)
 })
 
-test('schedule config keeps task membership and windows, and queues a local write', async () => {
+test('schedule config ignores legacy task membership and still queues window changes', async () => {
   assert.equal(normalizeXRemoteCommand({ command: 'schedule-set' }), null)
   assert.equal(normalizeXRemoteCommand({ command: 'schedule-set', mode: 'timeline', payload: { rules: { timeline: { enabled: false } } } }), null)
   const normalized = normalizeXRemoteCommand({
@@ -202,7 +202,8 @@ test('schedule config keeps task membership and windows, and queues a local writ
       },
     },
   })
-  assert.deepEqual(normalized.payload.rules.timeline, { enabled: false, window: 'peak' })
+  assert.equal(normalizeXRemoteCommand({ command: 'schedule-set', payload: { rules: { timeline: { enabled: false } } } }), null)
+  assert.deepEqual(normalized.payload.rules.timeline, { window: 'peak' })
   assert.equal(normalized.payload.rules.poster, undefined)
   assert.equal(normalized.payload.rules.nope, undefined)
   const modes = ['timeline', 'notifications', 'kol', 'poster-premium', 'poster', 'poster-x', 'poster-xhs', 'article', 'site-forward', 'likes-posts', 'likes-replies', 'mutual-followBack', 'prune-posts']
@@ -242,7 +243,7 @@ test('schedule config keeps task membership and windows, and queues a local writ
   const queued = await enqueueXRemoteCommand(db, { deviceId: 'device-x-monitor', command: 'schedule-set', payload: normalized.payload }, NOW)
   assert.equal(queued.ok, true)
   assert.equal(queued.command, 'schedule-set')
-  assert.deepEqual(JSON.parse(rows[0][2]).rules.timeline, { enabled: false, window: 'peak' })
+  assert.deepEqual(JSON.parse(rows[0][2]).rules.timeline, { window: 'peak' })
 })
 
 test('ext-update remote command normalizes and enqueues without a mode', async () => {
@@ -277,7 +278,7 @@ test('ext-update remote command normalizes and enqueues without a mode', async (
 
 test('monitor latest extension version tracks manifest and site constant', () => {
   const manifest = JSON.parse(readFileSync(fileURLToPath(new URL('../../tools/x-reply-clipboard-extension/manifest.json', import.meta.url)), 'utf8'))
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.54.0')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '6.1.0')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.equal(isExtensionVersionOutdated('3.32.0'), true)
   assert.equal(isExtensionVersionOutdated(X_EXTENSION_LATEST_VERSION), false)

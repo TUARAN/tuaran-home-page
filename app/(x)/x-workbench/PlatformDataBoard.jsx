@@ -47,11 +47,11 @@ const formatTime = (value) => {
   return new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(date)
 }
 const formatAge = (value) => {
-  if (!value) return '暂无心跳'
+  if (!value) return '暂无更新'
   const minutes = Math.max(0, Math.round((Date.now() - value) / 60000))
-  if (minutes < 1) return '刚刚有心跳'
-  if (minutes < 60) return `${minutes} 分钟前有心跳`
-  return `${Math.round(minutes / 60)} 小时前有心跳`
+  if (minutes < 1) return '刚刚更新'
+  if (minutes < 60) return `${minutes} 分钟前更新`
+  return `${Math.round(minutes / 60)} 小时前更新`
 }
 
 function statusText(row) {
@@ -80,7 +80,7 @@ function PlatformRow({ row, active, onSelect }) {
   const abnormal = metricsReady ? row.failed + row.limited + row.skipped : null
   const onlineText = metricsReady ? `${formatNumber(row.online)}/${formatNumber(row.devices)}` : '—'
   const meta = row.loading
-    ? '正在读取公开回执…'
+    ? '正在读取互动记录…'
     : row.ok
       ? `${formatAge(row.lastSeenAt)}${row.selectedDate ? ` · ${row.selectedDate}` : ''}`
       : (row.error || '未读到平台数据')
@@ -102,9 +102,11 @@ function PlatformRow({ row, active, onSelect }) {
         <small>{meta}</small>
       </span>
       <span className={styles.rowStatus} data-tone={statusTone(row)}>{statusText(row)}</span>
-      <span className={styles.rowMetric}><b>{onlineText}</b><small>在线 / 实例</small></span>
-      <span className={styles.rowMetric}><b>{metricsReady ? formatNumber(row.success) : '—'}</b><small>今日确认</small></span>
-      <span className={styles.rowMetric}><b>{abnormal == null ? '—' : formatNumber(abnormal)}</b><small>今日异常</small></span>
+      <span className={styles.rowMetrics}>
+        <span className={styles.rowMetric}><b>{onlineText}</b><small>在线 / 设备</small></span>
+        <span className={styles.rowMetric}><b>{metricsReady ? formatNumber(row.success) : '—'}</b><small>今日确认</small></span>
+        <span className={styles.rowMetric}><b>{abnormal == null ? '—' : formatNumber(abnormal)}</b><small>今日异常</small></span>
+      </span>
       <span className={styles.rowAction} aria-hidden="true">{active ? '当前' : '查看'}</span>
     </button>
   )
@@ -185,7 +187,7 @@ function PlatformActionChart({ rows }) {
       <div className={styles.chartHead}>
         <div>
           <h4>今日动作分布</h4>
-          <p>按平台对比确认成功、失败、受限与跳过；只读公开回执。</p>
+          <p>对比站长账号在各平台确认成功、失败、受限与跳过的次数。</p>
         </div>
         <span className={styles.chartHint}>单位：次</span>
       </div>
@@ -249,9 +251,9 @@ export default function PlatformDataBoard({ platform = 'x', onSelect } = {}) {
     <section id="platform-overview" className={styles.board} aria-label="全平台总览" aria-busy={allLoading}>
       <header className={styles.header}>
         <div>
-          <p className={styles.kicker}><span className={styles.liveDot} aria-hidden="true" />站长实测</p>
+          <p className={styles.kicker}>站长实测</p>
           <h2 className={styles.title}>平台总览</h2>
-          <p className={styles.subtitle}>仅展示站长的公开账号。点击平台查看账号、运行与互动记录。互动量和粉丝数不代表收入，使用插件不保证涨粉或收益。未上报显示「—」，不按 0 计算。</p>
+          <p className={styles.subtitle}>只展示站长的公开账号。选择平台，查看具体的互动记录。互动量和粉丝数不代表收入。</p>
         </div>
         <div className={styles.headerSide}>
           <span className={styles.stamp}>{selectedDate ? `数据日期 ${selectedDate}` : '数据日期 —'} · 更新 {formatTime(updatedAt)}</span>
@@ -264,7 +266,7 @@ export default function PlatformDataBoard({ platform = 'x', onSelect } = {}) {
       <div className={styles.totals} aria-label="全平台汇总">
         <div><small>接入平台</small><strong>{totals.platforms}</strong><span>{totals.ready}/{totals.platforms} 已读到</span></div>
         <div><small>展示账号</small><strong>{totalText(totals.accounts)}</strong><span>按平台分别统计</span></div>
-        <div><small>在线实例</small><strong>{totalText(totals.online)}<em>/{totalText(totals.devices)}</em></strong><span>需处理 {totalText(needs)} · 离线 {totalText(totals.offline)}</span></div>
+        <div><small>在线设备</small><strong>{totalText(totals.online)}<em>/{totalText(totals.devices)}</em></strong><span>需处理 {totalText(needs)} · 离线 {totalText(totals.offline)}</span></div>
         <div><small>今日确认成功</small><strong>{totalText(totals.success)}</strong><span>失败 {totalText(totals.failed)} · 受限 {totalText(totals.limited)}</span></div>
       </div>
 
@@ -287,7 +289,7 @@ export default function PlatformDataBoard({ platform = 'x', onSelect } = {}) {
         </button>
         <details className={styles.scope}>
           <summary>统计口径与刷新节奏</summary>
-          <p>心跳约 1–2 分钟一次，5 分钟无心跳算离线；动作成功后上报回执。X 日报约每小时汇总；账号资料与粉丝、关注快照约每 24 小时刷新。旧版本离线实例不占在线分母；账号验证、登录失效与普通离线分开统计。</p>
+          <p>未上报显示「—」，不按 0 计算。插件每 1–2 分钟上报一次状态，5 分钟没有更新算离线。旧版离线设备不计入总数。X 日报约每小时汇总，账号资料、粉丝和关注数约每 24 小时更新。</p>
         </details>
       </div>
       {chartOpen ? <PlatformActionChart rows={rows} /> : null}

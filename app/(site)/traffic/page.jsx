@@ -71,7 +71,7 @@ export default function TrafficPage() {
 
       <section aria-labelledby="traffic-panel-title" className="mb-12">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#777] dark:text-gray-400">
-          <h2 id="traffic-panel-title" className="font-normal">数据面板由 Umami 提供</h2>
+          <h2 id="traffic-panel-title" className="font-normal">数据面板由 Umami 提供（仅作趋势参考）</h2>
           <a
             href={UMAMI_SHARE_URL}
             target="_blank"
@@ -81,6 +81,11 @@ export default function TrafficPage() {
             面板无法加载？独立打开
           </a>
         </div>
+        <p className="mb-3 max-w-3xl text-xs leading-6 text-[#777] dark:text-gray-400">
+          Umami Cloud 使用 Hobby 免费计划，只保留最近 6 个月数据，所以面板里的累计数会随时间下降。页脚的
+          <strong className="font-medium text-[#555] dark:text-gray-300">总浏览量、7 日 PV、7 日 UV</strong>
+          已统一改用下方「站内有效阅读（自建 D1）」口径，Umami 仅用于观察近期趋势。
+        </p>
         <iframe
           src={UMAMI_SHARE_URL}
           title="TUARAN 网站访问统计"
@@ -94,15 +99,18 @@ export default function TrafficPage() {
           站内有效阅读（自建 D1）
         </h2>
         <p className="mt-2 max-w-3xl text-sm leading-7 text-[#666] dark:text-gray-300">
-          当 Umami 外部统计不可用（例如 Cloud 月度 event 额度用尽）时，页脚改示这一口径：白名单内容页在前台
+          页脚的
+          <strong className="font-semibold text-[#444] dark:text-gray-200">总浏览量、7 日 PV、7 日 UV</strong>
+          默认使用这一自建口径：白名单内容页在前台
           <strong className="font-semibold text-[#444] dark:text-gray-200"> 可见且活跃满 8 秒</strong>
           后，由浏览器上报记入 <code className="text-[13px]">research_pv_hits</code>，同一读者同一内容同一小时最多记 1 次。
           数字覆盖调研与登记过的文章/资源页，<strong className="font-semibold">不是全站每一次打开</strong>。
+          之所以不再用 Umami 当累计值，是因为 Umami Cloud Hobby 只保留最近 6 个月，历史会滚动过期。
         </p>
         <ul className="mt-3 max-w-3xl list-disc space-y-2 pl-5 text-sm leading-7 text-[#666] dark:text-gray-300">
-          <li>页脚「有效阅读量」下的总浏览量、7 日 PV、7 日 UV 在 Umami 不可用时改示此表汇总。</li>
+          <li>页脚的总浏览量、7 日 PV、7 日 UV 直接使用 D1 此表汇总；D1 暂不可用时才临时回退 Umami。</li>
           <li>单篇累计次数字段见内容目录与文末互动区（同一套 beacon）。</li>
-          <li>Umami 恢复后，页脚有效阅读量区块自动回到 Umami 全站 PV / 7 日 PV / 7 日 UV。</li>
+          <li>Umami 面板仍保留用于观察近期访问趋势，但 Hobby 计划只保留 6 个月，累计值会随时间缩水。</li>
         </ul>
         <p className="mt-4 text-sm">
           <Link href="/articles" className="font-medium text-[#444] underline decoration-[#ccc] underline-offset-4 hover:text-[#111] dark:text-gray-200 dark:decoration-gray-600">

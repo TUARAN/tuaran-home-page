@@ -36,7 +36,7 @@ const COMMAND_LABEL = {
   'task-start': '启动任务',
   'task-stop': '停止任务',
   'ext-update': '远程更新插件',
-  'schedule-set': '排班',
+  'schedule-set': '历史排班配置',
 }
 
 const RESULT_LABEL = { success: '成功', failed: '失败', skipped: '跳过', limited: '受限' }
@@ -52,7 +52,7 @@ function tasksOf(device) {
 // view：devices 只看设备状态（所有人）；schedule 远程启停与排班；events 动作明细。后两个只给站长。
 const VIEW_HEAD = {
   devices: ['插件状态', '每台设备的版本、心跳与当前任务'],
-  schedule: ['排班', '全流程启停、单项任务与是否参与排班'],
+  schedule: ['X 远程操作', '启动或暂停此账号的排班，必要时手动执行任务'],
   events: ['动作明细', '插件确认执行的每一条动作'],
 }
 
@@ -63,7 +63,6 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
   const [loading, setLoading] = useState(true)
   const [busyKey, setBusyKey] = useState('')
   const [note, setNote] = useState('')
-  const [pendingRules, setPendingRules] = useState({})
   const requestRef = useRef(0)
   const dateRef = useRef(date)
   dateRef.current = date
@@ -71,7 +70,7 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
   const load = useCallback(async ({ nextDate, quiet = false } = {}) => {
     const id = ++requestRef.current
     if (!quiet) setLoading(true)
-    const res = await call(`/monitor?scope=ops&platform=${encodeURIComponent(platform)}&date=${encodeURIComponent(nextDate || dateRef.current)}`)
+    const res = await call(`/monitor?scope=ops&account=__all__&platform=${encodeURIComponent(platform)}&date=${encodeURIComponent(nextDate || dateRef.current)}`)
     if (id !== requestRef.current) return
     if (res.ok) {
       setData(res.data)
@@ -90,7 +89,7 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
     return () => clearInterval(timer)
   }, [load])
 
-  const send = async (deviceId, command, mode = '', payload = null) => {
+  const send = async (deviceId, command, mode = '') => {
     const key = `${deviceId}:${command}:${mode}`
     setBusyKey(key)
     setNote('')
@@ -99,7 +98,7 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
         method: 'POST',
         credentials: 'include',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ deviceId, command, mode, ...(payload ? { payload } : {}) }),
+        body: JSON.stringify({ deviceId, command, mode }),
         signal: AbortSignal.timeout(15000),
       })
       const body = await res.json().catch(() => null)
@@ -115,26 +114,6 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
       return { ok: false }
     } finally {
       setBusyKey('')
-    }
-  }
-
-  const ruleEnabled = (device, mode) => {
-    const key = `${device.id}:${mode}`
-    if (key in pendingRules) return pendingRules[key]
-    const rule = (device.schedule?.rules || []).find((item) => item.mode === mode)
-    return rule ? rule.enabled !== false : true
-  }
-
-  const toggleRule = async (device, mode, enabled) => {
-    const key = `${device.id}:${mode}`
-    setPendingRules((current) => ({ ...current, [key]: enabled }))
-    const result = await send(device.id, 'schedule-set', '', { rules: { [mode]: { enabled } } })
-    if (!result.ok) {
-      setPendingRules((current) => {
-        const next = { ...current }
-        delete next[key]
-        return next
-      })
     }
   }
 
@@ -161,7 +140,6 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
         {devices.map((device) => {
           const [phaseLabel, phaseClass] = DEVICE_PHASE[device.phase] || DEVICE_PHASE.unknown
           const tasks = tasksOf(device)
-          const joined = tasks.filter((task) => ruleEnabled(device, task.mode)).length
           const flowBusy = busyKey.startsWith(`${device.id}:`)
           return (
             <article key={device.id || device.accountHandle} className={u.card}>
@@ -188,12 +166,12 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
 
               {platform === 'x' ? <p className={s.consoleNow}>
                 当前：<strong>{device.schedule?.now?.label || (device.schedule?.enabled ? '调度中' : '排班已暂停')}</strong>
-                {device.schedule?.next?.label ? <span> · 下一项 {device.schedule.next.label}</span> : null}
+                {device.schedule?.next?.label ? <span> · 预计候选 {device.schedule.next.label}</span> : null}
               </p> : null}
 
               {tasks.length ? (
                 <>
-                  <h3 className={s.consoleSub}>任务 {controls ? `· ${joined}/${tasks.length} 项在排班` : ''}</h3>
+                  <h3 className={s.consoleSub}>全部任务 · {tasks.length} 项</h3>
                   <ul className={s.consoleTasks}>
                     {tasks.map((task) => {
                       const active = task.phase === 'running' || task.phase === 'starting'
@@ -203,26 +181,14 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
                           <span className={s.consoleTaskName}>{task.label || task.mode}</span>
                           <span className={s.consoleTaskState}>{TASK_PHASE[task.phase] || task.phase}</span>
                           {controls ? (
-                            <>
-                              <button
-                                type="button"
-                                className={`${u.btn} ${u.sm}`}
-                                disabled={taskBusy || flowBusy && !active}
-                                onClick={() => send(device.id, active ? 'task-stop' : 'task-start', task.mode)}
-                              >
-                                {taskBusy ? '…' : active ? '停止' : '启动'}
-                              </button>
-                              <label className={s.consoleJoin}>
-                                <input
-                                  type="checkbox"
-                                  checked={ruleEnabled(device, task.mode)}
-                                  disabled={flowBusy}
-                                  aria-label={`${task.label || task.mode}参与排班`}
-                                  onChange={(event) => toggleRule(device, task.mode, event.target.checked)}
-                                />
-                                排班
-                              </label>
-                            </>
+                            <button
+                              type="button"
+                              className={`${u.btn} ${u.sm}`}
+                              disabled={taskBusy || (!active && (flowBusy || !device.schedule?.enabled))}
+                              onClick={() => send(device.id, active ? 'task-stop' : 'task-start', task.mode)}
+                            >
+                              {taskBusy ? '…' : active ? '停止' : '立即执行'}
+                            </button>
                           ) : null}
                         </li>
                       )

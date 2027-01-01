@@ -209,8 +209,8 @@ export default function SiteFooterTrafficStats({ className = '' }) {
           >
             {pick(
               locale,
-              'Umami 外部统计暂不可用，当前为站内有效阅读口径',
-              'Umami is unavailable; showing on-site qualified reads',
+              '站内 D1 统计暂不可用，当前暂用 Umami（仅保留近 6 个月）',
+              'On-site D1 stats unavailable; showing Umami (6-month retention)',
             )}
           </Link>
         </p>

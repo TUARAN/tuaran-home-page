@@ -50,6 +50,7 @@
   const RESULTS = new Set(["success", "failed", "skipped", "limited"]);
   const ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
   let chain = Promise.resolve();
+  let commandChain = Promise.resolve();
   let scheduledUpload = null;
   let runtimeProvider = null;
   let commandHandler = null;
@@ -560,6 +561,8 @@
       ...(runtime ? { runtime } : {}),
       ...(Array.isArray(extra.commandResults) ? { commandResults: extra.commandResults } : {})
     };
+    const pool = await root.XrcTaskPool?.heartbeatReport?.(PLATFORM, base.accountHandle);
+    if (pool && JSON.stringify({ ...base, pool }).length <= REPORT_BODY_BUDGET) base.pool = pool;
     let alerts = await pendingExecutionAlerts();
     let body = JSON.stringify(alerts.length ? { ...base, alerts } : base);
     // 站点单次回执上限 20000 字符；超了就这次不带告警，心跳和回执优先。
@@ -610,12 +613,24 @@
     return { ok: true, sentEventIds: base.events.map(event => event.id), config, payload, commands: Array.isArray(payload?.commands) ? payload.commands : [] };
   }
 
+  // Remote commands can read budgets through enqueue(). Finish the storage
+  // operation first, then run command batches in order on their own queue.
+  async function enqueuePoll(work) {
+    const result = await enqueue(work);
+    if (result?.ok && result.commands?.length) {
+      const run = commandChain.then(() => handleRemoteCommands(result.commands));
+      commandChain = run.catch(() => {});
+      await run;
+    }
+    return result;
+  }
+
   async function handleRemoteCommands(commands) {
     if (!commands?.length || typeof commandHandler !== "function") return;
     let results = [];
     try { results = await commandHandler(commands); } catch (error) { results = []; }
     if (Array.isArray(results) && results.length) {
-      await postPayload({ events: [], commandResults: results.slice(0, 20) }).catch(() => {});
+      await enqueue(() => postPayload({ events: [], commandResults: results.slice(0, 20) })).catch(() => {});
     }
   }
 
@@ -661,7 +676,6 @@
   async function postMonitorOnly(extra = {}) {
     const posted = await postPayload({ events: [], ...extra });
     if (!posted.ok || posted.skipped) return posted;
-    await handleRemoteCommands(posted.commands);
     return { ok: true, commands: posted.commands, mode: "monitor" };
   }
 
@@ -673,7 +687,6 @@
     const sent = new Set(posted.sentEventIds || []);
     posted.config.queue = posted.config.queue.filter(event => !sent.has(event.id));
     await storageSet(posted.config);
-    await handleRemoteCommands(posted.commands);
     return { ok: true, commands: posted.commands, mode: "stats" };
   }
 
@@ -957,7 +970,7 @@
     }
     lastHeartbeatAt = now;
     if (handle) lastHeartbeatHandle = handle;
-    return enqueue(async () => {
+    return enqueuePoll(async () => {
       const config = await ensureConfig();
       if (handle) config.accountHandle = handle;
       await storageSet(config);
@@ -983,7 +996,7 @@
       return Promise.resolve({ ok: true, skipped: true, mode: "stats" });
     }
     lastStatsSyncAt = now;
-    return enqueue(async () => {
+    return enqueuePoll(async () => {
       const config = await ensureConfig();
       if (handle) config.accountHandle = handle;
       await storageSet(config);
@@ -1000,7 +1013,7 @@
     const config = await ensureConfig();
     config.secret = String(secret || "").trim();
     await storageSet(config);
-    if (config.secret) await enqueue(() => postCurrent());
+    if (config.secret) await enqueuePoll(postCurrent);
     return config.secret;
   }
 
@@ -1102,7 +1115,7 @@
         if (!secret) return "";
         config.secret = secret;
         await storageSet(config);
-        enqueue(postCurrent).catch(() => {});
+        enqueuePoll(postCurrent).catch(() => {});
         return secret;
       } catch (error) {
         return "";
@@ -1153,7 +1166,7 @@
     sessionHandle,
     heartbeatFromBackground,
     reportAccountProfile,
-    postMonitorOnly,
+    postMonitorOnly: extra => enqueuePoll(() => postMonitorOnly(extra)),
     pendingExecutionAlerts,
     outcomeStore,
     syncStatsFromBackground,

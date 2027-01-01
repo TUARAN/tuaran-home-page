@@ -92,7 +92,10 @@ test('三站卡片复用平台清单、实时身份、动作和独立的到期�
   assert.equal(cards.length, ctx.JuejinInteractionCore.TASKS.length + ctx.CsdnInteractionCore.TASKS.length + ctx.XhsInteractionTasks.TASKS.length)
   assert.equal(get('juejin', 'checkin').quotaReached, true)
   assert.equal(get('juejin', 'article').quota, '1/1')
-  assert.equal(get('juejin', 'pinLike').enabled, false)
+  assert.equal(get('juejin', 'articleLike').frequency, '间隔至少 10 分钟')
+  assert.equal(get('csdn', 'follow').frequency, '间隔至少 30 分钟')
+  assert.equal(get('xhs', 'comment').frequency, '中档')
+  assert.equal(get('juejin', 'pinLike').eligibleReason, '')
   assert.equal(get('juejin', 'articleLike').eligibleReason, '冷却中')
   assert.equal(get('juejin', 'pinComment').blocked, true)
   assert.match(get('juejin', 'pin').reason, /核对/)
@@ -104,6 +107,149 @@ test('三站卡片复用平台清单、实时身份、动作和独立的到期�
   assert.equal(get('csdn', 'article-like').account, 'Writer_3')
   assert.equal(get('csdn', 'article-like').eligibleReason, '')
   assert.match(get('csdn', 'broadcast').reason, /核对/)
+})
+
+const sites = [
+  { platform: 'juejin', tab: 1, task: 'articleLike', settings: 'jjiaSettings', scheduler: 'jjiaScheduler', toggle: 'jjia-schedule-set', run: 'jjia-open-task' },
+  { platform: 'xhs', tab: 2, task: 'comment', settings: 'xhsiaTasks', scheduler: 'xhsiaScheduler', toggle: 'xhsia-schedule-set', run: 'xhsia-task-run-now' },
+  { platform: 'csdn', tab: 3, task: 'article-like', settings: 'csdniaSettings', scheduler: 'csdniaScheduler', toggle: 'csdnia-schedule-set', run: 'csdnia-task-run-now' }
+]
+
+// 恢复排班时只观察开关变化；具体派发由用例显式选择，以免协调器先占用其他平台。
+function manualFixture() {
+  const f = fixture()
+  f.ctx.XrcProfileCoordinator = { request() {}, manual(_, work) { return work() } }
+  return f
+}
+
+test('三站忽略旧单项关闭，保留整站暂停并复核旧选择，恢复后所有任务重新参与排班', async () => {
+  for (const site of sites) {
+    const { api, ctx, storage, card, pool, message, sent } = manualFixture()
+    const { settings, platform, task, tab, toggle } = site
+    storage[settings] = { ...storage[settings], enabled: { [task]: false } }
+    const choice = await card(platform, task)
+    assert.equal(choice.eligibleReason, '')
+    const all = async () => (await pool()).cards.filter(item => item.platform === platform)
+    storage[settings].enabled = Object.fromEntries((await all()).map(item => [item.taskId, false]))
+    assert.ok((await all()).every(item => item.enabled && item.holdReason === '平台排班已暂停'))
+    assert.equal((await api.dispatch(choice)).ok, false)
+    assert.equal((await message(tab, { type: toggle, enabled: true, login: 'writer_3' })).ok, true)
+    assert.ok((await all()).every(item => item.enabled && !item.holdReason))
+    assert.equal((await card(platform, task)).eligibleReason, '')
+    assert.equal((await message(tab, { type: toggle, enabled: false })).ok, true)
+    storage[settings].enabled[task] = true
+    assert.equal((await api.dispatch(choice)).ok, false)
+    assert.deepEqual(sent, [])
+    assert.equal((await message(tab, { type: toggle, enabled: true, login: 'writer_3' })).ok, true)
+    assert.ok(Object.values(storage[settings].enabled).every(Boolean))
+    assert.equal((await api.dispatch(choice)).ok, true)
+    assert.equal(storage[site.scheduler].activeTask, task)
+    assert.equal((await message(tab, { type: toggle, enabled: false })).ok, true)
+    assert.equal(storage[site.scheduler].activeTask, '')
+    assert.equal(ctx.XrcTaskPool.eligibleTasks(await pool()).some(item => item.platform === platform), false)
+  }
+})
+
+test('三站暂停后立即执行仅授权单次，不隐式恢复自动排班，手动派发不被再次暂停误清', async () => {
+  for (const { settings, scheduler, task, tab, toggle, run } of sites) {
+    const { storage, message, sent } = manualFixture()
+    assert.equal((await message(tab, { type: toggle, enabled: false })).ok, true)
+    assert.equal((await message(tab, { type: run, task })).ok, true)
+    assert.equal(storage[scheduler].manual, true)
+    assert.equal(storage[scheduler].activeTask, task)
+    assert.equal(sent.at(-1).manual, true)
+    assert.equal(storage[settings].scheduleEnabled, false)
+    assert.ok(Object.values(storage[settings].enabled).every(value => !value))
+    await message(tab, { type: toggle, enabled: false })
+    assert.equal(storage[scheduler].activeTask, task)
+    assert.equal((await message(tab, { type: run, task })).ok, false)
+  }
+})
+
+test('掘金确认只解除同账号同一笔记录，保留其他任务、每日额度和冷却，不释放写作占位', async () => {
+  const { ctx, message, storage, clock } = fixture()
+  const core = ctx.JuejinInteractionCore
+  const daily = { day: core.dayKey(clock.now), count: 4 }
+  storage.jjiaState = {
+    articleLikeNeedsReview: true, articleLikeReviewAccount: '120002', articleLikeDaily: daily, articleLikeNextAt: clock.now + 50000,
+    pinPending: { marker: '旧版未确认' }, articlePending: { phase: 'claim', claimId: 'active', createdAt: clock.now }
+  }
+  const review = task => ({ type: 'jjia-review-task', task, account: '120002', reviewKey: core.reviewKey(task, storage.jjiaState) })
+  const current = review('articleLike')
+  assert.equal((await message(1, { type: 'jjia-open-task', task: 'articleLike' })).ok, false)
+  assert.equal((await message(1, { ...current, account: '99999' })).ok, false)
+  assert.equal((await message(1, { ...current, reviewKey: 'stale' })).ok, false)
+  assert.equal((await message(1, current)).ok, true)
+  assert.equal(storage.jjiaState.articleLikeNeedsReview, false)
+  assert.equal(storage.jjiaState.articleLikeNextAt, clock.now + 50000)
+  assert.deepEqual(storage.jjiaState.articleLikeDaily, daily)
+  assert.equal((await message(1, current)).ok, false)
+  assert.equal(storage.jjiaState.pinPending.marker, '旧版未确认')
+  assert.equal((await message(1, review('pin'))).ok, true)
+  assert.equal(storage.jjiaState.pinPending, '')
+  assert.equal((await message(1, review('article'))).ok, false)
+  assert.equal(storage.jjiaState.articlePending.claimId, 'active')
+})
+
+test('CSDN 群发成功或待核对时，恢复排班不能重复发送，重新准备仍受冷却与额度限制', async () => {
+  const { ctx, storage, clock, card, message, identities, api } = manualFixture()
+  const core = ctx.CsdnInteractionCore
+  identities[3].remaining = 1
+  const original = await card('csdn', 'broadcast')
+  const login = 'writer_3'
+  storage.csdniaState = { broadcast: { lastResult: 'success', lastRunAt: clock.now - 1000 } }
+  for (const enabled of [false, true]) {
+    assert.equal((await message(3, { type: 'csdnia-schedule-set', enabled, login })).ok, true)
+    assert.equal(storage.csdniaSettings.broadcastNeedsPreparation, true)
+    assert.equal((await api.dispatch(original)).ok, false)
+  }
+  const submit = (prepare, patch) => message(3, {
+    type: 'csdnia-review-task', task: 'broadcast', login, prepare, audience: 'all', content: core.DEFAULT_CONTENT,
+    reviewKey: core.reviewKey(core.normalizeState(storage.csdniaState).broadcast), ...patch
+  })
+  assert.equal((await submit(true, { content: '其他文案' })).ok, false)
+  assert.equal((await submit(true)).ok, true)
+  assert.equal((await card('csdn', 'broadcast')).eligibleReason, '')
+  storage.csdniaState.broadcast = { lastResult: 'failed', needsReview: true, reviewAccount: login, nextAt: clock.now + 1000 }
+  assert.equal((await submit(true)).ok, false)
+  assert.equal((await submit(false, { reviewKey: 'stale' })).ok, false)
+  storage.csdniaSettings.username = 'other'
+  assert.equal((await submit(false, { login: 'other' })).ok, false)
+  storage.csdniaSettings.username = login
+  assert.equal((await submit(false)).ok, true)
+  assert.match((await card('csdn', 'broadcast')).reason, /准备/)
+  assert.equal((await submit(true)).ok, true)
+  assert.equal((await card('csdn', 'broadcast')).eligibleReason, '冷却中')
+  clock.now += 1001
+  identities[3].remaining = 0
+  assert.equal((await api.dispatch(original)).ok, false)
+  identities[3].remaining = 1
+  assert.equal((await api.dispatch(original)).ok, true)
+})
+
+test('小红书冷却记录含中文限流提示时也不能通过手动执行绕过', async () => {
+  const { clock, storage, message, sent } = fixture()
+  storage.xhsiaTaskState = { comment: { lastResult: '小红书提示操作过于频繁', nextAt: clock.now + 900000 } }
+  assert.match((await message(2, { type: 'xhsia-task-run-now', task: 'comment' })).error, /冷却/)
+  assert.equal(storage.xhsiaTaskState.comment.nextAt, clock.now + 900000)
+  assert.deepEqual(sent, [])
+})
+
+test('CSDN 另一页完成群发后，旧确认卡不能启动新一轮；切号也不能解除旧账号待核对状态', async () => {
+  const { ctx, storage, clock, message } = manualFixture()
+  const core = ctx.CsdnInteractionCore
+  const claim = { type: 'csdnia-task-activity', task: 'broadcast', running: true, manual: true, account: 'writer_3',
+    reviewKey: core.reviewKey(core.normalizeState().broadcast) }
+  storage.csdniaState = { broadcast: { lastRunAt: clock.now, lastResult: 'success', total: 4, preparedAfterSuccess: true } }
+  assert.equal((await message(3, claim)).ok, false)
+  assert.equal(storage.csdniaScheduler?.running, undefined)
+  storage.csdniaState.broadcast = { lastRunAt: clock.now, lastResult: 'failed', needsReview: true }
+  await message(3, { type: 'csdnia-pause-previous', previous: 'writer_3' })
+  assert.equal(storage.csdniaState.broadcast.reviewAccount, 'writer_3')
+  storage.csdniaSettings.username = 'other'
+  const review = { type: 'csdnia-review-task', task: 'broadcast', login: 'other', reviewKey: core.reviewKey(storage.csdniaState.broadcast) }
+  assert.equal((await message(3, review)).ok, false)
+  assert.equal(storage.csdniaState.broadcast.needsReview, true)
 })
 
 test('页面缺失、探测无响应、错误身份、未登录或风险提示均不派发', async () => {
@@ -134,7 +280,7 @@ test('精确复核 key、账号和到期任务，首选项过期时不改排班�
   assert.equal((await api.dispatch(choice)).ok, false)
   assert.equal(storage.xhsiaTaskState.comment.nextAt, clock.now + 50000)
   storage.xhsiaTaskState = {}
-  storage.xhsiaTasks = { enabled: { comment: false } }
+  storage.xhsiaTasks = { scheduleEnabled: false, enabled: { comment: false } }
   assert.equal((await api.dispatch(choice)).ok, false)
   assert.equal(storage.xhsiaTasks.enabled.comment, false)
   assert.deepEqual(sent, [])

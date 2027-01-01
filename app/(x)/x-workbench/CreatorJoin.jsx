@@ -12,12 +12,12 @@ import s from './creatorJoin.module.css'
 export default function CreatorJoin({ platform = '' }) {
   const dialog = useRef(null)
   const titleId = useId()
-  const subject = '申请加入大互动智能体' + (platform ? ' · ' + platform : '')
+  const subject = '想一起试试大互动智能体' + (platform ? ' · ' + platform : '')
   const body = [
-    '你好，我想了解大互动智能体的接入方式。',
+    '阿燃你好，我想试试大互动智能体。',
     '使用平台：' + platform,
     '内容方向：',
-    '想通过插件解决的问题或尝试的收益方式：',
+    '读者常问我的一个问题：',
   ].join('\r\n')
   const email = EMAIL_CONTACT.href + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body)
 
@@ -31,22 +31,22 @@ export default function CreatorJoin({ platform = '' }) {
   return (
     <>
       <a className={`${u.btn} ${u.primary} ${s.trigger}`} href={email} onClick={openContact} aria-haspopup="dialog">
-        <IconMessageCircle size={18} aria-hidden="true" />联系站长加入
+        <IconMessageCircle size={18} aria-hidden="true" />和站长聊聊
       </a>
       <dialog ref={dialog} className={s.dialog} aria-labelledby={titleId}>
         <div className={s.heading}>
-          <h2 id={titleId}>加入大互动智能体</h2>
+          <h2 id={titleId}>一起试试大互动智能体</h2>
           <button type="button" className={s.close} onClick={() => dialog.current.close()} aria-label="关闭联系方式">
             <IconX size={20} aria-hidden="true" />
           </button>
         </div>
-        <p>微信扫码或发邮件给站长，请注明「大互动{platform ? ' · ' + platform : ''}」，说说你在哪个平台创作、写什么，以及想尝试的收益方式。</p>
+        <p>我是阿燃。扫码加我微信，或发一封邮件。{platform ? `你在 ${platform} 上写些什么？` : '你平时在哪个平台创作？'} 读者最近问了你什么？</p>
         <div className={s.contact}>
           <Image unoptimized src={WECHAT_CONTACT.qr} alt={WECHAT_CONTACT.qrAlt} width={166} height={166} />
           <WeChatContact className={s.copy} />
           <a href={email}><IconMail size={16} aria-hidden="true" />{EMAIL_CONTACT.value}</a>
         </div>
-        <p className={s.note}>站长会和你确认适用的平台和安装方式。请在自己的浏览器登录，勿发送密码、验证码或密钥。</p>
+        <p className={s.note}>我会和你确认插件的安装方式。请在自己的浏览器里登录，不要发送密码、验证码或密钥。</p>
       </dialog>
     </>
   )

@@ -203,14 +203,12 @@ async function runXhsTaskNow(task, { focus = true, adoptTabId = null } = {}) {
   if (!core.taskById(task)) throw new Error("未知小红书任务");
   const openTabs = await openXhsTabs();
   if (!openTabs.length) throw new Error("请先打开小红书页面");
-  const { settings, state, scheduler: stored } = await readXhsSchedulerStorage();
+  const { state, scheduler: stored } = await readXhsSchedulerStorage();
   const scheduler = await xhsScheduler.reconcile(stored);
   const busy = xhsScheduler.busyError(scheduler);
   if (busy) return { ok: false, error: busy };
-  settings.enabled[task] = true;
-  state[task].nextAt = 0;
-  await chrome.storage.local.set({ [core.SETTINGS_KEY]: settings, [core.STATE_KEY]: state });
-  const tab = await xhsScheduler.ensureTab(task, { focus, adoptTabId: Number.isInteger(adoptTabId) ? adoptTabId : openTabs[0]?.id });
+  if (state[task].nextAt > Date.now()) return { ok: false, error: "任务冷却中，请稍后再试" };
+  const tab = await xhsScheduler.ensureTab(task, { focus, manual: true, adoptTabId: Number.isInteger(adoptTabId) ? adoptTabId : openTabs[0]?.id });
   return { ok: true, tabId: tab?.id || null, task };
 }
 async function updateXhsTaskActivity(message, sender) {
@@ -362,16 +360,10 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
         .catch((error) => sendResponse({ ok: false, error: error?.message || "清理缓存失败" }));
       return true;
     }
-    if (message?.type === "xhsia-task-set") {
+    if (message?.type === "xhsia-schedule-set") {
       serializeXhsScheduler(async () => {
-        const core = xhsTaskCore();
-        const task = String(message.task || "");
-        if (!core.taskById(task)) throw new Error("未知小红书任务");
-        const stored = await chrome.storage.local.get(core.SETTINGS_KEY);
-        const settings = core.normalizeSettings(stored[core.SETTINGS_KEY]);
-        settings.enabled[task] = Boolean(message.enabled);
-        await chrome.storage.local.set({ [core.SETTINGS_KEY]: settings });
-        if (message.enabled) await kickXhsScheduler({ prefer: task, adoptTabId: sender?.tab?.id });
+        const settings = await xhsScheduler.setSchedule(message.enabled);
+        if (settings.scheduleEnabled) await kickXhsScheduler({ adoptTabId: sender?.tab?.id });
         return { ok: true, settings };
       }).then(sendResponse).catch((error) => sendResponse({ ok: false, error: error?.message || "任务设置保存失败" }));
       return true;

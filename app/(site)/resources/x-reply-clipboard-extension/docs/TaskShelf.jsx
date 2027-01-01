@@ -1,37 +1,21 @@
-import { X_EXTENSION_TASK_GROUPS, X_EXTENSION_TASK_SHELF } from '../../../../../lib/community/xExtensionTaskShelf'
-
-const GROUPS = X_EXTENSION_TASK_GROUPS.map((group) => ({
-  ...group,
-  tasks: X_EXTENSION_TASK_SHELF.filter((task) => task.group === group.id),
-}))
+import taxonomy from '../../../../../tools/x-reply-clipboard-extension/actionTaxonomy.js'
 
 export default function TaskShelf() {
   return (
-    <div className="space-y-4" data-xrc-task-shelf>
-      {GROUPS.map((group) => (
-        <section key={group.id} className="rounded-2xl border border-[var(--site-line)] bg-[var(--site-panel)] p-4">
-          <h3 className="m-0 text-[14px] font-semibold text-[var(--site-ink)]">{group.label}</h3>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {group.tasks.map((task) => {
-              const listed = task.shelf === 'listed'
-              return (
-                <li
-                  key={task.id}
-                  className={`rounded-xl border p-3 ${listed ? 'border-[var(--site-line)] bg-[var(--site-panel-strong)]' : 'border-dashed border-[var(--site-line)] opacity-70'}`}
-                >
-                  <span className="grid gap-1">
-                    <span className="font-semibold text-[var(--site-ink)]">
-                      {task.label}
-                      <small className="ml-2 font-medium text-[var(--site-faint)]">{listed ? '在架' : '已下架'}</small>
-                    </span>
-                    <span className="text-[12px] leading-5 text-[var(--site-muted)]">{task.summary}</span>
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
+    <nav aria-label="按动作查看规则" className="divide-y divide-[var(--site-line)] rounded-2xl border border-[var(--site-line)] px-4" data-xrc-task-shelf>
+      {taxonomy.CATEGORIES.map(({ id, label, icon }) => (
+        <div key={id} className="grid grid-cols-[5rem_1fr] gap-2 py-2">
+          <a href={`#task-${id}`} className="font-semibold text-[var(--site-ink)]">
+            <span aria-hidden="true" className="mr-2">{icon}</span>{label}
+          </a>
+          <div className="flex flex-wrap gap-x-4 text-[13px]">
+            {id === 'sense' && <span>读内容、看主页、选目标，随任务执行</span>}
+            {taxonomy.TASK_FAMILIES.filter(item => item.categoryId === id).map(({ anchor, label }) => (
+              <a key={anchor} href={`#${anchor}`} className="underline decoration-[var(--site-line-strong)] underline-offset-4">{label}</a>
+            ))}
+          </div>
+        </div>
       ))}
-    </div>
+    </nav>
   )
 }

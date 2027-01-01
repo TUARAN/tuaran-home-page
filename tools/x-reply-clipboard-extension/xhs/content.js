@@ -538,12 +538,12 @@
     return state.loopPromise;
   }
 
-  async function startCommentTask() {
+  async function startCommentTask(manual = false) {
     if (state.running || state.loopPromise) return;
     if (!noteApi.isExploreFeedPath(location.pathname) && !noteApi.noteIdFromPath(location.pathname)) return;
     const stored = await storageGet("xhsiaTasks");
     const settings = globalThis.XhsInteractionTasks?.normalizeSettings(stored?.xhsiaTasks) || { enabled: { comment: true }, pace: { comment: state.pace } };
-    if (!settings.enabled.comment) return;
+    if (!manual && !settings.enabled.comment) return;
     state.pace = noteApi.scheduleProfile(settings.pace.comment).id;
     state.running = true;
     state.stopping = false;
@@ -1171,7 +1171,7 @@
     });
     chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
       if (message?.type !== "xhsia-run-task" || message.task !== "comment") return undefined;
-      ready.then(startCommentTask).then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));
+      ready.then(() => startCommentTask(message.manual)).then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));
       return true;
     });
     window.setInterval(() => {

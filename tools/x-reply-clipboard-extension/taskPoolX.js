@@ -106,7 +106,7 @@
       : focus && mode !== focus ? "等待手动任务"
       : wrongMarket ? "当前账号未使用此语言的发帖任务"
       : limit.holdReason || (!at ? "任务时段与活跃时段不重合" : "")
-        || (rule.enabled && !paused && !item.blocked && !limit.quotaReached && at <= now && !due.has(mode) ? "等待 X 排班就绪" : "");
+        || (!paused && !item.blocked && !limit.quotaReached && at <= now && !due.has(mode) ? "等待 X 排班就绪" : "");
     const reason = item.blocked || paused ? item.reason
       : !facts.pageReady ? "请打开可用的 X 页面"
       : !facts.accountMatched ? "请核对当前 X 登录账号"
@@ -119,9 +119,10 @@
     return {
       taskId: mode, label: TASK_TITLE_LABELS[mode] || mode,
       action: root.InteractionTaxonomy.labelOf("x", mode),
-      enabled: rule.enabled, enabledAt: plan.enabledAt, paused, blocked: Boolean(item.blocked), active,
+      enabled: true, enabledAt: plan.enabledAt, paused, blocked: Boolean(item.blocked), active,
       phase: live?.phase || "starting", pageReady: facts.pageReady, accountMatched: facts.accountMatched,
-      priority: rule.priority, alwaysFirst: mode === "notifications",
+      frequency: root.XrcTaskPool.frequencyLabel(rule.minGapMs, rule.pace),
+      priority: rule.priority,
       quota: limit.quota, quotaReached: limit.quotaReached, nextAt: at > now ? at : 0,
       lastRunAt: Number(item.lastRunAt) || 0, lastResult: String(item.reason || ""), reason, holdReason
     };

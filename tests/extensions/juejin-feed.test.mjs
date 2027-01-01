@@ -140,9 +140,9 @@ test('后台串行占位，跨页核验账号和目标，只有确认成功才�
       assert.match(reviewPrompt, /机械结构/)
     }
     assert.equal((await step('reserve', { ...args, account: '99' })).ok, false)
-    storage.jjiaSettings.enabled[id] = false
+    storage.jjiaSettings.scheduleEnabled = false
     assert.equal((await step('reserve', args)).ok, false)
-    storage.jjiaSettings.enabled[id] = true
+    storage.jjiaSettings.scheduleEnabled = true
     assert.equal((await step('reserve', args)).ok, true)
     assert.equal((await step('reserve', args)).ok, false)
     const confirmed = id !== 'pinLike'
@@ -343,7 +343,7 @@ test('签到已完成但运行标记残留两小时，定时和手动调度都�
     const { ctx, core, storage, clock } = fixture()
     Object.assign(storage.jjiaSettings.enabled, { checkin: true, articleLike: true })
     const day = core.dayKey(clock.now)
-    storage.jjiaState = { checkinDay: day, makeupSweepDay: day, pinPending: { marker: '待确认' }, articleLikeDaily: { day, count: 3 } }
+    storage.jjiaState = { checkinDay: day, makeupSweepDay: day, pinPending: { marker: '待确认' }, articleDaily: { day, count: 1 }, articleLikeDaily: { day, count: 3 } }
     const before = structuredClone(storage.jjiaState)
     storage.jjiaScheduler = { running: true, activeTask: 'checkin', activeAt: clock.now - 7200000, dispatchedAt: clock.now - 1700000, tabId: 1 }
     const calls = []

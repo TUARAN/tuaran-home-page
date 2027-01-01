@@ -66,7 +66,11 @@
   const ALL = Object.freeze([...CATEGORIES, MAINTAIN]);
   const category = (id) => ALL.find((item) => item.id === id) || null;
   /** 未登记的任务返回 null，由调用方决定怎么显示，不猜类别。 */
-  const categoryOf = (platform, task) => category(Object.hasOwn(TASKS[platform] || {}, task) ? TASKS[platform][task] : "");
+  const platformKey = (platform) => platform === "xhs" ? "xiaohongshu" : platform;
+  const categoryOf = (platform, task) => {
+    const tasks = TASKS[platformKey(platform)];
+    return tasks && Object.hasOwn(tasks, task) ? category(tasks[task]) : null;
+  };
   const labelOf = (platform, task) => categoryOf(platform, task)?.label || "";
 
   // Canonical action contracts shared by platform task definitions and core policy.
@@ -161,6 +165,44 @@
     const index = actionTaskIndex[platform] || null;
     return index && Object.hasOwn(index, task) ? index[task].action : "";
   };
+  // 看板和规则目录共用这层名称。执行器可以复用同一个发布/评论接口，
+  // 但问候、分享、私信等动作对用户的含义不同，仍要分开说明。
+  const TASK_FAMILIES = Object.freeze([
+    ["like", "点赞", "express", "likes"],
+    ["star", "Star 仓库", "express", "github-star"],
+    ["comment", "评论", "talk", "agent-comments"],
+    ["reply", "回复评论", "talk", "reply-notifications"],
+    ["dm", "回复私信", "talk", "reply-dm"],
+    ["broadcast", "群发粉丝私信", "talk", "csdn-broadcast"],
+    ["greeting", "社群问候", "talk", "community-copy"],
+    ["forward", "转发文章", "spread", "site-forward"],
+    ["share", "分享帖子", "spread", "community-share"],
+    ["follow", "关注", "connect", "mutual-rules"],
+    ["followBack", "回关", "connect", "mutual-followback"],
+    ["post", "发布动态", "create", "poster"],
+    ["article", "写文章草稿", "create", "write-article"],
+    ["issue", "提 Issue", "create", "github-issue"],
+    ["unfollow", "取关", "close", "cleanup-relations"],
+    ["prune", "清理内容", "close", "clean"],
+    ["visibility", "调整可见范围", "close", "xhs-private"],
+    ["checkin", "签到与补签", "maintain", "juejin-checkin"],
+  ].map(([id, label, categoryId, anchor]) => Object.freeze({ id, label, categoryId, anchor })));
+
+  const familyOverrides = {
+    x: { notifications: "reply", "notification-reply": "reply", "reply-dm": "dm",
+      "community-copy": "greeting", "site-forward": "forward", "community-share": "share" },
+    xiaohongshu: { private: "visibility" },
+    juejin: { pin: "post", "pin-post": "post", article: "article", "article-post": "article",
+      checkin: "checkin", makeupCheckin: "checkin", "daily-checkin": "checkin", "checkin-makeup": "checkin" },
+  };
+  const taskFamily = (platform, task) => {
+    const key = platformKey(platform);
+    const group = categoryOf(key, task);
+    if (!group) return null;
+    const id = familyOverrides[key]?.[task] || actionOf(key, task);
+    return TASK_FAMILIES.find(item => item.id === id && item.categoryId === group.id) || null;
+  };
+
   const taskSpec = (platform, task) => {
     const specs = FEED_ACTION_SPECS[platform] || [];
     return specs.find((spec) => spec.id === task) || null;
@@ -214,10 +256,17 @@
     return now + (code === "quota" || code === "limited" ? limitRetryMs : retryMs);
   }
 
+  // 三站旧版的“停止全部”会把清单里每一项都写成 false。单项偏好不再用于筛选。
+  function scheduleDefaults(tasks, raw) {
+    const scheduleEnabled = typeof raw?.scheduleEnabled === "boolean" ? raw.scheduleEnabled
+      : !tasks.every(({ id }) => raw?.enabled?.[id] === false);
+    return { scheduleEnabled, enabled: Object.fromEntries(tasks.map(({ id }) => [id, scheduleEnabled])) };
+  }
+
   const api = Object.freeze({
-    CATEGORIES, MAINTAIN, TASKS, category, categoryOf, labelOf,
+    CATEGORIES, MAINTAIN, TASKS, category, categoryOf, labelOf, TASK_FAMILIES, taskFamily,
     ACTIONS, FEED_ACTION_SPECS, actionDefinition, actionOf, taskSpec, taskPolicy,
-    buildActionTasks, validateActionTarget, retryAt,
+    buildActionTasks, validateActionTarget, retryAt, scheduleDefaults,
   });
   root.InteractionTaxonomy = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

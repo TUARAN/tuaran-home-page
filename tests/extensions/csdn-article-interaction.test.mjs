@@ -48,7 +48,7 @@ function backgroundFixture({ tabs = [{ id: 1, url: 'https://blog.csdn.net/' }], 
   return { ctx, storage, tabs, updates, sent, onUpdated }
 }
 
-test('CSDN 新增三张默认勾选的首页互动任务，点赞评论 50 次、关注 5 人上限', () => {
+test('CSDN 首页互动均可参与排班，点赞评论 50 次、关注 5 人上限', () => {
   const tasks = core.TASKS
   assert.deepEqual(tasks.map((task) => task.label), ['群发粉丝私信', '点赞文章', '评论文章', '关注博主'])
   assert.deepEqual(core.FEED_TASKS.map((task) => task.receipt), ['article-like', 'article-comment', 'follow-blogger'])
@@ -56,10 +56,10 @@ test('CSDN 新增三张默认勾选的首页互动任务，点赞评论 50 次�
   for (const task of tasks) assert.equal(defaults.enabled[task.id], true)
   assert.equal(defaults.pace[core.ARTICLE_LIKE_TASK], 'medium')
   assert.equal(defaults.pace[core.ARTICLE_COMMENT_TASK], 'medium')
-  const migrated = core.normalizeSettings({ enabled: { broadcast: false }, username: 'writer' })
+  const migrated = core.normalizeSettings({ enabled: { broadcast: false }, username: 'writer', broadcastNeedsPreparation: true })
   assert.equal(migrated.enabled[core.ARTICLE_LIKE_TASK], true)
   assert.equal(migrated.enabled[core.ARTICLE_COMMENT_TASK], true)
-  assert.equal(core.normalizeSettings({ enabled: { [core.ARTICLE_LIKE_TASK]: false } }).enabled[core.ARTICLE_LIKE_TASK], false)
+  assert.equal(core.normalizeSettings({ enabled: { [core.ARTICLE_LIKE_TASK]: false } }).enabled[core.ARTICLE_LIKE_TASK], true)
   assert.equal(core.normalizeSettings({ pace: { [core.ARTICLE_LIKE_TASK]: 'turbo' } }).pace[core.ARTICLE_LIKE_TASK], 'turbo')
   assert.equal(core.normalizeSettings({ pace: { [core.ARTICLE_LIKE_TASK]: 'fast' } }).pace[core.ARTICLE_COMMENT_TASK], 'medium')
   assert.equal(core.dailyLimit(core.ARTICLE_LIKE_TASK), 50)
@@ -206,7 +206,7 @@ test('CSDN 关注任务校验博主、30 分钟一次、每日 5 人上限与核
   await assert.rejects(f.ctx.runCsdnTaskNow(core.FOLLOW_TASK), /今日已达上限/)
 })
 
-test('CSDN 切换账号会暂停全部旧排班，重新排班清除待核对', async () => {
+test('CSDN 切换账号暂停全部排班，恢复不会解除待核对，更换账号不能代为解除', async () => {
   // Load with a captured listener to exercise the background message handler.
   const f2 = backgroundFixture({
     settings: { username: 'writer', enabled: { broadcast: true, 'article-like': true, 'article-comment': true } },
@@ -230,11 +230,15 @@ test('CSDN 切换账号会暂停全部旧排班，重新排班清除待核对', 
   const reply = await new Promise((resolve) => handler({ type: 'csdnia-pause-previous', previous: 'writer' }, {}, resolve))
   assert.equal(reply.ok, true)
   for (const task of core.TASKS) assert.equal(storage.csdniaSettings.enabled[task.id], false)
-  assert.equal(storage.csdniaState['article-like'].needsReview, false)
-  await ctx.saveCsdnTaskSetting(core.ARTICLE_LIKE_TASK, true, 'writer')
+  assert.equal(storage.csdniaState['article-like'].needsReview, true)
+  await ctx.setCsdnSchedule(true, 'writer')
   assert.equal(storage.csdniaSettings.enabled[core.ARTICLE_LIKE_TASK], true)
+  assert.equal(storage.csdniaState['article-like'].needsReview, true)
+  await assert.rejects(ctx.reviewCsdnTask(core.ARTICLE_LIKE_TASK, 'other'), /核对/)
+  await ctx.reviewCsdnTask(core.ARTICLE_LIKE_TASK, 'writer')
   assert.equal(storage.csdniaState['article-like'].needsReview, false)
-  await assert.rejects(ctx.saveCsdnTaskSetting(core.ARTICLE_COMMENT_TASK, true, 'other'), /核对/)
+  assert.equal(storage.csdniaState['article-like'].nextAt, 999)
+  await assert.rejects(ctx.setCsdnSchedule(true, 'other'), /核对/)
 })
 
 test('CSDN 评论结合标题摘要生成，拒绝空泛、提问和复述', async () => {

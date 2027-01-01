@@ -2420,7 +2420,6 @@
 #x-reply-clipboard-panel .xrc-task-category-badge[data-category="spread"] { --xrc-category: #0b6e8a; }
 #x-reply-clipboard-panel .xrc-task-category-badge[data-category="create"] .xrc-task-category-icon,
 #x-reply-clipboard-panel .xrc-task-category-badge[data-category="close"] .xrc-task-category-icon { border-radius: 5px; }
-#x-reply-clipboard-panel .xrc-schedule-item.is-disabled .xrc-task-category-badge { opacity: 0.78; }
 /* 上一灰 · 当前绿 · 下一/候选黄阶见下方（须压过 pulse=waiting） */
 #x-reply-clipboard-panel .xrc-schedule-item[data-phase="past"] {
   cursor: default;
@@ -4384,18 +4383,9 @@
 }
 #x-reply-clipboard-panel .xrc-home-schedule-card[data-phase="candidate"][data-warmth="4"],
 #x-reply-clipboard-panel .xrc-home-schedule-card[data-phase="candidate"][data-warmth="5"],
-#x-reply-clipboard-panel .xrc-home-schedule-card[data-phase="off"],
 #x-reply-clipboard-panel .xrc-home-schedule-card[data-placeholder="1"] {
   border-color: color-mix(in srgb, #cbd5e1 55%, var(--xrc-line));
   background: color-mix(in srgb, #f8fafc 70%, #fff);
-}
-#x-reply-clipboard-panel .xrc-home-schedule-card[data-phase="off"] .xrc-desk-phase-tag {
-  border-color: color-mix(in srgb, #94a3b8 35%, var(--xrc-line));
-  background: color-mix(in srgb, #f1f5f9 70%, #fff);
-  color: #64748b;
-}
-#x-reply-clipboard-panel .xrc-home-schedule-card[data-phase="off"] .xrc-home-schedule-card-status {
-  color: #64748b;
 }
 #x-reply-clipboard-panel .xrc-home-schedule-card[data-pulse="stopped"] .xrc-home-schedule-card-status {
   color: #b91c1c;
@@ -4629,10 +4619,8 @@
   isolation: isolate;
   overflow: visible;
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  column-gap: 8px;
-  row-gap: 0;
   min-height: 68px;
   box-sizing: border-box;
   padding: 11px 11px 10px;
@@ -4652,10 +4640,6 @@
   padding: 8px 10px;
   cursor: default;
 }
-#x-reply-clipboard-panel .xrc-schedule-board .xrc-schedule-item.is-disabled {
-  opacity: 0.62;
-  filter: saturate(0.55);
-}
 #x-reply-clipboard-panel .xrc-schedule-board .xrc-schedule-item.is-expanded {
   align-items: stretch;
   min-height: 0;
@@ -4666,38 +4650,6 @@
   border-color: color-mix(in srgb, var(--xrc-accent) 28%, var(--xrc-line));
   box-shadow: 0 1px 6px rgba(15, 20, 25, 0.04);
   outline: none;
-}
-#x-reply-clipboard-panel .xrc-schedule-card-rail {
-  display: inline-grid;
-  place-items: center;
-  align-self: start;
-  width: 20px;
-  min-height: 18px;
-  margin: 0;
-}
-#x-reply-clipboard-panel .xrc-schedule-card-enable {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 18px;
-  margin: 0;
-  cursor: pointer;
-}
-#x-reply-clipboard-panel .xrc-schedule-card-enable[hidden],
-#x-reply-clipboard-panel .xrc-schedule-card-mark[hidden] {
-  display: none !important;
-}
-#x-reply-clipboard-panel .xrc-schedule-card-enable input {
-  width: 14px;
-  height: 14px;
-  margin: 0;
-  accent-color: #0f8a72;
-  cursor: pointer;
-}
-#x-reply-clipboard-panel .xrc-schedule-card-mark {
-  width: 8px;
-  height: 8px;
-  margin: 0;
 }
 #x-reply-clipboard-panel .xrc-schedule-item-main {
   display: grid;
@@ -5868,50 +5820,19 @@
   max-width: 100%;
   margin-left: 0;
 }
-#x-reply-clipboard-panel .xrc-library-column[hidden],
 #x-reply-clipboard-panel [data-xrc-workspace-feedback][hidden] { display: none !important; }
-#x-reply-clipboard-panel .xrc-task-workspace { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 12px; align-items: stretch; }
+#x-reply-clipboard-panel .xrc-task-workspace { display: grid; grid-template-columns: minmax(0, 1fr); }
 #x-reply-clipboard-panel .xrc-task-workspace[hidden] { display: none; }
 #x-reply-clipboard-panel [data-xrc-drop] { min-width: 0; min-height: 280px; box-sizing: border-box; padding: 10px; border: 1px solid var(--xrc-line); border-radius: 12px; transition: background 120ms, border-color 120ms; }
 #x-reply-clipboard-panel [data-xrc-drop].is-drag-over { background: var(--xrc-workspace-soft); border-color: var(--xrc-accent); outline: 2px dashed var(--xrc-accent); outline-offset: -5px; }
 #x-reply-clipboard-panel .xrc-task-workspace h3 { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; color: var(--xrc-text); font: 650 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 #x-reply-clipboard-panel .xrc-task-workspace h3 small { color: var(--xrc-muted); font-size: 10px; font-weight: 400; }
 #x-reply-clipboard-panel .xrc-workspace-feedback { margin: 0 0 10px; color: var(--xrc-muted); font-size: 11px; line-height: 1.5; }
-#x-reply-clipboard-panel .xrc-library-group { display: grid; gap: 6px; }
-#x-reply-clipboard-panel .xrc-library-group + .xrc-library-group { margin-top: 12px; }
-#x-reply-clipboard-panel .xrc-library-group[hidden] { display: none; }
-#x-reply-clipboard-panel .xrc-library-group h4 { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--xrc-muted); font: 700 11px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-#x-reply-clipboard-panel .xrc-library-group h4 i { font-style: normal; }
-#x-reply-clipboard-panel .xrc-library-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-#x-reply-clipboard-panel .xrc-library-list .xrc-library-card {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-  align-items: start;
-  column-gap: 8px;
-  min-height: 68px;
-  box-sizing: border-box;
-  padding: 11px 11px 10px;
-  border: 1px solid color-mix(in srgb, var(--xrc-line) 90%, transparent);
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--xrc-mix-base) 92%, var(--xrc-soft));
-  transition: border-color 120ms ease, box-shadow 120ms ease;
-}
-#x-reply-clipboard-panel .xrc-library-list .xrc-library-card[hidden] { display: none; }
-#x-reply-clipboard-panel .xrc-library-list .xrc-library-card:hover,
-#x-reply-clipboard-panel .xrc-library-list .xrc-library-card:focus-within {
-  border-color: color-mix(in srgb, var(--xrc-accent) 28%, var(--xrc-line));
-  box-shadow: 0 1px 6px rgba(15, 20, 25, .04);
-}
-#x-reply-clipboard-panel .xrc-library-card .xrc-schedule-card-enable input { accent-color: #0f8a72; }
-#x-reply-clipboard-panel .xrc-library-card .xrc-schedule-item-status { color: var(--xrc-muted); }
 #x-reply-clipboard-panel [draggable="true"] { cursor: grab; }
 #x-reply-clipboard-panel .xrc-confirm { z-index: 100; }
 #x-reply-clipboard-panel .xrc-confirm-card { box-sizing: border-box; }
 #x-reply-clipboard-panel .xrc-confirm-card p { white-space: pre-line; }
 #x-reply-clipboard-panel .xrc-confirm-actions button { font: 600 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-@media (max-width: 580px) {
-  #x-reply-clipboard-panel .xrc-task-workspace { grid-template-columns: minmax(0, 1fr); }
-}
 
 #x-reply-clipboard-panel .xrc-draft-tools {
   display: flex;
@@ -6027,20 +5948,12 @@
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-task-workspace h3 { margin: 0 0 5px; font-size: 12px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-task-workspace h3 small { font-size: 9px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-workspace-feedback { margin: 0 0 4px; font-size: 10px; line-height: 1.4; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-library-group { gap: 3px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-library-group + .xrc-library-group { margin-top: 7px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-library-group h4 { margin: 0; font-size: 10px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-library-list { gap: 3px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-library-list .xrc-library-card { grid-template-columns: var(--ia-task-columns); column-gap: var(--ia-task-gap); min-height: var(--ia-library-height); padding: var(--ia-task-padding); border-radius: var(--ia-task-radius); }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-board [data-xrc-schedule-list] { gap: 4px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-desk-now-list { gap: 3px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-board .xrc-schedule-item { grid-template-columns: var(--ia-task-columns); column-gap: var(--ia-task-gap); min-height: var(--ia-task-height); padding: var(--ia-task-padding); border-radius: var(--ia-task-radius); }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-board .xrc-schedule-item[data-pulse="waiting"]:not([data-phase="now"]) { padding-bottom: 10px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-board .xrc-schedule-item[data-xrc-desk-now-row] { min-height: 38px; padding: 5px 7px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-board .xrc-schedule-item.is-expanded { padding-bottom: 7px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-card-rail { width: 16px; min-height: 15px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-card-enable { width: 16px; height: 15px; }
-#x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-card-enable input { width: 12px; height: 12px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-item-body { gap: 3px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-item-head { gap: 4px 6px; }
 #x-reply-clipboard-panel[data-xrc-home="agent"] .xrc-schedule-item-side { gap: 5px; min-height: 14px; margin-top: 0; }

@@ -47,7 +47,7 @@ function fixture(t) {
         .run(platform, handle, handle, i, now - 100 + i, now)
     }
   }
-  return { db, migrate, add }
+  return { db, sql, migrate, add }
 }
 
 test('公开范围来自站长名录，各平台均有显式配置', () => {
@@ -118,9 +118,34 @@ test('X 汇总、单账号和旧版日报都限制在公开范围，重复读取
 test('仅站长运维台显式申请管理数据，公开请求使用展示名单', () => {
   const route = readFileSync(new URL('../../lib/x/workbench/routes/monitor.js', import.meta.url), 'utf8')
   const ops = readFileSync(new URL('../../app/(x)/x-workbench/ops/PluginConsole.jsx', import.meta.url), 'utf8')
-  assert.match(ops, /monitor\?scope=ops/)
+  assert.match(ops, /monitor\?scope=ops&account=__all__/)
   assert.match(route, /const ops = url.searchParams.get\('scope'\) === 'ops'/)
   assert.match(route, /const owner = ops && isOwnerUser\(user\)/)
   assert.match(route, /showcase: owner \? null : showcaseAccounts\(platform\)/)
   assert.match(route, /status: 404, error: 'ACCOUNT_NOT_PUBLIC'/)
+})
+
+test('同名账号的跨平台任务池快照不能挤掉 X 设备运行状态', async t => {
+  const { db, sql, add } = fixture(t)
+  const showcase = showcaseAccounts('x').slice(0, 1)
+  add('x', showcase[0], 1)
+  const insert = sql.prepare("INSERT INTO x_extension_runtime (device_id, account_handle, flow_phase, reported_at) VALUES (?, ?, 'profile-pool', ?)")
+  for (let i = 1; i <= 31; i++) insert.run('pool-' + i, showcase[0], now)
+  for (const handles of [null, showcase]) {
+    const result = await readExtensionMonitor(db, { now, platform: 'x', showcase: handles })
+    assert.equal(result.devices[0].telemetry, true)
+  }
+})
+
+test('公开日报汇总当日全部展示设备，后台明细仍按页读取', async t => {
+  const { db, add } = fixture(t)
+  const showcase = showcaseAccounts('x').slice(0, 1)
+  for (let i = 1; i <= 21; i++) add('x', showcase[0], i)
+  add('x', 'private-user', 99)
+  const result = await readExtensionMonitor(db, { now, showcase })
+  assert.equal(result.reportTotal, 21)
+  assert.equal(publicMonitorPayload(result).reports.reduce((sum, row) => sum + row.comments, 0), 231)
+  const ops = await readExtensionMonitor(db, { now, accountHandle: '__all__' })
+  assert.equal(ops.reportTotal, 22)
+  assert.equal(ops.dailyReports.length, 20)
 })

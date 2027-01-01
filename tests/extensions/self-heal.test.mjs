@@ -107,7 +107,8 @@ test('X limits, page refusals, login pages and manual stops are never repaired',
       assert.equal(after.blocked, true)
     })
   }
-  await withChrome(SILENT_STOP, ({ healed }) => assert.equal(healed, false), { rules: { [FOLLOW]: { enabled: false } } })
+  await withChrome(SILENT_STOP, ({ healed }) => assert.equal(healed, false), { enabled: false })
+  await withChrome(SILENT_STOP, ({ healed }) => assert.equal(healed, true), { rules: { [FOLLOW]: { enabled: false } } })
 })
 
 test('a repair never closes the tab of a task that is running', async () => {

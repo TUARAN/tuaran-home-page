@@ -82,7 +82,9 @@ test('X 面板、任务货架和大互动理论都登记搜索互关任务卡', 
   assert.match(docs, /id="mutual-search"/)
   assert.match(docs, /#互关/)
   assert.match(docs, /搜索互关/)
-  assert.match(docs, /二十项/)
+  const connect = docs.split('<ActionSection id="task-connect">')[1].split('</ActionSection>')[0]
+  assert.match(connect, /id="mutual-search"[\s\S]*每轮最多关注 15 人/)
+  assert.doesNotMatch(connect, /id="mutual-unfollow"/)
 })
 
 test('搜索互关先收 #互关 推文作者，再逐个资料页关注并保留队列进度', async () => {

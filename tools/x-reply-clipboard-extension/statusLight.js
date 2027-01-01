@@ -15,7 +15,7 @@
     running: { label: "自动运行中" },
     warn: { label: "有预警" },
     stuck: { label: "需要处理" },
-    idle: { label: "未排班" }
+    idle: { label: "待命" }
   });
 
   // 卡死阈值：到期任务多久没拉起执行页、运行中的任务多久没有进度回报。

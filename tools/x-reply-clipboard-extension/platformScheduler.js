@@ -7,7 +7,7 @@
   const DISPATCH_MS = 120000;
   const RELEASE_MS = 600000;
   const PROBE_MS = 1500;
-  const IDLE = Object.freeze({ activeTask: "", running: false, activeAt: 0, dispatchedAt: 0, ownerDocument: "", poolAccount: "" });
+  const IDLE = Object.freeze({ activeTask: "", running: false, activeAt: 0, dispatchedAt: 0, ownerDocument: "", poolAccount: "", manual: false });
   const record = (value) => value && typeof value === "object" ? value : {};
 
   /**
@@ -55,6 +55,17 @@
       const stored = await chrome.storage.local.get(key);
       const next = { ...record(stored[key]), ...patch };
       await chrome.storage.local.set({ [key]: next });
+      return next;
+    }
+
+    async function setSchedule(enabled, patch = {}) {
+      if (typeof enabled !== "boolean") throw new Error("排班开关无效");
+      const { settings, state, scheduler } = await read();
+      const next = adapter.normalizeSettings({ ...settings, ...patch, scheduleEnabled: enabled }, state);
+      await chrome.storage.local.set({ [adapter.keys().settings]: next });
+      // 取消尚未开始的自动派发，运行和核对中的任务继续持有执行位。
+      if (!enabled && !scheduler.running && scheduler.activeTask && !scheduler.manual
+        && state.feedRun?.dispatch !== scheduler.dispatchedAt) await write(IDLE);
       return next;
     }
 
@@ -116,9 +127,11 @@
       return left > 0 ? `「${label}」正在等页面响应，最多还需 ${Math.ceil(left / 1000)} 秒` : "";
     }
 
-    function dispatch(tabId, task) {
+    function dispatch(tabId, task, manual = false) {
       // 不等页面回复：页面的活动上报和回调也走这条队列，等待会互相卡住。
-      try { Promise.resolve(chrome.tabs.sendMessage(tabId, adapter.message(task))).catch(() => {}); } catch { /* 页签刚关闭 */ }
+      const message = adapter.message(task);
+      if (manual) message.manual = true;
+      try { Promise.resolve(chrome.tabs.sendMessage(tabId, message)).catch(() => {}); } catch { /* 页签刚关闭 */ }
     }
 
     function onPage(tabUrl, page) {
@@ -147,7 +160,7 @@
         && adapter.nextDue({ settings, state, now: Date.now(), prefer: task }) === task;
     }
 
-    async function ensureTab(task, { focus = false, adoptTabId = null, verifiedTab = null, poolAccount = "" } = {}) {
+    async function ensureTab(task, { focus = false, adoptTabId = null, verifiedTab = null, poolAccount = "", manual = false } = {}) {
       if (!adapter.taskIds().includes(task)) throw new Error(text.unknown);
       let tab;
       if (verifiedTab) {
@@ -163,7 +176,7 @@
       const url = adapter.pageFor(task);
       const same = onPage(tab.url || "", url);
       const tabId = tab.id;
-      await write({ ...IDLE, tabId, activeTask: task, dispatchedAt: Date.now(), waiting: "", poolAccount });
+      await write({ ...IDLE, tabId, activeTask: task, dispatchedAt: Date.now(), waiting: "", poolAccount, manual });
       try {
         if (!same) tab = await chrome.tabs.update(tabId, { url, active: focus }) || { ...tab, url };
         else if (focus) tab = await chrome.tabs.update(tabId, { active: true }) || tab;
@@ -172,7 +185,7 @@
         throw error;
       }
       // 换页时等 onUpdated 完成再派发；已在目标页就立刻派发。
-      if (same) dispatch(tabId, task);
+      if (same) dispatch(tabId, task, manual);
       return tab;
     }
 
@@ -238,13 +251,13 @@
             const tab = await existingTab(scheduler);
             if (!tab || !onPage(tab.url, adapter.pageFor(scheduler.activeTask))) return;
           }
-          dispatch(tabId, scheduler.activeTask);
+          dispatch(tabId, scheduler.activeTask, scheduler.manual);
         }).catch(() => {});
       });
     }
 
     const api = Object.freeze({
-      serialize, manual, read, write, existingTab, openTabs, probe, reconcile, dispatchLeft, busyError, owns, canStart,
+      serialize, manual, read, write, setSchedule, existingTab, openTabs, probe, reconcile, dispatchLeft, busyError, owns, canStart,
       dispatch, ensureTab, kick, kickLater, install
     });
     if (adapter.poolPlatform) createPlatformScheduler.platforms.set(adapter.poolPlatform, { adapter, scheduler: api });

@@ -207,9 +207,9 @@ export default function WorkbenchClient() {
   return (
     <XPage
       active="/x-workbench"
-      title="大互动智能体"
-      kicker="创作者工具 · Chrome 插件"
-      intro="用自己的账号经营多个平台。在 X 跟进读者的评论和私信，把读者常问的问题写成掘金文章草稿。通过持续交流，发现付费咨询、内容合作等创收机会。"
+      kicker="大互动智能体 · Chrome 插件"
+      title={<>从读者的提问里<br /><span>找到合作机会</span></>}
+      intro="我会带你用智能体跟进评论和私信，把大家反复问的问题写成下一篇内容。遇到想请你帮忙的读者，我们再一起看看，怎样通过咨询或内容合作获得收益。"
       actions={(
         <>
           <CreatorJoin />
@@ -274,8 +274,8 @@ export default function WorkbenchClient() {
         </details>
         <div className={s.invite}>
           <div>
-            <h3>想用自己的账号在 {platformMeta.label} 上试试？</h3>
-            <p>联系站长确认接入方式，在自己的 Chrome 里安装插件，选择想排班的任务。你的账号不会自动列入公开展示。</p>
+            <h3>在 {platformMeta.label} 上，大家最常问你什么？</h3>
+            <p>带一个具体问题来聊聊。我会和你一起定下账号目标，试着用智能体跟进。你的账号不会自动出现在公开看板上。</p>
           </div>
           <CreatorJoin platform={platformMeta.label} />
         </div>

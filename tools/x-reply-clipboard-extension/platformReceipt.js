@@ -126,6 +126,7 @@
             platform: PLATFORM,
             extensionVersion: version,
             accountHandle,
+            pool: await root.XrcTaskPool?.heartbeatReport?.(PLATFORM, accountHandle) || undefined,
             accountProfile,
             attention: String(attention || ""),
             events: config.queue

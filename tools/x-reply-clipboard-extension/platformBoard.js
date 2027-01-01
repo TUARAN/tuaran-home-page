@@ -89,14 +89,18 @@
     return link;
   }
 
-  function taskCard(task) {
+  function taskCard(task, unified) {
     const card = el("article", "ia-task");
     card.dataset.taskCard = task.id;
-    const toggle = el("label", "ia-task-toggle");
-    const checkbox = el("input", "");
-    checkbox.type = "checkbox";
-    checkbox.setAttribute("aria-label", task.label + " 加入排班");
-    toggle.append(checkbox);
+    let checkbox;
+    if (!unified) {
+      const toggle = el("label", "ia-task-toggle");
+      checkbox = el("input", "");
+      checkbox.type = "checkbox";
+      checkbox.setAttribute("aria-label", task.label + " 加入排班");
+      toggle.append(checkbox);
+      card.append(toggle);
+    }
     const details = el("details", "");
     const summary = el("summary", "");
     const head = el("span", "ia-task-head");
@@ -124,15 +128,17 @@
     run.type = "button";
     run.dataset.taskRun = task.id;
     controls.append(run);
+    const review = unified && button("", "", () => model.onReview?.());
+    if (review) controls.append(review);
     details.append(summary, ruleLink(task.ruleId, task.label), controls);
     const orbit = el("span", "xrc-schedule-orbit-dot");
     const dots = el("span", "xrc-schedule-wait-dots");
     for (let i = 0; i < 6; i++) dots.append(el("i", ""));
     for (const decoration of [orbit, dots]) decoration.setAttribute("aria-hidden", "true");
-    card.append(toggle, details, orbit, dots);
+    card.append(details, orbit, dots);
 
     let model, enabled, saving = false;
-    checkbox.onchange = async () => {
+    if (checkbox) checkbox.onchange = async () => {
       saving = checkbox.disabled = true;
       try { await model.onToggle(checkbox.checked); }
       finally {
@@ -147,11 +153,11 @@
     function update(next, scheduled) {
       model = next;
       enabled = scheduled;
-      card.dataset.selected = String(scheduled);
+      if (checkbox) card.dataset.selected = String(scheduled);
       const activity = taskActivity(task.id, model, scheduled);
       card.dataset.running = String(activity.running);
       card.dataset.pulse = activity.pulse;
-      if (!saving) {
+      if (checkbox && !saving) {
         checkbox.checked = scheduled;
         checkbox.disabled = Boolean(model.disabled);
       }
@@ -162,30 +168,81 @@
       run.disabled = Boolean(model.disabled || activity.running || activity.opening || model.runDisabled);
       run.textContent = model.runLabel || "立即执行";
       run.setAttribute("aria-label", task.label + " " + run.textContent);
+      if (review) {
+        review.hidden = !model.onReview;
+        review.disabled = Boolean(model.reviewDisabled || activity.running || activity.opening);
+        review.textContent = model.reviewLabel || "核对结果";
+        review.setAttribute("aria-label", task.label + " " + review.textContent);
+      }
     }
     return { card, update };
   }
 
+  function scheduleHeader() {
+    const element = el("div", "ia-schedule-header");
+    const heading = el("strong", "ia-task-group");
+    const error = el("small", "");
+    error.setAttribute("role", "alert");
+    error.hidden = true;
+    const toggle = button("", "", async () => {
+      if (toggle.disabled) return;
+      saving = toggle.disabled = true;
+      error.hidden = true;
+      try { await model.onSchedule(!model.scheduleEnabled); }
+      catch (cause) {
+        error.textContent = cause?.message || "排班设置失败，请重试";
+        error.hidden = false;
+      }
+      finally {
+        saving = false;
+        toggle.disabled = Boolean(model.scheduleDisabled);
+      }
+    });
+    element.append(heading, toggle, error);
+    let model, saving = false;
+    function update(next, total) {
+      model = next;
+      heading.textContent = "全部任务 · " + total;
+      toggle.textContent = model.scheduleEnabled ? "暂停排班" : "启动排班";
+      toggle.setAttribute("aria-label", toggle.textContent + "（当前平台）");
+      toggle.disabled = saving || Boolean(model.scheduleDisabled);
+    }
+    return { element, update };
+  }
+
   // Keep details, focus and select nodes across the platform refresh timers.
-  function taskCards(container, tasks, enabled, describe) {
+  // Platforms outside the shared pool still manage per-task participation.
+  function taskCards(container, tasks, enabled, describe, schedule) {
+    const unified = Boolean(schedule);
     let list = taskLists.get(container);
-    if (!list) {
+    if (!list || list.unified !== unified) {
       container.classList.add("ia-tasks");
-      list = { rows: new Map(), headings: [el("strong", "ia-task-group"), el("strong", "ia-task-group")] };
+      container.classList.toggle("ia-unified", unified);
+      list = { unified, rows: new Map(), header: unified && scheduleHeader(),
+        headings: !unified && [el("strong", "ia-task-group"), el("strong", "ia-task-group")] };
       taskLists.set(container, list);
     }
     const children = [];
-    for (const scheduled of [true, false]) {
-      const group = tasks.filter(task => Boolean(enabled?.[task.id]) === scheduled);
-      if (!group.length) continue;
-      const heading = list.headings[Number(scheduled)];
-      heading.textContent = (scheduled ? "已排班" : "未排班") + " · " + group.length;
-      children.push(heading);
+    function appendTasks(group, scheduled) {
       for (const task of group) {
-        if (!list.rows.has(task.id)) list.rows.set(task.id, taskCard(task));
+        if (!list.rows.has(task.id)) list.rows.set(task.id, taskCard(task, unified));
         const row = list.rows.get(task.id);
         row.update(describe(task), scheduled);
         children.push(row.card);
+      }
+    }
+    if (unified) {
+      list.header.update(schedule, tasks.length);
+      children.push(list.header.element);
+      appendTasks(tasks, schedule.scheduleEnabled);
+    } else {
+      for (const scheduled of [true, false]) {
+        const group = tasks.filter(task => Boolean(enabled?.[task.id]) === scheduled);
+        if (!group.length) continue;
+        const heading = list.headings[Number(scheduled)];
+        heading.textContent = (scheduled ? "已排班" : "未排班") + " · " + group.length;
+        children.push(heading);
+        appendTasks(group, scheduled);
       }
     }
     if (children.length !== container.children.length || children.some((node, i) => container.children[i] !== node)) {
@@ -200,9 +257,8 @@
     empty: "暂无内容", waiting: "等待中", limited: "额度受限", "rate-limit": "频率受限", "ai-error": "生成失败"
   };
   const poolAccount = card => poolPlatforms[card.platform] + " · " + (card.account || "未识别账号");
-  const poolAction = card => card.action || "未分类";
-  const poolReady = card => card.enabled && !card.active && card.eligibleReason === "";
-  const poolRank = card => card.active ? 0 : poolReady(card) ? 1 : card.enabled ? 2 : 3;
+  const poolReady = card => !card.active && card.eligibleReason === "";
+  const poolRank = card => card.active ? 0 : poolReady(card) ? 1 : 2;
 
   function poolTime(at) {
     if (!at) return "";
@@ -212,30 +268,99 @@
 
   function poolCard(card, now) {
     const item = el("article", "ia-pool-card");
-    item.dataset.state = card.active ? "active" : poolReady(card) ? "ready" : card.enabled ? "waiting" : "off";
+    item.dataset.state = card.active ? "active" : poolReady(card) ? "ready" : "waiting";
     const phase = card.phase === "starting" ? "等待页面启动" : card.phase === "stopping" ? "停止中" : "执行中";
-    const status = card.active ? phase : poolReady(card) ? "可执行" : card.eligibleReason || "未参与排班";
+    const status = card.active ? phase : poolReady(card) ? "可执行" : card.eligibleReason || "未就绪";
     const head = el("div", "ia-task-head");
-    head.append(el("strong", "", card.label), el("span", "ia-task-badge", poolAction(card)), el("span", "ia-pool-status", status));
-    const facts = ["优先级 " + card.priority, "动态分 " + card.score, "额度 " + (card.quota || "—")];
+    head.append(el("strong", "", poolAccount(card)), el("span", "ia-pool-status", status));
+    const facts = [card.label];
+    if (card.frequency) facts.push("频率 " + card.frequency);
+    facts.push("额度 " + (card.quota || "—"));
     if (card.nextAt > now) facts.push((status === "冷却中" ? "冷却至 " : "下次 ") + poolTime(card.nextAt));
     const result = Object.hasOwn(poolResults, card.lastResult) ? poolResults[card.lastResult] : card.lastResult;
     const recent = ["最近", poolTime(card.lastRunAt), result || "暂无结果"].filter(Boolean).join(" ");
-    item.append(head, el("small", "", poolAccount(card)), el("small", "", facts.join(" · ")));
+    item.append(head, el("small", "", facts.join(" · ")),
+      el("small", "", "优先级 " + card.priority + " · 动态分 " + card.score));
+    const strategy = [card.strategy, card.strategyReason].filter(Boolean).join(" · ");
+    if (strategy) item.append(el("small", "ia-pool-strategy", "人设策略 · " + strategy));
     if (card.reason && card.reason !== card.lastResult && card.reason !== status) item.append(el("small", "", card.reason));
     item.append(el("small", "", recent));
     return item;
   }
 
+  // Only the read-only account cards change on refresh. Keep summaries and links focused.
+  function poolFamily(family) {
+    const section = el("section", "ia-pool-family");
+    section.dataset.family = family.id;
+    const heading = el("div", "ia-pool-family-head");
+    const title = el("h4", "");
+    heading.append(title, ruleLink(family.anchor, family.label));
+    const entries = el("div", "ia-pool-entries");
+    section.append(heading, entries);
+    function update(cards, now) {
+      const rows = cards.filter(card => card.family.id === family.id);
+      section.hidden = !rows.length;
+      title.textContent = family.label + " · " + rows.length + " 项策略";
+      entries.replaceChildren(...rows.map(card => poolCard(card, now)));
+      return rows.length ? family.label : "";
+    }
+    return { section, update };
+  }
+
+  function poolGroups(list) {
+    const { CATEGORIES, MAINTAIN, TASK_FAMILIES } = root.InteractionTaxonomy;
+    return [...CATEGORIES, MAINTAIN, { id: "unknown", label: "未分类" }].map(category => {
+      const { id } = category;
+      const extra = !CATEGORIES.includes(category);
+      const label = id === MAINTAIN.id ? "账号维护" : category.label;
+      const sense = id === "sense";
+      const row = el(sense ? "div" : "details", extra ? "ia-pool-extra" : "ia-pool-category");
+      row.dataset.category = id;
+      const title = el(sense ? "div" : "summary", "ia-pool-title");
+      const note = el("small", "");
+      title.append(el("strong", "", label), note);
+      row.append(title);
+      list.append(row);
+      const body = el("div", "ia-pool-families");
+      const families = TASK_FAMILIES.filter(family => family.categoryId === id).map(poolFamily);
+      const empty = el("small", "", category.meaning);
+      if (sense) note.textContent = "读帖、选择互动对象，作为互动前的准备";
+      else {
+        body.append(empty, ...families.map(family => family.section));
+        row.append(body);
+      }
+
+      function update(cards, selected, now) {
+        row.hidden = selected ? selected !== id : extra && !cards.length;
+        if (sense) return;
+        empty.hidden = Boolean(cards.length);
+        const names = families.map(family => family.update(cards, now)).filter(Boolean).join("、");
+        if (id === "unknown") body.replaceChildren(...cards.map(card => poolCard(card, now)));
+        note.textContent = cards.length ? [names, cards.length + " 项", cards.some(card => card.active) && "占用中"]
+          .filter(Boolean).join(" · ") : "暂无任务";
+      }
+      return { id, label, extra, row, update };
+    });
+  }
+
   // A read-only view of this browser profile. Each platform retains its own task controls.
   function taskPoolView() {
     const element = el("details", "ia-pool");
-    const summary = el("summary", "", "统一任务池 · 四个平台");
+    element.open = true;
+    const summary = el("summary", "", "统一任务池 · 七类互动");
     const filters = el("div", "ia-pool-filters");
     function filter(name) {
       const node = el("select", "");
       node.setAttribute("aria-label", "按" + name + "筛选");
-      node.onchange = paint;
+      node.onchange = () => {
+        if (node === platform.node) account.node.value = "";
+        paint();
+        list.scrollTop = 0;
+        if (node === action.node && node.value) {
+          const selected = groups.find(group => group.id === node.value);
+          if (selected.id !== "sense") selected.row.open = true;
+        }
+      };
       filters.append(node);
       let signature = "";
       function update(entries) {
@@ -253,7 +378,7 @@
       }
       return { node, update };
     }
-    const platform = filter("平台"), account = filter("账号"), action = filter("动作");
+    const action = filter("动作"), platform = filter("平台"), account = filter("账号");
     const status = el("div", "ia-head");
     const counts = el("small", "", "正在读取任务池…");
     counts.setAttribute("role", "status");
@@ -263,34 +388,53 @@
     const list = el("div", "ia-pool-list");
     list.tabIndex = 0;
     list.setAttribute("role", "region");
-    list.setAttribute("aria-label", "筛选后的任务");
+    list.setAttribute("aria-label", "按动作分类的任务和账号策略");
     filters.hidden = decision.hidden = list.hidden = true;
     const updated = el("small", "ia-pool-time");
     element.append(summary, filters, status, decision, list, updated,
-      el("small", "", "在对应平台的看板勾选任务或调整排班。"));
+      el("small", "", "筛选只影响显示。调整频率或暂停排班，请到对应平台的看板。"));
 
-    let cards = [], latest, generatedAt, lastRequest = 0, signature = "";
+    let cards = [], groups, latest, generatedAt, lastRequest = 0, signature = "";
     const accountKey = card => JSON.stringify([card.platform, card.account]);
     function paint() {
       filters.hidden = !cards.length;
       platform.update(Object.entries(poolPlatforms));
       const scope = cards.filter(card => !platform.node.value || platform.node.value === card.platform);
-      account.update(scope.map(card => [accountKey(card), poolAccount(card)]));
-      action.update(cards.map(card => [poolAction(card), poolAction(card)]));
+      const identities = scope.map(card => [accountKey(card), poolAccount(card)]);
+      // A refresh must not silently switch an account filter to a different login.
+      if (account.node.value && !identities.some(([key]) => key === account.node.value)) {
+        identities.push([account.node.value, "所选账号已离线"]);
+      }
+      account.update(identities);
+      groups ||= poolGroups(list);
+      action.update(groups.filter(group => cards.length && (!group.extra || cards.some(card => card.family.categoryId === group.id)))
+        .map(group => [group.id, group.label]));
+      const selectedId = action.node.value;
       const visible = scope.filter(card => (!account.node.value || account.node.value === accountKey(card))
-        && (!action.node.value || action.node.value === poolAction(card)))
+        && (!selectedId || selectedId === card.family.categoryId))
         .sort((a, b) => poolRank(a) - poolRank(b) || b.score - a.score);
       const selected = latest && visible.find(card => card.key === latest.key);
       decision.hidden = !selected;
       decision.textContent = selected ? ["最近调度", poolTime(latest.at), poolSources[latest.source], poolAccount(selected),
         latest.label || selected.label].filter(Boolean).join(" · ") : "";
-      const next = JSON.stringify([cards.length > 0, visible]);
+      const next = JSON.stringify([cards.length > 0, selectedId, visible]);
       if (signature === next) return;
       signature = next;
-      counts.textContent = visible.length ? "共 " + visible.length + " 项 · 可执行 " + visible.filter(poolReady).length
-        + " · 占用中 " + visible.filter(card => card.active).length : cards.length ? "没有符合筛选条件的任务" : "暂无任务";
-      list.hidden = !visible.length;
-      list.replaceChildren(...visible.map(card => poolCard(card, generatedAt)));
+      let interactions = 0;
+      const extras = [];
+      for (const group of groups) {
+        const matches = visible.filter(card => card.family.categoryId === group.id);
+        group.update(matches, selectedId, generatedAt);
+        if (!group.extra) interactions += matches.length;
+        else if (matches.length) extras.push(group.label + " " + matches.length + " 项");
+      }
+      if (selectedId === "sense") counts.textContent = "感知不单独排班";
+      else if (!visible.length) counts.textContent = cards.length ? "没有符合筛选条件的任务" : "暂无任务";
+      else counts.textContent = [
+        interactions && "互动 " + interactions + " 项", ...extras,
+        "可执行 " + visible.filter(poolReady).length, "占用中 " + visible.filter(card => card.active).length
+      ].filter(Boolean).join(" · ");
+      list.hidden = !visible.length && selectedId !== "sense";
     }
 
     // Reuse the board's refresh cycle, even if its daily totals haven't changed.
@@ -303,7 +447,9 @@
         const response = await root.chrome.runtime.sendMessage({ type: "xrc-task-pool-snapshot" });
         const pool = response?.pool;
         if (!response?.ok || !Array.isArray(pool?.cards)) throw new Error();
-        cards = pool.cards.filter(card => card && Object.hasOwn(poolPlatforms, card.platform));
+        cards = pool.cards.filter(card => card && Object.hasOwn(poolPlatforms, card.platform)).map(card => ({
+          ...card, family: root.InteractionTaxonomy.taskFamily(card.platform, card.taskId) || { categoryId: "unknown" }
+        }));
         latest = pool.decision;
         generatedAt = pool.generatedAt;
         paint();
@@ -315,14 +461,18 @@
         reload.disabled = false;
       }
     }
-    element.ontoggle = () => refresh(true);
+    element.ontoggle = () => {
+      if (!element.open) lastRequest = 0;
+      else return refresh();
+    };
     return { element, refresh };
   }
 
   function create({ metrics, element = el("section", ""), summaryClass = "", statClass = "", format = String, onDate, platform }) {
     const extra = Array.from(element.children);
     element.classList.add("ia-board");
-    element.setAttribute("aria-label", "数据统计");
+    const pool = Object.hasOwn(poolPlatforms, platform) ? taskPoolView() : null;
+    element.setAttribute("aria-label", pool ? "统一任务池和数据统计" : "数据统计");
     let selected = "", month = "", days = {}, scope = "", signature = "", note = "";
     const head = el("div", "ia-head");
     const label = el("strong", "", "数据");
@@ -355,9 +505,7 @@
     const coverage = el("summary", "");
     const cumulative = el("div", "ia-counts " + summaryClass);
     totals.append(coverage, cumulative);
-    element.replaceChildren(head, pop, identity, daily, hint, ...extra, totals);
-    const pool = Object.hasOwn(poolPlatforms, platform) ? taskPoolView() : null;
-    if (pool) element.append(pool.element);
+    element.replaceChildren(...(pool ? [pool.element] : []), head, pop, identity, daily, hint, ...extra, totals);
     element.addEventListener("keydown", event => {
       if (event.key === "Escape" && !pop.hidden) { open(false); toggle.focus(); }
     });

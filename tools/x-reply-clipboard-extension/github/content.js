@@ -30,7 +30,7 @@
     refresh();
   }
   const currentLogin = () => document.querySelector('meta[name="user-login"]')?.content || "";
-  const tasks = [{ id: "repo-star", label: "Star 仓库" }, { id: "issue-create", label: "创建 Issue" }];
+  const tasks = [{ id: "repo-star", label: "Star 仓库", ruleId: "github-star" }, { id: "issue-create", label: "创建 Issue", ruleId: "github-issue" }];
   const { thread, chips } = shell.chat(views.chat, "找仓库、查 Issue 或看排班", text => {
     if (/issue|议题/i.test(text)) return openTask("issue-create");
     if (/仓库|star/i.test(text)) return openTask("repo-star");
@@ -361,7 +361,7 @@
       paintLive();
       noteActivity(state, data, enabled);
       board.update(stored.ghiaHistory?.days || {}, login);
-      PlatformBoard.taskCards(cards, tasks.map(t => ({ ...t, ruleId: "github-tasks" })), enabled, task => {
+      PlatformBoard.taskCards(cards, tasks, enabled, task => {
         const id = task.id, entry = data(id);
         const job = pending.find(j => j.task === id);
         return { status: job ? job.status || "等待执行" : status(id), note: job?.repo || (enabled[id]

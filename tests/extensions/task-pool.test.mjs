@@ -34,20 +34,22 @@ test('统一任务池归一化四平台任务卡并保留平台与账号边界',
   assert.equal(poolApi.normalizeCard({ platform: 'x', taskId: '' }), null)
 })
 
-test('硬约束过滤掉未排班、冷却、额度、账号不匹配和平台占用', () => {
+test('忽略旧任务勾选，继续过滤暂停、冷却、额度、账号不匹配和平台占用', () => {
   const pool = samplePool({ mutual: { enabled: false } })
-  assert.equal(poolApi.eligibleReason(pool.cards.find((item) => item.taskId === 'poster-mutual'), {}, now), '未参与排班')
   assert.equal(poolApi.eligibleReason(pool.cards.find((item) => item.taskId === 'timeline'), { pageReady: false }, now), '')
   const cooling = pool.cards.find((item) => item.taskId === 'poster-mutual')
-  assert.equal(poolApi.eligibleReason({ ...cooling, enabled: true }, {}, now), '冷却中')
+  assert.equal(poolApi.eligibleReason(cooling, {}, now), '冷却中')
+  assert.equal(poolApi.eligibleReason(cooling, {}, now + 60000), '')
+  assert.equal(poolApi.eligibleReason({ ...cooling, paused: true }, {}, now), '已手动停止')
   const limited = pool.cards.find((item) => item.taskId === 'timeline')
   assert.equal(poolApi.eligibleReason({ ...limited, quotaReached: true }, {}, now), '额度已到')
   assert.equal(poolApi.eligibleReason(limited, { activePlatform: 'x' }, now), '平台执行位已占用')
   assert.equal(poolApi.eligibleReason(limited, { account: 'tuaran003' }, now), '不是当前账号')
 })
 
-test('默认选择评论回复优先，其他任务按分数与等待时长补偿', () => {
-  const pool = samplePool()
+test('按分数与等待时长补偿，同分才优先评论回复', () => {
+  assert.equal(poolApi.chooseNext(samplePool(), {}, now).taskId, 'likes-posts')
+  const pool = samplePool({ likes: { priority: 2 } })
   const first = poolApi.chooseNext(pool, {}, now)
   assert.equal(first.taskId, 'notifications')
   const noReply = poolApi.buildPool([{ platform: 'x', account: 'tarsixseveneig1', tasks: [
@@ -70,4 +72,67 @@ test('Harness 选择经过统一校验，非法选择回退而不直接执行', 
   assert.equal(cooling.reason, '冷却中')
   const unknown = poolApi.validateSelection(pool, { platform: 'x', taskId: 'not-real' }, {}, now)
   assert.equal(unknown.ok, false)
+})
+
+test('账号目标优先于定位，负向偏好只降权，同名跨平台隔离，默认均衡', () => {
+  const tasks = [{ taskId: 'poster', action: '创作', priority: 5 }, { taskId: 'comment', action: '对话', priority: 5 }]
+  const pool = poolApi.buildPool([
+    { platform: 'xhs', account: 'same', tasks, persona: { goal: '多评论，少发帖', role: '创作者' } },
+    { platform: 'x', account: 'same', tasks, persona: { goal: '学习AI', role: '创作者' } },
+    { platform: 'xhs', account: 'other', tasks },
+  ], { now })
+  assert.deepEqual(pool.cards.map(card => card.score), [1, 9, 9, 5, 5, 5])
+  assert.equal(poolApi.eligibleTasks(pool, {}, now).length, 6)
+  assert.equal(pool.cards[0].strategy, '对话优先 · 减少创作')
+  assert.equal(pool.cards[4].strategy, '均衡轮换')
+  assert.match(pool.cards[0].strategyReason, /账号目标/)
+  assert.match(pool.cards[2].strategyReason, /账号定位/)
+})
+
+test('回执仅携带近期同账号同平台任务的策略和分数，隐藏人设和任务原文', () => {
+  const pool = poolApi.buildPool([
+    { platform: 'x', account: 'Alice', persona: { goal: '优先私信 个人内容' }, tasks: [
+      { taskId: 'reply-dm', reason: '消息正文' },
+      { taskId: 'poster', holdReason: 'X 排班已暂停' },
+      { taskId: 'timeline', accountMatched: false },
+    ] },
+    { platform: 'csdn', account: 'Alice', tasks: [{ taskId: 'broadcast', blocked: true }] }
+  ], { now })
+  poolApi.remember(pool)
+  assert.deepEqual(poolApi.reportFor('x', '@alice', now), {
+    at: now, strategy: '私信优先', tasks: [
+      { id: 'reply-dm', state: 'ready', score: 9, weight: 4 },
+      { id: 'poster', state: 'paused', score: 5, weight: 0 },
+    ],
+  })
+  assert.equal(poolApi.reportFor('csdn', 'Alice', now).tasks[0].state, 'blocked')
+  assert.equal(poolApi.reportFor('x', 'other', now), null)
+  assert.equal(poolApi.reportFor('x', 'alice', now + 120001), null)
+})
+
+test('优先关注作者、少回复私信只调整对应任务，不误伤其他评论和创作', () => {
+  const pool = poolApi.buildPool([{ platform: 'x', account: 'one', persona: { goal: '优先关注作者，少回复私信' },
+    tasks: [
+      { taskId: 'mutual-targetFollow', action: '连接' }, { taskId: 'poster', action: '创作' },
+      { taskId: 'reply-dm', action: '对话' }, { taskId: 'notifications', action: '对话' },
+    ] }], { now })
+  assert.deepEqual(pool.cards.map(card => card.strategyWeight), [4, 0, -4, 0])
+  assert.equal(pool.cards[0].strategy, '连接优先 · 减少私信')
+})
+
+test('群发粉丝私信属于对话，分发、评论和一对一私信偏好不改变群发权重', () => {
+  const cards = goal => poolApi.buildPool([
+    { platform: 'csdn', account: 'writer', persona: { goal }, tasks: [
+      { taskId: 'broadcast', action: '对话' }, { taskId: 'article-comment', action: '对话' },
+    ] },
+    { platform: 'x', account: 'writer', persona: { goal }, tasks: [
+      { taskId: 'community-share', action: '传播' }, { taskId: 'reply-dm', action: '对话' },
+    ] },
+  ], { now }).cards
+  const weights = goal => cards(goal).map(card => card.strategyWeight)
+  assert.deepEqual(weights('优先分发'), [0, 0, 4, 0])
+  assert.equal(weights('多评论')[0], 0)
+  assert.deepEqual(weights('少群发粉丝私信'), [-4, 0, 0, 0])
+  assert.deepEqual(weights('优先回复私信，减少群发'), [-4, 0, 0, 4])
+  assert.equal(cards('群发私信优先')[0].strategy, '群发优先')
 })

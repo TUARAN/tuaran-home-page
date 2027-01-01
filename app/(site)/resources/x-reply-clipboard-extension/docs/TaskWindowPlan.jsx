@@ -134,7 +134,7 @@ export default function TaskWindowPlan() {
               {PANEL_SHOT_VERSIONS.map((item) => (
                 <option key={item.version} value={item.version}>
                   {item.label}
-                  {item.latest ? ' · 最新' : ''}
+                  {item.latest ? ' · 最近实拍' : ''}
                 </option>
               ))}
             </select>
@@ -142,10 +142,10 @@ export default function TaskWindowPlan() {
           <span className="text-[11px] text-[var(--site-faint)]">一账号一页签 · 串行轮班</span>
         </div>
         <h4 id="task-window-plan-title" className="mt-2 text-[15px] font-semibold text-[var(--site-ink)]">
-          面板长什么样
+          旧版面板长什么样
         </h4>
         <p className="mt-1 max-w-2xl text-[12px] leading-5 text-[var(--site-muted)]">
-          本地面板实拍按版本归档。大屏并排看全貌；小屏点选切换。默认看最新版，也可下拉对照旧版。规则以页面文字为准。
+          这些 v4 截图保留了当时的逐项勾选和拖拽操作。v6 改为按账号人设自动选择，当前看板见<a href="#tasks">第八章</a>。
         </p>
       </div>
 

@@ -857,37 +857,34 @@ test('flow overview distinguishes executing, waiting, missing, and stale tasks',
     poster: { phase: 'running', updatedAt: now - 1000 },
   } }, now)
   assert.deepEqual(JSON.parse(JSON.stringify(result.counts)), { running: 2, waiting: 1, missing: 4, stopping: 0, unknown: 1, blocked: 0 })
-  assert.equal(result.text, '4 项已排班（2 项运行中，1 项等待中，1 项需处理） · 4 项未排班')
-  assert.equal(result.scheduledCount, 4)
-  assert.equal(result.unscheduledCount, 4)
-  assert.equal(result.scheduledRunning, 2)
-  assert.equal(result.scheduledWaiting, 1)
-  assert.equal(result.scheduledNeeds, 1)
+  assert.equal(result.text, '共 8 项 · 2 项运行中 · 1 项等待中 · 1 项需处理 · 4 项已停止')
+  assert.deepEqual({ ...result.facing }, { running: 2, waiting: 1, needs: 1, stopped: 4 })
   assert.match(source, /data-xrc-flow-overview hidden/)
   assert.match(source, /function paintHomeScheduleCards\(/)
   assert.match(source, /if \(overview\) overview\.hidden = false/)
   assert.match(source, /Date\.now\(\) - Number\(task\.updatedAt \|\| 0\) < 30000/)
 })
 
-test('home schedule uses compact task-card carousel with unscheduled cards', async () => {
+test('home schedule carousel shows every candidate and marks stopped tasks', async () => {
   const source = await readFile(new URL('content.js', extensionDir), 'utf8')
   const css = await readFile(new URL('content.css', extensionDir), 'utf8')
   const definition = source.match(/  function flowTaskDot\(task, alerts, accountHandle\) \{[\s\S]*?\n  \}/)?.[0]
   assert.ok(definition)
   const context = vm.createContext({ userStateLabelForTask: (status) => status })
   vm.runInContext(`${definition}\nglobalThis.indicator = flowTaskDot`, context)
-  const missing = { key: 'timeline', label: '评论首页', status: 'missing', inSchedule: false }
-  const blocked = { key: 'notifications', label: '评论回复', status: 'blocked', inSchedule: true }
-  const stopped = { key: 'poster', label: '热点发帖', status: 'stopped', inSchedule: true }
+  const missing = { key: 'timeline', label: '评论首页', status: 'missing' }
+  const blocked = { key: 'notifications', label: '评论回复', status: 'blocked' }
+  const stopped = { key: 'poster', label: '热点发帖', status: 'stopped' }
+  const waiting = { ...missing, status: 'waiting' }
   assert.equal(context.indicator(missing, [], 'me').state, 'missing')
   assert.equal(context.indicator(blocked, [], 'me').state, 'needs')
-  assert.equal(context.indicator({ ...missing, inSchedule: true }, [], 'me').state, 'waiting')
-  assert.equal(context.indicator(stopped, [], 'me').state, 'waiting')
+  assert.equal(context.indicator(waiting, [], 'me').state, 'waiting')
+  assert.equal(context.indicator(stopped, [], 'me').state, 'missing')
   const alert = { task: 'timeline', accountHandle: 'me', message: '重试耗尽' }
   assert.equal(context.indicator(missing, [alert], 'me').state, 'missing')
-  assert.equal(context.indicator({ ...missing, inSchedule: true, status: 'waiting' }, [alert], 'me').state, 'alert')
-  assert.match(context.indicator({ ...missing, inSchedule: true, status: 'waiting' }, [alert], 'me').title, /执行报警 · 重试耗尽/)
-  assert.equal(context.indicator({ ...missing, inSchedule: true, status: 'waiting' }, [alert], 'another').state, 'waiting')
+  assert.equal(context.indicator(waiting, [alert], 'me').state, 'alert')
+  assert.match(context.indicator(waiting, [alert], 'me').title, /执行报警 · 重试耗尽/)
+  assert.equal(context.indicator(waiting, [alert], 'another').state, 'waiting')
   assert.match(source, /function flowTaskDot\(/)
   assert.doesNotMatch(source, /data-xrc-flow-dots/)
   assert.match(source, /function listHomeScheduleCardModels\(/)
@@ -897,10 +894,9 @@ test('home schedule uses compact task-card carousel with unscheduled cards', asy
   assert.match(source, /data-xrc-schedule-carousel/)
   assert.match(source, /data-xrc-schedule-dots/)
   assert.match(source, /xrc-home-schedule-card/)
-  assert.match(source, /phase === "off" \? "未排班"/)
-  assert.match(source, /phase === "off"\s*\?\s*"可添加"/)
+  assert.doesNotMatch(source, /未排班|可添加到排班|scheduleRuleEnabled/)
   assert.match(source, /展开任务卡 · \$\{model\.title\}/)
-  assert.match(source, /Keep mode for off \/ 未排班 cards/)
+  assert.match(source, /card\.dataset\.mode = key/)
   assert.match(source, /const mode = card\.dataset\.mode;\s*if \(mode\) openScheduleBoard\(mode\);/)
   assert.doesNotMatch(source, /if \(mode\) openTaskSubpage\(mode\);\s*else openScheduleBoard\(\);/)
   assert.match(css, /\.xrc-home-schedule-card \{\s*[^}]*flex: 0 0 var\(--xrc-schedule-card-width, 30%\);/)
@@ -910,7 +906,7 @@ test('home schedule uses compact task-card carousel with unscheduled cards', asy
   assert.match(css, /\.xrc-home-schedule-dots \[data-xrc-schedule-dot\]\.is-active/)
   assert.match(css, /\.xrc-home-schedule-card\[data-phase="next"\]/)
   assert.match(css, /\.xrc-home-schedule-card\[data-phase="now"\]/)
-  assert.match(css, /\.xrc-home-schedule-card\[data-phase="off"\]/)
+  assert.match(css, /\.xrc-home-schedule-card\[data-phase="candidate"\]/)
   assert.match(css, /\.xrc-home-actions \{\s*[^}]*padding-left: 0;/)
   assert.match(css, /\.xrc-task-live-main \{\s*[^}]*padding-left: 0;/)
   assert.match(css, /\.xrc-task-live-actions \{\s*[^}]*padding-left: 0;/)
@@ -941,7 +937,7 @@ test('schedule-enabled idle and gap-wait tasks face as waiting, not stopped', as
         poster: { manualStopped: true, reason: '已手动停止' },
         'likes-replies': { manualStopped: true, reason: '已手动停止' },
       },
-      rules: Object.fromEntries(modes.map((mode) => [mode, { enabled: true, priority: 5 }])),
+      rules: Object.fromEntries(modes.map((mode) => [mode, { enabled: mode !== 'notifications', priority: 5 }])),
       timeline: { future: modes.filter((mode) => mode !== 'timeline').map((mode) => ({ mode, status: 'scheduled', readyAt: now + 60000 })) },
     },
   })
@@ -952,7 +948,7 @@ test('schedule-enabled idle and gap-wait tasks face as waiting, not stopped', as
   assert.equal(result.counts.running, 1)
   assert.equal(result.counts.missing, 2)
   assert.equal(result.counts.waiting, 6)
-  assert.equal(result.text, '7 项已排班（1 项运行中，6 项等待中） · 2 项未排班')
+  assert.equal(result.text, '共 9 项 · 1 项运行中 · 6 项等待中 · 0 项需处理 · 2 项已停止')
   assert.equal(result.tasks.find((task) => task.key === 'likes-posts').status, 'waiting')
   assert.equal(result.tasks.find((task) => task.key === 'notifications').status, 'waiting')
   assert.equal(result.tasks.find((task) => task.key === 'poster').status, 'missing')
@@ -961,7 +957,7 @@ test('schedule-enabled idle and gap-wait tasks face as waiting, not stopped', as
   assert.equal(context.pulse('notifications', { current: 'timeline' }, { status: 'waiting' }), 'waiting')
 })
 
-test('flow overview counts configured tasks as scheduled even while the whole flow is paused', async () => {
+test('flow overview keeps every task visible and preserves individual stops after global resume', async () => {
   const source = await readFile(new URL('content.js', extensionDir), 'utf8')
   const definition = source.match(/  function flowTaskOverview\(runtime, now = Date\.now\(\)\) \{[\s\S]*?\n  \}/)?.[0]
   assert.ok(definition)
@@ -969,16 +965,18 @@ test('flow overview counts configured tasks as scheduled even while the whole fl
     FLOW_TASKS: [['timeline', '评论首页'], ['notifications', '评论回复'], ['kol', '评论大V']],
     FLOW_STALE_MS: 90000,
     taskSchedule: { enabled: false, items: { kol: { manualStopped: true } }, rules: {
-      timeline: { enabled: true }, notifications: { enabled: true }, kol: { enabled: true },
+      timeline: { enabled: true }, notifications: { enabled: false }, kol: { enabled: true },
     } },
   })
   vm.runInContext(`${USER_STATE_HELPERS}\n${definition}\nglobalThis.overview = flowTaskOverview`, context)
   const result = context.overview({ flow: { phase: 'paused' }, tasks: {} })
-  assert.equal(result.text, '2 项已排班（0 项运行中，2 项等待中） · 1 项未排班')
-  assert.equal(result.tasks.find((task) => task.key === 'kol').inSchedule, false)
+  assert.equal(result.text, '共 3 项 · 0 项运行中 · 0 项等待中 · 0 项需处理 · 3 项已停止')
+  context.taskSchedule.enabled = true
+  const resumed = context.overview({ tasks: {} })
+  assert.deepEqual(Array.from(resumed.tasks, task => task.status), ['waiting', 'waiting', 'missing'])
 })
 
-test('flow detail dialog lists all seven tasks using the overview statuses', async () => {
+test('flow detail dialog lists all tasks using the overview statuses', async () => {
   const source = await readFile(new URL('content.js', extensionDir), 'utf8')
   const backgroundSource = await readFile(new URL('background.js', extensionDir), 'utf8')
   const css = await readFile(new URL('content.css', extensionDir), 'utf8') + await readFile(new URL('panelFrame.css', extensionDir), 'utf8')
@@ -1022,7 +1020,7 @@ test('flow detail dialog lists all seven tasks using the overview statuses', asy
   assert.match(source, /taskSectionHead\("运行"/)
   assert.doesNotMatch(source, /data-xrc-task-config/)
   assert.doesNotMatch(source, /focusTaskScheduleConfig/)
-  assert.match(source, /xrc-schedule-card-enable/)
+  assert.doesNotMatch(source, /xrc-schedule-card-enable|data-xrc-library-enable/)
   assert.doesNotMatch(source, /scheduleCardExpandedMode/)
   assert.doesNotMatch(source, /data-xrc-schedule-expand/)
   assert.doesNotMatch(source, /xrc-schedule-card-config-go/)
@@ -1215,7 +1213,6 @@ test('flow detail dialog lists all seven tasks using the overview statuses', asy
     FLOW_TASKS: [['notifications', '回复评论'], ['timeline', '评论帖子'], ['poster-premium', '精品发帖'], ['poster', '纯文字帖'], ['likes-posts', '点赞帖子'], ['likes-replies', '点赞评论'], ['mutual-followBack', '回关粉丝'], ['mutual-targetFollow', '关注候选'], ['mutual-unfollow', '清理未回关']],
     FLOW_STALE_MS: 90000,
     TASK_MODE_LABELS: { timeline: '评论帖子', notifications: '回复评论', 'mutual-targetFollow': '关注候选' },
-    scheduleRuleEnabled: (_mode, rule) => rule?.enabled !== false,
     scheduleReadinessAt: () => 0,
     scheduleLoaded: true,
     deskHome: true,
@@ -1264,7 +1261,7 @@ test('flow detail dialog lists all seven tasks using the overview statuses', asy
   assert.equal(list.children[1].children[1].textContent, '运行中')
   assert.equal(list.children[2].children[1].textContent, '已停止')
   assert.equal(list.children[3].children[1].textContent, '需处理')
-  assert.match(total.textContent, /3 项已排班（1 项运行中，1 项等待中，1 项需处理） · 6 项未排班/)
+  assert.match(total.textContent, /共 9 项 · 1 项运行中 · 1 项等待中 · 1 项需处理 · 6 项已停止/)
   assert.equal(scheduleList.children.length, 9)
   const firstScheduleRow = scheduleList.children[0]
   assert.equal(firstScheduleRow.dataset.pulse, 'running')
@@ -1282,7 +1279,7 @@ test('flow detail dialog lists all seven tasks using the overview statuses', asy
   assert.equal(nowGo?.textContent, '查看')
   assert.equal(nowGo?.dataset.xrcInspectTask, 'notifications')
   assert.equal(scheduleList.children[0].querySelector('[data-xrc-schedule-config-open]'), null)
-  assert.ok(scheduleList.children[0].querySelector('[data-xrc-schedule-enabled]'))
+  assert.ok(scheduleList.children.every(row => !row.querySelector('[data-xrc-schedule-enabled]')))
   assert.equal(list.children[0].children[1].textContent, '等待中')
   assert.equal(list.children[3].children[1].textContent, '需处理')
   // The desk shows queue order while highlighting the next task to become eligible.
@@ -1306,7 +1303,7 @@ test('flow detail dialog lists all seven tasks using the overview statuses', asy
     timeline: { manualStopped: true },
   }
   context.taskSchedule.rules = {
-    'likes-posts': { enabled: true, priority: 3 },
+    'likes-posts': { enabled: false, priority: 3 },
     poster: { enabled: true, priority: 2 },
     notifications: { enabled: true, priority: 3 },
     timeline: { enabled: true, priority: 3 },
@@ -1337,14 +1334,14 @@ test('flow detail dialog lists all seven tasks using the overview statuses', asy
   assert.match(total.textContent, /全流程已暂停/)
   assert.match(source, /data-xrc-desk-home/)
   assert.doesNotMatch(source, /data-xrc-timeline-current/)
-  assert.match(source, /<h3>已排班 <small data-xrc-queue-count>/)
-  assert.match(source, /<h3>未排班 <small>勾选加入排班<\/small>/)
+  assert.match(source, /<h3>全部任务 <small data-xrc-queue-count>/)
+  assert.doesNotMatch(source, /data-xrc-library-list|勾选加入排班/)
   assert.match(source, /data-xrc-schedule-desk/)
   const deskStart = source.indexOf('class="xrc-body xrc-schedule-desk"')
   const deskMarkup = source.slice(deskStart, source.indexOf('data-xrc-task-subnav data-xrc-task-subpage', deskStart))
   assert.ok(deskStart >= 0 && deskMarkup.includes('data-xrc-schedule-subnav'))
   assert.doesNotMatch(deskMarkup, /data-xrc-library-toggle|收起并锁定|增减任务|data-xrc-execution-alerts|data-xrc-alerts-latest/)
-  assert.ok(deskMarkup.indexOf('aria-label="已排班"') < deskMarkup.indexOf('aria-label="未排班"'))
+  assert.match(deskMarkup, /aria-label="全部任务"/)
   assert.match(source, /plateHead\("04", "执行报警"\)/)
   assert.match(source, /data-xrc-alerts-desk/)
   assert.match(source, /data-xrc-alerts-latest/)
@@ -1553,7 +1550,7 @@ test('flow button and detail agree across active, stale, stopped, and blocked st
   context.flowStarting = false
   context.flowStopping = true
   assert.deepEqual({ label: read().label, action: read().action }, { label: '正在停止', action: '' })
-  assert.match(source, /toggle\.textContent = mode === "pause" \? "暂停全部" : "启动已选任务"/)
+  assert.match(source, /toggle\.textContent = mode === "pause" \? "暂停全部" : "启动排班"/)
   assert.match(source, /data-xrc-schedule-toggle/)
   assert.doesNotMatch(source, /data-xrc-flow-stop/)
   assert.match(source, /data-xrc-flow-hint/)
@@ -2142,7 +2139,7 @@ test('schedule card notes separate concise status from scheduling parameters', a
     '等待下次排班 · 剩余 01:00'
   )
   assert.equal(context.format({ ...task, reason: '名单为空，请先配置' }, null), '名单为空，请先配置')
-  assert.equal(context.format({ ...task, rule: { ...task.rule, enabled: false } }, null), '可添加到排班')
+  assert.equal(context.format({ ...task, rule: { ...task.rule, enabled: false } }, null), '等待安排')
   assert.equal(
     context.pastNote({ mode: 'poster', startedAt: 1, endedAt: 1, actions: 0, reason: '风控等待中' }),
     '起止：10/29 08:59–10/29 08:59｜完成：0 条帖子｜说明：风控等待中'
@@ -7930,10 +7927,10 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.equal(manifest.manifest_version, 3)
   assert.equal(manifest.name, '大互动智能体')
   const { X_EXTENSION_LATEST_VERSION } = await import('../../lib/community/xExtensionVersion.js')
-  assert.equal(X_EXTENSION_LATEST_VERSION, '5.54.0')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '6.1.0')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.match(content, /\$\{score\}分/)
-  assert.match(backgroundSource, /SCHEDULE_PRIORITY_HINT = "Harness 从统一任务池选择下一项。回退时优先评论回复，其余按分数和等待时长排序。"/)
+  assert.match(backgroundSource, /SCHEDULE_PRIORITY_HINT = "根据账号目标和定位选择任务，按动态分与等待时间轮换，同分优先评论回复。"/)
   assert.match(backgroundSource, /MAX_TASK_PRIORITY = 10/)
   assert.ok(manifest.host_permissions.includes('https://x.com/*'))
   assert.ok(manifest.host_permissions.includes('https://twitter.com/*'))
@@ -7953,10 +7950,10 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.deepEqual(manifest.content_scripts[3].js, ['vendor/x-article/format-core.js', 'vendor/x-article/x-content.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'actionTaxonomy.js', 'receipt.js', 'phrases.js', 'loop.js', 'timer.js', 'postImage.js', 'vendor/xhs-textcard/bundle.js', 'poster.js', 'kolMarketSources.js', 'leaderboard.js', 'interactionAgentPool.js', 'marketProfile.js', 'mutual.js', 'tweetPdf.js', 'autoLike.js', 'prunePosts.js', 'outcomeObserver.js', 'articleDraft.js', 'communityShare.js', 'communityCopy.js', 'kolRoster.js', 'workbenchCollector.js', 'extensionContext.js', 'bigInteractionArchive.js', 'interactionRecap.js', 'postPageMarks.js', 'panelTheme.js', 'idleTaskWindowAlert.js', 'agentPlanner.js', 'agentChat.js', 'statusLight.js', 'directMessages.js', 'content.js', 'experiments.js'])
   assert.deepEqual(manifest.permissions, ['storage', 'offscreen', 'alarms', 'tabs', 'unlimitedStorage', 'debugger', 'nativeMessaging'])
   assert.deepEqual(manifest.content_scripts[4].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'platformProfile.js', 'receipt.js', 'actionTaxonomy.js', 'platformReceipt.js', 'juejin/receipt.js', 'juejin/core.js', 'juejin/feed.js', 'juejin/content.js'])
-  assert.deepEqual(manifest.content_scripts[6].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'actionTaxonomy.js', 'platformReceipt.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/content.js'])
+  assert.deepEqual(manifest.content_scripts[6].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'platformProfile.js', 'actionTaxonomy.js', 'platformReceipt.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/content.js'])
   assert.equal(manifest.content_scripts[7].world, 'MAIN')
   assert.deepEqual(manifest.content_scripts[7].js, ['xhs/creator-main.js'])
-  assert.deepEqual(manifest.content_scripts[8].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'actionTaxonomy.js', 'platformReceipt.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/creator.js', 'xhs/manager-core.js', 'xhs/manager.js'])
+  assert.deepEqual(manifest.content_scripts[8].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'platformProfile.js', 'actionTaxonomy.js', 'platformReceipt.js', 'xhs/tasks.js', 'xhs/receipt.js', 'xhs/note.js', 'xhs/poster.js', 'xhs/docs.js', 'xhs/studio.js', 'xhs/creator.js', 'xhs/manager-core.js', 'xhs/manager.js'])
   assert.deepEqual(manifest.content_scripts[9].js, ['statusLight.js', 'panelShell.js', 'platformBoard.js', 'modelAccess.js', 'platformProfile.js', 'actionTaxonomy.js', 'platformReceipt.js', 'csdn/core.js', 'csdn/receipt.js', 'csdn/content.js'])
   assert.ok(manifest.content_scripts[9].matches.includes('https://blog.csdn.net/*'))
   assert.ok(manifest.content_scripts[9].matches.includes('https://msg.csdn.net/*'))
@@ -7970,7 +7967,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.match(catalog, /resourceKey: 'resource:x-tweet-to-pdf-extension',[\s\S]*?legacy: true/)
   assert.match(catalog, /resourceKey: 'resource:x-mutual-cleaner-extension',[\s\S]*?legacy: true/)
   assert.match(backgroundSource, /xrc-tweet-pdf-open/)
-  assert.match(backgroundSource, /RUNTIME_REPORT_MODES = Object\.freeze\(\[[\s\S]*?"notifications"[\s\S]*?"mutual-unfollow",[\s\S]*?"prune-posts", "prune-replies"\s*\]\)/)
+  assert.match(backgroundSource, /RUNTIME_REPORT_MODES = Object\.freeze\(\[\.\.\.QUEUED_TASKS\]\)/)
   assert.match(backgroundSource, /phase: "idle"/)
   assert.match(backgroundSource, /phase: "unknown"/)
   const printHtml = await readFile(new URL('pdf/print.html', extensionDir), 'utf8')
@@ -8103,7 +8100,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.match(content, /setTaskActionBusy\(/)
   assert.doesNotMatch(content, /withNavBusy\(/)
   assert.doesNotMatch(content, /data-xrc-assistant=/)
-  assert.match(content, /data-xrc-library-group/)
+  assert.doesNotMatch(content, /data-xrc-library-group/)
   assert.match(content, /data-xrc-reply-tab="timeline"/)
   assert.match(content, /data-xrc-reply-tab="notifications"/)
   assert.match(content, /data-xrc-like-tab="posts"/)
@@ -8158,7 +8155,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.doesNotMatch(content, /data-xrc-report-page|data-xrc-monitor-current|data-xrc-limit-entries|如何处理异常|限制观察/)
   assert.match(content, /class="xrc-board-data" aria-label="数据统计"/)
   assert.match(content, /data-xrc-report-open>打开看板/)
-  assert.match(content, /aria-label="看板：排班与数据。二十项任务由后台排班，共用一个执行页签"/)
+  assert.match(content, /aria-label="看板：排班与数据"/)
   assert.match(content, /<small>BOARD<\/small>\s*<strong>看板<\/strong>/)
   assert.doesNotMatch(content, /功能导航/)
   assert.doesNotMatch(content, /当前助手/)
@@ -8213,7 +8210,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.match(content, /rootSettled: false/)
   assert.match(content, /ownPost: null,\s*reply: \{ id: tweet\.id, authorHandle: tweet\.authorHandle, text: replyText \}/)
   assert.match(content, /requestedLaunch/)
-  assert.match(content, /二十项任务由后台排班，共用一个执行页签/)
+  assert.match(content, /按账号人设选择任务，共用一个执行位/)
   assert.match(content, /设置中心/)
   assert.match(content, /xrc-hub/)
   assert.match(content, /data-xrc-target-follow-handles/)
@@ -8337,7 +8334,8 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.match(resourcePage, /SOURCE_VERSION = JSON\.parse\(readFileSync\(join\(process\.cwd\(\), 'tools\/x-reply-clipboard-extension\/manifest\.json'\)/)
   assert.match(resourcePage, /DOWNLOAD_VERSION = getResourceDelivery\('resource:x-reply-clipboard-extension', 'extension-zip'\)/)
   assert.match(resourcePage, /大互动智能体插件/)
-  assert.match(resourcePage, /掘金侧签到/)
+  assert.match(resourcePage, /感知、表态、对话、传播、连接、创作、收束/)
+  assert.match(resourcePage, /签到补签单列/)
   assert.match(resourcePage, /互关浇友/)
   assert.match(resourcePage, /通知回复/)
   assert.match(resourcePage, /const VERSION_HISTORY = \[/)
@@ -8424,7 +8422,7 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.match(resourcePage, /源码 v\{SOURCE_VERSION\}/)
   assert.match(resourcePage, /<CreatorJoin \/>/)
   assert.doesNotMatch(resourcePage, /ExtensionDownloadButton|DOWNLOAD_URL|获取解密密码/)
-  assert.match(creatorJoin, /联系站长加入/)
+  assert.match(creatorJoin, /和站长聊聊/)
   assert.match(creatorJoin, /WECHAT_CONTACT\.qr/)
   assert.match(creatorJoin, /EMAIL_CONTACT\.href/)
   assert.doesNotMatch(creatorJoin, /fetch\(|resources\/deliver|method: 'POST'/)
@@ -8478,7 +8476,8 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(docsPage, /id="maintenance"/)
   assert.match(docsPage, /id="releases"/)
   assert.match(docsPage, /id="version-path"/)
-  assert.match(docsPage, /来时路 · v0 → v5/)
+  assert.match(docsPage, /来时路 · v0 → v6/)
+  assert.match(docsPage, /id: 'era-v6'/)
   assert.match(docsPage, /id: 'era-v5'/)
   assert.match(docsPage, /VERSION_ERAS/)
   assert.match(docsPage, /id: 'era-v0'/)
@@ -8516,9 +8515,9 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(docsPage, /不去别人帖子的评论区反复对话/)
   assert.match(docsPage, /换账号后按新账号重新判断/)
   assert.match(docsPage, /短、友好、自然/)
-  assert.match(docsPage, /回退排班优先执行「评论回复」/)
+  assert.match(docsPage, /同分优先「评论回复」/)
   assert.match(docsPage, /PromptVoteLedger/)
-  assert.match(docsPage, /卡片左侧勾选是否参与自动排班/)
+  assert.match(docsPage, /全部任务自动进入候选/)
   assert.match(docsPage, /点「收起」折叠/)
   assert.match(docsPage, /右侧「查看」在卡片内展开/)
   assert.match(docsPage, /点「查看规则」在新标签页定位到这项任务的规则/)
@@ -8529,7 +8528,7 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(docsPage, /完成本次全部轮次后才让出共享执行页签|完成本次全部轮次后让出共享页签/)
   assert.match(docsPage, /运行中[\s\S]*等待中[\s\S]*需处理[\s\S]*已停止/)
   assert.match(docsPage, /绿边表示运行，黄边表示等待，红边表示已停止或需处理/)
-  assert.match(docsPage, /左侧「已排班」列出已加入的任务[\s\S]*右侧「未排班」按表态、对话、传播、连接、创作、收束分组/)
+  assert.match(docsPage, /统一任务池[\s\S]*先选动作，再按平台和登录账号筛选/)
   assert.match(docsPage, /首页 04「执行报警」只显示最近一条摘要[\s\S]*按系统超限、重试耗尽、发送失败、结果未确认、记录失败归类/)
   assert.match(docsPage, /顶部圆点与整框状态边同色/)
   assert.match(docsPage, /红 &gt; 黄 &gt; 绿 &gt; 灰/)
@@ -8550,9 +8549,9 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(docsPage, /共用同一套评论限制冷却[\s\S]*第一次等待 1 小时，再次受限等待 2 小时，第三次 4 小时，第四次及以后 8 小时/)
   assert.match(docsPage, /其中一个撞到限制，三项一起等待[\s\S]*后台保存截止时间并立即让出执行位[\s\S]*有一条评论成功就清除连续受限计数/)
   assert.match(docsPage, /回关和关注候选看到速度限制，或页面已经写出超过限制、本次结束时，这次任务结束，两项一起进入 30 分钟共享冷却/)
-  assert.match(docsPage, /回退到本地规则时，已到期的「评论回复」优先执行/)
+  assert.match(docsPage, /本地回退使用最新的账号策略/)
   assert.match(docsPage, /每等待 30 分钟加 1 分，最多加 8 分/)
-  assert.match(docsPage, /发布互关帖默认参与每个 X 账号排班/)
+  assert.match(docsPage, /发布互关帖每天最多 6 条/)
   assert.doesNotMatch(docsPage, /比较有效分/)
   assert.match(docsPage, /回关粉丝只处理昵称或简介含汉字的账号/)
   assert.match(docsPage, /评论首页默认采用这组边界测试/)
@@ -8569,17 +8568,15 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(docsPage, /PostWaveTimeline/)
   assert.match(docsPage, /id="poster-wave"/)
   assert.match(docsPage, /发帖波浪时间线/)
-  assert.match(docsPage, /id: 'agent-comments', label: '评论管理', depth: 2/)
+  assert.match(docsPage, /<TaskBlock id="agent-comments"/)
   assert.match(docsPage, /id="reply-timeline"/)
   assert.match(docsPage, /id="reply-timeline"[\s\S]*一次任务会按所选速度档位生成多轮计划/)
   assert.match(docsPage, /每轮各有回复条数目标/)
   assert.match(docsPage, /正常情况下完成本次全部轮次后才让出共享执行页签/)
-  assert.match(docsPage, /id: 'poster', label: '发帖', depth: 2/)
-  assert.match(docsPage, /id: 'clean', label: '清理', depth: 2/)
-  assert.ok(docsPage.indexOf("id: 'poster'") < docsPage.indexOf("id: 'community-share'"))
-  assert.ok(docsPage.indexOf("id: 'community-share'") < docsPage.indexOf("id: 'clean'"))
-  assert.match(docsPage, /id: 'tasks', label: '第八章 各平台任务规则'/)
-  assert.ok(docsPage.indexOf("id: 'x-tasks'") < docsPage.indexOf("id: 'task-shelf'"))
+  assert.match(docsPage, /id: 'tasks', label: '第八章 统一任务看板'/)
+  assert.match(docsPage, /taxonomy\.CATEGORIES\.flatMap/)
+  assert.match(docsPage, /taxonomy\.TASK_FAMILIES\.filter/)
+  assert.match(docsPage, /id="task-spread"[\s\S]*id="community-share"[\s\S]*id="task-create"[\s\S]*id="poster"[\s\S]*id="task-close"[\s\S]*id="clean"/)
   for (const id of ['juejin-tasks', 'xhs-tasks', 'csdn-tasks']) assert.match(docsPage, new RegExp(`id="${id}"`))
   assert.match(docsPage, /id="platform-overview"/)
   assert.match(docsPage, /id: 'practice-start', heading: '入门与运行'/)
@@ -8664,7 +8661,7 @@ test('background worker keeps AI replies short and goes through one model call',
   assert.equal(background.validTaskMode('reply-dm'), 'reply-dm')
   assert.equal(background.validTaskMode('unknown'), 'timeline')
   const replyDmRule = background.defaultTaskRules()['reply-dm']
-  assert.equal(replyDmRule.enabled, false)
+  assert.equal(replyDmRule.enabled, true)
   assert.equal(replyDmRule.priority, 8)
   assert.equal(replyDmRule.minGapMs, 10 * 60 * 1000)
   assert.equal(background.taskTabUrl('notifications', 'https://x.com/home'), 'https://x.com/notifications?xrcAssistant=notifications')
@@ -8832,7 +8829,7 @@ test('single tab scheduler honors time windows, cooldowns and the premium postin
     'mutual-unfollow': { enabled: true, window: 'peak' },
   }, items: { notifications: { resumeAt: morning + 3600000 } } }
   const morningDue = background.dueTaskModes(plan, morning)
-  assert.equal(morningDue[0], 'timeline')
+  assert.equal(morningDue[0], 'reply-dm')
   assert.ok(!morningDue.includes('notifications'))
   assert.ok(!morningDue.includes('poster-premium'))
   const slotMorning = Date.parse('2026-10-28T08:05:00+08:00')
@@ -8844,10 +8841,10 @@ test('single tab scheduler honors time windows, cooldowns and the premium postin
   const oneADay = { ...plan, rules: { ...plan.rules, 'poster-premium': { enabled: true, dailyQuota: 1 } } }
   assert.ok(!background.dueTaskModes(oneADay, slotMorning).includes('poster-premium'))
   assert.ok(background.dueTaskModes(oneADay, Date.parse('2026-10-28T12:05:00+08:00')).includes('poster-premium'))
-  assert.ok(!morningDue.includes('likes-posts'))
+  assert.ok(morningDue.includes('likes-posts'))
   assert.ok(morningDue.includes('mutual-unfollow'))
   assert.ok(!background.dueTaskModes(plan, afternoon).includes('poster-premium'))
-  assert.ok(background.dueTaskModes(plan, afternoon).includes('mutual-unfollow'))
+  assert.ok(!background.dueTaskModes(plan, afternoon).includes('mutual-unfollow'))
   assert.ok(!background.dueTaskModes(plan, night).includes('poster-premium'))
   const fairPlan = { enabledAt: afternoon - 60 * 60000, rules: { notifications: { priority: 8 }, timeline: { priority: 8 }, 'likes-replies': { priority: 5, minGapMs: 0 } }, items: {
     timeline: { lastRunAt: afternoon - 60000 },
@@ -8863,10 +8860,10 @@ test('single tab scheduler honors time windows, cooldowns and the premium postin
     },
   }
   const rotated = background.dueTaskModes(sameScore, afternoon)
-  assert.ok(rotated.indexOf('notifications') < rotated.indexOf('kol'))
+  assert.ok(rotated.indexOf('kol') < rotated.indexOf('notifications'))
   sameScore.items.kol.lastRunAt = 0
   const kolNeverRan = background.dueTaskModes(sameScore, afternoon)
-  assert.ok(kolNeverRan.indexOf('notifications') < kolNeverRan.indexOf('kol'))
+  assert.ok(kolNeverRan.indexOf('kol') < kolNeverRan.indexOf('notifications'))
   sameScore.items.notifications.lastRunAt = afternoon - 5 * 60 * 60000
   sameScore.items.kol.lastRunAt = afternoon - 5 * 60 * 60000
   const exactTie = background.dueTaskModes(sameScore, afternoon)
@@ -8951,7 +8948,7 @@ test('a comment restriction runs notifications ahead of timeline and kol', () =>
 
   const notificationsOff = {
     ...restricted,
-    rules: { notifications: { enabled: false } },
+    items: { ...restricted.items, notifications: { manualStopped: true, reason: '已手动停止' } },
   }
   assert.equal(background.dueTaskModes(notificationsOff, now).filter((mode) => ['timeline', 'notifications', 'kol'].includes(mode))[0], 'timeline')
 
@@ -9082,7 +9079,7 @@ test('cleanup defaults to bounded slow segments and keeps a longer occupancy pas
   assert.ok(rules['poster-premium'].priority > rules.poster.priority)
   assert.equal(rules['poster-x'].priority, rules.poster.priority)
   assert.equal(rules.article.priority, rules.poster.priority)
-  assert.equal(rules['site-forward'].enabled, false)
+  assert.equal(rules['site-forward'].enabled, true)
   assert.equal(rules['site-forward'].priority, rules.poster.priority)
   assert.equal(rules['site-forward'].minGapMs, background.SITE_FORWARD_RETRY_MS)
   assert.equal(background.taskWindowOpen('site-forward', rules['site-forward'], Date.parse('2026-10-28T13:59:00+08:00')), false)
@@ -9097,7 +9094,7 @@ test('cleanup defaults to bounded slow segments and keeps a longer occupancy pas
   assert.equal(rules.article.minGapMs, background.articleMinGapMs('slow'))
   assert.equal(background.sliceMsForMode('article', { sliceSeconds: 30 }), background.ARTICLE_SLICE_MS)
   assert.equal(rules['poster-x'].pace, 'slow')
-  assert.equal(rules['poster-x'].enabled, false)
+  assert.equal(rules['poster-x'].enabled, true)
   assert.ok(rules.poster.priority > rules['likes-posts'].priority)
   assert.equal(rules['mutual-followBack'].priority, 7)
   assert.equal(rules['mutual-targetFollow'].priority, 7)
@@ -9131,9 +9128,9 @@ test('cleanup defaults to bounded slow segments and keeps a longer occupancy pas
 test('default schedule ranks frequent actions first and allows follow-back all day', () => {
   const now = Date.parse('2026-10-28T23:00:00+08:00')
   const rules = background.normalizedTaskRules({})
-  for (const mode of ['mutual-unfollow', 'mutual-unfollowNonSc', 'prune-posts', 'prune-replies', 'poster', 'poster-premium', 'poster-x', 'article', 'site-forward', 'community-share', 'community-copy']) {
-    assert.equal(rules[mode].enabled, false)
-    assert.equal(background.normalizedTaskRules({ [mode]: { enabled: true } })[mode].enabled, true)
+  for (const mode of Object.keys(rules)) {
+    assert.equal(rules[mode].enabled, true)
+    assert.equal(background.normalizedTaskRules({ [mode]: { enabled: false } })[mode].enabled, true)
   }
   assert.equal(rules.timeline.pace, 'boundary')
   assert.equal(rules.notifications.pace, 'boundary')
@@ -9147,8 +9144,9 @@ test('default schedule ranks frequent actions first and allows follow-back all d
   assert.equal(background.sliceMsForMode('mutual-targetFollow', { sliceSeconds: 30 }), background.TARGET_FOLLOW_SLICE_MS)
   assert.deepEqual(background.normalizeTargetFollowHandles('@Foo\n@bar ,foo'), ['Foo', 'bar'])
   assert.deepEqual(background.dueTaskModes({ enabledAt: now - 60000, rules: {}, items: {} }, now), [
-    'notifications', 'timeline', 'kol', 'mutual-followBack', 'mutual-targetFollow', 'mutual-searchFollow',
-    'likes-posts', 'likes-replies',
+    'notifications', 'reply-dm', 'timeline', 'kol', 'poster', 'poster-en', 'poster-x', 'article', 'site-forward',
+    'community-share', 'mutual-followBack', 'mutual-targetFollow', 'mutual-searchFollow', 'likes-posts',
+    'likes-replies', 'mutual-unfollow', 'mutual-unfollowNonSc', 'prune-posts', 'prune-replies',
   ])
   const recent = { enabledAt: now - 60000, rules: {}, items: { 'mutual-followBack': { lastRunAt: now - 23 * 60 * 60 * 1000 } } }
   assert.equal(background.dueTaskModes(recent, now).includes('mutual-followBack'), true)
@@ -9177,18 +9175,9 @@ test('default schedule ranks frequent actions first and allows follow-back all d
   assert.equal(background.dueTaskModes(afterDawnSession, nextDawn).includes('mutual-followBack'), true)
 })
 
-test('cleanup and posting checkboxes start unchecked unless saved choices enable them', async () => {
+test('task cards drop participation checkboxes and retain posting debug labels', async () => {
   const source = await readFile(new URL('content.js', extensionDir), 'utf8')
-  const helper = source.match(/  function scheduleRuleEnabled\(mode, rule\) \{[\s\S]*?\n  \}/)?.[0]
-  assert.ok(helper)
-  const context = vm.createContext({})
-  vm.runInContext(`${helper}\nglobalThis.enabled = scheduleRuleEnabled`, context)
-  for (const mode of ['mutual-unfollow', 'mutual-unfollowNonSc', 'prune-posts', 'prune-replies', 'poster', 'poster-premium', 'poster-x', 'article', 'site-forward', 'community-share', 'community-copy']) {
-    assert.equal(context.enabled(mode, {}), false)
-    assert.equal(context.enabled(mode, { enabled: true }), true)
-    assert.equal(context.enabled(mode, { enabled: false }), false)
-  }
-  assert.equal(context.enabled('timeline', {}), true)
+  assert.doesNotMatch(source, /scheduleRuleEnabled|xrc-schedule-card-enable|saveParticipation/)
   assert.match(source, /task\.mode === "poster-x"[\s\S]*?debugBadge\.textContent = "调试中"/)
   assert.match(source, /\["poster-x", "poster-xhs"\]\.includes\(viewKey\) \? " · 调试中"/)
 })
@@ -9734,19 +9723,24 @@ test('schedule desk records finished shifts and estimates the next ready task', 
   assert.equal(stopped.status, 'stopped')
 })
 
+function stopOtherTasks(...running) {
+  return Object.fromEntries(Object.keys(background.defaultTaskRules())
+    .filter(mode => !running.includes(mode))
+    .map(mode => [mode, { manualStopped: true, reason: '已手动停止' }]))
+}
+
 test('a waiting schedule keeps its shared tab and reuses it when the next task is due', async () => {
   const previousChrome = globalThis.chrome
   const previousDateNow = Date.now
   const now = Date.parse('2026-10-28T13:00:00+08:00')
   let clock = now
   Date.now = () => clock
-  const otherModes = ['kol', 'article', 'prune-posts', 'prune-replies', 'poster-x', 'timeline', 'notifications', 'likes-posts', 'likes-replies', 'poster-premium', 'poster-mutual', 'mutual-followBack', 'mutual-targetFollow', 'mutual-searchFollow', 'mutual-unfollow']
   const local = { xrcTaskSchedule: {
     enabled: true, strategyVersion: 4, current: '', workTabId: 11, startedAt: 0,
     priorityOrderVersion: 1, followBackNightVersion: 1, likeDetectionVersion: 2, replyRiskVersion: 1,
     cautiousQueueVersion: 1,
     rules: { poster: { enabled: true } },
-    items: { poster: { resumeAt: now + 60000 }, ...Object.fromEntries(otherModes.map((mode) => [mode, { manualStopped: true }])) },
+    items: { poster: { resumeAt: now + 60000 }, ...stopOtherTasks('poster') },
   }, xrcPluginRuntime: { tasks: {}, flow: { phase: 'running' } } }
   const session = { xrcTaskTabs: {} }
   const opened = []
@@ -9784,13 +9778,12 @@ test('a waiting schedule keeps its shared tab and reuses it when the next task i
 
 test('a schedule with a lost tab reference adopts a previously owned X tab', async () => {
   const previousChrome = globalThis.chrome
-  const otherModes = ['kol', 'article', 'prune-posts', 'prune-replies', 'poster-x', 'timeline', 'notifications', 'likes-posts', 'likes-replies', 'poster-premium', 'mutual-followBack', 'mutual-targetFollow', 'mutual-unfollow']
   const local = { xrcTaskSchedule: {
     enabled: true, strategyVersion: 4, accountHandle: 'tuaran', current: '', workTabId: 0,
     priorityOrderVersion: 1, followBackNightVersion: 1, likeDetectionVersion: 2, replyRiskVersion: 1,
     cautiousQueueVersion: 1,
     rules: { poster: { enabled: true } },
-    items: { poster: {}, ...Object.fromEntries(otherModes.map((mode) => [mode, { manualStopped: true }])) },
+    items: { poster: {}, ...stopOtherTasks('poster') },
   }, xrcPluginRuntime: { tasks: {}, flow: { phase: 'running' } } }
   const session = { xrcTaskTabs: {} }
   const opened = []
@@ -10084,8 +10077,7 @@ test('a waiting comment saves its deadline before the shared tab switches tasks'
   const local = {
     xrcTaskSchedule: {
       enabled: true, strategyVersion: 4, accountHandle: 'tuaran', current: 'timeline',
-      workTabId: firstId, startedAt: Date.now(), items: {},
-      rules: { 'poster-premium': { enabled: false }, notifications: { enabled: false } },
+      workTabId: firstId, startedAt: Date.now(), items: stopOtherTasks('timeline', 'kol'),
     },
     xrcPluginRuntime: { flow: { phase: 'running', updatedAt: Date.now() }, tasks: {
       timeline: { tabId: firstId, phase: 'paused', waitUntil: Date.now() + 3600000, detail: 'X 次数限制', updatedAt: Date.now() },
@@ -10136,13 +10128,7 @@ test('one confirmed comment keeps the tab until the full run enters its next-cyc
   const local = {
     xrcTaskSchedule: {
       enabled: true, strategyVersion: 4, current: 'timeline', workTabId: 11, startedAt: now - 5000, sliceSeconds: 30,
-      items: {
-        timeline: { sliceActions: 0 },
-        notifications: { manualStopped: true },
-        'likes-posts': { manualStopped: true }, 'likes-replies': { manualStopped: true },
-        'mutual-unfollow': { manualStopped: true }, 'mutual-followBack': { manualStopped: true },
-        poster: { manualStopped: true }, 'poster-premium': { manualStopped: true },
-      },
+      items: { ...stopOtherTasks('timeline', 'kol'), timeline: { sliceActions: 0 } },
     },
     xrcPluginRuntime: { tasks: { timeline: { tabId: 11, phase: 'running', updatedAt: now } }, flow: { phase: 'running' } },
   }
@@ -10736,11 +10722,8 @@ test('a finished notification scan reports stopped instead of staying on 启动�
     xrcTaskSchedule: {
       enabled: true, strategyVersion: 4, replyRiskVersion: 2, current: 'notifications', workTabId: 11, startedAt: now - 20_000,
       items: {
+        ...stopOtherTasks('notifications'),
         notifications: { reloadAttempts: 1, lastStartError: '执行页没有回报启动结果' },
-        timeline: { blocked: true }, kol: { blocked: true },
-        'likes-posts': { blocked: true }, 'likes-replies': { blocked: true },
-        'poster-mutual': { blocked: true }, 'mutual-searchFollow': { blocked: true },
-        'mutual-followBack': { blocked: true }, 'mutual-targetFollow': { blocked: true },
       },
     },
     xrcPluginRuntime: {
@@ -10875,11 +10858,8 @@ test('a follow page that already hit the rate limit skips instead of restarting'
       enabled: true, strategyVersion: 4, replyRiskVersion: 2, priorityOrderVersion: 3, priorityScoreVersion: 4,
       current: 'mutual-targetFollow', workTabId: 11, startedAt: now - 20_000,
       items: {
+        ...stopOtherTasks('mutual-targetFollow'),
         'mutual-targetFollow': { reloadAttempts: 1, lastStartError: '执行页没有回报启动结果' },
-        notifications: { blocked: true }, timeline: { blocked: true }, kol: { blocked: true },
-        'likes-posts': { blocked: true }, 'likes-replies': { blocked: true },
-        'poster-mutual': { blocked: true }, 'mutual-searchFollow': { blocked: true },
-        'mutual-followBack': { blocked: true },
       },
     },
     xrcPluginRuntime: {
@@ -12395,12 +12375,9 @@ test('follow-back session gap migrates weekly waits down to the target-follow ca
     assert.equal(plan.targetFollowCountVersion, 1)
     assert.equal(plan.followBackCountVersion, 1)
     assert.equal(plan.rules['mutual-followBack'].pace, 'fast')
-    assert.equal(plan.cautiousQueueVersion, 1)
-    assert.equal(plan.rules.poster.enabled, false)
-    assert.equal(plan.rules['poster-premium'].enabled, false)
-    assert.equal(plan.rules.article.enabled, false)
-    assert.equal(plan.rules['mutual-unfollow'].enabled, true)
-    assert.equal(plan.rules['mutual-unfollowNonSc'].enabled, false)
+    assert.equal(plan.taskWindowVersion, 1)
+    assert.equal(plan.rules['poster-premium'].window, 'all')
+    assert.ok(Object.values(plan.rules).every(rule => rule.enabled))
     assert.equal(plan.rules['mutual-unfollowNonSc'].minGapMs, background.UNFOLLOW_MIN_GAP_MS)
     assert.equal(plan.rules['mutual-unfollow'].minGapMs, background.UNFOLLOW_MIN_GAP_MS)
     assert.ok(plan.items['mutual-followBack'].resumeAt <= Date.now() + background.TARGET_FOLLOW_MIN_GAP_MS + 5000)
@@ -13012,11 +12989,11 @@ test('group chat sharing finds the share control immediately after bookmark', ()
   assert.equal(communityShare.findPostShareButton(article), share)
 })
 
-test('group chat sharing stays off by default and runs on the own profile', () => {
+test('group chat sharing enters the pool and runs on the own profile', () => {
   const rules = background.normalizedTaskRules({})
-  assert.equal(rules['community-share'].enabled, false)
+  assert.equal(rules['community-share'].enabled, true)
   assert.equal(rules['community-share'].priority, 7)
-  assert.equal(rules['community-copy'].enabled, false)
+  assert.equal(rules['community-copy'].enabled, true)
   assert.equal(rules['community-copy'].priority, 7)
   assert.equal(background.communityCopySlotOpen(Date.parse('2026-11-16T08:05:00+08:00')), true)
   assert.equal(background.communityCopySlotId(8 * 60 + 5), 'morning')
@@ -13377,7 +13354,6 @@ test('poster-mutual is enabled by default for every X account and limited to six
   try {
     const plan = await background.readTaskSchedule()
     assert.equal(plan.rules['poster-mutual'].enabled, true)
-    assert.equal(plan.posterMutualDefaultVersion, 1)
     assert.equal(migrated.xrcTaskSchedule.rules['poster-mutual'].enabled, true)
   } finally {
     globalThis.chrome = previousChrome

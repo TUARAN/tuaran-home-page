@@ -32,7 +32,7 @@
 
   function taskStatus(task, settings, state, scheduler) {
     if (scheduler?.activeTask === task.id && scheduler?.running) return "执行中";
-    if (!settings?.enabled?.[task.id]) return "未加入排班";
+    if (!settings.scheduleEnabled) return "自动排班已暂停";
     const nextAt = Number(state?.[task.id]?.nextAt) || 0;
     if (nextAt > Date.now()) return `下次 ${timeLeft(nextAt)}`;
     return "待执行";
@@ -51,6 +51,7 @@
     return {
       scheduler, nextAt,
       running: local,
+      runDisabled: nextAt > Date.now(),
       failed: posterFailure || lastResult === "failed",
       status: taskStatus(task, settings, state, scheduler),
       note: (local && facts.status) || last
@@ -59,8 +60,8 @@
 
   function statusSentence(settings, state) {
     const enabled = taskApi.TASKS.filter((task) => settings?.enabled?.[task.id]);
-    if (!enabled.length) return "当前没有加入排班的任务。打开看板勾选后，后台会共用一个执行页签依次运行。";
-    return `已加入排班：${enabled.map((task) => `${task.label}（${taskStatus(task, settings, state)}）`).join("、")}。`;
+    if (!enabled.length) return "小红书自动排班已暂停，可在看板恢复。";
+    return enabled.map((task) => `${task.label}（${taskStatus(task, settings, state)}）`).join("、") + "。";
   }
 
   function mount(panel, options = {}) {
@@ -93,7 +94,7 @@
     const { thread, chips } = XrcPanelShell.chat(chatView, options.inputPlaceholder || "例如：现在有哪些任务在跑", handleSubmit);
 
     const tasksView = element("div", "xhsia-tasks-view xhsia-board-view");
-    const tasksHint = element("p", "xhsia-chat-hint", "看板：排班与数据。勾选任务加入队列；后台只复用一个执行页签，完成后按到期顺序切换下一个任务。");
+    const tasksHint = element("p", "xhsia-chat-hint", "开启排班后，小红书全部任务进入统一任务池。一次只执行一个任务。");
     const board = PlatformBoard.create({
       platform: "xhs",
       metrics: [["comment", "评论"], ["post", "笔记发布"], ["visibility", "可见性调整"],
@@ -107,7 +108,11 @@
     const mineTitle = element("div", "xhsia-mine-title");
     mineTitle.append(element("small", "", "MINE"), element("strong", "", "我的"));
     const modelCard = globalThis.XrcPanelShell?.modelCard?.("xhs");
+    const profileCard = globalThis.XrcPanelShell?.profileCard?.("xhs", {
+      getAccount: () => globalThis.XhsInteractionNote?.currentUserId?.(document) || ""
+    });
     mineView.append(mineTitle);
+    if (profileCard) mineView.append(profileCard.element);
     if (modelCard) mineView.append(modelCard.element);
 
     panel.append(chatView, tasksView, mineView, tabs);
@@ -136,15 +141,14 @@
 
     function renderBoardSummary() {
       const facts = data.facts || {};
-      const enabledCount = taskApi.TASKS.filter((task) => data.settings.enabled?.[task.id]).length;
       const total = Number(facts.total ?? facts.count ?? facts.poster?.total) || 0;
       const errors = Number(facts.errors) || 0;
-      const stateLabel = facts.running ? "运行中" : "待命";
+      const stateLabel = facts.running ? "运行中" : data.settings.scheduleEnabled ? "待命" : "已暂停";
       boardSummary.replaceChildren(
         ...[
           ["累计", String(total)],
           ["异常", String(errors)],
-          ["已排班", `${enabledCount} 项`],
+          ["候选任务", `${taskApi.TASKS.length} 项`],
           ["状态", stateLabel],
         ].map(([label, value]) => {
           const item = element("div", "xhsia-board-stat");
@@ -158,11 +162,6 @@
       PlatformBoard.taskCards(cards, taskApi.TASKS, data.settings.enabled, task => ({
         ...cardState(task, data),
         pace: data.settings.pace?.[task.id] || task.defaultPace,
-        async onToggle(enabled) {
-          const result = await runtimeMessage({ type: "xhsia-task-set", task: task.id, enabled });
-          appendMessage("assistant", result.ok ? `${task.label}${enabled ? "已加入排班" : "已移出排班"}。` : (result.error || "任务设置失败"));
-          await refresh();
-        },
         async onPace(value, label) {
           const stored = await chrome.storage.local.get(taskApi.SETTINGS_KEY);
           const next = taskApi.normalizeSettings(stored?.[taskApi.SETTINGS_KEY]);
@@ -174,7 +173,14 @@
           await refresh();
         },
         onRun: () => runTask(task.id)
-      }));
+      }), {
+        scheduleEnabled: data.settings.scheduleEnabled,
+        async onSchedule(enabled) {
+          const result = await runtimeMessage({ type: "xhsia-schedule-set", enabled });
+          appendMessage("assistant", result.ok ? `小红书自动排班已${enabled ? "开启" : "暂停"}。` : (result.error || "排班设置失败"));
+          await refresh();
+        }
+      });
     }
 
     // 整框状态边：与 X 共用 statusLight.js 的级别与颜色。
@@ -215,10 +221,10 @@
             state: ok ? "ok" : (state.lastResult === "waiting" ? "waiting" : "failed"), task: item.id,
             text: `「${item.label}」上次：${RESULT_NAMES[state.lastResult] || state.lastResult}` };
         } else if (!enabledIds.length) {
-          entry = { key: "idle:none", state: "unknown", text: "当前没有加入排班的任务" };
+          entry = { key: "idle:none", state: "paused", text: "小红书自动排班已暂停" };
         } else {
           entry = { key: `idle:${enabledIds.join(",")}`, state: "unknown",
-            text: `已排班：${enabledIds.map(id => labels[id] || id).join("、")}，等待执行` };
+            text: `候选任务有${enabledIds.map(id => labels[id] || id).join("、")}，等待执行` };
         }
       }
       void activity.note(entry);
@@ -273,7 +279,7 @@
       paintStopButton();
       try {
         const result = await runtimeMessage({ type: "xhsia-stop-all" });
-        appendMessage("assistant", result?.ok ? "已停止小红书插件和自动排班。需要恢复时到看板重新勾选任务。" : (result?.error || "停止插件失败"));
+        appendMessage("assistant", result?.ok ? "已停止小红书插件和自动排班。可在看板恢复排班。" : (result?.error || "停止插件失败"));
       } finally {
         stopBusy = false;
         await refresh().catch(() => {});
@@ -299,6 +305,7 @@
       };
       renderCards();
       renderBoardSummary();
+      if (activeView === "mine") profileCard?.refresh().catch(() => {});
       if (activeView === "board") {
         try {
           const { xhsiaHistory } = await chrome.storage.local.get("xhsiaHistory");
@@ -321,7 +328,7 @@
       setView("board");
       appendMessage("user", `执行${task.label}`);
       const result = await runtimeMessage({ type: "xhsia-task-run-now", task: taskId });
-      appendMessage("assistant", result.ok ? `已把${task.label}交给后台排班，将复用一个执行页签。` : (result.error || "任务启动失败"));
+      appendMessage("assistant", result.ok ? `已启动单次任务「${task.label}」。` : (result.error || "任务启动失败"));
       await refresh();
     }
 

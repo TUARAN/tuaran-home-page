@@ -15,7 +15,7 @@ export const VISUAL_PAGES = [
   { name: 'changelog', path: '/changelog' },
 ]
 
-// 时间、计数、动图等每次都会变的区域在截图时遮住，只比较版式。
+// 时间、计数、动图等每次都会变的区域在截图时遮住，只比较版式。首页基准须在 GHA Linux 上生成或校验。
 const VOLATILE = [
   'time',
   'canvas',

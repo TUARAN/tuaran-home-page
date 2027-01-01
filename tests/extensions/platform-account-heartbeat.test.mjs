@@ -58,6 +58,7 @@ function captureContent(platform, document) {
       }
     }
   })
+  vm.runInContext(read('interactionAgentPool.js'), ctx)
   vm.runInContext(read(`${platform}/content.js`), ctx)
   return captured
 }
@@ -89,6 +90,20 @@ function toutiaoDocument({ header = null, allAnchors = [], cookie = '' } = {}) {
     }
   }
 }
+
+test('简介只看知乎本人的 ID 和头条页头的账号链接，不认昵称、推荐作者或未确认的 cookie', () => {
+  const id = 'c713c11cc0a78319d77fb47a1382e7d8'
+  const initialData = JSON.stringify({ initialState: { currentUser: { id, urlToken: 'public-alias' } } })
+  const zhihu = captureContent('zhihu', zhihuDocument({ initialData }))
+  assert.equal(zhihu.accountHandle(), 'public-alias')
+  assert.equal(zhihu.getCopyAccount(), id)
+  const byName = captureContent('zhihu', zhihuDocument({ avatar: node({ alt: '点击打开' + id + '的主页' }) }))
+  assert.equal(byName.getCopyAccount(), '')
+  const token = 'ciygyjo0gblovxloq2ifo15hvnvf8uasjrsewkd_'
+  const links = [node({ href: 'https://www.toutiao.com/c/user/token/' + token + '/' })]
+  assert.equal(captureContent('toutiao', toutiaoDocument({ allAnchors: links, cookie: 'uid_tt=' + token })).getCopyAccount(), '')
+  assert.equal(captureContent('toutiao', toutiaoDocument({ header: headerNode({ anchors: links }) })).getCopyAccount(), token)
+})
 
 test('知乎从 js-initialData 识别当前登录账号，不误取信息流作者', () => {
   const initialData = JSON.stringify({

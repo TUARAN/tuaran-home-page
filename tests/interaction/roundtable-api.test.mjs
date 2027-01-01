@@ -61,7 +61,7 @@ test('GET roundtable respects account query, legacy key, and invalid accounts', 
   )
   assert.equal(missing.status, 404)
   const missingBody = await missing.json()
-  assert.match(missingBody.message, /矿长阿富/)
+  assert.match(missingBody.message, /阿富算小账/)
 
   const bad = await handleRoundtableGet(
     new Request('https://x.2aran.com/api/interaction/roundtable?account=not-in-pool'),

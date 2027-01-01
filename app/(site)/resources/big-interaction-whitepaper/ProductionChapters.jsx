@@ -1,5 +1,6 @@
 import Link from 'next/link'
 
+import { ACCOUNT_PROJECTS } from '../../../../lib/interaction/accountMatrix.js'
 import { HARNESS_VERSION } from '../../../../lib/distribution/harness'
 import styles from './whitepaper.module.css'
 import { ChapterSection } from './ChapterSection'
@@ -124,6 +125,8 @@ export default function ProductionChapters() {
         <p>打开<a href="#tasks">统一任务看板</a>，按感知、表态、对话、传播、连接、创作、收束查找动作。比如「评论」汇总不同来源的内容。展开后可比较每个账号的策略、分数和等待原因，平台决定可用页面、频率与额度。读帖和选目标随任务进行，签到与补签另记为账号维护。</p>
         <p>同一浏览器配置文件中的 X、掘金、小红书和 CSDN 共用一个执行位。协调器先核对登录状态、时段、额度和冷却，再按账号目标选择任务。执行器复核后操作，插件通过社区回执接口写入结果。站长排班台按相同的动作汇总近期状态，日报只统计确认成功的操作，未采集不写成 0。</p>
         <p>插件是大互动智能体的执行者之一，负责高频、动作短的页面内互动；跨平台发长文由 ego lite 上的浏览器智能体执行，两者共用原则、台账与复盘。分工原因见<Link href="#executor-review">第二十三章</Link>。</p>
+        <p>同一个技术作者，在不同账号上可以回答不同的问题。读者问「这条私信该怎么回」，矿工阿三用<a href={ACCOUNT_PROJECTS.interaction.href}>大互动智能体</a>演示。有人问「试用完能写缺点吗」，阿柒就讲<a href={ACCOUNT_PROJECTS.alliance.href}>博主联盟</a>怎么约稿。遇到「这个会员值不值」，阿富先算使用次数，再说明自己和<a href={ACCOUNT_PROJECTS.recharge.href} rel="sponsored">东尼智充社</a>的推广关系。</p>
+        <p>简介写清擅长什么，给读者留一个合适的入口。评论和私信先回答对方的问题。插件「我的」按平台和登录账号显示可复制的昵称与简介，平台资料仍由本人修改。</p>
         <h3 id="operations-calendar">16.2 日历与圆桌</h3>
         <p>智能体页先选平台，再在插件现场看账号状态和实时回执。插件日历按账号和日期展示近 14 天确认回执与单日动作；每日互动前十按双向公开互动（回复、提及、引用，不含私信，排除本人）入库，记录每个账号每天的对手数、事件数和前十席位。圆桌读取这些收录记录，按日榜、周榜（周一至周日）和月榜（自然月）展示最多十位在席伙伴、累计次数、上榜天数和历史席位名单。圆桌已放在智能体页的日历区域下方；独立地址 <Link href="/roundtable">/roundtable</Link> 与旧日历地址 <code>/calendar</code> 继续指向同一份记录。</p>
         <p>未收录的日期不能当作零互动，不足十位时保留空席。席位排序来自已收录的每日互动前十，不包含未收录的互动，也不代表完整历史。</p>

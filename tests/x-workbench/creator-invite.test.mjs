@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import vm from 'node:vm'
+import { createElement } from 'react'
+import { ACCOUNT_MATRIX, ACCOUNT_PROJECTS } from '../../lib/interaction/accountMatrix.js'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { EMAIL_CONTACT, WECHAT_CONTACT } from '../../lib/site/contactChannels.js'
 import { WORKBENCH_PLATFORMS } from '../../lib/x/workbench/platforms.mjs'
@@ -72,4 +74,51 @@ test('插件介绍使用真实的七类动作和读本锚点，使用说明先�
   assert.match(visible, /你的账号不会自动公开/)
   assert.match(visible, /互动次数和粉丝数不代表收入/)
   assert.doesNotMatch(visible, /勾选任务|获取邀请码并下载|获取解密密码|X 平台的六组常用任务/)
+})
+
+test('公开简介保留真实昵称的差异，未采集账号也能展示文案，站外推广有标记', async () => {
+  const Intro = await component('(x)/x-workbench/AccountIntro.jsx', {})
+  const Monitor = await component('(x)/x-workbench/MonitorSection.jsx', {
+    './AccountIntro': Intro,
+    './api': {},
+  })
+  for (const identity of ACCOUNT_MATRIX) {
+    const profile = { displayName: '平台旧名', bio: '平台旧简介' }
+    const html = renderToStaticMarkup(createElement(Intro, { identity, profile }))
+    assert.ok(html.includes(identity.bio.replaceAll("'", '&#x27;')))
+    assert.ok(html.includes(ACCOUNT_PROJECTS[identity.project].href))
+    assert.equal(html.includes('sponsored'), identity.project === 'recharge')
+    assert.match(html, /平台昵称 · 平台旧名/)
+    assert.doesNotMatch(html, /平台旧简介/)
+    if (identity.platform === 'x') continue
+    const detail = renderToStaticMarkup(createElement(Monitor, { platform: identity.platform }))
+    assert.ok(detail.includes(identity.name))
+    assert.ok(detail.includes(identity.handle))
+    assert.match(detail, /粉丝 未采集/)
+    assert.match(detail, /关注 未采集/)
+    assert.doesNotMatch(detail, /复制昵称/)
+  }
+})
+
+test('账号矩阵能按平台筛选，按产品分组，分类数和文案随选择变化', async () => {
+  let platform = ''
+  const Matrix = await component('(x)/x-workbench/ops/AccountMatrix.jsx', {
+    react: { useState: () => [platform, value => { platform = value }] },
+  })
+  const buttons = Matrix().props.children[0].props.children[0]
+  for (const button of buttons) {
+    button.props.onClick()
+    const html = renderToStaticMarkup(Matrix())
+    const rows = ACCOUNT_MATRIX.filter(row => !platform || row.platform === platform)
+    assert.equal((html.match(/复制昵称/g) || []).length, rows.length)
+    assert.equal((html.match(/复制简介/g) || []).length, rows.length)
+    assert.equal((html.match(/复制产品链接/g) || []).length, rows.length)
+    assert.equal((html.match(/保留原名/g) || []).length, rows.filter(row => row.keepName).length)
+    for (const row of ACCOUNT_MATRIX) assert.equal(html.includes('@' + row.handle + '<'), rows.includes(row))
+    for (const [id, product] of Object.entries(ACCOUNT_PROJECTS)) {
+      const count = rows.filter(row => row.project === id).length
+      assert.equal(html.includes(product.href), count > 0)
+      if (count) assert.ok(html.includes(product.label + ' · ' + count))
+    }
+  }
 })

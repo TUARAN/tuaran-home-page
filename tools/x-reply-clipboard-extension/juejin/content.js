@@ -698,7 +698,7 @@
       renderBoardData().catch(() => ui.board.error("本机日报读取失败，请刷新页面。"));
     }
     if (next === "mine") {
-      if (typeof ui !== "undefined") ui.profileCard?.refresh?.().catch?.(() => {});
+      void reportLogin({ heartbeat: false });
       refreshModelReady().then(() => refreshPanel()).catch(() => {});
     }
   }
@@ -954,6 +954,8 @@
     settingsHeader.append(settingsTitle, back); ui.settingsPane.append(settingsHeader);
     ui.profileCard = globalThis.XrcPanelShell?.profileCard?.("juejin", {
       getAccount: () => accountHandle(),
+      getCopyAccount: () => checkingLogin ? "" : accountHandle(),
+      verifyCopyAccount: () => reportLogin({ heartbeat: false, fromCopy: true }),
       getDisplayName: () => globalThis.JuejinFeed?.currentUserProfile?.()?.displayName || "",
       getAccountLabel: () => {
         const id = accountHandle();
@@ -995,17 +997,25 @@
   }
   let loginRevision = 0;
   let loginCheckedAt = 0;
-  async function reportLogin() {
+  let checkingLogin = false;
+  async function reportLogin({ heartbeat = true, fromCopy = false } = {}) {
     const revision = ++loginRevision;
-    sessionUser = "";
+    checkingLogin = !fromCopy;
+    if (heartbeat) sessionUser = "";
+    if (!heartbeat && checkingLogin && activeView === "mine") ui.profileCard?.refresh?.().catch?.(() => {});
     try {
       const account = await globalThis.JuejinFeed?.currentUser?.();
-      if (revision !== loginRevision || !account) return;
-      sessionUser = account;
+      if (revision !== loginRevision) return false;
+      sessionUser = account || "";
       loginCheckedAt = Date.now();
-      if (typeof ui !== "undefined") ui.profileCard?.refresh?.().catch?.(() => {});
-      receipt?.heartbeat?.(account, globalThis.JuejinFeed?.currentUserProfile?.());
-    } catch { /* 登录态未确认时不续期 */ }
+    } catch {
+      if (revision !== loginRevision) return false;
+      sessionUser = "";
+    }
+    checkingLogin = false;
+    ui.profileCard?.refresh?.().catch?.(() => {});
+    if (sessionUser && heartbeat) receipt?.heartbeat?.(sessionUser, globalThis.JuejinFeed?.currentUserProfile?.());
+    return Boolean(sessionUser);
   }
   async function start() {
     // 先挂面板，再读后台状态；后台模型探测慢或失败也不影响面板出现。

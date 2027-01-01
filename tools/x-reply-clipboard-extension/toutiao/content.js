@@ -34,12 +34,12 @@
     return document.querySelector("header, [role='banner'], .header, [class*='header'], nav") || null;
   }
 
-  function profileAnchor() {
+  function profileAnchor(scopedOnly = false) {
     const scope = accountScope();
     const selector = 'a[href*="/c/user/"], a[href*="/user/token/"], a[href*="/user/"]';
     const valid = (node) => !insideFeedCard(node) && isVisible(node) && tokenFrom(node.getAttribute?.("href") || node.href || "");
     const scoped = scope ? [...scope.querySelectorAll(selector)].find(valid) : null;
-    if (scoped) return scoped;
+    if (scoped || scopedOnly) return scoped;
     return [...document.querySelectorAll(selector)]
       .filter((node) => valid(node) && (node.getBoundingClientRect?.().top ?? 999) < 240)
       .sort((left, right) => (left.getBoundingClientRect?.().top ?? 999) - (right.getBoundingClientRect?.().top ?? 999))[0] || null;
@@ -262,8 +262,12 @@
     panelId: "tia-panel",
     brandMark: "头",
     accent: "#f04142",
-    versionFallback: "6.1.0",
+    versionFallback: "6.2.0",
     accountHandle,
+    getCopyAccount() {
+      const anchor = profileAnchor(true);
+      return tokenFrom(anchor?.getAttribute?.("href") || anchor?.href || "");
+    },
     displayName,
     accountProfile,
     isFeedPage,

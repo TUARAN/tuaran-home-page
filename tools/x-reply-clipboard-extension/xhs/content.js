@@ -902,6 +902,7 @@
       globalThis.XhsInteractionDocs?.mount(panel);
       bindPanel(panel);
       globalThis.XhsStudio?.mount(panel, {
+        getCopyAccount: () => loginVisible() ? "" : noteApi.currentUserId(document),
         getFacts: () => ({
           task: "comment", status: state.status,
           page: location.pathname,

@@ -763,6 +763,7 @@
       globalThis.XhsInteractionDocs?.mount(panel);
       bindPanel(panel);
       globalThis.XhsStudio?.mount(panel, {
+        getCopyAccount: () => loggedOut() ? "" : globalThis.XhsInteractionNote.currentUserId(document),
         getFacts: () => ({
           task: "poster", status: state.status,
           page: location.pathname,

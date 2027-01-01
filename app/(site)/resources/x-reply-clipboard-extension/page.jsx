@@ -31,9 +31,14 @@ const shareText = '读者最近在问你什么？看看大互动智能体怎样�
 const VERSION_HISTORY = [
   {
     version: SOURCE_VERSION,
+    title: 'v6.2.0 本地测试 · 账号矩阵与简介',
+    description: '站长可以在「我的」按登录账号复制专属昵称和简介。账号资料不会自动写回平台。重新加载扩展并刷新页面后生效。尚未打包。',
+    current: true,
+  },
+  {
+    version: '6.1.0',
     title: 'v6.1.0 本地测试 · 七类动作统一看板',
     description: '插件、站长排班台与《大互动理论》共用七类动作。点赞、评论等任务按动作汇总，展开可对照各平台和账号的频率、策略与结果。签到补签单列。重新加载扩展并刷新站点页面后生效。尚未打包。',
-    current: true,
   },
   {
     version: '6.0.0',

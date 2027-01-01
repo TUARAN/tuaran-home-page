@@ -9546,6 +9546,7 @@
   function installAgentHost() {
     globalThis.XrcAgentHost = {
       protocol: "xrc-agent-turn/v2",
+      getCopyAccount: currentAccountHandle,
       storage: globalThis.chrome?.storage?.local || null,
       accountHandle() {
         return String(currentAccountHandle() || taskSchedule.accountHandle || "").replace(/^@/u, "");

@@ -10,6 +10,8 @@
 
 公开范围由 `lib/x/workbench/showcase.js` 指定。X 复用 `lib/interaction/agentPool.js` 的站长账号，其他平台复用公开联系渠道和已确认的展示账号。新增设备、用户绑定和心跳不扩大公开范围。设备、账号资料、日报、今日计数和趋势均按平台及展示账号过滤后再汇总。站长只有在运维台显式请求 `scope=ops` 时才能获取管理数据，普通访客即使带该参数也只能看公开信息。
 
+站长后台「账号矩阵」（`/x-workbench/ops?tab=matrix`）按产品查看和复制公开文案。站内昵称、简介、分工和产品入口由 `lib/interaction/accountMatrix.js` 维护，`keepName` 标记沿用昵称。账号以平台和登录 ID 匹配。头像、关注、粉丝和原始昵称继续读平台快照。插件「我的」仅向对应账号显示文案，复制不会回写平台或覆盖人格与记忆。评论和私信不会自动追加推广文案。
+
 X 市场规则见 `docs/specs/interaction-market-profile.md`。改池后执行 `npm run interaction:sync-agent-pool` 同步扩展。读本为大互动理论（`/theory`）、日历与圆桌，原智能体手册入口（`/docs`）跳转至《大互动理论》实践篇。
 
 账号绑定、人格与记忆、浏览器插件配对在 `/x-workbench/ops`，登录后使用。排期与海报的操作面板已下线，账号选择保留；对应的 API 与插件领取排期链路不受影响。

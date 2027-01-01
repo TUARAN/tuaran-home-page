@@ -36,6 +36,7 @@ class MiniNode {
     }
   }
 
+  replaceChildren(...nodes) { this.children = []; this.append(...nodes) }
   get firstChild() { return this.children[0] || null }
   removeChild(node) {
     const index = this.children.indexOf(node)
@@ -336,7 +337,7 @@ test('v5 home is wired without publishing or changing the writing provider order
   const catalog = await readFile(new URL('../../lib/content/resourceCatalog.js', import.meta.url), 'utf8')
   const siteVersion = await readFile(new URL('../../lib/community/xExtensionVersion.js', import.meta.url), 'utf8')
   const scripts = manifest.content_scripts[3].js
-  assert.equal(manifest.version, '6.1.0')
+  assert.equal(manifest.version, '6.2.0')
   assert.equal(manifest.name, '大互动智能体')
   assert.ok(manifest.host_permissions.some((item) => item.includes('juejin.cn')))
   assert.ok(manifest.host_permissions.some((item) => item.includes('xiaohongshu.com')))
@@ -346,7 +347,7 @@ test('v5 home is wired without publishing or changing the writing provider order
   assert.ok(scripts.indexOf('agentChat.js') < scripts.indexOf('content.js'))
   assert.ok(scripts.indexOf('experiments.js') > scripts.indexOf('content.js'))
   assert.ok(manifest.content_scripts[3].css.includes('agentChat.css'))
-  assert.match(readme, /当前本地源码为 v6\.1\.0/)
+  assert.match(readme, /当前本地源码为 v6\.2\.0/)
   assert.match(chat, /const COCKPIT_TABS = shell\.TABS/)
   assert.doesNotMatch(chat, /xrc-agent-palette|data-xrc-agent-more/)
   assert.doesNotMatch(css, /xrc-agent-palette/)
@@ -398,7 +399,7 @@ test('v5 home is wired without publishing or changing the writing provider order
   assert.match(css, /data-xrc-home="agent"\]:not\(\[data-view="collapsed"\]\) > \.xrc-workspace-nav/)
   assert.match(content, /showChat\(\)/)
   assert.match(catalog, /x-reply-clipboard-extension-v4\.15\.50\.zip/)
-  assert.match(siteVersion, /X_EXTENSION_LATEST_VERSION = '6\.1\.0'/)
+  assert.match(siteVersion, /X_EXTENSION_LATEST_VERSION = '6\.2\.0'/)
   assert.doesNotMatch(catalog, /x-reply-clipboard-extension-v5\.0\.0/)
   assert.doesNotMatch(siteVersion, /X_EXTENSION_LATEST_VERSION = '5\.0\.0'/)
 })
@@ -762,12 +763,27 @@ test('主号未保存人格时显示内置账号画像，记忆仍按账号独�
   const { chat, home } = await mountedHome(host)
   await home.listeners.click[0]({ target: home.querySelector('[data-xrc-agent-action="mine"]') })
   await new Promise((resolve) => setTimeout(resolve, 0))
+  const copy = home.querySelector('[data-xrc-account-copy]')
+  assert.equal(copy.hidden, false)
+  assert.match(textOf(copy), /矿工阿三/)
+  assert.match(textOf(copy), /大互动智能体/)
+  assert.match(textOf(copy), /复制简介/)
   const role = home.querySelector('[data-xrc-agent-persona="role"]').value
   assert.match(role, /^主号。技术作家\/个人站长/)
   assert.doesNotMatch(role, /涂智岩|2aran\.com/)
   assert.match(home.querySelector('[data-xrc-agent-persona="goal"]').value, /评论与回关做稳/)
   assert.equal(home.querySelector('[data-xrc-agent-memory-count]').textContent, '0/30')
   assert.equal(host.storage.data[chat.PROFILE_KEY], undefined)
+  host.accountHandle = () => 'TuaranX'
+  chat.sync(home, host)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.match(textOf(copy), /阿富算小账/)
+  assert.doesNotMatch(textOf(copy), /矿工阿三/)
+  assert.equal(home.querySelector('[data-xrc-agent-profile-account]').textContent, '@tuaranx')
+  assert.match(home.querySelector('[data-xrc-agent-persona="role"]').value, /社会民生/)
+  host.getCopyAccount = () => ''
+  chat.sync(home, host)
+  assert.equal(copy.hidden, true, '退出后不沿用排班里的旧账号')
 })
 
 test('我的 is a bottom tab: it shows pages, settings and version, and the head has no palette button', async () => {

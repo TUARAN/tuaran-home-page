@@ -56,14 +56,14 @@
 
 2026-12-21 16:56（北京时间）站长已把 ego lite 现场执行从 Grokbot 交给 t3 deepseek，现由「大互动插件调度专家」按本说明执行。
 
-X 平台只看这六个账号：
+X 平台只看以下六个账号。昵称以站内账号矩阵为准，核对时使用登录账号的 @handle。
 
-- @tarsixseveneig1 矿工阿三，Profile 1
-- @TuaranX 矿长阿富，Profile 2
-- @tuaran003 矿工小十三，Profile 3
-- @DrBenjamin5102 灯下掘行者，Profile 4
-- @DrBenjamin81269 矿工阿柒，Profile 5
-- @mHCncHeboklldif Lantern Vale，Profile 6
+- @tarsixseveneig1，Profile 1
+- @TuaranX，Profile 2
+- @tuaran003，Profile 3
+- @DrBenjamin5102，Profile 4
+- @DrBenjamin81269，Profile 5
+- @mHCncHeboklldif，Profile 6
 
 其他平台（掘金、小红书、CSDN）也要看设备心跳、版本和当日统计，按站点现有账号和设备核对；未接入、没有页面或无法确认的如实写未核到。
 

@@ -1148,11 +1148,18 @@
     return Boolean(drawer && drawer.hidden !== true);
   }
 
+  function paintMineCopy(rootNode) {
+    const host = hosts.get(rootNode);
+    const read = () => host?.getCopyAccount ? host.getCopyAccount() : currentAccount(host);
+    shell.paintAccountCopy?.(rootNode.querySelector?.("[data-xrc-account-copy]"), "x", read);
+  }
+
   function paintProfile(rootNode, profiles, account, { fields = true, note = "" } = {}) {
     const key = accountKey(account);
     const profile = profileOf(profiles, key);
     const tag = rootNode.querySelector?.("[data-xrc-agent-profile-account]");
     if (tag) tag.textContent = key ? `@${key}` : "未读到账号";
+    paintMineCopy(rootNode);
     if (fields) {
       for (const field of ["role", "goal", "tone"]) {
         const input = rootNode.querySelector?.(`[data-xrc-agent-persona="${field}"]`);
@@ -1602,7 +1609,10 @@
     const body = el("div", "xrc-agent-mine-body");
 
     const who = mineSection("account", "当前账号", "", "persona").section;
-    who.append(chromeReadout("xrc-agent-menu-meta"));
+    const copy = el("div", "iaf-account-copy");
+    copy.setAttribute("data-xrc-account-copy", "");
+    setHidden(copy, true);
+    who.append(chromeReadout("xrc-agent-menu-meta"), copy);
 
     const personaBlock = mineSection("profile", "人格", "", "spark");
     const persona = personaBlock.section;
@@ -1711,6 +1721,7 @@
     setHidden(rootNode.querySelector("[data-xrc-agent-activity]"), true);
     setMine(rootNode, true);
     paintTheme(rootNode);
+    paintMineCopy(rootNode);
     const profiles = await profilesOf(rootNode, host);
     paintProfile(rootNode, profiles, currentAccount(host));
     paintProfileButton(rootNode);
@@ -2101,13 +2112,18 @@
     else paintStrip(strip, { account }, rootNode);
     paintBand(rootNode, host, view);
     paintAccountReadout(rootNode, account);
+    if (profileOpen(rootNode)) paintMineCopy(rootNode);
     mirrorChrome(rootNode);
     paintRail(rootNode);
     noteMainStatus(rootNode, host);
     // Switching X accounts switches the memory card with it.
     const memoryAccount = currentAccount(host);
     if (rootNode.dataset.xrcAgentMemoryAccount !== memoryAccount) {
-      profilesOf(rootNode, host).then((profiles) => paintMemoryCard(rootNode, profiles, memoryAccount)).catch(() => {});
+      profilesOf(rootNode, host).then((profiles) => {
+        if (currentAccount(host) !== memoryAccount) return;
+        if (profileOpen(rootNode)) paintProfile(rootNode, profiles, memoryAccount);
+        else paintMemoryCard(rootNode, profiles, memoryAccount);
+      }).catch(() => {});
     }
   }
 

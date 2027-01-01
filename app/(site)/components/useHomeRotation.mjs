@@ -42,6 +42,7 @@ export function useHomeRotation(count, stopped, mobile = false) {
     let timer
     function syncRotation() {
       window.clearInterval(timer)
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
       if (viewport.matches === mobile && !document.hidden) {
         timer = window.setInterval(() => move(1), 4000)
       }

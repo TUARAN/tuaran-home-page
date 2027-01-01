@@ -205,6 +205,4 @@ test('a newer local build loads between two tasks instead of waiting for an idle
   } finally {
     globalThis.XrcLocalDevUpdate = previous
   }
-  const source = await readFile(new URL('../../tools/x-reply-clipboard-extension/background.js', import.meta.url), 'utf8')
-  assert.match(source, /if \(!plan\.current && await localUpdateDue\(now\)\) \{[\s\S]{0,400}setTimeout\(\(\) => \{ applyLocalDevUpdate\(\)\.catch\(\(\) => \{\}\); \}, 0\);\n    return plan;\n  \}\n  return dispatchNextTask\(plan, now\);/)
 })

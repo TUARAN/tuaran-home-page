@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import test from 'node:test'
 const source = readFileSync(new URL('../../tools/x-reply-clipboard-extension/background.js', import.meta.url), 'utf8')
-const fn = source.slice(source.indexOf('async function runWorkbenchSchedule()'), source.indexOf('function tickWorkbenchSchedule()'))
+const fn = source.slice(source.indexOf('async function runWorkbenchSchedule('), source.indexOf('function tickWorkbenchSchedule()'))
 function setup(over = {}) {
   const requests = [], messages = []
   const storage = { xrcWorkbenchCredential: { token: 'token', expiresAt: Date.now() + 100000 } }
   const plan = { enabled: true, accountHandle: 'foo', current: '', items: {} }
   const context = {
     Date, fetch() {}, SLICE_YIELD_COOLDOWN_MS: 60000, POST_TASKS: ['poster'],
+    sameAccount: (a, b) => a.toLowerCase() === b.toLowerCase(),
     readTaskSchedule: async () => plan, savedAccountHandle: async () => 'foo',
     readPluginRuntime: async () => ({ tasks: {} }),
     dueTaskModes: () => ['poster'], scheduleEngine: () => ({ coolingHoldReason: () => '' }),
@@ -46,4 +47,13 @@ test('云端租约回收同一排期后，本机不会重复发送', async () =>
   await s.run()
   assert.equal(s.messages.some(m => m.type === 'xrc-workbench-publish'), false)
   assert.equal(s.requests.at(-1).payload.ok, false)
+})
+
+test('工作台仅领取任务池核对过的登录账号的发帖排期', async () => {
+  const s = setup()
+  await s.context.runWorkbenchSchedule('bar')
+  assert.deepEqual(s.requests, [])
+  assert.deepEqual(s.messages, [])
+  await s.context.runWorkbenchSchedule('Foo')
+  assert.deepEqual(s.requests.map(r => r.action), ['claim', 'report'])
 })

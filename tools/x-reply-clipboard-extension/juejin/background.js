@@ -72,6 +72,7 @@ async function completeTask(task, claimId, account) {
   const pending = state[task + "Pending"];
   if (!pending?.sourceId || pending.claimId !== claimId) return { ok: false, error: "pending-not-found" };
   const next = JuejinInteractionCore.completedState(task, state, settings.pace?.[task], Date.now(), Math.random, account);
+  next[task + "LastRunAt"] = Date.now();
   next[task + "Failed"] = false;
   next[task + "Note"] = task === "pin" ? "上次沸点已发布" : pending.mode === "classic" ? "上次文章已发布" : "上次草稿已保存";
   settings.usedSources = [...new Set([...(settings.usedSources || []), pending.sourceId])].slice(-100);
@@ -83,6 +84,8 @@ async function updateState(message) {
   const stored = await chrome.storage.local.get(JuejinInteractionCore.STATE_KEY);
   const state = stored[JuejinInteractionCore.STATE_KEY] || {};
   if (message.type === "jjia-checkin-state") {
+    state.checkinLastRunAt = Date.now();
+    state.checkinNote = message.result === "done" ? "已签到" : "待重试";
     if (message.result === "done") {
       const now = Date.now();
       state.reportDays = JuejinInteractionCore.recordDay(state, "checkin", now, "", message.account);
@@ -102,6 +105,7 @@ async function updateState(message) {
   } else if (message.type === "jjia-defer-task" && ["pin", "article"].includes(message.task)) {
     if (state[message.task + "Pending"]) return { ok: false };
     state[message.task + "NextAt"] = Date.now() + 15 * 60000;
+    state[message.task + "LastRunAt"] = Date.now();
     state[message.task + "Failed"] = true;
     state[message.task + "Note"] = "上次未完成，稍后重试";
   } else if (message.type === "jjia-clear-pending") {
@@ -169,7 +173,7 @@ async function advanceJuejinFeed(message, sender) {
   const task = scheduler.activeTask;
   const spec = core.feedTask(task);
   const now = Date.now();
-  if (!spec || scheduler.tabId !== sender.tab?.id || now - scheduler.dispatchedAt >= 120000) return { ok: false };
+  if (!spec || scheduler.tabId !== sender.tab?.id || !juejinScheduler.dispatchLeft(scheduler, now)) return { ok: false };
   const url = new URL(sender.url);
   if (url.origin !== "https://juejin.cn") return { ok: false };
   const onList = spec.kind === "post" ? /^\/(recommended\/?)?$/.test(url.pathname) : /^\/pins(?:\/new)?\/?$/.test(url.pathname);
@@ -182,7 +186,7 @@ async function advanceJuejinFeed(message, sender) {
       if (run.phase !== "navigate" || url.pathname !== "/" + spec.kind + "/" + run.target) return { ok: false };
       run.phase = "detail";
     } else {
-      if (!onList || !core.shouldRun(task, settings, state, now)) return { ok: false };
+      if (!onList || !core.shouldRun(task, settings, state, now) || (scheduler.poolAccount && state[task + "NeedsReview"])) return { ok: false };
       run = state.feedRun = { task, dispatch: scheduler.dispatchedAt, token: crypto.randomUUID(), phase: "list" };
       state[task + "NextAt"] = now + core.feedInterval(task);
       state[task + "NeedsReview"] = false;
@@ -198,15 +202,17 @@ async function advanceJuejinFeed(message, sender) {
       state.reportDays = core.recordDay(state, task, run.at, "", run.account);
     }
     state[task + "NeedsReview"] = !confirmed && run.phase === "submitted";
+    state[task + "LastRunAt"] = now;
     state[task + "Note"] = confirmed ? "上次已确认成功" : run.phase === "submitted"
       ? "已尝试提交，结果未确认，请核对" : String(message.note || "本轮跳过").slice(0, 100);
     delete state.feedRun;
     await save();
-    await writeScheduler({ activeTask: "", dispatchedAt: 0 });
+    await writeScheduler(createPlatformScheduler.IDLE);
     juejinScheduler.kickLater(1500);
     return { ok: true };
   }
-  if (!settings.enabled?.[task] || !/^\d+$/.test(message.account)) return { ok: false };
+  if (!settings.enabled?.[task] || !/^\d+$/.test(message.account)
+    || (scheduler.poolAccount && scheduler.poolAccount !== message.account)) return { ok: false };
   if (message.step === "select" && onList && run.phase === "list") {
     const target = core.pickFeedTarget(spec, message.candidates, state, message.account);
     if (!target) return { ok: false, error: "没有符合条件的新内容" };
@@ -222,6 +228,7 @@ async function advanceJuejinFeed(message, sender) {
   // Reserve before clicking. A closed tab or an ambiguous response must not trigger another submission.
   run.phase = "submitted";
   run.at = now;
+  state[task + "NeedsReview"] = true;
   state[task + "NextAt"] = now + core.feedInterval(task);
   state[task + "Daily"] = { day: core.dayKey(now), count: core.dailyCount(task, state, now) + 1 };
   const seen = (state.feedSeen ||= {});
@@ -352,7 +359,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
   if (message?.type === "jjia-open-task" && JuejinInteractionCore.PATHS[message.task]) {
-    serializeScheduler(() => runJuejinTaskNow(message.task, { focus: true, adoptTabId: _sender?.tab?.id }))
+    juejinScheduler.manual(() => runJuejinTaskNow(message.task, { focus: true, adoptTabId: _sender?.tab?.id }))
       .then(sendResponse)
       .catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
@@ -364,7 +371,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
   if (message?.type === "jjia-task-activity") {
-    serializeScheduler(() => updateJuejinActivity(message, _sender))
+    const enqueue = message.running && message.manual && message.task === "checkin" ? juejinScheduler.manual : serializeScheduler;
+    enqueue(() => updateJuejinActivity(message, _sender))
       .then(sendResponse)
       .catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
@@ -419,6 +427,7 @@ function isJuejinTab(tab) {
 
 // 队列、占用核对、派发与重试由 platformScheduler.js 统一处理，这里只声明掘金的差异。
 const juejinScheduler = (globalThis.createPlatformScheduler || require("../platformScheduler.js"))({
+  poolPlatform: "juejin", poolCore: () => JuejinInteractionCore,
   keys: () => ({ settings: JuejinInteractionCore.STORAGE_KEY, state: JuejinInteractionCore.STATE_KEY, scheduler: SCHEDULER_KEY }),
   normalizeSettings: (raw) => JuejinInteractionCore.normalizeSettings(raw),
   normalizeState: (raw) => raw || {},
@@ -455,7 +464,8 @@ async function runJuejinTaskNow(task, { focus = true, adoptTabId = null } = {}) 
     }
     settings.enabled = { ...settings.enabled, [task]: true };
     await chrome.storage.local.set({ [JuejinInteractionCore.STORAGE_KEY]: settings });
-    return kickJuejinScheduler({ prefer: task, adoptTabId });
+    const tab = await juejinScheduler.ensureTab(task, { adoptTabId });
+    return { ok: true, tabId: tab.id, task };
   }
   settings.enabled[task] = true;
   if (!settings.enabled.makeupCheckin) settings.enabled.makeupCheckin = true;
@@ -469,15 +479,18 @@ async function updateJuejinActivity(message, sender) {
   const task = String(message?.task || "");
   const tabId = sender?.tab?.id;
   if (!Number.isInteger(tabId) || !["checkin", "pin", "article"].includes(task)) return { ok: false };
-  const { scheduler: stored } = await readJuejinStorage();
+  const { settings, state, scheduler: stored } = await readJuejinStorage();
   const scheduler = message.running ? await juejinScheduler.reconcile(stored) : stored;
-  const sameOwner = scheduler.activeTask === task && scheduler.tabId === tabId
-    && (!scheduler.ownerDocument || scheduler.ownerDocument === sender.documentId);
+  const sameOwner = juejinScheduler.owns(scheduler, task, sender);
   if (message.running) {
+    const manual = message.manual && task === "checkin";
+    if (manual ? juejinScheduler.busyError(scheduler) : !juejinScheduler.canStart({ settings, state, scheduler }, message, sender)) {
+      return { ok: false, error: "任务、账号或排班已变化" };
+    }
     if (scheduler.running || (scheduler.activeTask && !sameOwner && juejinScheduler.dispatchLeft(scheduler) > 0)) {
       return { ok: false };
     }
-    await writeScheduler({ tabId, activeTask: task, ownerDocument: sender.documentId || "",
+    await writeScheduler({ tabId, activeTask: task, ownerDocument: sender.documentId || "", poolAccount: manual ? "" : scheduler.poolAccount,
       running: true, activeAt: Date.now(), dispatchedAt: 0, waiting: "" });
   } else {
     if (!sameOwner || !scheduler.running) return { ok: false };

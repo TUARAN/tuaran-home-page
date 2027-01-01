@@ -438,6 +438,7 @@
       await sleep(500);
     } while (Date.now() < readyDeadline);
     if (!ready?.ok) return ready?.reason || "no-submit";
+    if (state.poolAccount && state.poolAccount !== globalThis.XhsInteractionNote.currentUserId(document)) return "login";
     state.publishId = globalThis.crypto?.randomUUID?.() || "post-" + Date.now();
     state.phase = "submitting";
     await persist();
@@ -512,11 +513,15 @@
     state.lastError = saved.lastError || "";
   }
 
-  async function run() {
-    resolveSubmitting();
-    await persist();
-    await notifyTaskActivity(true);
+  async function run(resume) {
+    const claim = await notifyTaskActivity(true, resume);
+    if (!claim.ok) { state.running = false; return; }
+    state.poolAccount = claim.account;
+    let navigating = false;
     try {
+      resolveSubmitting();
+      if (resume) await persist();
+      else await storageSet({ [posterApi.POSTER_SESSION_KEY]: snapshot() });
       while (state.running && !state.stopping) {
         const owned = await claimLock();
         if (!owned) {
@@ -524,16 +529,17 @@
           await sleep(3000);
           continue;
         }
-        if (!posterApi.isPublishPath(location.pathname)) {
-          emit("正在打开图文发布页");
-          await persist();
-          location.assign(posterApi.PUBLISH_URL);
-          return;
-        }
         if (state.nextPostAt > Date.now()) {
           const remaining = Math.max(1, Math.ceil((state.nextPostAt - Date.now()) / 60000));
           emit(state.lastError ? `${state.lastError}；约 ${remaining} 分钟后继续` : `下一条约 ${remaining} 分钟后发布`);
           await finishPosterCycle(state.nextPostAt, state.lastError || "waiting");
+          return;
+        }
+        if (!posterApi.isPublishPath(location.pathname)) {
+          emit("正在打开图文发布页");
+          await persist();
+          location.assign(posterApi.PUBLISH_URL);
+          navigating = true;
           return;
         }
         try {
@@ -607,13 +613,16 @@
       renderPanel();
     } finally {
       await storageSet({ [LOCK_KEY]: { id: "", at: 0 } });
-      await notifyTaskActivity(false);
+      if (!navigating) {
+        state.running = false;
+        await notifyTaskActivity(false);
+      }
     }
   }
 
-  function startLoop() {
+  function startLoop(resume = false) {
     if (state.loopPromise) return state.loopPromise;
-    state.loopPromise = run().finally(() => {
+    state.loopPromise = run(resume).finally(() => {
       state.loopPromise = null;
     });
     return state.loopPromise;
@@ -639,8 +648,9 @@
     });
   }
 
-  async function notifyTaskActivity(running) {
-    await runtimeMessage({ type: "xhsia-task-activity", task: "poster", running });
+  async function notifyTaskActivity(running, resume = false) {
+    return runtimeMessage({ type: "xhsia-task-activity", task: "poster", running, resume,
+      account: globalThis.XhsInteractionNote.currentUserId(document) });
   }
 
   async function finishPosterCycle(nextAt, result) {
@@ -666,8 +676,6 @@
     state.lastError = "";
     state.status = "按排班开始发布笔记";
     state.statusKind = "";
-    await persist();
-    await notifyTaskActivity(true);
     startLoop();
   }
 
@@ -836,25 +844,14 @@
           return;
         }
       }
-      state.running = true;
-      state.stopping = false;
-      state.statusKind = "";
-      state.startedAt = Date.now();
-      state.nextPostAt = 0;
-      state.currentNote = null;
-      state.phase = "";
-      state.lastError = "";
-      state.count = 0;
-      state.errors = 0;
-      state.status = "开始写今天的 AI 资讯";
       await storageSet({ [posterApi.POSTER_PACE_KEY]: state.pace });
-      await persist();
       const result = await runtimeMessage({ type: "xhsia-task-run-now", task: "poster" });
       if (!result.ok) {
-        emit(result.error || "任务启动失败", "error");
+        state.status = result.error || "任务启动失败";
+        state.statusKind = "error";
+        renderPanel();
         return;
       }
-      await startPosterTask();
     });
   }
 
@@ -862,10 +859,10 @@
     // 先挂面板，再读后台状态；后台模型探测慢或失败也不影响面板出现。
     try { renderPanel(); } catch (error) { /* 页面还未就绪 */ }
     let settingsLoaded = false;
-    loadSettings().then(() => {
+    const ready = loadSettings().then(() => {
       renderPanel();
-      if (state.running && !state.stopping) startLoop();
       settingsLoaded = true;
+      if (state.running && !state.stopping) return startLoop(true);
     }).catch(() => {
       try { renderPanel(); } catch (error) { /* 保留已有面板 */ }
     });
@@ -876,6 +873,12 @@
       return { ok: true, shown: globalThis.XrcPanelShell.restore(panel) };
     });
     globalThis.XhsCommunityReceipt?.startPageHeartbeat?.();
+    chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
+      if (message?.type !== "xrc-pool-probe" || message.platform !== "xhs") return undefined;
+      sendResponse({ platform: "xhs", account: loggedOut() ? "" : globalThis.XhsInteractionNote.currentUserId(document),
+        risk: readRateLimit() ? "小红书提示操作过于频繁" : "" });
+      return false;
+    });
     chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
       if (message?.type !== "xhsia-stop-all") return undefined;
       state.running = false;
@@ -893,21 +896,13 @@
     });
     chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
       if (message?.type !== "xhsia-run-task" || message.task !== "poster") return undefined;
-      startPosterTask().then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));
+      ready.then(startPosterTask).then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));
       return true;
-    });
-    chrome.runtime?.sendMessage?.({ type: "xhsia-task-state" }, (response) => {
-      if (response?.ok && response.scheduler?.activeTask === "poster") startPosterTask().catch(() => {});
     });
     chrome.storage?.onChanged?.addListener((changes, area) => {
       if (area !== "local" || !changes[posterApi.POSTER_SESSION_KEY]) return;
       const next = changes[posterApi.POSTER_SESSION_KEY].newValue;
       if (next?.stopping) state.stopping = true;
-      if (next?.running && !state.running && !state.loopPromise) {
-        applySession(next);
-        state.stopping = false;
-        startLoop();
-      }
     });
     window.setInterval(() => {
       if (state.running) {

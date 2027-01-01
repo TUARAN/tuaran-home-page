@@ -193,7 +193,133 @@
     }
   }
 
-  function create({ metrics, element = el("section", ""), summaryClass = "", statClass = "", format = String, onDate }) {
+  const poolPlatforms = { x: "X", juejin: "掘金", xhs: "小红书", csdn: "CSDN" };
+  const poolSources = { harness: "Harness", fallback: "规则回退", manual: "手动" };
+  const poolResults = {
+    published: "已发布", success: "成功", ok: "已完成", failed: "失败", skipped: "已跳过", stopped: "已停止",
+    empty: "暂无内容", waiting: "等待中", limited: "额度受限", "rate-limit": "频率受限", "ai-error": "生成失败"
+  };
+  const poolAccount = card => poolPlatforms[card.platform] + " · " + (card.account || "未识别账号");
+  const poolAction = card => card.action || "未分类";
+  const poolReady = card => card.enabled && !card.active && card.eligibleReason === "";
+  const poolRank = card => card.active ? 0 : poolReady(card) ? 1 : card.enabled ? 2 : 3;
+
+  function poolTime(at) {
+    if (!at) return "";
+    const date = new Date(at + 8 * 3600000);
+    return Number.isFinite(date.getTime()) ? date.toISOString().slice(5, 16).replace("T", " ") : "";
+  }
+
+  function poolCard(card, now) {
+    const item = el("article", "ia-pool-card");
+    item.dataset.state = card.active ? "active" : poolReady(card) ? "ready" : card.enabled ? "waiting" : "off";
+    const phase = card.phase === "starting" ? "等待页面启动" : card.phase === "stopping" ? "停止中" : "执行中";
+    const status = card.active ? phase : poolReady(card) ? "可执行" : card.eligibleReason || "未参与排班";
+    const head = el("div", "ia-task-head");
+    head.append(el("strong", "", card.label), el("span", "ia-task-badge", poolAction(card)), el("span", "ia-pool-status", status));
+    const facts = ["优先级 " + card.priority, "动态分 " + card.score, "额度 " + (card.quota || "—")];
+    if (card.nextAt > now) facts.push((status === "冷却中" ? "冷却至 " : "下次 ") + poolTime(card.nextAt));
+    const result = Object.hasOwn(poolResults, card.lastResult) ? poolResults[card.lastResult] : card.lastResult;
+    const recent = ["最近", poolTime(card.lastRunAt), result || "暂无结果"].filter(Boolean).join(" ");
+    item.append(head, el("small", "", poolAccount(card)), el("small", "", facts.join(" · ")));
+    if (card.reason && card.reason !== card.lastResult && card.reason !== status) item.append(el("small", "", card.reason));
+    item.append(el("small", "", recent));
+    return item;
+  }
+
+  // A read-only view of this browser profile. Each platform retains its own task controls.
+  function taskPoolView() {
+    const element = el("details", "ia-pool");
+    const summary = el("summary", "", "统一任务池 · 四个平台");
+    const filters = el("div", "ia-pool-filters");
+    function filter(name) {
+      const node = el("select", "");
+      node.setAttribute("aria-label", "按" + name + "筛选");
+      node.onchange = paint;
+      filters.append(node);
+      let signature = "";
+      function update(entries) {
+        const choices = [["", "全部" + name], ...new Map(entries)];
+        const next = JSON.stringify(choices);
+        if (signature === next) return;
+        signature = next;
+        const selected = node.value;
+        node.replaceChildren(...choices.map(([value, text]) => {
+          const option = el("option", "", text);
+          option.value = value;
+          return option;
+        }));
+        node.value = choices.some(([key]) => key === selected) ? selected : "";
+      }
+      return { node, update };
+    }
+    const platform = filter("平台"), account = filter("账号"), action = filter("动作");
+    const status = el("div", "ia-head");
+    const counts = el("small", "", "正在读取任务池…");
+    counts.setAttribute("role", "status");
+    const reload = button("刷新", "刷新统一任务池", () => refresh(true));
+    status.append(counts, reload);
+    const decision = el("small", "ia-pool-decision");
+    const list = el("div", "ia-pool-list");
+    list.tabIndex = 0;
+    list.setAttribute("role", "region");
+    list.setAttribute("aria-label", "筛选后的任务");
+    filters.hidden = decision.hidden = list.hidden = true;
+    const updated = el("small", "ia-pool-time");
+    element.append(summary, filters, status, decision, list, updated,
+      el("small", "", "在对应平台的看板勾选任务或调整排班。"));
+
+    let cards = [], latest, generatedAt, lastRequest = 0, signature = "";
+    const accountKey = card => JSON.stringify([card.platform, card.account]);
+    function paint() {
+      filters.hidden = !cards.length;
+      platform.update(Object.entries(poolPlatforms));
+      const scope = cards.filter(card => !platform.node.value || platform.node.value === card.platform);
+      account.update(scope.map(card => [accountKey(card), poolAccount(card)]));
+      action.update(cards.map(card => [poolAction(card), poolAction(card)]));
+      const visible = scope.filter(card => (!account.node.value || account.node.value === accountKey(card))
+        && (!action.node.value || action.node.value === poolAction(card)))
+        .sort((a, b) => poolRank(a) - poolRank(b) || b.score - a.score);
+      const selected = latest && visible.find(card => card.key === latest.key);
+      decision.hidden = !selected;
+      decision.textContent = selected ? ["最近调度", poolTime(latest.at), poolSources[latest.source], poolAccount(selected),
+        latest.label || selected.label].filter(Boolean).join(" · ") : "";
+      const next = JSON.stringify([cards.length > 0, visible]);
+      if (signature === next) return;
+      signature = next;
+      counts.textContent = visible.length ? "共 " + visible.length + " 项 · 可执行 " + visible.filter(poolReady).length
+        + " · 占用中 " + visible.filter(card => card.active).length : cards.length ? "没有符合筛选条件的任务" : "暂无任务";
+      list.hidden = !visible.length;
+      list.replaceChildren(...visible.map(card => poolCard(card, generatedAt)));
+    }
+
+    // Reuse the board's refresh cycle, even if its daily totals haven't changed.
+    async function refresh(force = false) {
+      if (!element.open || document.hidden || reload.disabled || (!force && Date.now() - lastRequest < 15000)
+        || element.isConnected === false || element.checkVisibility?.() === false) return;
+      lastRequest = Date.now();
+      reload.disabled = true;
+      try {
+        const response = await root.chrome.runtime.sendMessage({ type: "xrc-task-pool-snapshot" });
+        const pool = response?.pool;
+        if (!response?.ok || !Array.isArray(pool?.cards)) throw new Error();
+        cards = pool.cards.filter(card => card && Object.hasOwn(poolPlatforms, card.platform));
+        latest = pool.decision;
+        generatedAt = pool.generatedAt;
+        paint();
+        updated.textContent = "更新于 " + poolTime(generatedAt) + " · 北京时间";
+      } catch {
+        updated.textContent = generatedAt ? "更新失败，仍显示 " + poolTime(generatedAt) + " 的记录" : "请重试或重新加载页面";
+        if (!generatedAt) counts.textContent = "任务池读取失败";
+      } finally {
+        reload.disabled = false;
+      }
+    }
+    element.ontoggle = () => refresh(true);
+    return { element, refresh };
+  }
+
+  function create({ metrics, element = el("section", ""), summaryClass = "", statClass = "", format = String, onDate, platform }) {
     const extra = Array.from(element.children);
     element.classList.add("ia-board");
     element.setAttribute("aria-label", "数据统计");
@@ -230,6 +356,8 @@
     const cumulative = el("div", "ia-counts " + summaryClass);
     totals.append(coverage, cumulative);
     element.replaceChildren(head, pop, identity, daily, hint, ...extra, totals);
+    const pool = Object.hasOwn(poolPlatforms, platform) ? taskPoolView() : null;
+    if (pool) element.append(pool.element);
     element.addEventListener("keydown", event => {
       if (event.key === "Escape" && !pop.hidden) { open(false); toggle.focus(); }
     });
@@ -301,6 +429,7 @@
     }
     // Only the current session can select a report. Unattributed legacy totals stay in storage.
     function update(rows, account, detail = "") {
+      pool?.refresh();
       const id = accountId(account);
       const current = id === "@" || /^@(default|unknown)$/i.test(id) ? "" : id;
       const scoped = {};

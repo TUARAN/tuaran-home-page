@@ -179,20 +179,20 @@
     const box = host.attachShadow({ mode: "closed" });
     box.innerHTML = `<style>
       section{position:fixed;z-index:2147483647;top:12px;right:14px;width:min(290px,85vw);padding:14px;background:#fff;color:#16212c;border:1px solid #cfd9de;border-radius:16px;box-shadow:0 6px 26px #12223024;font:14px/1.5 system-ui}
-      p{font-size:12px;color:#536471;margin:6px 0 10px} button{cursor:pointer;border:0;border-radius:18px;padding:7px 15px;font-weight:650;background:#0f1419;color:#fff}button:disabled{opacity:.5} output{display:block;margin:8px 0}label{font-size:12px;margin-left:8px}
-    </style><section><strong>回复私信</strong><p>只检查列表前 10 个个人会话。启动后把最近最多 8 条文字交给已配置的模型，自动回复问候和简单问题。打开会话可能标为已读。请勿在此页同时操作。</p><output role="status">等待启动</output><button>开始检查并回复</button><label><input type="checkbox">每 10 分钟检查</label></section>`;
+      p{font-size:12px;color:#536471;margin:6px 0 10px} button{cursor:pointer;border:0;border-radius:18px;padding:7px 15px;font-weight:650;background:#0f1419;color:#fff}button:disabled{opacity:.5} output{display:block;margin:8px 0}
+    </style><section><strong>回复私信</strong><p>只检查列表前 10 个个人会话。启动后把最近最多 8 条文字交给已配置的模型，自动回复问候和简单问题。打开会话可能标为已读。请勿在此页同时操作。</p><output role="status">等待启动</output><button>请求检查一轮</button></section>`;
     document.body.append(host);
     const button = box.querySelector("button");
-    const repeat = box.querySelector("input");
     let detail = "等待启动";
     const status = text => {
       detail = String(text || "等待启动");
       box.querySelector("output").textContent = detail;
     };
-    let running = false, stopping = false, wake;
+    let running = false, stopping = false, assignment;
+    let launchVersion = 0;
     const runtimeMessage = message => new Promise(resolve => {
       try {
-        chrome.runtime.sendMessage(message, response => resolve(response || null));
+        chrome.runtime.sendMessage(message, response => resolve(chrome.runtime.lastError ? null : response || null));
       } catch (error) {
         resolve(null);
       }
@@ -209,18 +209,14 @@
       type: "xrc-reply-dm-finished",
       status: String(text || "回复私信本轮已结束").slice(0, 160)
     });
-    if (scheduled) {
-      repeat.closest("label").hidden = true;
-      repeat.checked = false;
-      status("等待排班启动");
-    }
+    if (scheduled) status("等待排班启动");
     const stop = () => {
+      launchVersion++;
       if (!running) return;
       running = false;
       stopping = true;
       button.disabled = true;
       status("正在停止");
-      wake?.();
     };
     document.addEventListener("pointerdown", e => { if (e.isTrusted && e.target !== host) stop(); }, true);
     document.addEventListener("keydown", e => { if (e.isTrusted && e.target !== host) stop(); }, true);
@@ -234,27 +230,44 @@
       return false;
     }
 
-    async function startRun({ automatic = false } = {}) {
-      if (running) return;
-      const self = account();
-      if (!self) {
-        status("无法确认当前 X 账号，请先登录");
-        if (scheduled) {
-          await runtimePhase(false, "stopped", "无法确认当前 X 账号");
-          await finished("无法确认当前 X 账号");
-        }
-        return;
+    // An X URL can be bookmarked, copied or reloaded after the shared tab moved on.
+    // Only a live assignment to this tab may turn the URL into a scheduled send.
+    function assigned(plan) {
+      const item = plan?.items?.["reply-dm"];
+      return plan?.enabled && plan.current === "reply-dm"
+        && (plan.rules?.["reply-dm"]?.enabled || plan.manualFocusMode === "reply-dm")
+        && !item?.blocked && !item?.manualStopped && !(Number(item?.resumeAt) > Date.now());
+    }
+
+    async function startScheduled(requestedHandle = "") {
+      if (!scheduled) return { ok: false, needNavigate: true };
+      const version = launchVersion;
+      const view = await runtimeMessage({ type: "xrc-runtime-get" });
+      const expected = String(view?.schedule?.accountHandle || "").replace(/^@/u, "").toLowerCase();
+      const requested = String(requestedHandle || "").replace(/^@/u, "").toLowerCase();
+      if (view?.ok && !view.isWorkTab) return { ok: false, needNavigate: true };
+      if (!view?.ok || !assigned(view.schedule) || version !== launchVersion) {
+        return { ok: false, error: "此页没有待执行的私信排班" };
       }
+      if (!account() || !expected || pageAccountHandle().toLowerCase() !== expected || requested && requested !== expected) {
+        return { ok: false, error: "请核对当前 X 登录账号后再排班" };
+      }
+      if (!running && !stopping) {
+        assignment = { workTabId: view.schedule.workTabId, accountHandle: view.schedule.accountHandle };
+        void startRun(expected);
+      }
+      return running ? { ok: true, phase: "running" } : { ok: false, error: "正在停止" };
+    }
+
+    async function startRun(expected) {
+      const self = account();
       running = true;
-      stopping = false;
       button.textContent = "停止";
       button.disabled = false;
-      repeat.disabled = true;
-      const active = () => running && !stopping && host.isConnected && account() === self && /^\/i\/chat(?:\/|$)/.test(location.pathname);
-      if (scheduled) {
-        status("排班执行：正在检查个人私信…");
-        runtimePhase(true, "running", detail);
-      }
+      const active = () => running && !stopping && host.isConnected && account() === self
+        && pageAccountHandle().toLowerCase() === expected && /^\/i\/chat(?:\/|$)/.test(location.pathname);
+      status("排班执行：正在检查个人私信…");
+      runtimePhase(true, "running", detail);
       let finalStatus = "";
       try {
         await navigator.locks.request("xrc-dm-reply", { ifAvailable: true }, async lock => {
@@ -263,69 +276,60 @@
             status(finalStatus);
             return;
           }
-          if (scheduled) await waitForChatReady(active);
-          do {
-            const summary = await scan(self, active, text => {
-              status(text);
-              if (scheduled) runtimePhase(true, "running", text);
-            });
-            finalStatus = summary;
-            if (!active()) {
-              finalStatus = "已停止，请确认当前账号和聊天页面";
-              break;
-            }
-            status(summary + (repeat.checked ? " · 10 分钟后再检查" : ""));
-            if (!repeat.checked) break;
-            await new Promise(resolve => {
-              const timer = setTimeout(resolve, 600000);
-              wake = () => { clearTimeout(timer); resolve(); };
-            });
-          } while (active());
+          if (!await waitForChatReady(active) || !active()) {
+            finalStatus = "请确认当前账号和聊天页面已解锁";
+            return;
+          }
+          const summary = await scan(self, active, text => {
+            status(text);
+            runtimePhase(true, "running", text);
+          });
+          finalStatus = active() ? summary : "已停止，请确认当前账号和聊天页面";
         });
       } catch (error) {
         finalStatus = /^(模型暂时|发送结果|检测到草稿)/.test(error.message) ? error.message : "检查中断，请核对登录状态和插件权限";
         status(finalStatus);
       } finally {
         running = false;
+        stopping = true;
+        button.disabled = true;
+        const summary = finalStatus || detail || "回复私信本轮已结束";
+        status(summary);
+        await runtimePhase(false, "stopped", summary);
+        await finished(summary);
+        assignment = null;
         stopping = false;
-        wake = null;
-        repeat.disabled = false;
         button.disabled = false;
-        button.textContent = "开始检查并回复";
-        if (scheduled) {
-          const summary = finalStatus || detail || "回复私信本轮已结束";
-          status(summary);
-          await runtimePhase(false, "stopped", summary);
-          await finished(summary);
-        }
+        button.textContent = "请求检查一轮";
       }
     }
 
+    // The old hash link is still a manual entry. It no longer owns a second
+    // timer or starts a private loop outside the shared execution slot.
     button.onclick = async event => {
-      if (!event.isTrusted) return;
-      if (running) { stop(); return; }
-      await startRun({ automatic: false });
+      if (!event.isTrusted || stopping) return;
+      if (running) {
+        stop();
+        await runtimeMessage({ type: "xrc-task-manual-stop", mode: "reply-dm", stopTab: true });
+        return;
+      }
+      button.disabled = true;
+      status("正在请求排班…");
+      const result = await runtimeMessage({ type: "xrc-task-manual-start", mode: "reply-dm" });
+      if (!running && !stopping) {
+        button.disabled = false;
+        status(result?.ok ? "已请求检查一轮，等待排班" : result?.error || "未能启动，请检查 X 排班");
+      }
     };
     if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
       chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-        if (message?.type === "xrc-task-start" && message.mode === "reply-dm") {
-          if (!scheduled) {
-            sendResponse({ ok: false, error: "回复私信页未由排班打开" });
-            return false;
-          }
-          if (!account()) {
-            sendResponse({ ok: false, error: "无法确认当前 X 账号，请先登录" });
-            return false;
-          }
-          const expected = String(message.accountHandle || "").replace(/^@/u, "").toLowerCase();
-          const current = pageAccountHandle().toLowerCase();
-          if (expected && current && expected !== current) {
-            sendResponse({ ok: false, error: "请核对当前 X 登录账号后再排班" });
-            return false;
-          }
-          if (!running) void startRun({ automatic: true });
-          sendResponse({ ok: true, phase: "running" });
+        if (message?.type === "xrc-session-account") {
+          sendResponse({ accountHandle: account() ? pageAccountHandle() : "" });
           return false;
+        }
+        if (message?.type === "xrc-task-start" && message.mode === "reply-dm") {
+          startScheduled(message.accountHandle).then(sendResponse);
+          return true;
         }
         if (message?.type === "xrc-task-state-probe") {
           sendResponse({
@@ -334,8 +338,8 @@
             accountHandle: pageAccountHandle(),
             scheduleEnabled: scheduled,
             owned: true,
-            phase: running ? (stopping ? "stopping" : "running") : "",
-            idle: !running,
+            phase: stopping ? "stopping" : running ? "running" : "",
+            idle: !running && !stopping,
             detail,
             waitUntil: 0
           });
@@ -349,8 +353,23 @@
         return false;
       });
     }
+    if (scheduled) {
+      chrome.storage?.onChanged?.addListener((changes, area) => {
+        if (area !== "local" || !changes.xrcTaskSchedule) return;
+        const plan = changes.xrcTaskSchedule.newValue;
+        if (!assigned(plan) || assignment && (plan.workTabId !== assignment.workTabId
+          || plan.accountHandle !== assignment.accountHandle)) stop();
+      });
+    }
     if (autoStart) {
-      const begin = () => { void startRun({ automatic: true }); };
+      const version = launchVersion;
+      const begin = async () => {
+        // The account switcher often renders after the chat shell.
+        for (let i = 0; i < 60 && !pageAccountHandle() && version === launchVersion; i++) await wait(500);
+        if (version !== launchVersion || running) return;
+        const result = await startScheduled();
+        if (!result.ok) status(result.error);
+      };
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", begin, { once: true });
       else setTimeout(begin, 200);
     }

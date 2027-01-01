@@ -18,12 +18,17 @@
   const ui = { tabs: {} };
 
   let activityGranted = false;
-  async function notifyActivity(running) {
+  let activityAccount = "";
+  async function notifyActivity(running, manual = false) {
     if (!task) return;
     activityGranted = false;
     try {
-      const result = await chrome.runtime.sendMessage({ type: "jjia-task-activity", task, running });
+      const account = running ? await globalThis.JuejinFeed.currentUser() : accountHandle();
+      if (running) sessionUser = account;
+      const result = await chrome.runtime.sendMessage({ type: "jjia-task-activity", task, running, manual, account });
+      if (result?.error) status(result.error);
       activityGranted = running && result?.ok === true;
+      activityAccount = activityGranted ? account : "";
       return result?.ok === true;
     } catch { return false; }
   }
@@ -181,7 +186,7 @@
       return;
     }
     running = true;
-    if (!await notifyActivity(true)) { running = false; return; }
+    if (!await notifyActivity(true, force)) { running = false; return; }
     try {
       if (force) await clearMakeupSweepIfPending();
       status("我正在核对今天的签到和补签记录。");
@@ -401,7 +406,8 @@
     const needToday = state.checkinDay !== core.dayKey();
     if (!pending && !needToday && !(settings.enabled.checkin && core.shouldRunMakeup(settings, state))) return;
     if (!settings.enabled.checkin) return;
-    await runCheckinNow({ force: true });
+    if (pending && state.makeupBlockedDay !== core.dayKey()) await clearMakeupSweepIfPending();
+    await kickScheduler("checkin");
   }
   async function refreshModelReady() {
     try {
@@ -412,7 +418,7 @@
     }
     return modelReady;
   }
-  async function pinPost(claimId) {
+  async function pinPost(claimId, account) {
     const editor = q(".pin-editor .rich-editor[contenteditable='true']") || q(".rich-editor[contenteditable='true']");
     if (!editor) throw new Error("没有找到沸点编辑器");
     if (editor.textContent.trim()) throw new Error("沸点编辑器已有内容，已暂停避免覆盖");
@@ -437,6 +443,7 @@
     await wait(300);
     const marker = paragraphs[0].slice(0, 30);
     if (!editor.textContent.includes(marker)) throw new Error("沸点没有填入成功");
+    if (account && account !== await globalThis.JuejinFeed.currentUser()) throw new Error("登录账号已变化，未发布沸点");
     await updateBackground({ type: "jjia-mark-pending", task: "pin", claimId, sourceId: draft.sourceId, marker });
     const publish = q(".pin-toolbar .submit button");
     if (!publish || publish.disabled) throw new Error("沸点发布按钮不可用，草稿已保留");
@@ -562,7 +569,7 @@
     await wait(450);
     return Boolean((root.textContent || "").trim());
   }
-  async function articlePost(claimId) {
+  async function articlePost(claimId, account) {
     const editor = await waitArticleEditor();
     if (!editor) throw new Error("文章编辑器尚未就绪，已暂停");
     if (editor.title.value.trim() || articleEditorText(editor)) throw new Error("文章编辑器已有内容，已暂停避免覆盖");
@@ -573,6 +580,7 @@
     const active = await waitArticleEditor();
     if (!active) throw new Error("文章编辑器已关闭，已暂停");
     if (active.title.value.trim() || articleEditorText(active)) throw new Error("文章编辑器已有内容，已暂停避免覆盖");
+    if (account && account !== await globalThis.JuejinFeed.currentUser()) throw new Error("登录账号已变化，未写入草稿");
     const written = active.markdown ? await setMarkdown(draft.body) : await setRichText(draft.body);
     if (!written || !articleEditorText(active)) throw new Error(active.markdown ? "Markdown 编辑器未写入，已暂停" : "富文本编辑器未写入，已暂停");
     await updateBackground({ type: "jjia-mark-pending", task: "article", claimId, sourceId: draft.sourceId, marker: draft.title });
@@ -626,15 +634,15 @@
     try {
       if (task !== "checkin" && !await isSiteActive()) return;
       if (task !== "checkin") {
+        activitySent = await notifyActivity(true);
+        if (!activitySent) return;
         const claim = await chrome.runtime.sendMessage({ type: "jjia-claim-task", task });
         if (!claim?.ok) return;
         claimId = claim.claimId;
-        activitySent = await notifyActivity(true);
-        if (!activitySent) return;
       }
       if (task === "checkin") await checkin();
-      else if (task === "pin") await pinPost(claimId);
-      else await articlePost(claimId);
+      else if (task === "pin") await pinPost(claimId, activityAccount);
+      else await articlePost(claimId, activityAccount);
     } catch (error) {
       status(error.message || "任务失败");
       if (!String(error.message).includes("草稿已保留")) report(task, "failed", "", "task-error");
@@ -919,6 +927,7 @@
     ui.boardHint = element("p", "jjia-agent-hint", "看板：排班与数据。任务由后台排班，共用一个执行页签，一次只跑一个任务。");
     ui.taskCards = element("div");
     ui.board = PlatformBoard.create({
+      platform: "juejin",
       summaryClass: "jjia-board-summary", statClass: "jjia-board-stat",
       metrics: [["checkin", "签到"], ["makeup", "补签"], ["pin", "沸点"], ["article", "文章发布"], ["draft", "草稿保存"], ...core.FEED_TASKS.map(item => [item.id, item.label]), ["legacy", "旧版文章任务"]]
     });
@@ -997,6 +1006,7 @@
     await refreshPanel();
   }
   let loginRevision = 0;
+  let loginCheckedAt = 0;
   async function reportLogin() {
     const revision = ++loginRevision;
     sessionUser = "";
@@ -1004,6 +1014,7 @@
       const account = await globalThis.JuejinFeed?.currentUser?.();
       if (revision !== loginRevision || !account) return;
       sessionUser = account;
+      loginCheckedAt = Date.now();
       if (typeof ui !== "undefined") ui.profileCard?.refresh?.().catch?.(() => {});
       receipt?.heartbeat?.(account, globalThis.JuejinFeed?.currentUserProfile?.());
     } catch { /* 登录态未确认时不续期 */ }
@@ -1035,10 +1046,6 @@
       await wait(600);
       autoCheckinIfNeeded().catch(() => {});
       setInterval(() => autoCheckinIfNeeded().catch(() => {}), 15000);
-    } else if (task) {
-      await wait(800);
-      runDue();
-      setInterval(runDue, 30000);
     }
     await kickScheduler(task || "");
     globalThis.JuejinFeed?.resume();
@@ -1053,6 +1060,16 @@
   });
   if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (message?.type === "xrc-pool-probe" && message.platform === "juejin") {
+        const account = !message.fresh && accountHandle() && Date.now() - loginCheckedAt < 30000
+          ? accountHandle() : globalThis.JuejinFeed?.currentUser?.();
+        Promise.resolve(account).then(value => {
+          sessionUser = value || "";
+          loginCheckedAt = Date.now();
+          sendResponse({ platform: "juejin", account: sessionUser });
+        }).catch(() => sendResponse({ platform: "juejin", account: "" }));
+        return true;
+      }
       if (message?.type === "jjia-activity-probe") {
         sendResponse({ task, running: activityGranted });
         return false;

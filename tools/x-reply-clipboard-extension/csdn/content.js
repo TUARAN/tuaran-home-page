@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "5.53.6"; } catch { return "5.53.6"; }
+    try { return chrome.runtime?.getManifest?.().version || "5.54.0"; } catch { return "5.54.0"; }
   })();
 
   let panel;
@@ -574,7 +574,7 @@
 
     ui.boardView = element("div", "csdnia-view csdnia-board-view");
     ui.boardHint = element("p", "csdnia-hint", "看板：排班与数据。");
-    ui.board = PlatformBoard.create({ metrics: [["success", "成功提交"], ["failed", "失败或未确认"], ["limited", "额度受限"], ["skipped", "已跳过"]] });
+    ui.board = PlatformBoard.create({ platform: "csdn", metrics: [["success", "成功提交"], ["failed", "失败或未确认"], ["limited", "额度受限"], ["skipped", "已跳过"]] });
     ui.boardSummary = element("div", "csdnia-board-summary");
     ui.quotaNote = element("p", "csdnia-quota-note", "");
     ui.taskCards = element("div");
@@ -738,7 +738,7 @@
         setStatus("请先核对 CSDN 群发记录，确认后取消再勾选排班。");
         return { ok: false, error: "待核对" };
       }
-      if (!manual && (!settings.username || !core.nextDueTask({ settings, state: taskState }))) {
+      if (!manual && (!settings.username || core.nextDueTask({ settings, state: taskState, prefer: TASK_ID }) !== TASK_ID)) {
         return { ok: false, error: "未到执行时间或未排班" };
       }
       const username = settings.username || (manual ? loginName() : "");
@@ -818,7 +818,7 @@
         return { ok: false, error: error.message };
       }
     }
-    const claim = await runtimeMessage({ type: "csdnia-task-activity", task: TASK_ID, running: true });
+    const claim = await runtimeMessage({ type: "csdnia-task-activity", task: TASK_ID, running: true, manual, account: loginName() });
     if (!claim.ok) {
       setStatus(claim.error || "无法确认排班状态，未提交");
       return claim;
@@ -1147,8 +1147,8 @@
       await loadState();
       username = loginName();
       if (!username) throw Object.assign(new Error("请先登录 CSDN"), { code: "auth" });
-      const claim = await runtimeMessage({ type: "csdnia-task-activity", task, running: true });
-      if (!claim.ok) throw new Error(claim.error || "无法确认排班状态");
+      const claim = await runtimeMessage({ type: "csdnia-task-activity", task, running: true, account: username });
+      if (!claim.ok) return claim;
       claimed = true;
       feedRunning = task;
       setStatus("正在读取 CSDN 首页文章列表…");
@@ -1167,6 +1167,7 @@
         const author = pool[Math.floor(Math.random() * pool.length)];
         target = { id: author, author, title: author };
         setStatus(`正在关注博主 ${author}…`);
+        checkAccount(username);
         const reservation = await runtimeMessage({ type: "csdnia-feed-reserve", task, account: username, targetId: author });
         if (!reservation.ok) throw new Error(reservation.error || "未能保存提交状态");
         reserved = true;
@@ -1201,6 +1202,7 @@
         path = "/phoenix/web/v1/article/like";
         fields = { articleId: target.id };
       }
+      checkAccount(username);
       const reservation = await runtimeMessage({ type: "csdnia-feed-reserve", task, account: username, targetId: target.id });
       if (!reservation.ok) throw new Error(reservation.error || "未能保存提交状态");
       reserved = true;
@@ -1291,6 +1293,23 @@
 
   if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (message?.type === "csdnia-activity-probe") {
+        sendResponse({ task: message.task, running: message.task === TASK_ID ? running : feedRunning === message.task });
+        return false;
+      }
+      if (message?.type === "xrc-pool-probe" && message.platform === "csdn") {
+        sendResponse({ platform: "csdn", account: loginName(), confirming: Boolean(pendingConfirm) });
+        return false;
+      }
+      if (message?.type === "csdnia-pool-quota") {
+        if (loginName().toLowerCase() !== message.account.toLowerCase()) return false;
+        refreshQuota(message.fresh).then(() => {
+          const account = loginName();
+          const remaining = quota.key === account ? core.remainingForAudience(quota.reminds, message.audience) : null;
+          sendResponse({ account, remaining });
+        }).catch(() => sendResponse({ remaining: null }));
+        return true;
+      }
       if (message?.type === "csdnia-page-articles") {
         const username = loginName();
         const matches = username && username.toLowerCase() === message.username.toLowerCase()

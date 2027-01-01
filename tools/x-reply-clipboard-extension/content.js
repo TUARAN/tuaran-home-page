@@ -1741,6 +1741,7 @@
     let board = reportBoards.get(panel);
     if (!board) {
       board = PlatformBoard.create({
+        platform: "x",
         element: panel.querySelector(".xrc-board-data"),
         metrics: [["comments", "评论"], ["likes", "点赞"], ["follows", "关注"], ["unfollows", "取关"],
           ["posts", "发帖"], ["communityShares", "社群"], ["prunes", "删帖"], ["replyPrunes", "删评论"]],
@@ -2442,7 +2443,7 @@
 
   function setTaskDisclosure(row, button, expanded) {
     const mode = button.dataset.xrcInspectTask;
-    const name = mode === "reply-dm" ? "回复私信" : TASK_MODE_LABELS[mode] || "任务";
+    const name = TASK_MODE_LABELS[mode] || "任务";
     let actions = row.querySelector(".ia-task-actions");
     if (!actions) {
       actions = document.createElement("div");
@@ -3112,7 +3113,7 @@
   }
 
     const DEFAULT_SCHEDULE_PRIORITY = Object.freeze({
-    notifications: 8, timeline: 8, kol: 8, "poster-premium": 8, poster: 7, "poster-en": 7, "poster-x": 7, "poster-mutual": 7, article: 7,
+    notifications: 8, "reply-dm": 8, timeline: 8, kol: 8, "poster-premium": 8, poster: 7, "poster-en": 7, "poster-x": 7, "poster-mutual": 7, article: 7,
     "likes-posts": 6, "likes-replies": 6, "mutual-followBack": 7,
     "mutual-targetFollow": 7, "mutual-searchFollow": 7, "mutual-unfollow": 3, "mutual-unfollowNonSc": 3
   });
@@ -3652,6 +3653,7 @@
       ? Number(taskSchedule.sliceSeconds)
       : 30;
     const currentSliceMs = ["timeline", "notifications", "kol"].includes(current) ? 0
+      : current === "reply-dm" ? 10 * 60 * 1000
       : ["likes-posts", "likes-replies"].includes(current) ? Math.max(sliceSeconds * 1000, 3 * 60 * 1000)
       : ["mutual-unfollow", "mutual-unfollowNonSc", "mutual-followBack", "mutual-targetFollow", "mutual-searchFollow"].includes(current)
       ? Math.max(sliceSeconds * 1000, 10 * 60 * 1000)
@@ -3832,6 +3834,7 @@
 
   function taskActionCount(mode, count) {
     const amount = Math.max(0, Number(count) || 0);
+    if (mode === "reply-dm") return "私信明细不计入公开统计";
     if (["timeline", "notifications", "kol"].includes(mode)) return `${amount} 条回复`;
     if (["likes-posts", "likes-replies"].includes(mode)) return `${amount} 个点赞`;
     if (["poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "poster-xhs"].includes(mode)) return `${amount} 条帖子`;
@@ -4092,7 +4095,9 @@
         const checkbox = card.querySelector("input");
         checkbox.checked = enabled; checkbox.disabled = task.mode === nowMode;
         checkbox.setAttribute("aria-label", `${task.label}参与排班`);
-        card.querySelector("small").textContent = formatScheduleCardNote(task, null);
+        card.querySelector("small").textContent = task.mode === "reply-dm"
+          ? "勾选后每轮最多检查 10 个个人会话，至少间隔 10 分钟。每个会话最近最多 8 条文字会交给已配置的模型，自动回复问候和简单问题。打开会话可能标为已读。"
+          : formatScheduleCardNote(task, null);
         card.dataset.selected = String(enabled);
         card.hidden = Boolean(enabled || task.mode === nowMode);
       }
@@ -8808,6 +8813,7 @@
 
   async function startLaunchedTask(launch) {
     if (!launch?.start) return;
+    if (launch.assistantMode === "reply-dm") throw new Error("请在排班指定的私信页执行");
     if (launch.assistantMode.startsWith("likes-")) {
       if (!likeState.running) await toggleLikes({ scheduledStart: true });
       if (!likeState.running) throw new Error(likeState.status || "点赞循环未能启动");
@@ -9938,7 +9944,7 @@
             <div class="xrc-today-detail">
               <div class="xrc-today-tasks" data-xrc-today-tasks aria-label="对话类任务今日统计">
                 ${TODAY_TASKS.map(([mode, label]) => `<button type="button" class="xrc-today-task" data-category="${taskCategory(mode)?.id || ""}" data-xrc-today-task-open="${mode}"${taskCategory(mode)?.id === "talk" ? "" : " hidden"} title="展开任务卡 · ${label}"><span>${label}</span><b data-xrc-today-task="${mode}">0</b></button>`).join("")}
-                <button type="button" class="xrc-today-task" data-category="talk" data-xrc-today-task-open="reply-dm" title="打开个人私信检查"><span>回复私信</span><b>›</b></button>
+                <button type="button" class="xrc-today-task" data-category="talk" data-xrc-today-task-open="reply-dm" title="展开任务卡 · 回复私信"><span>回复私信</span><b>›</b></button>
               </div>
             </div>
             <div class="xrc-idle-window-alert" data-xrc-idle-window-alert hidden aria-live="polite"></div>
@@ -12359,6 +12365,7 @@
     const key = validTaskKey(mode);
     const path = window.location.pathname.replace(/\/+$/u, "") || "/";
     if (key === "notifications") return isNotificationPath();
+    if (key === "reply-dm") return false; // Only the dedicated chat script may start this mode.
     if (key.startsWith("mutual-")) {
       const mutualMode = key.slice("mutual-".length);
       return Boolean(mutualApi?.listReady?.(mutualMode));

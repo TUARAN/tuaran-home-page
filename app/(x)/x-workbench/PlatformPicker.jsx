@@ -34,6 +34,7 @@ export function useWorkbenchPlatform() {
     try { window.sessionStorage.setItem(STORAGE_KEY, next) } catch { /* ignore */ }
     const url = new URL(window.location.href)
     url.searchParams.set('platform', next)
+    if (next !== 'x') url.searchParams.delete('account')
     window.history.replaceState({}, '', url)
     setPlatformState(next)
   }, [platform])

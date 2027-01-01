@@ -15,15 +15,20 @@ test('workbench platforms list X, juejin, xhs, csdn, zhihu, toutiao and github w
   assert.equal(isWorkbenchPlatform('nope'), false)
 })
 
-test('home workbench renders platform picker before account grid', async () => {
+test('home workbench uses the platform overview as selector and a detail tab area', async () => {
   const source = await readFile(new URL('../../app/(x)/x-workbench/WorkbenchClient.jsx', import.meta.url), 'utf8')
-  assert.match(source, /<PlatformPicker/)
-  assert.match(source, /platform === 'juejin'/)
-  assert.match(source, /platform === 'xhs'/)
-  assert.match(source, /platform === 'csdn'/)
-  assert.match(source, /platform === 'zhihu'/)
-  assert.match(source, /platform === 'toutiao'/)
-  assert.match(source, /platform === 'x'/)
+  assert.match(source, /<PlatformDataBoard platform=\{platform\} onSelect=\{selectPlatform\} \/>/)
+  assert.match(source, /<AgentAccounts/)
+  assert.match(source, /<MonitorSection/)
+  assert.match(source, /view=\{detailTab\}/)
+  assert.match(source, /detailTabs/)
+  assert.match(source, /platform === 'x' && detailTab === 'accounts'/)
+  assert.doesNotMatch(source, /<PlatformPicker/)
+  assert.match(source, /url\.searchParams\.set\('account', matched\.handle\)/)
+  assert.match(source, /<AgentAccounts agents=\{agents\} ready=\{ready\} account=\{account\} onSelect=\{selectAccount\} \/>/)
+  assert.match(source, /onAccountChange=\{selectAccount\}/)
+  const picker = await readFile(new URL('../../app/(x)/x-workbench/PlatformPicker.jsx', import.meta.url), 'utf8')
+  assert.match(picker, /if \(next !== 'x'\) url\.searchParams\.delete\('account'\)/)
 })
 
 test('ops admin switches platform first: X binds accounts and roles, juejin/xhs only see plugin', async () => {

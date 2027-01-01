@@ -49,9 +49,10 @@ test('首页首次打开书信，关闭和返回后可重读，指定平台和�
   assert.equal(mount().modal.open, true)
 })
 
-test('信末的四个链接对应读本的实际篇章，保留工作台入口', async () => {
+test('信末的四个链接对应读本的实际篇章，保留工作台入口；首页不再单列书信入口', async () => {
   const home = await readFile(new URL('./WorkbenchClient.jsx', source), 'utf8')
-  assert.match(home, /<CreatorLetter \/>/)
+  assert.doesNotMatch(home, /<CreatorLetter \/>/)
+  assert.doesNotMatch(home, /给创作者的一封大互动书信/)
   const html = renderToStaticMarkup(mount().element)
   assert.match(html, /<dialog[^>]*aria-labelledby="creator-letter-title"/)
   assert.match(html, /给创作者的一封大互动书信/)

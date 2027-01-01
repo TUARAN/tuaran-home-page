@@ -1,0 +1,86 @@
+.film {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(220px, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin: 0 0 24px;
+}
+.player {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: #020617;
+}
+.video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #020617;
+  object-fit: contain;
+}
+.fallback {
+  margin: 0;
+  padding: 8px 12px;
+  color: #fecaca;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.fallback a { color: #fff; text-decoration: underline; }
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 2px 0;
+}
+.copy { display: grid; gap: 4px; }
+.copy strong {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.copy span {
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.copy small {
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.version {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.version select {
+  max-width: 100%;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--sub);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.version select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+@media (max-width: 760px) {
+  .film { grid-template-columns: 1fr; gap: 10px; margin-bottom: 20px; }
+  .info { gap: 8px; }
+}
+@media (max-width: 420px) {
+  .player { border-radius: 12px; }
+  .copy strong { font-size: 15px; }
+  .version select { min-height: 30px; }
+}

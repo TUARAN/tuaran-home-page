@@ -2,63 +2,98 @@ import assert from 'node:assert/strict'
 import { readFile, stat } from 'node:fs/promises'
 import test from 'node:test'
 
+import { PROMO_FILMS } from '../../app/(x)/x-workbench/promoFilms.mjs'
 import { HOME_SECTIONS, homeSections } from '../../app/(x)/x-workbench/homeSections.mjs'
 import { WORKBENCH_PLATFORMS } from '../../lib/x/workbench/platforms.mjs'
 
 const root = new URL('../../', import.meta.url)
 const read = (rel) => readFile(new URL(rel, root), 'utf8')
 
-test('首页目录按页面顺序列出应用介绍、平台现场、账号现场、插件现场、互动现场与圆桌', () => {
-  assert.deepEqual(homeSections('x').map((item) => item.label), ['应用介绍', '平台现场', '账号现场', '插件现场', '互动现场', '圆桌'])
-})
-
-test('其他平台账号现场使用独立锚点，并保留插件现场与互动现场', () => {
-  for (const { id } of WORKBENCH_PLATFORMS.filter((item) => item.id !== 'x')) {
-    assert.deepEqual(homeSections(id).map((item) => item.id), ['promo', 'platforms', 'accounts', 'monitor', 'interactions'], id)
+test('首页目录只保留平台总览与当前平台两块', () => {
+  assert.deepEqual(homeSections('x').map((item) => item.label), ['平台总览', '当前平台'])
+  for (const { id } of WORKBENCH_PLATFORMS) {
+    assert.deepEqual(homeSections(id).map((item) => item.id), ['platform-overview', 'platform-detail'], id)
   }
+  assert.deepEqual(HOME_SECTIONS.map((item) => item.id), ['platform-overview', 'platform-detail'])
 })
 
-test('目录里的每个栏目在页面上都有对应锚点', async () => {
-  const source = `${await read('app/(x)/x-workbench/WorkbenchClient.jsx')}\n${await read('app/(x)/x-workbench/MonitorSection.jsx')}`
+test('两个目录锚点落在总览与当前平台详情组件上', async () => {
+  const source = [
+    await read('app/(x)/x-workbench/PlatformDataBoard.jsx'),
+    await read('app/(x)/x-workbench/WorkbenchClient.jsx'),
+  ].join('\n')
   for (const { id } of HOME_SECTIONS) assert.ok(source.includes(`id="${id}"`), id)
 })
 
-test('应用介绍视频点击后才加载，文件在 Cloudflare Pages 单文件 25 MiB 上限内', async () => {
+test('首页顶部直接展示宣传视频，版本切换收为紧凑选择，不单列书信入口', async () => {
+  const [source, promo, css] = await Promise.all([
+    read('app/(x)/x-workbench/WorkbenchClient.jsx'),
+    read('app/(x)/x-workbench/PromoFilms.jsx'),
+    read('app/(x)/x-workbench/promoFilms.module.css'),
+  ])
+  assert.match(source, /<PromoFilms \/>/)
+  assert.ok(source.indexOf('<PromoFilms />') < source.indexOf('<PlatformDataBoard'))
+  assert.doesNotMatch(source, /<CreatorLetter \/>|给创作者的一封大互动书信/)
+  assert.doesNotMatch(source, /RoundtableHall|id="roundtable"/)
+  assert.match(source, /href="\/roundtable"/)
+  assert.match(source, /href="\/theory"/)
+  assert.match(promo, /<section[^>]*aria-label="大互动智能体宣传视频"/)
+  assert.match(promo, /<video[\s\S]*controls/)
+  assert.match(promo, /preload="metadata"/)
+  assert.match(promo, /poster=\{root \+ film\.poster\}/)
+  assert.match(promo, /<select\b/)
+  assert.match(promo, /aria-label="切换视频版本"/)
+  assert.match(promo, /selectFilm\(event\.target\.value\)/)
+  assert.match(promo, /暂时无法播放/)
+  assert.doesNotMatch(promo, /<dialog|showModal|useRef/)
+  assert.match(css, /\.version select/)
+  assert.match(css, /@media \(max-width: 760px\)/)
+})
+
+test('首页不再堆营销视频和创作者书信的大入口', async () => {
   const source = await read('app/(x)/x-workbench/WorkbenchClient.jsx')
-  assert.match(source, /preload="none"/)
-  assert.doesNotMatch(source, /autoPlay/)
-  for (const [, path] of source.matchAll(/"(\/resources\/big-interaction-promo\/[^"]+)"/g)) {
-    const { size } = await stat(new URL(`public${path}`, root))
-    assert.ok(size > 0 && size < 25 * 1024 * 1024, path)
+  assert.doesNotMatch(source, /preload="none"|promoGrid|promoCopy|RoundtableHall|id="roundtable"/)
+  assert.doesNotMatch(source, /50 秒看懂大互动智能体|应用介绍关键词/)
+  assert.doesNotMatch(source, /<CreatorLetter \/>/)
+})
+
+test('平台总览兼平台选择，动作分布图和统计口径按需展开', async () => {
+  const source = await read('app/(x)/x-workbench/PlatformDataBoard.jsx')
+  assert.match(source, /role="tablist"/)
+  assert.match(source, /function PlatformRow/)
+  assert.match(source, /onSelect\?\.\(row\.platformId\)/)
+  assert.match(source, /chartOpen/)
+  assert.match(source, /<details/)
+  assert.match(source, /aria-label="全平台总览"/)
+  assert.doesNotMatch(source, /function PlatformCard/)
+  assert.doesNotMatch(source, /platformCard/)
+})
+
+test('平台详情按页签增量渲染，MonitorSection 不再重复各现场大页头与刷新说明', async () => {
+  const [home, monitor] = await Promise.all([
+    read('app/(x)/x-workbench/WorkbenchClient.jsx'),
+    read('app/(x)/x-workbench/MonitorSection.jsx'),
+  ])
+  assert.match(home, /const DETAIL_TABS =/)
+  assert.match(home, /detailTabs/)
+  assert.match(home, /view=\{detailTab\}/)
+  assert.match(home, /onAccountChange=\{selectAccount\}/)
+  assert.match(monitor, /view = 'accounts'/)
+  assert.match(monitor, /showAccounts/)
+  assert.match(monitor, /showMonitor/)
+  assert.match(monitor, /showInteractions/)
+  assert.doesNotMatch(monitor, /sectionNote|插件现场|互动现场|账号现场/)
+})
+
+test('视频按制作日期倒序排列，保留原片地址、作者和可部署的素材', async () => {
+  const dates = PROMO_FILMS.map(item => item.date)
+  assert.deepEqual(dates, [...dates].sort().reverse())
+  assert.equal(PROMO_FILMS.find(item => item.file === 'big-interaction-agent-1080p.mp4')?.author, 'Opus 5.6')
+  assert.equal(PROMO_FILMS.find(item => item.file === 'codex-20270101.mp4')?.author, 'Codex')
+  for (const { file, poster } of PROMO_FILMS) {
+    for (const name of [file, poster]) {
+      const info = await stat(new URL('public/resources/big-interaction-promo/' + name, root))
+      assert.ok(info.isFile() && info.size > 0 && info.size <= 25 * 1024 * 1024, name)
+    }
   }
-})
-
-
-test('应用介绍保留点击加载并补充标题、关键词与来源备注', async () => {
-  const source = await read('app/(x)/x-workbench/WorkbenchClient.jsx')
-  const css = await read('app/(x)/x-workbench/homeNav.module.css')
-  assert.match(source, /50 秒看懂大互动智能体/)
-  assert.match(source, /应用介绍关键词/)
-  for (const keyword of ['浏览器扩展', '自动排班', '多平台', '本地运行']) assert.ok(source.includes(keyword))
-  assert.match(source, /来源于 opus5\.6 代码生视频/)
-  assert.match(source, /promoGrid/)
-  assert.match(source, /promoCopy/)
-  assert.match(source, /把评论、点赞、关注、发帖与内容分发，装进一个会自己排班的浏览器智能体。/)
-  assert.match(source, /多平台按自己的节奏运行，状态与回执汇总到同一张工作台；重复动作交给它，判断和确认留给你。/)
-  assert.match(source, /50 秒 · 有配乐 · 无旁白/)
-  assert.match(css, /\.promoGrid \{[^}]*grid-template-columns: minmax\(0, 1\.75fr\) minmax\(240px, 1fr\)/s)
-  assert.match(css, /\.promoCopy \{[^}]*border-left: 1px solid var\(--edge\)/s)
-  assert.match(css, /@media \(max-width: 1180px\)[\s\S]*\.promoCopy \{[^}]*order: -1/s)
-  assert.match(css, /\.promoFrame \{[^}]*max-width: 680px/)
-  assert.match(css, /\.promoCredit \{/)
-})
-
-test('侧边目录不再展开平台列表', async () => {
-  const nav = await read('app/(x)/x-workbench/HomeNav.jsx')
-  const home = await read('app/(x)/x-workbench/WorkbenchClient.jsx')
-  const css = await read('app/(x)/x-workbench/homeNav.module.css')
-  assert.doesNotMatch(nav, /WORKBENCH_PLATFORMS|onPlatformChange|切换平台|<button/)
-  assert.doesNotMatch(css, /\.platforms|\.platform\b/)
-  assert.match(home, /<HomeNav platform=\{platform\} \/>/)
-  assert.match(home, /<PlatformPicker /)
 })

@@ -20,6 +20,7 @@ import {
   WEEKLY_REVIEW,
 } from '../../../../lib/site/personalGrowthProfile'
 import { circles } from './relationshipData.mjs'
+import RelationshipRecords from './RelationshipRecords'
 import RelationshipBoard from './RelationshipBoard'
 import FitAndWealthBoard from './FitAndWealthBoard'
 
@@ -117,6 +118,7 @@ export default function PersonalProfileDashboard() {
 
         <Section title="身价网络图" description="点选圈子或人物，看看一段关系如何塑造我的角色。颜色区分圈子，位置不代表亲疏。">
           <RelationshipBoard circles={circles} />
+          <RelationshipRecords />
         </Section>
 
         <Section title="90 天演进路线" description="每 30 天只改变一个主要变量，并用可观察结果决定下一轮。">

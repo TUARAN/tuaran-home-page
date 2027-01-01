@@ -78,9 +78,45 @@
 .outcomeCell dd .missing { font-size: 13px; }
 .outcomeCell dt { margin-top: 3px; color: var(--sub); font-size: 12px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .outcomeSample { display: block; margin-top: 2px; color: var(--faint); font-size: 11px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scopeNote { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
-.scopeNote h3 { font-size: 14px; margin-bottom: 8px; }
-.scopeNote p { margin: 0; font-size: 12px; line-height: 1.65; }
+.scopeNote { margin: 20px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.scopeNote summary { cursor: pointer; color: var(--sub); font-size: 13px; font-weight: 700; }
+.scopeNoteHint { margin-left: 8px; color: var(--faint); font-size: 11px; font-weight: 500; }
+.scopeNote p { margin: 8px 0 0; font-size: 12px; line-height: 1.65; }
+.scopeNote p:last-child { margin-bottom: 0; }
+
+/* 当前平台：标题、页签与紧凑账号选择 */
+.detailHead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-bottom: 14px; }
+.detailTitle { min-width: 0; }
+.detailKicker { margin: 0 0 4px; color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+.detailTitle h2 { display: flex; align-items: center; gap: 8px; }
+.detailTitle p { margin-top: 6px; }
+.quickLinks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: var(--sub); font-size: 12px; }
+.quickLinks a { color: var(--accentInk); font-weight: 700; text-decoration: none; }
+.quickLinks a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.detailTabs { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 16px; border: 1px solid var(--edge); border-radius: 14px; background: var(--wash); }
+.detailTab { min-height: 34px; padding: 0 16px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--sub); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.detailTab:hover { color: var(--ink); }
+.detailTab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.detailTabOn { border-color: var(--edge); background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
+.tabBody { display: grid; gap: 14px; }
+.tabBody > .subHead { margin-bottom: 0; }
+
+.agentPickerCard {
+  display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 58px; padding: 10px 12px;
+  border: 1px solid var(--edge); border-radius: var(--rCard); background: var(--paper);
+  color: var(--sub); font: inherit; text-align: left; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .03);
+}
+.agentPickerCard:hover { border-color: var(--accentLine); color: var(--ink); }
+.agentPickerCard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.agentPickerCardOn { border-color: var(--accentLine); background: var(--accentSoft); color: var(--ink); box-shadow: 0 8px 20px -18px rgba(37, 99, 235, .55); }
+.agentPickerCard .agentIdentity { display: flex; flex-direction: column; min-width: 0; }
+.agentPickerCard .agentName { font-size: 14px; }
+.agentPickerCard .agentHandle { margin-top: 1px; font-size: 11.5px; }
+.statusChip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.agentPickerCard .statusChip { margin-left: auto; }
+.agentDetail { padding: 16px; }
+.agentDetail .metricRow { margin-top: 12px; }
 
 .accountAvatarFallback { width: 100%; height: 100%; display: grid; place-items: center; background: var(--wash); color: var(--ink); font-size: 17px; font-weight: 800; }
 .accountBio { margin: 10px 0 0; color: var(--sub); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }

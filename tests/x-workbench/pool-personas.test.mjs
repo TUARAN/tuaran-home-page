@@ -69,7 +69,7 @@ test('公开首页组件展示角色设定区块', () => {
   const home = readFileSync(new URL('../../app/(x)/x-workbench/WorkbenchClient.jsx', import.meta.url), 'utf8')
   const operator = readFileSync(new URL('../../app/(x)/x-workbench/OperatorClient.jsx', import.meta.url), 'utf8')
   assert.match(home, /personaBlock/)
-  assert.match(home, /agent\.persona/)
+  assert.match(home, /selected\.persona/)
   assert.match(operator, /PersonaRolesTab/)
   assert.match(operator, /角色设定/)
 })

@@ -1,6 +1,6 @@
 "use strict";
 
-if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "modelAccess.js", "platformProfile.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "outcomeExperiment.js", "outcomeLookback.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js", "platformBoard.js", "actionTaxonomy.js", "platformReceipt.js", "platformScheduler.js", "feedPlatform.js", "juejin/core.js", "juejin/receipt.js", "juejin/background.js", "xhs/tasks.js", "xhs/poster.js", "xhs/receipt.js", "xhs/background.js", "csdn/core.js", "csdn/receipt.js", "csdn/background.js", "zhihu/core.js", "zhihu/receipt.js", "zhihu/background.js", "toutiao/core.js", "toutiao/receipt.js", "toutiao/background.js", "github/ghCli.js", "github/discovery.js", "github/background.js", "directMessages.js");
+if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "modelAccess.js", "platformProfile.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "outcomeExperiment.js", "outcomeLookback.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js", "platformBoard.js", "actionTaxonomy.js", "platformReceipt.js", "taskPool.js", "platformScheduler.js", "feedPlatform.js", "juejin/core.js", "juejin/receipt.js", "juejin/background.js", "xhs/tasks.js", "xhs/poster.js", "xhs/receipt.js", "xhs/background.js", "csdn/core.js", "csdn/receipt.js", "csdn/background.js", "zhihu/core.js", "zhihu/receipt.js", "zhihu/background.js", "toutiao/core.js", "toutiao/receipt.js", "toutiao/background.js", "github/ghCli.js", "github/discovery.js", "github/background.js", "directMessages.js", "taskPoolX.js", "taskPoolPlatforms.js", "profileCoordinator.js");
 
 const leaderboard = globalThis.XrcLeaderboard || (typeof require === "function" ? require("./leaderboard.js") : null);
 const taskEngineApi = globalThis.XrcTaskEngine || (typeof require === "function" ? require("./taskEngine.js") : null);
@@ -571,7 +571,7 @@ async function fetchConfiguredModel(_url, options = {}) {
   return { ok: true, async json() { return { choices: [{ message: { content: result.content }, finish_reason: result.finishReason }] }; } };
 }
 
-async function callPlannerProvider(_provider, system, user) {
+async function callPlannerProvider(_provider, system, user, { signal, timeoutMs = 25000 } = {}) {
   const messages = [
     { role: "system", content: String(system || "") },
     // The planner already fits the message to CONTEXT_BUDGET.message; this is only a guard.
@@ -583,7 +583,7 @@ async function callPlannerProvider(_provider, system, user) {
     max_tokens: 480,
     // The system prompt asks for one JSON step; JSON mode keeps prose out.
     response_format: { type: "json_object" }
-  }, { timeoutMs: 25000 });
+  }, { signal, timeoutMs });
   if (result.finishReason === "length") throw new Error(`${result.label}回复被截断`);
   return result.content;
 }
@@ -1841,6 +1841,7 @@ const TASK_TITLE_LABELS = {
   "likes-posts": "点赞帖子",
   "likes-replies": "点赞评论",
   poster: "发布热点帖",
+  "poster-en": "发布英文帖",
   "poster-premium": "发布文字图片帖",
   "poster-x": "发布X主题帖", "poster-mutual": "发布互关帖",
   article: "写文章",
@@ -3102,6 +3103,7 @@ async function readTaskUnlimitedMap() {
 }
 
 function taskUnlimitedEnabled(mode, map = {}) {
+  if (mode === "reply-dm") return false;
   if (mode === "poster" || mode === "poster-en" || (mode === "poster-x" || mode === "poster-mutual" || mode === "poster-xhs")) return false;
   if (["prune-posts", "prune-replies", "mutual-unfollow", "mutual-unfollowNonSc"].includes(mode)) return false;
   if (mode === "mutual-followBack" || mode === "mutual-targetFollow" || mode === "mutual-searchFollow") return false;
@@ -3436,7 +3438,8 @@ function dueTaskModes(plan, now = Date.now()) {
       if (manualFocusMode && mode !== manualFocusMode) return false;
       // 每日计划只拦自动排班；站长手动点的单个任务照常执行。
       if (planGated && !(Number(item.manualRequestedAt) > 0) && manualFocusMode !== mode) return false;
-      const gapUntil = taskGapReadyAt(item, rule, now);
+      const gapUntil = mode === "reply-dm" && Number(item.lastRunAt)
+        ? Number(item.lastRunAt) + REPLY_DM_GAP_MS : taskGapReadyAt(item, rule, now);
       const manuallyRequested = Number(item.manualRequestedAt) > 0 && mode !== "poster-premium";
       const replyRiskWait = REPLY_TASKS.includes(mode) && Number(item.resumeAt) > now
         && /疑似自动化|限制冷却/u.test(String(item.reason || ""));
@@ -3448,7 +3451,7 @@ function dueTaskModes(plan, now = Date.now()) {
         && /疑似自动化|冷却后自动重试/u.test(String(item.reason || ""));
       const communityCapWait = COMMUNITY_TASKS.includes(mode) && Number(item.resumeAt) > now
         && /今日社群已到|今日社群额度暂时读不到/u.test(String(item.reason || ""));
-      const mayBypassWait = manuallyRequested && !SHARED_FOLLOW_MODES.includes(mode) && !replyRiskWait && !commentCapWait && !postCapWait && !postRiskWait && !communityCapWait;
+      const mayBypassWait = manuallyRequested && mode !== "reply-dm" && !SHARED_FOLLOW_MODES.includes(mode) && !replyRiskWait && !commentCapWait && !postCapWait && !postRiskWait && !communityCapWait;
       const manualStopped = Boolean(item.manualStopped) && !isScheduleWaitReason(item.reason);
       const forwardedToday = mode === "site-forward" && (item.successDate === shanghaiDateKey(now) || item.uncertainDate === shanghaiDateKey(now));
       const copySlot = mode === "community-copy" ? communityCopySlotId(shanghaiMinutesOfDay(now)) : "";
@@ -3574,7 +3577,7 @@ function scheduleTimeline(plan, now = Date.now()) {
   return { history: (Array.isArray(plan.history) ? plan.history : []).slice(-10).reverse(), future, evaluatedAt: now };
 }
 
-async function readTaskSchedule() {
+async function readTaskSchedule({ readOnly = false } = {}) {
   const stored = await chrome.storage.local.get(TASK_SCHEDULE_KEY);
   const value = stored?.[TASK_SCHEDULE_KEY];
   const plan = value && typeof value === "object"
@@ -3860,7 +3863,7 @@ async function readTaskSchedule() {
     plan.queue = scheduleQueue(plan);
     scheduleMigrated = true;
   }
-  if (scheduleMigrated) await chrome.storage.local.set({ [TASK_SCHEDULE_KEY]: plan });
+  if (scheduleMigrated && !readOnly) await chrome.storage.local.set({ [TASK_SCHEDULE_KEY]: plan });
   plan.sliceSeconds = migrateSliceSeconds(plan);
   delete plan.sliceMinutes;
   if (plan.likeDetectionVersion !== 2) {
@@ -3900,7 +3903,7 @@ async function readTaskSchedule() {
       });
     }
     plan.replyRiskVersion = 2;
-    await chrome.storage.local.set({ [TASK_SCHEDULE_KEY]: plan });
+    if (!readOnly) await chrome.storage.local.set({ [TASK_SCHEDULE_KEY]: plan });
   }
   if ((plan.postRiskVersion || 0) < 1) {
     for (const mode of POST_TASKS) {
@@ -3917,7 +3920,7 @@ async function readTaskSchedule() {
       };
     }
     plan.postRiskVersion = 1;
-    await chrome.storage.local.set({ [TASK_SCHEDULE_KEY]: plan });
+    if (!readOnly) await chrome.storage.local.set({ [TASK_SCHEDULE_KEY]: plan });
   }
   return plan;
 }
@@ -3983,7 +3986,7 @@ async function saveTaskSchedule(value, now = Date.now()) {
   if (value.enabled || Object.keys(value.items || {}).length) await ensureTodayObservedReport(value, now);
   await chrome.storage.local.set({ [TASK_SCHEDULE_KEY]: value });
   if (value.enabled) {
-    await chrome.alarms?.create?.(TASK_SCHEDULE_ALARM, { periodInMinutes: 1 });
+    if (!globalThis.XrcProfileCoordinator) await chrome.alarms?.create?.(TASK_SCHEDULE_ALARM, { periodInMinutes: 1 });
     await armSliceAlarm(value);
   } else {
     await chrome.alarms?.clear?.(TASK_SCHEDULE_ALARM);
@@ -4265,7 +4268,14 @@ async function schedulePass() {
     await saveTaskSchedule(plan);
   }
   const observedHandle = await globalThis.XrcCommunityReceipt?.sessionHandle?.();
-  if (observedHandle === "") return plan;
+  if (observedHandle === "") {
+    // A confirmed logout must not hold the profile indefinitely. Keep the
+    // schedule and its cooldowns for the next login; release only after stop.
+    if (plan.current && await releaseCurrentTask(plan.current, "X 已退出登录，等待重新登录", Date.now())) {
+      return readTaskSchedule();
+    }
+    return plan;
+  }
   if (plan.accountHandle && observedHandle && !sameAccount(plan.accountHandle, observedHandle)) {
     releaseAccountRuntime(plan);
     plan.enabled = false;
@@ -4300,13 +4310,6 @@ async function schedulePass() {
     plan = settled.plan;
   }
   if (await selfHealStartFailure(plan, now)) return ENGINE_AGAIN;
-  if (!plan.current && await localUpdateDue(now)) {
-    // Between two tasks: load the newer local build now. Waiting for an idle moment
-    // never comes while the schedule runs back to back. The schedule resumes after it.
-    noteEngine("", "local-update", "两项任务之间加载本地新版本");
-    setTimeout(() => { applyLocalDevUpdate().catch(() => {}); }, 0);
-    return plan;
-  }
   return dispatchNextTask(plan, now);
 }
 
@@ -4697,7 +4700,10 @@ async function recoverCurrentTask(plan, current, item, task, flags, now) {
   return ENGINE_AGAIN;
 }
 
-async function dispatchNextTask(plan, now) {
+async function dispatchNextTask(plan, now, selected = "") {
+  // In the unified worker the old scheduler only maintains the current task.
+  // It may start a new one exclusively with the coordinator's exact selection.
+  if (globalThis.XrcProfileCoordinator && !selected) return plan;
   const currentTabId = Number(plan.workTabId) || 0;
   if (currentTabId > 0 && chrome.tabs?.get) {
     try {
@@ -4713,7 +4719,9 @@ async function dispatchNextTask(plan, now) {
   const activateNext = activateNextExecTab;
   activateNextExecTab = false;
   plan.sharedFollowTodayCount = await readSharedFollowTodayCount(now);
-  const mode = dueTaskModes(plan, now)[0];
+  const due = dueTaskModes(plan, now);
+  const mode = selected || due[0];
+  if (selected && (!plan.enabled || plan.current || !due.includes(selected))) return plan;
   // Keep the one shared execution tab while every task is waiting. The next
   // alarm can reuse it instead of opening a fresh X tab after each cooldown.
   if (!mode) return plan;
@@ -4768,13 +4776,13 @@ async function dispatchNextTask(plan, now) {
 // never X page text — so a model reading it cannot be steered by a post.
 const IDLE_WARNING_MS = 30 * 60 * 1000;
 
-async function readDailyBudget(name, handle, now) {
+async function readDailyBudget(name, handle, now, readOnly = false) {
   const receipt = globalThis.XrcCommunityReceipt;
   const read = receipt?.[name];
   if (!handle || typeof read !== "function") return null;
   try {
-    const budget = await read.call(receipt, handle, now);
-    if (!budget?.ok) return null;
+    const budget = await read.call(receipt, handle, now, Math.random, { readOnly });
+    if (!budget?.ok || budget.uncertain) return null;
     return { count: Number(budget.count) || 0, cap: Number(budget.cap) || 0, reached: budget.reached === true };
   } catch (error) {
     return null;
@@ -4922,9 +4930,108 @@ async function cachedOutcomeFacts(handle) {
   return facts;
 }
 
+const PROFILE_POOL_ALARM = "xrc-profile-pool";
+const POOL_DECISION_KEY = "xrcPoolDecision";
+
+async function readUnifiedTaskPool(now = Date.now(), { reconcile = false } = {}) {
+  const [x, others, stored] = await Promise.all([
+    globalThis.XrcPoolX.source(now, { reconcile }),
+    globalThis.XrcPoolPlatforms.sources(now, { reconcile }),
+    chrome.storage.local.get(POOL_DECISION_KEY)
+  ]);
+  const pool = globalThis.XrcTaskPool.buildPool([x, ...others], { now });
+  const decision = stored[POOL_DECISION_KEY];
+  if (decision && pool.cards.some(card => card.key === decision.key)) pool.decision = decision;
+  return pool;
+}
+
+async function pendingManualCard(pool) {
+  const plan = await readTaskSchedule();
+  const mode = scheduledManualFocusMode(plan);
+  const item = plan.items?.[mode];
+  if (!plan.enabled || plan.current || !mode || !Number(item?.manualRequestedAt) || item.autoStartRecoveredAt) return null;
+  return pool.cards.find(card => card.platform === "x" && card.taskId === mode
+    && card.accountMatched && card.pageReady && !card.blocked && !card.quotaReached);
+}
+
+async function dispatchProfileCard(card, { manual = false } = {}) {
+  if (card.platform !== "x") return globalThis.XrcPoolPlatforms.dispatch(card);
+  const source = await globalThis.XrcPoolX.source();
+  const login = source.account;
+  if (!login || !sameAccount(login, card.account)) return { ok: false, reason: "X 登录账号已变化" };
+  const pool = globalThis.XrcTaskPool.buildPool([source]);
+  if (!manual) {
+    const checked = globalThis.XrcTaskPool.validateSelection(pool, card);
+    if (!checked.ok) return { ok: false, reason: checked.reason };
+  } else if (pool.cards.some(task => task.active) || (await pendingManualCard(pool))?.key !== card.key) {
+    return { ok: false, reason: "手动启动条件已变化" };
+  }
+
+  // A workbench post is a source for the poster card, never a parallel timer.
+  // Read the plan after the claim attempt as it can wait on the network.
+  if (!manual && card.taskId === "poster" && await runWorkbenchSchedule(login)) return { ok: true };
+  const plan = await readTaskSchedule();
+  if (!plan.accountHandle || !sameAccount(plan.accountHandle, login)) return { ok: false, reason: "X 排班账号已变化" };
+  if (manual && (scheduledManualFocusMode(plan) !== card.taskId || !Number(plan.items[card.taskId]?.manualRequestedAt))) {
+    return { ok: false, reason: "手动启动请求已取消" };
+  }
+  const updated = await dispatchNextTask(plan, Date.now(), card.taskId);
+  return { ok: updated.current === card.taskId, reason: updated.items?.[card.taskId]?.reason };
+}
+
+function serializeProfileWork(work) {
+  const result = scheduleWork.then(work);
+  scheduleWork = result.catch(() => {});
+  return result;
+}
+
+function installProfileCoordinator() {
+  const coordinator = globalThis.createProfileCoordinator({
+    poolApi: globalThis.XrcTaskPool,
+    snapshot: () => readUnifiedTaskPool(Date.now(), { reconcile: true }),
+    serialize: serializeProfileWork,
+    maintain: async () => {
+      if (manualUpdatePromise) return false;
+      await runTaskSchedule();
+      await tickOutcomeLookback().catch(() => {});
+    },
+    whenIdle: async () => {
+      // An update belongs between tasks across the whole profile, even when X
+      // is disabled. Do not await a forced stop inside its own schedule queue.
+      if (manualUpdatePromise) return false;
+      if (!await localUpdateDue()) return true;
+      noteEngine("", "local-update", "四个平台空闲，加载本地新版本");
+      setTimeout(() => { applyLocalDevUpdate().catch(() => {}); }, 0);
+      return false;
+    },
+    select: candidates => globalThis.XrcAgentPlanner.choosePoolTask(candidates, callPlannerProvider),
+    dispatch: dispatchProfileCard,
+    pendingManual: pendingManualCard,
+    record: async decision => {
+      noteEngine(decision.key, decision.source, decision.label);
+      await chrome.storage.local.set({ [POOL_DECISION_KEY]: decision });
+    }
+  });
+  globalThis.XrcProfileCoordinator = coordinator;
+  // X may be switched off while other platforms are still scheduled.
+  chrome.alarms?.clear?.(TASK_SCHEDULE_ALARM);
+  chrome.alarms?.create?.(PROFILE_POOL_ALARM, { periodInMinutes: 1 });
+  return coordinator;
+}
+
 function agentHarnessTools() {
   const facts = () => readRunFacts(Date.now());
   return {
+    "taskPool.snapshot": { kind: "read", describe: "读取四平台统一任务池：平台、账号、任务、启用、状态、优先级和可执行过滤；选择任务前先读此工具", run: async () => {
+      const pool = await readUnifiedTaskPool();
+      return { ...pool, eligible: globalThis.XrcTaskPool.eligibleTasks(pool).map(card => card.key) };
+    } },
+    "taskPool.next": { kind: "read", describe: "读取可执行候选和动态优先级下一项", run: async () => {
+      const pool = await readUnifiedTaskPool();
+      const eligible = globalThis.XrcTaskPool.eligibleTasks(pool);
+      const next = globalThis.XrcTaskPool.chooseNext(pool);
+      return { next, eligible: eligible.map((card) => ({ key: card.key, platform: card.platform, taskId: card.taskId, label: card.label })) };
+    } },
     "schedule.now": { kind: "read", describe: "排班是否开启、当前占用任务、到期任务、下一项等待和已停任务", run: async () => { const f = await facts(); return { account: f.account, ...f.schedule, warnings: f.warnings }; } },
     "outcomes.recent": { kind: "read", describe: "当前账号净增粉、7 日回关率、评论被回复率、样本量、采集缺口与两周基线；分析效果或涨粉必须先读此工具，缺采不能当 0，不据此自动改策略", run: async () => {
       const handle = await savedAccountHandle();
@@ -5006,6 +5113,9 @@ async function tickOutcomeLookback() {
 }
 
 function tickTaskSchedule() {
+  if (globalThis.XrcProfileCoordinator) {
+    return globalThis.XrcProfileCoordinator.tick().then(() => readTaskSchedule());
+  }
   const work = scheduleWork.then(async () => {
     const plan = await runTaskSchedule();
     await tickOutcomeLookback().catch(() => {});
@@ -5349,7 +5459,7 @@ async function closeTaskTab(mode, expectedTabId, sender) {
   return { ok: true, closed: true, mode };
 }
 
-async function readPluginRuntime({ prune = false } = {}) {
+async function readPluginRuntime({ prune = false, readOnly = false } = {}) {
   const stored = await chrome.storage.local.get(PLUGIN_RUNTIME_KEY);
   const value = stored?.[PLUGIN_RUNTIME_KEY];
   const tasks = value?.tasks && typeof value.tasks === "object" ? { ...value.tasks } : {};
@@ -5374,7 +5484,7 @@ async function readPluginRuntime({ prune = false } = {}) {
     : { phase: Object.keys(tasks).length > 0 ? "running" : "idle", updatedAt: Date.now() };
   if (changed && Object.keys(tasks).length === 0) flow.phase = "stopped";
   const runtime = { startedAt, tasks, flow };
-  if (changed) await chrome.storage.local.set({ [PLUGIN_RUNTIME_KEY]: runtime });
+  if (changed && !readOnly) await chrome.storage.local.set({ [PLUGIN_RUNTIME_KEY]: runtime });
   return runtime;
 }
 
@@ -5512,7 +5622,7 @@ const RUNTIME_REPORT_MODES = Object.freeze([
   "prune-posts", "prune-replies"
 ]);
 const RUNTIME_REPORT_STALE_MS = 90 * 1000;
-const SCHEDULE_PRIORITY_HINT = "评论回复最高优先；其余任务按分数与等待时长动态调度，同分再看队列";
+const SCHEDULE_PRIORITY_HINT = "Harness 从统一任务池选择下一项。回退时优先评论回复，其余按分数和等待时长排序。";
 
 globalThis.XrcCommunityReceipt?.setRuntimeProvider(async () => {
   const runtime = await verifyTaskRuntime(await readPluginRuntime({ prune: true }));
@@ -5974,13 +6084,13 @@ async function completeReplyDm(sender, message) {
       const reason = String(message?.status || "回复私信本轮已结束").slice(0, 160);
       recordScheduleSegment(plan, "reply-dm", reason, now);
       rotateScheduleQueue(plan, "reply-dm");
+      const item = plan.items["reply-dm"] || {};
       plan.items["reply-dm"] = {
-        ...(plan.items["reply-dm"] || {}),
+        ...item,
         lastRunAt: now,
-        resumeAt: now + REPLY_DM_GAP_MS,
-        manualStopped: false,
-        blocked: false,
-        reason: `等待下次私信检查（约 ${Math.round(REPLY_DM_GAP_MS / 60000)} 分钟后）`
+        resumeAt: Math.max(Number(item.resumeAt) || 0, now + REPLY_DM_GAP_MS),
+        reason: item.manualStopped || item.blocked || Number(item.resumeAt) > now + REPLY_DM_GAP_MS
+          ? item.reason : "等待下次私信检查（约 10 分钟后）"
       };
       plan.current = "";
       plan.startedAt = 0;
@@ -6130,6 +6240,13 @@ async function markManualTaskStop(mode, stopTab = false) {
 async function markManualTaskStart(mode, sender) {
   if (!FLOW_TASKS.includes(mode)) return { ok: false, error: "无法识别目标任务" };
   const plan = await readTaskSchedule();
+  if (mode === "reply-dm") {
+    if (!plan.enabled) return { ok: false, error: "请先启动 X 排班，再请求检查私信" };
+    const item = plan.items[mode] || {};
+    if (item.blocked || Number(item.resumeAt) > Date.now() || Number(item.lastRunAt) + REPLY_DM_GAP_MS > Date.now()) {
+      return { ok: false, error: "私信受限或仍在冷却，请等待下一次检查" };
+    }
+  }
   plan.items[mode] = { ...plan.items[mode], autoStartRecoveredAt: 0 };
   plan.manualFocusMode = mode;
   const requestedId = Number(sender?.tab?.id);
@@ -6577,7 +6694,7 @@ async function detectEgressIp(fetchImpl = globalThis.fetch) {
 }
 
 // 与本地排班共用串行锁。拒绝领取时，云端条目保持 queued。
-async function runWorkbenchSchedule() {
+async function runWorkbenchSchedule(expectedAccount = "") {
   const bridge = globalThis.XrcWorkbenchBridge;
   const stored = await chrome.storage.local.get(["xrcWorkbenchCredential", "xrcWorkbenchPendingReport"]);
   const credential = stored.xrcWorkbenchCredential;
@@ -6594,6 +6711,7 @@ async function runWorkbenchSchedule() {
   const handle = await savedAccountHandle();
   const now = Date.now();
   if (!plan.enabled || !handle || plan.accountHandle !== handle || plan.current) return;
+  if (expectedAccount && !sameAccount(handle, expectedAccount)) return;
   if (!dueTaskModes(plan, now).includes("poster") || Number(plan.items?.poster?.manualRequestedAt) > 0) return;
   const savedPoster = (await chrome.storage.local.get("xrcPosterPublishList")).xrcPosterPublishList;
   if (savedPoster?.running || savedPoster?.items?.length || savedPoster?.currentPost
@@ -6641,9 +6759,15 @@ async function runWorkbenchSchedule() {
   await chrome.storage.local.set({ xrcWorkbenchPendingReport: report });
   const result = await request("report", report);
   if (result.ok || result.status === 404) await chrome.storage.local.remove("xrcWorkbenchPendingReport");
+  return true;
 }
 function tickWorkbenchSchedule() {
-  const work = scheduleWork.then(runWorkbenchSchedule);
+  // Only replay a pending result here. New claims require a selected poster card.
+  const work = scheduleWork.then(async () => {
+    if ((await chrome.storage.local.get("xrcWorkbenchPendingReport")).xrcWorkbenchPendingReport) {
+      await runWorkbenchSchedule();
+    }
+  });
   scheduleWork = work.catch(() => {});
   return work;
 }
@@ -6673,10 +6797,16 @@ function syncWorkbenchProfile(handle) {
 }
 
 if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
+  if (typeof importScripts === "function") installProfileCoordinator();
   chrome.action?.onClicked?.addListener((tab) => {
     reopenExtensionPanel(tab).catch(() => {});
   });
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message?.type === "xrc-task-pool-snapshot" && fromOwnExtension(sender)) {
+      readUnifiedTaskPool().then(pool => sendResponse({ ok: true, pool }))
+        .catch(() => sendResponse({ ok: false, error: "任务池状态读取失败" }));
+      return true;
+    }
     if (["xrc-workbench-pair", "xrc-workbench-ingest", "xrc-workbench-disconnect"].includes(message?.type)) {
       const validPage = /^https:\/\/(?:x\.com|twitter\.com)\//.test(sender?.tab?.url || "");
       if (!validPage || sender.id !== chrome.runtime.id) { sendResponse({ ok: false, error: "INVALID_SENDER" }); return false; }
@@ -6992,7 +7122,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
       Promise.all([readPluginRuntime({ prune: true }), readTaskSchedule(), readSharedFollowTodayCount()])
         .then(([runtime, schedule, followCount]) => {
           const viewSchedule = { ...schedule, sharedFollowTodayCount: followCount };
-          sendResponse({ ok: true, runtime, schedule: {
+          sendResponse({ ok: true, runtime, isWorkTab: Number.isInteger(sender?.tab?.id) && sender.tab.id === schedule.workTabId, schedule: {
             ...viewSchedule, dueModes: viewSchedule.enabled ? dueTaskModes(viewSchedule) : [],
             timeline: scheduleTimeline(viewSchedule), evaluatedAt: Date.now()
           } });
@@ -7187,7 +7317,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
   globalThis.XrcCommunityReceipt?.install?.();
   chrome.alarms?.onAlarm?.addListener((alarm) => {
     if (alarm?.name === "xrc-outcome-lookback-close") tickTaskSchedule().catch(() => {});
-    if (alarm?.name === TASK_SCHEDULE_ALARM || alarm?.name === TASK_SLICE_ALARM) {
+    if ([PROFILE_POOL_ALARM, TASK_SCHEDULE_ALARM, TASK_SLICE_ALARM].includes(alarm?.name)) {
       syncWorkbenchProfile().catch(() => {});
       tickWorkbenchSchedule().catch(() => {});
       tickTaskSchedule().catch(() => {});
@@ -7199,7 +7329,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     const before = Boolean(changes[TASK_SCHEDULE_KEY].oldValue?.enabled);
     const after = Boolean(changes[TASK_SCHEDULE_KEY].newValue?.enabled);
     if (!before && after) {
-      chrome.alarms?.create?.(TASK_SCHEDULE_ALARM, { periodInMinutes: 1 });
+      if (!globalThis.XrcProfileCoordinator) chrome.alarms?.create?.(TASK_SCHEDULE_ALARM, { periodInMinutes: 1 });
       tickTaskSchedule().catch(() => {});
     }
   });
@@ -7208,7 +7338,8 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     if (plan.enabled) return saveTaskSchedule(plan).then(tickTaskSchedule);
     return null;
   }).catch(() => {});
-  globalThis.XrcLocalDevUpdate?.install?.({ readRuntime: readPluginRuntime, taskTabs: getOpenTaskTabs });
+  // Detect versions only. The coordinator owns automatic reload at profile idle.
+  globalThis.XrcLocalDevUpdate?.install?.();
   chrome.tabs?.onRemoved?.addListener((tabId) => {
     removeTaskTab(tabId).catch(() => {});
     removeRuntimeTab(tabId).catch(() => {});
@@ -7277,6 +7408,7 @@ if (typeof module === "object" && module.exports) {
     tryInPageTaskStart,
     openAllTasks,
     readTaskSchedule,
+    readUnifiedTaskPool,
     dueTaskModes,
     scheduledManualFocusMode,
     taskWindowOpen,

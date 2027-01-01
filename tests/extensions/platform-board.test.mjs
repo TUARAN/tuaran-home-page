@@ -650,7 +650,7 @@ test('运行动态只从共享调度与任务状态推导，不因标签页本�
   assert.doesNotMatch(juejinNote, /statusNode|statusLine|running && task/)
   assert.match(juejinNote, /scheduler\?\.activeTask && scheduler\?\.running/)
   const xhs = read('xhs/studio.js')
-  const xhsNote = xhs.slice(xhs.indexOf('    function noteActivity('), xhs.indexOf('    let revision = 0;'))
+  const xhsNote = xhs.match(/^    function noteActivity\(\) \{[^]*?^    \}/m)[0]
   assert.doesNotMatch(xhsNote, /facts/)
   assert.match(xhsNote, /data\.scheduler\?\.activeTask && data\.scheduler\?\.running/)
   const github = read('github/content.js')

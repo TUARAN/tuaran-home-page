@@ -188,6 +188,7 @@
       throw new Error(`权限控件被其他内容遮挡（命中 ${top?.className || top?.tagName || "空白"}）`);
     }, 12000);
     if (!point) throw new Error("权限加载遮罩持续超过 12 秒，已停止；请检查页面是否仍在加载。");
+    if (state.poolAccount && state.poolAccount !== globalThis.XhsInteractionNote.currentUserId(document)) throw new Error("登录账号已变化，已停止。");
     const reply = await chrome.runtime.sendMessage({ type: "xhsia-permission-click", ...point });
     if (!reply?.ok) throw new Error(reply?.error || "浏览器未能点击权限控件");
   }
@@ -279,7 +280,15 @@
     const changed = { "公开可见": 0, "仅自己可见": 0 };
     let processed = 0; let already = 0;
     let failed = false;
-    await runtimeMessage({ type: "xhsia-task-activity", task: "private", running: true });
+    const claim = await runtimeMessage({ type: "xhsia-task-activity", task: "private", running: true,
+      account: globalThis.XhsInteractionNote.currentUserId(document) });
+    if (!claim.ok) {
+      state.running = false;
+      updateRunButton();
+      status(claim.error || "任务启动失败", "error");
+      return;
+    }
+    state.poolAccount = claim.account;
     try {
       while (!state.stop) {
         if (!document.querySelector(".note-card[data-impression]")) {
@@ -362,7 +371,9 @@
       if (action === "guide") globalThis.XhsInteractionDocs?.openSection(panel, "quality");
       if (action === "run") {
         if (!state.onManagerRoute) { status("请先打开笔记管理页。", "error"); return; }
-        run();
+        runtimeMessage({ type: "xhsia-task-run-now", task: "private" }).then(result => {
+          if (!result.ok) status(result.error || "任务启动失败", "error");
+        });
       }
       if (action === "stop") { state.stop = true; state.startRequested = false; updateRunButton(); status("正在停止，当前笔记处理完后退出。" ); }
     });
@@ -422,10 +433,5 @@
     if (!/^\/new\/note-manager(?:\/|$)/u.test(location.pathname)) return undefined;
     run().then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));
     return true;
-  });
-  chrome.runtime?.sendMessage?.({ type: "xhsia-task-state" }, (response) => {
-    if (response?.ok && response.scheduler?.activeTask === "private" && /^\/new\/note-manager(?:\/|$)/u.test(location.pathname)) {
-      run().catch(() => {});
-    }
   });
 })();

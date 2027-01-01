@@ -95,6 +95,7 @@
     const tasksView = element("div", "xhsia-tasks-view xhsia-board-view");
     const tasksHint = element("p", "xhsia-chat-hint", "看板：排班与数据。勾选任务加入队列；后台只复用一个执行页签，完成后按到期顺序切换下一个任务。");
     const board = PlatformBoard.create({
+      platform: "xhs",
       metrics: [["comment", "评论"], ["post", "笔记发布"], ["visibility", "可见性调整"],
         ["failed", "失败回执"], ["limited", "受限回执"], ["skipped", "跳过回执"]]
     });

@@ -390,6 +390,7 @@
     if (!button) return "submit-disabled";
     const risk = riskMessage();
     if (risk) return "risk";
+    if (state.poolAccount && state.poolAccount !== noteApi.currentUserId(document)) return "login";
     const before = commentSnapshots();
     realClick(button);
     const confirmed = await waitUntil(() => {
@@ -492,13 +493,13 @@
     });
   }
 
-  async function notifyTaskActivity(running) {
-    await runtimeMessage({ type: "xhsia-task-activity", task: "comment", running });
+  async function notifyTaskActivity(running, resume = false) {
+    return runtimeMessage({ type: "xhsia-task-activity", task: "comment", running, resume, account: noteApi.currentUserId(document) });
   }
 
-  async function finishCycle(summary) {
-    const delay = noteApi.randomCycleDelayMs(Math.random, state.pace);
-    state.nextCycleAt = Date.now() + delay;
+  async function finishCycle(summary, nextAt = Date.now() + noteApi.randomCycleDelayMs(Math.random, state.pace)) {
+    state.running = false;
+    state.nextCycleAt = nextAt;
     state.cycleCount += 1;
     state.pageCount = 0;
     state.completedRounds = 0;
@@ -516,11 +517,23 @@
     return "stopped";
   }
 
-  async function runLoop() {
+  async function runLoop(resume = false) {
     if (state.loopPromise) return state.loopPromise;
-    state.loopPromise = runLoopBody().finally(() => {
+    state.loopPromise = (async () => {
+      const claim = await notifyTaskActivity(true, resume);
+      if (!claim.ok) return stopLoop(true);
+      state.poolAccount = claim.account;
+      try { await runLoopBody(); }
+      catch (error) {
+        stopLoop(false);
+        throw error;
+      }
+      finally {
+        // 页面跳转时保留执行位，新文档须在同一页签以同一账号续跑。
+        if (!state.running || state.stopping) await notifyTaskActivity(false);
+      }
+    })().finally(() => {
       state.loopPromise = null;
-      notifyTaskActivity(false).catch(() => {});
     });
     return state.loopPromise;
   }
@@ -542,7 +555,6 @@
     state.statusKind = "";
     writeSession();
     renderPanel();
-    await notifyTaskActivity(true);
     await runLoop();
   }
 
@@ -554,6 +566,9 @@
     writeSession();
     renderPanel();
 
+    if (state.nextCycleAt > Date.now()) {
+      return finishCycle("本轮评论已完成，休息后继续", state.nextCycleAt);
+    }
     const pathId = noteApi.noteIdFromPath(location.pathname);
     if (pathId && !document.querySelector("#exploreFeeds")) {
       let result = "no-detail";
@@ -589,7 +604,7 @@
       state.pendingNoteId = "";
       writeSession();
       if (state.running && !state.stopping && result !== "risk" && result !== "login") location.assign(EXPLORE_URL);
-      else if (result === "risk" || result === "login") stopLoop(false);
+      else if (result === "risk" || result === "login") await finishCycle(state.status);
       return;
     }
 
@@ -598,15 +613,6 @@
       writeSession();
       location.assign(EXPLORE_URL);
       return;
-    }
-
-    if (state.nextCycleAt > Date.now()) {
-      state.status = "本轮评论已完成，休息后继续";
-      renderPanel();
-      const ready = await waitUntil(() => Date.now() >= state.nextCycleAt, state.nextCycleAt - Date.now() + 1000);
-      if (!ready || state.stopping) return stopLoop(false);
-      state.nextCycleAt = 0;
-      state.plan = null;
     }
 
     const recommendReady = await ensureRecommend();
@@ -629,12 +635,12 @@
       if (risk) {
         state.status = risk;
         state.statusKind = "error";
-        return stopLoop(false);
+        return finishCycle(risk);
       }
       if (loginVisible()) {
         state.status = "需要先登录小红书";
         state.statusKind = "error";
-        return stopLoop(false);
+        return finishCycle(state.status);
       }
 
       const plan = ensurePlan();
@@ -725,7 +731,7 @@
         reportCommunityAction({ task: "recommend-comment", result: "limited", targetId: next.id, errorCode: result });
         state.status = failureLabel(result);
         state.statusKind = "error";
-        return stopLoop(false);
+        return finishCycle(state.status);
       }
       if (result === "composer-busy") {
         reportCommunityAction({ task: "recommend-comment", result: "failed", targetId: next.id, errorCode: "composer-busy" });
@@ -1035,7 +1041,6 @@
         renderPanel();
         return;
       }
-      await startCommentTask();
     });
   }
 
@@ -1070,27 +1075,7 @@
         return;
       }
     }
-    const previous = await storageGet(posterApi.POSTER_SESSION_KEY);
-    const usedKeys = previous?.[posterApi.POSTER_SESSION_KEY]?.usedKeys;
-    const session = {
-      running: true,
-      stopping: false,
-      pace: state.posterPace,
-      count: 0,
-      errors: 0,
-      startedAt: Date.now(),
-      nextPostAt: 0,
-      currentNote: null,
-      usedKeys: Array.isArray(usedKeys) ? usedKeys : [],
-      phase: "",
-      lastError: "",
-      status: "正在打开创作服务平台"
-    };
-    await storageSet({
-      [posterApi.POSTER_PACE_KEY]: state.posterPace,
-      [posterApi.POSTER_SESSION_KEY]: session
-    });
-    state.poster = { ...state.poster, ...session, title: "" };
+    await storageSet({ [posterApi.POSTER_PACE_KEY]: state.posterPace });
     const result = await runtimeMessage({ type: "xhsia-task-run-now", task: "poster" });
     if (!result.ok) state.poster.status = result.error || "浏览器未能打开创作服务平台";
     renderPanel();
@@ -1133,8 +1118,8 @@
   }
 
   function boot() {
-    const securityRestricted = isSecurityRestrictionPage();
     // 先挂面板，再读后台状态；后台模型探测慢或失败也不影响面板出现。
+    const securityRestricted = isSecurityRestrictionPage();
     try { renderPanel(); } catch (error) { /* 页面还未就绪 */ }
     const saved = readSession();
     let settingsLoaded = false;
@@ -1146,15 +1131,15 @@
       try { renderPanel(); } catch (error) {}
       runtimeMessage({ type: "xhsia-stop-all" }).catch(() => {});
     }
-    loadSettings().then(() => {
+    const ready = loadSettings().then(() => {
       renderPanel();
+      settingsLoaded = true;
       if (securityRestricted) {
         stopPluginFromPanel();
         state.status = "小红书提示安全限制，已停止插件";
         state.statusKind = "error";
         renderPanel();
-      } else if (restoreSession(saved)) runLoop();
-      settingsLoaded = true;
+      } else if (restoreSession(saved)) return runLoop(true);
     }).catch(() => {
       try { renderPanel(); } catch (error) { /* 保留已有面板 */ }
     });
@@ -1165,6 +1150,12 @@
       return { ok: true, shown: globalThis.XrcPanelShell.restore(panel) };
     });
     globalThis.XhsCommunityReceipt?.startPageHeartbeat?.();
+    chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
+      if (message?.type !== "xrc-pool-probe" || message.platform !== "xhs") return undefined;
+      sendResponse({ platform: "xhs", account: loginVisible() ? "" : noteApi.currentUserId(document),
+        risk: isSecurityRestrictionPage() ? "小红书提示安全限制" : riskMessage() });
+      return false;
+    });
     chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
       if (message?.type !== "xhsia-stop-all") return undefined;
       stopPluginFromPanel();
@@ -1180,11 +1171,8 @@
     });
     chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
       if (message?.type !== "xhsia-run-task" || message.task !== "comment") return undefined;
-      startCommentTask().then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));
+      ready.then(startCommentTask).then(() => sendResponse({ ok: true })).catch((error) => sendResponse({ ok: false, error: error.message }));
       return true;
-    });
-    chrome.runtime?.sendMessage?.({ type: "xhsia-task-state" }, (response) => {
-      if (response?.ok && response.scheduler?.activeTask === "comment") startCommentTask().catch(() => {});
     });
     window.setInterval(() => {
       if (state.mode === "poster") refreshPoster().then(() => renderPanel());

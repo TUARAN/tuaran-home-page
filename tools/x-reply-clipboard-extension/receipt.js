@@ -132,7 +132,7 @@
     return Math.max(0, Number(counts.communityShares) || 0);
   }
 
-  async function storedDailyBudgetUnlocked({ storageKey, min, max, countFromRow, accountHandle, now = Date.now(), random = Math.random }) {
+  async function storedDailyBudgetUnlocked({ storageKey, min, max, countFromRow, accountHandle, now = Date.now(), random = Math.random, readOnly = false }) {
     const handle = cleanHandle(accountHandle).toLowerCase();
     const date = shanghaiDate(now);
     const resumeAt = nextShanghaiMidnight(now);
@@ -147,6 +147,7 @@
     let cap = Number(accounts[handle]);
     let rolled = false;
     if (!Number.isInteger(cap) || cap < min || cap > max) {
+      if (readOnly) return { ok: true, uncertain: true, reached: false, date, handle, resumeAt };
       cap = rollDailyCap(min, max, random);
       accounts[handle] = cap;
       rolled = true;
@@ -161,52 +162,52 @@
     return { ok: true, reached: count >= cap, uncertain: false, date, handle, count, cap, resumeAt };
   }
 
-  function commentDailyBudgetUnlocked(accountHandle, now = Date.now(), random = Math.random) {
+  function commentDailyBudgetUnlocked(accountHandle, now = Date.now(), random = Math.random, { readOnly = false } = {}) {
     return storedDailyBudgetUnlocked({
       storageKey: COMMENT_DAILY_CAP_KEY,
       min: COMMENT_DAILY_CAP_MIN,
       max: COMMENT_DAILY_CAP_MAX,
-      countFromRow: commentCountFromRow,
+      countFromRow: commentCountFromRow, readOnly,
       accountHandle,
       now,
       random
     });
   }
 
-  function postDailyBudgetUnlocked(accountHandle, now = Date.now(), random = Math.random) {
+  function postDailyBudgetUnlocked(accountHandle, now = Date.now(), random = Math.random, { readOnly = false } = {}) {
     return storedDailyBudgetUnlocked({
       storageKey: POST_DAILY_CAP_KEY,
       min: POST_DAILY_CAP_MIN,
       max: POST_DAILY_CAP_MAX,
-      countFromRow: postCountFromRow,
+      countFromRow: postCountFromRow, readOnly,
       accountHandle,
       now,
       random
     });
   }
 
-  function communityDailyBudgetUnlocked(accountHandle, now = Date.now(), random = Math.random) {
+  function communityDailyBudgetUnlocked(accountHandle, now = Date.now(), random = Math.random, { readOnly = false } = {}) {
     return storedDailyBudgetUnlocked({
       storageKey: COMMUNITY_DAILY_CAP_KEY,
       min: COMMUNITY_DAILY_CAP_MIN,
       max: COMMUNITY_DAILY_CAP_MAX,
-      countFromRow: communityCountFromRow,
+      countFromRow: communityCountFromRow, readOnly,
       accountHandle,
       now,
       random
     });
   }
 
-  function commentDailyBudget(accountHandle, now = Date.now(), random = Math.random) {
-    return enqueue(() => commentDailyBudgetUnlocked(accountHandle, now, random));
+  function commentDailyBudget(accountHandle, now = Date.now(), random = Math.random, options) {
+    return enqueue(() => commentDailyBudgetUnlocked(accountHandle, now, random, options));
   }
 
-  function postDailyBudget(accountHandle, now = Date.now(), random = Math.random) {
-    return enqueue(() => postDailyBudgetUnlocked(accountHandle, now, random));
+  function postDailyBudget(accountHandle, now = Date.now(), random = Math.random, options) {
+    return enqueue(() => postDailyBudgetUnlocked(accountHandle, now, random, options));
   }
 
-  function communityDailyBudget(accountHandle, now = Date.now(), random = Math.random) {
-    return enqueue(() => communityDailyBudgetUnlocked(accountHandle, now, random));
+  function communityDailyBudget(accountHandle, now = Date.now(), random = Math.random, options) {
+    return enqueue(() => communityDailyBudgetUnlocked(accountHandle, now, random, options));
   }
 
   function syncCommentTotal(counts) {

@@ -190,7 +190,7 @@
     }
 
     function yieldReason(f, ctx) {
-      const { mode, item, task, minGapMs, dailyCapFloor, followTurnCapped } = ctx;
+      const { mode, item, task, now, minGapMs, dailyCapFloor, followTurnCapped } = ctx;
       const label = labels[mode] || mode;
       if (dailyCapFloor && !f.waiting) {
         return (DAILY_CAP_PATTERN.test(String(item.reason || ""))
@@ -227,7 +227,7 @@
       const item = { ...(source || {}) };
       const sharedFollow = SHARED_FOLLOW_MODES.includes(mode);
       const computedResumeAt = Math.max(f.waiting ? f.waitUntil : now + sliceYieldMs, minGapMs ? now + minGapMs : 0);
-      const heldResumeAt = mode === "article" ? num(item.resumeAt) : 0;
+      const heldResumeAt = mode === "article" || mode === "reply-dm" ? num(item.resumeAt) : 0;
       const previousResume = num(item.resumeAt);
       // Do not copy a leftover multi-day weekly resume onto the sibling follow task.
       const carryResume = sharedFollow && previousResume - now < 12 * 60 * 60 * 1000 ? previousResume : 0;
@@ -243,7 +243,7 @@
       if (followTurnCapped) item.resumeAt = now + followTurnGapMs;
       // A real X cooldown confirmed by the page ends the manual bypass.
       if (f.waiting) item.manualRequestedAt = 0;
-      item.reason = yieldReason(f, { mode, item, task, minGapMs, dailyCapFloor, followTurnCapped });
+      item.reason = yieldReason(f, { mode, item, task, now, minGapMs, dailyCapFloor, followTurnCapped });
       if (!f.haltedCurrent) item.manualStopped = false;
       if (f.runFinished) {
         item.reloadAttempts = 0;

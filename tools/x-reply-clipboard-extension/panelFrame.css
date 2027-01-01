@@ -294,6 +294,37 @@
   & .ia-board details { border-top: 1px solid var(--board-line, #dee3eb); padding-top: 7px; }
   & .ia-board details[open] summary { margin-bottom: 7px; }
   & .ia-task-group { display: block; margin: 6px 0; font-size: 12px; }
+  & .ia-pool { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  & .ia-pool > summary { color: var(--board-accent); }
+  & .ia-pool > small { display: block; margin-top: 4px; }
+  & .ia-pool-filters {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 4px;
+  }
+  & .ia-pool-filters select { width: 100%; padding: 5px 2px; font-size: 11px; text-overflow: ellipsis; }
+  & .ia-pool :is(select, summary, .ia-pool-list):focus-visible { outline: 2px solid var(--board-accent); }
+  & .ia-pool .ia-head { margin-top: 6px; }
+  & .ia-pool-list {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; margin-top: 6px;
+    max-height: min(44vh, 360px); overflow-y: auto;
+  }
+  & .ia-pool-card {
+    display: grid; gap: 2px; padding: 7px 8px; margin: 0;
+    border: 1px solid var(--board-line, #dee3eb); border-radius: 8px; text-align: left;
+  }
+  & .ia-pool-card:is([data-state="active"], [data-state="ready"]) {
+    background: color-mix(in srgb, var(--board-accent) 4%, transparent);
+    border-color: color-mix(in srgb, var(--board-accent) 30%, var(--board-line, #dee3eb));
+  }
+  & .ia-pool-status { margin-left: auto; font-size: 11px; color: var(--board-muted, #667085); }
+  & .ia-pool-card:is([data-state="active"], [data-state="ready"]) .ia-pool-status {
+    color: var(--board-accent); font-weight: 650;
+  }
+  & .ia-pool-card[data-state="active"] .ia-pool-status::before { content: "● "; color: #16a34a; }
+}
+
+:is(#x-reply-clipboard-panel, #jjia-panel, #xhs-interaction-panel, #csdnia-panel, #zhia-panel, #tia-panel, [data-frame]) :is(.ia-pool-card, .ia-tasks) {
+  & .ia-task-head { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; font-size: 11.5px; line-height: 1.35; }
+  & .ia-task-badge { font-size: 10px; background: #eef2f7; color: #475569; padding: 1px 5px; border-radius: 5px; }
 }
 
 /* Standard chat. X keeps its rich composer and shares the scrolling safeguards. */
@@ -476,8 +507,6 @@
   & details, & summary { min-width: 0; padding: 0; margin: 0; border: 0; background: transparent; }
   & summary { display: grid; gap: 3px; cursor: pointer; list-style: none; }
   & summary::-webkit-details-marker { display: none; }
-  & .ia-task-head { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; font-size: 11.5px; line-height: 1.35; }
-  & .ia-task-badge { font-size: 10px; background: #eef2f7; color: #475569; padding: 1px 5px; border-radius: 5px; }
   & .ia-task-view { margin-left: auto; color: var(--task-accent); font-size: 11px; }
   & .ia-task-view::after { content: "查看"; }
   & details[open] .ia-task-view::after { content: "收起"; }

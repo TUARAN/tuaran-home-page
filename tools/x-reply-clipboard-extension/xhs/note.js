@@ -244,7 +244,7 @@
     const self = scope?.querySelector?.(selector);
     const link = self?.closest?.("a[href*='/user/profile/']") || self?.querySelector?.("a[href*='/user/profile/']");
     const href = link?.getAttribute?.("href") || "";
-    return profileIdFromHref(href);
+    return href.match(/^(?:(?:https:)?\/\/(?:www\.)?xiaohongshu\.com)?\/user\/profile\/([a-z0-9]{1,80})\/?(?:[?#]|$)/i)?.[1] || "";
   }
 
   function commentAppeared(previous, next, phrase) {

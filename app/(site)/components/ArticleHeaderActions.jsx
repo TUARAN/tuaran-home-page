@@ -4,6 +4,7 @@ import RssButton from './RssButton'
 import SharePageButton from './SharePageButton'
 import ReadAloudButton from './ReadAloudButton'
 import OwnerOnlyArticleMeta, { getOwnerMetaParts } from './OwnerOnlyArticleMeta'
+import OwnerArticleQualityScore from './OwnerArticleQualityScore'
 import { useSessionAccount } from './SessionProvider'
 import ArticleInlineToolbar, { ArticleInlineToolbarItem } from './ArticleInlineToolbar'
 
@@ -16,6 +17,7 @@ export default function ArticleHeaderActions({
   actionsEnabled = true,
   className = '',
   ownerMeta,
+  contentKey = '',
   speechMarkdown,
 }) {
   const { loading, isOwner } = useSessionAccount()
@@ -59,6 +61,7 @@ export default function ArticleHeaderActions({
           </summary>
           <div className="article-owner-actions-popover" aria-label="站长工具">
             {hasMeta ? <OwnerOnlyArticleMeta parts={metaParts} /> : null}
+            <OwnerArticleQualityScore contentKey={contentKey} />
             {hasTools ? <div className="article-owner-actions-tools">{children}</div> : null}
           </div>
         </details>

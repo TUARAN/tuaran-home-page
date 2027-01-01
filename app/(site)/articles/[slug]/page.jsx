@@ -340,6 +340,7 @@ export default async function ArticleDetailPage({ params }) {
             url={articleUrl}
             speechMarkdown={articleMarkdown}
             ownerMeta={{ author: 'TUARAN' }}
+            contentKey={contentKeyFor('article', article.slug)}
             className="mt-2 sm:ml-auto sm:mt-0 lg:flex-nowrap"
             readerActions={<CopyMarkdownButton markdown={articleMarkdown} />}
           >

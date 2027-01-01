@@ -325,6 +325,7 @@ export default async function ResearchDetailPage({ params }) {
               assistanceLabel: entry.assistanceLabel,
               model: entry.model,
             }}
+            contentKey={articleKey}
             readerActions={!isAShareCompanyList ? (
               <>
                 <ArticleGuestDistributeButton

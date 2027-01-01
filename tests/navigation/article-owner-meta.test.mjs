@@ -26,6 +26,8 @@ test('owner article records live inside the 站长 menu, not a separate header p
   assert.match(headerActionsSource, /ownerMeta/)
   assert.match(headerActionsSource, /OwnerOnlyArticleMeta/)
   assert.match(headerActionsSource, /article-owner-actions-popover[\s\S]*hasMeta \? <OwnerOnlyArticleMeta/)
+  assert.match(headerActionsSource, /<OwnerArticleQualityScore contentKey=\{contentKey\} \/>/)
+  assert.match(headerActionsSource, /contentKey = ''/)
   assert.match(ownerMetaSource, /label: '作者'/)
   assert.match(ownerMetaSource, /label: '协助'/)
   assert.match(ownerMetaSource, /label: '模型'/)
@@ -47,8 +49,10 @@ test('copy markdown stays in the public reader row', () => {
 test('every article page passes owner records into ArticleHeaderActions', () => {
   for (const source of [articlePageSource, publishedArticleSource, researchPageSource]) {
     assert.match(source, /<ArticleHeaderActions[\s\S]*ownerMeta=\{/)
+    assert.match(source, /contentKey=/)
   }
   assert.match(researchPageSource, /assistance: entry\.assistance/)
+  assert.match(researchPageSource, /contentKey=\{articleKey\}/)
   assert.match(researchPageSource, /model: entry\.model/)
   assert.match(researchPageSource, /version=\{resolveContentVersion\(entry\)\}/)
   assert.match(publishedArticleSource, /version=\{resolveContentVersion\(article\)\}/)

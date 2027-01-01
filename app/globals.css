@@ -10005,10 +10005,110 @@
     content: '：';
   }
 
+  .article-owner-quality-score {
+    padding: 0.45rem 0.65rem 0.5rem;
+    border-top: 1px solid color-mix(in srgb, var(--site-line-strong) 58%, transparent);
+    color: var(--site-muted);
+    font-size: 11px;
+    line-height: 1.55;
+  }
+
+  .article-owner-meta + .article-owner-quality-score,
+  .article-owner-quality-score:first-child {
+    border-top: 0;
+    padding-top: 0.35rem;
+  }
+
+  .article-owner-quality-score + .article-owner-actions-tools {
+    border-top: 1px solid color-mix(in srgb, var(--site-line-strong) 58%, transparent);
+    margin-top: 0.1rem;
+    padding-top: 0.2rem;
+  }
+
   .article-owner-meta + .article-owner-actions-tools {
     border-top: 1px solid color-mix(in srgb, var(--site-line-strong) 58%, transparent);
     margin-top: 0.1rem;
     padding-top: 0.2rem;
+  }
+
+  .article-owner-quality-score-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem 0.75rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .article-owner-quality-score-total {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+  }
+
+  .article-owner-quality-score-total-value {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--site-ink);
+  }
+
+  .article-owner-quality-score-scale {
+    font-weight: 400;
+    color: var(--site-faint);
+  }
+
+  .article-owner-quality-score-meta {
+    margin: 0;
+    font-size: 10px;
+    color: var(--site-faint);
+  }
+
+  .article-owner-quality-score-grid {
+    margin: 0;
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .article-owner-quality-score-row {
+    margin: 0;
+    padding-bottom: 0.3rem;
+    border-bottom: 1px dashed color-mix(in srgb, var(--site-line) 75%, transparent);
+  }
+
+  .article-owner-quality-score-row:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .article-owner-quality-score-dim {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: var(--site-ink);
+    font-weight: 500;
+  }
+
+  .article-owner-quality-score-points {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .article-owner-quality-score-reason {
+    margin: 0.15rem 0 0;
+    color: var(--site-muted);
+    font-weight: 400;
+  }
+
+  .article-owner-quality-score-foot {
+    margin: 0.35rem 0 0;
+    text-align: right;
+    font-size: 10px;
+    color: var(--site-faint);
   }
 
   .article-owner-actions-tools {

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import test from 'node:test'
 
+import { PROMO_FILMS } from '../../app/(x)/x-workbench/promoFilms.mjs'
 import { HOME_SECTIONS, homeSections } from '../../app/(x)/x-workbench/homeSections.mjs'
 import { WORKBENCH_PLATFORMS } from '../../lib/x/workbench/platforms.mjs'
 
@@ -28,6 +29,7 @@ test('首页不再堆营销视频、创作者书信和大块圆桌，只保留�
   const source = await read('app/(x)/x-workbench/WorkbenchClient.jsx')
   assert.doesNotMatch(source, /preload="none"|promoGrid|promoCopy|RoundtableHall|id="roundtable"/)
   assert.doesNotMatch(source, /50 秒看懂大互动智能体|应用介绍关键词/)
+  assert.match(source, /<PromoFilms \/>/)
   assert.match(source, /<CreatorLetter \/>/)
   assert.match(source, /href="\/roundtable"/)
   assert.match(source, /href="\/theory"/)
@@ -59,4 +61,17 @@ test('平台详情按页签增量渲染，MonitorSection 不再重复各现场�
   assert.match(monitor, /showMonitor/)
   assert.match(monitor, /showInteractions/)
   assert.doesNotMatch(monitor, /sectionNote|插件现场|互动现场|账号现场/)
+})
+
+test('视频按制作日期倒序排列，保留原片地址、作者和可部署的素材', async () => {
+  const dates = PROMO_FILMS.map(item => item.date)
+  assert.deepEqual(dates, [...dates].sort().reverse())
+  assert.equal(PROMO_FILMS.find(item => item.file === 'big-interaction-agent-1080p.mp4')?.author, 'Opus 5.6')
+  assert.equal(PROMO_FILMS.find(item => item.file === 'codex-20270101.mp4')?.author, 'Codex')
+  for (const { file, poster } of PROMO_FILMS) {
+    for (const name of [file, poster]) {
+      const info = await stat(new URL('public/resources/big-interaction-promo/' + name, root))
+      assert.ok(info.isFile() && info.size > 0 && info.size <= 25 * 1024 * 1024, name)
+    }
+  }
 })

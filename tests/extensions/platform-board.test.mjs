@@ -334,7 +334,8 @@ test('X 看板按当前账号显示，保留回关、紧凑累计和同步状态
   })
   vm.runInContext(metrics + '\n' + functions, ctx)
   ctx.showDailyReport(panel)
-  const [, , , daily, , totals] = container.children
+  const daily = container.children.find(node => node.className.startsWith('ia-counts'))
+  const totals = container.children.find(node => node.className === 'ia-totals')
   assert.equal(daily.children[2].children[1].textContent, '12')
   assert.equal(totals.children[1].children[0].children[1].textContent, '1.2k')
   assert.match(status.textContent, /已自动同步/)

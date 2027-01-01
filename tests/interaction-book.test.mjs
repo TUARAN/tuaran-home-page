@@ -1,4 +1,5 @@
 import test from 'node:test'
+import taxonomy from '../tools/x-reply-clipboard-extension/actionTaxonomy.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { BOOK_APPENDIX_COUNT, BOOK_CHAPTER_COUNT, BOOK_GROUPS, BOOK_URL, legacyDocsTarget } from '../lib/interaction/interactionBook.mjs'
@@ -104,12 +105,48 @@ test('插件规则链接在片段丢失或正文晚到时仍能展开并定位�
 })
 
 
-test('文档任务货架只读展示，不提供勾选或派生清单下载', () => {
+test('第八章和看板共用七类动作及任务名称，目录与正文顺序一致', () => {
   const shelf = read('app/(site)/resources/x-reply-clipboard-extension/docs/TaskShelf.jsx')
   assert.match(shelf, /data-xrc-task-shelf/)
-  assert.match(shelf, /X_EXTENSION_TASK_GROUPS/)
-  assert.match(shelf, /X_EXTENSION_TASK_SHELF/)
-  assert.doesNotMatch(shelf, /type="checkbox"|deriveTaskBundle|下载派生清单|已选|createObjectURL/)
-  assert.match(manual, /任务货架按动作类别列出 X 的二十二项任务/)
-  assert.doesNotMatch(manual, /下载派生清单|不能被选进新的派生清单|派生清单不是第二份源码/)
+  assert.match(shelf, /taxonomy\.CATEGORIES\.map/)
+  assert.match(shelf, /taxonomy\.TASK_FAMILIES\.filter/)
+  assert.doesNotMatch(shelf, /X_EXTENSION_TASK|type="checkbox"|deriveTaskBundle|下载派生清单|已选|createObjectURL/)
+  const rules = BOOK_GROUPS.find(group => group.id === 'practice').groups.find(group => group.id === 'practice-rules').items
+  const contents = rules.slice(0, rules.findIndex(item => item.id === 'schedule-order'))
+  assert.equal(contents[0].label, '第八章 统一任务看板')
+  assert.deepEqual(contents.filter(item => item.depth === 1).map(item => item.label),
+    ['8.1 感知', '8.2 表态', '8.3 对话', '8.4 传播', '8.5 连接', '8.6 创作', '8.7 收束'])
+  assert.deepEqual(contents.filter(item => item.depth === 2).map(item => item.label),
+    taxonomy.TASK_FAMILIES.filter(family => family.categoryId !== 'maintain').map(family => family.label))
+  const chapter = manual.slice(manual.indexOf('<Section id="tasks"'), manual.indexOf('<Section id="schedule-order"'))
+  assert.deepEqual([...chapter.matchAll(/<(?:Section|ActionSection|TaskBlock) id="([^"]+)"/g)].map(match => match[1]),
+    [...contents.map(item => item.id), 'juejin-checkin'])
+  assert.doesNotMatch(chapter, /各平台任务规则|按平台分节|任务货架|id="\w+-tasks"/)
+  for (const id of ['task-shelf', 'platform-overview', 'action-taxonomy-platforms', 'x-tasks', 'juejin-tasks', 'xhs-tasks',
+    'csdn-tasks', 'github-tasks', 'zhihu-tasks', 'toutiao-tasks', 'poster-xhs']) {
+    assert.ok(ids.includes(id), '旧链接应继续有效 ' + id)
+  }
+})
+
+test('跨平台具体规则落在对应的共性任务下面', () => {
+  for (const [platform, tasks] of Object.entries(taxonomy.FEED_ACTION_SPECS)) {
+    for (const { id, ruleId } of tasks) {
+      const family = taxonomy.taskFamily(platform, id)
+      const body = manual.split(`<TaskBlock id="${family.anchor}"`)[1].split('</TaskBlock>')[0]
+      if (family.anchor !== ruleId) assert.ok(body.includes(`id="${ruleId}"`), ruleId)
+    }
+  }
+  for (const [anchor, targets] of Object.entries({
+    likes: ['likes-posts', 'likes-replies'], 'agent-comments': ['reply-timeline', 'reply-kol', 'xhs-comment'],
+    'mutual-rules': ['mutual-target', 'mutual-search'], 'cleanup-relations': ['mutual-unfollow', 'mutual-unfollow-non-sc'],
+    poster: ['poster-normal', 'poster-premium', 'poster-x', 'poster-en', 'poster-mutual', 'juejin-pin', 'xhs-poster'],
+    'write-article': ['article', 'juejin-article'], clean: ['prune-posts', 'prune-replies'],
+  })) {
+    const body = manual.split(`<TaskBlock id="${anchor}"`)[1].split('</TaskBlock>')[0]
+    for (const target of targets) assert.ok(body.includes(`id="${target}"`), target)
+  }
+  const github = read('tools/x-reply-clipboard-extension/github/content.js')
+  for (const task of ['repo-star', 'issue-create']) {
+    assert.ok(github.includes(`ruleId: "${taxonomy.taskFamily('github', task).anchor}"`))
+  }
 })

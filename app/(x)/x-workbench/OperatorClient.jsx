@@ -31,7 +31,7 @@ function tabCopy(platform, tab) {
       : `查看${label}插件现场、心跳与当前任务；${label}任务在已登录${label}页面的插件里运行，不绑定 X 账号。`
   }
   if (tab === 'roles') return '维护 X 账号在公开首页展示的定位、目标与回复语气。'
-  if (tab === 'schedule') return 'X、掘金、小红书和 CSDN 按账号人设调度。仅展示近 5 分钟上报的任务池。'
+  if (tab === 'schedule') return '任务中心按七类动作汇总近 5 分钟的回执。同类任务放在一起，方便对照各平台账号的策略、分数和状态。'
   if (tab === 'events') return `按日期回看${label}插件确认执行的每一条动作。`
   return ''
 }

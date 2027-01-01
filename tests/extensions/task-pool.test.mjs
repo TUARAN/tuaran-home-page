@@ -119,3 +119,20 @@ test('优先关注作者、少回复私信只调整对应任务，不误伤其�
   assert.deepEqual(pool.cards.map(card => card.strategyWeight), [4, 0, -4, 0])
   assert.equal(pool.cards[0].strategy, '连接优先 · 减少私信')
 })
+
+test('群发粉丝私信属于对话，分发、评论和一对一私信偏好不改变群发权重', () => {
+  const cards = goal => poolApi.buildPool([
+    { platform: 'csdn', account: 'writer', persona: { goal }, tasks: [
+      { taskId: 'broadcast', action: '对话' }, { taskId: 'article-comment', action: '对话' },
+    ] },
+    { platform: 'x', account: 'writer', persona: { goal }, tasks: [
+      { taskId: 'community-share', action: '传播' }, { taskId: 'reply-dm', action: '对话' },
+    ] },
+  ], { now }).cards
+  const weights = goal => cards(goal).map(card => card.strategyWeight)
+  assert.deepEqual(weights('优先分发'), [0, 0, 4, 0])
+  assert.equal(weights('多评论')[0], 0)
+  assert.deepEqual(weights('少群发粉丝私信'), [-4, 0, 0, 0])
+  assert.deepEqual(weights('优先回复私信，减少群发'), [-4, 0, 0, 4])
+  assert.equal(cards('群发私信优先')[0].strategy, '群发优先')
+})

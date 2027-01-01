@@ -100,6 +100,56 @@
   .pairRevoke { margin-left: 0; }
 }
 
+/* 排班台：每类动作一张卡，同一任务下逐行对照账号。 */
+.poolBoard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.poolCount { font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.poolFilters select { max-width: min(100%, 24rem); }
+.poolFilters [role="status"] { margin-inline-start: auto; }
+.poolGroup h3, .poolGroup h4, .poolGroup p { margin: 0; }
+.poolGroup h3 { font-size: 17px; font-weight: 800; }
+.poolGroup p { font-size: 13px; color: var(--sub); line-height: 1.65; }
+.poolFamily {
+  display: grid; grid-template-columns: minmax(6rem, 12%) minmax(0, 1fr); gap: 14px;
+  margin-top: 12px; border-top: 1px solid var(--line2);
+}
+.poolFamilyTitle { display: flex; flex-wrap: wrap; align-content: start; align-items: center; gap: 4px 10px; padding-top: 12px; }
+.poolFamily h4 { font-size: 14px; font-weight: 700; color: var(--ink); }
+.poolFamilyTitle a { display: inline-flex; align-items: center; gap: 3px; min-height: 24px; }
+.poolFamily ul { list-style: none; margin: 0; padding: 0; }
+.poolCandidate {
+  display: grid; align-items: center; gap: 6px 14px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 8rem 7rem 5rem;
+  padding: 12px 0; color: var(--sub); font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.poolCandidate + .poolCandidate { border-top: 1px solid var(--line); }
+.poolCandidate:last-child { padding-bottom: 0; }
+.poolCandidate strong { color: var(--ink); font-size: 14px; }
+.poolIdentity { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.poolStrategy { overflow-wrap: anywhere; }
+.poolState, .poolTime, .poolScore { justify-self: end; }
+.poolTime { font-size: 12px; }
+@media (max-width: 960px) {
+  .poolCandidate {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "identity score state" "identity strategy time";
+  }
+  .poolIdentity { grid-area: identity; }
+  .poolStrategy { grid-area: strategy; justify-self: end; max-width: 14em; text-align: end; }
+  .poolScore { grid-area: score; }
+  .poolState { grid-area: state; }
+  .poolTime { grid-area: time; }
+}
+@media (max-width: 720px) {
+  .poolFilters select { flex: 1 1 8rem; }
+  .poolFilters [role="status"] { width: 100%; }
+  .poolFamily { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .poolCandidate {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "identity state" "identity time" "strategy score";
+  }
+  .poolStrategy { justify-self: start; text-align: start; }
+}
+
 .scheduleControls > summary { cursor: pointer; font-weight: 700; color: var(--accentInk); padding: 12px 0; }
 .scheduleControls[open] > summary { margin-bottom: 12px; }
 @media (max-width: 480px) {

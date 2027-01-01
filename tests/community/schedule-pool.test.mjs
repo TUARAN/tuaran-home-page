@@ -35,6 +35,8 @@ test('站长排班台只接收注册任务、合法策略和近期快照，过�
     { ...task('article'), score: 23 }, { ...task('follow'), weight: -10 },
   ] }
   assert.deepEqual(normalizePoolReport('juejin', raw, now), clean)
+  const broadcast = { ...pool('broadcast'), strategy: '对话优先 · 减少群发' }
+  assert.deepEqual(normalizePoolReport('csdn', broadcast, now), broadcast)
   const combined = { ...clean, strategy: '对话、连接优先 · 减少创作' }
   assert.deepEqual(normalizePoolReport('juejin', combined, now), combined)
   assert.equal(normalizePoolReport('xhs', raw, now), null)

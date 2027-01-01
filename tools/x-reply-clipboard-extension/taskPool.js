@@ -14,6 +14,16 @@
     return Number.isFinite(result) ? result : fallback;
   }
 
+  function frequencyLabel(intervalMs, pace) {
+    if (intervalMs > 0) {
+      const [unit, name] = [[86400000, "天"], [3600000, "小时"], [60000, "分钟"], [1000, "秒"]]
+        .find(([unit]) => intervalMs % unit === 0) || [1000, "秒"];
+      return "间隔至少 " + (intervalMs / unit) + " " + name;
+    }
+    const names = { slow: "慢档", medium: "中档", fast: "快档", turbo: "超快档", boundary: "动态调速" };
+    return Object.hasOwn(names, pace) ? names[pace] : "";
+  }
+
   // Only these fixed action names and weights leave the profile. Neither
   // the model nor the task card receives free-form goals, memories or prompts.
   const INTENTS = [
@@ -22,7 +32,8 @@
     ["创作", /创作|(?<!关注)(?<!关注新)作者|写作|写文章|写清|记录|发帖|发文|发布|笔记|草稿|原创|\b(?:writ\w+|posts?|articles?|creator)\b/iu],
     ["连接", /回关|互关|关注(?:新?作者|同行|粉丝|候选|新?用户|为主|与|和|(?=[，。、；,.;!！]|$))|交友|认识|结识|社交|\b(?:follow\w*|friendship|networking)\b/iu],
     ["表态", /点赞|互赞|\blikes?\b/iu],
-    ["传播", /社群|群发|分发|转发|分享|传播|\b(?:shar\w*|reposts?)\b/iu],
+    ["群发", /群发/iu],
+    ["传播", /社群|分发|转发|分享|传播|\b(?:shar\w*|reposts?)\b/iu],
     ["收束", /取关|清理|清退|删帖|可见范围|\b(?:unfollow\w*|clean\w*|prune)\b/iu],
     ["维护", /签到|补签|\bcheck[ -]?in\b/iu]
   ];
@@ -34,9 +45,11 @@
       if (!value || root.XrcAgentPlanner?.principleConflict?.(value)) continue;
       const focus = [], lower = [];
       for (const [action, pattern] of INTENTS) {
-        const match = pattern.exec(value);
+        // “少群发私信”指粉丝群发，不同时提权个人会话。
+        const subject = action === "私信" ? value.replace(/群发(?:粉丝)?私信/gu, "群发") : value;
+        const match = pattern.exec(subject);
         if (!match) continue;
-        (NEGATIVE.test(value.slice(0, match.index)) ? lower : focus).push(action);
+        (NEGATIVE.test(subject.slice(0, match.index)) ? lower : focus).push(action);
       }
       if (focus.length || lower.length) return { focus, lower, source: field === "goal" ? "账号目标" : "账号定位" };
     }
@@ -46,7 +59,7 @@
   function strategyForTask(strategy, taskId, action) {
     const { focus, lower, source } = strategy;
     const subject = taskId === "reply-dm" && (focus.includes("私信") || lower.includes("私信")) ? "私信"
-      : taskId === "broadcast" ? "传播" : action;
+      : taskId === "broadcast" ? "群发" : action;
     const weight = lower.includes(subject) ? -4 : focus.includes(subject) ? 4 : 0;
     const label = [focus.length ? focus.join("、") + "优先" : "", lower.length ? "减少" + lower.join("、") : ""]
       .filter(Boolean).join(" · ") || "均衡轮换";
@@ -62,7 +75,7 @@
     const taskId = text(raw.taskId || raw.id, 80);
     if (!PLATFORMS.includes(platform) || !taskId) return null;
     const account = text(raw.account || defaults.account, 80);
-    const action = text(raw.action || root.InteractionTaxonomy?.labelOf(platform === "xhs" ? "xiaohongshu" : platform, taskId), 40);
+    const action = text(root.InteractionTaxonomy?.labelOf(platform, taskId) || raw.action, 40);
     return {
       key: `${platform}:${account || "-"}:${taskId}`,
       platform,
@@ -71,6 +84,7 @@
       label: text(raw.label || taskId, 80),
       action,
       ...strategyForTask(defaults.strategy || actionStrategy(), taskId, action),
+      frequency: text(raw.frequency, 60),
       quota: text(raw.quota, 100),
       enabledAt: Math.max(0, number(raw.enabledAt)),
       holdReason: text(raw.holdReason, 160),
@@ -214,7 +228,7 @@
     };
   }
 
-  const api = { PLATFORMS, remember, reportFor, heartbeatReport, AGING_STEP_MS, AGING_MAX, normalizeCard, buildPool, cardScore, eligibleReason, eligibleTasks, chooseNext, validateSelection };
+  const api = { PLATFORMS, remember, reportFor, heartbeatReport, AGING_STEP_MS, AGING_MAX, frequencyLabel, normalizeCard, buildPool, cardScore, eligibleReason, eligibleTasks, chooseNext, validateSelection };
   root.XrcTaskPool = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

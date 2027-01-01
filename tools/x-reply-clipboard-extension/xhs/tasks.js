@@ -50,6 +50,12 @@
     };
   }
 
+  function disableAll(raw) {
+    const settings = normalizeSettings(raw);
+    for (const task of TASKS) settings.enabled[task.id] = false;
+    return settings;
+  }
+
   function normalizeState(raw) {
     const value = raw && typeof raw === "object" ? raw : {};
     const readTask = (id) => ({
@@ -84,6 +90,7 @@
     TASKS,
     defaultSettings,
     normalizeSettings,
+    disableAll,
     normalizeState,
     taskById,
     nextDueTask

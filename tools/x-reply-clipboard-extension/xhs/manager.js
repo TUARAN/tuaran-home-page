@@ -404,6 +404,14 @@
 
   syncRoute();
   setInterval(syncRoute, 1000);
+  chrome.runtime?.onMessage?.addListener((message) => {
+    if (message?.type !== "xhsia-stop-all") return undefined;
+    state.stop = true;
+    state.startRequested = false;
+    status("插件已停止", "");
+    updateRunButton();
+    return false;
+  });
   chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
     if (message?.type !== "xhsia-activity-probe" || message.task !== "private") return undefined;
     sendResponse({ task: "private", running: state.running });

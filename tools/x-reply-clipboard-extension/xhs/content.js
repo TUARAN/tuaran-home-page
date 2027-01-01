@@ -454,8 +454,15 @@
     return state.plan;
   }
 
+  function isSecurityRestrictionPage() {
+    if (/^\/website-login\/error(?:\/|$)/.test(location.pathname)) return true;
+    const text = document.body?.innerText || "";
+    return /安全限制/.test(text) && /300013|检测到异常访问/.test(text);
+  }
+
   function shouldShowPanel() {
-    return state.running || noteApi.isExploreFeedPath(location.pathname) || Boolean(noteApi.noteIdFromPath(location.pathname));
+    return state.running || isSecurityRestrictionPage() || /^\/website-login(?:\/|$)/.test(location.pathname)
+      || noteApi.isExploreFeedPath(location.pathname) || Boolean(noteApi.noteIdFromPath(location.pathname));
   }
 
   async function settleDetail() {
@@ -777,6 +784,24 @@
     state.pendingComment = "";
     if (clear) clearSession();
     else writeSession();
+    renderPanel();
+  }
+
+  function stopPluginFromPanel() {
+    stopLoop(true);
+    state.running = false;
+    state.stopping = true;
+    state.status = "插件已停止";
+    state.statusKind = "";
+    if (posterApi) {
+      state.poster = { ...state.poster, running: false, stopping: true, status: "插件已停止" };
+      void storageGet(posterApi.POSTER_SESSION_KEY).then((stored) => {
+        const session = stored?.[posterApi.POSTER_SESSION_KEY];
+        if (session && typeof session === "object") {
+          return storageSet({ [posterApi.POSTER_SESSION_KEY]: { ...session, running: false, stopping: true, status: "插件已停止" } });
+        }
+      });
+    }
     renderPanel();
   }
 
@@ -1108,13 +1133,27 @@
   }
 
   function boot() {
+    const securityRestricted = isSecurityRestrictionPage();
     // 先挂面板，再读后台状态；后台模型探测慢或失败也不影响面板出现。
     try { renderPanel(); } catch (error) { /* 页面还未就绪 */ }
     const saved = readSession();
     let settingsLoaded = false;
+    if (securityRestricted) {
+      state.running = false;
+      state.stopping = true;
+      state.status = "小红书提示安全限制，已停止插件";
+      state.statusKind = "error";
+      try { renderPanel(); } catch (error) {}
+      runtimeMessage({ type: "xhsia-stop-all" }).catch(() => {});
+    }
     loadSettings().then(() => {
       renderPanel();
-      if (restoreSession(saved)) runLoop();
+      if (securityRestricted) {
+        stopPluginFromPanel();
+        state.status = "小红书提示安全限制，已停止插件";
+        state.statusKind = "error";
+        renderPanel();
+      } else if (restoreSession(saved)) runLoop();
       settingsLoaded = true;
     }).catch(() => {
       try { renderPanel(); } catch (error) { /* 保留已有面板 */ }
@@ -1126,6 +1165,12 @@
       return { ok: true, shown: globalThis.XrcPanelShell.restore(panel) };
     });
     globalThis.XhsCommunityReceipt?.startPageHeartbeat?.();
+    chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
+      if (message?.type !== "xhsia-stop-all") return undefined;
+      stopPluginFromPanel();
+      sendResponse({ ok: true });
+      return false;
+    });
     chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
       if (message?.type !== "xhsia-activity-probe" || message.task !== "comment") return undefined;
       // 会话恢复前不作答，避免把正在续跑的任务误报为空闲。

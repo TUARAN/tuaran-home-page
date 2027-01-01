@@ -877,6 +877,14 @@
     });
     globalThis.XhsCommunityReceipt?.startPageHeartbeat?.();
     chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
+      if (message?.type !== "xhsia-stop-all") return undefined;
+      state.running = false;
+      state.stopping = true;
+      emit("插件已停止", "");
+      sendResponse({ ok: true });
+      return false;
+    });
+    chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
       if (message?.type !== "xhsia-activity-probe" || message.task !== "poster") return undefined;
       // 会话恢复前不作答，避免把正在续跑的任务误报为空闲。
       if (!settingsLoaded) return undefined;

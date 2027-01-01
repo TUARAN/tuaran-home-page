@@ -52,6 +52,8 @@ import { AVATAR_PATH } from '../../lib/auth/avatar'
 import HomeFeaturedReadingFallback from './components/HomeFeaturedReadingFallback'
 import HomeFeaturedReadingSlot from './components/HomeFeaturedReadingSlot'
 import { getLatestFeedItems } from './feed/data'
+import { accountIdentity } from '../../lib/interaction/accountMatrix.js'
+import { workbenchPlatform } from '../../lib/x/workbench/platforms.mjs'
 import { SECONDARY_SITES } from '../../lib/site/secondarySites'
 import HomeCodexResetCard from './components/HomeCodexResetCard'
 import HomeGrokStatusCard from './components/HomeGrokStatusCard'
@@ -146,6 +148,10 @@ const HOME_EXPLORE_GROUPS = [
   },
 ]
 
+function socialAccount(platform, handle) {
+  return { label: accountIdentity(platform, handle).name, href: workbenchPlatform(platform).profilePrefix + handle }
+}
+
 const SOCIAL_MEDIA_LINKS = [
   {
     href: 'https://juejin.cn/user/1521379823340792',
@@ -155,7 +161,10 @@ const SOCIAL_MEDIA_LINKS = [
     followersCount: 12003,
     reads: '251w',
     icon: IconBrandJuejin,
-    accounts: [{ label: '掘金安东尼', href: 'https://juejin.cn/user/1521379823340792' }],
+    accounts: [
+      socialAccount('juejin', '1521379823340792'),
+      socialAccount('juejin', '1549656962134619'),
+    ],
   },
   {
     href: 'https://www.xiaohongshu.com/user/profile/68b313f9000000001901d07e',
@@ -165,7 +174,7 @@ const SOCIAL_MEDIA_LINKS = [
     followersCount: 12000,
     reads: '200w+',
     icon: IconFileText,
-    accounts: [{ label: '掘金安东尼', href: 'https://www.xiaohongshu.com/user/profile/68b313f9000000001901d07e' }],
+    accounts: [socialAccount('xhs', '68b313f9000000001901d07e')],
   },
   {
     href: 'https://x.com/tarsixseveneig1',
@@ -176,8 +185,8 @@ const SOCIAL_MEDIA_LINKS = [
     reads: '200w',
     icon: IconBrandX,
     accounts: [
-      { label: '矿工阿三', href: 'https://x.com/tarsixseveneig1' },
-      { label: '矿长阿富', href: 'https://x.com/TuaranX' },
+      socialAccount('x', 'tarsixseveneig1'),
+      socialAccount('x', 'TuaranX'),
     ],
   },
   {
@@ -189,8 +198,8 @@ const SOCIAL_MEDIA_LINKS = [
     reads: '55.6w',
     icon: IconCode,
     accounts: [
-      { label: '掘金安东尼', href: 'https://blog.csdn.net/Anthony1453' },
-      { label: '安东尼与AI', href: 'https://blog.csdn.net/aifs2025' },
+      socialAccount('csdn', 'Anthony1453'),
+      socialAccount('csdn', 'aifs2025'),
     ],
   },
   {

@@ -327,6 +327,51 @@
     return { element: card, refresh };
   }
 
+  // 只读站长公开文案，按实际登录 ID 匹配。与可编辑的人格和上报资料分开。
+  function paintAccountCopy(node, platform, getAccount, doc = root.document, verifyAccount) {
+    if (!node || !doc) return;
+    let account;
+    try { account = typeof getAccount === "function" ? getAccount() : getAccount; } catch { account = ""; }
+    const row = root.XrcInteractionAgentPool?.accountIdentity?.(platform, account);
+    const key = row ? row.platform + ":" + row.handle : "";
+    if (node.dataset.copyAccount === key) return;
+    node.dataset.copyAccount = key;
+    node.hidden = !row;
+    node.replaceChildren();
+    if (!row) return;
+    const title = doc.createElement("strong");
+    title.textContent = row.name;
+    const bio = doc.createElement("p");
+    bio.textContent = row.bio;
+    const actions = doc.createElement("div");
+    const status = doc.createElement("small");
+    status.setAttribute("role", "status");
+    status.textContent = row.keepName ? "沿用原名 · 仅供复制" : "仅供复制，不会修改平台资料";
+    for (const [label, text] of [["昵称", row.name], ["简介", row.bio]]) {
+      const button = doc.createElement("button");
+      button.type = "button";
+      button.textContent = "复制" + label;
+      button.onclick = async () => {
+        if (node.dataset.copyAccount !== key) return;
+        // 账号可能已在两次面板刷新之间改变，旧按钮不能写入剪贴板。
+        if (verifyAccount) {
+          try { if (!await verifyAccount()) return; } catch { return; }
+          if (node.dataset.copyAccount !== key) return;
+        }
+        paintAccountCopy(node, platform, getAccount, doc, verifyAccount);
+        if (node.dataset.copyAccount !== key) return;
+        try {
+          await root.navigator.clipboard.writeText(text);
+          status.textContent = label + "已复制";
+        } catch {
+          status.textContent = "请选中上方文字手动复制";
+        }
+      };
+      actions.append(button);
+    }
+    node.append(title, bio, actions, status);
+  }
+
   function profileCard(platform, options = {}) {
     const profile = root.XrcPlatformProfile;
     const doc = options.document || root.document || (typeof document !== "undefined" ? document : null);
@@ -345,6 +390,9 @@
     head.append(accountLabel);
     card.append(head, docsLink("agent-persona-memory", "角色、人格与记忆说明 ↗", "iaf-profile-doc", doc));
 
+    const copy = make("div", "iaf-account-copy");
+    copy.hidden = true;
+    card.append(copy);
     const fold = make("details", "iaf-profile-fold");
     const summary = make("summary", "iaf-profile-summary");
     summary.append(make("span", "", "编辑人格"));
@@ -467,6 +515,7 @@
 
     async function loadInto(forceFields = false) {
       if (!card.isConnected) return current;
+      paintAccountCopy(copy, platform, options.getCopyAccount || options.getAccount, doc, options.verifyCopyAccount);
       if (saving) return current;
       const nextAccount = profile.accountKey(options.getAccount?.());
       const id = ++revision;
@@ -913,7 +962,7 @@
     return { element: card, confirm: okButton, cancel: cancelButton, auto: runConfirm, skip: runCancel };
   }
 
-  const api = { createActivity, chatConfirm, FRAME_KEY, FRAME_DEFAULT, FRAME_MIN, clampFrame, applyFrame, bindFrame, TABS, sizeButton, liveMessage, taskSentence, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, docsLink, modelCard, profileCard };
+  const api = { createActivity, chatConfirm, FRAME_KEY, FRAME_DEFAULT, FRAME_MIN, clampFrame, applyFrame, bindFrame, TABS, sizeButton, liveMessage, taskSentence, chat, navigation, REOPEN_TYPE, ICONS, iconButton, isDismissed, dismiss, restore, onReopen, docsLink, modelCard, profileCard, paintAccountCopy };
   root.XrcPanelShell = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -156,3 +156,9 @@
   .consoleTask { flex-wrap: wrap; }
   .consoleTaskName { min-width: 7em; white-space: normal; }
 }
+
+/* 账号矩阵按产品归组，ID 和长英文名在窄屏内换行。 */
+.matrixGrid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); margin-bottom: 16px; }
+.matrixProfile { display: flex; flex-direction: column; gap: 10px; overflow-wrap: anywhere; }
+.matrixProfile h3 { margin: 0; font-size: 17px; font-weight: 750; }
+.matrixProfile p { flex: 1; margin: 0; color: var(--ink); font-size: 15px; line-height: 1.75; white-space: pre-line; user-select: text; }

@@ -16,8 +16,8 @@ export default function CreatorJoin({ platform = '' }) {
   const body = [
     '阿燃你好，我想试试大互动智能体。',
     '使用平台：' + platform,
-    '内容方向：',
-    '读者常问我的一个问题：',
+    '我想认识的人：',
+    '我想优先做的互动：',
   ].join('\r\n')
   const email = EMAIL_CONTACT.href + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body)
 
@@ -40,7 +40,7 @@ export default function CreatorJoin({ platform = '' }) {
             <IconX size={20} aria-hidden="true" />
           </button>
         </div>
-        <p>我是阿燃。扫码加我微信，或发一封邮件。{platform ? `你在 ${platform} 上写些什么？` : '你平时在哪个平台创作？'} 读者最近问了你什么？</p>
+        <p>我是阿燃。扫码加我微信，或发一封邮件。{platform ? `你在 ${platform} 上最想认识谁？` : '你想在哪个平台认识什么样的人？'} 我们一起把这个想法变成账号的互动策略。</p>
         <div className={s.contact}>
           <Image unoptimized src={WECHAT_CONTACT.qr} alt={WECHAT_CONTACT.qrAlt} width={166} height={166} />
           <WeChatContact className={s.copy} />

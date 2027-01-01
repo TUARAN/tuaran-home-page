@@ -4,3 +4,6 @@
 
 # IndexNow key is public by protocol (served at https://2aran.com/<key>.txt).
 02fa7e18fc30b633da0e4b7c427666a0d97c9de0:lib/seo/indexNow.mjs:generic-api-key:8
+
+# Historical test fixture was the public Toutiao profile slug in lib/x/workbench/showcase.js.
+9db9a304b04f3fc957aad017312cb7bcea8cd226:tests/extensions/platform-account-heartbeat.test.mjs:generic-api-key:102

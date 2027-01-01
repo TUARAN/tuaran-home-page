@@ -1,5 +1,8 @@
 'use client'
 
+import AccountIntro from './AccountIntro'
+import { accountIdentity } from '../../../lib/interaction/accountMatrix.js'
+import { showcaseAccounts } from '../../../lib/x/workbench/showcase.js'
 import { workbenchPlatform } from '../../../lib/x/workbench/platforms.mjs'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -36,12 +39,16 @@ function formatProfileCount(value, approximate = false) {
   return `${approximate ? '约 ' : ''}${new Intl.NumberFormat('zh-CN').format(value)}`
 }
 
-function AccountProfiles({ profiles }) {
-  if (!profiles.length) return <p className={u.hint}>还没有账号上报资料与粉丝、关注数。</p>
+function AccountProfiles({ platform, profiles }) {
+  const snapshots = new Map(profiles.map(profile => [profile.accountHandle.toLowerCase(), profile]))
+  const handles = showcaseAccounts(platform)
+  if (!handles.length) return <p className={u.hint}>还没有公开账号。</p>
   return (
     <ul className={s.deviceList}>
-      {profiles.map((profile) => {
-        const name = profile.displayName || '@' + profile.accountHandle
+      {handles.map((handle) => {
+        const profile = snapshots.get(handle) || { accountHandle: handle }
+        const identity = accountIdentity(platform, handle)
+        const name = identity?.name || profile.displayName || '@' + handle
         return (
           <li key={profile.accountHandle} className={u.card}>
             <div className={s.agentCardHead}>
@@ -50,10 +57,10 @@ function AccountProfiles({ profiles }) {
               </span>
               <div className={s.agentIdentity}>
                 <h3 className={s.agentName}>{name}</h3>
-                <span className={s.agentHandle}>@{profile.accountHandle}</span>
+                <span className={s.agentHandle}>@{identity?.handle || profile.accountHandle}</span>
               </div>
             </div>
-            {profile.bio ? <p className={s.accountBio}>{profile.bio}</p> : null}
+            <AccountIntro identity={identity} profile={profile} />
             <div className={s.deviceMeta}>
               <span>粉丝 {formatProfileCount(profile.followers, profile.followersApproximate)}</span>
               <span>关注 {formatProfileCount(profile.following, profile.followingApproximate)}</span>
@@ -198,7 +205,8 @@ export default function MonitorSection({ platform = 'x', view = 'accounts', acco
       {showAccounts && platform !== 'x' ? (
         <section id="accounts" className={s.tabBody}>
           <h3 className={u.subHead}>{platformLabel} 账号资料</h3>
-          <AccountProfiles profiles={data?.accountProfiles || []} />
+          {error && <p className={u.hint} role="status">{error}</p>}
+          <AccountProfiles platform={platform} profiles={data?.accountProfiles || []} />
         </section>
       ) : null}
       {showMonitor ? (

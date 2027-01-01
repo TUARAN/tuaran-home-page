@@ -28,6 +28,7 @@
         })
       }),
       Object.freeze({
+        keys: Object.freeze(["1549656962134619"]),
         names: Object.freeze(["代码ai弗森", "代码AI弗森"]),
         persona: Object.freeze({
           role: "学生，正在学习编程、AI 与代码实践",
@@ -47,6 +48,7 @@
         })
       }),
       Object.freeze({
+        keys: Object.freeze(["aifs2025"]),
         names: Object.freeze(["代码ai弗森", "代码AI弗森"]),
         persona: Object.freeze({
           role: "代码 / Vibe Coding / AI 实践者，关注 AI 编程和工具折腾",
@@ -120,9 +122,8 @@
     if (!presets) return null;
     const key = accountKey(account);
     const name = nameKey(displayName);
-    const found = presets.find((item) =>
-      (key && (item.keys || []).includes(key)) || (name && (item.names || []).some((alias) => nameKey(alias) === name))
-    );
+    const found = presets.find(item => key && item.keys?.includes(key))
+      || presets.find(item => name && item.names.some(alias => nameKey(alias) === name));
     return found ? copyProfile({ persona: found.persona }) : null;
   }
 

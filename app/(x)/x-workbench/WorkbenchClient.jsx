@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 
 import XPage from './XPage'
+import AccountIntro from './AccountIntro'
+import { accountIdentity } from '../../../lib/interaction/accountMatrix.js'
 import MonitorSection from './MonitorSection'
 import PlatformDataBoard from './PlatformDataBoard'
 import AgentRobotAvatar from './AgentRobotAvatar'
@@ -78,6 +80,7 @@ function OutcomeCell({ ready, label, metricKey, metric }) {
 
 function AgentAccounts({ agents, ready, account, onSelect }) {
   const selected = agents.find((agent) => agent.handle.toLowerCase() === String(account || '').toLowerCase()) || agents[0]
+  const identity = accountIdentity('x', selected?.handle)
   return (
     <section id="agents" className={s.tabBody} aria-label="X 账号">
       <div className={s.agentGrid} role="tablist" aria-label="选择 X 账号">
@@ -95,7 +98,7 @@ function AgentAccounts({ agents, ready, account, onSelect }) {
             >
               <AgentRobotAvatar handle={agent.handle} src={agent.profile?.avatarUrl} className={s.agentRobot} />
               <span className={s.agentIdentity}>
-                <strong className={s.agentName}>{agent.profile?.displayName || agent.name || agent.handle}</strong>
+                <strong className={s.agentName}>{accountIdentity('x', agent.handle)?.name || agent.name || agent.profile?.displayName || agent.handle}</strong>
                 <span className={s.agentHandle}>@{agent.handle}</span>
               </span>
               <span className={`${u.chip} ${s.statusChip} ${STATE_CHIP[state] || ''}`}>
@@ -110,7 +113,7 @@ function AgentAccounts({ agents, ready, account, onSelect }) {
           <div className={s.agentCardHead}>
             <AgentRobotAvatar handle={selected.handle} src={selected.profile?.avatarUrl} className={s.agentRobot} />
             <div className={s.agentIdentity}>
-              <h3 className={s.agentName}>{selected.profile?.displayName || selected.name || selected.handle}</h3>
+              <h3 className={s.agentName}>{identity?.name || selected.name || selected.profile?.displayName || selected.handle}</h3>
               <a href={`https://x.com/${selected.handle}`} target="_blank" rel="noreferrer noopener" className={s.agentHandle}>@{selected.handle}</a>
               {selected.market ? (
                 <span className={`${s.agentMarket} ${selected.market === 'en' ? s.agentMarketEn : ''}`}>
@@ -122,23 +125,26 @@ function AgentAccounts({ agents, ready, account, onSelect }) {
               {AGENT_REPORT_STATE_LABELS[agentReportState(selected.actions, { ready })]}
             </span>
           </div>
-          {selected.profile?.bio ? <p className={s.accountBio}>{selected.profile.bio}</p> : null}
+          <AccountIntro identity={identity} profile={selected.profile} />
           <Audience data={selected.audience} ready={ready} />
           {selected.persona?.role || selected.persona?.goal || selected.persona?.tone ? (
-            <dl className={s.personaBlock} aria-label="角色设定">
-              {[
-                ['role', '定位'],
-                ['goal', '目标'],
-                ['tone', '回复'],
-              ].map(([field, label]) => (
-                selected.persona[field] ? (
-                  <div key={field} className={s.personaLine}>
-                    <dt>{label}</dt>
-                    <dd>{selected.persona[field]}</dd>
-                  </div>
-                ) : null
-              ))}
-            </dl>
+            <details className={s.personaDetails}>
+              <summary>查看当前运行设定（与公开简介分开维护）</summary>
+              <dl className={s.personaBlock} aria-label="角色设定">
+                {[
+                  ['role', '定位'],
+                  ['goal', '目标'],
+                  ['tone', '回复'],
+                ].map(([field, label]) => (
+                  selected.persona[field] ? (
+                    <div key={field} className={s.personaLine}>
+                      <dt>{label}</dt>
+                      <dd>{selected.persona[field]}</dd>
+                    </div>
+                  ) : null
+                ))}
+              </dl>
+            </details>
           ) : null}
           <dl className={s.metricRow} aria-label="今日操作次数">
             {ACTION_LABELS.map(([key, label]) => (
@@ -208,8 +214,8 @@ export default function WorkbenchClient() {
     <XPage
       active="/x-workbench"
       kicker="大互动智能体 · Chrome 插件"
-      title={<>从读者的提问里<br /><span>找到合作机会</span></>}
-      intro="我会带你用智能体跟进评论和私信，把大家反复问的问题写成下一篇内容。遇到想请你帮忙的读者，我们再一起看看，怎样通过咨询或内容合作获得收益。"
+      title={<>一个人，能跟<br /><span>多少人打交道？</span></>}
+      intro="我想认识的人，散在好几个平台。要和谁聊，什么事值得我开口，聊到哪儿该打住，这些判断最值钱。我把它们变成不同账号的策略，让大互动智能体跨平台排班、参与交流，给自己多留点时间，跟聊得来的人深谈。"
       actions={(
         <>
           <CreatorJoin />
@@ -274,8 +280,8 @@ export default function WorkbenchClient() {
         </details>
         <div className={s.invite}>
           <div>
-            <h3>在 {platformMeta.label} 上，大家最常问你什么？</h3>
-            <p>带一个具体问题来聊聊。我会和你一起定下账号目标，试着用智能体跟进。你的账号不会自动出现在公开看板上。</p>
+            <h3>在 {platformMeta.label} 上，你最想认识谁？</h3>
+            <p>挑一次你愿意继续的交流，来和我聊聊。我会带你用自己的账号试一轮，看看哪些往来有机会发展成合作、带来收益。你的账号不会自动出现在公开看板上。</p>
           </div>
           <CreatorJoin platform={platformMeta.label} />
         </div>

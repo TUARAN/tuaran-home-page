@@ -789,3 +789,21 @@
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+
+/* 「我的」中的站内昵称和简介。保持正文可选中，剪贴板受限时仍可复制。 */
+.iaf-account-copy[hidden] { display: none !important; }
+.iaf-account-copy:not([hidden]) {
+  display: grid; min-width: 0; gap: 7px; margin-block: 6px; padding: 10px;
+  border: 1px solid rgb(120 130 140 / 25%); border-radius: 10px;
+  background: rgb(120 130 140 / 6%); color: inherit; overflow-wrap: anywhere;
+}
+.iaf-account-copy > strong, .iaf-account-copy > p {
+  margin: 0; color: inherit; font-size: 13px; line-height: 1.6; white-space: pre-line; user-select: text;
+}
+.iaf-account-copy > div { display: flex; gap: 6px; flex-wrap: wrap; }
+.iaf-account-copy > div > button {
+  min-height: 34px; padding: 4px 10px; border: 1px solid rgb(120 130 140 / 36%);
+  border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer;
+}
+.iaf-account-copy > div > button:hover { background: rgb(120 130 140 / 12%); }
+.iaf-account-copy > small { font-size: 11px; color: inherit; opacity: .8; }

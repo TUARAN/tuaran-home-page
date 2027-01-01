@@ -211,3 +211,11 @@
 .invite > div { flex: 1 1 26rem; }
 .invite h3 { margin: 0 0 6px; color: var(--ink); font-size: 19px; font-weight: 800; }
 .invite p { margin: 0; color: var(--sub); font-size: 14px; line-height: 1.75; }
+
+.accountIntro { display: grid; gap: 6px; justify-items: start; margin-top: 14px; }
+.accountFocus { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--sub); }
+.accountFocus > span:first-child { font-weight: 700; color: var(--accentInk); }
+.accountIntro .accountBio { margin: 0; font-size: 14px; color: var(--ink); line-height: 1.8; white-space: pre-line; }
+.accountIntro a { padding-block: 8px; }
+.personaDetails { margin-top: 12px; color: var(--sub); font-size: 13px; }
+.personaDetails summary { cursor: pointer; font-weight: 650; padding-block: 6px; }

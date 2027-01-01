@@ -23,11 +23,11 @@ const BANNED = /不是.+而是|本页|本篇|下面|接下来/
 test('公开站观察账号池全部智能体，理论结论对得到卡片指标', () => {
   assert.deepEqual(OBSERVED_AGENTS.map((agent) => [agent.name, agent.handle, agent.market]), [
     ['矿工阿三', 'tarsixseveneig1', 'zh'],
-    ['矿长阿富', 'TuaranX', 'zh'],
-    ['矿工小十三', 'tuaran003', 'zh'],
-    ['灯下掘行者', 'DrBenjamin81269', 'zh'],
-    ['矿工阿柒', 'DrBenjamin5102', 'zh'],
-    ['Lantern Vale', 'mHCncHeboklldif', 'en'],
+    ['阿富算小账', 'TuaranX', 'zh'],
+    ['十三号搭子', 'tuaran003', 'zh'],
+    ['阿灯又报错了', 'DrBenjamin81269', 'zh'],
+    ['阿柒看稿', 'DrBenjamin5102', 'zh'],
+    ['Lantern After Hours', 'mHCncHeboklldif', 'en'],
   ])
   const metricKeys = new Set([...ACTION_LABELS.map(([key]) => key), 'views', 'interactions'])
   for (const point of THEORY_POINTS) {

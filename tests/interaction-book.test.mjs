@@ -35,6 +35,17 @@ test('one book owns three parts, unnumbered practice groups and every navigation
   assert.equal(RESOURCE_BOOKS.filter(book => /大互动/.test(book.title)).length, 1)
 })
 
+test('把人的独立判断写进方法论，排班实践和每周回看都能追到原话', () => {
+  const archive = JSON.parse(read('lib/interaction/bigInteractionArchive.json'))
+  const quote = '大互动理论的核心，就是不断逼近互动的边界，同时持续优化互动的质量。'
+  const original = archive.posts.find(row => row.text.includes(quote))
+  assert.ok(original && theory.includes(original.url) && theory.includes(quote))
+  assert.ok(BOOK_GROUPS.find(group => group.id === 'method').items.some(item => item.id === 'human-judgment'))
+  assert.match(manual, /href="#human-judgment"/)
+  assert.match(manual, /谁隔了几天又来找你/)
+  assert.doesNotMatch(theory + manual, /从真实交流到内容生产线|哪些问题适合公开写/)
+})
+
 test('legacy docs fragments preserve context including the colliding frequency name', () => {
   assert.equal(legacyDocsTarget(), `${BOOK_URL}#quick-start`)
   assert.equal(legacyDocsTarget('#comments'), `${BOOK_URL}#agent-comments`)

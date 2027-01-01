@@ -109,6 +109,7 @@
     mineTitle.append(element("small", "", "MINE"), element("strong", "", "我的"));
     const modelCard = globalThis.XrcPanelShell?.modelCard?.("xhs");
     const profileCard = globalThis.XrcPanelShell?.profileCard?.("xhs", {
+      getCopyAccount: options.getCopyAccount,
       getAccount: () => globalThis.XhsInteractionNote?.currentUserId?.(document) || ""
     });
     mineView.append(mineTitle);
@@ -289,6 +290,7 @@
     let revision = 0;
     async function refresh() {
       const current = ++revision;
+      if (activeView === "mine") profileCard?.refresh().catch(() => {});
       const response = await runtimeMessage({ type: "xhsia-task-state" });
       if (current !== revision) return data;
       if (!response?.ok) {
@@ -305,7 +307,6 @@
       };
       renderCards();
       renderBoardSummary();
-      if (activeView === "mine") profileCard?.refresh().catch(() => {});
       if (activeView === "board") {
         try {
           const { xhsiaHistory } = await chrome.storage.local.get("xhsiaHistory");

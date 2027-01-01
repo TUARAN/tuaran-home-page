@@ -95,6 +95,14 @@
     return identity().handle;
   }
 
+  // 主页短名和内部 ID 可能不同，只使用本人资料，不匹配昵称和页面作者。
+  function getCopyAccount() {
+    const user = initialUser() || {};
+    const ids = [user.id, user.uid, user.urlToken, user.url_token].map(cleanHandle).filter(Boolean);
+    if (!ids.length) return ownProfileLink()?.handle || "";
+    return ids.find(id => root.XrcInteractionAgentPool?.accountIdentity("zhihu", id)) || "";
+  }
+
   function displayName() {
     return identity().displayName;
   }
@@ -281,8 +289,9 @@
     panelId: "zhia-panel",
     brandMark: "知",
     accent: "#1772f6",
-    versionFallback: "6.1.0",
+    versionFallback: "6.2.0",
     accountHandle,
+    getCopyAccount,
     displayName,
     accountProfile,
     isFeedPage,

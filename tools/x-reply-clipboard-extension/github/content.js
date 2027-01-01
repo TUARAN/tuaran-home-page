@@ -42,7 +42,10 @@
     chips.append(chip);
   }
   const account = node("p");
-  views.mine.append(account, shell.modelCard("github").element);
+  const copy = node("div");
+  copy.className = "iaf-account-copy";
+  copy.hidden = true;
+  views.mine.append(account, copy, shell.modelCard("github").element);
   let noticeText = "", liveText = "";
   function paintLive() {
     shell.liveMessage(thread, noticeText || liveText || account.textContent);
@@ -316,6 +319,7 @@
     try {
       const seq = ++revision;
       const user = currentLogin();
+      shell.paintAccountCopy?.(copy, "github", currentLogin);
       if (login !== user) { drafts.clear(); autoAttemptedRepo = null; editing = null; form.hidden = true; setNotice(""); stopCountdown(); }
       login = user;
       reportHeartbeat(login);

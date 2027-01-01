@@ -156,6 +156,8 @@ test('掘金只信登录接口，较早的响应不能覆盖切号或退出', as
   const heartbeats = []
   const pending = []
   const ctx = vm.createContext({
+    activeView: 'mine',
+    ui: {},
     JuejinFeed: { currentUser: () => new Promise(resolve => pending.push(resolve)) },
     receipt: { heartbeat: id => heartbeats.push(id) }
   })
@@ -171,6 +173,14 @@ test('掘金只信登录接口，较早的响应不能覆盖切号或退出', as
   const logout = ctx.reportLogin()
   pending[2]('')
   await logout
+  assert.equal(ctx.accountHandle(), '')
+  const onOpen = ctx.reportLogin({ heartbeat: false })
+  pending[3]('333')
+  await onOpen
+  assert.equal(ctx.accountHandle(), '333')
+  const onCopy = ctx.reportLogin({ heartbeat: false, fromCopy: true })
+  pending[4]('')
+  assert.equal(await onCopy, false)
   assert.equal(ctx.accountHandle(), '')
   assert.deepEqual(heartbeats, ['222'])
 })

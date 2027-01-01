@@ -27,9 +27,9 @@ const url = 'https://x.2aran.com/theory'
 const shareUrl = 'https://x.2aran.com/theory'
 const title = '大互动理论'
 const bookTitle = '大互动理论'
-const description = '从真实交流到内容生产线：方法论、实践、复盘三篇，涵盖互动质量、插件运行、东尼分发、Grokbot、消费闭环与持续迭代。'
+const description = '大互动的核心是不断逼近互动的边界，同时持续优化互动的质量。人做独立的价值判断，把它变成账号策略，智能体在多个平台上执行，再根据真实往来修正策略。'
 const published = '2026-10-20'
-const updated = '2027-01-01'
+const updated = '2027-01-02'
 const archiveImageCount = archive.posts.reduce((count, post) => count + (Array.isArray(post.images) ? post.images.length : 0), 0)
 const archivePostsWithoutImages = archive.posts.filter((post) => !post.images?.length).length
 
@@ -51,7 +51,7 @@ export const metadata = {
   icons: { icon: '/x-brand.svg' },
   title: { absolute: `${bookTitle}｜大互动` },
   description,
-  keywords: ['大互动理论', '真实互动', '反馈', '互动质量', '内容生产线', '东尼分发', 'Grokbot', '自我成长', '社交关系'],
+  keywords: ['大互动理论', '真实互动', '反馈', '互动质量', '独立判断', '跨平台互动', '东尼分发', 'Grokbot', '自我成长', '社交关系'],
   alternates: { canonical: url },
   openGraph: { type: 'article', title: bookTitle, description, url, locale: 'zh_CN', images: ['/resources/big-interaction-whitepaper/03.jpg'] },
   twitter: { card: 'summary_large_image', title: bookTitle, description },
@@ -142,7 +142,7 @@ export default function BigInteractionWhitepaperPage() {
     <XPage
       active="/theory"
       title={title}
-      intro="从真实交流到内容生产线"
+      intro="不断逼近互动的边界，同时持续优化互动的质量。"
       meta={(
         <>
           <time dateTime={published}>{published}</time>
@@ -162,11 +162,13 @@ export default function BigInteractionWhitepaperPage() {
           <article className={styles.paper}>
             <section id="foreword" className={styles.section}>
               <p className={styles.sectionIndex}>PREFACE / 序</p>
-              <h2>从一次交流开始</h2>
-              <p className={styles.lead}>大互动理论关注一个可以重复的过程：主动接触他人，表达自己的判断，听见不同的经验，再带着反馈调整行动。</p>
-              <p>交流可以从一条认真写下的评论、一次追问、一段共同完成的工作开始。对方能够回应，你也愿意根据回应重新检查自己的想法，这一次接触才算进入互动。</p>
-              <blockquote>互动让判断接受现实检验；反馈让行动有下一次改进的方向。</blockquote>
-              <p>日常台阶、走出封闭、行动循环、互动质量与持续练习，是观察一次交流的五组线索。交流的质量与边界决定要不要继续投入；任务、排班与运行记录把方法落到智能体；生成、分发、运营、消费、闭环与迭代串起内容从发布到反馈的全过程，最后再用实际结果决定下一次改什么。</p>
+              <h2>我为什么要做大互动</h2>
+              <p className={styles.lead}>我在 X 上有个爱好，翻别人的关注列表。碰上一个有意思的人，我就想看看，他平常又爱看谁？</p>
+              <p>顺着一个人的关注列表，走进另一个圈子。聊上几句，隔些日子又碰到了，打个招呼就能接着上回的话往下说。我在 X 上管这事叫「浇朋友」。</p>
+              <blockquote>大互动理论的核心，就是不断逼近互动的边界，同时持续优化互动的质量。<br /><a href="https://x.com/tarsixseveneig1/status/2112395844578410695">矿工阿三，2026 年 10 月 20 日</a></blockquote>
+              <p>可我在 X 上聊一个钟头，这一个钟头就没法拿去认识掘金的同行。再加上小红书、CSDN、知乎……我想把大互动做得更大，一天却还是只有这么长。</p>
+              <p>在 AI 时代，我最看重的是<a href="https://x.com/tarsixseveneig1/status/2118189514292441406">个人独立的价值判断</a>。什么样的人让我愿意主动认识？碰到分歧，哪句话值得追问？什么时候该闭嘴？我把这些判断写成各个账号的互动策略，让大互动智能体在不同平台上替我执行。等人家回了话，我还得回来看看，先前的判断对不对。</p>
+              <p>有时聊完就散了。有时多了个能说真话的朋友。有时两个人干脆合伙做了件事。哪怕我一个月没发一篇文章，这些往来也值得我花时间。</p>
             </section>
 
             <PlateExhibition plates={plates} />
@@ -228,7 +230,13 @@ export default function BigInteractionWhitepaperPage() {
               <p>不怕冲突说的是把分歧留在问题本身：双方都还在讨论事实和条件，就可以继续。侮辱、骚扰、威胁和权力明显不对等的施压是停止信号，应直接结束接触。</p>
               <h3 id="revise">2.3 带走一次修正</h3>
               <p>交流结束后记下一个新信息、一处尚未解决的疑问，以及下一步能验证的小行动。反馈可能带来支持，也可能暴露表达问题。修正发生在后续的表达、判断和行动里，不发生在当时的情绪上。</p>
-              <p>第三张图把这个过程画成五个路标，底下还有一句：「一个人的世界有多大，取决于他敢于与多大的世界互动。」敢于的前提是还能回来。原图下半部的购书信息是推广，不参与这套循环。</p>
+              <p>第三张图底下有一句话，「一个人的世界有多大，取决于他敢于与多大的世界互动。」原图下半部的购书信息是推广。</p>
+              <h3 id="human-judgment">2.4 人的判断怎样变成跨平台策略</h3>
+              <p>举个例子。我要找愿意长期做产品的人。新产品发布那天，大家都说「欢迎提意见」。我更想往前翻一个月，看看有人提了个麻烦的意见，作者改完以后，有没有特地回来叫那个人一声，「你再试试」。</p>
+              <p>我愿意认识这个肯回头的人。这就是一个价值判断。把它用到自己的账号上，我也得给已经跟我说过话的人留时间。要是每天都忙着认识新人，昨天跟我讨论到一半的事，今天谁来回？</p>
+              <p>于是我给 X 账号定了个先后顺序，优先回已有的对话，再参加新讨论。到了掘金，我会留意写过修复过程的同行，能复现就把环境和结果告诉他。在小红书，我想找一个用过这款产品的人，问问他一个月过去了，手机里还留着它吗？</p>
+              <p>这里有两件事要分清。<Link href="#multi-platform-strategy">账号目标</Link>能影响任务排序，智能体按平台规则和可用额度执行。至于谁值得信任、哪件事可以一起做，我得自己看过前因后果，自己拿主意。</p>
+              <p>过一周再看。假如新认识了十个人，可谁也没跟我说上第二回话，我会先翻一翻自己的回复。是我只顾着打招呼，还是有人认真回答了我，我却再也没回去？下一周改哪条策略，就从这里找。</p>
             </ChapterSection>
 
             <ChapterSection id="quality" number={3} title="判断互动的质量">
@@ -265,7 +273,7 @@ export default function BigInteractionWhitepaperPage() {
                 </div>
               </div>
               <h3 id="frequency">3.2 次数与持续性</h3>
-              <p>接触少时，增加一个合适的交流机会。接触多时，检查是否还有时间消化反馈。稳定的回应和后续行动，比某一天的数字更能说明关系是否在积累。</p>
+              <p>翻开这一周的记录，把头一回打交道的人和又见面的老朋友分开看。天天跟同一拨人聊得火热，可以往圈外走一走。每天认识一大堆人，却老把别人晾在半句话上，就先把欠的回复补上。</p>
               <h3 id="depth">3.3 深度与对象</h3>
               <p>和熟悉的人建立信任，也和经验不同的人交换看法。深度来自具体经历、充分的上下文，以及允许对方提出不同意见的空间。同频不等于结论相同，它指的是双方都还能把话说完。</p>
               <h3 id="value">3.4 内容价值</h3>
@@ -317,7 +325,7 @@ export default function BigInteractionWhitepaperPage() {
               </div>
               <p>这四条帖文在采集时只有数十次浏览，提醒我继续检查原创内容能否让读者停留。它们不能证明账号被限流，也不能证明自动化造成了掉粉。要比较改进效果，需要为同类原创帖固定 24 小时和 7 日观察窗，分别记录浏览、回复、主页访问和新增关注；读不到的字段保持缺失。</p>
               <h3>22.3 两个账号的 5M，是阶段成果，也是新的问题</h3>
-              <p>同期，矿工阿三（@tarsixseveneig1）与矿长阿富（@TuaranX）两个智能体运营账号，各自在一个月内突破 5M 浏览量。按我的补充观察，这些流量大多来自评论，原创帖的浏览量仍有明显缺口。这是评论参与获得曝光的阶段成果，尚不能据此声称原创内容已经形成稳定吸引力，或粉丝与收益会持续增长。具体起止日期、Analytics 统计口径和评论流量占比仍待补充；账号、量级及主要流量来源由运营者确认，5M 尚未独立核实。</p>
+              <p>同期，矿工阿三（@tarsixseveneig1）与矿长阿富（@TuaranX，现用站内名「阿富算小账」）两个智能体运营账号，各自在一个月内突破 5M 浏览量。按我的补充观察，这些流量大多来自评论，原创帖的浏览量仍有明显缺口。这是评论参与获得曝光的阶段成果，尚不能据此声称原创内容已经形成稳定吸引力，或粉丝与收益会持续增长。具体起止日期、Analytics 统计口径和评论流量占比仍待补充；账号、量级及主要流量来源由运营者确认，5M 尚未独立核实。</p>
               <p>现阶段的判断是：自动化已经能承担大量执行工作，但原创内容的吸引力、互动稳定性和自反馈、自迭代的稳定性仍需验证。曝光、粉丝净增长与商业转化应分别观察；一种指标突破，不能代替另外两种指标。</p>
               <h3>22.4 深蹲为了起跳，修正要落到记录上</h3>
               <p>“深蹲还是为了起跳”是我继续投入的态度，不是对下一轮增长的保证。停滞和回落也要留在记录里：持续互动提供接触机会，能否形成长期关注，还取决于内容质量、可靠执行和根据结果作出的修正。</p>

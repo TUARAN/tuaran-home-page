@@ -9,6 +9,7 @@
 - 只选 `next start` 下不依赖 D1 和 Cloudflare 运行时也能完整渲染的页面。调研正文页需要 Cloudflare 运行时，暂不覆盖。
 - `time`、`canvas`、`video`、`iframe`、`[aria-live]` 和带 `data-visual-volatile` 的元素截图时会被遮住。页面里有随时间或数据变化的区域，给它加 `data-visual-volatile`。
 - 容差 2% 像素。
+- 首页用例会 `emulateMedia({ reducedMotion: 'reduce' })` 固定轮播与联盟文案，并等待 `data-masonry-ready` 后再截图；其他页面不改媒体偏好。
 
 ## 生成或更新基准
 

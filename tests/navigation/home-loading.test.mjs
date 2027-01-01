@@ -385,6 +385,13 @@ test('首页日历整卡链接到日历，Beta 图解提供微信联系且没有
   assert.doesNotMatch(guide, /<(form|input|select|textarea)\b|任务大厅/)
 })
 
+test('首页轮播在 prefers-reduced-motion 下不自动轮播，联盟文案也不轮转', async () => {
+  const rotationSource = await readFile(new URL('../../app/(site)/components/useHomeRotation.mjs', import.meta.url), 'utf8')
+  const bannerSource = await readFile(new URL('../../app/(site)/components/HomeAllianceBanner.jsx', import.meta.url), 'utf8')
+  assert.match(rotationSource, /prefers-reduced-motion: reduce/)
+  assert.match(bannerSource, /if \(reduceMotion\) return undefined/)
+})
+
 test('轮播进出场同步横移，方向由左右操作决定，不切换透明度', () => {
   for (const step of [1, -1]) {
     const card = { animate: (frames, options) => ({ frames, options }) }

@@ -66,12 +66,9 @@ export default function HomeAllianceBanner({ rechargeSite }) {
 
   useEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduceMotion) return undefined
     let turnTimer
     const interval = window.setInterval(() => {
-      if (reduceMotion) {
-        setCopyIndex((index) => 1 - index)
-        return
-      }
       setCopyTurning(true)
       turnTimer = window.setTimeout(() => {
         setCopyIndex((index) => 1 - index)

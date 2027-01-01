@@ -16,8 +16,8 @@ import { WECHAT_CONTACT } from '../../../lib/site/contactChannels'
 const ALLIANCE_URL = 'https://blogger-alliance.cn/'
 
 const ALLIANCE_STATS = [
-  { value: 41, suffix: '+', label: '技术博主', labelEn: 'Creators', aria: '41 位以上技术博主' },
-  { value: 140, suffix: '万+', label: '科技粉丝', labelEn: 'Followers', aria: '覆盖 140 万以上科技粉丝' },
+  { value: 49, suffix: '+', label: '技术博主', labelEn: 'Creators', aria: '49 位以上技术博主' },
+  { value: 155, suffix: '万+', label: '科技粉丝', labelEn: 'Followers', aria: '覆盖 155 万以上科技粉丝' },
   { value: 300, suffix: '篇+', label: '累计投放', labelEn: 'Posts', aria: '累计投放 300 篇以上' },
   { value: 660, suffix: '万+', label: '累计曝光', labelEn: 'Impressions', aria: '累计 660 万以上曝光' },
   { value: 20, suffix: '+', label: '辐射社群', labelEn: 'Communities', aria: '辐射 20+ 社群' },
@@ -31,10 +31,10 @@ const ALLIANCE_COPIES = [
     h5En: 'Launch reach · trusted reviews · leads',
   },
   {
-    zh: '40位+ 博主矩阵联动，一文内容分发 30+ 平台，帮你的产品拿下百万曝光 👀',
-    en: '40+ creators distribute each story across 30+ platforms to help your product reach millions 👀',
-    h5Zh: '40+ 博主 · 一文分发 30+ 平台',
-    h5En: '40+ creators · 30+ platforms per story',
+    zh: '49 位博主矩阵联动，一文内容分发 30+ 平台，帮你的产品拿下百万曝光 👀',
+    en: '49 creators distribute each story across 30+ platforms to help your product reach millions 👀',
+    h5Zh: '49 位博主 · 一文分发 30+ 平台',
+    h5En: '49 creators · 30+ platforms per story',
   },
 ]
 

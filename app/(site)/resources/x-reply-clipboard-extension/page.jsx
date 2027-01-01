@@ -19,32 +19,35 @@ import ArticleActionsDropdown from '../../components/ArticleActionsDropdown'
 import ArticleFooterCta from '../../components/ArticleFooterCta'
 import ContentPvBeacon from '../../components/ContentPvBeacon'
 import DistributeContentButton from '../../components/DistributeContentButton'
-import { WECHAT_CONTACT } from '../../../../lib/site/contactChannels'
 import { getResourceDelivery } from '../../../../lib/content/resourceCatalog'
 import SharePageButton from '../../components/SharePageButton'
-import ExtensionDownloadButton from './ExtensionDownloadButton'
+import CreatorJoin from '../../../(x)/x-workbench/CreatorJoin'
 
 export const dynamic = 'force-static'
 
 const RESOURCE_SLUG = 'x-reply-clipboard-extension'
 const PUBLIC_PATH = '/extension'
 const RESOURCE_URL = 'https://x.2aran.com/extension'
-const DOWNLOAD_URL = '/api/resources/deliver?resourceKey=resource%3Ax-reply-clipboard-extension&file=extension-zip'
-// 本地源码版本以 manifest 为准，与智能体手册一致；下载包版本以资源交付配置为准，打包前二者可以不同。
+// 源码版本随 manifest 更新，旧 ZIP 版本仅用于历史记录。
 const SOURCE_VERSION = JSON.parse(readFileSync(join(process.cwd(), 'tools/x-reply-clipboard-extension/manifest.json'), 'utf8')).version
 const DOWNLOAD_VERSION = getResourceDelivery('resource:x-reply-clipboard-extension', 'extension-zip')?.fileName?.match(/-v([\d.]+)\.zip$/)?.[1] || ''
 
-const title = '大互动智能体：X、掘金、小红书、CSDN、知乎与今日头条本地任务'
+const title = '大互动智能体插件｜创作者的多平台互动助手'
 const description =
-  '大互动智能体通过 Chrome 扩展在本地运行：X 侧排班评论、点赞、互关与发帖；掘金侧签到补签、发布沸点、写文章与关注作者；小红书侧评论推荐页、发布笔记与调整笔记可见；CSDN 侧点赞文章、评论文章、关注博主与群发粉丝私信推送新文章；知乎与今日头条侧点赞、评论和关注作者，按当前站点切换。'
-const shareText = '大互动智能体：X、掘金、小红书、CSDN、知乎与今日头条任务在本地面板查看进度；模型与社区回执共用一套。'
+  '用自己的浏览器登录 X、掘金、小红书、CSDN 等平台，安排内容创作和读者互动。查看插件功能、使用边界和安装步骤，联系站长加入。'
+const shareText = '大互动智能体帮你跟进读者的评论和私信、安排创作任务。查看站长实测，了解如何用自己的账号参与。'
 
 const VERSION_HISTORY = [
   {
     version: SOURCE_VERSION,
+    title: '统一任务池与跨平台排班',
+    description: 'X、掘金、小红书和 CSDN 的任务可以在同一个看板筛选。每个浏览器配置一次只分派一项任务，先核对账号、执行页、额度和冷却时间，再选择下一项。',
+    current: true,
+  },
+  {
+    version: '5.53.6',
     title: 'v5.53.6 本地测试：个人简介统一为 Agent 工程师',
     description: '全站个人简介统一为 Agent 工程师 / Agent 工程，去掉旧职称缩写与旧产品写法；扩展内置账号默认人格同步改为 Agent 工程师 / Agent 工程，作者介绍第一行改为「涂阿燃 · Agent 工程师 · 技术作者 · 社区 KOL · 社会观察」。重新加载扩展后刷新已打开的页面。尚未打包。',
-    current: true,
   },
   {
     version: '5.53.5',
@@ -168,8 +171,8 @@ const VERSION_HISTORY = [
   },
   {
     version: DOWNLOAD_VERSION || '4.18.0',
-    title: '下载包：顶栏出口 IP',
-    description: '顶栏版本行旁显示当前浏览器出口 IP，点击可刷新；多账号或代理切换时便于核对。站内 ZIP 为此版本。',
+    title: '历史归档 · 顶栏出口 IP',
+    description: '顶栏版本行旁显示当前浏览器出口 IP，点击可刷新；多账号或代理切换时便于核对。当时的 ZIP 已归档。',
   },
   {
     version: '4.9.99',
@@ -513,10 +516,6 @@ export const metadata = {
   },
 }
 
-function DownloadButton({ className = '' }) {
-  return <ExtensionDownloadButton href={DOWNLOAD_URL} version={DOWNLOAD_VERSION} buttonLabel="获取邀请码并下载" className={className} />
-}
-
 const WORKFLOWS = [
   {
     title: '评论管理',
@@ -551,7 +550,7 @@ const WORKFLOWS = [
 ]
 
 const INSTALL_STEPS = [
-  '扫码联系站长获取解密密码，输入密码下载并解压插件包。',
+  '联系站长，确认使用平台、想开的任务和安装方式。拿到插件文件后，先解压到固定目录。',
   '打开 Chrome 的 chrome://extensions/，开启「开发者模式」。',
   '点击「加载已解压的扩展程序」，选择解压后的目录。',
   '登录 X、掘金、小红书或 CSDN，面板默认浮在页面右下角。关掉面板后，点浏览器工具栏里的扩展图标可以重新打开。使用 AI 回复、发帖或笔记生成前，先在模型设置或社区邀请码中完成配置。',
@@ -565,9 +564,9 @@ const INSTALL_STEPS = [
 const TECH_NOTES = [
   '模型密钥与社区邀请码保存在 Chrome 扩展本地存储中；AI 请求不会附带 X、掘金、小红书或 CSDN 登录 Cookie。',
   '小红书评论推荐页与发布笔记沿用同一套社区邀请码和默认模型；调整笔记可见在笔记管理页通过 Chrome debugger 发送权限下拉框点击事件，单次点击后解除附加。',
-  '掘金、小红书与 CSDN 任务改为排班式任务卡：后台每个平台复用一个执行页签，一次只跑一个到期任务；主界面保持 AI 对话，任务卡中可勾选、改频率或立即执行。',
+  '同一个浏览器配置下，每个平台使用该平台当前登录的账号。请在开启排班前核对账号，切换账号后重新确认。',
   'CSDN 首页文章列表支持点赞文章与评论文章，两项任务各自每天最多 50 次；群发通过官方「粉丝群发」的私信通道推送新文章，默认文案与文章链接已预置；群发成功后自动暂停排班，避免重复推送同一批文章。',
-  'X 的二十项任务按排班状态轮换；掘金八项、小红书三项、CSDN 四项、知乎三项、今日头条三项各自排班，互不占用对方的执行页签。等待与冷却截止时间保存在扩展本地，手动选择的任务优先于自动轮换。各平台的任务、运行界面与效果预期见大互动理论第四章。',
+  'X、掘金、小红书和 CSDN 共用统一任务池，保留各自的时间窗、冷却与额度。排班台可查看等待原因和最近调度。各平台的任务、运行界面与效果预期见大互动理论第四章。',
   '插件会先核对评论框里的文字没有重复，再等待 Reply 可用；存在无法识别的手写内容时会暂停，避免覆盖。',
   '发送结果未确认时不会计数。评论首页只有确认发出的回复才计入轮次，评论通知只有确认回复成功后才写入去重历史。',
   '已经加载过旧版目录时，到扩展管理页点击刷新，再刷新已打开的 X 标签页。只是关掉浮窗时，点工具栏里的扩展图标即可重新打开。',
@@ -578,16 +577,21 @@ export default function XReplyClipboardResourcePage() {
     <XPage
       active="/extension"
       title="大互动智能体插件"
-      intro="X：评论、点赞、互关、发帖与社群，按排班轮换。掘金：签到补签、发布沸点、写文章，对话面板驱动。小红书：评论推荐页、发布笔记与调整笔记可见。CSDN：点赞文章、评论文章、群发粉丝私信；文章互动每日各 50 次，群发走官方粉丝群发通道推送新文章。知乎与今日头条：点赞、评论与关注，基础档频率。"
-      meta={<><span>本地源码 v{SOURCE_VERSION}</span><span>下载包 v{DOWNLOAD_VERSION || '待核对'}</span><span>Manifest V3 · 本地运行 · 多模型可选</span></>}
+      intro="用自己的账号跟进评论和私信，安排下一篇内容。插件在本地 Chrome 中运行，你可以选择任务、查看回执，随时暂停排班。"
+      meta={<><span>源码 v{SOURCE_VERSION}</span><span>Manifest V3 · 本地运行</span></>}
+      actions={<CreatorJoin />}
     >
       <ContentPvBeacon category="resource" slug={RESOURCE_SLUG} />
       <section className="max-w-3xl">
-        <p className="m-0 text-[15px] leading-8 text-slate-700 dark:text-slate-300">
-          同一扩展在 x.com、掘金、小红书、CSDN、知乎与今日头条页面按站点切换任务。X 侧二十项任务由同一账号共用一个执行页签，按排班状态轮换；手动开启的任务保持优先，取关默认先生成清单，由你核对后操作。掘金侧覆盖签到补签、发布沸点与写文章；小红书侧覆盖评论推荐页、发布笔记与调整笔记可见；CSDN 侧点赞文章、评论文章与群发粉丝私信，文章互动复用当前登录账号，群发走官方粉丝群发通道推送新文章；知乎与今日头条侧点赞内容、评论内容和关注作者，点赞评论约 10 分钟一次、每天 10 次，关注约 30 分钟一次、每天 5 人。标为本地测试的 v5 功能尚未打包，交付版本以实际文件为准。
+        <h2 className="text-xl font-bold text-slate-950 dark:text-white">用自己的账号加入</h2>
+        <p className="mt-3 text-[15px] leading-8 text-slate-700 dark:text-slate-300">
+          先告诉站长你在哪个平台创作、希望获得什么样的合作或收益。确认适合的任务和安装方式后，在自己的浏览器里登录并开启排班。新加入的账号不会自动出现在站长的公开看板。
+        </p>
+        <p className="mt-2 text-[15px] leading-8 text-slate-700 dark:text-slate-300">
+          例如，掘金侧签到、发沸点或写文章草稿，X 侧跟进读者私信。你可以用互动记录复盘选题，主动跟进咨询。收益取决于你的内容、受众和平台规则，插件不保证收益。
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <DownloadButton />
+          <Link href="https://x.2aran.com/#platform-overview" className="text-sm font-semibold text-blue-700 underline-offset-4 hover:underline">看站长实测 ↗</Link>
           <Link
             href="https://x.2aran.com/theory#quick-start"
             className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-900 no-underline transition hover:border-slate-900 dark:border-white/20 dark:bg-white/10 dark:text-white"
@@ -621,35 +625,17 @@ export default function XReplyClipboardResourcePage() {
             className="absolute inset-0 h-full w-full object-cover"
           />
         </div>
-        <figcaption className="mt-3 text-center text-xs leading-5 text-slate-500">双账号实拍 · @tarsixseveneig1 / @tuaranx</figcaption>
+        <figcaption className="mt-3 text-center text-xs leading-5 text-slate-500">站长账号实拍 · @tarsixseveneig1 / @tuaranx</figcaption>
       </figure>
 
       <article className="prose-tuaran mt-10 !max-w-none">
-        <div className="not-prose relative mb-14 overflow-hidden rounded-[26px] border border-blue-200/70 bg-gradient-to-r from-blue-50 via-white to-violet-50 p-5 shadow-[0_16px_50px_rgba(37,99,235,0.09)] dark:border-blue-400/15 dark:from-[#0a1830] dark:via-[#0b1120] dark:to-[#1b1030] sm:p-7">
-          <div className="absolute -right-10 -top-16 h-44 w-44 rounded-full bg-violet-400/20 blur-3xl" aria-hidden="true" />
-          <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="m-0 text-xs font-semibold tracking-[0.14em] inline-flex items-center gap-2 text-blue-600 dark:text-cyan-300">
-                <IconBolt size={14} /> 获取插件
-              </p>
-              <h2 className="m-0 mt-2 border-0 p-0 text-[22px] font-extrabold leading-tight text-slate-950 dark:text-white">
-                把互动工作流装进 Chrome
-              </h2>
-              <p className="m-0 mt-2 max-w-2xl text-sm leading-7 text-slate-600 dark:text-slate-300">
-                扫码添加站长微信 {WECHAT_CONTACT.value}，获取解密密码。输入密码后下载 ZIP，解压并在 Chrome 扩展管理页安装。
-              </p>
-            </div>
-            <DownloadButton className="shrink-0" />
-          </div>
-        </div>
-
         <section className="not-prose" aria-labelledby="workflow-heading">
           <div className="flex flex-col gap-3 border-b border-slate-200 pb-6 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="m-0 text-xs font-semibold tracking-[0.14em] text-blue-600 dark:text-cyan-300">功能与运行方式</p>
-              <h2 id="workflow-heading" className="m-0 mt-2 border-0 p-0 text-[24px] font-extrabold leading-tight tracking-[-0.01em] text-slate-950 dark:text-white md:text-[28px]">六组功能，按计划运行</h2>
+              <h2 id="workflow-heading" className="m-0 mt-2 border-0 p-0 text-[24px] font-extrabold leading-tight tracking-[-0.01em] text-slate-950 dark:text-white md:text-[28px]">X 平台的六组常用任务</h2>
             </div>
-            <p className="m-0 max-w-sm text-sm leading-6 text-slate-500 dark:text-slate-400">顶部页签可切换到已有专用 X 窗口，或新建窗口；任务进度独立保存。</p>
+            <p className="m-0 max-w-sm text-sm leading-6 text-slate-500 dark:text-slate-400">任务会使用当前平台的登录账号，开启前请先核对账号和平台规则。</p>
           </div>
           <ol className="m-0 list-none divide-y divide-slate-200 p-0 dark:divide-white/10">
             {WORKFLOWS.map(({ title, detail, icon: Icon }, index) => (
@@ -711,7 +697,7 @@ export default function XReplyClipboardResourcePage() {
               <h3 className="m-0 mt-1 text-lg font-semibold text-[var(--site-ink)]">从时间线回复到多任务排班</h3>
             </div>
             <span className="w-fit rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-3 py-1.5 text-xs font-bold text-white shadow-lg shadow-blue-500/20">
-              本地源码 v{SOURCE_VERSION} · 下载包配置 v{DOWNLOAD_VERSION || '待核对'}
+              源码 v{SOURCE_VERSION}
             </span>
           </div>
           <ol className="m-0 list-none divide-y divide-slate-100 p-0 dark:divide-white/5">
@@ -768,11 +754,11 @@ export default function XReplyClipboardResourcePage() {
           <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="m-0 text-xs font-semibold tracking-[0.14em] text-cyan-100">开始使用</p>
-              <h2 className="m-0 mt-2 border-0 p-0 text-[22px] font-extrabold leading-tight text-white">准备好后，从最新版开始</h2>
-              <p className="m-0 mt-2 text-sm text-blue-100">联系站长获取密码后即可下载；更新扩展时保留原目录并重新加载即可。</p>
+              <h2 className="m-0 mt-2 border-0 p-0 text-[22px] font-extrabold leading-tight text-white">聊聊你的创作计划</h2>
+              <p className="m-0 mt-2 text-sm text-blue-100">说说你的使用平台和内容方向，和站长确认接入方式。</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <DownloadButton />
+              <CreatorJoin />
               <SharePageButton title={title} text={shareText} url={RESOURCE_URL} size="md" idleLabel="分享给朋友" />
             </div>
           </div>

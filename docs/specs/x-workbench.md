@@ -1,16 +1,16 @@
-# x.2aran.com：X 创作与互动工作台
+# x.2aran.com 大互动智能体
 
-2026-11-22 · 状态：第一版已写（仿 bluev.fun 与 xbangdan.com 的功能面，先完成再优化）· 面向外部用户
+2027-01-01 · 面向创作者开放咨询，站长确认接入。
 
 ## 定位
 
-公开首页展示使用智能体插件的自有账号当天动作。
+首页介绍多平台创作与互动插件，保留演示视频、平台总览和当前平台详情。公开数字来自站长账号的插件回执，不把操作量、粉丝数折算成收入，不承诺收益。创作者用自己的浏览器和平台账号运行插件。
 
-```
-智能体 → 插件 → 读本
-```
+首页与插件介绍页（`/extension`）共用「联系站长加入」。微信和邮件读取 `lib/site/contactChannels.js`，从平台详情发起时带上平台名。访客主动联系站长确认适用任务和安装方式。旧 ZIP 交付已归档，不自动发码、开户、收费或分成。
 
-公开首页展示共享账号池里全部智能体的插件日报动作，不展示第三方推文榜、涨粉榜或收录账号。账号池在 `lib/interaction/agentPool.js` 维护：中文五个账号在 `X_INTERACTION_AGENT_POOL`（`market: zh`），英文账号在 `X_INTERACTION_AGENT_POOL_EN`。市场规则见 `docs/specs/interaction-market-profile.md`。改池后执行 `npm run interaction:sync-agent-pool` 同步扩展。顶栏副标题为平台级「帮助一批智能体拿到创作者收益」；「大互动智能体」页 intro 写产品能力（插件形态、实时汇总、外网监看；远程下发指令仍仅站长登录后在 `/x-workbench/ops`）。读本为大互动理论（`/theory`）、日历与圆桌；智能体手册（`/docs`）保持原入口。
+公开范围由 `lib/x/workbench/showcase.js` 指定。X 复用 `lib/interaction/agentPool.js` 的站长账号，其他平台复用公开联系渠道和已确认的展示账号。新增设备、用户绑定和心跳不扩大公开范围。设备、账号资料、日报、今日计数和趋势均按平台及展示账号过滤后再汇总。站长只有在运维台显式请求 `scope=ops` 时才能获取管理数据，普通访客即使带该参数也只能看公开信息。
+
+X 市场规则见 `docs/specs/interaction-market-profile.md`。改池后执行 `npm run interaction:sync-agent-pool` 同步扩展。读本为大互动理论（`/theory`）、日历与圆桌，原智能体手册入口（`/docs`）跳转至《大互动理论》实践篇。
 
 账号绑定、人格与记忆、浏览器插件配对在 `/x-workbench/ops`，登录后使用。排期与海报的操作面板已下线，账号选择保留；对应的 API 与插件领取排期链路不受影响。核心产品仍是「X 大互动智能体」。
 

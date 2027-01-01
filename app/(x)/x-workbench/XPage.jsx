@@ -7,23 +7,27 @@ import { xPageNeighbors } from './tabs'
 import s from './xPage.module.css'
 
 // X大互动 各入口页共用的外壳：顶栏高亮、纸面、页头、上一页 / 下一页。
-export default function XPage({ active, title, intro, meta, tone = 'green', after = null, className = '', children }) {
+export default function XPage({ active, title, intro, meta, actions, media, kicker, tone = 'green', after = null, className = '', children }) {
   const { group, prev, next } = xPageNeighbors(active)
   return (
     <XSiteFrame active={active}>
       <ManualPaper tone={tone}>
         <PageContainer width="standard" className={`${s.page} ${className}`}>
-          <header className={s.head}>
-            <div className={s.headRow}>
-              {group ? <p className={s.kicker}>{group.label}</p> : null}
-              <h1 className={s.title}>{title}</h1>
-            </div>
-            {intro || meta ? (
-              <div className={s.headRowSub}>
-                {intro ? <p className={s.intro}>{intro}</p> : null}
-                {meta ? <div className={s.meta}>{meta}</div> : null}
+          <header className={media ? `${s.head} ${s.product}` : s.head}>
+            <div>
+              <div className={s.headRow}>
+                {kicker || group ? <p className={s.kicker}>{kicker || group.label}</p> : null}
+                <h1 className={s.title}>{title}</h1>
               </div>
-            ) : null}
+              {intro || meta ? (
+                <div className={s.headRowSub}>
+                  {intro ? <p className={s.intro}>{intro}</p> : null}
+                  {meta ? <div className={s.meta}>{meta}</div> : null}
+                </div>
+              ) : null}
+              {actions ? <div className={s.actions}>{actions}</div> : null}
+            </div>
+            {media}
           </header>
           {children}
           {prev || next ? (

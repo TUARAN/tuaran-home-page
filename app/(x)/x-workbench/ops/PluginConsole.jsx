@@ -71,7 +71,7 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
   const load = useCallback(async ({ nextDate, quiet = false } = {}) => {
     const id = ++requestRef.current
     if (!quiet) setLoading(true)
-    const res = await call(`/monitor?platform=${encodeURIComponent(platform)}&date=${encodeURIComponent(nextDate || dateRef.current)}`)
+    const res = await call(`/monitor?scope=ops&platform=${encodeURIComponent(platform)}&date=${encodeURIComponent(nextDate || dateRef.current)}`)
     if (id !== requestRef.current) return
     if (res.ok) {
       setData(res.data)
@@ -155,7 +155,7 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
 
       {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}
       {note ? <p className={u.hint} role="status">{note} · 更新于 {clock(Date.now())}</p> : null}
-      <p className={u.hint}>{platform === 'x' ? '远程启停、排班和动作明细在这里看。名录采集、推文转 PDF、共享雷达配对要读 X 页面，仍在插件「设置中心 › 低频工具」里运行。' : `${workbenchPlatform(platform).label} 任务由已登录对应网站的浏览器插件执行，这里只读插件现场与回执；不绑定 X 账号。`}</p>
+      <p className={u.hint}>{!owner ? '这里展示站长账号的运行记录。请在自己的浏览器插件中查看个人任务。' : platform === 'x' ? '远程启停、排班和动作明细在这里看。名录采集、推文转 PDF、共享雷达配对要读 X 页面，仍在插件「设置中心 › 低频工具」里运行。' : `${workbenchPlatform(platform).label} 任务由已登录对应网站的浏览器插件执行，这里只读插件现场与回执；不绑定 X 账号。`}</p>
       {view !== 'events' ? (
       <div className={s.consoleGrid}>
         {devices.map((device) => {

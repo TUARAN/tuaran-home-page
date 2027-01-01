@@ -1,0 +1,19 @@
+.trigger { min-height: 44px; }
+.dialog {
+  width: min(408px, calc(100vw - 28px)); max-height: calc(100dvh - 32px);
+  margin: auto; padding: 22px; overflow: auto; overscroll-behavior: contain;
+  border: 1px solid var(--edge); border-radius: 22px;
+  background: var(--paper); color: var(--ink); box-shadow: 0 24px 100px #0f172a30;
+}
+.dialog::backdrop { background: rgb(15 23 42 / .52); }
+.heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.heading h2 { margin: 0; font-size: 21px; line-height: 1.4; font-weight: 800; }
+.close { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--wash); color: var(--sub); }
+.close:hover { color: var(--accent); }
+.dialog :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dialog p { margin: 10px 0 0; font-size: 14px; line-height: 1.75; color: var(--sub); }
+.contact { display: grid; justify-items: center; gap: 10px; margin: 14px 0; }
+.contact img { width: min(166px, 100%); height: auto; border-radius: 12px; }
+.contact .copy { min-height: 40px; background: var(--wash); border-color: var(--edge); color: var(--ink); font-size: 14px; user-select: text; }
+.contact a { display: flex; align-items: center; gap: 6px; color: var(--accentInk); font-size: 14px; overflow-wrap: anywhere; }
+.dialog .note { padding-top: 12px; border-top: 1px solid var(--edge); font-size: 12px; }

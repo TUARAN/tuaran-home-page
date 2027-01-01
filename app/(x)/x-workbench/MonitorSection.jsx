@@ -123,7 +123,7 @@ export default function MonitorSection({ platform = 'x', view = 'accounts', acco
     const id = ++requestRef.current
     if (!quiet) setLoading(true)
     const queryDate = nextDate || dateRef.current
-    const queryAccount = nextAccount || accountRef.current
+    const queryAccount = nextAccount ?? accountRef.current
     const res = await call(`/monitor?platform=${encodeURIComponent(platform)}&date=${encodeURIComponent(queryDate)}&account=${encodeURIComponent(queryAccount)}`)
     if (id !== requestRef.current) return
     if (res.ok) {

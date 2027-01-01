@@ -20,7 +20,7 @@ import {
   WEEKLY_REVIEW,
 } from '../../../../lib/site/personalGrowthProfile'
 import { circles } from './relationshipData.mjs'
-import RelationshipRecords from './RelationshipRecords'
+import RelationshipRecords from './RelationshipRecords.jsx'
 import RelationshipBoard from './RelationshipBoard'
 import FitAndWealthBoard from './FitAndWealthBoard'
 

@@ -7,7 +7,8 @@ import XPage from './XPage'
 import MonitorSection from './MonitorSection'
 import PlatformDataBoard from './PlatformDataBoard'
 import AgentRobotAvatar from './AgentRobotAvatar'
-import PromoFilms from './PromoFilms'
+import CreatorJoin from './CreatorJoin'
+import PromoFilms from './PromoFilms.jsx'
 import { call, compact } from './api'
 import { interactionMarketLabel } from '../../../lib/interaction/marketProfile.js'
 import {
@@ -207,15 +208,22 @@ export default function WorkbenchClient() {
     <XPage
       active="/x-workbench"
       title="大互动智能体"
-      intro="先看全平台是否需要处理，再选平台查看账号与运行明细；插件在本地浏览器运行，本站汇总回执。"
+      kicker="创作者工具 · Chrome 插件"
+      intro="用自己的账号经营多个平台。在 X 跟进读者的评论和私信，把读者常问的问题写成掘金文章草稿。通过持续交流，发现付费咨询、内容合作等创收机会。"
+      actions={(
+        <>
+          <CreatorJoin />
+          <a className={u.link} href="#platform-overview">看站长实测 ↓</a>
+        </>
+      )}
+      media={<PromoFilms />}
     >
-      <PromoFilms />
       <PlatformDataBoard platform={platform} onSelect={selectPlatform} />
 
       <section id="platform-detail" className={u.section} aria-label="当前平台">
         <div className={s.detailHead}>
           <div className={s.detailTitle}>
-            <p className={s.detailKicker}>当前平台</p>
+            <p className={s.detailKicker}>站长实测 · 当前平台</p>
             <h2 className={u.sectionTitle}>
               {platformMeta.label}
               {platformMeta.beta ? <span className={`${u.chip} ${u.chipSm}`}>beta</span> : null}
@@ -249,6 +257,7 @@ export default function WorkbenchClient() {
           ) : null}
           {showMonitor ? (
             <MonitorSection
+              key={platform}
               platform={platform}
               view={detailTab}
               account={platform === 'x' ? account : ''}
@@ -263,6 +272,13 @@ export default function WorkbenchClient() {
           <p className={u.hint}>{OUTCOME_FOOTNOTE}</p>
           {(observe?.gaps || []).map((gap) => <p key={gap} className={u.hint}>{gap}</p>)}
         </details>
+        <div className={s.invite}>
+          <div>
+            <h3>想用自己的账号在 {platformMeta.label} 上试试？</h3>
+            <p>联系站长确认接入方式，在自己的 Chrome 里安装插件，选择想排班的任务。你的账号不会自动列入公开展示。</p>
+          </div>
+          <CreatorJoin platform={platformMeta.label} />
+        </div>
       </section>
     </XPage>
   )

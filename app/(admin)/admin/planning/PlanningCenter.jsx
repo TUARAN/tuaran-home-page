@@ -3,7 +3,7 @@
 import TaskNavigation from './TaskNavigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import ProjectDigest from './ProjectDigest'
+import ProjectDigest from './ProjectDigest.jsx'
 import { AdminPage } from '../../components/ui'
 import Pool from './Pool'
 import { agendaForDay, unifiedPlanning } from './planningUi'

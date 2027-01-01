@@ -7922,8 +7922,8 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
     new URL('../../app/(site)/resources/x-reply-clipboard-extension/page.jsx', import.meta.url),
     'utf8',
   )
-  const downloadButton = await readFile(
-    new URL('../../app/(site)/resources/x-reply-clipboard-extension/ExtensionDownloadButton.jsx', import.meta.url),
+  const creatorJoin = await readFile(
+    new URL('../../app/(x)/x-workbench/CreatorJoin.jsx', import.meta.url),
     'utf8',
   )
 
@@ -8421,16 +8421,13 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.match(resourcePage, /version: '3\.0\.0'/)
   assert.match(resourcePage, /version: '2\.0\.0'/)
   assert.match(resourcePage, /version: '0\.2\.1'/)
-  assert.match(resourcePage, /本地源码 v\{SOURCE_VERSION\} · 下载包配置 v\{DOWNLOAD_VERSION/)
-  assert.match(resourcePage, /<ExtensionDownloadButton href=\{DOWNLOAD_URL\} version=\{DOWNLOAD_VERSION\}/)
-  assert.match(downloadButton, /获取邀请码并下载 v\$\{version\}/)
-  assert.match(downloadButton, /ZIP 会内置回执密钥/)
-  assert.match(downloadButton, /INVITE_BOUND/)
-  assert.match(downloadButton, /已激活为设备码/)
-  assert.match(downloadButton, /INVALID_PASSWORD/)
-  assert.match(downloadButton, /method: 'POST'/)
-  assert.match(downloadButton, /qrcode-wechat\.jpg/)
-  assert.match(downloadButton, /response\.blob\(\)/)
+  assert.match(resourcePage, /源码 v\{SOURCE_VERSION\}/)
+  assert.match(resourcePage, /<CreatorJoin \/>/)
+  assert.doesNotMatch(resourcePage, /ExtensionDownloadButton|DOWNLOAD_URL|获取解密密码/)
+  assert.match(creatorJoin, /联系站长加入/)
+  assert.match(creatorJoin, /WECHAT_CONTACT\.qr/)
+  assert.match(creatorJoin, /EMAIL_CONTACT\.href/)
+  assert.doesNotMatch(creatorJoin, /fetch\(|resources\/deliver|method: 'POST'/)
   assert.doesNotMatch(resourcePage, /\/resources\/x-clipboard-phrase/)
   assert.match(registry, /slug: 'x-reply-clipboard-extension', title: '大互动智能体'/)
   assert.match(registry, /'评论管理'/)
@@ -8438,7 +8435,8 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.doesNotMatch(toolItems, /id: 'x-mutual-cleaner'/)
   assert.doesNotMatch(toolItems, /id: 'x-clipboard-phrase'/)
   assert.doesNotMatch(catalog, /x-clipboard-phrase/)
-  assert.match(toolItems, /role: '本地智能体 · X 排班与掘金、小红书日更维护'/)
+  assert.match(toolItems, /role: '创作者的多平台互动助手'/)
+  assert.match(toolItems, /actionLabel: '了解插件并联系加入'/)
 })
 
 test('documentation center opens the 2aran.com docs route with section hashes', async () => {

@@ -1,4 +1,5 @@
 .board {
+  scroll-margin-top: calc(var(--stickTop) + 16px);
   position: relative;
   margin: 0 0 28px;
   padding: 18px;

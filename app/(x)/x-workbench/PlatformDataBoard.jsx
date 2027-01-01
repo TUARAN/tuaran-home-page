@@ -249,9 +249,9 @@ export default function PlatformDataBoard({ platform = 'x', onSelect } = {}) {
     <section id="platform-overview" className={styles.board} aria-label="全平台总览" aria-busy={allLoading}>
       <header className={styles.header}>
         <div>
-          <p className={styles.kicker}><span className={styles.liveDot} aria-hidden="true" />PLATFORM OVERVIEW / LIVE</p>
+          <p className={styles.kicker}><span className={styles.liveDot} aria-hidden="true" />站长实测</p>
           <h2 className={styles.title}>平台总览</h2>
-          <p className={styles.subtitle}>先看哪个平台需要处理，再进入下方当前平台详情。未上报显示「—」，不按 0 计算。</p>
+          <p className={styles.subtitle}>仅展示站长的公开账号。点击平台查看账号、运行与互动记录。互动量和粉丝数不代表收入，使用插件不保证涨粉或收益。未上报显示「—」，不按 0 计算。</p>
         </div>
         <div className={styles.headerSide}>
           <span className={styles.stamp}>{selectedDate ? `数据日期 ${selectedDate}` : '数据日期 —'} · 更新 {formatTime(updatedAt)}</span>
@@ -263,9 +263,9 @@ export default function PlatformDataBoard({ platform = 'x', onSelect } = {}) {
 
       <div className={styles.totals} aria-label="全平台汇总">
         <div><small>接入平台</small><strong>{totals.platforms}</strong><span>{totals.ready}/{totals.platforms} 已读到</span></div>
+        <div><small>展示账号</small><strong>{totalText(totals.accounts)}</strong><span>按平台分别统计</span></div>
         <div><small>在线实例</small><strong>{totalText(totals.online)}<em>/{totalText(totals.devices)}</em></strong><span>需处理 {totalText(needs)} · 离线 {totalText(totals.offline)}</span></div>
         <div><small>今日确认成功</small><strong>{totalText(totals.success)}</strong><span>失败 {totalText(totals.failed)} · 受限 {totalText(totals.limited)}</span></div>
-        <div><small>今日异常</small><strong>{totalText(totals.failed + totals.limited + totals.skipped)}</strong><span>含跳过 {totalText(totals.skipped)}，按平台回执汇总</span></div>
       </div>
 
       {refreshError ? <p className={styles.notice} role="status">{refreshError}</p> : null}

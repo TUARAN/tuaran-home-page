@@ -28,10 +28,12 @@ export async function GET(req) {
     return Response.json({ error: 'DB_UNAVAILABLE' }, { status: 503 })
   }
   try {
+    const relationships = new URL(req.url).searchParams.get('collection') === 'relationships'
     const result = await db
       .prepare(
         `SELECT id, title, body, revision, created_at, updated_at
          FROM private_document_notes
+         ${relationships ? "WHERE title LIKE '关系原文｜%'" : ''}
          ORDER BY updated_at DESC
          LIMIT 200`,
       )

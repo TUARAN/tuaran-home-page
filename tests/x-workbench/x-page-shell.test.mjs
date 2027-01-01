@@ -73,7 +73,7 @@ test('首页账号卡按账号使用真实头像，加载失败恢复对应机�
   assert.match(client, /<AgentRobotAvatar handle=\{agent\.handle\}/)
   assert.ok(avatar.includes('/images/x-agents/${key}.jpg'))
   assert.match(avatar, /onError=\{\(\) => setFailed\(key\)\}/)
-  assert.match(client, /<Audience data=\{agent.audience\}/)
+  assert.match(client, /<Audience data=\{selected\.audience\}/)
   assert.match(client, /正在关注.*粉丝/)
   for (const [constName, palette] of [
     ['BLUE_MINER', '#2563eb'],

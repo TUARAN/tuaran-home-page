@@ -109,7 +109,8 @@ ${source}`)
 
 test('metadata query reuses article accessor, restricts publication, and avoids full documents', async () => {
   const source = (await read('lib/article/articlePosts.js')).replace(/^import .*\n/gm, '')
-  const url = moduleUrl(`let query;
+  const url = moduleUrl(`import { summaryFromArticle } from ${JSON.stringify(new URL('lib/site/articleSummary.js', root).href)};
+let query;
 const taxonomyForArticle = () => ({});
 const getD1 = () => ({ prepare: (sql) => {
   query = sql;
@@ -120,6 +121,7 @@ ${source}`)
   const accessor = await import(url)
   const posts = await accessor.listPublishedArticlePosts({ metadataOnly: true })
   assert.equal(posts[0].slug, 'sample')
+  assert.equal(posts[0].summary, 'Public summary')
   assert.match(accessor.getQuery(), /WHERE status = 'published'/)
   assert.match(accessor.getQuery(), /substr\(content_text, 1, 160\)/)
   assert.doesNotMatch(accessor.getQuery(), /SELECT \*|content_json/)

@@ -8,6 +8,7 @@ import MonitorSection from './MonitorSection'
 import PlatformDataBoard from './PlatformDataBoard'
 import AgentRobotAvatar from './AgentRobotAvatar'
 import CreatorLetter from './CreatorLetter'
+import PromoFilms from './PromoFilms'
 import { call, compact } from './api'
 import { interactionMarketLabel } from '../../../lib/interaction/marketProfile.js'
 import {
@@ -222,6 +223,7 @@ export default function WorkbenchClient() {
             <p className={u.sectionQ}>{platformMeta.intro}</p>
           </div>
           <div className={s.quickLinks}>
+            <PromoFilms />
             <CreatorLetter />
             <Link href="/roundtable">圆桌 ↗</Link>
             <Link href="/theory">使用说明 ↗</Link>

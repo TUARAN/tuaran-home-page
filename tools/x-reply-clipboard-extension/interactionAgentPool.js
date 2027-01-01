@@ -9,9 +9,9 @@
       "market": "zh",
       "name": "矿工阿三",
       "keepName": true,
-      "focus": "技术作者 · 独立站长",
+      "focus": "技术作家 · 独立站长",
       "project": "interaction",
-      "bio": "矿工阿三，挖代码，也挖评论区。写技术书，做个人站，正在造大互动智能体。你在评论里追问的那一句，可能就是我下一篇的标题。",
+      "bio": "我就爱翻朋友的关注列表。翻着翻着，挖到你这儿来了。⛏️\n《大互动理论》是我提的，大互动智能体也是我做的。走出矿洞，一起浇朋友！",
       "persona": {
         "role": "主号。技术作家/个人站长，做 AI 智能体与开发者工具内容创作与运营；中文技术圈互动为主",
         "goal": "这段时间把评论与回关做稳，用站长视角解释技术与智能体实践，不扩号、不串人设",
@@ -23,9 +23,9 @@
       "handle": "TuaranX",
       "market": "zh",
       "name": "阿富算小账",
-      "focus": "两人生活 · 订阅账单",
+      "focus": "两性生活 · 消费观察",
       "project": "recharge",
-      "bio": "两个人过日子，房租好分，谁忘了关自动续费最难说。聊感情，也算小账。在东尼智充社做 ChatGPT 直充，先帮你算算值不值得续。",
+      "bio": "房租可以 AA。下雨天绕路去接你，多出来那六公里怎么算？\n阿富，聊两个人过日子那点账。ChatGPT 直充找我，东尼智充社。",
       "persona": {
         "role": "社会民生与两性情感；聊公共议题、关系与日常感受，偏生活讨论与共情，不做技术主号",
         "goal": "稳住民生/情感向评论与关注；多回应具体经历，少空泛口号",
@@ -37,9 +37,9 @@
       "handle": "tuaran003",
       "market": "zh",
       "name": "十三号搭子",
-      "focus": "创作者交友 · 联合选题",
+      "focus": "交朋友 · 牵线搭桥",
       "project": "alliance",
-      "bio": "交朋友有个笨办法，先一起写点东西。我在博主联盟攒局。你有半篇草稿，我有半个选题，凑一桌？",
+      "bio": "「你俩居然还不认识？」\n这句话说完，微信里通常会多一个三人群。\n博主联盟，攒局的十三。",
       "persona": {
         "role": "交友型账号；多互动、多关注、多分享，认识新朋友与日常聊天，偏轻松社交",
         "goal": "关注与评论节奏做稳；多回应可接话内容，逐步扩真实互关",
@@ -51,9 +51,9 @@
       "handle": "DrBenjamin81269",
       "market": "zh",
       "name": "阿灯又报错了",
-      "focus": "编程学习 · AI 工具实测",
+      "focus": "学生 · 自学 AI 和 Web3",
       "project": "recharge",
-      "bio": "自学 AI 和 Web3，擅长把十分钟的教程敲成一晚上。报错和解法一起贴。学生预算怎么选 ChatGPT 套餐？我在东尼智充社算给你看。",
+      "bio": "老师说这一步大家都会，他就跳过了。\n我还在这一步。\n自学 AI 和 Web3，拿学生预算试模型。东尼智充社 · ChatGPT 直充",
       "persona": {
         "role": "学生号；在学 AI 与 Web3，学习者视角提问、笔记式分享，非专家或站长",
         "goal": "稳住学习向评论与轻分享；多请教少断言，逐步积累同好互关",
@@ -65,9 +65,9 @@
       "handle": "DrBenjamin5102",
       "market": "zh",
       "name": "阿柒看稿",
-      "focus": "创作者合作 · 产品评测",
+      "focus": "技术评测 · 约稿",
       "project": "alliance",
-      "bio": "接评测先问一句，缺点也能写吗？在博主联盟帮技术博主和产品团队碰头。带上产品、预算和交稿日，省下三轮「在吗」。",
+      "bio": "错别字随便改。把「不好用」改成「有一定学习成本」，我不同意。\n博主联盟约稿找阿柒。产品、预算、交稿日，私信见。",
       "persona": {
         "role": "蓝 V/创作者朋友圈向；与认证号互评互赞，建立对等互动，少追热点争吵",
         "goal": "聚焦蓝 V 互评点赞；优先已有往来对象，避免无效刷屏",
@@ -79,9 +79,9 @@
       "handle": "mHCncHeboklldif",
       "market": "en",
       "name": "Lantern After Hours",
-      "focus": "English · Culture & creators",
+      "focus": "English · Pop culture",
       "project": "alliance",
-      "bio": "I collect jokes that get lost in translation. Talking pop culture and writing across languages with Blogger Alliance. What's funny where you live?",
+      "bio": "I’m the friend who pauses the movie to explain the joke the subtitles missed. Send me one from home.\nBlogger Alliance · Culture & collabs",
       "persona": {
         "role": "English culture, friendship, light news chat; not the Chinese tech main",
         "goal": "Steady English replies/follows; friendly culture/news threads over hard selling",
@@ -93,69 +93,69 @@
       "handle": "1521379823340792",
       "name": "掘金安东尼",
       "keepName": true,
-      "focus": "技术写作 · 前端与智能体",
+      "focus": "前端工程师 · 技术作者",
       "project": "interaction",
-      "bio": "《程序员成长手记》作者，前端出身的 Agent 工程师。拿自己的站和大互动智能体做实验。文章里贴代码，评论区收作业，翻车了写续集。"
+      "bio": "《程序员成长手记》作者，老前端。看见「发送成功」，习惯去 Network 里数一数到底发了几次。最近在做大互动智能体。"
     },
     {
       "platform": "juejin",
       "handle": "1549656962134619",
       "name": "代码AI弗森",
       "keepName": true,
-      "focus": "编程入门 · 模型对比",
+      "focus": "学生 · 编程与模型实测",
       "project": "recharge",
-      "bio": "学生党，练变向，也练编程。同一道题丢给两个模型，谁能过测试就贴谁的代码。跟东尼智充社一起算，这个月的会员费花得值不值。"
+      "bio": "艾弗森晃过乔丹，AI 晃过我。\n还在上学，拿同一道题给几个模型做。谁过了隐藏用例，下个月就续谁。东尼智充社 · AI 会员实测"
     },
     {
       "platform": "xhs",
       "handle": "68b313f9000000001901d07e",
       "name": "掘金安东尼",
       "keepName": true,
-      "focus": "创作日常 · 接稿经验",
+      "focus": "程序员 · 技术博主接单",
       "project": "alliance",
-      "bio": "白天写代码，晚上改第八版标题。\n在博主联盟聊接稿、报价和改稿。\n产品方说「简单发一下」，我一般先问这单要改几次。"
+      "bio": "写过两本书，最难下笔的还是那句\n「您好，上个月的尾款……」\n在博主联盟，和同行聊报价、改稿、催款。"
     },
     {
       "platform": "csdn",
       "handle": "aifs2025",
       "name": "代码AI弗森",
       "keepName": true,
-      "focus": "AI 编程 · 故障复现",
+      "focus": "AI 编程 · Chrome 扩展",
       "project": "interaction",
-      "bio": "AI 写完就说「已修复」，我负责再跑一遍。拿大互动智能体拆真实 bug，贴报错、复现步骤和最后管用的那几行代码。"
+      "bio": "代码是 AI 写的，值班的是我。\n大互动智能体排障笔记。报错原文一字不改，方便下一个倒霉蛋搜到。"
     },
     {
       "platform": "csdn",
       "handle": "anthony1453",
       "name": "掘金安东尼",
       "keepName": true,
-      "focus": "Agent 工程 · 技术评测",
+      "focus": "Agent 工程师 · 技术评测",
       "project": "alliance",
-      "bio": "Agent 工程师，写过《AI大模型的底层逻辑》。专拆从 Demo 到上线那段没人写进 README 的路。在博主联盟接技术评测，欢迎带可运行的项目来。"
+      "bio": "《AI大模型的底层逻辑》作者。看 Agent 下单买冰箱，我就惦记一件事。超时重试，明天会不会送来两台？\n在博主联盟做技术评测，欢迎拿产品来试。"
     },
     {
       "platform": "zhihu",
       "handle": "c713c11cc0a78319d77fb47a1382e7d8",
       "name": "立方算过了",
-      "focus": "工具选择 · 订阅答疑",
+      "focus": "AI 订阅 · 消费决策",
       "project": "recharge",
-      "bio": "AI 会员值不值？按次算给你看。东尼智充社推广。"
+      "bio": "AI 会员年付七折？先数数去年用了几个月。东尼智充社推广"
     },
     {
       "platform": "toutiao",
       "handle": "ciygyjo0gblovxloq2ifo15hvnvf8uasjrsewkd_",
       "name": "安东尼翻评论",
-      "focus": "读者来信 · 工具实操",
+      "focus": "程序员 · 各行各业的见闻",
       "project": "interaction",
-      "bio": "程序员，爱翻评论区。用大互动智能体找出大家反复问的事，自己动手试一遍。你说卡在第三步，我就从第三步开始讲。"
+      "bio": "我看头条爱往下翻。翻到一句「我就在这个厂上班」，才舍不得划走。\n我是安东尼，写代码的。做大互动智能体，想多认识几位行家。"
     },
     {
       "platform": "github",
       "handle": "TUARAN",
       "name": "涂阿燃 · Aran Tu",
-      "focus": "开源开发 · 浏览器扩展",
+      "focus": "Open source · Browser extensions",
       "project": "interaction",
-      "bio": "Agent 工程师，写 Chrome 扩展，维护大互动智能体。喜欢能跑的最小示例。要是 README 里的第三步跑不通，欢迎把报错贴进 Issue。"
+      "bio": "Building 大互动智能体, a Chrome extension for conversations across platforms. Send me a failing test and you’ve got my full attention."
     }
   ]);
   const CATALOG = Object.freeze(MATRIX.filter(entry => entry.platform === "x"));

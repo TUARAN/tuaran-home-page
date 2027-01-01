@@ -41,6 +41,7 @@ test('联系入口按当前平台预填邮件，支持弹窗和无弹窗回退',
     assert.equal(email.protocol, 'mailto:')
     assert.equal(email.pathname, EMAIL_CONTACT.value)
     assert.ok(email.searchParams.get('body').includes('使用平台：' + platform + '\r\n'))
+    assert.match(email.searchParams.get('body'), /我想认识的人：[\s\S]+我想优先做的互动：/)
     assert.equal(modal.props['aria-labelledby'], 'title')
     const html = renderToStaticMarkup(modal)
     assert.ok(html.includes(WECHAT_CONTACT.qr))
@@ -61,7 +62,7 @@ test('插件介绍使用真实的七类动作和读本锚点，使用说明先�
   const resource = '(site)/resources/x-reply-clipboard-extension/'
   const Page = await component(resource + 'page.jsx', {
     '../../../(x)/x-workbench/CreatorJoin': () => null,
-    '../../../(x)/x-workbench/XPage': ({ children }) => children,
+    '../../../(x)/x-workbench/XPage': ({ title, intro, media, children }) => createElement('main', null, title, intro, media, children),
   })
   const html = renderToStaticMarkup(Page())
   const chapters = readFileSync(new URL('../../app/' + resource + 'docs/ManualChapters.jsx', import.meta.url), 'utf8')
@@ -70,6 +71,10 @@ test('插件介绍使用真实的七类动作和读本锚点，使用说明先�
   for (const id of links) assert.ok(chapters.includes('id="' + id + '"'), id)
   const [visible, history] = html.split('<details id="version-history"')
   assert.ok(history?.includes('尚未打包'))
+  assert.match(visible, /按你的判断去互动/)
+  assert.match(visible, /优先回复/)
+  assert.match(visible, /多评论，少发帖/)
+  assert.doesNotMatch(visible, /常见问题写成|下一篇内容|发现选题/)
   assert.match(visible, /全部任务自动进入候选/)
   assert.match(visible, /你的账号不会自动公开/)
   assert.match(visible, /互动次数和粉丝数不代表收入/)
@@ -85,7 +90,7 @@ test('公开简介保留真实昵称的差异，未采集账号也能展示文�
   for (const identity of ACCOUNT_MATRIX) {
     const profile = { displayName: '平台旧名', bio: '平台旧简介' }
     const html = renderToStaticMarkup(createElement(Intro, { identity, profile }))
-    assert.ok(html.includes(identity.bio.replaceAll("'", '&#x27;')))
+    assert.ok(html.includes(renderToStaticMarkup(identity.bio)), identity.handle)
     assert.ok(html.includes(ACCOUNT_PROJECTS[identity.project].href))
     assert.equal(html.includes('sponsored'), identity.project === 'recharge')
     assert.match(html, /平台昵称 · 平台旧名/)

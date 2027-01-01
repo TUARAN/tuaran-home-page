@@ -215,7 +215,7 @@ export function PracticeChapters() {
   return <>
           <Section id="start" number={5} title="开始使用" summary="先了解多平台与七类动作，再完成首次配置与排班">
             <h3 id="quick-start" className={whitepaperStyles.chapterSubheading}><span>5.1</span>快速开始</h3>
-            <p>可以先看<Link className="underline" href="https://x.2aran.com/#platform-overview">站长公开账号的实测记录</Link>。如果你也想尝试通过咨询或内容合作获得收益，可以带着读者常问的一个问题，到<Link className="underline" href={RESOURCE_PATH}>插件介绍页</Link>联系我。我们一起梳理哪些问题适合公开写，哪些值得单独聊。你的账号不会自动出现在公开看板上。</p>
+            <p>先想一个你愿意主动认识的人。他平时在哪里出现？你在哪件事上有话可说？可以先看<Link className="underline" href="https://x.2aran.com/#platform-overview">站长公开账号的实测记录</Link>，也可以到<Link className="underline" href={RESOURCE_PATH}>插件介绍页</Link>联系我，一起给你的账号定策略。你的账号不会自动出现在公开看板上。</p>
             <ol className="list-decimal space-y-3 pl-5">
               <li>和站长确认适用平台和安装方式。拿到插件文件后，解压并通过 Chrome 扩展管理页加载。打开已登录的平台页面，核对面板顶部的账号与版本。关掉面板后，点浏览器工具栏里的扩展图标重新打开。</li>
               <li>右上角齿轮进入设置中心，在「模型」中配置服务与提示词。社区邀请码由各平台共用：在任一平台的「我的」填一次即可；某个平台要用别的邀请码或模型时，在该平台「我的」的「模型与邀请码」卡切到「本平台单独设置」，留空的项沿用统一设置。需要社区邀请码时，请联系站长。密钥仅在本机配置，不要写进截图或分享材料。</li>
@@ -227,8 +227,9 @@ export function PracticeChapters() {
             <p className="rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] px-4 py-3 text-[13px] leading-6">面板底部统一为三个菜单：对话、看板、我的。对话里可以直接问「今天评论了多少」「最近有报警吗」「下一项是什么」，大互动智能体读插件记录后回答；需要暂停全部或开始全部时，对话只给确认按钮，点了才执行。看板合并排班与数据：任务卡、今日与累计次数及同步状态在同一页；模型、人格、记忆与外观放在「我的」。v5 保留这五步，入口位置不同。</p>
 
             <h3 id="multi-platform-strategy" className={whitepaperStyles.chapterSubheading}><span>5.2</span>平台与账号策略</h3>
-            <p>想知道今天回复了谁，先看「对话」。需要比较两个账号的回复节奏，再筛选平台和账号。相同动作放在一起，点开就能看见每个账号的任务状态、等待原因与额度。</p>
-            <p>平台决定能做什么、在哪个页面执行、怎样确认结果。账号决定说话方式和优先顺序。在「我的」把目标写成「多评论，少发帖」，只改变这个登录账号的分数。换账号后读取对应的人格与记忆。</p>
+            <p>把<Link href="#human-judgment" className="underline">你在意的事</Link>落到一项能执行的选择上。比如，我在 X 上已经认识了不少人，常漏回消息，就把回复放在前面。在掘金刚开始结识同行，可以把目标写成「多评论，少发帖」。这两个账号不用同一个节奏。</p>
+            <p>「想认识肯听用户意见的开发者」是我挑人的看法。排班能认出的是评论、回复、关注这类动作偏好。到底谁听进了意见，得回到原对话里看。平台和账号筛选只改变看板的显示范围。</p>
+            <p>在「我的」里设置账号定位和当前目标。换账号后读取对应的人格与记忆。平台决定能做什么、在哪里执行、怎样确认结果。展开同一项动作，可以对照不同账号的策略、等待原因与额度。</p>
             <div id="platform-overview" className="scroll-mt-24">
               <PaceTable
                 id="strategy-layers"
@@ -958,6 +959,8 @@ export function ReviewChapters() {
           <Section id="maintenance" number={21} title="效果与自迭代" summary="先核对数据是否齐全，再比较结果与样本，最后决定保留、修改或继续观察">
 <div id="outcome-loop" className="scroll-mt-24 space-y-4">
               <h3 className={whitepaperStyles.chapterSubheading}><span>21.1</span>每周效果回看</h3>
+              <p>先挑两段对话重读。一段后来还有来往，一段说到一半断了。谁是这周刚认识的？谁隔了几天又来找你？有没有哪句话让你改了主意？记下值得亲自跟进的人，再看看下周该把时间往哪里挪。</p>
+              <p>这几件事需要自己读过原话才能判断。看板能告诉你任务执行了几次，圆桌能帮你找回公开往来。私下谈成的合作、实际拿到的收入要另行核实。</p>
               <p>效果采集从 v5.23 开始；低频回看、基线门槛、评论实验与规划器读取需要 v5.24.0 及配套站点接口。各机器先在 chrome://extensions 重新加载扩展，再刷新 X 页面。仅刷新网页不会升级扩展。</p>
               <h4 className="font-semibold">两个入口：先看结果，再问原因</h4>
               <ul className="list-disc space-y-2 pl-5">

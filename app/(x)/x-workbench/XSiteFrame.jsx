@@ -8,7 +8,7 @@ import { IconBook2, IconPuzzle, IconRobot } from '@tabler/icons-react'
 import AccountMenu, { MAIN_SITE } from './AccountMenu'
 import XBrandMark from './XBrandMark'
 import { WORKBENCH_MENU_GROUPS } from './tabs'
-import { X_SITE_BRAND, X_SITE_TAGLINE } from '../../../lib/x/workbench/siteBrand.mjs'
+import { X_SITE_BRAND, X_SITE_TAGLINE, X_SITE_TAGLINE_PARTS } from '../../../lib/x/workbench/siteBrand.mjs'
 import s from './frame.module.css'
 import u from './ui.module.css'
 
@@ -32,8 +32,8 @@ export default function XSiteFrame({ active, children }) {
             <span className={s.brandCopy}>
               <span className={s.brandName}>{X_SITE_BRAND}</span>
               <p className={s.brandSlogan} role="doc-subtitle">
-                多平台创作
-                <span className={s.brandSloganEm}>持续互动</span>
+                {X_SITE_TAGLINE_PARTS[0]}
+                <span className={s.brandSloganEm}>{X_SITE_TAGLINE_PARTS[1]}</span>
               </p>
             </span>
           </Link>

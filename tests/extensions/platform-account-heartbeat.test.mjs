@@ -99,10 +99,10 @@ test('简介只看知乎本人的 ID 和头条页头的账号链接，不认昵�
   assert.equal(zhihu.getCopyAccount(), id)
   const byName = captureContent('zhihu', zhihuDocument({ avatar: node({ alt: '点击打开' + id + '的主页' }) }))
   assert.equal(byName.getCopyAccount(), '')
-  const token = 'ciygyjo0gblovxloq2ifo15hvnvf8uasjrsewkd_'
-  const links = [node({ href: 'https://www.toutiao.com/c/user/token/' + token + '/' })]
-  assert.equal(captureContent('toutiao', toutiaoDocument({ allAnchors: links, cookie: 'uid_tt=' + token })).getCopyAccount(), '')
-  assert.equal(captureContent('toutiao', toutiaoDocument({ header: headerNode({ anchors: links }) })).getCopyAccount(), token)
+  const publicHandle = 'sample-author'
+  const links = [node({ href: 'https://www.toutiao.com/c/user/token/' + publicHandle + '/' })]
+  assert.equal(captureContent('toutiao', toutiaoDocument({ allAnchors: links, cookie: 'uid_tt=' + publicHandle })).getCopyAccount(), '')
+  assert.equal(captureContent('toutiao', toutiaoDocument({ header: headerNode({ anchors: links }) })).getCopyAccount(), publicHandle)
 })
 
 test('知乎从 js-initialData 识别当前登录账号，不误取信息流作者', () => {

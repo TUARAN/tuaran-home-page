@@ -24,9 +24,9 @@ const RESOURCE_URL = 'https://x.2aran.com/extension'
 const SOURCE_VERSION = JSON.parse(readFileSync(join(process.cwd(), 'tools/x-reply-clipboard-extension/manifest.json'), 'utf8')).version
 const DOWNLOAD_VERSION = getResourceDelivery('resource:x-reply-clipboard-extension', 'extension-zip')?.fileName?.match(/-v([\d.]+)\.zip$/)?.[1] || ''
 
-const title = '大互动智能体插件｜从读者的提问里找到合作机会'
-const description = '在自己的 Chrome 里用大互动智能体跟进评论、回复私信、安排创作。和站长一起从读者的问题出发，尝试通过咨询或内容合作获得收益。'
-const shareText = '读者最近在问你什么？看看大互动智能体怎样帮创作者跟进提问、安排创作。'
+const title = '大互动智能体插件｜让你的互动策略跑在多个平台上'
+const description = '用自己的账号，在 Chrome 里为不同平台安排互动。你决定想认识谁、什么事值得花时间，智能体按账号策略排班，跟进回复、评论和关注。'
+const shareText = '同样半小时，你会去认识十个新朋友，还是把昨天没聊完的事聊透？看看大互动智能体怎样按你的判断安排不同平台的互动。'
 
 const VERSION_HISTORY = [
   {
@@ -513,13 +513,13 @@ export const metadata = {
   },
 }
 
-function ReaderExample() {
+function StrategyExample() {
   return (
     <figure className={s.example}>
-      <figcaption>对话示例 · 一篇部署教程发出后</figcaption>
-      <blockquote>照你的教程跑通了。我们团队也想用，能帮忙看下部署方案吗？</blockquote>
-      <p><strong>智能体</strong>结合这条 X 私信的上下文，先问清团队卡在哪一步。</p>
-      <p><strong>你</strong>可以直接回答简单问题。需要一起评审方案时，再商量咨询范围和费用。</p>
+      <figcaption>同一个人，两个账号，两种安排</figcaption>
+      <blockquote>在 X 上，我还欠人家好几条回复。掘金刚起步，想多认识些做插件的同行。</blockquote>
+      <p><strong>X</strong>优先回复，先把昨天的讨论聊完。</p>
+      <p><strong>掘金</strong>多评论，少发帖。去同行的文章和沸点下参与讨论。</p>
     </figure>
   )
 }
@@ -529,32 +529,32 @@ export default function XReplyClipboardResourcePage() {
     <XPage
       active="/extension"
       kicker="大互动智能体插件 · Chrome"
-      title={<>读者找你帮忙时<br /><span>怎么接着聊？</span></>}
-      intro="我会带你用自己的账号试一遍。让智能体跟进评论和私信，把常见问题写成公开教程。有人想进一步了解时，再一起探讨怎样通过咨询或内容合作获得收益。"
+      title={<>不同平台，<br /><span>按你的判断去互动</span></>}
+      intro="你知道哪类人值得认识，哪场讨论还想继续。把这些判断落实到每个账号的目标上，大互动智能体就能替你安排评论、回复和关注。用自己的 Chrome 和登录账号，就能开始。"
       actions={(
         <>
           <CreatorJoin />
           <a className={u.link} href="https://x.2aran.com/#platform-overview">看站长实测 ↗</a>
         </>
       )}
-      media={<ReaderExample />}
+      media={<StrategyExample />}
     >
       <ContentPvBeacon category="resource" slug={RESOURCE_SLUG} />
       <div className={s.content}>
         <section aria-labelledby="start-heading">
-          <h2 id="start-heading">从一个常见问题开始</h2>
+          <h2 id="start-heading">先挑一个你想认识的圈子</h2>
           <ol className={s.steps}>
             <li>
-              <h3>带一个问题来聊</h3>
-              <p>告诉我你在哪个平台创作、读者常问什么。我们一起挑一个值得跟进的问题，看看插件能帮上哪一步。</p>
+              <h3>说说你想认识谁</h3>
+              <p>最好带一段你舍不得划走的讨论来。哪句话让你停了下来？你有什么经验能补上一句？这就是咱们定策略的起点。</p>
             </li>
             <li>
               <h3>用自己的账号试</h3>
               <p>确认安装方式后，在自己的 Chrome 里加载插件，打开已登录的平台。在「我的」核对账号，写下当前目标和账号定位。</p>
             </li>
             <li>
-              <h3>回看读者的回应</h3>
-              <p>在看板检查执行结果，再回到原对话看读者怎么说。比如把几个人都遇到的难点写成掘金文章草稿，自己审阅后再发布。</p>
+              <h3>看看谁又回来了</h3>
+              <p>回到原对话，看看谁又来找过你，谁提出了一件可以一起做的事。我会带你一起复盘，试着从技术咨询、产品评测等合作中获得收益。</p>
             </li>
           </ol>
           <a className={u.link} href="https://x.2aran.com/theory#quick-start">查看安装和首次排班步骤 ↗</a>
@@ -585,7 +585,7 @@ export default function XReplyClipboardResourcePage() {
 
         <section className={s.bounds} aria-labelledby="limits-heading">
           <h2 id="limits-heading">开始前，请先确认</h2>
-          <p>公开看板只展示站长账号。你的账号不会自动公开。互动次数和粉丝数不代表收入，能否获得收益取决于你的内容、读者需求和实际合作。</p>
+          <p>公开看板只展示站长账号。你的账号不会自动公开。互动次数和粉丝数不代表收入，收益取决于实际合作和各平台的规则。</p>
           <p>排班会核对登录账号、执行页面、时段、冷却和额度，同一浏览器配置下的任务池一次只执行一项。请留意需要确认的操作和倒计时，必要时暂停排班。自动操作可能导致账号受限。请先核对平台规则，尤其是 X 对自动回复、点赞和批量关注的限制。</p>
           <div className={s.links}>
             <a href="https://x.2aran.com/theory#risk">插件使用风险</a>

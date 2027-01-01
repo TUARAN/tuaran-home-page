@@ -86,6 +86,8 @@ test('平台详情按页签增量渲染，MonitorSection 不再重复各现场�
 })
 
 test('视频按制作日期倒序排列，保留原片地址、作者和可部署的素材', async () => {
+  const featured = PROMO_FILMS.filter(item => item.featured)
+  assert.deepEqual(featured.map(item => item.file), ['big-interaction-agent-1080p.mp4'])
   const dates = PROMO_FILMS.map(item => item.date)
   assert.deepEqual(dates, [...dates].sort().reverse())
   assert.equal(PROMO_FILMS.find(item => item.file === 'big-interaction-agent-1080p.mp4')?.author, 'Opus 5.6')

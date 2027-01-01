@@ -7,7 +7,7 @@ import s from './promoFilms.module.css'
 const root = '/resources/big-interaction-promo/'
 
 export default function PromoFilms() {
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(() => Math.max(0, PROMO_FILMS.findIndex(item => item.featured)))
   const [failed, setFailed] = useState(false)
   const film = PROMO_FILMS[index] || PROMO_FILMS[0]
 
@@ -47,7 +47,7 @@ export default function PromoFilms() {
           <select value={index} onChange={(event) => selectFilm(event.target.value)} aria-label="切换视频版本">
             {PROMO_FILMS.map((item, i) => (
               <option key={item.file} value={i}>
-                {i === 0 ? '新版' : '历史版'} · {item.author} · {item.duration}
+                {item.featured ? '互动演示' : '历史演示'} · {item.author} · {item.duration}
               </option>
             ))}
           </select>

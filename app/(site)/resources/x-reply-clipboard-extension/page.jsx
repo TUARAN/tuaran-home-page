@@ -1,43 +1,32 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import Link from 'next/link'
-import XPage from '../../../(x)/x-workbench/XPage'
 import Image from 'next/image'
-import {
-  IconArrowRight,
-  IconBell,
-  IconBolt,
-  IconMessageCircle,
-  IconRobot,
-  IconShieldLock,
-  IconSparkles,
-  IconUsers,
-} from '@tabler/icons-react'
+import { IconArrowUpRight } from '@tabler/icons-react'
 
+import XPage from '../../../(x)/x-workbench/XPage'
+import u from '../../../(x)/x-workbench/ui.module.css'
+import actionTaxonomy from '../../../../tools/x-reply-clipboard-extension/actionTaxonomy.js'
+import s from './product.module.css'
 import ArticleActionsDropdown from '../../components/ArticleActionsDropdown'
 import ArticleFooterCta from '../../components/ArticleFooterCta'
 import ContentPvBeacon from '../../components/ContentPvBeacon'
 import DistributeContentButton from '../../components/DistributeContentButton'
-import { WECHAT_CONTACT } from '../../../../lib/site/contactChannels'
 import { getResourceDelivery } from '../../../../lib/content/resourceCatalog'
 import SharePageButton from '../../components/SharePageButton'
-import ExtensionDownloadButton from './ExtensionDownloadButton'
+import CreatorJoin from '../../../(x)/x-workbench/CreatorJoin'
 
 export const dynamic = 'force-static'
 
 const RESOURCE_SLUG = 'x-reply-clipboard-extension'
-const PUBLIC_PATH = '/extension'
 const RESOURCE_URL = 'https://x.2aran.com/extension'
-const DOWNLOAD_URL = '/api/resources/deliver?resourceKey=resource%3Ax-reply-clipboard-extension&file=extension-zip'
-// 本地源码版本以 manifest 为准，与智能体手册一致；下载包版本以资源交付配置为准，打包前二者可以不同。
+// 源码版本随 manifest 更新，旧 ZIP 版本仅用于历史记录。
 const SOURCE_VERSION = JSON.parse(readFileSync(join(process.cwd(), 'tools/x-reply-clipboard-extension/manifest.json'), 'utf8')).version
 const DOWNLOAD_VERSION = getResourceDelivery('resource:x-reply-clipboard-extension', 'extension-zip')?.fileName?.match(/-v([\d.]+)\.zip$/)?.[1] || ''
 
-const title = '大互动智能体 · 统一任务看板与账号策略'
-const description =
-  '在 Chrome 扩展里按感知、表态、对话、传播、连接、创作、收束查看任务。展开点赞、评论或关注等动作，比较 X、掘金、小红书和 CSDN 各账号的执行策略、冷却与结果。'
-const shareText = '大互动智能体把跨平台的同类任务放在一起，按账号目标安排下一项。'
+const title = '大互动智能体插件｜从读者的提问里找到合作机会'
+const description = '在自己的 Chrome 里用大互动智能体跟进评论、回复私信、安排创作。和站长一起从读者的问题出发，尝试通过咨询或内容合作获得收益。'
+const shareText = '读者最近在问你什么？看看大互动智能体怎样帮创作者跟进提问、安排创作。'
 
 const VERSION_HISTORY = [
   {
@@ -183,8 +172,8 @@ const VERSION_HISTORY = [
   },
   {
     version: DOWNLOAD_VERSION || '4.18.0',
-    title: '下载包：顶栏出口 IP',
-    description: '顶栏版本行旁显示当前浏览器出口 IP，点击可刷新；多账号或代理切换时便于核对。站内 ZIP 为此版本。',
+    title: '历史安装包 · 顶栏出口 IP',
+    description: '顶栏版本行旁显示当前浏览器出口 IP，点击可刷新；多账号或代理切换时便于核对。',
   },
   {
     version: '4.9.99',
@@ -502,16 +491,7 @@ export const metadata = {
   icons: { icon: '/x-brand.svg' },
   title: { absolute: '大互动智能体插件｜大互动' },
   description,
-  keywords: [
-    'X 评论回复',
-    'X 大互动智能体',
-    'Twitter 回复插件',
-    'Chrome 浏览器插件',
-    'X 时间线',
-    'DeepSeek 定时发推',
-    'X 自动发帖',
-    '本地运行',
-  ],
+  keywords: ['大互动智能体', 'Chrome 插件', '创作者', '多平台互动', '评论回复', '智能排班'],
   alternates: {
     canonical: RESOURCE_URL,
   },
@@ -528,87 +508,115 @@ export const metadata = {
   },
 }
 
-function DownloadButton({ className = '' }) {
-  return <ExtensionDownloadButton href={DOWNLOAD_URL} version={DOWNLOAD_VERSION} buttonLabel="获取邀请码并下载" className={className} />
+function ReaderExample() {
+  return (
+    <figure className={s.example}>
+      <figcaption>对话示例 · 一篇部署教程发出后</figcaption>
+      <blockquote>照你的教程跑通了。我们团队也想用，能帮忙看下部署方案吗？</blockquote>
+      <p><strong>智能体</strong>结合这条 X 私信的上下文，先问清团队卡在哪一步。</p>
+      <p><strong>你</strong>可以直接回答简单问题。需要一起评审方案时，再商量咨询范围和费用。</p>
+    </figure>
+  )
 }
-
-const WORKFLOWS = [
-  {
-    title: '评论管理',
-    detail: '对话类。评论首页、评论回复和评论大V按排班轮换。评论回复核对本人原帖与会话上下文；评论大V可使用每日动态名单。',
-    icon: IconMessageCircle,
-  },
-  {
-    title: '点赞管理',
-    detail: '表态类。点赞帖子与点赞评论分别记录进度，按任务状态进入同一排班队列。',
-    icon: IconBell,
-  },
-  {
-    title: '关注管理',
-    detail: '连接与收束类。回关粉丝与关注候选按排班运行；清理未回关默认生成待人工核对清单，由你决定是否取关。',
-    icon: IconUsers,
-  },
-  {
-    title: '定时发帖',
-    detail: '创作类。纯文字、精品、主题帖等发帖任务按各自时段和速度运行，草稿、等待与发送结果分别保存。',
-    icon: IconRobot,
-  },
-  {
-    title: '社群分发',
-    detail: '传播类。把最新的非置顶原创帖发送到可选择的群聊；确认发送成功后按帖子记录，避免重复分发。',
-    icon: IconUsers,
-  },
-  {
-    title: '清理管理',
-    detail: '收束类。清理低质帖和评论分别核对条件与进度；取关建议先查看人工核对清单。',
-    icon: IconShieldLock,
-  },
-]
-
-const INSTALL_STEPS = [
-  '扫码联系站长获取解密密码，输入密码下载并解压插件包。',
-  '打开 Chrome 的 chrome://extensions/，开启「开发者模式」。',
-  '点击「加载已解压的扩展程序」，选择解压后的目录。',
-  '登录 X、掘金、小红书或 CSDN，面板默认浮在页面右下角。关掉面板后，点浏览器工具栏里的扩展图标可以重新打开。使用 AI 回复、发帖或笔记生成前，先在模型设置或社区邀请码中完成配置。',
-  '在「我的」设置当前目标和账号定位。打开看板的「统一任务池」，先找动作，再按平台和账号筛选，查看策略分和等待原因。',
-  '需要临时调整时，可单次执行或暂停排班。在看板点「查看」展开任务卡，点「查看规则」直达对应章节。',
-  '清理未回关默认使用手动模式：先生成待核对清单，再逐个打开账号资料页决定是否取关。',
-  '回复模型可在设置中心按需启用；只有配置读取完成且没有可用模型时，首页才提示去配置。',
-  '更新本地扩展时，先在扩展管理页重新加载，再刷新已经打开的 X 页面。',
-]
-
-const TECH_NOTES = [
-  '模型密钥与社区邀请码保存在 Chrome 扩展本地存储中；AI 请求不会附带 X、掘金、小红书或 CSDN 登录 Cookie。',
-  '小红书评论推荐页与发布笔记沿用同一套社区邀请码和默认模型；调整笔记可见在笔记管理页通过 Chrome debugger 发送权限下拉框点击事件，单次点击后解除附加。',
-  'X、掘金、小红书和 CSDN 共用一个任务池，每个浏览器配置文件一次执行一项。旧版未勾选的任务也会参与选择，平台暂停和风险限制继续生效。',
-  'CSDN 首页文章列表支持点赞文章与评论文章，两项任务各自每天最多 50 次；群发通过官方「粉丝群发」的私信通道推送新文章，默认文案与文章链接已预置；群发成功后需重新准备内容，结果不明确时需先核对。',
-  '智能体先核对账号、页面、时段和额度，再根据人设和等待时长选择任务。等待与冷却截止时间保存在扩展本地。知乎和今日头条各自排班。共性任务与平台差异见《大互动理论》第八章。',
-  '插件会先核对评论框里的文字没有重复，再等待 Reply 可用；存在无法识别的手写内容时会暂停，避免覆盖。',
-  '发送结果未确认时不会计数。评论首页只有确认发出的回复才计入轮次，评论通知只有确认回复成功后才写入去重历史。',
-  '已经加载过旧版目录时，到扩展管理页点击刷新，再刷新已打开的 X 标签页。只是关掉浮窗时，点工具栏里的扩展图标即可重新打开。',
-]
 
 export default function XReplyClipboardResourcePage() {
   return (
     <XPage
       active="/extension"
-      title="大互动智能体插件"
-      intro="X：评论、点赞、互关、发帖与社群，按排班轮换。掘金：签到补签、发布沸点、写文章，对话面板驱动。小红书：评论推荐页、发布笔记与调整笔记可见。CSDN：点赞文章、评论文章、群发粉丝私信；文章互动每日各 50 次，群发走官方粉丝群发通道推送新文章。知乎与今日头条：点赞、评论与关注，基础档频率。"
-      meta={<><span>本地源码 v{SOURCE_VERSION}</span><span>下载包 v{DOWNLOAD_VERSION || '待核对'}</span><span>Manifest V3 · 本地运行 · 多模型可选</span></>}
+      kicker="大互动智能体插件 · Chrome"
+      title={<>读者找你帮忙时<br /><span>怎么接着聊？</span></>}
+      intro="我会带你用自己的账号试一遍。让智能体跟进评论和私信，把常见问题写成公开教程。有人想进一步了解时，再一起探讨怎样通过咨询或内容合作获得收益。"
+      actions={(
+        <>
+          <CreatorJoin />
+          <a className={u.link} href="https://x.2aran.com/#platform-overview">看站长实测 ↗</a>
+        </>
+      )}
+      media={<ReaderExample />}
     >
       <ContentPvBeacon category="resource" slug={RESOURCE_SLUG} />
-      <section className="max-w-3xl">
-        <p className="m-0 text-[15px] leading-8 text-slate-700 dark:text-slate-300">
-          同一扩展在 x.com、掘金、小红书、CSDN、知乎与今日头条页面按站点切换任务。X、掘金、小红书、CSDN 按各自的登录账号和人设统一排班。取关默认先生成清单，由你核对后操作。掘金侧覆盖签到补签、发布沸点与写文章；小红书侧覆盖评论推荐页、发布笔记与调整笔记可见；CSDN 侧点赞文章、评论文章与群发粉丝私信，文章互动复用当前登录账号，群发走官方粉丝群发通道推送新文章；知乎与今日头条侧点赞内容、评论内容和关注作者，点赞评论约 10 分钟一次、每天 10 次，关注约 30 分钟一次、每天 5 人。标为本地测试的功能尚未打包，交付版本以实际文件为准。
-        </p>
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          <DownloadButton />
-          <Link
-            href="https://x.2aran.com/theory#quick-start"
-            className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-900 no-underline transition hover:border-slate-900 dark:border-white/20 dark:bg-white/10 dark:text-white"
-          >
-            大互动理论 · 实践篇
-          </Link>
+      <div className={s.content}>
+        <section aria-labelledby="start-heading">
+          <h2 id="start-heading">从一个常见问题开始</h2>
+          <ol className={s.steps}>
+            <li>
+              <h3>带一个问题来聊</h3>
+              <p>告诉我你在哪个平台创作、读者常问什么。我们一起挑一个值得跟进的问题，看看插件能帮上哪一步。</p>
+            </li>
+            <li>
+              <h3>用自己的账号试</h3>
+              <p>确认安装方式后，在自己的 Chrome 里加载插件，打开已登录的平台。在「我的」核对账号，写下当前目标和账号定位。</p>
+            </li>
+            <li>
+              <h3>回看读者的回应</h3>
+              <p>在看板检查执行结果，再回到原对话看读者怎么说。比如把几个人都遇到的难点写成掘金文章草稿，自己审阅后再发布。</p>
+            </li>
+          </ol>
+          <a className={u.link} href="https://x.2aran.com/theory#quick-start">查看安装和首次排班步骤 ↗</a>
+        </section>
+
+        <section className={s.tasks} aria-labelledby="workflow-heading">
+          <div>
+            <h2 id="workflow-heading">一个看板，七类互动</h2>
+            <p>X、掘金、小红书和 CSDN 共用一个任务池，同类任务排在一起。展开「对话」，就能比较各账号回复评论或私信的节奏。</p>
+            <p>全部任务自动进入候选，智能体根据账号定位和目标安排顺序。平台和账号筛选只改变你看到的范围。感知是互动前的准备，签到和补签单列在维护中。</p>
+            <a className={u.link} href="https://x.2aran.com/theory#schedule-order">了解智能排班顺序 ↗</a>
+          </div>
+          <ul className={s.families}>
+            {actionTaxonomy.CATEGORIES.map(({ id, label }) => {
+              const tasks = actionTaxonomy.TASK_FAMILIES.filter(task => task.categoryId === id)
+              return (
+                <li key={id}>
+                  <a href={`https://x.2aran.com/theory#task-${id}`}>
+                    <strong>{label}</strong>
+                    <span>{tasks.length ? tasks.map(task => task.label).join('、') : '先读原文和对话上下文'}</span>
+                    <IconArrowUpRight size={17} aria-hidden="true" />
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+
+        <section className={s.bounds} aria-labelledby="limits-heading">
+          <h2 id="limits-heading">开始前，请先确认</h2>
+          <p>公开看板只展示站长账号。你的账号不会自动公开。互动次数和粉丝数不代表收入，能否获得收益取决于你的内容、读者需求和实际合作。</p>
+          <p>排班会核对登录账号、执行页面、时段、冷却和额度，同一浏览器配置下的任务池一次只执行一项。请留意需要确认的操作和倒计时，必要时暂停排班。自动操作可能导致账号受限。请先核对平台规则，尤其是 X 对自动回复、点赞和批量关注的限制。</p>
+          <div className={s.links}>
+            <a href="https://x.2aran.com/theory#risk">插件使用风险</a>
+            <a href="https://help.x.com/en/rules-and-policies/x-automation">X 自动化规则</a>
+            <a href="https://help.x.com/en/rules-and-policies/x-limits">账户限制</a>
+            <a href="https://help.x.com/en/rules-and-policies/authenticity">真实性政策</a>
+          </div>
+        </section>
+
+        <details id="version-history" className={s.history}>
+          <summary>版本记录 · 源码 v{SOURCE_VERSION}</summary>
+          <p>标注「本地测试」的功能尚未打包。实际功能请以 Chrome 扩展管理页里的安装版本为准。</p>
+          <figure>
+            <Image
+              src="/images/x-reply-clipboard-extension/panel-dual-account.webp"
+              alt="历史界面中的 X 评论执行进度与排班记录"
+              width={2974}
+              height={1844}
+              sizes="(max-width: 860px) 92vw, 820px"
+            />
+            <figcaption>历史界面示例。当前版本使用七类动作统一看板。</figcaption>
+          </figure>
+          <ol>
+            {VERSION_HISTORY.map(release => (
+              <li key={release.version}>
+                <span>v{release.version}</span>
+                <div>
+                  <h3>{release.title.replace(/^v[\d.]+\s*/, '')}</h3>
+                  <p>{release.description}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </details>
+        <div className={s.actions}>
+          <CreatorJoin />
           <SharePageButton title={title} text={shareText} url={RESOURCE_URL} size="md" idleLabel="分享智能体" />
           <ArticleActionsDropdown label="更多">
             <DistributeContentButton
@@ -622,178 +630,11 @@ export default function XReplyClipboardResourcePage() {
             />
           </ArticleActionsDropdown>
         </div>
-      </section>
-
-      <figure className="mx-0 mb-0 mt-8 w-full">
-        <div className="relative aspect-[2974/1844] overflow-hidden rounded-2xl border border-slate-200 shadow-[0_18px_50px_rgba(15,23,42,0.12)] dark:border-white/10">
-          <Image
-            src="/images/x-reply-clipboard-extension/panel-dual-account.webp"
-            alt="X 大互动智能体同时开在 @tarsixseveneig1 与 @tuaranx：左侧评论首页正在执行，右侧排班台显示当前任务和等待安排"
-            width={2974}
-            height={1844}
-            sizes="(min-width: 1120px) 1008px, calc(100vw - 72px)"
-            priority
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        </div>
-        <figcaption className="mt-3 text-center text-xs leading-5 text-slate-500">双账号实拍 · @tarsixseveneig1 / @tuaranx</figcaption>
-      </figure>
-
-      <article className="prose-tuaran mt-10 !max-w-none">
-        <div className="not-prose relative mb-14 overflow-hidden rounded-[26px] border border-blue-200/70 bg-gradient-to-r from-blue-50 via-white to-violet-50 p-5 shadow-[0_16px_50px_rgba(37,99,235,0.09)] dark:border-blue-400/15 dark:from-[#0a1830] dark:via-[#0b1120] dark:to-[#1b1030] sm:p-7">
-          <div className="absolute -right-10 -top-16 h-44 w-44 rounded-full bg-violet-400/20 blur-3xl" aria-hidden="true" />
-          <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="m-0 text-xs font-semibold tracking-[0.14em] inline-flex items-center gap-2 text-blue-600 dark:text-cyan-300">
-                <IconBolt size={14} /> 获取插件
-              </p>
-              <h2 className="m-0 mt-2 border-0 p-0 text-[22px] font-extrabold leading-tight text-slate-950 dark:text-white">
-                把互动工作流装进 Chrome
-              </h2>
-              <p className="m-0 mt-2 max-w-2xl text-sm leading-7 text-slate-600 dark:text-slate-300">
-                扫码添加站长微信 {WECHAT_CONTACT.value}，获取解密密码。输入密码后下载 ZIP，解压并在 Chrome 扩展管理页安装。
-              </p>
-            </div>
-            <DownloadButton className="shrink-0" />
-          </div>
-        </div>
-
-        <section className="not-prose" aria-labelledby="workflow-heading">
-          <div className="flex flex-col gap-3 border-b border-slate-200 pb-6 dark:border-white/10 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="m-0 text-xs font-semibold tracking-[0.14em] text-blue-600 dark:text-cyan-300">功能与运行方式</p>
-              <h2 id="workflow-heading" className="m-0 mt-2 border-0 p-0 text-[24px] font-extrabold leading-tight tracking-[-0.01em] text-slate-950 dark:text-white md:text-[28px]">六组功能，按计划运行</h2>
-            </div>
-            <p className="m-0 max-w-sm text-sm leading-6 text-slate-500 dark:text-slate-400">顶部页签可切换到已有专用 X 窗口，或新建窗口；任务进度独立保存。</p>
-          </div>
-          <ol className="m-0 list-none divide-y divide-slate-200 p-0 dark:divide-white/10">
-            {WORKFLOWS.map(({ title, detail, icon: Icon }, index) => (
-              <li key={title} className="grid grid-cols-[2.5rem_minmax(0,1fr)] items-start gap-3 py-6 sm:grid-cols-[3rem_minmax(0,12rem)_minmax(0,1fr)] sm:gap-5 sm:py-7">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-cyan-400/10 dark:text-cyan-300" aria-hidden="true"><Icon size={21} stroke={1.8} /></span>
-                <h3 className="m-0 border-0 p-0 pt-1 text-lg font-bold text-slate-950 dark:text-white"><span className="mr-2 font-mono text-xs font-medium text-slate-400 dark:text-slate-500">0{index + 1}</span>{title}</h3>
-                <p className="col-span-2 m-0 max-w-3xl text-sm leading-7 text-slate-600 dark:text-slate-300 sm:col-span-1">{detail}</p>
-              </li>
-            ))}
-          </ol>
-          <div className="grid gap-6 border-t border-slate-200 pt-6 dark:border-white/10 sm:grid-cols-2 sm:gap-10">
-            <div className="flex items-start gap-3">
-              <IconSparkles size={21} stroke={1.8} className="mt-0.5 shrink-0 text-blue-600 dark:text-cyan-300" aria-hidden="true" />
-              <div><h3 className="m-0 text-sm font-bold text-slate-950 dark:text-white">AI 回复</h3><p className="m-0 mt-1 text-sm leading-7 text-slate-600 dark:text-slate-300">在设置中心按需启用 MobileOffice、DeepSeek、NAS 或 B.AI。已配置的密钥保存在 Chrome 本地；回复时会结合原帖和适用的会话上下文。</p></div>
-            </div>
-            <div className="flex items-start gap-3">
-              <IconShieldLock size={21} stroke={1.8} className="mt-0.5 shrink-0 text-blue-600 dark:text-cyan-300" aria-hidden="true" />
-              <div><h3 className="m-0 text-sm font-bold text-slate-950 dark:text-white">本地运行</h3><p className="m-0 mt-1 text-sm leading-7 text-slate-600 dark:text-slate-300">插件在已登录的 x.com 或 twitter.com 页面运行。不读取密码，也不把评论上传到本站；AI 请求不包含 X 登录 Cookie。</p></div>
-            </div>
-          </div>
-        </section>
-
-        <div className="not-prose mt-16">
-          <p className="m-0 text-xs font-semibold tracking-[0.14em] text-rose-600 dark:text-rose-300">平台边界</p>
-          <h2 className="m-0 mt-2 border-0 p-0 text-[24px] font-extrabold leading-tight tracking-[-0.01em] text-slate-950 dark:text-white md:text-[28px]">使用前，先看清平台边界</h2>
-        </div>
-        <div className="not-prose relative my-8 overflow-hidden rounded-[26px] border border-rose-200/80 bg-gradient-to-br from-rose-50 via-white to-orange-50 p-6 text-sm leading-7 text-slate-700 shadow-[0_16px_45px_rgba(225,29,72,0.08)] dark:border-rose-400/20 dark:from-[#250d19] dark:via-[#120d18] dark:to-[#211109] dark:text-rose-100 sm:p-7">
-          <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-rose-400/15 blur-3xl" aria-hidden="true" />
-          <div className="relative flex gap-4">
-            <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-white text-rose-600 shadow-sm dark:border-rose-400/20 dark:bg-white/5 dark:text-rose-300 sm:inline-flex"><IconShieldLock size={22} /></span>
-            <div>
-              <p className="m-0 text-base font-bold text-rose-950 dark:text-rose-100">X 没有公开反自动化判定算法，也没有公布一个“低于此频率就安全”的操作间隔。</p>
-              <ul className="mb-0 mt-4 grid gap-2.5 pl-5 marker:text-rose-500">
-            <li>X 的自动化规则明确禁止使用脚本直接自动操作网站，并提示可能导致账号永久停用。</li>
-            <li>自动回复仅适用于事先明确选择接收联系的用户，每次用户互动最多一条；AI 回复机器人需要事先获得 X 的书面批准。</li>
-            <li>自动点赞不被允许；批量、激进或无差别自动关注和取关也被禁止。</li>
-            <li>互关搅拌风险很高。清理未回关默认只生成待核对清单；先判断内容价值、主题关联和真实往来，再由人逐个决定是否取关。</li>
-            <li>未认证账号每天 50 条原创帖、200 条回复以及每天关注 400 个，属于公开技术上限，不代表平台许可、合规保证或风控安全值。</li>
-            <li>X 的开源算法仓库主要涉及时间线与通知的推荐流程，不提供自动化操作的安全频率或完整反垃圾判定逻辑。</li>
-              </ul>
-              <p className="mb-0 mt-4 border-t border-rose-200/70 pt-4 dark:border-rose-400/15">
-            规则来源：{' '}
-            <a href="https://help.x.com/en/rules-and-policies/x-automation" target="_blank" rel="noopener noreferrer">X 自动化规则</a>、{' '}
-            <a href="https://help.x.com/en/rules-and-policies/x-limits" target="_blank" rel="noopener noreferrer">账户限制</a>和{' '}
-            <a href="https://help.x.com/en/rules-and-policies/authenticity" target="_blank" rel="noopener noreferrer">真实性政策</a>。
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="not-prose mt-16" id="version-history">
-          <p className="m-0 text-xs font-semibold tracking-[0.14em] text-violet-600 dark:text-violet-300">版本记录</p>
-          <h2 className="m-0 mt-2 border-0 p-0 text-[24px] font-extrabold leading-tight tracking-[-0.01em] text-slate-950 dark:text-white md:text-[28px]">版本记录</h2>
-        </div>
-        <div className="not-prose my-8 overflow-hidden rounded-[26px] border border-slate-200 bg-white shadow-[0_18px_55px_rgba(15,23,42,0.08)] dark:border-white/10 dark:bg-[#080d19]">
-          <div className="flex flex-col gap-3 border-b border-slate-200 bg-gradient-to-r from-cyan-50 via-blue-50 to-violet-50 px-6 py-5 dark:border-white/10 dark:from-cyan-950/40 dark:via-blue-950/30 dark:to-violet-950/30 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="m-0 text-xs font-semibold tracking-[0.14em] text-sky-600 dark:text-sky-300">更新日志</p>
-              <h3 className="m-0 mt-1 text-lg font-semibold text-[var(--site-ink)]">从时间线回复到多任务排班</h3>
-            </div>
-            <span className="w-fit rounded-full bg-gradient-to-r from-blue-600 to-violet-600 px-3 py-1.5 text-xs font-bold text-white shadow-lg shadow-blue-500/20">
-              本地源码 v{SOURCE_VERSION} · 下载包配置 v{DOWNLOAD_VERSION || '待核对'}
-            </span>
-          </div>
-          <ol className="m-0 list-none divide-y divide-slate-100 p-0 dark:divide-white/5">
-            {VERSION_HISTORY.map((release) => (
-              <li key={release.version} className={`grid gap-3 px-6 py-4 transition hover:bg-blue-50/50 dark:hover:bg-white/[0.025] md:grid-cols-[110px_minmax(0,1fr)] ${release.current ? 'bg-blue-50/60 dark:bg-blue-500/[0.06]' : ''}`}>
-                <div className="flex items-center gap-2 md:items-start">
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${release.current ? 'bg-sky-500 text-white' : 'bg-[#eff3f4] text-[#536471] dark:bg-gray-800 dark:text-gray-300'}`}>
-                    v{release.version}
-                  </span>
-                  {release.current ? <span className="text-[10px] font-semibold text-sky-600 dark:text-sky-300">最新版</span> : null}
-                </div>
-                <div>
-                  <h4 className="m-0 text-sm font-semibold text-[var(--site-ink)]">{release.title}</h4>
-                  <p className="m-0 mt-1 text-sm leading-6 text-[#66717a] dark:text-gray-400">{release.description}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-
-        <div className="not-prose mt-16">
-          <p className="m-0 text-xs font-semibold tracking-[0.14em] text-blue-600 dark:text-cyan-300">安装</p>
-          <h2 className="m-0 mt-2 border-0 p-0 text-[24px] font-extrabold leading-tight tracking-[-0.01em] text-slate-950 dark:text-white md:text-[28px]">安装与启动</h2>
-        </div>
-        <ol className="not-prose my-8 grid list-none gap-3 p-0 md:grid-cols-2">
-          {INSTALL_STEPS.map((step, index) => (
-            <li key={step} className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_10px_28px_rgba(15,23,42,0.05)] dark:border-white/10 dark:bg-[#0b1120]">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-violet-500 font-mono text-xs font-black text-white shadow-md shadow-blue-500/20">{String(index + 1).padStart(2, '0')}</span>
-              <p className="m-0 text-sm leading-7 text-slate-700 dark:text-slate-300">{step}</p>
-            </li>
-          ))}
-        </ol>
-
-        <div className="not-prose my-10 overflow-hidden rounded-[26px] border border-cyan-300/15 bg-[#050814] text-white shadow-[0_22px_60px_rgba(15,23,42,0.24)]">
-          <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
-            <div className="flex items-center gap-2">
-              <IconBolt size={17} className="text-cyan-300" />
-              <h3 className="m-0 text-base font-bold text-white">运行细节</h3>
-            </div>
-            <span className="text-xs text-slate-400">{TECH_NOTES.length} 条</span>
-          </div>
-          <ul className="m-0 grid list-none gap-0 p-0 md:grid-cols-2">
-            {TECH_NOTES.map((note, index) => (
-              <li key={note} className="flex gap-3 border-b border-white/5 px-6 py-4 text-sm leading-7 text-slate-300 md:odd:border-r">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-300 shadow-[0_0_12px_rgba(103,232,249,0.8)]" />
-                <span>{note}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="not-prose relative mt-12 overflow-hidden rounded-[26px] border border-blue-200 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 p-6 text-white shadow-[0_20px_55px_rgba(79,70,229,0.25)] dark:border-white/10 sm:p-8">
-          <div className="absolute -right-12 -top-20 h-52 w-52 rounded-full border border-white/15" aria-hidden="true" />
-          <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="m-0 text-xs font-semibold tracking-[0.14em] text-cyan-100">开始使用</p>
-              <h2 className="m-0 mt-2 border-0 p-0 text-[22px] font-extrabold leading-tight text-white">准备好后，从最新版开始</h2>
-              <p className="m-0 mt-2 text-sm text-blue-100">联系站长获取密码后即可下载；更新扩展时保留原目录并重新加载即可。</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <DownloadButton />
-              <SharePageButton title={title} text={shareText} url={RESOURCE_URL} size="md" idleLabel="分享给朋友" />
-            </div>
-          </div>
-        </div>
-      </article>
-      <ArticleFooterCta />
+      </div>
+      <details className={s.more}>
+        <summary>订阅更新与更多联系方式</summary>
+        <ArticleFooterCta />
+      </details>
     </XPage>
   )
 }

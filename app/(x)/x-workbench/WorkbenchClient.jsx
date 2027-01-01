@@ -7,7 +7,8 @@ import XPage from './XPage'
 import MonitorSection from './MonitorSection'
 import PlatformDataBoard from './PlatformDataBoard'
 import AgentRobotAvatar from './AgentRobotAvatar'
-import PromoFilms from './PromoFilms'
+import CreatorJoin from './CreatorJoin'
+import PromoFilms from './PromoFilms.jsx'
 import { call, compact } from './api'
 import { interactionMarketLabel } from '../../../lib/interaction/marketProfile.js'
 import {
@@ -206,16 +207,23 @@ export default function WorkbenchClient() {
   return (
     <XPage
       active="/x-workbench"
-      title="大互动智能体"
-      intro="先看全平台是否需要处理，再选平台查看账号与运行明细；插件在本地浏览器运行，本站汇总回执。"
+      kicker="大互动智能体 · Chrome 插件"
+      title={<>从读者的提问里<br /><span>找到合作机会</span></>}
+      intro="我会带你用智能体跟进评论和私信，把大家反复问的问题写成下一篇内容。遇到想请你帮忙的读者，我们再一起看看，怎样通过咨询或内容合作获得收益。"
+      actions={(
+        <>
+          <CreatorJoin />
+          <a className={u.link} href="#platform-overview">看站长实测 ↓</a>
+        </>
+      )}
+      media={<PromoFilms />}
     >
-      <PromoFilms />
       <PlatformDataBoard platform={platform} onSelect={selectPlatform} />
 
       <section id="platform-detail" className={u.section} aria-label="当前平台">
         <div className={s.detailHead}>
           <div className={s.detailTitle}>
-            <p className={s.detailKicker}>当前平台</p>
+            <p className={s.detailKicker}>站长实测 · 当前平台</p>
             <h2 className={u.sectionTitle}>
               {platformMeta.label}
               {platformMeta.beta ? <span className={`${u.chip} ${u.chipSm}`}>beta</span> : null}
@@ -249,6 +257,7 @@ export default function WorkbenchClient() {
           ) : null}
           {showMonitor ? (
             <MonitorSection
+              key={platform}
               platform={platform}
               view={detailTab}
               account={platform === 'x' ? account : ''}
@@ -263,6 +272,13 @@ export default function WorkbenchClient() {
           <p className={u.hint}>{OUTCOME_FOOTNOTE}</p>
           {(observe?.gaps || []).map((gap) => <p key={gap} className={u.hint}>{gap}</p>)}
         </details>
+        <div className={s.invite}>
+          <div>
+            <h3>在 {platformMeta.label} 上，大家最常问你什么？</h3>
+            <p>带一个具体问题来聊聊。我会和你一起定下账号目标，试着用智能体跟进。你的账号不会自动出现在公开看板上。</p>
+          </div>
+          <CreatorJoin platform={platformMeta.label} />
+        </div>
       </section>
     </XPage>
   )

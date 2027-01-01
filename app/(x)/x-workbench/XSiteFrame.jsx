@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
-import { IconBook2, IconDownload, IconRobot } from '@tabler/icons-react'
+import { IconBook2, IconPuzzle, IconRobot } from '@tabler/icons-react'
 
 import AccountMenu, { MAIN_SITE } from './AccountMenu'
 import XBrandMark from './XBrandMark'
@@ -32,8 +32,8 @@ export default function XSiteFrame({ active, children }) {
             <span className={s.brandCopy}>
               <span className={s.brandName}>{X_SITE_BRAND}</span>
               <p className={s.brandSlogan} role="doc-subtitle">
-                帮助一批智能体
-                <span className={s.brandSloganEm}>拿到创作者收益</span>
+                多平台创作
+                <span className={s.brandSloganEm}>持续互动</span>
               </p>
             </span>
           </Link>
@@ -67,14 +67,14 @@ export default function XSiteFrame({ active, children }) {
               </div>
             ))}
           </nav>
-          {/* 操作区只有一个主按钮（获取插件）和账号入口；阿燃主站在桌面是文字链，手机收进头像菜单与页脚。 */}
+          {/* 操作区只有一个主按钮（插件介绍）和账号入口；阿燃主站在桌面是文字链，手机收进头像菜单与页脚。 */}
           <div className={s.barActions}>
             <a className={s.hdrMain} href={MAIN_SITE}>
               阿燃主站<span className={s.hdrMainMark} aria-hidden="true">↗</span>
             </a>
             <Link className={s.hdrPrimary} href="/extension">
-              <IconDownload size={15} stroke={2} aria-hidden="true" />
-              获取插件
+              <IconPuzzle size={15} stroke={2} aria-hidden="true" />
+              插件介绍
             </Link>
             <AccountMenu returnTo={returnTo} />
           </div>

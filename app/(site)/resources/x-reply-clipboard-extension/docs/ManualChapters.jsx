@@ -5,7 +5,6 @@ import tableStyles from '../../../components/book-reader/bookDataTable.module.cs
 import Image from 'next/image'
 
 import { loadXExtensionReleaseWeeks } from '../../../../../lib/community/xExtensionReleaseWeeks'
-import { getResourceDelivery } from '../../../../../lib/content/resourceCatalog'
 import actionTaxonomy from '../../../../../tools/x-reply-clipboard-extension/actionTaxonomy.js'
 import PostWaveTimeline from './PostWaveTimeline'
 import PromptVoteLedger from './PromptVoteLedger'
@@ -18,8 +17,6 @@ import whitepaperStyles from '../../big-interaction-whitepaper/whitepaper.module
 const RELEASE_WEEKS = loadXExtensionReleaseWeeks()
 
 const RESOURCE_PATH = '/extension'
-const DOWNLOAD_VERSION = getResourceDelivery('resource:x-reply-clipboard-extension', 'extension-zip')?.fileName?.match(/-v([\d.]+)\.zip$/)?.[1] || '待核对'
-// 本地源码版本以 manifest 为准；未打包前不等于下载包版本。
 const SOURCE_VERSION = JSON.parse(readFileSync(join(process.cwd(), 'tools/x-reply-clipboard-extension/manifest.json'), 'utf8')).version
 const CSDN_BROADCAST_TEMPLATE = `新文两篇，欢迎互三，各位大佬方便的话帮忙投投票
 {{文章列表}}
@@ -131,7 +128,7 @@ const FRAME_STATE_ROWS = [
 
 // 主区是状态点和一句提示。排班台右上角在「暂停全部」和「开始」之间切换。
 const FLOW_BUTTON_ROWS = [
-  ['还没跑 / 已全停', '状态点', '右上角「开始」', '点「开始」，按人设和任务就绪情况选择下一项。'],
+  ['还没跑 / 已全停', '状态点', '右上角「开始」', '点「开始」启动排班，智能体按人设和任务就绪情况选择下一项。'],
   ['正在打开执行页', '状态点', '右上角暂时不可点', '等它自己开好。'],
   ['有任务在跑', '状态点', '右上角「暂停全部」', '看排班台；单项启停去「启停与设置」。'],
   ['在排队等下一项', '状态点', '右上角「暂停全部」', '到期会自动切换；倒计时写在调度卡上。'],
@@ -218,15 +215,15 @@ export function PracticeChapters() {
   return <>
           <Section id="start" number={5} title="开始使用" summary="先了解多平台与七类动作，再完成首次配置与排班">
             <h3 id="quick-start" className={whitepaperStyles.chapterSubheading}><span>5.1</span>快速开始</h3>
-            <p>先核对登录账号与模型，写下目标，再启动排班。</p>
+            <p>可以先看<Link className="underline" href="https://x.2aran.com/#platform-overview">站长公开账号的实测记录</Link>。如果你也想尝试通过咨询或内容合作获得收益，可以带着读者常问的一个问题，到<Link className="underline" href={RESOURCE_PATH}>插件介绍页</Link>联系我。我们一起梳理哪些问题适合公开写，哪些值得单独聊。你的账号不会自动出现在公开看板上。</p>
             <ol className="list-decimal space-y-3 pl-5">
-              <li>在插件介绍页获取安装包，解压后通过 Chrome 扩展管理页加载。打开已登录的平台页面，核对面板顶部的账号与版本。关掉面板后，点浏览器工具栏里的扩展图标重新打开。</li>
-              <li>右上角齿轮进入设置中心，在「模型」中配置服务与提示词。社区邀请码由各平台共用：在任一平台的「我的」填一次即可；某个平台要用别的邀请码或模型时，在该平台「我的」的「模型与邀请码」卡切到「本平台单独设置」，留空的项沿用统一设置。站内下载包已写好邀请码，直接加载源码目录时需要手动填。密钥仅在本机配置，不要写进截图或分享材料。</li>
+              <li>和站长确认适用平台和安装方式。拿到插件文件后，解压并通过 Chrome 扩展管理页加载。打开已登录的平台页面，核对面板顶部的账号与版本。关掉面板后，点浏览器工具栏里的扩展图标重新打开。</li>
+              <li>右上角齿轮进入设置中心，在「模型」中配置服务与提示词。社区邀请码由各平台共用：在任一平台的「我的」填一次即可；某个平台要用别的邀请码或模型时，在该平台「我的」的「模型与邀请码」卡切到「本平台单独设置」，留空的项沿用统一设置。需要社区邀请码时，请联系站长。密钥仅在本机配置，不要写进截图或分享材料。</li>
               <li>在「我的」核对当前登录账号，填写「当前目标」和「账号定位」。打开看板，点「查看」展开任务卡，再点「启停与设置」调整速度。</li>
               <li>点右上角「开始」启动 X 排班，点「暂停全部」停止。掘金、小红书和 CSDN 各有平台总开关。全部任务自动进入候选，升级前单项未勾选的任务也包括在内。此前明确暂停整个平台的，更新后仍保持暂停。</li>
               <li>在统一任务池查看各账号的策略、分数和等待原因。只有通过账号、时段、冷却、额度和风险检查的任务才能执行。需要临时处理一项时，可请求单次执行。</li>
             </ol>
-            <p>当前说明核对至本地源码 v{SOURCE_VERSION}（2027-01-01）。站内下载包是 v{DOWNLOAD_VERSION}，实际交付以下载文件为准；标为「本地测试」的功能还没有打包，下载包里没有。多配置后台长时间持续运行仍需验证。</p>
+            <p>当前源码为 v{SOURCE_VERSION}。标为「本地测试」的功能尚未打包，请在 Chrome 扩展管理页核对已安装的版本。多配置后台长时间持续运行仍需验证。</p>
             <p className="rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] px-4 py-3 text-[13px] leading-6">面板底部统一为三个菜单：对话、看板、我的。对话里可以直接问「今天评论了多少」「最近有报警吗」「下一项是什么」，大互动智能体读插件记录后回答；需要暂停全部或开始全部时，对话只给确认按钮，点了才执行。看板合并排班与数据：任务卡、今日与累计次数及同步状态在同一页；模型、人格、记忆与外观放在「我的」。v5 保留这五步，入口位置不同。</p>
 
             <h3 id="multi-platform-strategy" className={whitepaperStyles.chapterSubheading}><span>5.2</span>平台与账号策略</h3>
@@ -961,7 +958,7 @@ export function ReviewChapters() {
           <Section id="maintenance" number={21} title="效果与自迭代" summary="先核对数据是否齐全，再比较结果与样本，最后决定保留、修改或继续观察">
 <div id="outcome-loop" className="scroll-mt-24 space-y-4">
               <h3 className={whitepaperStyles.chapterSubheading}><span>21.1</span>每周效果回看</h3>
-              <p>效果采集从 v5.23 开始；低频回看、基线门槛、评论实验与规划器读取需要 v5.24.0 及配套站点接口。各机器先在 chrome://extensions 重新加载扩展，再刷新 X 页面。源码版本与公开下载包版本分开；仅刷新网页不会升级扩展。</p>
+              <p>效果采集从 v5.23 开始；低频回看、基线门槛、评论实验与规划器读取需要 v5.24.0 及配套站点接口。各机器先在 chrome://extensions 重新加载扩展，再刷新 X 页面。仅刷新网页不会升级扩展。</p>
               <h4 className="font-semibold">两个入口：先看结果，再问原因</h4>
               <ul className="list-disc space-y-2 pl-5">
                 <li><Link href="https://x.2aran.com/" className="underline">X 大互动首页的智能体卡片</Link>：看账号运行状态、动作数量、净增粉、7 日回关率和评论被回复率。这里看结果摘要；经营中心的订单漏斗用于站内商业转化，两者不能直接当作同一条用户链路。</li>
@@ -994,7 +991,7 @@ export function AppendixChapters() {
               <li>在扩展管理页重新加载本地目录后，已打开的 X 标签需要刷新一次，页面才会换上新脚本。旧页面发现扩展上下文失效后会停掉每秒刷新，不再连续报 Extension context invalidated。关掉浮窗后，点浏览器工具栏里的扩展图标可以重新打开。</li>
               <li>右上角「重置」会先确认。确认后清掉排班、任务进度、重连状态和执行页签登记，正在跑的任务会停，不自动重新开排班。模型密钥、提示词、回执密钥、每日统计和限制观察留下。</li>
               <li>标题旁“检查中 / 最新版 / 有新版本”比较当前加载的扩展与本地开发目录。“立即更新”会先停止运行中的任务，加载新版后只恢复原先在运行或冷却的任务；没有新版本时不会停任务。</li>
-              <li>从旧版多窗口扩展切到当前本地源码时，首次启动会把旧多窗口任务安全收敛到单执行页签；排班与冷却状态保留在扩展本地，不需要手动清数据。下载包与本地开发版分别核对版本号，不根据文档截图推断下载包版本。</li>
+              <li>从旧版多窗口扩展切到当前本地源码时，首次启动会把旧多窗口任务安全收敛到单执行页签；排班与冷却状态保留在扩展本地，不需要手动清数据。可在扩展管理页核对已安装的版本。</li>
               <li>主操作区只保留全流程按钮、排班台和任务详情。旧的清理与说明按钮已移除；各任务状态、限制倒计时和恢复规则见对应章节。</li>
               <li>面板的今日数据分两行：上行按表态、对话、传播、连接、创作、收束六类汇总，下行可横向查看每项任务的成功数。点头部的缩小按钮收为小块，点小块恢复。拖左边调宽、上边调高、左上角同时调宽高。点赞帖子与点赞评论、发布热点帖与卡片及 发布 X 主题帖从新版回执起分别计数；旧记录无法拆分时显示已明确归属数加「+」。写文章统计已保存的草稿，不算已发布帖子。</li>
               <li>每日报告随心跳自动同步当日统计，并在每天北京时间 09:00 补传前一天；休眠或关闭浏览器错过时间后，下次启动会继续同步。确认删除的原创帖和评论分别计入「删帖」「删评论」；云端新增字段需应用 0128 迁移，迁移前本地保留待上传报告。逐任务明细目前保存在本机，云端日报仍保存合计。本地测试 v5.0.22 起，每日报告只统计当前登录账号，统计卡片排成四列。</li>
@@ -1061,7 +1058,7 @@ export function AppendixChapters() {
                   </ul>
                 </div>
               </div>
-              <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">站内下载包为 v{DOWNLOAD_VERSION}，本地源码为 v{SOURCE_VERSION}（未打包），交付版本以实际文件为准。加载新版后，旧多窗口会在首次启动时收敛到单页签。</p>
+              <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">本地源码为 v{SOURCE_VERSION}，安装版本以实际文件为准。加载新版后，旧多窗口会在首次启动时收敛到单页签。</p>
             </div>
           </Section>
 
@@ -1090,7 +1087,7 @@ export function AppendixChapters() {
               ))}
             </div>
             <p className="rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] px-4 py-3 text-[13px] leading-6">
-              完整版本说明以仓库 README 为准；公开下载页可能仍是较早版本。
+              查看版本记录，了解各版本的功能变化。
             </p>
             <Link href={`${RESOURCE_PATH}#version-history`} className="inline-flex text-[13px] font-semibold text-[var(--site-ink)] no-underline hover:text-[var(--site-accent)]">
               查看公开版本页 ↗

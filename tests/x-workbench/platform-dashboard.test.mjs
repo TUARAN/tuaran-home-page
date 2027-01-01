@@ -12,7 +12,7 @@ test('平台看板投影保留未上报空值，并汇总账号、在线实例�
     ok: true,
     selectedDate: '2026-12-26',
     accounts: ['c713'],
-    devices: [{ online: true, lastSeenAt: 1200 }, { online: false, lastSeenAt: 900 }],
+    devices: [{ accountHandle: 'c713', online: true, lastSeenAt: 1200 }, { accountHandle: 'c713', online: false, lastSeenAt: 900 }],
     tasks: [
       { task: 'zhihu-like', label: '点赞内容', success: 9, failed: 1, limited: 0, skipped: 0 },
       { task: 'zhihu-comment', label: '评论内容', success: 0, failed: 2, limited: 1, skipped: 0 },
@@ -61,10 +61,10 @@ test('看板排除旧版本离线重复实例，并把账号验证、登录失�
     latestExtensionVersion: '5.53.3',
     accounts: ['a', 'b', 'c', 'd'],
     devices: [
-      { online: true, phase: 'running', extensionVersion: '5.53.3', lastSeenAt: 5000 },
-      { online: false, phase: 'offline', extensionVersion: '5.10.1', lastSeenAt: 1000 },
-      { online: true, phase: 'paused', extensionVersion: '5.53.3', attention: 'account-access', lastSeenAt: 4800 },
-      { online: true, phase: 'paused', extensionVersion: '5.53.3', attention: 'login', lastSeenAt: 4700 },
+      { accountHandle: 'a', online: true, phase: 'running', extensionVersion: '5.53.3', lastSeenAt: 5000 },
+      { accountHandle: 'b', online: false, phase: 'offline', extensionVersion: '5.10.1', lastSeenAt: 1000 },
+      { accountHandle: 'c', online: true, phase: 'paused', extensionVersion: '5.53.3', attention: 'account-access', lastSeenAt: 4800 },
+      { accountHandle: 'd', online: true, phase: 'paused', extensionVersion: '5.53.3', attention: 'login', lastSeenAt: 4700 },
     ],
   })
   assert.equal(x.devices, 3)
@@ -131,4 +131,13 @@ test('大互动智能体页面顶部用统一平台总览兼选择器，图表�
   assert.doesNotMatch(css, /--site-/)
   assert.match(css, /@media \(max-width: 760px\)/)
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/)
+})
+
+test('同一账号的多台设备不能抵扣其他未启动的账号', () => {
+  const summary = summarizePlatformMonitor({ id: 'x', label: 'X' }, {
+    accounts: ['one', 'two', 'three'],
+    devices: [{ accountHandle: 'One' }, { accountHandle: 'one' }],
+  })
+  assert.equal(summary.devices, 2)
+  assert.equal(summary.pending, 2)
 })

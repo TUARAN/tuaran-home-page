@@ -25,14 +25,36 @@ test('两个目录锚点落在总览与当前平台详情组件上', async () =>
   for (const { id } of HOME_SECTIONS) assert.ok(source.includes(`id="${id}"`), id)
 })
 
-test('首页不再堆营销视频、创作者书信和大块圆桌，只保留紧凑入口', async () => {
+test('首页顶部直接展示宣传视频，版本切换收为紧凑选择，不单列书信入口', async () => {
+  const [source, promo, css] = await Promise.all([
+    read('app/(x)/x-workbench/WorkbenchClient.jsx'),
+    read('app/(x)/x-workbench/PromoFilms.jsx'),
+    read('app/(x)/x-workbench/promoFilms.module.css'),
+  ])
+  assert.match(source, /<PromoFilms \/>/)
+  assert.ok(source.indexOf('<PromoFilms />') < source.indexOf('<PlatformDataBoard'))
+  assert.doesNotMatch(source, /<CreatorLetter \/>|给创作者的一封大互动书信/)
+  assert.doesNotMatch(source, /RoundtableHall|id="roundtable"/)
+  assert.match(source, /href="\/roundtable"/)
+  assert.match(source, /href="\/theory"/)
+  assert.match(promo, /<section[^>]*aria-label="大互动智能体宣传视频"/)
+  assert.match(promo, /<video[\s\S]*controls/)
+  assert.match(promo, /preload="metadata"/)
+  assert.match(promo, /poster=\{root \+ film\.poster\}/)
+  assert.match(promo, /<select\b/)
+  assert.match(promo, /aria-label="切换视频版本"/)
+  assert.match(promo, /selectFilm\(event\.target\.value\)/)
+  assert.match(promo, /暂时无法播放/)
+  assert.doesNotMatch(promo, /<dialog|showModal|useRef/)
+  assert.match(css, /\.version select/)
+  assert.match(css, /@media \(max-width: 760px\)/)
+})
+
+test('首页不再堆营销视频和创作者书信的大入口', async () => {
   const source = await read('app/(x)/x-workbench/WorkbenchClient.jsx')
   assert.doesNotMatch(source, /preload="none"|promoGrid|promoCopy|RoundtableHall|id="roundtable"/)
   assert.doesNotMatch(source, /50 秒看懂大互动智能体|应用介绍关键词/)
-  assert.match(source, /<PromoFilms \/>/)
-  assert.match(source, /<CreatorLetter \/>/)
-  assert.match(source, /href="\/roundtable"/)
-  assert.match(source, /href="\/theory"/)
+  assert.doesNotMatch(source, /<CreatorLetter \/>/)
 })
 
 test('平台总览兼平台选择，动作分布图和统计口径按需展开', async () => {

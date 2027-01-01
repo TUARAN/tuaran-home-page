@@ -7,7 +7,6 @@ import XPage from './XPage'
 import MonitorSection from './MonitorSection'
 import PlatformDataBoard from './PlatformDataBoard'
 import AgentRobotAvatar from './AgentRobotAvatar'
-import CreatorLetter from './CreatorLetter'
 import PromoFilms from './PromoFilms'
 import { call, compact } from './api'
 import { interactionMarketLabel } from '../../../lib/interaction/marketProfile.js'
@@ -210,6 +209,7 @@ export default function WorkbenchClient() {
       title="大互动智能体"
       intro="先看全平台是否需要处理，再选平台查看账号与运行明细；插件在本地浏览器运行，本站汇总回执。"
     >
+      <PromoFilms />
       <PlatformDataBoard platform={platform} onSelect={selectPlatform} />
 
       <section id="platform-detail" className={u.section} aria-label="当前平台">
@@ -223,8 +223,6 @@ export default function WorkbenchClient() {
             <p className={u.sectionQ}>{platformMeta.intro}</p>
           </div>
           <div className={s.quickLinks}>
-            <PromoFilms />
-            <CreatorLetter />
             <Link href="/roundtable">圆桌 ↗</Link>
             <Link href="/theory">使用说明 ↗</Link>
           </div>

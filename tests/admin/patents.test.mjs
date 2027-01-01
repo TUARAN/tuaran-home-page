@@ -20,9 +20,9 @@ const migrationSource = await readFile(new URL('../../migrations/0163_patent_rec
 test('patent management sits under personal workspace', () => {
   const personal = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/personal')
   assert.ok(personal)
-  const section = personal.sections.find((entry) => entry.id === 'intellectual-property')
-  assert.equal(section?.label, '知识产权')
-  assert.deepEqual(section.items.map((item) => [item.href, item.label, item.icon]), [
+  const section = personal.sections.find((entry) => entry.id === 'work')
+  assert.equal(section?.label, '工作资料')
+  assert.deepEqual(section.items.filter(item => item.href === '/admin/patents').map((item) => [item.href, item.label, item.icon]), [
     ['/admin/patents', '专利管理', 'patent'],
   ])
   assert.equal(isActiveAdminPath('/admin/patents', '/admin/personal', personal.activePaths), true)

@@ -18,7 +18,7 @@ test('one Protal capture links to the named personal directory without changing 
   assert.equal(TONY_SCRAPE_TASKS.filter((row) => row.id === PROTAL_TASK.id).length, 1)
   assert.ok(TONY_SCRAPE_TASKS.some((row) => row.id === '2026-12-10-ihr-payroll' && row.captures === 47))
   const entries = getWorkspaceHubProps('/admin/personal').sections.flatMap((section) => section.items)
-  assert.deepEqual(entries.filter((e) => e.href === PROTAL_TASK.boardHref).map((e) => e.title), [PROTAL_TASK.title])
+  assert.deepEqual(entries.filter((e) => e.href === PROTAL_TASK.boardHref).map((e) => e.title), ['门户资料'])
   assert.deepEqual(PROTAL_GUIDES.map(([, file]) => file), [
     '09 制度目录.csv', '01 操作手册附件.csv', '05 应用中心.csv', '08 软件包状态.csv', '11 包内文件.csv',
   ])
@@ -76,6 +76,7 @@ test('owner-only Edge page keeps search local and is covered by the admin build 
   const page = await read(path + '/page.jsx')
   const directory = await read(path + '/ProtalDirectory.jsx')
   const verifier = await read('scripts/verify-admin-pages-build.cjs')
+  assert.match(page, /个人文件夹 → \{PROTAL_TASK.title\}/)
   assert.match(page, /<AdminPageGate/)
   assert.match(page, /index: false, follow: false/)
   assert.match(page, /readMaintenanceMatcher\(\)/)

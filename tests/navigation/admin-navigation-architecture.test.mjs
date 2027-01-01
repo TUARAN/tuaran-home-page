@@ -68,7 +68,7 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/personal-profile').map((item) => item.label), ['个人空间', '个人画像'])
   assert.deepEqual(resolveAdminTrail('/admin/contract-renewal').map((item) => item.label), ['个人空间', '工作汇报'])
   assert.deepEqual(resolveAdminTrail('/admin/contract-renewal/payroll').map((item) => item.label), ['个人空间', '薪资走势'])
-  assert.deepEqual(resolveAdminTrail('/admin/personal/protal-resources').map((item) => item.label), ['个人空间', 'Protal资源抓取'])
+  assert.deepEqual(resolveAdminTrail('/admin/personal/protal-resources').map((item) => item.label), ['个人空间', '门户资料'])
   assert.deepEqual(resolveAdminTrail('/admin/tony-scrape').map((item) => item.label), ['自动化中心', '东尼抓取'])
   assert.deepEqual(resolveAdminTrail('/admin/private-data/documents').map((item) => item.label), ['个人空间'])
   assert.deepEqual(resolveAdminTrail('/admin/self-regulation').map((item) => item.label), ['个人空间'])
@@ -79,13 +79,23 @@ test('admin trails retain workspace context for deep routes', () => {
   assert.deepEqual(resolveAdminTrail('/admin/personal').map((item) => item.label), ['个人空间'])
 })
 
-test('personal navigation preserves the named Protal directory and four-character Chinese labels', () => {
+test('personal directory links match the sidebar, icons and active trails', () => {
   const personal = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/personal')
-  const privateSections = personal.sections.filter((section) => ['vaults', 'analysis', 'intellectual-property', 'private-assets'].includes(section.id))
-  const titles = privateSections.flatMap((section) => section.items.map((item) => item.label))
-
-  assert.deepEqual(titles, ['个人画像', '工作汇报', '薪资走势', 'Protal资源抓取', '信息金库', '软贴空间', '交易分析', '专利管理', '私密媒体', '书签导航', '域名管理', '模型订阅', '壁纸资源'])
-  assert.ok(titles.every((title) => title === 'Protal资源抓取' || Array.from(title).length === 4))
+  const hub = getWorkspaceHubProps(personal.href)
+  assert.deepEqual(hub.sections.map(s => [s.id, ...s.items.map(item => item.title)]), [
+    ['profile', '个人画像', '信息金库', '软贴空间'],
+    ['work', '工作汇报', '薪资走势', '门户资料', '专利管理'],
+    ['private-assets', '交易分析', '域名管理', '模型订阅'],
+    ['library', '书签导航', '私密媒体', '壁纸资源'],
+  ])
+  const children = hub.sections.flatMap(section => section.items)
+  assert.equal(new Set(children.map(item => item.href)).size, 13)
+  for (const item of children) {
+    assert.equal(Array.from(item.title).length, 4)
+    assert.ok(item.description && item.icon)
+    assert.deepEqual(resolveAdminTrail(item.href).map(entry => entry.label), [personal.label, item.title])
+    assert.equal(resolveAdminTrail(item.href).at(-1).icon, item.icon)
+  }
   assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/life'], '/admin/personal')
   assert.equal(ADMIN_LEGACY_REDIRECTS['/admin/private-data'], '/admin/personal')
 })
@@ -323,14 +333,14 @@ test('personal workspace holds private data away from site operations', async ()
 
   assert.match(source, /PrivateDataWorkspace/)
   assert.match(workspace, /getWorkspaceHubProps\('\/admin\/personal'\)/)
-  assert.deepEqual(personal.sections.map((section) => section.label), ['个人密文', '私密分析', '知识产权', '私有资产'])
+  assert.deepEqual(personal.sections.map((section) => section.label), ['个人档案', '工作资料', '资产管理', '资源收藏'])
   assert.deepEqual(
     hub.sections.map((section) => [section.title, section.items.map((item) => item.title)]),
     personal.sections.map((section) => [section.label, section.items.map((item) => item.label)])
   )
   assert.deepEqual(
-    listWorkspaceChildren(personal).map((item) => item.label),
-    ['个人画像', '工作汇报', '薪资走势', 'Protal资源抓取', '信息金库', '软贴空间', '交易分析', '专利管理', '私密媒体', '书签导航', '域名管理', '模型订阅', '壁纸资源']
+    listWorkspaceChildren(personal).map(item => item.href),
+    hub.sections.flatMap(section => section.items.map(item => item.href))
   )
 })
 

@@ -235,13 +235,11 @@ test('missing bindings produce read-only defaults; DB failures and corrupted dat
 test('domain management sits under personal private assets and is independently guarded', async () => {
   const personal = ADMIN_CONSOLE_ITEMS.find((item) => item.href === '/admin/personal')
   const section = personal.sections.find((entry) => entry.id === 'private-assets')
-  assert.equal(section?.label, '私有资产')
+  assert.equal(section?.label, '资产管理')
   assert.deepEqual(section.items.map((item) => [item.href, item.label, item.icon]), [
-    ['/admin/nsfw', '私密媒体', 'nsfw'],
-    ['/admin/bookmark-nav', '书签导航', 'bookmark'],
+    ['/admin/stock-analysis', '交易分析', 'trading'],
     ['/admin/domains', '域名管理', 'domain'],
     ['/admin/ai-subscriptions', '模型订阅', 'aiSubscriptions'],
-    ['/admin/wallpapers', '壁纸资源', 'wallpaper'],
   ])
   assert.deepEqual(resolveAdminTrail('/admin/ai-subscriptions').map((item) => item.label), ['个人空间', '模型订阅'])
   assert.equal(isActiveAdminPath('/admin/domains', '/admin/personal', personal.activePaths), true)

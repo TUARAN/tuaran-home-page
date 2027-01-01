@@ -106,6 +106,7 @@ export default function PublishedArticle({ article, siteUrl }) {
             url={url}
             speechMarkdown={article.contentText}
             ownerMeta={{ author: 'TUARAN' }}
+            contentKey={articleKey}
             className="mt-2 sm:ml-auto sm:mt-0 lg:flex-nowrap"
             readerActions={(
               <>

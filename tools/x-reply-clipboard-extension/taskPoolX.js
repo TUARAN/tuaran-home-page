@@ -121,6 +121,7 @@
       action: root.InteractionTaxonomy.labelOf("x", mode),
       enabled: true, enabledAt: plan.enabledAt, paused, blocked: Boolean(item.blocked), active,
       phase: live?.phase || "starting", pageReady: facts.pageReady, accountMatched: facts.accountMatched,
+      frequency: root.XrcTaskPool.frequencyLabel(rule.minGapMs, rule.pace),
       priority: rule.priority,
       quota: limit.quota, quotaReached: limit.quotaReached, nextAt: at > now ? at : 0,
       lastRunAt: Number(item.lastRunAt) || 0, lastResult: String(item.reason || ""), reason, holdReason

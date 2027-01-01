@@ -281,7 +281,7 @@
     panelId: "zhia-panel",
     brandMark: "知",
     accent: "#1772f6",
-    versionFallback: "6.0.0",
+    versionFallback: "6.1.0",
     accountHandle,
     displayName,
     accountProfile,

@@ -112,6 +112,8 @@
       const unavailable = enabled && !due && !status.quotaReached && status.nextAt <= now;
       const reason = status.reason || (unavailable ? "等待平台任务就绪" : "");
       return {
+        frequency: id === "checkin" ? "每日签到" : root.XrcTaskPool.frequencyLabel(
+          root.InteractionTaxonomy.taskPolicy(platform, id)?.intervalMs, settings.pace?.[id]),
         taskId: id, label, action: category, priority: priorities[category] || 5, active,
         holdReason: enabled ? "" : "平台排班已暂停",
         phase: stored.running ? "running" : "starting", ...status,

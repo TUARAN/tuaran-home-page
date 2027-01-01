@@ -257,12 +257,12 @@ test('X 执行器最后一次检查拒绝选择后新增的点赞冷却', async 
 
 test('模型只收到策略与权重，等待期间换策略后按新分数回退', async () => {
   const { coordinator, events, sources } = setup({ answer: (rows, sources) => {
-    assert.equal(rows[2][7], '传播优先')
+    assert.equal(rows[2][7], '群发优先')
     assert.equal(rows[2][8], 4)
-    sources[1].persona.goal = '减少分发'
+    sources[1].persona.goal = '减少群发'
     return '{"index":2}'
   } })
-  sources[1].persona = { goal: '优先分发 这段不能给模型', role: '私密内容' }
+  sources[1].persona = { goal: '优先群发 这段不能给模型', role: '私密内容' }
   const { decision } = await coordinator.tick()
   assert.doesNotMatch(events[0][2], /这段不能给模型|私密内容|privateName|otherName/)
   assert.equal(decision.source, 'fallback')

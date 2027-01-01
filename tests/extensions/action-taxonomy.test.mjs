@@ -65,6 +65,32 @@ test('the manual and the spec publish the same categories', () => {
   assert.match(manual, /actionTaxonomy\.CATEGORIES\.map/)
   for (const { id, label, actions } of taxonomy.CATEGORIES) {
     assert.ok(spec.includes(`| ${label} \`${id}\` | ${actions.join('、')} |`), label)
-    assert.ok(manual.includes(`['${label}',`), label)
+    assert.ok(manual.includes(`<ActionSection id="task-${id}">`), label)
   }
+})
+
+test('同一动作在不同平台、任务和回执里使用同一个规则条目', () => {
+  const { taskFamily, TASK_FAMILIES, TASKS } = taxonomy
+  const used = new Set()
+  for (const [platform, tasks] of Object.entries(TASKS)) {
+    for (const [task, categoryId] of Object.entries(tasks)) {
+      const group = taskFamily(platform, task)
+      assert.equal(group?.categoryId, categoryId, platform + '/' + task)
+      used.add(group.id)
+    }
+  }
+  assert.equal(used.size, TASK_FAMILIES.length)
+  assert.equal(new Set(TASK_FAMILIES.map(item => item.anchor)).size, used.size)
+  assert.equal(taskFamily('x', 'timeline'), taskFamily('xhs', 'comment'))
+  assert.equal(taskFamily('xhs', 'comment'), taskFamily('xiaohongshu', 'recommend-comment'))
+  assert.equal(taskFamily('csdn', 'article-like'), taskFamily('juejin', 'pinLike'))
+  assert.equal(taskFamily('x', 'likes-posts'), taskFamily('juejin', 'feed-article-like'))
+  assert.equal(taskFamily('x', 'notification-reply').id, 'reply')
+  assert.equal(taskFamily('x', 'reply-dm').id, 'dm')
+  assert.equal(taskFamily('csdn', 'broadcast').categoryId, 'talk')
+  assert.equal(taskFamily('x', 'community-share').categoryId, 'spread')
+  assert.equal(taskFamily('x', 'mutual-unfollow').categoryId, 'close')
+  assert.equal(taskFamily('xhs', 'private').id, 'visibility')
+  assert.equal(taskFamily('unknown', 'comment'), null)
+  assert.equal(taskFamily('x', 'constructor'), null)
 })

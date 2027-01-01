@@ -55,6 +55,7 @@ test('All X tasks enter the pool despite legacy flags, with priority and the DM 
   const initial = await cards()
   assert.equal(initial.notifications.priority, 10)
   assert.equal(initial['reply-dm'].action, '对话')
+  assert.equal(initial['reply-dm'].frequency, '间隔至少 10 分钟')
   assert.equal(initial['reply-dm'].priority, 8)
   assert.equal(initial['reply-dm'].eligibleReason, '')
   plan.rules['reply-dm'] = { enabled: false, priority: 6, minGapMs: 0 }

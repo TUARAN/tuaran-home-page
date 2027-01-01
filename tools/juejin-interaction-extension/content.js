@@ -60,6 +60,29 @@
     if (element) element.click();
     return Boolean(element);
   }
+  // 掘金摘要取正文首段，不能取文首作者介绍、blockquote、标题和短链。
+  function articleSummaryText(markdown, max = 90) {
+    const picked = [];
+    let inFence = false;
+    for (const raw of String(markdown || "").replace(/\r\n?/g, "\n").split("\n")) {
+      const line = raw.trim();
+      if (/^```/.test(line)) { inFence = !inFence; continue; }
+      if (inFence) continue;
+      if (!line) { if (picked.length) break; continue; }
+      if (/^(?:#{1,6}\s|>|!\[[^\]]*\]\([^)]*\)\s*$|(?:涂阿燃|持续出版多部|更多请关注个人))/u.test(line)) continue;
+      if (/^https?:\/\/\S+$/i.test(line)) continue;
+      const plain = line
+        .replace(/^[-*+]\s+/, "")
+        .replace(/\[([^\]]+)]\([^)]*\)/g, "$1")
+        .replace(/[*_`~]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!plain || /^https?:\/\/\S+$/i.test(plain)) continue;
+      picked.push(plain);
+      if (picked.join(" ").length >= max) break;
+    }
+    return picked.join(" ").slice(0, max);
+  }
   async function generate(name) {
     const result = await chrome.runtime.sendMessage({ type: "jjia-generate", task: name });
     if (!result?.ok) throw new Error(result?.error || "内容生成失败");
@@ -182,7 +205,7 @@
     for (let index = 0; index < 20 && !q(".publish-popup .category-list"); index += 1) await wait(250);
     if (!clickText(".category-list .item", "人工智能")) throw new Error("分类选项未出现，文章草稿已保留");
     const summary = q(".summary-box textarea");
-    if (summary) setTextArea(summary, draft.body.replace(/[#*`\n]/g, " ").slice(0, 90));
+    if (summary) setTextArea(summary, articleSummaryText(draft.body, 90));
     const tagInput = q(".tag-input input.byte-select__input");
     if (!tagInput) throw new Error("标签输入框未出现，文章草稿已保留");
     setInput(tagInput, "人工智能");

@@ -23,7 +23,7 @@ export const dynamic = 'force-static'
 
 const RESUME_PATH = editions.general.path
 const RESUME_CANONICAL = 'https://2aran.com' + RESUME_PATH
-const RESUME_TITLE = '涂阿燃 TUARAN｜AI 应用、前端工程与技术写作'
+const RESUME_TITLE = '涂阿燃 TUARAN｜Agent 工程师、前端工程与技术写作'
 
 const RESUME_DESCRIPTION = '涂阿燃的工程项目、工作经历、OpenClaw 开源贡献、技术出版物与职业认证。'
 
@@ -35,11 +35,9 @@ export const metadata = {
     'TUARAN',
     '求职简历',
     '简历',
-    'AI Harness 工程师',
-    'AI 前沿部署工程师',
-    'Forward Deployed Engineer',
-    'FDE',
-    'AI Agent',
+    'Agent 工程师',
+    'Agent 工程',
+    '智能体工程',
     '前端工程',
     '技术写作',
   ],

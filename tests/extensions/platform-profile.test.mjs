@@ -150,7 +150,9 @@ test('角色人格卡能按当前账号保存人格、增删记忆并在切号�
 test('默认账号人格按平台和昵称生效，已保存或清空后不覆盖用户设定', async () => {
   assert.match(profile.defaultProfileFor('juejin', '1521379823340792').persona.role, /AI 专家/)
   assert.match(profile.defaultProfileFor('juejin', '', '代码ai弗森').persona.role, /学生/)
-  assert.match(profile.defaultProfileFor('csdn', 'Anthony1453').persona.role, /FDE/)
+  const csdnRole = profile.defaultProfileFor('csdn', 'Anthony1453').persona.role
+  assert.match(csdnRole, /Agent 工程师/)
+  assert.doesNotMatch(csdnRole, /FDE|AI Agent/)
   assert.match(profile.defaultProfileFor('csdn', '', '代码AI弗森').persona.role, /Vibe Coding/)
   assert.equal(profile.defaultProfileFor('juejin', '999999', '陌生人'), null)
 

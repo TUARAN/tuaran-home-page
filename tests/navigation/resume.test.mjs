@@ -46,7 +46,8 @@ test('about page exposes a job resume entry that routes to the printable CV', as
 
 test('resume content stays within public facts and does not invent employers', () => {
   assert.equal(resumeProfile.name, '涂阿燃')
-  assert.match(resumeProfile.headline, /AI Harness 工程师.*FDE/)
+  assert.match(resumeProfile.headline, /Agent 工程师/)
+  assert.doesNotMatch(JSON.stringify([RESUME_DESCRIPTION, resumeProfile, resumeSummary]), /FDE|AI Agent|AI 应用工程师/)
   assert.equal(resumeExperience[0].org, '某大型央企')
   assert.equal(resumeExperience[0].period, '2021 — 至今')
   assert.equal(resumeExperience.filter(job => job.period.includes('至今')).length, 1)

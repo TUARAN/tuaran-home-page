@@ -95,7 +95,7 @@ test('看板排除旧版本离线重复实例，并把账号验证、登录失�
   assert.equal(totals.pending, 2)
 })
 
-test('大互动智能体在平台目录前接入全平台实时看板，不放在大互动理论', async () => {
+test('大互动智能体页面顶部用统一平台总览兼选择器，图表和口径按需展开', async () => {
   const [chapters, book, workbench, component, css] = await Promise.all([
     source('app/(site)/resources/x-reply-clipboard-extension/docs/ManualChapters.jsx'),
     source('lib/interaction/interactionBook.mjs'),
@@ -106,9 +106,9 @@ test('大互动智能体在平台目录前接入全平台实时看板，不放�
   assert.doesNotMatch(chapters, /PlatformDataBoard|platform-data-board/)
   assert.doesNotMatch(book, /platform-data-board|全平台数据看板/)
   assert.match(workbench, /import PlatformDataBoard from '\.\/PlatformDataBoard'/)
-  assert.ok(workbench.indexOf('<PlatformDataBoard />') > 0)
-  assert.ok(workbench.indexOf('<PlatformDataBoard />') < workbench.indexOf('<section id="platforms"'))
-  assert.ok(workbench.indexOf('<PlatformDataBoard />') < workbench.indexOf('<PlatformPicker'))
+  assert.match(workbench, /<PlatformDataBoard platform=\{platform\} onSelect=\{selectPlatform\} \/>/)
+  assert.ok(workbench.indexOf('<PlatformDataBoard platform={platform} onSelect={selectPlatform} />') < workbench.indexOf('<section id="platform-detail"'))
+  assert.doesNotMatch(workbench, /<PlatformPicker/)
   assert.match(component, /WORKBENCH_PLATFORMS/)
   assert.match(component, /\/api\/x-workbench\/monitor/)
   assert.match(component, /summarizePlatformDashboard/)
@@ -117,10 +117,16 @@ test('大互动智能体在平台目录前接入全平台实时看板，不放�
   assert.match(component, /未上报显示「—」，不按 0 计算/)
   assert.match(component, /fetch\(/)
   assert.match(component, /setInterval/)
-  assert.match(component, /id="platform-data-board"/)
-  assert.match(component, /aria-label="全平台实时数据看板"/)
+  assert.match(component, /id="platform-overview"/)
+  assert.match(component, /aria-label="全平台总览"/)
+  assert.match(component, /role="tablist"/)
+  assert.match(component, /function PlatformRow/)
+  assert.match(component, /chartOpen/)
+  assert.match(component, /<details/)
   assert.match(component, /getPropertyValue\('--ink'\)/)
+  assert.doesNotMatch(component, /function PlatformCard/)
   assert.match(css, /\.totals[\s\S]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/)
+  assert.match(css, /\.platformRow/)
   assert.match(css, /var\(--ink\)/)
   assert.doesNotMatch(css, /--site-/)
   assert.match(css, /@media \(max-width: 760px\)/)

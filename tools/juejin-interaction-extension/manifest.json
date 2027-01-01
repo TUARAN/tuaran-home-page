@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "掘金大互动智能体",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "在已登录的掘金页面自动签到、定时发布沸点，并按所选模式保存文章草稿或发布文章。",
   "icons": {
     "16": "icons/icon16.png",

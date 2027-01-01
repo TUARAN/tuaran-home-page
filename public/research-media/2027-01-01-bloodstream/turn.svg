@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="224" viewBox="0 0 1100 224" role="img" aria-labelledby="title desc">
+  <title id="title">One voice turn</title>
+  <desc id="desc">16 kHz audio flows through transcription, conversation and synthesis to 24 kHz playback.</desc>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" stroke="#31191e" fill="none"/>
+    </pattern>
+    <g id="node">
+      <circle r="39" fill="#140c10" stroke="#753032" stroke-width="2"/>
+      <circle r="32" fill="#221013"/>
+    </g>
+    <path id="wave" d="M-18 -3v6M-12 -9v18M-6 -5v10M0 -16v32M6 -11v22M12 -5v10M18 -2v4"/>
+  </defs>
+  <style>
+    text{font:600 22px Arial,sans-serif;fill:#fff6ec;text-anchor:middle}
+    .sub{font:16px Menlo,Consolas,monospace;fill:#ffa29a}
+    .pulse{stroke-dasharray:44 1056;stroke-dashoffset:44}
+    @media (prefers-reduced-motion:no-preference){.pulse{animation:flow 5s linear infinite}}
+    @keyframes flow{to{stroke-dashoffset:-1056}}
+  </style>
+  <rect width="1100" height="224" rx="16" fill="#08070a"/>
+  <rect width="1100" height="224" rx="16" fill="url(#grid)"/>
+  <path d="M110 75H990" stroke="#b32a2b" stroke-width="2"/>
+  <path class="pulse" d="M0 75H1100" stroke="#ff7664" stroke-linecap="round" stroke-width="5"/>
+  <g fill="none" stroke="#ff4939" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M214 69l7 6-7 6m220-12 7 6-7 6m220-12 7 6-7 6m220-12 7 6-7 6"/>
+    <g transform="translate(110 75)"><use href="#node"/><use href="#wave"/></g>
+    <g transform="translate(330 75)"><use href="#node"/><path d="M-14 -10h28M-14 0h21M-14 10h15M13 1v15"/></g>
+    <g transform="translate(550 75)"><use href="#node"/><path d="M-16 -13h32v21H-3l-10 8V8h-3Z M-8 -3h1m6 0h1m6 0h1"/></g>
+    <g transform="translate(770 75)"><use href="#node"/><path d="M-17 -9h11M-17 0h8M-17 9h11M0 -6V6M7 -15v30M14 -8V8M21 -2v4"/></g>
+    <g transform="translate(990 75)"><use href="#node"/><path d="M-17 -6h7L0 -15v30L-10 6h-7ZM8 -7q7 7 0 14M14 -13q12 13 0 26"/></g>
+  </g>
+  <text x="110" y="154">Capture</text><text x="330" y="154">Transcribe</text>
+  <text x="550" y="154">Reply</text><text x="770" y="154">Synthesize</text><text x="990" y="154">Play</text>
+  <text class="sub" x="110" y="184">16 kHz PCM</text><text class="sub" x="330" y="184">STT</text>
+  <text class="sub" x="550" y="184">LLM + history</text><text class="sub" x="770" y="184">TTS</text><text class="sub" x="990" y="184">24 kHz PCM</text>
+</svg>

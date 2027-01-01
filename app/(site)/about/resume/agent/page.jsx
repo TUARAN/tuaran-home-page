@@ -3,7 +3,7 @@ import Resume, { resumePerson } from '../Resume'
 
 export const dynamic = 'force-static'
 
-const title = '涂阿燃｜AI Agent 工程师求职简历'
+const title = '涂阿燃｜Agent 工程师求职简历'
 const description = '智能体工具编排、上下文管理、隔离评测与 OpenClaw 开源贡献。'
 
 export const metadata = {

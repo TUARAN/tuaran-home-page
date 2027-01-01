@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { isMarkdownDocument, normalizeArticleDocument, markdownFileToDraft, MAX_MARKDOWN_BYTES } from '../../lib/article/articleDocument.mjs'
 import { articlePostToContentEntry } from '../../lib/article/articleContentIndex.mjs'
+import { summaryFromArticle } from '../../lib/site/articleSummary.js'
 import { renderMarkdown } from '../../lib/research/markdown.js'
 import { fanoutPublishedArticle, isFirstPublish } from '../../lib/distribution/publishFanout.js'
 
@@ -72,7 +73,7 @@ function harness({ owner = true } = {}) {
       catch (error) { sqlite.exec('ROLLBACK'); throw error }
     },
   }
-  const scope = { getD1: () => db, normalizeArticleDocument, articlePostToContentEntry,
+  const scope = { getD1: () => db, normalizeArticleDocument, articlePostToContentEntry, summaryFromArticle,
     getOwnerOrReject: async () => owner ? {ok:true} : {ok:false, response:Response.json({error:'FORBIDDEN'}, {status:403})},
     isReservedArticleSlug: (slug) => slug === 'reserved',
     resolveReservedArticleSlug: async (slug) => ({ reserved: slug === 'reserved' }),

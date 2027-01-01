@@ -166,9 +166,9 @@ test('finalizeDistributionMarkdown refreshes legacy author intro and short link 
     '段落。',
   ].join('\n')
   const out = finalizeDistributionMarkdown(legacy)
-  assert.match(out, /> ✨ 涂阿燃 · AI Agent 工程师（FDE）· 技术作者 · 社区 KOL · 社会观察/)
+  assert.match(out, /> ✨ 涂阿燃 · Agent 工程师 · 技术作者 · 社区 KOL · 社会观察/)
   assert.match(out, /\n文章首发在：https:\/\/2aran\.com\/s\/legacy1\n/)
-  assert.doesNotMatch(out, /前沿部署工程师/)
+  assert.doesNotMatch(out, /前沿部署工程师|FDE|AI Agent/)
 })
 
 test('offline task prompt drops duplicate title in markdown fence', () => {

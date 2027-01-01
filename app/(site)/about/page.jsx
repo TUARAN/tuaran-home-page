@@ -23,9 +23,9 @@ import {
 export const dynamic = 'force-static'
 
 export const metadata = {
-  title: '关于涂阿燃（TUARAN）｜FDE、KOL、矩联科技',
+  title: '关于涂阿燃（TUARAN）｜Agent 工程师、KOL、矩联科技',
   description:
-    `涂阿燃（TUARAN，掘金安东尼）是 AI 前沿部署工程师、社区 KOL 与矩联科技创始人，长期研究与交付 AI Agent，著有《AI大模型的底层逻辑》《程序员成长手记》《AI Bots 通关指南》，已有 ${OPENCLAW_ACHIEVEMENT_COUNT} 个 OpenClaw PR 合并至 main。`,
+    `涂阿燃（TUARAN，掘金安东尼）是 Agent 工程师、社区 KOL 与矩联科技创始人，长期研究与交付智能体，著有《AI大模型的底层逻辑》《程序员成长手记》《AI Bots 通关指南》，已有 ${OPENCLAW_ACHIEVEMENT_COUNT} 个 OpenClaw PR 合并至 main。`,
   keywords: [
     '涂阿燃',
     'tuaran',
@@ -33,9 +33,9 @@ export const metadata = {
     '掘金安东尼',
     '安东尼404',
     '关于我',
-    'FDE',
+    'Agent 工程师',
     '社会观察',
-    'AI Agent',
+    '智能体',
     '技术作者',
     '程序员成长手记',
     'AI Bots 通关指南',
@@ -54,18 +54,18 @@ export const metadata = {
 }
 
 const identityTags = [
-  { label: 'FDE', href: '/about#fde', title: 'AI 前沿部署工程师' },
+  { label: 'Agent 工程师', href: '/about#agent', title: 'Agent 工程师' },
   { label: 'KOL', href: '/about#kol', title: '社区 KOL' },
   { label: '矩联科技', href: '/about#matrixlink', title: '矩联科技' },
 ]
 
 const identityProfiles = [
   {
-    id: 'fde',
-    label: 'FDE',
-    title: 'AI 前沿部署工程师',
+    id: 'agent',
+    label: 'Agent 工程师',
+    title: 'Agent 工程师',
     description:
-      '研究 AI Agent、模型工具协议与上下文工程，也把这些能力接进真实产品。从原型到部署、鉴权、测试和维护，最后看它能不能稳定解决问题。',
+      '研究智能体、模型工具协议与上下文工程，也把这些能力接进真实产品。从原型到部署、鉴权、测试和维护，最后看它能不能稳定解决问题。',
   },
   {
     id: 'kol',
@@ -92,7 +92,7 @@ const beliefs = [
 
 const introLines = [
   { icon: '📚', text: '《AI大模型的底层逻辑》《程序员成长手记》《AI Bots 通关指南》作者' },
-  { icon: '💡', text: '专注 AI Agent 前沿部署（FDE），也写大厂职场与公共人物的社会观察' },
+  { icon: '💡', text: '专注 Agent 工程，也写大厂职场与公共人物的社会观察' },
   {
     icon: '🧩',
     text: `OpenClaw 开源贡献者：${OPENCLAW_ACHIEVEMENT_COUNT} 个 PR 已合并至 openclaw:main`,
@@ -107,7 +107,7 @@ const introLines = [
 ]
 
 const publisherAuthorBio =
-  '涂阿燃（TUARAN），AI 前沿部署工程师、技术作者、矩联科技创始人，曾任职于大型互联网企业与央企。长期从事大模型与 AI Agent 的研究、部署与产品实践，并持续写作社会观察，关注模型工具协议、上下文工程和智能体的工程化落地。自 2019 年开始技术写作，累计发布内容 1500 余篇，技术内容阅读量千万+。著有《AI大模型的底层逻辑》《程序员成长手记》《AI Bots 通关指南》，同时也是开源项目 OpenClaw 贡献者，多项代码贡献已合并至主分支。擅长用清晰、易懂的方式讲解复杂技术，帮助读者建立对大模型的系统认知，并将其应用到真实工作与产品开发中。'
+  '涂阿燃（TUARAN），Agent 工程师、技术作者、矩联科技创始人，曾任职于大型互联网企业与央企。长期从事大模型与智能体的研究、部署与产品实践，并持续写作社会观察，关注模型工具协议、上下文工程和智能体的工程化落地。自 2019 年开始技术写作，累计发布内容 1500 余篇，技术内容阅读量千万+。著有《AI大模型的底层逻辑》《程序员成长手记》《AI Bots 通关指南》，同时也是开源项目 OpenClaw 贡献者，多项代码贡献已合并至主分支。擅长用清晰、易懂的方式讲解复杂技术，帮助读者建立对大模型的系统认知，并将其应用到真实工作与产品开发中。'
 
 const stats = [
   { value: '1500+', label: '公开内容/发帖' },
@@ -142,10 +142,10 @@ const aboutStructuredData = {
       alternateName: ['TUARAN', '掘金安东尼', '安东尼404', '安东尼与AI'],
       url: 'https://2aran.com/about',
       image: `https://2aran.com${AVATAR_PATH}`,
-      jobTitle: ['AI 前沿部署工程师', '社区 KOL', '矩联科技创始人'],
+      jobTitle: ['Agent 工程师', '社区 KOL', '矩联科技创始人'],
       description:
-        'AI 前沿部署工程师、社区 KOL 与矩联科技创始人。《AI大模型的底层逻辑》《程序员成长手记》《AI Bots 通关指南》作者，OpenClaw Contributor。',
-      knowsAbout: ['AI Agent', 'FDE', '社会观察', 'OpenClaw', '技术写作', '产品实践'],
+        'Agent 工程师、社区 KOL 与矩联科技创始人。《AI大模型的底层逻辑》《程序员成长手记》《AI Bots 通关指南》作者，OpenClaw Contributor。',
+      knowsAbout: ['Agent 工程', '智能体', '社会观察', 'OpenClaw', '技术写作', '产品实践'],
       sameAs: listContactSameAs(),
     },
     ...publishedWorks.map((work) => ({
@@ -301,7 +301,7 @@ export default function AboutPage() {
             </Link>
             <SharePageButton
               title="关于我 · 涂阿燃 TUARAN"
-              text="涂阿燃（tuaran / 掘金安东尼）：FDE、社区 KOL、矩联科技创始人。"
+              text="涂阿燃（tuaran / 掘金安东尼）：Agent 工程师、社区 KOL、矩联科技创始人。"
               url="/about"
               exactUrl
               size="md"
@@ -402,7 +402,7 @@ export default function AboutPage() {
             我现在主要在做什么
           </h2>
           <p className="mt-2 max-w-[760px] text-[13.5px] leading-7 text-[#9aabc0]">
-            写代码、研究 AI Agent、维护社区，也做产品和商业项目。FDE、KOL 与矩联科技，分别对应工程实践、社区创作和公司业务。
+            写代码、研究智能体、维护社区，也做产品和商业项目。Agent 工程师、KOL 与矩联科技，分别对应工程实践、社区创作和公司业务。
           </p>
 
           <div className="mt-5 grid gap-3 md:grid-cols-3">

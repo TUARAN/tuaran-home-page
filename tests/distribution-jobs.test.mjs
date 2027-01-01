@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 
 import { HARNESS_VERSION, SITE_ORIGIN } from '../lib/distribution/harness.js'
+import { AUTHOR_INTRO_MARKDOWN } from '../lib/site/authorIntroMarkdown.js'
 import {
   ActiveJobExistsError,
   cancelDistributionJob,
@@ -277,6 +278,22 @@ test('只有掘金时不附带 xArticlePaste', async () => {
   const { id, token } = await createDistributionJob(db, { ...ARTICLE, platformIds: ['juejin'] }, { now: 1_000 })
   const claimed = await claimDistributionJob(db, id, token, 2_000)
   assert.equal(claimed.xArticlePaste, undefined)
+})
+
+test('任务摘要不能是作者介绍，领取包回退正文首段', async () => {
+  const db = await createD1()
+  const markdown = `${AUTHOR_INTRO_MARKDOWN}\n\n## 一、结论\n\n真正的正文首段。\n\n第二段。`
+  const { id, token } = await createDistributionJob(
+    db,
+    { ...ARTICLE, summary: AUTHOR_INTRO_MARKDOWN, markdown, platformIds: ['juejin', 'twitter', 'xiaohongshu'] },
+    { now: 1_000 },
+  )
+  const claimed = await claimDistributionJob(db, id, token, 2_000)
+  assert.equal(claimed.summary, '真正的正文首段。')
+  assert.equal(claimed.richArticleBodyPaste.subtitle, '真正的正文首段。')
+  assert.equal(claimed.xArticlePaste.subtitle, '真正的正文首段。')
+  assert.equal(claimed.xhsTiptapPaste.lead, '真正的正文首段。')
+  assert.doesNotMatch(claimed.summary, /涂阿燃|持续出版多部/)
 })
 
 test('短文任务领取 variants，不含 authorIntroHtml', async () => {

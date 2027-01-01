@@ -117,7 +117,7 @@
 
   function defaultSettings() {
     return {
-      enabled: Object.fromEntries(TASKS.map((task) => [task.id, true])),
+      ...taxonomy.scheduleDefaults(TASKS),
       pace: Object.fromEntries(FEED_TASKS.map((task) => [task.id, task.defaultPace || "medium"])),
       audience: "all",
       username: "",
@@ -157,19 +157,16 @@
     const saved = value.content === undefined ? base.content : normalizeContent(value.content);
     // Only migrate the unchanged legacy sample. Never activate new copy on an old schedule.
     const legacy = saved !== base.content && saved.replace(/^1\. https:\/\/blog\.csdn\.net\/[\w-]+\/article\/details\/171943252\n2\. https:\/\/blog\.csdn\.net\/[\w-]+\/article\/details\/171943296$/m, ARTICLE_SLOT) === base.content;
-    // Earlier builds turned the switch off on every error. Recover only definite pre-submit failures.
-    const previous = state?.broadcast;
-    const recover = !value.scheduleVersion && value.username && ["failed", "limited"].includes(previous?.lastResult)
-      && previous.lastError?.startsWith("未提交：");
-    const enabled = Object.fromEntries(TASKS.map((task) => {
-      if (task.id === TASK_ID) return [task.id, !legacy && (value.enabled?.[task.id] !== false || Boolean(recover))];
-      return [task.id, value.enabled?.[task.id] !== false];
-    }));
+    const schedule = taxonomy.scheduleDefaults(TASKS, value);
+    // 成功后防重与总排班独立。旧样例和未绑定过群发账号的设置也须人工重新准备。
+    const broadcastNeedsPreparation = Boolean(legacy || !normalizeUsername(value.username) || value.broadcastNeedsPreparation
+      || (state?.broadcast?.lastResult === "success" && !state.broadcast.preparedAfterSuccess));
     const pace = Object.fromEntries(FEED_TASKS.map((task) => [task.id, normalizePace(value.pace?.[task.id])]));
     return {
       ...value,
-      scheduleVersion: 1,
-      enabled,
+      ...schedule,
+      scheduleVersion: 2,
+      broadcastNeedsPreparation,
       pace,
       audience: audienceById(value.audience).id,
       username: normalizeUsername(value.username),
@@ -192,6 +189,7 @@
       : null;
     return {
       needsReview: Boolean(task.needsReview),
+      reviewAccount: normalizeUsername(task.reviewAccount),
       nextAt: Math.max(0, Number(task.nextAt) || 0),
       lastRunAt: Math.max(0, Number(task.lastRunAt) || 0),
       lastResult: String(task.lastResult || ""),
@@ -212,6 +210,8 @@
     const task = value.broadcast && typeof value.broadcast === "object" ? value.broadcast : {};
     const state = {
       broadcast: {
+        preparedAfterSuccess: task.preparedAfterSuccess === true,
+        reviewAccount: normalizeUsername(task.reviewAccount),
         needsReview: Boolean(task.needsReview ?? (task.lastResult === "failed" && task.nextAt && !task.lastError?.startsWith("未提交："))),
         nextAt: Math.max(0, Number(task.nextAt) || 0),
         lastRunAt: Math.max(0, Number(task.lastRunAt) || 0),
@@ -266,9 +266,16 @@
     const definition = taskById(task);
     if (!definition || !settings?.enabled?.[task]) return false;
     const current = normalizeState(state)[task];
+    if (task === TASK_ID && (!settings.username || settings.broadcastNeedsPreparation
+      || (current.lastResult === "success" && !current.preparedAfterSuccess))) return false;
     if (current.needsReview || now < current.nextAt) return false;
     if (feedTask(task)) return dailyCount(task, state, now) < dailyLimit(task);
     return true;
+  }
+
+  function reviewKey(item) {
+    return [item.lastRunAt, item.lastResult, item.total, item.pending?.at, item.pending?.targetId,
+      item.needsReview, item.preparedAfterSuccess].join("|");
   }
 
   function taskById(id) {
@@ -365,6 +372,7 @@
     dailyLimit,
     validateTarget,
     dailyCount,
+    reviewKey,
     shouldRun,
     taskName,
     normalizeUsername,

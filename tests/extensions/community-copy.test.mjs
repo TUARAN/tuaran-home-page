@@ -38,7 +38,7 @@ test('extension wires community-copy into shelf, manifest and panel', async () =
   assert.match(manifest, /communityCopy\.js/)
   assert.match(content, /XrcCommunityCopy/)
   assert.match(content, /data-xrc-community-copy-toggle/)
-  assert.match(content, /二十项任务由后台排班/)
+  assert.match(content, /按账号人设选择任务，共用一个执行位/)
 })
 
 test('the task desk displays the community body for community greetings', async () => {

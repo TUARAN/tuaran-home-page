@@ -34,9 +34,14 @@
       try { choice = await select(candidates); } catch { /* use the local ranking */ }
       const fresh = await snapshot();
       const now = clock();
-      const offered = new Set(candidates.map(card => card.key));
+      const offered = new Map(candidates.map(card => [card.key, card]));
       const checked = poolApi.validateSelection(fresh, choice, {}, now);
-      const accepted = checked.ok && offered.has(checked.card.key);
+      // An edited persona invalidates the old ranking, even if the account stayed the same.
+      const sameStrategy = fresh.cards.every(card => {
+        const previous = offered.get(card.key);
+        return !previous || (card.strategy === previous.strategy && card.strategyWeight === previous.strategyWeight);
+      });
+      const accepted = checked.ok && sameStrategy && offered.has(checked.card.key);
       // Re-read all platforms before filtering the candidate set. A task that
       // just became active on another account still owns the entire slot.
       const remaining = poolApi.eligibleTasks(fresh, {}, now).filter(card => offered.has(card.key));
@@ -48,7 +53,7 @@
       if (!result?.ok) return result || { ok: false, reason: "执行器未确认" };
       const decision = {
         key: card.key, label: card.label, platform: card.platform,
-        source: accepted ? "harness" : "fallback", at: clock()
+        strategy: card.strategy, score: card.score, source: accepted ? "harness" : "fallback", at: clock()
       };
       await record(decision);
       return { ok: true, decision };

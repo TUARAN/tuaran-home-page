@@ -33,7 +33,7 @@
 
   function defaultSettings() {
     return {
-      enabled: Object.fromEntries(TASKS.map(({ id }) => [id, true])),
+      ...taxonomy.scheduleDefaults(TASKS),
       pace: { comment: "medium", poster: "medium" }
     };
   }
@@ -42,7 +42,7 @@
     const base = defaultSettings();
     const value = raw && typeof raw === "object" ? raw : {};
     return {
-      enabled: { ...base.enabled, ...value.enabled },
+      ...taxonomy.scheduleDefaults(TASKS, value),
       pace: {
         comment: String(value.pace?.comment || base.pace.comment),
         poster: String(value.pace?.poster || base.pace.poster)
@@ -51,9 +51,7 @@
   }
 
   function disableAll(raw) {
-    const settings = normalizeSettings(raw);
-    for (const task of TASKS) settings.enabled[task.id] = false;
-    return settings;
+    return normalizeSettings({ ...raw, scheduleEnabled: false });
   }
 
   function normalizeState(raw) {

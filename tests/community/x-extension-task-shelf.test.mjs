@@ -20,7 +20,7 @@ test('task shelf lists the same tasks the extension schedules', () => {
   assert.equal(listedShelfTasks().length, 22)
   assert.equal(taskShelfById('community-copy')?.label, '发送社群问候')
   assert.equal(taskShelfById('community-copy')?.group, 'talk')
-  assert.equal(taskShelfById('community-copy')?.queueDefault, false)
+  assert.ok(X_EXTENSION_TASK_SHELF.every(task => !('queueDefault' in task)))
   assert.equal(X_EXTENSION_TASK_SHELF.find((task) => task.id === 'prune-replies')?.label, '清理差评论')
 
   assert.ok(X_EXTENSION_SHARED_MODULES.includes('background.js'))

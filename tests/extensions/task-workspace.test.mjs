@@ -33,55 +33,40 @@ test('plugin confirmation waits for a choice, rejects concurrent requests, and r
   assert.equal(await escape, false)
 })
 
-test('task participation persists only enabled flag and preserves pace, priority and cooldown', async () => {
-  const definition = source.match(/      const saveParticipation = async \(mode, enabled\) => \{[\s\S]*?const setParticipation = [\s\S]*?\n      \};/)[0]
-  const plan = { rules: { timeline: { enabled: false, pace: 'slow', priority: 7 } }, items: { timeline: { resumeAt: 12345 } }, sliceSeconds: 30 }
-  let writes = 0, fail = false, occupant = '', feedback = ''
-  const context = vm.createContext({
-    taskSchedule: plan, FLOW_TASKS: [['timeline', 'Comment']], TASK_MODE_LABELS: {},
-    liveScheduleOccupant: () => occupant,
-    ensureScheduleRuleDefaults: (mode, rule) => ({ ...rule }),
-    renderPanel() {}, feedback: value => { feedback = value },
-    sendExtensionMessage: async message => { writes++; if (fail) throw Error('Failed'); return { rules: message.rules } },
-  })
-  vm.runInContext(`let participationSaving = false, participationQueue = Promise.resolve(); ${definition}; globalThis.set = setParticipation`, context)
-  await context.set('timeline', true)
-  assert.equal(context.taskSchedule.rules.timeline.enabled, true)
-  assert.equal(context.taskSchedule.rules.timeline.pace, 'slow')
-  assert.equal(context.taskSchedule.rules.timeline.priority, 7)
-  assert.equal(context.taskSchedule.items.timeline.resumeAt, 12345)
-  occupant = 'timeline'
-  await context.set('timeline', false)
-  assert.equal(writes, 1)
-  occupant = ''; fail = true
-  await context.set('timeline', false)
-  assert.equal(context.taskSchedule.rules.timeline.enabled, true)
-  assert.equal(feedback, 'Failed')
-  await context.set('unknown', false)
-  assert.equal(writes, 2)
-  fail = false
-  context.FLOW_TASKS.push(['kol'], ['notifications'])
-  await Promise.all([context.set('kol', true), context.set('notifications', true), context.set('timeline', false)])
-  assert.equal(writes, 5)
-  assert.equal(context.taskSchedule.rules.kol.enabled, true)
-  assert.equal(context.taskSchedule.rules.notifications.enabled, true)
-  assert.equal(context.taskSchedule.rules.timeline.enabled, false)
+test('X 排班只保存任务参数，移除旧开关，保留时间窗、频率与优先级', () => {
+  const defaults = source.match(/  function ensureScheduleRuleDefaults[\s\S]*?\n  \}/)[0]
+  const ctx = vm.createContext({ defaultSchedulePriority: () => 5, state: { cardDailyQuota: 3 }, postApi: null })
+  vm.runInContext(defaults, ctx)
+  const previous = { enabled: false, window: 'night', pace: 'slow', priority: 8 }
+  assert.deepEqual({ ...ctx.ensureScheduleRuleDefaults('timeline', previous) }, { window: 'night', pace: 'slow', priority: 8 })
+  assert.equal(previous.enabled, false)
+  assert.equal(ctx.ensureScheduleRuleDefaults('poster-premium').window, 'all')
 })
 
-test('library excludes selected and current tasks', () => {
-  const expression = source.match(/card.hidden = (Boolean\([\s\S]*?\));/)[1]
-  const context = vm.createContext({
-    enabled: false, task: { mode: 'timeline', label: 'Comment' }, nowMode: '',
+test('X 手动暂停后可恢复为候选，不立即执行、不清除冷却和风险限制', async () => {
+  const definition = source.match(/  async function resumeTaskInSchedule[\s\S]*?\n  \}/)[0]
+  const calls = []
+  const task = { manualStopped: true, blocked: true, resumeAt: 12345, reason: '已手动停止' }
+  const feedback = {}
+  let busy = false
+  const ctx = vm.createContext({
+    taskSchedule: { items: { timeline: task } }, TASK_MODE_LABELS: { timeline: '评论首页' }, state: {},
+    isTaskActionBusy: () => busy, setTaskActionBusy: (_, value) => { busy = value },
+    isScheduleWaitReason: reason => reason === '等待中',
+    document: { getElementById: () => ({ querySelector: () => feedback }) }, PANEL_ID: 'panel',
+    renderPanel() {}, refreshScheduleView() { calls.push('refresh') },
+    async sendExtensionMessage(message) { calls.push({ ...message }); return { ok: true } }
   })
-  const hidden = () => vm.runInContext(expression, context)
-  assert.equal(hidden(), false)
-  context.enabled = true
-  assert.equal(hidden(), true)
-  context.enabled = false
-  context.nowMode = 'timeline'
-  assert.equal(hidden(), true)
-  context.nowMode = ''
-  assert.equal(hidden(), false)
+  vm.runInContext(definition, ctx)
+  await Promise.all([ctx.resumeTaskInSchedule('timeline'), ctx.resumeTaskInSchedule('timeline')])
+  assert.deepEqual(calls, [{ type: 'xrc-task-manual-resume', mode: 'timeline' }, 'refresh'])
+  assert.match(feedback.textContent, /已恢复为候选任务/)
+  assert.equal(task.resumeAt, 12345)
+  assert.equal(task.blocked, true)
+  assert.equal(busy, false)
+  task.reason = '等待中'
+  await ctx.resumeTaskInSchedule('timeline')
+  assert.equal(calls.length, 2)
 })
 
 test('draft tools appear only on draft tasks and clear when switching to premium or text posts', () => {
@@ -95,24 +80,11 @@ test('draft tools appear only on draft tasks and clear when switching to premium
   }
 })
 
-test('schedule desk always expands both columns without a collapse lock control', () => {
-  const definition = source.match(/  function syncTaskLibrary\(panel, open\) \{[\s\S]*?\n  \}/)[0]
-  const library = {}, feedback = {}
-  const panel = { dataset: {}, querySelector: selector => ({ '.xrc-library-column': library, '[data-xrc-workspace-feedback]': feedback })[selector] }
-  const context = vm.createContext({})
-  vm.runInContext(`${definition}; globalThis.sync = syncTaskLibrary`, context)
-  assert.match(source, /let taskLibraryOpen = true;/)
-  assert.doesNotMatch(source, /data-xrc-library-toggle/)
-  assert.doesNotMatch(source, /收起并锁定|增减任务/)
-  assert.match(source, /aria-label="已排班"/)
-  assert.match(source, /aria-label="未排班"/)
-  assert.ok(source.indexOf('aria-label="已排班"') < source.indexOf('aria-label="未排班"'))
-  context.sync(panel, true)
-  assert.equal(panel.dataset.taskLibrary, 'open')
-  assert.equal(library.hidden, false)
-  assert.equal(feedback.hidden, false)
-  context.sync(panel, false)
-  assert.equal(panel.dataset.taskLibrary, 'closed')
-  assert.equal(library.hidden, true)
-  assert.equal(feedback.hidden, true)
+test('X 单一候选列表保留拖拽排序、总启停和私信提示，取消参与勾选', () => {
+  assert.doesNotMatch(source, /data-xrc-library-|xrc-schedule-card-enable|data-xrc-schedule-enabled|setParticipation|未排班|启动已选任务/)
+  assert.match(source, /aria-label="全部任务"><h3>全部任务/)
+  assert.match(source, /data-xrc-schedule-toggle/)
+  assert.match(source, /type: "xrc-schedule-queue-move"/)
+  assert.match(source, /row\.draggable = phase !== "now"/)
+  assert.match(source, /每个会话最近最多 8 条文字会交给已配置的模型/)
 })

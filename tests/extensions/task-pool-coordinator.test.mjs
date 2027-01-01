@@ -69,7 +69,7 @@ test('模型返回期间换号、达到上限或出现新占用，旧候选不�
     sources => { sources[0].tasks[2].active = true }
   ]) {
     const { coordinator, events } = setup({ answer: (_rows, sources) => {
-      sources[0].tasks.forEach(card => { card.enabled = false })
+      sources[0].tasks.forEach(card => { card.paused = true })
       change(sources)
       return '{"index":2}'
     } })
@@ -171,20 +171,22 @@ test('完整 worker 在 X 关闭时仍由 Profile 闹钟跨站选中小红书，
   assert.equal((await tools['taskPool.snapshot'].run()).eligible.length, 0)
 })
 
-test('完整 worker 选中已勾选的 X 私信，复用指定工作页并保留唯一执行位', async () => {
+test('完整 worker 选中旧版未勾选的 X 私信，复用指定工作页并保留唯一执行位', async () => {
   const { ctx, tabs, dispatched, data, send } = worker()
   const plan = await ctx.readTaskSchedule()
   const tab = { id: 3, platform: 'x', account: 'Alice', url: 'https://x.com/home' }
   tabs.push(tab)
   Object.assign(plan, { enabled: true, workTabId: tab.id, accountHandle: tab.account, strategyVersion: 4,
     dailyPlan: { startHour: 0, endHour: 24 } })
-  plan.rules['reply-dm'].enabled = true
+  plan.rules['reply-dm'].enabled = false
+  data.xrcAgentProfilesV1 = { accounts: { alice: { persona: { goal: '优先私信' } } } }
   data.xrcTaskSchedule = structuredClone(plan)
   data.xrcPluginRuntime = { tasks: { likes: {} } }
   const before = structuredClone(data)
   const { pool } = await send('xrc-task-pool-snapshot')
   assert.deepEqual(data, before, '查看卡片不应迁移旧状态或生成额度')
   assert.equal(pool.cards.find(c => c.taskId === 'reply-dm').eligibleReason, '')
+  assert.equal(pool.cards.find(c => c.taskId === 'reply-dm').strategyWeight, 4)
   ctx.callPlannerProvider = async (_provider, _system, user) => {
     const row = JSON.parse(user).find(row => row[2] === 'reply-dm')
     return JSON.stringify({ index: row[0] })
@@ -251,4 +253,82 @@ test('X 执行器最后一次检查拒绝选择后新增的点赞冷却', async 
   assert.equal(result.ok, false)
   assert.equal(result.reason, '冷却中')
   assert.equal(data.xrcTaskSchedule.current, '')
+})
+
+test('模型只收到策略与权重，等待期间换策略后按新分数回退', async () => {
+  const { coordinator, events, sources } = setup({ answer: (rows, sources) => {
+    assert.equal(rows[2][7], '传播优先')
+    assert.equal(rows[2][8], 4)
+    sources[1].persona.goal = '减少分发'
+    return '{"index":2}'
+  } })
+  sources[1].persona = { goal: '优先分发 这段不能给模型', role: '私密内容' }
+  const { decision } = await coordinator.tick()
+  assert.doesNotMatch(events[0][2], /这段不能给模型|私密内容|privateName|otherName/)
+  assert.equal(decision.source, 'fallback')
+  assert.equal(decision.key, 'x:privateName:notifications')
+  assert.equal(events.filter(([event]) => event === 'dispatch').length, 1)
+})
+
+test('完整 worker 只读取当前平台和账号的目标，切号后按新账号重新计算', async () => {
+  const { data, send, tabs } = worker()
+  data.xrcPlatformProfilesV1 = {
+    xhs: { abcdef123: { persona: { goal: '优先写文章，只在本地' } }, abcdef124: { persona: { goal: '优先评论' } } },
+    juejin: { 12345678: { persona: { goal: '减少点赞' } } },
+  }
+  const { pool } = await send('xrc-task-pool-snapshot')
+  const weight = (platform, task) => pool.cards.find(c => c.platform === platform && c.taskId === task).strategyWeight
+  assert.equal(weight('xhs', 'poster'), 4)
+  assert.equal(weight('xhs', 'comment'), 0)
+  assert.equal(weight('juejin', 'pinLike'), -4)
+  assert.doesNotMatch(JSON.stringify(pool), /只在本地/)
+  tabs[0].account = 'abcdef124'
+  const next = await send('xrc-task-pool-snapshot')
+  assert.equal(next.pool.cards.find(c => c.platform === 'xhs' && c.taskId === 'comment').strategyWeight, 4)
+})
+
+test('后台休眠后会话缓存仅恢复同账号的近期摘要，无需启动一次派发', async () => {
+  const saved = {}
+  const session = { set: async patch => Object.assign(saved, structuredClone(patch)), get: async () => saved }
+  const a = worker()
+  a.ctx.chrome.storage.session = session
+  a.data.xrcPlatformProfilesV1 = { xhs: { abcdef123: { persona: { goal: '优先评论 隐私文字' } } } }
+  const { pool } = await a.send('xrc-task-pool-snapshot')
+  await a.ctx.XrcTaskPool.remember(pool, true)
+  assert.doesNotMatch(JSON.stringify(saved), /隐私文字|strategyReason/)
+  const b = worker()
+  b.ctx.chrome.storage.session = session
+  const report = b.ctx.XrcTaskPool.heartbeatReport
+  assert.equal((await report('xhs', 'abcdef123')).strategy, '对话优先')
+  assert.equal(await report('xhs', 'newaccount'), null)
+  assert.equal(await report('xhs', 'abcdef123', pool.generatedAt + 120001), null)
+  assert.deepEqual(b.dispatched, [])
+})
+
+test('真实 worker 的两种心跳都能携带全量候选，且不会互传账号策略或触发派发', async () => {
+  const { data, ctx, tabs, send, dispatched } = worker()
+  data.xrcCommunityReport = { deviceId: 'test-device-x', secret: 'fixture', queue: [] }
+  data.xrcAgentProfilesV1 = { accounts: { alice: { persona: { goal: '优先私信 只在本地保存' } } } }
+  data.xrcPlatformProfilesV1 = { xhs: { abcdef123: { persona: { goal: '优先写文章' } } } }
+  tabs.push({ id: 3, platform: 'x', account: 'Alice', url: 'https://x.com/home' })
+  data.xrcTaskSchedule = { ...await ctx.readTaskSchedule(), enabled: true, workTabId: 3, accountHandle: 'Alice', strategyVersion: 4 }
+  const bodies = []
+  ctx.fetch = async (_url, { body }) => {
+    bodies.push(JSON.parse(body))
+    return { ok: true, json: async () => ({}) }
+  }
+  await send('xrc-task-pool-snapshot')
+  await ctx.XrcCommunityReceipt.heartbeatFromBackground('Alice', { force: true })
+  await ctx.XhsCommunityReceipt.heartbeatFromBackground('abcdef123')
+  const heartbeats = bodies.filter(body => !body.dailyReport)
+  assert.equal(heartbeats.length, 2)
+  const [x, xhs] = heartbeats
+  assert.equal(x.runtime.tasks.length, 22)
+  assert.equal(x.pool.tasks.length, 22)
+  assert.equal(x.pool.strategy, '私信优先')
+  assert.equal(xhs.pool.tasks.length, 3)
+  assert.equal(xhs.pool.strategy, '创作优先')
+  assert.doesNotMatch(JSON.stringify(bodies), /只在本地保存/)
+  assert.doesNotMatch(JSON.stringify(xhs), /alice|私信优先/i)
+  assert.deepEqual(dispatched, [])
 })

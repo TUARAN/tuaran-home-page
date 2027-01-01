@@ -42,14 +42,7 @@ const csdnScheduler = (globalThis.createPlatformScheduler || require("../platfor
   isTab: isCsdnTab,
   taskIds: () => csdnTaskCore().TASKS.map((item) => item.id),
   taskLabel: (id) => csdnTaskCore().taskById(id)?.label,
-  // 群发待核对或没有绑定账号时不排。
-  nextDue: ({ settings, state, now, prefer }) => csdnTaskCore().nextDueTask({
-    settings: {
-      ...settings,
-      enabled: { ...settings.enabled, broadcast: Boolean(settings.enabled.broadcast && !state.broadcast.needsReview && settings.username) }
-    },
-    state, now, prefer
-  }),
+  nextDue: (input) => csdnTaskCore().nextDueTask(input),
   pageFor: (id) => csdnTaskCore().feedUrlFor(id),
   samePage: (tabUrl, page) => new URL(tabUrl).href.split(/[?#]/)[0].replace(/\/$/, "") === page.replace(/\/$/, ""),
   message: (task) => ({ type: "csdnia-run-task", task }),
@@ -76,9 +69,8 @@ async function runCsdnTaskNow(task, { focus = true, adoptTabId = null } = {}) {
   if (busy) throw new Error(busy);
   if (state[task].needsReview) throw new Error("上次结果待核对，请先核对后再执行");
   if (core.feedTask(task) && core.dailyCount(task, state) >= core.dailyLimit(task)) throw new Error("今日已达上限");
-  state[task].nextAt = 0;
-  await chrome.storage.local.set({ [core.STATE_KEY]: state });
-  const tab = await ensureCsdnSchedulerTab(task, { focus, adoptTabId: Number.isInteger(adoptTabId) ? adoptTabId : openTabs[0]?.id });
+  if (state[task].nextAt > Date.now()) throw new Error("任务冷却中，请稍后再试");
+  const tab = await ensureCsdnSchedulerTab(task, { focus, manual: true, adoptTabId: Number.isInteger(adoptTabId) ? adoptTabId : openTabs[0]?.id });
   return { ok: true, tabId: tab?.id || null, task };
 }
 
@@ -90,6 +82,14 @@ async function updateCsdnTaskActivity(message, sender) {
   if (message.running) {
     const manual = task === "broadcast" && message.manual;
     if (scheduler.running || (manual && csdnScheduler.busyError(scheduler))) throw new Error("已有任务正在执行，请勿重复提交");
+    if (manual) {
+      const { settings, state } = snapshot;
+      checkedCsdnLogin(settings, message.account);
+      if (settings.broadcastNeedsPreparation || state.broadcast.needsReview || state.broadcast.nextAt > Date.now()
+        || message.reviewKey !== csdnTaskCore().reviewKey(state.broadcast)) {
+        throw new Error("群发记录已变化，请重新核对");
+      }
+    }
     if (!manual && !csdnScheduler.canStart(snapshot, message, sender)) throw new Error("任务、账号或排班已变化");
     // 记下执行页签，页面关掉或失联时才能核对并释放。
     const tabId = sender?.tab?.id;
@@ -107,12 +107,13 @@ async function reserveCsdnSubmission(message) {
   const core = csdnTaskCore();
   const { settings, state, scheduler } = await readCsdnSchedulerStorage();
   if (!scheduler.running || scheduler.activeTask !== core.TASK_ID || state.broadcast.needsReview ||
-      (!message.manual && (!settings.enabled.broadcast || state.broadcast.nextAt > Date.now())) ||
+      settings.broadcastNeedsPreparation || (!message.manual && !settings.scheduleEnabled) || state.broadcast.nextAt > Date.now() ||
       (settings.username || (message.manual && message.username)) !== message.username ||
       settings.content !== message.content || settings.audience !== message.audience) {
     throw new Error("排班或群发状态已变化，请先核对");
   }
   state.broadcast.needsReview = true;
+  state.broadcast.reviewAccount = settings.username;
   await chrome.storage.local.set({ [core.STATE_KEY]: state });
 }
 
@@ -130,6 +131,7 @@ async function reserveCsdnFeed(message) {
     throw new Error("当前登录账号与排班账号不一致，请重新排班");
   }
   if (state[task].needsReview) throw new Error("上次结果待核对，不能重复提交");
+  if (state[task].nextAt > Date.now()) throw new Error("任务冷却中，请稍后再试");
   if (core.dailyCount(task, state) >= core.dailyLimit(task)) throw new Error("今日已达上限");
   const checked = core.validateTarget(task, account, message.targetId);
   if (!checked.ok) throw new Error(checked.error);
@@ -137,6 +139,7 @@ async function reserveCsdnFeed(message) {
   const now = Date.now();
   if (!settings.username) settings.username = account;
   state[task].needsReview = true;
+  state[task].reviewAccount = account;
   state[task].pending = { targetId: target, account, at: now };
   state[task].nextAt = core.nextFeedAt(settings, task, now);
   const seen = (state.feedSeen ||= {});
@@ -167,9 +170,12 @@ async function completeCsdnTaskCycle(message, sender) {
       metric: result, id: message.eventId, at: message.occurredAt, account: message.username || settings.username
     });
   }
+  state[task].reviewAccount = message.needsReview
+    ? state[task].reviewAccount || state[task].pending?.account || message.username || settings.username : "";
   if (task === core.TASK_ID) {
     state[task] = {
       ...state[task],
+      preparedAfterSuccess: false,
       needsReview: Boolean(message.needsReview),
       nextAt: Math.max(0, Number(message?.nextAt) || 0),
       lastRunAt: Date.now(),
@@ -182,7 +188,7 @@ async function completeCsdnTaskCycle(message, sender) {
         ? null
         : Math.max(0, Number(message?.remain) || 0)
     };
-    if (success) settings.enabled[task] = false;
+    if (success) settings.broadcastNeedsPreparation = true;
   } else {
     const now = Date.now();
     const fallbackNext = success ? Number(state[task].nextAt) || 0 : core.retryAt(now, message.errorCode);
@@ -211,29 +217,47 @@ async function completeCsdnTaskCycle(message, sender) {
   return { ok: true, state, enabled: settings.enabled[task] };
 }
 
-async function saveCsdnTaskSetting(task, enabled, login) {
+function checkedCsdnLogin(settings, login) {
+  const username = csdnTaskCore().normalizeUsername(login);
+  if (!/^[a-z0-9_-]{1,80}$/i.test(username) || (settings.username && settings.username.toLowerCase() !== username.toLowerCase())) {
+    throw new Error("请在「我的」核对当前登录账号后再操作");
+  }
+  return username;
+}
+
+async function setCsdnSchedule(enabled, login) {
+  const { settings } = await readCsdnSchedulerStorage();
+  const username = enabled ? checkedCsdnLogin(settings, login) : settings.username;
+  return csdnScheduler.setSchedule(enabled, { username });
+}
+
+async function reviewCsdnTask(task, login, { prepare = false, reviewKey, audience, content } = {}) {
   const core = csdnTaskCore();
   if (!core.taskById(task)) throw new Error("未知 CSDN 任务");
-  const stored = await chrome.storage.local.get([core.SETTINGS_KEY, core.STATE_KEY]);
-  const settings = core.normalizeSettings(stored[core.SETTINGS_KEY], stored[core.STATE_KEY]);
-  if (enabled) {
-    const username = core.normalizeUsername(login);
-    if (!username || (settings.username && settings.username.toLowerCase() !== username.toLowerCase())) {
-      throw new Error("请在「我的」核对当前登录账号后再排班");
-    }
-    // Pin the account at enrollment. Never resolve it again against a different session.
-    settings.username = username;
+  const { settings, state, scheduler } = await readCsdnSchedulerStorage();
+  const busy = csdnScheduler.busyError(await csdnScheduler.reconcile(scheduler));
+  if (busy) throw new Error(busy);
+  const username = checkedCsdnLogin(settings, login);
+  const item = state[task];
+  const owner = item.pending?.account || item.reviewAccount;
+  if (!settings.username || (owner && owner.toLowerCase() !== username.toLowerCase())) {
+    throw new Error("请使用原登录账号核对结果");
   }
-  settings.enabled[task] = Boolean(enabled);
-  const patch = { [core.SETTINGS_KEY]: settings };
-  if (enabled) {
-    const state = core.normalizeState(stored[core.STATE_KEY]);
-    state[task].nextAt = 0;
-    state[task].needsReview = false;
-    patch[core.STATE_KEY] = state;
+  if (reviewKey !== undefined && reviewKey !== core.reviewKey(item)) throw new Error("任务记录已变化，请重新核对");
+  if (prepare) {
+    if (task !== core.TASK_ID || item.needsReview || !settings.broadcastNeedsPreparation
+      || !content || content !== settings.content || audience !== settings.audience) throw new Error("请先核对群发记录和设置");
+    settings.broadcastNeedsPreparation = false;
+    item.preparedAfterSuccess = item.lastResult === "success";
+  } else {
+    if (!item.needsReview) throw new Error("没有待核对的记录");
+    item.needsReview = false;
+    item.reviewAccount = "";
+    delete item.pending;
+    if (task === core.TASK_ID) settings.broadcastNeedsPreparation = true;
   }
-  await chrome.storage.local.set(patch);
-  return settings;
+  await chrome.storage.local.set({ [core.SETTINGS_KEY]: settings, [core.STATE_KEY]: state });
+  return { ok: true };
 }
 
 function repeatsCsdnComment(text, comment) {
@@ -344,30 +368,28 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
       serializeCsdnScheduler(async () => {
         const { settings, state } = await readCsdnSchedulerStorage();
         if (settings.username && settings.username === message.previous) {
-          let changed = false;
-          for (const definition of csdnTaskCore().TASKS) {
-            if (!settings.enabled[definition.id]) continue;
-            settings.enabled[definition.id] = false;
-            state[definition.id].needsReview = false;
-            changed = true;
-          }
-          if (changed) await chrome.storage.local.set({ [csdnTaskCore().SETTINGS_KEY]: settings, [csdnTaskCore().STATE_KEY]: state });
+          // 老版本没有单独记下待核对的账号，切号前补记，避免新账号解除原账号的风险。
+          const core = csdnTaskCore();
+          const pending = core.TASKS.filter(({ id }) => state[id].needsReview && !state[id].reviewAccount);
+          for (const { id } of pending) state[id].reviewAccount = state[id].pending?.account || settings.username;
+          if (pending.length) await chrome.storage.local.set({ [core.STATE_KEY]: state });
+          await csdnScheduler.setSchedule(false, { broadcastNeedsPreparation: true });
         }
         return { ok: true };
       }).then(sendResponse, () => sendResponse({ ok: false }));
       return true;
     }
-    if (message?.type === "csdnia-task-set") {
+    if (message?.type === "csdnia-schedule-set") {
       serializeCsdnScheduler(async () => {
-        const task = String(message.task || "");
-        const settings = await saveCsdnTaskSetting(task, Boolean(message.enabled), message.login);
-        if (message.enabled) await kickCsdnScheduler({ prefer: task, adoptTabId: sender?.tab?.id });
-        else {
-          const { scheduler } = await readCsdnSchedulerStorage();
-          if (scheduler.activeTask === task && !scheduler.running) await writeCsdnScheduler(createPlatformScheduler.IDLE);
-        }
+        const settings = await setCsdnSchedule(message.enabled, message.login);
+        if (settings.scheduleEnabled) await kickCsdnScheduler({ adoptTabId: sender?.tab?.id });
         return { ok: true, settings };
       }).then(sendResponse).catch((error) => sendResponse({ ok: false, error: error?.message || "任务设置保存失败" }));
+      return true;
+    }
+    if (message?.type === "csdnia-review-task" && typeof message.reviewKey === "string") {
+      serializeCsdnScheduler(() => reviewCsdnTask(message.task, message.login, message))
+        .then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
       return true;
     }
     if (message?.type === "csdnia-task-run-now") {
@@ -456,7 +478,8 @@ if (typeof module === "object" && module.exports) {
     runCsdnTaskNow,
     updateCsdnTaskActivity,
     completeCsdnTaskCycle,
-    saveCsdnTaskSetting,
+    setCsdnSchedule,
+    reviewCsdnTask,
     readCsdnSchedulerStorage
   };
 }

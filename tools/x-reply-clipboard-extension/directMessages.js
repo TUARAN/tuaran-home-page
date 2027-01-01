@@ -235,7 +235,6 @@
     function assigned(plan) {
       const item = plan?.items?.["reply-dm"];
       return plan?.enabled && plan.current === "reply-dm"
-        && (plan.rules?.["reply-dm"]?.enabled || plan.manualFocusMode === "reply-dm")
         && !item?.blocked && !item?.manualStopped && !(Number(item?.resumeAt) > Date.now());
     }
 

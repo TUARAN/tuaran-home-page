@@ -7,6 +7,7 @@ import PersonaRolesTab from './PersonaRolesTab'
 import PlatformPicker, { useWorkbenchPlatform } from './PlatformPicker'
 import OpsFrame from './ops/OpsFrame'
 import PluginConsole from './ops/PluginConsole'
+import SchedulePool from './ops/SchedulePool'
 import { useSharedSession } from './sharedSession'
 import { call } from './api'
 import { workbenchPlatform } from '../../../lib/x/workbench/platforms.mjs'
@@ -26,11 +27,11 @@ function tabCopy(platform, tab) {
   const label = workbenchPlatform(platform).label
   if (tab === 'accounts') {
     return platform === 'x'
-      ? '绑定 X 账号并连接浏览器插件；角色、排班与动作明细都在 X 平台下查看。'
+      ? '绑定 X 账号并连接浏览器插件。在排班台查看各平台的候选任务和账号策略。'
       : `查看${label}插件现场、心跳与当前任务；${label}任务在已登录${label}页面的插件里运行，不绑定 X 账号。`
   }
   if (tab === 'roles') return '维护 X 账号在公开首页展示的定位、目标与回复语气。'
-  if (tab === 'schedule') return `查看${label}插件现场与各项任务的排班状态。`
+  if (tab === 'schedule') return 'X、掘金、小红书和 CSDN 按账号人设调度。仅展示近 5 分钟上报的任务池。'
   if (tab === 'events') return `按日期回看${label}插件确认执行的每一条动作。`
   return ''
 }
@@ -116,14 +117,14 @@ export default function OperatorClient() {
             <p className={s.opsHeroDesc}>{tabCopy(platform, current)}</p>
           </div>
           <div className={s.opsHeroChips} aria-label="后台范围">
-            <span>{platformMeta.label}</span>
-            {platform === 'x'
+            {current === 'schedule' ? <span>智能排班</span> : <span>{platformMeta.label}</span>}
+            {current === 'schedule' ? <span>全平台</span> : platform === 'x'
               ? <><span>账号与角色</span><span>插件配对</span><span>排班</span></>
               : <><span>插件状态</span><span>排班</span><span>动作明细</span></>}
           </div>
         </header>
       ) : null}
-      {ready && signedIn ? <PlatformPicker platform={platform} onChange={setPlatform} /> : null}
+      {ready && signedIn && current !== 'schedule' ? <PlatformPicker platform={platform} onChange={setPlatform} /> : null}
       {ready && signedIn && current === 'accounts' && platform === 'x' && (
         <>
           <p className={`${u.hint} ${s.opsLead}`}>绑定 X 账号、配对浏览器插件。六路角色可在「角色设定」维护，插件会同步站点人格；掘金与小红书按各自平台查看插件现场。</p>
@@ -138,7 +139,15 @@ export default function OperatorClient() {
         </>
       )}
       {ready && signedIn && current === 'roles' && isOwner && platform === 'x' && <PersonaRolesTab accounts={accounts} onAccounts={loadAccounts} />}
-      {ready && signedIn && current === 'schedule' && <PluginConsole view="schedule" platform={platform} />}
+      {ready && signedIn && isOwner && current === 'schedule' && (
+        <>
+          <SchedulePool />
+          <details className={s.scheduleControls}>
+            <summary>X 远程操作与指令记录</summary>
+            <PluginConsole view="schedule" platform="x" />
+          </details>
+        </>
+      )}
       {ready && signedIn && current === 'events' && <PluginConsole view="events" platform={platform} />}
     </OpsFrame>
   )

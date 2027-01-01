@@ -61,7 +61,7 @@
 .opsLinks a:hover { text-decoration: underline; }
 
 /* 插件控制台：每台设备一张卡，任务一行一个 */
-.consoleGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.consoleGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
 .consoleHead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .consoleWho { font-size: 15px; font-weight: 800; color: var(--ink); letter-spacing: -.01em; }
 .consoleMetaRow { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 4px 0 0; color: var(--sub); font-size: 12px; }
@@ -74,7 +74,6 @@
 .consoleTask:first-child { border-top: 0; }
 .consoleTaskName { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .consoleTaskState { flex: none; font-size: 11.5px; color: var(--sub); }
-.consoleJoin { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--sub); cursor: pointer; }
 .consoleCommands { list-style: none; margin: 0; padding: 0; font-size: 12.5px; color: var(--sub); }
 .consoleCommands li { padding: 6px 0; border-top: 1px solid var(--line); }
 .consoleCommands li:first-child { border-top: 0; }
@@ -99,4 +98,11 @@
   .bindForm input { flex: 1 1 8rem; }
   .pairCode { width: 100%; }
   .pairRevoke { margin-left: 0; }
+}
+
+.scheduleControls > summary { cursor: pointer; font-weight: 700; color: var(--accentInk); padding: 12px 0; }
+.scheduleControls[open] > summary { margin-bottom: 12px; }
+@media (max-width: 480px) {
+  .consoleTask { flex-wrap: wrap; }
+  .consoleTaskName { min-width: 7em; white-space: normal; }
 }

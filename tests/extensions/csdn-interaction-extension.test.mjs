@@ -54,7 +54,8 @@ test('CSDN migrates the exact old sample, pauses it and blocks stale custom link
   const old = core.DEFAULT_CONTENT.replace(core.ARTICLE_SLOT, '1. ' + url + '171943252\n2. ' + url + '171943296')
   const settings = core.normalizeSettings({ username: 'aifs2025', enabled: { broadcast: true }, content: old })
   assert.equal(settings.content, core.DEFAULT_CONTENT)
-  assert.equal(settings.enabled.broadcast, false)
+  assert.equal(settings.broadcastNeedsPreparation, true)
+  assert.equal(core.shouldRun('broadcast', settings, {}), false)
   const custom = { ...settings, content: '自定义 ' + old }
   assert.equal(core.normalizeSettings(custom).content, custom.content)
   assert.throws(() => core.fanBroadcastPayload(custom, []), /列表外/)
@@ -76,9 +77,9 @@ test('CSDN settings and state normalize safely', () => {
   assert.equal(core.normalizeState({ broadcast: { nextAt: '12', total: -3 } }).broadcast.total, 0)
   const task = core.TASKS[0]
   const only = (id) => Object.fromEntries(core.TASKS.map((item) => [item.id, item.id === id]))
-  assert.equal(core.nextDueTask({ settings: { enabled: only(task.id) }, state: {}, now: 100 }), task.id)
+  assert.equal(core.nextDueTask({ settings: { username: 'writer', enabled: only(task.id) }, state: {}, now: 100 }), task.id)
   assert.equal(core.nextDueTask({ settings: { enabled: Object.fromEntries(core.TASKS.map((item) => [item.id, false])) }, state: {}, now: 100 }), '')
-  assert.equal(core.nextDueTask({ settings: { enabled: only(task.id) }, state: { broadcast: { nextAt: 200 } }, now: 100 }), '')
+  assert.equal(core.nextDueTask({ settings: { username: 'writer', enabled: only(task.id) }, state: { broadcast: { nextAt: 200 } }, now: 100 }), core.ARTICLE_LIKE_TASK)
 })
 
 test('CSDN audience helpers map official response fields', () => {
@@ -140,7 +141,8 @@ test('CSDN extension panel is wired with three views, quota and settings', async
   assert.match(content, /XrcPanelShell\.navigation\("csdnia"/)
   assert.match(content, /PlatformBoard\.taskCards\(ui.taskCards/)
   assert.match(content, /csdnia-board-summary/)
-  assert.match(content, /csdnia-task-set/)
+  assert.match(content, /csdnia-schedule-set/)
+  assert.match(content, /csdnia-review-task/)
   assert.match(content, /csdnia-task-run-now|csdnia-task-resume/)
   assert.match(content, /v1\/task\/create/)
   assert.match(content, /v1\/task\/fans\/counts/)

@@ -316,6 +316,7 @@
     border-color: color-mix(in srgb, var(--board-accent) 30%, var(--board-line, #dee3eb));
   }
   & .ia-pool-status { margin-left: auto; font-size: 11px; color: var(--board-muted, #667085); }
+  & .ia-pool-card .ia-pool-strategy { color: inherit; }
   & .ia-pool-card:is([data-state="active"], [data-state="ready"]) .ia-pool-status {
     color: var(--board-accent); font-weight: 650;
   }
@@ -456,9 +457,9 @@
   }
 }
 
-/* X queue and library cards share their compact geometry with PlatformBoard. */
+/* X and PlatformBoard share the same compact geometry. */
 :is(#x-reply-clipboard-panel, .ia-tasks) {
-  --ia-task-columns: 16px minmax(0, 1fr);
+  --ia-task-columns: minmax(0, 1fr);
   --ia-task-gap: 5px;
   --ia-task-padding: 6px 7px;
   --ia-task-radius: 7px;
@@ -469,6 +470,15 @@
   --task-accent: var(--ia-chat-accent, #145dbf);
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0;
   & .ia-task-group { margin: 5px 0 1px; font-size: 12px; }
+  & .ia-schedule-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  & .ia-schedule-header small { flex-basis: 100%; overflow-wrap: anywhere; }
+  & .ia-schedule-header button {
+    padding: 5px 9px; border: 1px solid currentColor; border-radius: 8px;
+    font: inherit; font-size: 12px; color: var(--task-accent); background: transparent; cursor: pointer;
+  }
+  & .ia-schedule-header button:disabled { opacity: .55; cursor: default; }
+  &:not(.ia-unified) { --ia-task-columns: 16px minmax(0, 1fr); }
+  &.ia-unified .ia-task-controls button[hidden] { display: none; }
   & .ia-task {
     display: grid; grid-template-columns: var(--ia-task-columns); column-gap: var(--ia-task-gap);
     min-height: var(--ia-library-height); padding: var(--ia-task-padding); margin: 0;

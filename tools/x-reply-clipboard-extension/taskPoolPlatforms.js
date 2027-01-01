@@ -27,7 +27,7 @@
       if (matches(platform, "", reply.account)) fallback.account ||= reply.account;
       if (!matches(platform, expected, reply.account)) continue;
       let remaining = null;
-      if (platform === "csdn" && settings.enabled.broadcast && settings.username
+      if (platform === "csdn" && settings.scheduleEnabled && settings.username && !settings.broadcastNeedsPreparation
         && (!selection || selection.taskId === "broadcast")) {
         const quota = await scheduler.probe(tab.id, {
           type: "csdnia-pool-quota", account: reply.account, audience: settings.audience, fresh: Boolean(selection)
@@ -59,8 +59,7 @@
       nextAt = state[id + "NextAt"] || 0;
       lastRunAt = state[id + "LastRunAt"] || 0;
       lastResult = state[id + "Note"] || "";
-      review = state[id + "NeedsReview"] || state[id + "Pending"]?.sourceId
-        || (state.feedRun?.task === id && state.feedRun.phase === "submitted");
+      review = core.needsReview(id, state);
       if (id === "checkin") {
         const signed = state.checkinDay === core.dayKey(now);
         nextAt = signed ? 0 : state.checkinRetryAt || 0;
@@ -72,6 +71,7 @@
     if (platform === "csdn" && id === "broadcast") {
       if (!settings.username) reason = "请先绑定群发账号";
       else if (page.confirming) reason = "等待确认手动群发";
+      else if (settings.broadcastNeedsPreparation) reason = "请先重新准备群发";
       if (Number.isFinite(page.remaining) && page.audience === settings.audience) {
         quota = "剩余 " + page.remaining + " 次";
         quotaReached = page.remaining < 1;
@@ -106,13 +106,14 @@
     }
     const tasks = core.TASKS.map(({ id, label, category }) => {
       const status = taskStatus(platform, core, id, settings, state, page, now);
-      const enabled = Boolean(settings.enabled[id]);
+      const enabled = settings.scheduleEnabled;
       const active = stored.activeTask === id && Boolean(stored.running || scheduler.dispatchLeft(stored));
       const due = adapter.nextDue({ settings, state, now, prefer: id }) === id;
       const unavailable = enabled && !due && !status.quotaReached && status.nextAt <= now;
       const reason = status.reason || (unavailable ? "等待平台任务就绪" : "");
       return {
-        taskId: id, label, action: category, priority: priorities[category] || 5, enabled, active,
+        taskId: id, label, action: category, priority: priorities[category] || 5, active,
+        holdReason: enabled ? "" : "平台排班已暂停",
         phase: stored.running ? "running" : "starting", ...status,
         pageReady: page.pageReady, accountMatched: page.accountMatched,
         blocked: Boolean(reason), reason

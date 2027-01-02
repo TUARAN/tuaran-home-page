@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" aria-labelledby="title desc">
+  <title id="title">How far main is behind at each PR rate</title>
+  <desc id="desc">Simulated hours from a PR being ready to it reaching main, against PRs per hour, for four merge strategies. Groups in front of next stay near an hour behind to about 16 PRs an hour and keep working to 35 and 50 PRs an hour.</desc>
+  <style>
+    text { font-family: -apple-system, "Segoe UI", Arial, sans-serif; fill: #202634; }
+    .title { font-size: 22px; font-weight: 700; }
+    .tick, .axis { font-size: 15px; fill: #495363; }
+    .legend { font-size: 15px; }
+  </style>
+  <rect width="960" height="520" rx="8" fill="#ffffff"/>
+  <text x="80" y="38" class="title">Hours from ready to main, by load</text>
+  <line x1="80" x2="710" y1="450" y2="450" stroke="#e3e5ea"/>
+  <text x="70" y="455" text-anchor="end" class="tick">0.25</text>
+  <line x1="80" x2="710" y1="392.292761734272" y2="392.292761734272" stroke="#e3e5ea"/>
+  <text x="70" y="397.292761734272" text-anchor="end" class="tick">0.5</text>
+  <line x1="80" x2="710" y1="334.58552346854395" y2="334.58552346854395" stroke="#e3e5ea"/>
+  <text x="70" y="339.58552346854395" text-anchor="end" class="tick">1</text>
+  <line x1="80" x2="710" y1="276.87828520281596" y2="276.87828520281596" stroke="#e3e5ea"/>
+  <text x="70" y="281.87828520281596" text-anchor="end" class="tick">2</text>
+  <line x1="80" x2="710" y1="219.1710469370879" y2="219.1710469370879" stroke="#e3e5ea"/>
+  <text x="70" y="224.1710469370879" text-anchor="end" class="tick">4</text>
+  <line x1="80" x2="710" y1="161.46380867135986" y2="161.46380867135986" stroke="#e3e5ea"/>
+  <text x="70" y="166.46380867135986" text-anchor="end" class="tick">8</text>
+  <line x1="80" x2="710" y1="103.75657040563186" y2="103.75657040563186" stroke="#e3e5ea"/>
+  <text x="70" y="108.75657040563186" text-anchor="end" class="tick">16</text>
+  <line x1="80" x2="710" y1="70" y2="70" stroke="#e3e5ea"/>
+  <text x="70" y="75" text-anchor="end" class="tick">24</text>
+  <text x="80" y="474" text-anchor="middle" class="tick">0</text>
+  <text x="158.75" y="474" text-anchor="middle" class="tick">8</text>
+  <text x="237.5" y="474" text-anchor="middle" class="tick">16</text>
+  <text x="316.25" y="474" text-anchor="middle" class="tick">24</text>
+  <text x="395" y="474" text-anchor="middle" class="tick">32</text>
+  <text x="473.75" y="474" text-anchor="middle" class="tick">40</text>
+  <text x="552.5" y="474" text-anchor="middle" class="tick">48</text>
+  <text x="631.25" y="474" text-anchor="middle" class="tick">56</text>
+  <text x="710" y="474" text-anchor="middle" class="tick">64</text>
+  <path d="M99.7 426.0" fill="none" stroke="#8a8f98" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="99.7" cy="426.0" r="3.5" fill="#8a8f98"/>
+  <path d="M99.7 426.0L119.375 70" fill="none" stroke="#8a8f98" stroke-width="2" stroke-dasharray="4 5"/>
+  <path d="M112.375 63l14 14m0 -14l-14 14" stroke="#d92d20" stroke-width="3"/>
+  <line x1="740" x2="768" y1="84" y2="84" stroke="#8a8f98" stroke-width="3"/>
+  <text x="776" y="89" class="legend">One PR at a time into main</text>
+  <path d="M99.7 426.0L119.4 419.5L139.1 409.0L158.8 392.1L178.4 369.8L198.1 351.7L217.8 323.8L237.5 296.2L276.9 228.1L316.3 158.5" fill="none" stroke="#d9730d" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="99.7" cy="426.0" r="3.5" fill="#d9730d"/>
+  <circle cx="119.4" cy="419.5" r="3.5" fill="#d9730d"/>
+  <circle cx="139.1" cy="409.0" r="3.5" fill="#d9730d"/>
+  <circle cx="158.8" cy="392.1" r="3.5" fill="#d9730d"/>
+  <circle cx="178.4" cy="369.8" r="3.5" fill="#d9730d"/>
+  <circle cx="198.1" cy="351.7" r="3.5" fill="#d9730d"/>
+  <circle cx="217.8" cy="323.8" r="3.5" fill="#d9730d"/>
+  <circle cx="237.5" cy="296.2" r="3.5" fill="#d9730d"/>
+  <circle cx="276.9" cy="228.1" r="3.5" fill="#d9730d"/>
+  <circle cx="316.3" cy="158.5" r="3.5" fill="#d9730d"/>
+  <path d="M316.3 158.5L355.625 70" fill="none" stroke="#d9730d" stroke-width="2" stroke-dasharray="4 5"/>
+  <path d="M348.625 63l14 14m0 -14l-14 14" stroke="#d92d20" stroke-width="3"/>
+  <line x1="740" x2="768" y1="114" y2="114" stroke="#d9730d" stroke-width="3"/>
+  <text x="776" y="119" class="legend">next alone</text>
+  <path d="M99.7 368.3L119.4 366.3L139.1 364.2L158.8 358.8L178.4 353.2L198.1 347.8L217.8 341.0L237.5 328.0L276.9 292.2L316.3 255.9L355.6 229.6L395.0 183.6L434.4 102.3" fill="none" stroke="#3654c4" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="99.7" cy="368.3" r="3.5" fill="#3654c4"/>
+  <circle cx="119.4" cy="366.3" r="3.5" fill="#3654c4"/>
+  <circle cx="139.1" cy="364.2" r="3.5" fill="#3654c4"/>
+  <circle cx="158.8" cy="358.8" r="3.5" fill="#3654c4"/>
+  <circle cx="178.4" cy="353.2" r="3.5" fill="#3654c4"/>
+  <circle cx="198.1" cy="347.8" r="3.5" fill="#3654c4"/>
+  <circle cx="217.8" cy="341.0" r="3.5" fill="#3654c4"/>
+  <circle cx="237.5" cy="328.0" r="3.5" fill="#3654c4"/>
+  <circle cx="276.9" cy="292.2" r="3.5" fill="#3654c4"/>
+  <circle cx="316.3" cy="255.9" r="3.5" fill="#3654c4"/>
+  <circle cx="355.6" cy="229.6" r="3.5" fill="#3654c4"/>
+  <circle cx="395.0" cy="183.6" r="3.5" fill="#3654c4"/>
+  <circle cx="434.4" cy="102.3" r="3.5" fill="#3654c4"/>
+  <path d="M434.4 102.3L473.75 70" fill="none" stroke="#3654c4" stroke-width="2" stroke-dasharray="4 5"/>
+  <path d="M466.75 63l14 14m0 -14l-14 14" stroke="#d92d20" stroke-width="3"/>
+  <line x1="740" x2="768" y1="144" y2="144" stroke="#3654c4" stroke-width="3"/>
+  <text x="776" y="149" class="legend">Groups of 5, then next</text>
+  <path d="M99.7 368.3L119.4 366.3L139.1 364.2L158.8 358.8L178.4 353.2L198.1 347.8L217.8 341.0L237.5 334.4L276.9 322.7L316.3 312.5L355.6 304.3L395.0 273.4L434.4 224.1L473.8 185.4L513.1 133.2L552.5 102.9" fill="none" stroke="#0f8a5f" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="99.7" cy="368.3" r="3.5" fill="#0f8a5f"/>
+  <circle cx="119.4" cy="366.3" r="3.5" fill="#0f8a5f"/>
+  <circle cx="139.1" cy="364.2" r="3.5" fill="#0f8a5f"/>
+  <circle cx="158.8" cy="358.8" r="3.5" fill="#0f8a5f"/>
+  <circle cx="178.4" cy="353.2" r="3.5" fill="#0f8a5f"/>
+  <circle cx="198.1" cy="347.8" r="3.5" fill="#0f8a5f"/>
+  <circle cx="217.8" cy="341.0" r="3.5" fill="#0f8a5f"/>
+  <circle cx="237.5" cy="334.4" r="3.5" fill="#0f8a5f"/>
+  <circle cx="276.9" cy="322.7" r="3.5" fill="#0f8a5f"/>
+  <circle cx="316.3" cy="312.5" r="3.5" fill="#0f8a5f"/>
+  <circle cx="355.6" cy="304.3" r="3.5" fill="#0f8a5f"/>
+  <circle cx="395.0" cy="273.4" r="3.5" fill="#0f8a5f"/>
+  <circle cx="434.4" cy="224.1" r="3.5" fill="#0f8a5f"/>
+  <circle cx="473.8" cy="185.4" r="3.5" fill="#0f8a5f"/>
+  <circle cx="513.1" cy="133.2" r="3.5" fill="#0f8a5f"/>
+  <circle cx="552.5" cy="102.9" r="3.5" fill="#0f8a5f"/>
+  <path d="M552.5 102.9L591.875 70" fill="none" stroke="#0f8a5f" stroke-width="2" stroke-dasharray="4 5"/>
+  <path d="M584.875 63l14 14m0 -14l-14 14" stroke="#d92d20" stroke-width="3"/>
+  <line x1="740" x2="768" y1="174" y2="174" stroke="#0f8a5f" stroke-width="3"/>
+  <text x="776" y="179" class="legend">Groups of 10, then next</text>
+  <path d="M747 197l14 14m0 -14l-14 14" stroke="#d92d20" stroke-width="3"/>
+  <text x="776" y="209" class="legend">Cannot keep up</text>
+  <text x="395" y="504" text-anchor="middle" class="axis">PRs per hour</text>
+  <text transform="translate(24 260) rotate(-90)" text-anchor="middle" class="axis">Hours behind (log scale)</text>
+</svg>

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import vm from 'node:vm'
+import { mountTree } from './helpers/dom-tree.mjs'
 
 const require = createRequire(import.meta.url)
 const taxonomy = require('../../tools/x-reply-clipboard-extension/actionTaxonomy.js')
@@ -11863,58 +11864,6 @@ test('writes the phrase into Draft state and keeps Reply disabled until that wri
   assert.notEqual(seen[1], seen[0])
   for (let step = 1; step < seen.length; step += 1) assert.notEqual(seen[step], seen[step - 1])
 })
-
-function matchSelector(node, selector) {
-  return selector.split(',').some((part) => {
-    const text = part.trim()
-    if (!text) return false
-    if (text.startsWith('#')) return node.id === text.slice(1)
-    const tagMatch = text.match(/^([a-zA-Z][\w-]*)/)
-    let rest = text
-    if (tagMatch && !text.startsWith('[')) {
-      if (node.tag !== tagMatch[1]) return false
-      rest = text.slice(tagMatch[1].length)
-    }
-    const attrs = [...rest.matchAll(/\[([^\]=]+)(?:=(['"])(.*?)\2)?\]/g)]
-    if (rest.trim() && attrs.length === 0) return false
-    return attrs.every((match) => (match[3] == null ? node.getAttribute(match[1]) != null : node.getAttribute(match[1]) === match[3]))
-  })
-}
-
-function mountTree(spec, parent = null) {
-  const node = {
-    tag: spec.tag,
-    attrs: spec.attrs || {},
-    parentElement: parent,
-    nodeType: 1,
-    id: spec.attrs?.id || '',
-    children: [],
-  }
-  node.getAttribute = (name) => node.attrs[name] ?? null
-  node.matches = (selector) => matchSelector(node, selector)
-  node.querySelector = (selector) => {
-    for (const child of node.children) {
-      if (child.matches(selector)) return child
-      const found = child.querySelector(selector)
-      if (found) return found
-    }
-    return null
-  }
-  node.querySelectorAll = (selector) => node.children.flatMap((child) => [
-    ...(child.matches(selector) ? [child] : []),
-    ...child.querySelectorAll(selector),
-  ])
-  node.closest = (selector) => {
-    let current = node
-    while (current) {
-      if (current.matches?.(selector)) return current
-      current = current.parentElement
-    }
-    return null
-  }
-  node.children = (spec.children || []).map((child) => mountTree(child, node))
-  return node
-}
 
 function loadSidebarMountPoint(source) {
   const start = source.indexOf('const SIDEBAR_MODULE_SELECTOR')

@@ -8,7 +8,7 @@ test('导航打开、双向循环、嵌套搜索、退出、恢复焦点和滚�
   const desktop = new EventTarget()
   const item = () => ({ tabIndex: 0, getClientRects: () => [1], focus() { doc.activeElement = this } })
   const opener = { ...item(), isConnected: true }, first = item(), last = item()
-  const drawer = { querySelectorAll: () => [{ ...item(), disabled: true }, first, last] }
+  const drawer = { ...item(), tabIndex: -1, querySelectorAll: () => [{ ...item(), disabled: true }, first, last] }
   let closed = 0
   const release = bindDrawer(drawer, opener, () => closed++, doc, desktop)
   const press = (key, shiftKey = false, handled = false) => {
@@ -16,6 +16,8 @@ test('导航打开、双向循环、嵌套搜索、退出、恢复焦点和滚�
     if (handled) event.preventDefault()
     doc.dispatchEvent(event)
   }
+  assert.equal(doc.activeElement, drawer)
+  press('Tab')
   assert.equal(doc.activeElement, first)
   assert.equal(doc.body.style.overflow, 'hidden')
   press('Tab', true)

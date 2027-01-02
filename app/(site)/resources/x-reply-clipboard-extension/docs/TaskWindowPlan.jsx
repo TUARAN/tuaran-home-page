@@ -1,15 +1,51 @@
 'use client'
 
 import Image from 'next/image'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 
 /** 真实面板截图按版本归档；数组首项为默认展示的最新版。旧版文件保留，勿覆盖删除。 */
 const PANEL_SHOT_VERSIONS = [
   {
+    version: '6.2.1',
+    label: 'v6.2.1',
+    capturedAt: '2027-01-02',
+    shots: [
+      {
+        id: 'pool',
+        step: '01',
+        label: '统一任务池',
+        src: '/images/x-reply-clipboard-extension/panel-v6.2.1-pool.webp',
+        width: 916,
+        height: 1464,
+        title: '从七类动作找任务',
+        caption: '顶部的 21 项只算 X。展开统一任务池，能看到各平台共 36 项互动任务，另有 1 项账号维护。按动作、平台或账号筛选只改变显示范围。',
+      },
+      {
+        id: 'strategy',
+        step: '02',
+        label: '账号策略',
+        src: '/images/x-reply-clipboard-extension/panel-v6.2.1-strategy.webp',
+        width: 916,
+        height: 1464,
+        title: '展开「对话」，对照评论策略',
+        caption: '筛选「对话」和 X，展开「评论」。两项任务的基础优先级都是 8，账号偏好都加了 4 分。等待时长不同，动态分也会不同。',
+      },
+      {
+        id: 'task',
+        step: '03',
+        label: '任务详情',
+        src: '/images/x-reply-clipboard-extension/panel-v6.2.1-task.webp',
+        width: 916,
+        height: 1464,
+        title: '查看任务进度和当日数据',
+        caption: '收起任务池，按日期查确认成功的次数。点任务卡的「查看」就能展开当前状态，再点「查看规则」跳到对应章节。',
+      },
+    ],
+  },
+  {
     version: '4.15.60',
     label: 'v4.15.60',
     capturedAt: '2026-11-16',
-    latest: true,
     shots: [
       {
         id: 'schedule-desk',
@@ -39,7 +75,6 @@ const PANEL_SHOT_VERSIONS = [
     version: '4.3.24',
     label: 'v4.3.24',
     capturedAt: '2026-11-02',
-    latest: false,
     shots: [
       {
         id: 'schedule-desk',
@@ -67,138 +102,98 @@ const PANEL_SHOT_VERSIONS = [
   },
 ]
 
-function PhoneFrame({ shot, active }) {
-  return (
-    <div
-      className={`relative mx-auto overflow-hidden rounded-[28px] border bg-[color-mix(in_srgb,var(--site-panel)_92%,#0f172a)] p-2 shadow-[0_22px_60px_color-mix(in_srgb,var(--site-shadow)_18%,transparent)] transition ${
-        active
-          ? 'border-[color-mix(in_srgb,var(--site-green)_55%,var(--site-line))] ring-2 ring-[color-mix(in_srgb,var(--site-green)_28%,transparent)]'
-          : 'border-[var(--site-line)]'
-      }`}
-    >
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center pt-3" aria-hidden="true">
-        <span className="h-1.5 w-16 rounded-full bg-black/35" />
-      </div>
-      <div className="overflow-hidden rounded-[22px] bg-[var(--site-panel)]">
-        <Image
-          src={shot.src}
-          alt={`${shot.title}：${shot.caption}`}
-          width={shot.width}
-          height={shot.height}
-          sizes="(max-width: 768px) 78vw, 240px"
-          className="block h-auto w-full"
-          unoptimized
-        />
-      </div>
-    </div>
-  )
-}
-
 export default function TaskWindowPlan() {
-  const [versionId, setVersionId] = useState(PANEL_SHOT_VERSIONS[0].version)
+  const [versionIndex, setVersionIndex] = useState(0)
   const [selected, setSelected] = useState(0)
-
-  const version = useMemo(
-    () => PANEL_SHOT_VERSIONS.find((item) => item.version === versionId) || PANEL_SHOT_VERSIONS[0],
-    [versionId],
-  )
-  const shots = version.shots
-  const activeShot = shots[Math.min(selected, shots.length - 1)] || shots[0]
-
-  function onVersionChange(nextVersion) {
-    setVersionId(nextVersion)
-    setSelected(0)
-  }
+  const version = PANEL_SHOT_VERSIONS[versionIndex]
+  const activeShot = version.shots[selected]
+  const latest = versionIndex === 0
 
   return (
     <figure
-      className="overflow-hidden rounded-2xl border border-[var(--site-line)] bg-[radial-gradient(120%_80%_at_50%_0%,color-mix(in_srgb,var(--site-green)_10%,transparent),transparent_55%),color-mix(in_srgb,var(--site-panel-strong)_90%,transparent)]"
+      className="m-0 overflow-hidden rounded-2xl border border-[var(--site-line)] bg-[var(--site-panel)]"
       aria-labelledby="task-window-plan-title"
     >
-      <div className="border-b border-[var(--site-line)] px-4 py-4 md:px-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--site-green)_28%,var(--site-line))] bg-[color-mix(in_srgb,var(--site-green)_8%,var(--site-panel))] py-0.5 pl-2 pr-1.5 text-[10px] font-semibold text-[var(--site-green)]">
-            <span className="whitespace-nowrap">真实面板</span>
-            <select
-              aria-label="面板截图版本"
-              value={version.version}
-              onChange={(event) => onVersionChange(event.target.value)}
-              className="max-w-[9.5rem] cursor-pointer appearance-none rounded-full border-0 bg-transparent py-0.5 pl-1 pr-5 text-[10px] font-semibold text-[var(--site-green)] outline-none"
-              style={{
-                backgroundImage:
-                  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%232f6b4f' d='M1 1l4 4 4-4'/%3E%3C/svg%3E\")",
-                backgroundRepeat: 'no-repeat',
-                backgroundPosition: 'right 4px center',
-              }}
-            >
-              {PANEL_SHOT_VERSIONS.map((item) => (
-                <option key={item.version} value={item.version}>
-                  {item.label}
-                  {item.latest ? ' · 最近实拍' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <span className="text-[11px] text-[var(--site-faint)]">一账号一页签 · 串行轮班</span>
+      <figcaption className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--site-line)] px-4 py-3 md:px-5">
+        <div>
+          <h3 id="task-window-plan-title" className="m-0 text-[15px] font-semibold text-[var(--site-ink)]">
+            {latest ? '图 6-2 · v6 插件看板' : '旧版面板长什么样'}
+          </h3>
+          <p className="m-0 mt-1 text-xs text-[var(--site-muted)]">
+            真实面板 · {version.capturedAt} 实拍{latest ? ' · 本地测试版，账号已脱敏' : ' · 历史版本'}
+          </p>
         </div>
-        <h4 id="task-window-plan-title" className="mt-2 text-[15px] font-semibold text-[var(--site-ink)]">
-          旧版面板长什么样
-        </h4>
-        <p className="mt-1 max-w-2xl text-[12px] leading-5 text-[var(--site-muted)]">
-          这些 v4 截图保留了当时的逐项勾选和拖拽操作。v6 改为按账号人设自动选择，当前看板见<a href="#tasks">第八章</a>。
-        </p>
-      </div>
-
-      <div className="space-y-5 p-3.5 md:p-5">
-        <div className="flex flex-wrap gap-1.5 lg:hidden" role="tablist" aria-label="面板截图">
-          {shots.map((item, index) => (
-            <button
-              key={`${version.version}-${item.id}`}
-              type="button"
-              role="tab"
-              aria-selected={selected === index}
-              onClick={() => setSelected(index)}
-              className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
-                selected === index
-                  ? 'border-[var(--site-green)] bg-[var(--site-green)] text-white'
-                  : 'border-[var(--site-line)] bg-[var(--site-panel)] text-[var(--site-muted)]'
-              }`}
-            >
-              {item.step} · {item.label}
-            </button>
+        <select
+          aria-label="面板截图版本"
+          className="cursor-pointer rounded-lg border border-[var(--site-line)] bg-[var(--site-panel)] px-2 py-1.5 text-xs font-medium text-[var(--site-ink)] focus-visible:outline-[var(--site-green)]"
+          value={versionIndex}
+          onChange={(event) => {
+            setVersionIndex(Number(event.target.value))
+            setSelected(0)
+          }}
+        >
+          {PANEL_SHOT_VERSIONS.map((item, index) => (
+            <option key={item.version} value={index}>
+              {item.label}{index === 0 ? ' · 最新实拍' : ' · 历史'}
+            </option>
           ))}
-        </div>
-
-        <div className="mx-auto max-w-[320px] lg:hidden" aria-live="polite">
-          <PhoneFrame shot={activeShot} active />
-          <div className="mt-3 px-1">
-            <div className="flex items-baseline gap-2">
-              <span className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[var(--site-faint)]">{activeShot.step}</span>
-              <strong className="text-[13px] text-[var(--site-ink)]">{activeShot.title}</strong>
-            </div>
-            <p className="mt-1 text-[11px] leading-5 text-[var(--site-muted)]">{activeShot.caption}</p>
-          </div>
-        </div>
-
-        <div className="hidden gap-6 lg:grid lg:grid-cols-2">
-          {shots.map((shot) => (
-            <div key={`${version.version}-${shot.id}`}>
-              <PhoneFrame shot={shot} active={false} />
-              <div className="mt-3 px-1">
-                <div className="flex items-baseline gap-2">
-                  <span className="font-mono text-[10px] font-semibold tracking-[0.14em] text-[var(--site-faint)]">{shot.step}</span>
-                  <strong className="text-[13px] text-[var(--site-ink)]">{shot.title}</strong>
-                </div>
-                <p className="mt-1 text-[11px] leading-5 text-[var(--site-muted)]">{shot.caption}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <figcaption className="border-t border-[var(--site-line)] px-4 py-3 text-[11px] leading-5 text-[var(--site-faint)] md:px-5">
-        若本地面板与截图不一致，以你当前加载的扩展版本为准。实拍按版本号归档，旧图保留，可用上方下拉对照。
+        </select>
       </figcaption>
+
+      <div className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.16fr)]">
+        <div className="min-w-0 p-3 md:self-center md:p-5">
+          <p className="m-0 mb-3 hidden text-sm font-medium text-[var(--site-ink)] md:block">
+            {latest ? '在插件底部点「看板」' : '旧版操作对照'}
+          </p>
+          <div className="flex gap-1.5 md:flex-col md:gap-3" role="group" aria-label="面板截图">
+            {version.shots.map((shot, index) => (
+              <button
+                key={shot.id}
+                type="button"
+                aria-pressed={selected === index}
+                onClick={() => setSelected(index)}
+                className={`min-w-0 flex-1 rounded-xl border px-1 py-2 text-center transition-colors focus-visible:outline-[var(--site-green)] md:p-3 md:text-left ${
+                  selected === index
+                    ? 'border-[var(--site-green)] bg-[color-mix(in_srgb,var(--site-green)_7%,var(--site-panel))]'
+                    : 'border-[var(--site-line)] hover:border-[var(--site-green)]'
+                }`}
+              >
+                <span className="flex flex-col items-center gap-1 md:flex-row md:gap-2">
+                  <span className="font-mono text-[11px] font-semibold text-[var(--site-green)]">{shot.step}</span>
+                  <strong className="text-xs text-[var(--site-ink)] md:text-sm">{shot.label}</strong>
+                </span>
+                <span className="mt-1.5 hidden text-[13px] leading-6 text-[var(--site-muted)] md:block">{shot.caption}</span>
+              </button>
+            ))}
+          </div>
+          <p aria-live="polite" className="m-0 mt-3 text-[13px] leading-6 text-[var(--site-muted)] md:hidden">{activeShot.caption}</p>
+          <p className="m-0 mt-4 hidden text-xs leading-5 text-[var(--site-faint)] md:block">
+            {latest ? '切换实拍查看细节，排班规则见' : '旧版勾选和拖拽仅供对照。现行规则见'}<a className="underline underline-offset-2" href="#tasks">第八章</a>。
+          </p>
+        </div>
+
+        <div className="flex min-w-0 items-center justify-center bg-[color-mix(in_srgb,var(--site-green)_6%,var(--site-panel))] p-3 md:p-5">
+          <a
+            href={activeShot.src}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block w-full max-w-[420px] cursor-zoom-in overflow-hidden rounded-xl border border-[var(--site-line)] shadow-md"
+            aria-label={`在新标签页放大${activeShot.title}截图`}
+          >
+            <Image
+              src={activeShot.src}
+              alt={`${version.label} · ${activeShot.title}`}
+              width={activeShot.width}
+              height={activeShot.height}
+              unoptimized
+              className="block h-auto w-full"
+            />
+          </a>
+        </div>
+      </div>
+      <p className="m-0 border-t border-[var(--site-line)] px-4 py-2.5 text-xs leading-5 text-[var(--site-muted)] md:px-5">
+        点击截图可查看原图。截图按版本号归档，次数和状态仅代表拍摄当时的记录。
+      </p>
     </figure>
   )
 }

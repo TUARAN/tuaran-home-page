@@ -170,3 +170,30 @@ test('跨平台具体规则落在对应的共性任务下面', () => {
     assert.ok(github.includes(`ruleId: "${taxonomy.taskFamily('github', task).anchor}"`))
   }
 })
+
+test('第六章目录、Harness 结构图和真实面板指向 v6 资源', async () => {
+  const { default: sharp } = await import('sharp')
+  const practice = BOOK_GROUPS.find(group => group.id === 'practice')
+  assert.ok(practice.items.some(item => item.id === 'system-architecture-v6'))
+  const figure = 'system-architecture-v6-harness'
+  const dir = 'public/images/x-reply-clipboard-extension/'
+  const svg = read(dir + figure + '.svg')
+  for (const { label } of taxonomy.CATEGORIES) assert.ok(svg.includes(label), label)
+  for (const marker of ['一个执行位', 'taskPool.snapshot', 'taskPool.next', '平台执行器', '回执']) {
+    assert.ok(svg.includes(marker), marker)
+  }
+  for (const ext of ['png', 'svg']) assert.ok(manual.includes('href="/' + dir.slice(7) + figure + '.' + ext + '"'))
+  const image = manual.match(/src="([^"]+system-architecture-v6-harness\.png)"[\s\S]*?width=\{(\d+)\} height=\{(\d+)\}/)
+  assert.ok(image)
+
+  const gallery = read('app/(site)/resources/x-reply-clipboard-extension/docs/TaskWindowPlan.jsx')
+  const shots = [...gallery.matchAll(/src: '([^']+\.webp)',\s*width: (\d+),\s*height: (\d+),/g)]
+  assert.deepEqual(shots.slice(0, 3).map(shot => shot[1].split('/').pop()), [
+    'panel-v6.2.1-pool.webp', 'panel-v6.2.1-strategy.webp', 'panel-v6.2.1-task.webp',
+  ])
+  assert.match(gallery, /href=\{activeShot.src\}/)
+  for (const [, path, width, height] of [image, ...shots]) {
+    const meta = await sharp(readFileSync(new URL('../public' + path, import.meta.url))).metadata()
+    assert.deepEqual([meta.width, meta.height], [+width, +height], path)
+  }
+})

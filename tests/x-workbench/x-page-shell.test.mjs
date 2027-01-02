@@ -98,10 +98,13 @@ test('首页账号卡按账号使用真实头像，加载失败恢复对应机�
   assert.match(avatar, /viewBox="0 0 48 48"/)
 })
 
-test('实践篇收录 v5 Harness 结构图且不标为测试版', async () => {
+test('实践篇默认展示 v6 Harness，保留旧链接并区分对话协议', async () => {
   const source = await page('(site)/resources/x-reply-clipboard-extension/docs/ManualChapters.jsx')
-  assert.match(source, /system-architecture-v5-harness\.png/)
-  assert.match(source, /系统结构图 · v5 智能体 Harness/)
-  assert.doesNotMatch(source, /5\.0 起 · 本地测试/)
-  assert.match(source, /summary="Harness v3：原则、账号人格、记忆、上下文与协同（v5\.4 起，结构见图 6-1）"/)
+  const flow = source.slice(source.indexOf('<Section id="flow"'), source.indexOf('<Section id="states"'))
+  assert.match(flow, /id="system-architecture-v5"/)
+  assert.match(flow, /id="system-architecture-v6"[^>]*>系统结构图 · v6 智能体 Harness/)
+  assert.match(flow, /xrc-harness\/v3/)
+  assert.match(flow, /<details[\s\S]+system-architecture-v5-harness\.png[\s\S]+system-architecture-v4\.png/)
+  assert.doesNotMatch(flow, /src="[^"]*system-architecture-v[45]/)
+  assert.match(source, /id="agent-rules"[\s\S]+href="#system-architecture-v6"/)
 })

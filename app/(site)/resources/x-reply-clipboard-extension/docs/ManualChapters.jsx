@@ -297,29 +297,39 @@ export function PracticeChapters() {
           </Section>
 
           <Section id="flow" number={6} title="运行与任务窗口" summary="从统一任务池到平台执行页，如何查看进度、等待与恢复">
-            <p>协调器为同一浏览器配置文件中的统一任务池安排一个执行位。每次按账号策略选出一项任务，交给对应的执行页。以 X 为例，多个动作复用同一页签，当前任务让位后才重新选择。各项规则见<a href="#tasks">第八章</a>。</p>
-            <div id="system-architecture" className="scroll-mt-24 space-y-5 rounded-2xl border border-[var(--site-line)] bg-[var(--site-panel)] p-4 md:p-5">
-              <div id="system-architecture-v5" className="scroll-mt-24 space-y-3">
-                <h3 className="m-0 text-[15px] font-semibold text-[var(--site-ink)]">系统结构图 · v5 智能体 Harness</h3>
-                <p className="m-0 text-[13px] leading-6">v5 在 v4 单页签底座上把面板主界面收成对话框。内容页经 <code className="text-[12px]">xrc-agent-harness</code> 把站长的话交给扩展后台；后台用 Harness v3 组上下文（八条原则、角色、按账号的人格与记忆、滚动摘要），在步数与时间预算内调用只读工具读排班、今日数据、报警与调度记录，再规划回答或提出「暂停全部」「开始全部」「记住」。写操作只出确认卡片，确认后走与排班台相同的命令路由。规划模型回退 DeepSeek → B.AI → MobileOffice → NAS，与评论、发帖执行任务时的模型链路分开，两套提示词互不读取。</p>
-                <figure className="m-0">
-                  <a href="/images/x-reply-clipboard-extension/system-architecture-v5-harness.png" target="_blank" rel="noopener noreferrer" className="block overflow-x-auto rounded-xl border border-[var(--site-line)] bg-white" aria-label="打开 v5 智能体 Harness 结构图原图">
-                    <Image src="/images/x-reply-clipboard-extension/system-architecture-v5-harness.png" alt="v5 对话 Harness：面板、后台规划、只读工具、确认写操作，以及独立的任务执行与回执链路" width={5968} height={1960} className="h-auto w-full min-w-[840px]" sizes="(min-width: 1024px) 900px, 100vw" />
-                  </a>
-                  <figcaption className="mt-2 text-[12px] leading-6 text-[var(--site-faint)]">图 6-1 · 依据本地源码 v{SOURCE_VERSION} 梳理的 v5 智能体层与 v4 执行底座。上方为 Harness v3 规划循环；下方虚线框为 v4 单页签与任务引擎 v6。箭头表示调用或回传，不表示每个动作都经过规划模型。窄屏可横向滚动，点击可查看原图；可编辑源文件为同目录 <code className="text-[11px]">system-architecture-v5-harness.svg</code>。</figcaption>
-                </figure>
+            <p>看板上有几十项任务，为什么一次只跑一项？同一浏览器配置文件里，X、掘金、小红书和 CSDN 共用一个执行位。协调器等当前任务让出位置，再从统一任务池里选下一项。<a href="#task-window-plan">看插件实拍</a>，或到<a href="#tasks">第八章</a>查具体规则。</p>
+            <div id="system-architecture" className="scroll-mt-24 space-y-4">
+              {/* Preserve links from older installed extensions. */}
+              <div id="system-architecture-v5" className="scroll-mt-24">
+                <h3 id="system-architecture-v6" className="m-0 scroll-mt-24 text-[15px] font-semibold text-[var(--site-ink)]">系统结构图 · v6 智能体 Harness</h3>
               </div>
-              <div className="space-y-3 border-t border-[var(--site-line)] pt-4">
-                <h3 className="m-0 text-[15px] font-semibold text-[var(--site-ink)]">系统结构图 · v4 单页签底座</h3>
-                <p className="m-0 text-[13px] leading-6">以 X 为例：使用者在 X 页面内操作面板；扩展后台保存各项任务的排班状态与闹钟，安排同一账号的共享执行页签。执行页签读取 X 页面内容并执行已启动的任务；任务侧 AI 按固定顺序尝试 DeepSeek、B.AI、NAS 或本地桥接 MobileOffice。动作结果先记在本地，再经 2aran.com 回执 API 写入 D1；站长后台可通过回执链路下发启动、暂停和更新等指令。</p>
-                <figure className="m-0">
-                  <a href="/images/x-reply-clipboard-extension/system-architecture-v4.png" target="_blank" rel="noopener noreferrer" className="block overflow-x-auto rounded-xl border border-[var(--site-line)] bg-white" aria-label="打开 v4 单页签底座结构图原图">
-                    <Image src="/images/x-reply-clipboard-extension/system-architecture-v4.png" alt="X 大互动智能体的面板、扩展后台、任务排班、X 执行页签、模型服务、本地回执、站点 API、D1 与站长后台之间的数据流" width={2984} height={804} className="h-auto w-full min-w-[840px]" sizes="(min-width: 1024px) 900px, 100vw" />
-                  </a>
-                  <figcaption className="mt-2 text-[12px] leading-6 text-[var(--site-faint)]">图 6-2 · v4 执行与回执底座；v5.1 起调度判断抽成任务引擎 v6。对话 Harness 只读本层状态，不改变图中的回执与远程指令路径。</figcaption>
-                </figure>
-                <p className="m-0 text-[12px] leading-6 text-[var(--site-faint)]">X 的回复私信与其他平台的对话任务一起参与选择。发帖任务先核对当前账号的市场和语言，避免发错语言。</p>
+              <figure className="m-0">
+                <a href="/images/x-reply-clipboard-extension/system-architecture-v6-harness.png" target="_blank" rel="noopener noreferrer" className="block cursor-zoom-in overflow-hidden rounded-xl border border-[var(--site-line)]" aria-label="在新标签页放大 v6 Harness 结构图">
+                  <Image
+                    src="/images/x-reply-clipboard-extension/system-architecture-v6-harness.png"
+                    alt="自动排班从七类动作中筛出可执行任务。Harness 选一个序号，平台执行器复核并回传结果。右侧对话助手可查任务和回执，操作提议需用户确认。"
+                    width={2160} height={1708} unoptimized className="block h-auto w-full"
+                  />
+                </a>
+                <figcaption className="mt-2 flex flex-wrap justify-between gap-x-4 text-[12px] leading-6 text-[var(--site-muted)]">
+                  <span>图 6-1 · v6 自动排班与面板对话。点图可放大。</span>
+                  <a href="/images/x-reply-clipboard-extension/system-architecture-v6-harness.svg" target="_blank" rel="noopener noreferrer">查看矢量图 ↗</a>
+                </figcaption>
+              </figure>
+              <div className="space-y-2 text-[13px] leading-6">
+                <p><strong>排班怎么选？</strong> 例如，账号优先回复咨询，评论还在冷却，掘金文章点赞已经到期。协调器先排除冷却中的评论。模型只从就绪项中选一个序号，超过 6 秒或选择失效时，协调器按动态分从仍然就绪的原候选中选择。平台执行器再核对账号和目标，结果不明时本轮不再派第二项。</p>
+                <p><strong>怎么查进度？</strong> 在「对话」里问「下一项是什么」，助手可以读取任务池和最近回执。候选会随执行条件改变，只有确认成功的动作才计入次数。对话沿用 <code className="text-[12px]">xrc-harness/v3</code> 协议，权限和记忆规则见<a href="#agent-rules">第十一章</a>。</p>
               </div>
+              <details className="text-[12px] leading-6 text-[var(--site-muted)]">
+                <summary className="cursor-pointer">查看历版结构图</summary>
+                <div className="mt-1 flex flex-wrap gap-x-5">
+                  <a href="/images/x-reply-clipboard-extension/system-architecture-v5-harness.png" target="_blank" rel="noopener noreferrer">v5 对话规划 ↗</a>
+                  <a href="/images/x-reply-clipboard-extension/system-architecture-v4.png" target="_blank" rel="noopener noreferrer">v4 单页签排班 ↗</a>
+                </div>
+              </details>
+            </div>
+            <div id="task-window-plan" className="scroll-mt-24">
+              <TaskWindowPlan />
             </div>
             <h3 className="pt-2 text-[15px] font-semibold text-[var(--site-ink)]">X 如何参与智能排班</h3>
             <p className="text-[var(--site-ink)]">每个浏览器配置文件共用一个执行位。后台先核对当前登录账号和可用页面，再按人设、基础优先级和等待时长选择。没有任务就绪时，等待下轮检查。</p>
@@ -337,9 +347,6 @@ export function PracticeChapters() {
               <li>单项冷却时先持久化恢复时间，再让执行页签轮给其他已到期的任务。评论三项共用疑似自动化冷却，连续受限依次等待 1、2、4、8 小时，此后保持 8 小时；冷却中手动点启动也不能清除截止时间。页内上报明确限制和截止时间后即让出执行位，其他到期任务继续排班。冷却到期后重新入队，成功评论会清除连续受限计数。评论任务启动未确认时显示最近原因与重试时间，连续 3 次启动失败后停止该项自动重试。若没有其他可运行项，排班显示各项等待原因。手动停止会取消对应任务的自动重试。</li>
               <li>回复和发帖的普通排程可点“立即开始”；疑似自动化冷却期间，该按钮用于停止任务，不能跳过风控等待。</li>
             </ul>
-            <div id="task-window-plan" className="scroll-mt-24">
-              <TaskWindowPlan />
-            </div>
             <div className="rounded-xl border border-[var(--site-line)] bg-[var(--site-panel)] p-4">
               <h3 className="text-[14px] font-semibold text-[var(--site-ink)]">排班边界</h3>
               <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-[12px] leading-6">
@@ -806,8 +813,8 @@ export function PracticeChapters() {
             </ul>
           </Section>
 
-          <Section id="agent-rules" number={11} title="智能体规则" summary="Harness v3：原则、账号人格、记忆、上下文与协同（v5.4 起，结构见图 6-1）">
-            <p>对话里的大互动智能体负责规划和解释：读取排班、今日数据、报警和调度记录，说清插件在做什么，必要时建议暂停或开始。写评论、发帖用的是另一条模型链路和另一套提示词，两者互不读取。</p>
+          <Section id="agent-rules" number={11} title="智能体规则" summary="v6 面板的对话协议、账号人格、记忆与权限">
+            <p><a href="#system-architecture-v6">图 6-1</a> 右侧是对话助手。它按 Harness v3 协议读取排班、今日数据、报警和调度记录，解释正在做什么，必要时建议暂停或开始。评论和发帖由平台任务单独生成，使用独立的提示词。</p>
 
             <div id="agent-principles" className="scroll-mt-24 space-y-3">
               <h3 className="m-0 text-[15px] font-semibold text-[var(--site-ink)]">原则与优先级</h3>
@@ -881,9 +888,9 @@ export function PracticeChapters() {
             <div id="agent-collaboration" className="scroll-mt-24 space-y-3">
               <h3 className="m-0 text-[15px] font-semibold text-[var(--site-ink)]">协同规则</h3>
               <ul className="list-disc space-y-2 pl-5">
-                <li>站长决定所有写操作。智能体只读工具自动运行；暂停全部、开始全部、写入记忆只出确认卡片，同一张卡片只执行一次。</li>
+                <li>对话中的只读工具可以自动查询。助手提议暂停全部、开始全部或写入记忆时，先由你确认。同一张卡片只执行一次。</li>
                 <li>任务引擎负责执行，智能体不直接点 X 页面。暂停或开始经同一条命令路由交给排班，和在排班台点按钮一样。</li>
-                <li>一个账号一个执行页签；一个面板同一时间只跑一轮对话，回复回来前不接受下一句。</li>
+                <li>统一任务池在同一浏览器配置文件中共用一个执行位。X 的任务复用一个执行页签。每个面板同时只处理一轮对话。</li>
                 <li>记忆写明来源：站长写入，或智能体提议、站长确认。删除只删当前账号的那一条。</li>
                 <li>运行通知进「运行动态」，不写进会话，也不进摘要。</li>
                 <li>模型回的步骤读不出来（包在代码块里、夹着说明文字）时，先从回复里找完整的 JSON 对象；仍读不出就把收到的开头发回去要求重答一次，不占步数，两次都读不出才算失败。</li>

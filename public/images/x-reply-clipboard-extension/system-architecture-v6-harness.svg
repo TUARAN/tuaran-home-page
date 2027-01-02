@@ -1,0 +1,90 @@
+<svg width="1080" height="854" viewBox="0 0 1080 854" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">大互动智能体 v6 · Harness 结构</title>
+  <desc id="desc">每个浏览器配置文件有一个执行位。四个平台的任务先核对条件，模型从候选中选一项，平台执行器复核并执行，结果写回看板。对话助手读取任务池和记录，涉及暂停、开始或记忆的提议由用户确认。</desc>
+  <defs>
+    <style>
+      text { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; fill: #173932; }
+      .title { font-size: 34px; font-weight: 650; fill: #fffdf7; }
+      .subtitle { font-size: 19px; fill: #d2e8df; }
+      .section { font-size: 23px; font-weight: 600; }
+      .h { font-size: 22px; font-weight: 600; }
+      .body { font-size: 19px; fill: #38544e; }
+      .note { font-size: 17px; fill: #506963; }
+      .code { font-family: Menlo, Consolas, monospace; font-size: 16px; fill: #31685b; }
+      .num { font-family: Menlo, Consolas, monospace; font-size: 18px; font-weight: 700; fill: white; text-anchor: middle; }
+      .line { fill: none; stroke: #297c65; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+      .icon { fill: none; stroke: #276b5b; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+      .card { fill: white; stroke: #c6d9d0; stroke-width: 1.5; }
+    </style>
+    <g id="down" class="line"><path d="M0 0v16m-6-6 6 6 6-6"/></g>
+    <g id="next" fill="none" stroke="#a96a25" stroke-width="2.2" stroke-linecap="round"><path d="M0 0v18m-5-5 5 5 5-5"/></g>
+  </defs>
+  <rect width="1080" height="854" fill="#f7f9f6"/>
+  <path fill="#103e34" d="M0 0h1080v108H0z"/>
+  <g transform="translate(36 34)" fill="none" stroke="#a0e9be" stroke-linecap="round" stroke-width="3">
+    <rect x="1" y="1" width="39" height="29" rx="9"/><path d="M11 31v8l10-8m-8-17h1m12 0h1"/>
+  </g>
+  <text x="94" y="66" class="title">大互动智能体 · Harness</text>
+  <rect x="496" y="35" width="65" height="37" rx="18.5" fill="#c4f1d5"/>
+  <text x="528" y="61" text-anchor="middle" font-size="23" font-weight="700">v6</text>
+  <text x="1044" y="61" text-anchor="end" class="subtitle">每个浏览器配置文件，同一时间只执行一项</text>
+
+  <text x="36" y="157" class="section">自动排班</text>
+  <text x="155" y="156" class="note">X  /  掘金  /  小红书  /  CSDN</text>
+  <text x="710" y="157" class="section">面板对话</text>
+  <text x="1044" y="155" text-anchor="end" class="code">xrc-harness/v3</text>
+
+  <rect x="36" y="181" width="622" height="116" rx="15" class="card"/>
+  <circle cx="77" cy="219" r="21" fill="#23745d"/><text x="77" y="226" class="num">01</text>
+  <text x="118" y="220" class="h">统一任务池</text>
+  <text x="630" y="219" text-anchor="end" class="note">按动作归类 · 按账号定策略</text>
+  <text x="118" y="265" class="body">感知　表态　对话　传播　连接　创作　收束</text>
+  <use href="#down" x="77" y="301"/>
+
+  <rect x="36" y="322" width="622" height="138" rx="15" class="card"/>
+  <circle cx="77" cy="360" r="21" fill="#23745d"/><text x="77" y="367" class="num">02</text>
+  <text x="118" y="361" class="h">协调器筛选可执行任务</text>
+  <text x="118" y="401" class="body">核对执行位、登录账号、页面、暂停与风险等待</text>
+  <text x="118" y="432" class="body">检查时段、冷却和额度，再按账号目标与等待时间调分</text>
+  <use href="#down" x="77" y="464"/>
+
+  <rect x="36" y="485" width="622" height="138" rx="15" fill="#e3f3e9" stroke="#7cb39c" stroke-width="1.5"/>
+  <circle cx="77" cy="523" r="21" fill="#175842"/><text x="77" y="530" class="num">03</text>
+  <text x="118" y="524" class="h">Harness 选一项</text>
+  <text x="630" y="523" text-anchor="end" class="code">6 s</text>
+  <text x="118" y="564" class="body">模型只返回候选序号，协调器再读一次任务池</text>
+  <text x="118" y="595" class="body">超时或选择失效时，从仍可执行的原候选中按动态分选取</text>
+  <use href="#down" x="77" y="627"/>
+
+  <rect x="36" y="648" width="622" height="110" rx="15" class="card"/>
+  <circle cx="77" cy="686" r="21" fill="#23745d"/><text x="77" y="693" class="num">04</text>
+  <text x="118" y="687" class="h">平台执行器复核并执行</text>
+  <text x="118" y="729" class="body">核对账号和目标，按平台规则确认、防重并记录结果</text>
+
+  <rect x="710" y="181" width="334" height="577" rx="15" fill="#fcf3e5" stroke="#e1c99f" stroke-width="1.5"/>
+  <g transform="translate(738 208)" class="icon">
+    <path d="M5 1h19a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H13l-8 6v-6a4 4 0 0 1-4-4V5a4 4 0 0 1 4-4zM8 9h13M8 14h8"/>
+  </g>
+  <text x="738" y="273" class="h">“下一项是什么？”</text>
+  <text x="738" y="310" class="body">读取当前账号的角色、记忆</text>
+  <text x="738" y="339" class="body">和最近对话，理解你的问题</text>
+  <use href="#next" x="750" y="357"/>
+  <text x="738" y="411" class="h">用只读工具查证</text>
+  <text x="738" y="449" class="code">taskPool.snapshot</text>
+  <text x="738" y="478" class="code">taskPool.next</text>
+  <text x="738" y="517" class="body">解释当前任务、等待原因</text>
+  <text x="738" y="546" class="body">和下一项候选</text>
+  <use href="#next" x="750" y="564"/>
+  <text x="738" y="620" class="h">操作建议由你确认</text>
+  <text x="738" y="658" class="body">助手提议「暂停全部」、</text>
+  <text x="738" y="687" class="body">「开始全部」或写入记忆时，</text>
+  <text x="738" y="716" class="body">由你在卡片上确认。</text>
+
+  <path d="M658 254h25v449h-25M683 436h27" fill="none" stroke="#8b9b90" stroke-width="2" stroke-dasharray="5 5"/>
+  <path d="m701 430 9 6-9 6" fill="none" stroke="#637d71" stroke-width="2"/>
+  <circle cx="683" cy="436" r="4" fill="#637d71"/>
+  <path d="M36 786h1008" stroke="#c6d9d0" stroke-width="1.5"/>
+  <g class="icon" transform="translate(37 804)"><path d="M0 21h24M3 16v-5m8 5V2m8 14V7"/></g>
+  <text x="76" y="823" class="h">看板回执</text>
+  <text x="211" y="822" class="body">心跳显示在线状态，动作回执记录执行结果。确认成功后，次数计入对应账号。</text>
+</svg>

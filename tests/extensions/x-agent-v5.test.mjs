@@ -325,7 +325,8 @@ test('the panel has one compact draggable frame without small/large modes', asyn
   assert.match(css, /\.xrc-agent-mine-section \{ gap: 7px; padding: 8px 10px; \}/)
   const shared = await readFile(new URL('panelFrame.css', extensionDir), 'utf8')
   assert.match(shared, /#x-reply-clipboard-panel \.ia-board .*--board-columns: 4/)
-  assert.match(shared, /\.ia-board details\[open\] summary/)
+  assert.doesNotMatch(shared, /\.ia-board details\[open\] summary/)
+  assert.match(shared, /\.ia-pool-choices button\[aria-pressed="true"\]/)
 })
 
 test('v5 home is wired without publishing or changing the writing provider order', async () => {
@@ -337,7 +338,7 @@ test('v5 home is wired without publishing or changing the writing provider order
   const catalog = await readFile(new URL('../../lib/content/resourceCatalog.js', import.meta.url), 'utf8')
   const siteVersion = await readFile(new URL('../../lib/community/xExtensionVersion.js', import.meta.url), 'utf8')
   const scripts = manifest.content_scripts[3].js
-  assert.equal(manifest.version, '6.2.0')
+  assert.equal(manifest.version, '6.3.0')
   assert.equal(manifest.name, '大互动智能体')
   assert.match(manifest.description, /按你的策略.*推广自己.*获客.*平台创作者收益/)
   assert.ok(manifest.host_permissions.some((item) => item.includes('juejin.cn')))
@@ -348,7 +349,7 @@ test('v5 home is wired without publishing or changing the writing provider order
   assert.ok(scripts.indexOf('agentChat.js') < scripts.indexOf('content.js'))
   assert.ok(scripts.indexOf('experiments.js') > scripts.indexOf('content.js'))
   assert.ok(manifest.content_scripts[3].css.includes('agentChat.css'))
-  assert.match(readme, /当前本地源码为 v6\.2\.0/)
+  assert.match(readme, /当前本地源码为 v6\.3\.0/)
   assert.match(chat, /const COCKPIT_TABS = shell\.TABS/)
   assert.doesNotMatch(chat, /xrc-agent-palette|data-xrc-agent-more/)
   assert.doesNotMatch(css, /xrc-agent-palette/)
@@ -400,7 +401,7 @@ test('v5 home is wired without publishing or changing the writing provider order
   assert.match(css, /data-xrc-home="agent"\]:not\(\[data-view="collapsed"\]\) > \.xrc-workspace-nav/)
   assert.match(content, /showChat\(\)/)
   assert.match(catalog, /x-reply-clipboard-extension-v4\.15\.50\.zip/)
-  assert.match(siteVersion, /X_EXTENSION_LATEST_VERSION = '6\.2\.0'/)
+  assert.match(siteVersion, /X_EXTENSION_LATEST_VERSION = '6\.3\.0'/)
   assert.doesNotMatch(catalog, /x-reply-clipboard-extension-v5\.0\.0/)
   assert.doesNotMatch(siteVersion, /X_EXTENSION_LATEST_VERSION = '5\.0\.0'/)
 })

@@ -32,9 +32,14 @@ const shareText = '店主问咖啡怎么拍才好看，摄影师回了一张补�
 const VERSION_HISTORY = [
   {
     version: SOURCE_VERSION,
+    title: 'v6.3.0 本地测试 · 数据与任务看板',
+    description: '打开看板先看当前账号的数据，点「累计」切换统计范围。统一任务池直接显示任务，按动作和执行状态筛选，查看等待原因。重新加载扩展并刷新页面后生效。尚未打包。',
+    current: true,
+  },
+  {
+    version: '6.2.0',
     title: 'v6.2.0 本地测试 · 账号矩阵与简介',
     description: '站长可以在「我的」按登录账号复制专属昵称和简介。账号资料不会自动写回平台。重新加载扩展并刷新页面后生效。尚未打包。',
-    current: true,
   },
   {
     version: '6.1.0',

@@ -101,12 +101,12 @@
       toggle.append(checkbox);
       card.append(toggle);
     }
-    const details = el("details", "");
-    const summary = el("summary", "");
+    const details = el(unified ? "div" : "details", "ia-task-body");
+    const summary = el(unified ? "div" : "summary", "ia-task-caption");
     const head = el("span", "ia-task-head");
     head.append(el("strong", "", task.label));
     if (task.category) head.append(el("span", "ia-task-badge", task.category));
-    head.append(el("span", "ia-task-view"));
+    if (!unified) head.append(el("span", "ia-task-view"));
     const status = el("small", "ia-task-status");
     const note = el("small", "ia-task-note");
     summary.append(head, status, note);
@@ -266,11 +266,16 @@
     return Number.isFinite(date.getTime()) ? date.toISOString().slice(5, 16).replace("T", " ") : "";
   }
 
+  const poolState = card => card.active ? "active" : poolReady(card) ? "ready" : "waiting";
+  function poolStatus(card) {
+    if (!card.active) return poolReady(card) ? "可执行" : card.eligibleReason || "未就绪";
+    return card.phase === "starting" ? "等待页面启动" : card.phase === "stopping" ? "停止中" : "执行中";
+  }
+
   function poolCard(card, now) {
     const item = el("article", "ia-pool-card");
-    item.dataset.state = card.active ? "active" : poolReady(card) ? "ready" : "waiting";
-    const phase = card.phase === "starting" ? "等待页面启动" : card.phase === "stopping" ? "停止中" : "执行中";
-    const status = card.active ? phase : poolReady(card) ? "可执行" : card.eligibleReason || "未就绪";
+    item.dataset.state = poolState(card);
+    const status = poolStatus(card);
     const head = el("div", "ia-task-head");
     head.append(el("strong", "", poolAccount(card)), el("span", "ia-pool-status", status));
     const facts = [card.label];
@@ -288,7 +293,7 @@
     return item;
   }
 
-  // Only the read-only account cards change on refresh. Keep summaries and links focused.
+  // Only the read-only account cards change on refresh. Keep filters and rule links focused.
   function poolFamily(family) {
     const section = el("section", "ia-pool-family");
     section.dataset.family = family.id;
@@ -302,7 +307,6 @@
       section.hidden = !rows.length;
       title.textContent = family.label + " · " + rows.length + " 项策略";
       entries.replaceChildren(...rows.map(card => poolCard(card, now)));
-      return rows.length ? family.label : "";
     }
     return { section, update };
   }
@@ -314,52 +318,69 @@
       const extra = !CATEGORIES.includes(category);
       const label = id === MAINTAIN.id ? "账号维护" : category.label;
       const sense = id === "sense";
-      const row = el(sense ? "div" : "details", extra ? "ia-pool-extra" : "ia-pool-category");
+      const row = el("section", extra ? "ia-pool-extra" : "ia-pool-category");
       row.dataset.category = id;
-      const title = el(sense ? "div" : "summary", "ia-pool-title");
-      const note = el("small", "");
-      title.append(el("strong", "", label), note);
-      row.append(title);
-      list.append(row);
+      const title = el("strong", "ia-pool-title", label);
       const body = el("div", "ia-pool-families");
       const families = TASK_FAMILIES.filter(family => family.categoryId === id).map(poolFamily);
-      const empty = el("small", "", category.meaning);
-      if (sense) note.textContent = "读帖、选择互动对象，作为互动前的准备";
-      else {
-        body.append(empty, ...families.map(family => family.section));
-        row.append(body);
-      }
+      if (sense) body.append(el("small", "", "读帖、选择互动对象，作为互动前的准备"));
+      else body.append(...families.map(family => family.section));
+      row.append(title, body);
+      list.append(row);
 
       function update(cards, selected, now) {
-        row.hidden = selected ? selected !== id : extra && !cards.length;
+        row.hidden = sense ? selected !== id : !cards.length;
         if (sense) return;
-        empty.hidden = Boolean(cards.length);
-        const names = families.map(family => family.update(cards, now)).filter(Boolean).join("、");
+        for (const family of families) family.update(cards, now);
         if (id === "unknown") body.replaceChildren(...cards.map(card => poolCard(card, now)));
-        note.textContent = cards.length ? [names, cards.length + " 项", cards.some(card => card.active) && "占用中"]
-          .filter(Boolean).join(" · ") : "暂无任务";
       }
-      return { id, label, extra, row, update };
+      return { id, label, extra, update };
     });
+  }
+
+  // Stable buttons keep keyboard focus when a new snapshot changes the counts.
+  function poolChoices(label, entries, change) {
+    const element = el("div", "ia-pool-choices");
+    element.setAttribute("role", "group");
+    element.setAttribute("aria-label", label);
+    let selected = "";
+    const options = entries.map(([id, name]) => {
+      const node = button("", name, () => {
+        selected = id;
+        change();
+      });
+      const count = el("b", "");
+      node.append(el("span", "", name), count);
+      element.append(node);
+      return { id, name, node, count };
+    });
+    function update(rows, matches) {
+      for (const { id, node, name, count } of options) {
+        const n = id ? rows.filter(row => matches(row, id)).length : rows.length;
+        node.hidden = (id === "unknown" || id === "maintain") && !n && selected !== id;
+        node.setAttribute("aria-pressed", String(selected === id));
+        count.textContent = id === "sense" ? "◎" : String(n);
+        node.setAttribute("aria-label", name + (id === "sense" ? "，互动准备" : "，" + n + " 项"));
+      }
+    }
+    return { element, update, get value() { return selected; } };
   }
 
   // A read-only view of this browser profile. Each platform retains its own task controls.
   function taskPoolView() {
-    const element = el("details", "ia-pool");
-    element.open = true;
-    const summary = el("summary", "", "统一任务池 · 七类互动");
+    const element = el("section", "ia-pool");
+    element.setAttribute("aria-label", "统一任务池");
     const filters = el("div", "ia-pool-filters");
+    function change() {
+      paint();
+      list.scrollTop = 0;
+    }
     function filter(name) {
       const node = el("select", "");
       node.setAttribute("aria-label", "按" + name + "筛选");
       node.onchange = () => {
         if (node === platform.node) account.node.value = "";
-        paint();
-        list.scrollTop = 0;
-        if (node === action.node && node.value) {
-          const selected = groups.find(group => group.id === node.value);
-          if (selected.id !== "sense") selected.row.open = true;
-        }
+        change();
       };
       filters.append(node);
       let signature = "";
@@ -378,23 +399,29 @@
       }
       return { node, update };
     }
-    const action = filter("动作"), platform = filter("平台"), account = filter("账号");
+    const platform = filter("平台"), account = filter("账号");
     const status = el("div", "ia-head");
     const counts = el("small", "", "正在读取任务池…");
     counts.setAttribute("role", "status");
     const reload = button("刷新", "刷新统一任务池", () => refresh(true));
-    status.append(counts, reload);
+    const updated = el("small", "ia-pool-time");
+    status.append(el("strong", "", "统一任务池"), updated, reload);
+    const focus = el("div", "ia-pool-focus");
+    focus.setAttribute("role", "status");
+    focus.hidden = true;
     const decision = el("small", "ia-pool-decision");
     const list = el("div", "ia-pool-list");
     list.tabIndex = 0;
     list.setAttribute("role", "region");
     list.setAttribute("aria-label", "按动作分类的任务和账号策略");
-    filters.hidden = decision.hidden = list.hidden = true;
-    const updated = el("small", "ia-pool-time");
-    element.append(summary, filters, status, decision, list, updated,
-      el("small", "", "筛选只影响显示。调整频率或暂停排班，请到对应平台的看板。"));
+    const groups = poolGroups(list);
+    const action = poolChoices("按动作筛选", [["", "全部"], ...groups.map(g => [g.id, g.label])], change);
+    const states = poolChoices("按状态筛选", [["", "全部状态"], ["active", "执行中"], ["ready", "可执行"], ["waiting", "等待中"]], change);
+    states.element.classList.add("ia-pool-states");
+    filters.hidden = decision.hidden = list.hidden = action.element.hidden = states.element.hidden = true;
+    element.append(status, focus, decision, action.element, filters, states.element, counts, list);
 
-    let cards = [], groups, latest, generatedAt, lastRequest = 0, signature = "";
+    let cards = [], latest, generatedAt, lastRequest = 0, signature = "";
     const accountKey = card => JSON.stringify([card.platform, card.account]);
     function paint() {
       filters.hidden = !cards.length;
@@ -406,18 +433,45 @@
         identities.push([account.node.value, "所选账号已离线"]);
       }
       account.update(identities);
-      groups ||= poolGroups(list);
-      action.update(groups.filter(group => cards.length && (!group.extra || cards.some(card => card.family.categoryId === group.id)))
-        .map(group => [group.id, group.label]));
-      const selectedId = action.node.value;
-      const visible = scope.filter(card => (!account.node.value || account.node.value === accountKey(card))
-        && (!selectedId || selectedId === card.family.categoryId))
+      const scoped = scope.filter(card => !account.node.value || account.node.value === accountKey(card));
+      action.element.hidden = !cards.length;
+      action.update(scoped, (card, id) => card.family.categoryId === id);
+      const selectedId = action.value;
+      const matching = scoped.filter(card => !selectedId || selectedId === card.family.categoryId);
+      states.element.hidden = !cards.length || selectedId === "sense";
+      states.update(matching, (card, id) => poolState(card) === id);
+      const visible = matching.filter(card => !states.value || poolState(card) === states.value)
         .sort((a, b) => poolRank(a) - poolRank(b) || b.score - a.score);
+      const first = visible[0];
+      focus.hidden = !first;
+      if (first) {
+        focus.dataset.state = poolState(first);
+        let lead, detail;
+        if (first.active || poolReady(first)) {
+          lead = (first.active ? poolStatus(first) : "可执行 · 最高分") + " · " + first.label;
+          detail = [poolAccount(first), first.strategy].filter(Boolean).join(" · ");
+        } else {
+          // A cooldown ending is not a dispatch promise. Summarize the actual blockers.
+          const reasons = new Map();
+          for (const card of visible) {
+            const reason = poolStatus(card);
+            reasons.set(reason, (reasons.get(reason) || 0) + 1);
+          }
+          const [reason, count] = [...reasons].sort((a, b) => b[1] - a[1])[0];
+          const cooling = visible.filter(card => poolStatus(card) === "冷却中" && card.nextAt > generatedAt)
+            .sort((a, b) => a.nextAt - b.nextAt)[0];
+          lead = count + " 项 · " + reason;
+          detail = cooling ? cooling.label + " 最早于 " + poolTime(cooling.nextAt) + " 结束冷却"
+            : "当前范围内暂无可执行任务";
+        }
+        focus.replaceChildren(el("strong", "", lead), el("small", "", detail));
+      }
       const selected = latest && visible.find(card => card.key === latest.key);
       decision.hidden = !selected;
       decision.textContent = selected ? ["最近调度", poolTime(latest.at), poolSources[latest.source], poolAccount(selected),
         latest.label || selected.label].filter(Boolean).join(" · ") : "";
-      const next = JSON.stringify([cards.length > 0, selectedId, visible]);
+      const next = JSON.stringify([cards.length > 0, selectedId, visible,
+        visible.map(card => card.nextAt > generatedAt)]);
       if (signature === next) return;
       signature = next;
       let interactions = 0;
@@ -428,18 +482,18 @@
         if (!group.extra) interactions += matches.length;
         else if (matches.length) extras.push(group.label + " " + matches.length + " 项");
       }
+      counts.hidden = Boolean(visible.length && !extras.length);
       if (selectedId === "sense") counts.textContent = "感知不单独排班";
       else if (!visible.length) counts.textContent = cards.length ? "没有符合筛选条件的任务" : "暂无任务";
       else counts.textContent = [
-        interactions && "互动 " + interactions + " 项", ...extras,
-        "可执行 " + visible.filter(poolReady).length, "占用中 " + visible.filter(card => card.active).length
+        interactions && "互动 " + interactions + " 项", ...extras
       ].filter(Boolean).join(" · ");
       list.hidden = !visible.length && selectedId !== "sense";
     }
 
     // Reuse the board's refresh cycle, even if its daily totals haven't changed.
     async function refresh(force = false) {
-      if (!element.open || document.hidden || reload.disabled || (!force && Date.now() - lastRequest < 15000)
+      if (document.hidden || reload.disabled || (!force && Date.now() - lastRequest < 15000)
         || element.isConnected === false || element.checkVisibility?.() === false) return;
       lastRequest = Date.now();
       reload.disabled = true;
@@ -461,10 +515,6 @@
         reload.disabled = false;
       }
     }
-    element.ontoggle = () => {
-      if (!element.open) lastRequest = 0;
-      else return refresh();
-    };
     return { element, refresh };
   }
 
@@ -472,7 +522,7 @@
     const extra = Array.from(element.children);
     element.classList.add("ia-board");
     const pool = Object.hasOwn(poolPlatforms, platform) ? taskPoolView() : null;
-    element.setAttribute("aria-label", pool ? "统一任务池和数据统计" : "数据统计");
+    element.setAttribute("aria-label", pool ? "数据统计和统一任务池" : "数据统计");
     let selected = "", month = "", days = {}, scope = "", signature = "", note = "";
     const head = el("div", "ia-head");
     const label = el("strong", "", "数据");
@@ -501,11 +551,23 @@
     const daily = el("div", "ia-counts " + summaryClass);
     const hint = el("small", "ia-note", "正在读取本机记录…");
     hint.setAttribute("role", "status");
-    const totals = el("details", "ia-totals");
-    const coverage = el("summary", "");
+    const totals = el("div", "ia-totals");
+    const coverage = el("small", "");
     const cumulative = el("div", "ia-counts " + summaryClass);
     totals.append(coverage, cumulative);
-    element.replaceChildren(...(pool ? [pool.element] : []), head, pop, identity, daily, hint, ...extra, totals);
+    const allDays = button("累计", "累计统计", () => {
+      open(false);
+      showTotals(!daily.hidden);
+    });
+    function showTotals(value) {
+      daily.hidden = hint.hidden = date.hidden = value;
+      totals.hidden = !value;
+      allDays.setAttribute("aria-pressed", String(value));
+      today.disabled = !value && !selected;
+    }
+    head.append(allDays);
+    showTotals(false);
+    element.replaceChildren(head, pop, identity, daily, hint, totals, ...extra, ...(pool ? [pool.element] : []));
     element.addEventListener("keydown", event => {
       if (event.key === "Escape" && !pop.hidden) { open(false); toggle.focus(); }
     });
@@ -519,6 +581,7 @@
     }
     function choose(value) {
       selected = value === dayKey() ? "" : value;
+      showTotals(false);
       open(false);
       paint();
       toggle.focus();
@@ -566,7 +629,7 @@
       const key = selected || now;
       const { day, total, dates } = report(days, key, metrics);
       date.textContent = key;
-      today.disabled = !selected;
+      today.disabled = !daily.hidden && !selected;
       cards(daily, day, false);
       cards(cumulative, total, true);
       const caption = scope || "未识别登录账号";
@@ -595,6 +658,7 @@
       signature = sig;
       if (scope !== current) {
         selected = "";
+        showTotals(false);
         pop.hidden = true;
         toggle.setAttribute("aria-expanded", "false");
       }

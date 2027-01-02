@@ -136,12 +136,13 @@ function fixture() {
     }
   }
   const ctx = vm.createContext({ document: { createElement: node } })
+  vm.runInContext(read('actionTaxonomy.js'), ctx)
   vm.runInContext(read('platformBoard.js'), ctx)
   vm.runInContext(read('panelShell.js'), ctx)
   return ctx
 }
 
-test('共用月历能跨年、切日、回到今天，自动刷新保留日期与累计展开状态', async () => {
+test('共用月历能跨年、切日、回到今天，自动刷新保留日期与累计视图', async () => {
   const ctx = fixture()
   vm.runInContext('Date.now = () => Date.parse("2027-01-01T05:00:00Z")', ctx)
   const board = ctx.PlatformBoard.create({ metrics: [['pin', '沸点']] })
@@ -164,14 +165,17 @@ test('共用月历能跨年、切日、回到今天，自动刷新保留日期�
   cell.onclick()
   assert.ok(pop.hidden)
   assert.equal(value(daily), '2')
-  totals.open = true
+  head.children[4].onclick()
+  assert.equal(totals.hidden, false)
+  assert.equal(daily.hidden, true)
   snapshot.state.reportDays['2026-12-19'].accounts['@123'].pin++
   await ctx.renderBoardData(snapshot)
   assert.equal(date.textContent, '2026-12-19')
   assert.equal(value(daily), '3')
-  assert.ok(totals.open)
+  assert.equal(totals.hidden, false)
   assert.equal(board.total.pin, 3)
   today.onclick()
+  assert.equal(totals.hidden, true)
   assert.equal(value(daily), '—')
   assert.equal(value(totals.children[1]), '3')
   assert.match(hint.textContent, /暂无本机记录/)
@@ -473,7 +477,7 @@ test('掘金接入共享任务卡，运行中、每日上限和中断反馈随�
   const state = { feedRun: { task: 'articleLike', dispatch: Date.now() } }
   ctx.renderTaskCards({ settings, state })
   const card = list.children.find(node => node.dataset.taskCard === 'articleLike')
-  const details = card.children.find(node => node.tag === 'details')
+  const details = card.children.find(node => node.className === 'ia-task-body')
   const run = details.children[2].children.find(node => node.dataset.taskRun === 'articleLike')
   assert.equal(card.dataset.running, 'true')
   assert.equal(run.disabled, true)

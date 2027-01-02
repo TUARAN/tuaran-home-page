@@ -290,39 +290,64 @@
   & .ia-stat { display: grid; gap: 2px; padding: 6px 1px; text-align: center; border-radius: 8px; background: var(--xrc-soft, #f5f7fa); }
   & .ia-stat strong { font-size: 13px; overflow-wrap: anywhere; }
   & .ia-board small, & .ia-calendar span { color: var(--board-muted, #667085); font-size: 11px; }
-  & .ia-board summary { cursor: pointer; overflow-wrap: anywhere; font-weight: 600; }
-  & .ia-board details { border-top: 1px solid var(--board-line, #dee3eb); padding-top: 7px; }
-  & .ia-board details[open] summary { margin-bottom: 7px; }
   & .ia-task-group { display: block; margin: 6px 0; font-size: 12px; }
+  & .ia-board > .ia-head > strong, & .ia-pool .ia-head strong { font-size: 14px; font-weight: 700; }
+  & .ia-board > .ia-head button[aria-pressed="true"] {
+    background: var(--board-accent); color: var(--xrc-subpage-bg, white); border-color: transparent;
+  }
+  & .ia-board .ia-totals { display: grid; gap: 6px; }
   & .ia-board .ia-pool {
-    min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
-    border-top: 0; padding: 0 0 8px; border-bottom: 1px solid var(--board-line, #dee3eb);
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; min-width: 0;
+    overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+    border-top: 1px solid var(--board-line, #dee3eb); padding-top: 12px;
   }
-  & .ia-pool > summary { color: var(--board-accent); font-size: 13px; }
-  & .ia-pool > small { display: block; margin-top: 4px; }
-  & .ia-pool-filters { display: flex; flex-wrap: wrap; gap: 4px; }
-  & .ia-pool-filters select { flex: 1 1 72px; min-width: 0; padding: 5px 2px; font-size: 11px; text-overflow: ellipsis; }
-  & .ia-pool-filters select:last-child { flex: 2 1 94px; }
-  & .ia-pool :is(select, summary, a, .ia-pool-list):focus-visible { outline: 2px solid var(--board-accent); }
-  & .ia-pool .ia-head { margin-top: 6px; }
+  & .ia-pool-focus {
+    --signal: var(--board-muted, #64748b);
+    display: grid; gap: 3px; padding: 10px 12px; border-radius: 12px;
+    background: linear-gradient(105deg, color-mix(in srgb, var(--signal) 12%, transparent), color-mix(in srgb, var(--signal) 3%, transparent));
+  }
+  & .ia-pool-focus[data-state="active"] { --signal: #059669; }
+  & .ia-pool-focus[data-state="ready"] { --signal: #3977eb; }
+  & .ia-pool-focus strong::before {
+    content: ""; display: inline-block; vertical-align: 1px; margin-right: 9px;
+    width: 7px; height: 7px; border-radius: 50%; background: var(--signal);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 14%, transparent);
+  }
+  & .ia-pool-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 6px; }
+  & .ia-pool-filters select { width: 100%; padding: 6px; font-size: 11px; text-overflow: ellipsis; }
+  & .ia-pool-choices {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;
+  }
+  & .ia-pool-choices button {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 3px;
+    border: 1px solid transparent; border-radius: 9px; min-height: 34px; padding: 5px 6px;
+    background: color-mix(in srgb, currentColor 5%, transparent);
+  }
+  & .ia-pool-choices b { font-size: 11px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums; }
+  & .ia-pool-choices:not(.ia-pool-states) b {
+    border-radius: 6px; min-width: 18px; text-align: center; line-height: 18px;
+    background: color-mix(in srgb, currentColor 7%, transparent);
+  }
+  & .ia-pool-states { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+  & .ia-pool-states button {
+    justify-content: center; font-size: 11px; padding: 4px 1px; background: transparent;
+    border-radius: 0; border-bottom: 2px solid var(--board-line, #dee3eb);
+  }
+  & .ia-pool-choices button[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--board-accent) 10%, transparent);
+    border-color: var(--board-accent); color: var(--board-accent); font-weight: 700;
+  }
+  & .ia-pool-states button[aria-pressed="true"] { background: transparent; border-color: transparent transparent currentColor; }
+  & .ia-pool :is(select, button, a, .ia-pool-list):focus-visible { outline: 2px solid var(--board-accent); outline-offset: -2px; }
   & .ia-pool-list {
-    display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 6px;
-    max-height: min(44vh, 360px); overflow-y: auto;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px;
+    max-height: min(48vh, 400px); overflow-y: auto;
   }
-  & .ia-pool-list :is(.ia-pool-category, .ia-pool-extra) {
-    min-width: 0; padding: 0; border-top: 1px solid var(--board-line, #dee3eb);
-  }
-  & .ia-pool-list .ia-pool-extra { border-top-style: dashed; }
-  & .ia-pool .ia-pool-list .ia-pool-title {
-    margin: 0; padding: 6px 3px; line-height: 1.5; text-align: left;
-    color: var(--board-accent); outline-offset: -2px;
-  }
-  & .ia-pool-title small { margin-left: 7px; font-weight: 400; }
+  & .ia-pool-title { display: block; color: var(--board-muted, #667085); font-size: 11px; margin-bottom: 3px; }
   & .ia-pool-families, & .ia-pool-family, & .ia-pool-entries {
-    display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px;
     padding: 0; margin: 0; min-width: 0;
   }
-  & .ia-pool-families { padding-bottom: 7px; }
   & .ia-pool-family-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 6px; }
   & .ia-pool-family-head a { outline-offset: -2px; }
   & .ia-pool-family h4 { font: inherit; font-weight: 650; margin: 1px 0; text-align: left; }
@@ -533,8 +558,9 @@
   & .ia-task[data-pulse="idle"] { border-color: var(--xrc-line); background: white; }
   & .ia-task-toggle { display: grid; justify-content: center; align-content: start; padding-top: 3px; cursor: pointer; }
   & input[type="checkbox"] { appearance: auto; width: 12px; height: 12px; margin: 0; accent-color: var(--task-accent); cursor: pointer; }
-  & details, & summary { min-width: 0; padding: 0; margin: 0; border: 0; background: transparent; }
-  & summary { display: grid; gap: 3px; cursor: pointer; list-style: none; }
+  & .ia-task-body, & .ia-task-caption { min-width: 0; padding: 0; margin: 0; border: 0; background: transparent; }
+  & .ia-task-caption { display: grid; gap: 3px; list-style: none; }
+  & summary { cursor: pointer; }
   & summary::-webkit-details-marker { display: none; }
   & .ia-task-view { margin-left: auto; color: var(--task-accent); font-size: 11px; }
   & .ia-task-view::after { content: "查看"; }

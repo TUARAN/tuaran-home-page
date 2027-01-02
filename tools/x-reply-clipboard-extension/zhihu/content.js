@@ -289,7 +289,7 @@
     panelId: "zhia-panel",
     brandMark: "知",
     accent: "#1772f6",
-    versionFallback: "6.2.0",
+    versionFallback: "6.3.0",
     accountHandle,
     getCopyAccount,
     displayName,

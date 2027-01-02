@@ -262,7 +262,7 @@
     panelId: "tia-panel",
     brandMark: "头",
     accent: "#f04142",
-    versionFallback: "6.2.0",
+    versionFallback: "6.3.0",
     accountHandle,
     getCopyAccount() {
       const anchor = profileAnchor(true);

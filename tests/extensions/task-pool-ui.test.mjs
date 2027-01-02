@@ -10,6 +10,13 @@ const tree = node => [node, ...node.children.flatMap(tree)]
 const text = node => node.hidden ? '' : [node.textContent, ...node.children.map(text)].filter(Boolean).join(' ')
 const rows = list => tree(list).filter(node => node.className === 'ia-pool-card')
 const category = (list, id) => list.children.find(node => node.dataset.category === id)
+const choose = (pool, group, name) => {
+  const choices = tree(pool).find(node => node['aria-label'] === group)
+  const target = choices.children.find(node => node.children[0].textContent === name)
+  assert.ok(!target.hidden)
+  target.onclick()
+  assert.equal(target['aria-pressed'], 'true')
+}
 const families = list => tree(list).filter(node => node.className === 'ia-pool-family' && !node.hidden)
 
 function fixture(platform = 'x') {
@@ -32,7 +39,7 @@ function fixture(platform = 'x') {
   vm.runInContext(read('platformBoard.js'), ctx)
   const board = ctx.PlatformBoard.create({ platform, metrics: [['count', '次数']] })
   const pool = board.element.children.find(node => node.className === 'ia-pool')
-  const open = () => { pool.open = true; return pool.ontoggle() }
+  const open = async () => { update(); await Promise.resolve() }
   const update = () => board.update({}, 'alice')
   const list = pool?.children.find(node => node.className === 'ia-pool-list')
   const reload = pool && tree(pool).find(node => node.tag === 'button')
@@ -45,14 +52,15 @@ function card(platform, account, taskId, fields = {}) {
     priority: 5, score: 8, enabled: true, eligibleReason: '', ...fields }
 }
 
-test('四个平台的看板首先展开统一任务池，收起、隐藏或刷新中均不重复读后台', async () => {
+test('四个平台数据优先，任务池常驻，隐藏或刷新中均不重复读后台', async () => {
   for (const [platform, file] of Object.entries({ x: 'content.js', juejin: 'juejin/content.js', csdn: 'csdn/content.js', xhs: 'xhs/studio.js' })) {
     assert.match(read(file), new RegExp('PlatformBoard\\.create\\(\\{\\s*platform: "' + platform + '"'))
     const { board, pool, update, state } = fixture(platform)
-    assert.equal(board.element.children[0], pool)
-    assert.equal(pool.open, true)
+    assert.equal(board.element.children[0].children[0].textContent, '数据')
+    assert.equal(board.element.children.at(-1), pool)
+    assert.equal(tree(board.element).some(node => ['details', 'summary'].includes(node.tag)), false)
     update()
-    await pool.ontoggle()
+    update()
     assert.deepEqual(state.calls, ['xrc-task-pool-snapshot'])
   }
   for (const other of ['github', 'zhihu', 'toutiao', 'toString', '']) assert.equal(fixture(other).pool, undefined)
@@ -75,11 +83,6 @@ test('四个平台的看板首先展开统一任务池，收起、隐藏或刷�
   state.now += 16000
   update()
   assert.equal(state.calls.length, 2)
-  pool.open = false
-  await pool.ontoggle()
-  assert.equal(state.calls.length, 2)
-  await open()
-  assert.equal(state.calls.length, 3)
 })
 
 test('按七类原始顺序展示，同类任务合并跨平台策略，感知和维护分开计数', async () => {
@@ -100,9 +103,9 @@ test('按七类原始顺序展示，同类任务合并跨平台策略，感知�
   assert.equal(list.tabIndex, 0)
   assert.equal(list.role, 'region')
   const seven = list.children.filter(node => node.className === 'ia-pool-category')
-  assert.deepEqual(seven.map(node => node.children[0].children[0].textContent),
+  assert.deepEqual(seven.map(node => node.children[0].textContent),
     ['感知', '表态', '对话', '传播', '连接', '创作', '收束'])
-  assert.match(text(seven[0]), /读帖.*选择互动对象/)
+  assert.equal(seven[0].hidden, true)
   assert.equal(rows(seven[0]).length, 0)
   assert.equal(seven.flatMap(rows).length, 11)
   assert.match(text(pool), /互动 11 项 · 账号维护 1 项/)
@@ -122,18 +125,15 @@ test('按七类原始顺序展示，同类任务合并跨平台策略，感知�
   const [comments] = families(seven[2])
   assert.equal(families(seven[2]).length, 1)
   assert.match(text(comments), /评论.*3 项策略.*沸点评论.*笔记评论.*评论首页/)
-  const summary = seven[1].children[0]
-  assert.equal(summary.tag, 'summary')
-  seven[1].open = true
+  const heading = seven[1].children[0]
+  assert.equal(heading.tag, 'strong')
   state.response.pool.cards.find(card => card.taskId === 'articleLike').quota = '5/10'
   await reload.onclick()
-  assert.equal(category(list, 'express').children[0], summary)
-  assert.equal(category(list, 'express').open, true)
+  assert.equal(category(list, 'express').children[0], heading)
   assert.equal(tree(likes).find(node => node.tag === 'a'), link)
   assert.match(text(seven[1]), /额度 5\/10/)
-  const action = tree(pool).find(node => node['aria-label'] === '按动作筛选')
-  action.value = 'sense'
-  action.onchange()
+  choose(pool, '按动作筛选', '感知')
+  assert.match(text(seven[0]), /读帖.*选择互动对象/)
   assert.match(text(pool), /感知不单独排班/)
   assert.equal(rows(list).length, 0)
   assert.equal(list.hidden, false)
@@ -165,24 +165,34 @@ test('任务池显示状态、额度、冷却与最近选择，组合筛选区�
   state.response.pool.decision = { key: x.key, at: now, source: 'harness', label: x.label }
   await open()
   assert.doesNotMatch(text(pool), /secret|github|未知/)
-  assert.match(text(pool), /互动 5 项 · 可执行 2 · 占用中 1/)
+  assert.match(text(pool), /全部状态 5 执行中 1 可执行 2 等待中 2/)
   assert.match(text(pool), /最近调度 .* Harness .* 回复私信/)
   assert.deepEqual(families(category(list, 'talk')).map(node => node.dataset.family), ['comment', 'dm'])
   assert.deepEqual(rows(list).map(node => node.dataset.state), ['ready', 'waiting', 'active', 'ready', 'waiting'])
   assert.match(text(rows(list)[2]), /X · alice 执行中 回复私信 · 频率 10 分钟一次 · 额度 2\/10 优先级 5 · 动态分 8/)
   assert.match(text(list), /冷却中 .*冷却至 01-01 08:30 .*等待下一轮 最近 01-01 07:59 提交成功/)
   assert.match(text(list), /小红书 · 未识别账号 排班已暂停/)
-  assert.deepEqual(tree(pool).filter(node => ['input', 'button'].includes(node.tag)), [reload])
-
-  const [action, platform, account] = tree(pool).filter(node => node.tag === 'select')
-  assert.deepEqual([action, platform, account].map(node => node['aria-label']), ['按动作筛选', '按平台筛选', '按账号筛选'])
+  assert.equal(tree(pool).some(node => node.tag === 'input' || node.tag === 'details'), false)
+  const focus = tree(pool).find(node => node.className === 'ia-pool-focus')
+  assert.match(text(focus), /执行中 · 回复私信/)
+  choose(pool, '按状态筛选', '可执行')
+  assert.deepEqual(rows(list).map(row => row.dataset.state), ['ready', 'ready'])
+  assert.match(text(focus), /可执行 · 最高分/)
+  choose(pool, '按状态筛选', '执行中')
+  assert.equal(rows(list).length, 1)
+  choose(pool, '按状态筛选', '等待中')
+  assert.match(text(focus), /最早于 01-01 08:30 结束冷却/)
+  assert.equal(rows(list).length, 2)
+  choose(pool, '按状态筛选', '全部状态')
+  assert.deepEqual(state.calls, ['xrc-task-pool-snapshot'])
+  const [platform, account] = tree(pool).filter(node => node.tag === 'select')
+  assert.deepEqual([platform, account].map(node => node['aria-label']), ['按平台筛选', '按账号筛选'])
   account.value = account.children.find(node => node.textContent === 'X · alice').value
   account.onchange()
   assert.equal(rows(list).length, 2)
-  action.value = 'talk'
-  action.onchange()
+  choose(pool, '按动作筛选', '对话')
   assert.equal(rows(list).length, 1)
-  assert.equal(category(list, 'talk').open, true)
+  assert.equal(category(list, 'talk').hidden, false)
   assert.equal(category(list, 'express').hidden, true)
   assert.match(text(list), /回复私信/)
   const row = rows(list)[0], option = account.children[1]
@@ -196,8 +206,7 @@ test('任务池显示状态、额度、冷却与最近选择，组合筛选区�
   assert.equal(rows(list).length, 1)
   assert.match(text(list), /掘金 · alice/)
   assert.doesNotMatch(text(pool), /回复私信|Harness/)
-  action.value = 'spread'
-  action.onchange()
+  choose(pool, '按动作筛选', '传播')
   assert.match(text(pool), /没有符合筛选条件/)
   assert.equal(state.calls.length, 2)
 })
@@ -211,7 +220,7 @@ test('按后台归一化结果展示动态分和执行位占用，切换账号�
   const decision = { key: 'xhs:alice:poster', label: '笔记发布', source: 'fallback', at: now }
   state.response.pool = { ...buildPool(sources, { now }), decision }
   await open()
-  assert.match(text(pool), /可执行 0 · 占用中 1/)
+  assert.match(text(pool), /执行中 1 可执行 0/)
   assert.match(text(pool), /规则回退 · 小红书 · alice · 笔记发布/)
   assert.match(text(category(list, 'create')), /执行中 笔记发布 .*最近 已发布/)
   assert.match(text(category(list, 'talk')), /其他平台正在执行 回复私信 .*优先级 8 · 动态分 14/)
@@ -221,12 +230,12 @@ test('按后台归一化结果展示动态分和执行位占用，切换账号�
   state.response.pool = buildPool(sources, { now: now + 10000 })
   await reload.onclick()
   assert.match(text(list), /等待页面启动 笔记发布/)
-  assert.match(text(pool), /可执行 0 · 占用中 1/)
+  assert.match(text(pool), /执行中 1 可执行 0/)
   sources[1].account = 'bob'
   sources[1].tasks = [{ id: 'poster', label: '笔记发布', accountMatched: false }]
   state.response.pool = { ...buildPool(sources, { now: now + 20000 }), decision }
   await reload.onclick()
-  assert.match(text(pool), /可执行 1 · 占用中 0/)
+  assert.match(text(pool), /执行中 0 可执行 1/)
   assert.match(text(list), /小红书 · bob 账号不匹配/)
   assert.doesNotMatch(text(pool), /小红书 · alice|规则回退|最近调度/)
 })
@@ -287,7 +296,7 @@ test('统一排班只显示一个平台总开关，忽略旧勾选，保留频�
   const toggle = header.children[1]
   assert.equal(toggle.textContent, '启动排班')
   const details = first.children[0]
-  details.open = true
+  assert.equal(details.tag, 'div')
   const [run, review] = tree(details).filter(node => node.tag === 'button')
   assert.equal(run.disabled, true)
   assert.equal(review.hidden, false)
@@ -303,7 +312,7 @@ test('统一排班只显示一个平台总开关，忽略旧勾选，保留频�
   await Promise.all([toggle.onclick(), toggle.onclick()])
   assert.equal(toggle.textContent, '暂停排班')
   assert.equal(list.children[1].children[0], details)
-  assert.equal(details.open, true)
+  assert.equal(tree(first).some(node => node.tag === 'details'), false)
   await toggle.onclick()
   assert.deepEqual(calls, ['review', 'a', 'fast', true, false])
   taskCards(list, tasks, {}, () => ({}), {

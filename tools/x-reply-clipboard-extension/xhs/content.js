@@ -12,7 +12,7 @@
 
   function reportCommunityAction(event) {
     try {
-      globalThis.XhsCommunityReceipt?.report(event);
+      globalThis.XhsCommunityReceipt?.report({ ...event, accountHandle: state.poolAccount });
     } catch (error) {}
   }
   const SESSION_KEY = "xhsiaSession";
@@ -258,13 +258,13 @@
 
   function riskMessage() {
     const nodes = Array.from(document.querySelectorAll("[class*='toast'], [class*='Toast'], [class*='message']"));
-    const text = nodes.map((node) => textOf(node)).join(" ");
+    const text = nodes.filter(node => !node.closest?.("#xhs-interaction-panel") && visible(node)).map(node => textOf(node)).join(" ");
     if (/操作过于频繁|评论太频繁|操作太快|请稍后再试|系统繁忙/.test(text)) return "小红书提示操作过于频繁，评论已停止";
     return "";
   }
 
   function loginVisible() {
-    return Boolean(document.querySelector(".login-container, .login-modal, [class*='login-container']"));
+    return Array.from(document.querySelectorAll(".login-container, .login-modal, [class*='login-container']")).some(visible);
   }
 
   function writeEditor(editor, text) {
@@ -494,7 +494,9 @@
   }
 
   async function notifyTaskActivity(running, resume = false) {
-    return runtimeMessage({ type: "xhsia-task-activity", task: "comment", running, resume, account: noteApi.currentUserId(document) });
+    const account = running ? await noteApi.waitForCurrentUserId(document) : state.poolAccount;
+    if (running && (loginVisible() || isSecurityRestrictionPage() || riskMessage())) return { ok: false };
+    return runtimeMessage({ type: "xhsia-task-activity", task: "comment", running, resume, account });
   }
 
   async function finishCycle(summary, nextAt = Date.now() + noteApi.randomCycleDelayMs(Math.random, state.pace)) {

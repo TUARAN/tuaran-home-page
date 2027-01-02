@@ -91,7 +91,9 @@ function deviceKey(device, index) {
 }
 
 function DeviceCard({ device, latestVersion, owner }) {
-  const [phaseLabel, tone] = PHASES[device.phase] || PHASES.unknown
+  const [phaseLabel, tone] = device.attention
+    ? [device.attention === 'login' ? '需登录' : '需验证账号', 'warn']
+    : PHASES[device.phase] || PHASES.unknown
   return (
     <li className={u.card}>
       <div className={s.deviceHead}>
@@ -128,7 +130,10 @@ export default function MonitorSection({ platform = 'x', view = 'accounts', acco
 
   const load = useCallback(async ({ nextDate, nextAccount, quiet = false } = {}) => {
     const id = ++requestRef.current
-    if (!quiet) setLoading(true)
+    if (!quiet) {
+      setLoading(true)
+      setData(null)
+    }
     const queryDate = nextDate || dateRef.current
     const queryAccount = nextAccount ?? accountRef.current
     const res = await call(`/monitor?platform=${encodeURIComponent(platform)}&date=${encodeURIComponent(queryDate)}&account=${encodeURIComponent(queryAccount)}`)
@@ -165,8 +170,8 @@ export default function MonitorSection({ platform = 'x', view = 'accounts', acco
 
   const changeAccount = (next) => {
     const handle = String(next || '').trim()
-    if (!handle || handle.toLowerCase() === account.toLowerCase()) return
-    if (typeof onAccountChange === 'function') {
+    if ((platform === 'x' && !handle) || handle.toLowerCase() === account.toLowerCase()) return
+    if (platform === 'x' && typeof onAccountChange === 'function') {
       onAccountChange(handle)
       return
     }
@@ -175,7 +180,8 @@ export default function MonitorSection({ platform = 'x', view = 'accounts', acco
   }
 
   const activeAgent = platform === 'x' ? OBSERVED_AGENTS.find((agent) => agent.handle.toLowerCase() === account.toLowerCase()) : null
-  const calendarAccountLabel = activeAgent ? `${activeAgent.name} · @${activeAgent.handle}` : (account ? `@${account}` : '全部账号')
+  const calendarAccountLabel = activeAgent ? `${activeAgent.name} · @${activeAgent.handle}`
+    : (account ? accountIdentity(platform, account)?.name || `@${account}` : '全部账号')
   const platformLabel = workbenchPlatform(platform).label
 
   const devices = monitorAccountRows(platform, data)
@@ -189,8 +195,10 @@ export default function MonitorSection({ platform = 'x', view = 'accounts', acco
   const updateable = devices.filter((device) => device.updateAvailable).length
   const successes = tasks.reduce((sum, task) => sum + task.success, 0)
   const activeTasks = tasks.filter((task) => task.success + task.failed + task.skipped + task.limited > 0)
-  const hasReport = reports.length > 0
-  const dayActions = hasReport ? summarizeReports(reports) : summarizeTaskSuccesses(tasks)
+  const hasReport = platform === 'x' && reports.length > 0
+  const dayActions = platform === 'x'
+    ? (hasReport ? summarizeReports(reports) : summarizeTaskSuccesses(tasks))
+    : Object.fromEntries(RESULTS.map(([key]) => [key, tasks.reduce((sum, task) => sum + task[key], 0)]))
   const showDayActions = hasReport || activeTasks.length > 0
   const maxBar = Math.max(1, ...trend.map((day) => day.success + day.failed + day.skipped + day.limited))
   const minDate = data?.minDate || adjacentDate(todayInShanghai(), -365)
@@ -220,9 +228,13 @@ export default function MonitorSection({ platform = 'x', view = 'accounts', acco
             platform === 'x'
               ? ['在线实例', loading && !data ? '—' : online, '5 分钟内有心跳']
               : ['平台账号', !data ? '—' : devices.length, `${online} 个在线 · 近 5 分钟`],
-            ['运行中', loading && !data ? '—' : running, '任务正在执行'],
-            ['可更新', loading && !data ? '—' : updateable, `站点 v${data?.latestExtensionVersion || '—'}`],
-            ['当日确认成功', loading && !data ? '—' : successes, account ? (date === today ? `@${account} 今日回执` : `@${account} · ${date}`) : `${platformLabel} · ${date}`],
+            platform === 'x'
+              ? ['运行中', !data ? '—' : running, '任务正在执行']
+              : ['需登录', !data ? '—' : currentDevices.filter(device => device.attention === 'login').length, '插件提示登录失效'],
+            platform === 'x'
+              ? ['可更新', !data ? '—' : updateable, `站点 v${data?.latestExtensionVersion || '—'}`]
+              : ['需验证', !data ? '—' : currentDevices.filter(device => device.attention === 'account-access').length, '账号访问受限'],
+            ['当日确认成功', !data ? '—' : successes, account ? (date === today ? `@${account} 今日回执` : `@${account} · ${date}`) : `${platformLabel} · ${date}`],
           ].map(([label, value, detail]) => (
             <div key={label} className={s.monitorMetric}>
               <dt>{label}</dt>
@@ -269,6 +281,7 @@ export default function MonitorSection({ platform = 'x', view = 'accounts', acco
 
       {showInteractions ? (
       <section id="interactions" className={s.tabBody}>
+      {error ? <p className={u.hint} role="status">{error}，稍后自动重试。</p> : null}
       <div className={`${u.card} ${u.flush} ${s.calendarPanel}`}>
         <button
           type="button"
@@ -278,7 +291,7 @@ export default function MonitorSection({ platform = 'x', view = 'accounts', acco
           onClick={() => setCalendarOpen((open) => !open)}
         >
           <span>日历 · {calendarAccountLabel} · {date === today ? '今天' : date}</span>
-          <span className={s.calendarHint}>{calendarOpen ? '收起' : '展开近 14 天与单日明细'}</span>
+          <span className={s.calendarHint}>{calendarOpen ? '收起' : '展开趋势与单日明细'}</span>
         </button>
         {calendarOpen ? (
           <div id="x-monitor-calendar" className={s.calendarBody}>
@@ -300,7 +313,16 @@ export default function MonitorSection({ platform = 'x', view = 'accounts', acco
                   )
                 })}
               </div>
-            ) : null}
+            ) : (
+              <div className={s.calendarAccounts}>
+                <select className={u.input} aria-label="选择日历账号" value={account} onChange={event => changeAccount(event.target.value)}>
+                  <option value="">全部账号</option>
+                  {showcaseAccounts(platform).map(handle => (
+                    <option key={handle} value={handle}>{accountIdentity(platform, handle)?.name || '@' + handle}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className={u.toolbar}>
               <button type="button" className={`${u.btn} ${u.sm} ${u.square}`} onClick={() => changeDate(adjacentDate(date, -1))} disabled={date <= minDate} aria-label="前一天">←</button>
               <input
@@ -317,7 +339,7 @@ export default function MonitorSection({ platform = 'x', view = 'accounts', acco
             </div>
 
             <div className={s.trendScroll}>
-              <div className={s.trendRow} role="group" aria-label={`${calendarAccountLabel} 近 14 天确认回执`}>
+              <div className={s.trendRow} role="group" aria-label={`${calendarAccountLabel} 近 ${trend.length} 天确认回执`}>
                 {trend.map((day) => {
                   const total = day.success + day.failed + day.skipped + day.limited
                   const detail = RESULTS.map(([key, label]) => `${label} ${day[key]}`).join('，')
@@ -344,16 +366,16 @@ export default function MonitorSection({ platform = 'x', view = 'accounts', acco
             </div>
 
             <div className={s.daySummary}>
-              <h3 className={u.subHead}>{date === today ? `@${account} 今日动作` : `@${account} · ${date} 动作`}</h3>
+              <h3 className={u.subHead}>{calendarAccountLabel} · {date === today ? '今日动作' : `${date} 动作`}</h3>
               <dl className={s.actionGrid}>
-                {ACTION_LABELS.map(([key, label]) => (
+                {(platform === 'x' ? ACTION_LABELS : RESULTS).map(([key, label]) => (
                   <div key={key}>
                     <dd>{showDayActions ? dayActions[key] : '—'}</dd>
                     <dt>{label}</dt>
                   </div>
                 ))}
               </dl>
-              <p className={u.hint}>{hasReport ? `@${account} 当日自动同步日报。` : showDayActions ? `@${account} 当日成功回执。` : `@${account} 这一天没有确认动作。`}</p>
+              {hasReport ? <p className={u.hint}>动作次数来自插件同步的日报。</p> : null}
 
               {activeTasks.length ? (
                 <div className={u.tableWrap}>
@@ -374,7 +396,7 @@ export default function MonitorSection({ platform = 'x', view = 'accounts', acco
                     </tbody>
                   </table>
                 </div>
-              ) : <p className={u.hint}>这一天没有确认动作。</p>}
+              ) : !error && <p className={u.hint}>{loading ? '正在读取回执。' : '这一天没有动作回执。'}</p>}
             </div>
           </div>
         ) : null}

@@ -267,7 +267,7 @@
     }
     row.counts[metric] = Math.max(0, Number(row.counts[metric]) || 0) + 1;
     if (row.zeroAction) delete row.zeroAction;
-    const taskMode = event.task === "tweet-post" ? ({ premium: "poster-premium", x: "poster-x", en: "poster-en" }[event.postKind] || "poster") : TASK_MODES[event.task];
+    const taskMode = event.task === "tweet-post" ? ({ premium: "poster-premium", x: "poster-x", en: "poster-en", mutual: "poster-mutual" }[event.postKind] || "poster") : TASK_MODES[event.task];
     if (taskMode) {
       row.taskCounts = row.taskCounts && typeof row.taskCounts === "object" ? row.taskCounts : {};
       row.taskCounts[taskMode] = Math.max(0, Number(row.taskCounts[taskMode]) || 0) + 1;
@@ -455,7 +455,7 @@
         market: raw.context.market === "en" ? "en" : "zh", source: String(raw.context.source || "").slice(0, 32),
         promptHash: raw.context.promptHash, bodyHash: raw.context.bodyHash
       } : null,
-      postKind: task === "tweet-post" && ["premium", "x"].includes(raw?.postKind) ? raw.postKind : "normal",
+      postKind: task === "tweet-post" && ["premium", "x", "en", "mutual"].includes(raw?.postKind) ? raw.postKind : "normal",
       targetId: String(raw?.targetId || "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80),
       // #939：成功评论带回自己那条评论的 id，站点据此回查被回复率。
       resultId: result === "success" && /^\d{5,25}$/.test(String(raw?.resultId || "")) ? String(raw.resultId) : "",
@@ -557,7 +557,9 @@
       accountHandle: extra.accountHandle || config.accountHandle,
       ...(extra.accountProfile ? { accountProfile: extra.accountProfile } : {}),
       ...(Object.prototype.hasOwnProperty.call(extra, "attention") ? { attention: String(extra.attention || "") } : {}),
-      events: (Array.isArray(extra.events) ? extra.events : config.queue).slice(0, 40),
+      events: (Array.isArray(extra.events) ? extra.events : config.queue)
+        .filter(e => !(e.task === "tweet-post" && e.result === "failed" && e.errorCode === "send-unconfirmed"))
+        .slice(0, 40),
       ...(runtime ? { runtime } : {}),
       ...(Array.isArray(extra.commandResults) ? { commandResults: extra.commandResults } : {})
     };
@@ -730,6 +732,29 @@
       config.queue = [...config.queue, payload].slice(-1000);
       await storageSet(config);
       return { ok: true, queued: true, queueSize: config.queue.length };
+    });
+  }
+
+  // Only called by the worker after a published status has been matched to
+  // the saved submission. A worker restart must never count a status twice.
+  function acceptVerifiedPost({ statusId, occurredAt, postKind, accountHandle, priorId }) {
+    const payload = normalizeEvent({ id: "x-post-" + statusId, task: "tweet-post", result: "success",
+      accountHandle, postKind, targetId: statusId, resultId: statusId });
+    payload.occurredAt = occurredAt;
+    return enqueue(async () => {
+      const config = await ensureConfig();
+      if (!payload.accountHandle || (config.accountHandle &&
+          config.accountHandle.toLowerCase() !== payload.accountHandle.toLowerCase())) return false;
+      config.accountHandle = payload.accountHandle;
+      await recordDailySuccess(payload, payload.accountHandle);
+      // Older clients queued an unconfirmed attempt as failed. Replace only
+      // that exact unsent item, never an acknowledged or unrelated event.
+      config.queue = config.queue.filter(e => !(priorId && e.id === priorId && e.errorCode === "send-unconfirmed"
+        && e.result === "failed" && e.task === payload.task && e.postKind === postKind
+        && cleanHandle(e.accountHandle).toLowerCase() === payload.accountHandle.toLowerCase()));
+      if (!config.queue.some(e => e.id === payload.id)) config.queue.push(payload);
+      await storageSet(config);
+      return true;
     });
   }
 
@@ -934,22 +959,29 @@
     } catch (error) { return ""; }
   }
 
-  async function sessionHandle(accountHandle) {
+  async function sessionHandle(accountHandle, { tabId } = {}) {
     if (accountHandle !== undefined) return cleanHandle(accountHandle);
     const tabs = root.chrome?.tabs;
     if (!tabs?.query || !tabs.sendMessage) return null;
     try {
       const pages = await tabs.query({ url: ["https://x.com/*", "https://twitter.com/*"] });
-      const page = pages.filter(tab => !tab.discarded && tab.id)
-        .sort((a, b) => Number(b.active) - Number(a.active) || (b.lastAccessed || 0) - (a.lastAccessed || 0))[0];
-      if (!page) return null;
-      const live = typeof root.setTimeout === "function"
-        ? await Promise.race([
-          tabs.sendMessage(page.id, { type: "xrc-session-account" }).catch(() => null),
-          new Promise((resolve) => root.setTimeout(() => resolve(null), 1500))
-        ])
-        : await tabs.sendMessage(page.id, { type: "xrc-session-account" });
-      return typeof live?.accountHandle === "string" ? cleanHandle(live.accountHandle) : null;
+      const available = pages.filter(tab => !tab.discarded && !tab.frozen && tab.id && (!tabId || tab.id === tabId))
+        .sort((a, b) => Number(b.active) - Number(a.active) || (b.lastAccessed || 0) - (a.lastAccessed || 0));
+      // A stale content script can fail to reply. Only use a second live tab
+      // on transport failure, never after a logout, challenge or wrong login.
+      for (const page of available.slice(0, 2)) {
+        if (/^https:\/\/(?:x|twitter)\.com\/(?:account\/access|login|i\/flow\/login)\b/i.test(page.url || "")) return "";
+        let timer;
+        try {
+          const reply = tabs.sendMessage(page.id, { type: "xrc-session-account" });
+          const live = typeof root.setTimeout === "function" ? await Promise.race([
+            reply, new Promise(resolve => { timer = root.setTimeout(() => resolve(null), 1500); })
+          ]) : await reply;
+          if (typeof live?.accountHandle === "string") return cleanHandle(live.accountHandle);
+        } catch { /* stale listener */ }
+        finally { if (timer) root.clearTimeout?.(timer); }
+      }
+      return null;
     } catch { return null; }
   }
 
@@ -1163,6 +1195,7 @@
     report,
     heartbeat,
     accept,
+    acceptVerifiedPost,
     sessionHandle,
     heartbeatFromBackground,
     reportAccountProfile,

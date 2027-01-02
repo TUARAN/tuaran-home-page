@@ -479,10 +479,11 @@ test('X 预计候选和任务池共用人设权重与等待补偿，不复用其
   const { ctx, plan, source } = await fixture()
   const pool = ctx.XrcTaskPool.buildPool([{ ...await source(), persona: { goal: '优先私信' } }], { now })
   await ctx.XrcTaskPool.remember(pool)
+  plan.rules.timeline.priority = 9
   const first = accountHandle => ctx.dueTaskModes({ ...plan, accountHandle }, now)
-    .find(mode => mode === 'notifications' || mode === 'reply-dm')
+    .find(mode => mode === 'timeline' || mode === 'reply-dm')
   assert.equal(first('ALICE'), 'reply-dm')
-  assert.equal(first('Bob'), 'notifications')
-  plan.items.notifications = { lastRunAt: now - 4 * 60 * min }
-  assert.equal(first('ALICE'), 'notifications')
+  assert.equal(first('Bob'), 'timeline')
+  plan.items.timeline = { lastRunAt: now - 4 * 60 * min }
+  assert.equal(first('ALICE'), 'timeline')
 })

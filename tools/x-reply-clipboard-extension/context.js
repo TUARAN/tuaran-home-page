@@ -44,14 +44,50 @@
     return String(node?.innerText || node?.textContent || "").replace(/\s+/gu, " ").trim();
   }
 
+  // This reader runs in separate extension and page worlds. Keep the DOM
+  // identity checks in context.js and threadProof.js in sync.
+  const DETAIL_ARTICLE = 'main [data-navigation-stop][tabindex] > article:not([role]):not([data-testid])';
+  const SEMANTIC_ARTICLES = `article[role="none"], article[role="article"], ${DETAIL_ARTICLE}`;
+  const ARTICLE_SELECTOR = `[data-testid="tweet"], ${SEMANTIC_ARTICLES}`;
+  const POST_WRAPPER = '[role="article"][data-href]';
+
   function ownedByArticle(node, article) {
-    const owner = node?.closest?.('[data-testid="tweet"]');
+    const owner = node?.parentElement?.closest?.(`article, ${ARTICLE_SELECTOR}, ${POST_WRAPPER}, [role="link"][data-href*="/status/"]`);
     return !owner || owner === article;
   }
 
-  // A parent preview or quoted post puts its timestamp first. The outer reply
-  // button belongs to this tweet; when several ids remain, the last timestamp does.
+  function isConversationArticle(article) {
+    return !article.parentElement?.closest?.('[data-testid="tweet"]')
+      && !article.parentElement?.closest?.(`article, ${SEMANTIC_ARTICLES}`)
+      && !article.closest?.('[role="dialog"], [data-testid="placementTracking"], [data-promoted="true"]')
+      && !Array.from(article.querySelectorAll?.('[aria-label="Ad"], [aria-label="Promoted"], [aria-label="广告"], [aria-label="推广"]') || [])
+        .some((label) => ownedByArticle(label, article));
+  }
+
+  function semanticStatusHref(article) {
+    const wrapper = article.closest?.(POST_WRAPPER);
+    const canonical = (href) => String(href || "").match(/^(?:https:\/\/(?:x|twitter)\.com)?(\/[a-z0-9_]{1,15}\/status\/\d+)\/?(?:[?#].*)?$/iu)?.[1]?.toLowerCase() || "";
+    const href = canonical(wrapper?.getAttribute?.("data-href"));
+    if (wrapper && !href) return "";
+    const links = Array.from(article.querySelectorAll?.('a[href*="/status/"]') || [])
+      .filter((link) => ownedByArticle(link, article) && !link.closest?.('div[lang], [data-testid="tweetText"]'))
+      .map((link) => canonical(link.getAttribute?.("href"))).filter(Boolean);
+    const paths = new Set([href, ...links].filter(Boolean));
+    if (paths.size !== 1) return "";
+    const [path] = paths;
+    if (article.matches?.(DETAIL_ARTICLE)) {
+      // The focused status has no wrapper. Its own permalink must match the
+      // current author and status, independent of analytics and media links.
+      const pathname = article.ownerDocument?.location?.pathname || root.location?.pathname || "";
+      if (wrapper || !/^\/[a-z0-9_]{1,15}\/status\/\d+$/iu.test(pathname) || path !== pathname.toLowerCase()) return "";
+    }
+    return path;
+  }
+
   function statusHrefFromArticle(article) {
+    if (article?.matches?.(SEMANTIC_ARTICLES) && article.getAttribute("data-testid") !== "tweet") {
+      return semanticStatusHref(article);
+    }
     const times = typeof article?.querySelectorAll === "function"
       ? Array.from(article.querySelectorAll('a[href*="/status/"] time')).filter((time) => ownedByArticle(time, article))
       : [];
@@ -72,8 +108,8 @@
       }
       return times[times.length - 1].closest?.("a")?.getAttribute?.("href") || "";
     }
-    const link = article?.querySelector?.('a[href*="/status/"] time')?.closest?.("a");
-    return link?.getAttribute?.("href") || "";
+    const time = article?.querySelector?.('a[href*="/status/"] time');
+    return time && ownedByArticle(time, article) ? time.closest?.("a")?.getAttribute?.("href") || "" : "";
   }
 
   function replyToHandlesFromArticle(article) {
@@ -81,8 +117,8 @@
     const handles = new Set();
     for (const node of Array.from(article.querySelectorAll("div, span, a"))) {
       if (!ownedByArticle(node, article)) continue;
-      if (node.closest?.('[data-testid="tweetText"]')) continue;
-      if (typeof node.querySelector === "function" && node.querySelector('[data-testid="tweetText"], [data-testid="tweet"]')) continue;
+      if (node.closest?.('[data-testid="tweetText"], div[lang][dir="auto"]')) continue;
+      if (node.querySelector?.(`[data-testid="tweetText"], div[lang][dir="auto"], ${ARTICLE_SELECTOR}, ${POST_WRAPPER}`)) continue;
       const line = nodeText(node);
       if (!line || line.length > 160) continue;
       if (!/^(?:Replying to|正在回复|回复)(?:\s|$)/iu.test(line)) continue;
@@ -102,6 +138,8 @@
   // and it has no parent status. A different conversation id or a parent id
   // means this post is a reply even when the reply chrome did not render.
   function rootIdentityFromArticle(article, id) {
+    const annotatedId = articleAttribute(article, "data-xrc-status-id");
+    if (annotatedId && annotatedId !== id) return { proof: "", conversationId: "", inReplyTo: "" };
     const conversationId = articleAttribute(article, "data-xrc-conversation-id") || "";
     const inReplyRaw = articleAttribute(article, "data-xrc-in-reply-to");
     const inReplyTo = inReplyRaw ? inReplyRaw : "";
@@ -115,14 +153,22 @@
   function tweetFromArticle(article) {
     const href = statusHrefFromArticle(article);
     const id = statusId(href);
-    const textNode = article.querySelector?.('[data-testid="tweetText"]');
+    const textSelector = '[data-testid="tweetText"]';
+    const textNode = Array.from(article.querySelectorAll?.(textSelector) || []).find((node) => ownedByArticle(node, article))
+      || Array.from(article.querySelectorAll?.('div[lang][dir="auto"]') || []).find((node) => ownedByArticle(node, article))
+      || article.querySelector?.(textSelector);
+    const time = Array.from(article.querySelectorAll?.("time[datetime]") || [])
+      .find((node) => ownedByArticle(node, article));
+    const timestamp = Number(articleAttribute(article, "data-xrc-created-at")) || Date.parse(time?.getAttribute?.("datetime") || "");
     const replyToHandles = replyToHandlesFromArticle(article);
     const identity = rootIdentityFromArticle(article, id);
     const proof = replyToHandles.length ? "reply" : identity.proof;
     return {
       id,
       authorHandle: handleFromHref(href),
-      text: nodeText(textNode),
+      text: ownedByArticle(textNode, article) ? nodeText(textNode) : "",
+      timestamp: Number.isFinite(timestamp) ? timestamp : null,
+      semantic: Boolean(article.matches?.(SEMANTIC_ARTICLES) && article.getAttribute("data-testid") !== "tweet"),
       replyToHandles,
       isReply: proof === "reply",
       originalProof: proof === "original",
@@ -132,13 +178,13 @@
   }
 
   function conversationTweetNodes(rootNode) {
-    const main = rootNode?.querySelector?.('[data-testid="primaryColumn"]') || rootNode?.body || rootNode;
-    return Array.from(main?.querySelectorAll?.('[data-testid="tweet"]') || [])
-      .filter((node) => !node.parentElement?.closest?.('[data-testid="tweet"]'));
+    const main = rootNode?.querySelector?.('[data-testid="primaryColumn"]') || rootNode?.querySelector?.("main") || rootNode?.body || rootNode;
+    const selector = main?.querySelector?.(SEMANTIC_ARTICLES) ? ARTICLE_SELECTOR : '[data-testid="tweet"]';
+    return Array.from(main?.querySelectorAll?.(selector) || []).filter(isConversationArticle);
   }
 
   function conversationObservation(articles, replyId, ownHandle) {
-    const tweets = Array.from(articles).map(tweetFromArticle);
+    const tweets = Array.from(articles).filter(isConversationArticle).map(tweetFromArticle);
     const targetIndex = tweets.findIndex((tweet) => tweet.id === String(replyId));
     const own = normalizeHandle(ownHandle);
     return {
@@ -155,6 +201,21 @@
   function conversationAligned(tweets, rootId) {
     if (!rootId) return false;
     return tweets.every((tweet) => !tweet.conversationId || tweet.conversationId === rootId);
+  }
+
+  // On the new layout, adjacent articles can be unrelated recommendations.
+  // Only an explicit, complete parent chain can establish a dialogue.
+  function verifiedSemanticChain(chain, own) {
+    if (!chain.some((tweet) => tweet.semantic)) return true;
+    if (!own || chain.at(-2)?.authorHandle !== own || new Set(chain.map((tweet) => tweet.id)).size !== chain.length) return false;
+    return chain.every((tweet, index) => {
+      if (!tweet.id || !tweet.authorHandle || tweet.conversationId !== chain[0].id) return false;
+      if (!index) return tweet.originalProof && !tweet.inReplyTo;
+      const parent = chain[index - 1];
+      return tweet.inReplyTo === parent.id
+        && (!tweet.replyToHandles.length || tweet.replyToHandles.includes(parent.authorHandle))
+        && (!parent.timestamp || !tweet.timestamp || parent.timestamp <= tweet.timestamp);
+    });
   }
 
   function hasMissingParent(tweets) {
@@ -174,11 +235,12 @@
 
   function findConversation(articles, replyId, ownHandle, replyAuthor = "", pageStatusId = "") {
     const tweets = Array.from(articles)
-      .filter((article) => !article.parentElement?.closest?.('[data-testid="tweet"]'))
+      .filter(isConversationArticle)
       .map(tweetFromArticle);
     const index = tweets.findIndex((tweet) => tweet.id === String(replyId));
     if (index < 0) return null;
     const reply = tweets[index];
+    if (tweets.some((tweet, i) => i !== index && tweet.id === reply.id && (reply.semantic || tweet.semantic))) return null;
     const author = normalizeHandle(replyAuthor);
     if (!reply.text || (author && reply.authorHandle !== author)) return null;
     const own = normalizeHandle(ownHandle);
@@ -190,7 +252,8 @@
         const chain = ancestorsThrough(tweets, index);
         const originalAuthors = originalAuthorsBefore(tweets, index);
         const rootHandle = normalizeHandle(rootPost?.authorHandle);
-        const aligned = Boolean(rootPost?.id && conversationAligned(chain, rootPost.id) && !hasMissingParent(chain));
+        const aligned = Boolean(rootPost?.id && conversationAligned(chain, rootPost.id) && !hasMissingParent(chain)
+          && verifiedSemanticChain(chain, own));
         // The first loaded post is the root only with positive proof that it
         // starts the conversation. A foreign original anywhere above the
         // notification means this is not the active account's thread.

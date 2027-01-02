@@ -495,7 +495,7 @@
     if (mode === "poster-en") return postApi?.POST_KIND_EN || "en";
     if (mode === "poster-premium" || mode === "poster-xhs") return postApi?.POST_KIND_PREMIUM || "premium";
     if (mode === "poster-mutual") return postApi?.POST_KIND_MUTUAL || "mutual";
-    if ((mode === "poster-x" || mode === "poster-mutual" || mode === "poster-xhs")) return postApi?.POST_KIND_X || "x";
+    if (mode === "poster-x") return postApi?.POST_KIND_X || "x";
     return postApi?.POST_KIND_NORMAL || "normal";
   }
 
@@ -504,7 +504,7 @@
     if (mode === "poster-en") return "poster-en";
     if (mode === "poster-premium" || mode === "poster-xhs") return "poster-premium";
     if (mode === "poster-mutual") return "poster-mutual";
-    if ((mode === "poster-x" || mode === "poster-mutual" || mode === "poster-xhs")) return "poster-x";
+    if (mode === "poster-x") return "poster-x";
     return "poster";
   }
 
@@ -2390,7 +2390,7 @@
     const selected = validTaskKey(mode);
     const label = TASK_MODE_LABELS[selected] || "任务";
     if (selected === currentTaskKey()) {
-      if (selected === "timeline" && window.location.pathname === "/" && !document.querySelector('[data-testid="primaryColumn"]')) {
+      if (selected === "timeline" && window.location.pathname === "/" && (!document.body || !timelineLoaded())) {
         sessionStorage.removeItem("xrcTimelineHomeRecovery");
         state.status = "X 根地址未加载首页，正在打开 /home";
         renderPanel();
@@ -2423,7 +2423,8 @@
     const key = validTaskKey(mode);
     if (key.startsWith("likes-")) return key;
     if (key.startsWith("mutual-")) return "mutual";
-    if (key === "poster" || key === "poster-en" || key === "poster-premium" || key === "poster-x" || key === "poster-xhs" || key === "article" || key === "site-forward" || key === "community-share" || key === "community-copy" || key === "prune-posts" || key === "prune-replies") return resolvePosterTaskMode(key);
+    if (isPosterMode(key)) return resolvePosterTaskMode(key);
+    if (["article", "site-forward", "community-share", "community-copy", "prune-posts", "prune-replies"].includes(key)) return key;
     if (key === "kol") return "kol";
     if (key === "reply-dm") return "reply-dm";
     return key === "notifications" ? "notifications" : "timeline";
@@ -3371,7 +3372,7 @@
         detail: restartSkip
           ? (/系统超限|疑似自动化|超过限制|操作受限|次数受限/u.test(String(queued.reason || ""))
             ? `已停止自动重试。${String(queued.reason)}。检查账号后可用单项按钮重新启动。`
-            : `已停止自动重试。${String(queued.reason || "原因：执行页没有回报启动结果")}。这是启动没有确认，与 X 的次数限制无关。${Number(queued.autoReviveAt) > now ? `${formatCountdown(Number(queued.autoReviveAt) - now)}后自动重新开启。` : ""}`)
+            : `已停止自动重试。${String(queued.reason || "原因：执行页没有回报启动结果")}。这是启动没有确认，与 X 的次数限制无关。${Number(queued.autoReviveAt) > now ? `${formatCountdown(Number(queued.autoReviveAt) - now)}后重新检查排班条件。` : ""}`)
           : `已停止自动重试。原因：${readableTaskLimitReason(queued.reason)}。下方进度仅属于当前窗口；检查账号后可用单项按钮重新启动。`
       };
     }
@@ -6401,13 +6402,14 @@
   }
 
   function isPromoted(article) {
-    if (article.closest('[data-testid="placementTracking"]')) return true;
+    if (article.closest('[data-testid="placementTracking"], [data-promoted="true"]')) return true;
+    if (listOwn(article, '[aria-label="Ad"], [aria-label="Promoted"], [aria-label="广告"], [aria-label="推广"]').length) return true;
     const social = article.querySelector('[data-testid="socialContext"]');
-    return /^(Promoted|推广|赞助)$/i.test(textOf(social));
+    return /^(Ad|Promoted|广告|推广|赞助)$/i.test(textOf(social));
   }
 
   function isNestedTweet(article) {
-    return Boolean(article.parentElement?.closest('article[data-testid="tweet"], article[role="none"]'));
+    return Boolean(article.parentElement?.closest(TWEET_ARTICLE_SELECTOR));
   }
 
   function outsideNestedTweet(article, node) {
@@ -6419,17 +6421,30 @@
     return Boolean(node);
   }
 
+  // New X wraps an article[role=none] in a div[role=article]. Only the
+  // inner article owns the controls. The wrapper supplies the permalink.
+  const TWEET_ARTICLE_SELECTOR = 'article[data-testid="tweet"], article[role="none"], article[role="article"]';
+
   function isTweetArticle(node) {
-    return Boolean(node?.matches?.('article[data-testid="tweet"], article[role="none"]'));
+    return Boolean(node?.matches?.(TWEET_ARTICLE_SELECTOR) || node?.matches?.('[role="article"][data-href]'));
+  }
+
+  function articleStatusHref(article) {
+    const href = article.closest?.('[role="article"][data-href]')?.getAttribute?.("data-href") || "";
+    return /^\/[A-Za-z0-9_]{1,15}\/status\/\d+\/?(?:[?#].*)?$/u.test(href) ? href : "";
   }
 
   function tweetArticlesIn(root) {
     const scope = root || document;
-    const legacy = Array.from(scope.querySelectorAll?.('article[data-testid="tweet"]') || []);
-    if (legacy.length) return legacy;
-    return Array.from(scope.querySelectorAll?.('article[role="none"]') || [])
-      .filter((article) => !article.closest(`#${PANEL_ID}`))
-      .filter((article) => article.querySelector?.('a[href*="/status/"]') || article.querySelector?.('[data-post-avatar="true"]'));
+    return Array.from(scope.querySelectorAll?.(TWEET_ARTICLE_SELECTOR) || [])
+      .filter((article) => !article.closest('[role="dialog"]') && !article.closest(`#${PANEL_ID}`) && !isNestedTweet(article))
+      .filter((article) => !article.getAttribute?.("role") || article.getAttribute("data-testid") === "tweet"
+        || articleStatusHref(article) || article.querySelector?.('a[href*="/status/"], [data-post-avatar="true"]'));
+  }
+
+  function timelineLoaded() {
+    return Boolean(document.querySelector('[data-testid="primaryColumn"]')
+      || tweetArticlesIn(document.querySelector("main") || document.body).length);
   }
 
   function listOwn(article, selector) {
@@ -6537,6 +6552,65 @@
     window.__xrcCurrentAccountHandle = () => currentAccountHandle() || lastKnownAccountHandle;
   }
 
+  // A missing sent toast can only be resolved by the complete original post
+  // on an already open page. Never send its text back to the service worker.
+  function postReadbackStatusId(article, accountHandle, text, submittedAt) {
+    if (isPromoted(article) || article.parentElement?.closest('article, [role="link"][data-href*="/status/"]')
+      || article.querySelector('article, [role="article"][data-href], [role="link"][data-href*="/status/"], [data-testid="quoteTweet"], [data-testid="socialContext"], [data-testid="tweet-text-show-more-link"]')) return "";
+    const bodies = listOwn(article, '[data-testid="tweetText"], div[lang][dir="auto"]');
+    if (bodies.length !== 1 || bodies[0].textContent?.replace(/\r\n?/gu, "\n") !== text) return "";
+    const wrapper = article.closest('[role="article"][data-href]') || article;
+    const header = String(wrapper.innerText || wrapper.textContent || "").split(text, 1)[0];
+    if (/(?:^|\n)[^\n]{0,70}(?:\breposted|\bretweeted|转帖了?|转发了?|转推了?)\s*(?:\n|$)|(?:^|\n)\s*(?:Replying to|正在回复|回复)\s*@/iu.test(header)) return "";
+    const href = articleStatusHref(article);
+    const match = href.match(/^\/([A-Za-z0-9_]{1,15})\/status\/([1-9]\d{18})$/u);
+    if (!match || match[1].toLowerCase() !== accountHandle) return "";
+    const statusId = match[2];
+    const createdAt = 1288834974657 + Number(BigInt(statusId) >> 22n);
+    if (Math.abs(createdAt - submittedAt) > 120000) return "";
+    let permalinks = 0;
+    for (const link of listOwn(article, 'a[href*="/status/"]')) {
+      const path = String(link.getAttribute("href") || "").toLowerCase();
+      if (bodies[0].contains(link)) return "";
+      if (path === href.toLowerCase()) permalinks += 1;
+      else if (!path.startsWith(href.toLowerCase() + "/") || !/^\/(?:analytics|(?:photo|video)\/\d+)$/u.test(path.slice(href.length))) return "";
+    }
+    return permalinks === 1 ? statusId : "";
+  }
+
+  function readSubmittedPost(message, sender) {
+    if (!sender?.id || sender.id !== globalThis.chrome?.runtime?.id || sender.tab
+      || (sender.url && sender.url !== chrome.runtime.getURL("background.js"))) return { ok: false };
+    const accountHandle = loopApi.normalizeHandle(message.accountHandle);
+    const text = typeof message.text === "string" ? message.text.replace(/\r\n?/gu, "\n") : "";
+    const submittedAt = message.submittedAt;
+    if (!/^[a-z0-9_]{1,15}$/u.test(accountHandle) || !text.trim() || !Number.isSafeInteger(submittedAt)
+      || submittedAt <= 0 || currentAccountHandle() !== accountHandle) return { ok: false };
+    const profiles = document.querySelectorAll('[data-testid="AppTabBar_Profile_Link"], nav a[aria-label="Profile"], nav a[aria-label="个人资料"]');
+    for (const profile of profiles) {
+      if (profile.getAttribute("href")?.replace(/\/$/u, "").toLowerCase() !== `/${accountHandle}`) return { ok: false };
+    }
+    const path = window.location.pathname.replace(/\/$/u, "").toLowerCase();
+    if (!["https://x.com", "https://twitter.com"].includes(window.location.origin)
+      || (path !== "/home" && path !== `/${accountHandle}`)) return { ok: false };
+    const now = Date.now();
+    if (state.riskPaused || riskRoundPending() || state.riskCooldownUntil > now || state.poster?.riskCooldownUntil > now
+      || postApi?.snapshot?.()?.riskCooldownUntil > now || automationWarningNodes().length || dailyPostLimitVisible()
+      || duplicateReplyWarningVisible() || document.querySelector('[role="dialog"], [data-testid="challenge"], iframe[src*="captcha" i]')) return { ok: false };
+    const warnings = document.querySelectorAll('[role="alert"], [data-testid="toast"], [data-testid="inlineError"]');
+    if (Array.from(warnings).some((node) => /account (?:is |has been )?(?:temporarily )?(?:locked|restricted|suspended)|账号(?:已被|已)?(?:锁定|受限|停用)/iu.test(textOf(node)))) return { ok: false };
+    const main = document.querySelector("main");
+    if (!main) return { ok: false };
+    let statusId = "";
+    for (const article of tweetArticlesIn(main)) {
+      const candidate = postReadbackStatusId(article, accountHandle, text, submittedAt);
+      if (!candidate) continue;
+      if (statusId) return { ok: false };
+      statusId = candidate;
+    }
+    return statusId ? { ok: true, accountHandle, statusId } : { ok: false };
+  }
+
   function kolLeaderboardMarket(handle = taskSnapshotAccount || currentAccountHandle() || lastKnownAccountHandle) {
     return globalThis.XrcInteractionAgentPool?.isEnglishMarket?.(handle) ? "en" : "zh";
   }
@@ -6620,20 +6694,23 @@
     const main = document.querySelector('[data-testid="primaryColumn"]') || document.querySelector('main') || document.body;
     const todayKey = shanghaiDayKey();
     const tweets = tweetArticlesIn(main)
-      .filter((article) => !article.closest('[role="dialog"]') && !article.closest(`#${PANEL_ID}`))
-      .filter((article) => !isNestedTweet(article) && !isPromoted(article))
+      .filter((article) => !isPromoted(article))
       .map((article) => {
         const replyButton = replyButtonForArticle(article);
         const timeLink = statusLinkForReply(article, replyButton);
         const timeNode = timeLink?.querySelector?.("time") || listOwn(article, "time[datetime]")[0];
-        const href = timeLink?.getAttribute?.("href") || "";
+        const wrapperHref = state.assistantMode === "timeline" ? articleStatusHref(article) : "";
+        const timeHref = timeLink?.getAttribute?.("href") || "";
+        const href = wrapperHref || timeHref;
         const id = loopApi.statusIdFromHref(href);
         const authorHandle = loopApi.handleFromStatusHref(href);
+        if (wrapperHref && timeHref && (loopApi.statusIdFromHref(timeHref) !== id
+          || loopApi.handleFromStatusHref(timeHref) !== authorHandle)) return null;
         const timestamp = loopApi.timestampFromDatetime(timeNode?.getAttribute?.("datetime")) || parseNewXTimestamp(textOf(timeLink));
         const rect = article.getBoundingClientRect();
         const ownText = article.cloneNode ? (() => {
           const clone = article.cloneNode(true);
-          clone.querySelectorAll?.('article[data-testid="tweet"], article[role="none"]')?.forEach?.((node) => node.remove());
+          clone.querySelectorAll?.(TWEET_ARTICLE_SELECTOR)?.forEach?.((node) => node.remove());
           return textOf(clone);
         })() : textOf(article);
         return {
@@ -6648,7 +6725,7 @@
           top: rect.top + window.scrollY
         };
       })
-      .filter((tweet) => tweet.id && tweet.replyButton && tweet.authorHandle && tweet.authorHandle !== ownHandle)
+      .filter((tweet) => tweet?.id && tweet.replyButton && tweet.authorHandle && tweet.authorHandle !== ownHandle)
       .filter((tweet) => !notificationMode || (
         loopApi.notificationWithinWindow(tweet.timestamp, Date.now(), loopApi.notificationWindowMs(
           typeof notificationWindowPace === "function" ? notificationWindowPace() : (state.schedulePace || loopApi.DEFAULT_NOTIFICATION_WINDOW || "boundary")
@@ -7887,7 +7964,7 @@
     }
     if (state.stopping) return "stopped";
     if (!ready) {
-      if (state.assistantMode === "timeline" && !document.querySelector('[data-testid="primaryColumn"]')) {
+      if (state.assistantMode === "timeline" && !timelineLoaded()) {
         const path = window.location.pathname.replace(/\/+$/u, "") || "/";
         if (path === "/" && sessionStorage.getItem("xrcTimelineHomeRecovery") !== "1") {
           sessionStorage.setItem("xrcTimelineHomeRecovery", "1");
@@ -12231,6 +12308,12 @@
 
   function onExtensionRuntimeMessage(message, sender, sendResponse) {
     if (!ensureExtensionContext()) return false;
+    if (message?.type === "xrc-post-readback") {
+      let result;
+      try { result = readSubmittedPost(message, sender); } catch (error) { result = { ok: false }; }
+      sendResponse(result);
+      return false;
+    }
     if (message?.type === "xrc-session-account") {
       const handle = currentAccountHandle();
       if (handle && taskSnapshotAccount === "default") rememberAccountHandle(handle);
@@ -12258,9 +12341,9 @@
       (async () => {
         const account = String(currentAccountHandle() || "").replace(/^@/, "").toLowerCase();
         const snapshot = postApi?.snapshot?.();
-        const composer = document.querySelector('[data-testid="tweetTextarea_0"][contenteditable="true"]');
+        const composer = postApi?.findInlineComposer?.()?.editor;
         if (!account || account !== message.handle || !/^\/home\/?$/.test(location.pathname)
-          || !composer || composer.textContent.trim() || snapshot?.running || state.running
+          || !composer || postApi.editorText(composer) || snapshot?.running || snapshot?.needsReview || state.running
           || snapshot?.riskCooldownUntil > Date.now() || snapshot?.nextPostAt > Date.now()) return { ok: false, result: "账号、发帖框或本地冷却不满足执行条件" };
         if (message.type === "xrc-workbench-ready") return { ok: true };
         const budget = await sendExtensionMessage({ type: "xrc-post-daily-budget", accountHandle: account });
@@ -12268,9 +12351,10 @@
         const text = String(message.text || "").trim();
         if (!text || text.length > 1000) return { ok: false, result: "排期正文无效" };
         const persisted = (await chrome.storage.local.get("xrcPosterPublishList")).xrcPosterPublishList;
-        if (persisted?.running || persisted?.items?.length || persisted?.currentPost || persisted?.riskCooldownUntil > Date.now() || persisted?.nextPostAt > Date.now()) return { ok: false, result: "本机发帖队列或冷却尚未结束" };
-        if (composer.textContent.trim() || postApi.snapshot()?.running || state.running || String(currentAccountHandle() || "").replace(/^@/, "").toLowerCase() !== account) return { ok: false, result: "执行条件已改变" };
-        const result = await postApi.publishPost(text);
+        if (persisted?.needsReview || persisted?.running || persisted?.items?.length || persisted?.currentPost || persisted?.riskCooldownUntil > Date.now() || persisted?.nextPostAt > Date.now()) return { ok: false, result: "本机发帖队列或冷却尚未结束" };
+        if (postApi.findInlineComposer()?.editor !== composer || postApi.editorText(composer) || postApi.snapshot()?.running
+          || state.running || String(currentAccountHandle() || "").replace(/^@/, "").toLowerCase() !== account) return { ok: false, result: "执行条件已改变" };
+        const result = await postApi.publishPost(text, null, { workbench: true });
         if (result === "ok") await reportCommunityAction({ task: "tweet-post", result: "success", accountHandle: account });
         return { ok: result === "ok", result: String(result) };
       })().then(sendResponse, () => sendResponse({ ok: false, result: "执行结果未确认，请在 X 中核对" }));

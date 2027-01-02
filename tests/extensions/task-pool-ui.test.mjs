@@ -52,7 +52,7 @@ function card(platform, account, taskId, fields = {}) {
     priority: 5, score: 8, enabled: true, eligibleReason: '', ...fields }
 }
 
-test('四个平台数据优先，任务池常驻，隐藏或刷新中均不重复读后台', async () => {
+test('六个平台数据优先，任务池常驻，隐藏或刷新中均不重复读后台', async () => {
   for (const [platform, file] of Object.entries({ x: 'content.js', juejin: 'juejin/content.js', csdn: 'csdn/content.js', xhs: 'xhs/studio.js' })) {
     assert.match(read(file), new RegExp('PlatformBoard\\.create\\(\\{\\s*platform: "' + platform + '"'))
     const { board, pool, update, state } = fixture(platform)
@@ -63,7 +63,15 @@ test('四个平台数据优先，任务池常驻，隐藏或刷新中均不重�
     update()
     assert.deepEqual(state.calls, ['xrc-task-pool-snapshot'])
   }
-  for (const other of ['github', 'zhihu', 'toutiao', 'toString', '']) assert.equal(fixture(other).pool, undefined)
+  assert.match(read('feedPlatformContent.js'), /PlatformBoard\.create\(\{ platform: core\.PLATFORM/)
+  for (const platform of ['zhihu', 'toutiao']) {
+    const { board, pool, update, state } = fixture(platform)
+    assert.equal(board.element.children.at(-1), pool)
+    update()
+    update()
+    assert.deepEqual(state.calls, ['xrc-task-pool-snapshot'])
+  }
+  for (const other of ['github', 'toString', '']) assert.equal(fixture(other).pool, undefined)
   const { state, document, pool, open, update, list, reload } = fixture()
   document.hidden = true
   update()

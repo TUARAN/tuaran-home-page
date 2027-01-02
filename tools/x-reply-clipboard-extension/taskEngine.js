@@ -16,7 +16,7 @@
   const COOLING_REASON = /疑似自动化|冷却后自动重试|日发帖上限/u;
   const RECOVERY_REASON = /状态.*未响应|执行未确认|重新装载/u;
   const DAILY_CAP_PATTERN = /今日评论已到|今日评论额度暂时读不到|今日发帖已到|今日发帖额度暂时读不到|今日社群已到|今日社群额度暂时读不到/u;
-  const ACTION_DONE_MODES = Object.freeze(["poster", "poster-premium", "poster-x", "poster-xhs", "article", "site-forward", "community-copy"]);
+  const ACTION_DONE_MODES = Object.freeze(["poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "poster-xhs", "article", "site-forward", "community-copy"]);
   const PRUNE_MODES = Object.freeze(["prune-posts", "prune-replies"]);
   const WEEKLY_CLEANUP_MODES = Object.freeze(["prune-posts", "prune-replies", "mutual-unfollow", "mutual-unfollowNonSc"]);
   const SHARED_FOLLOW_MODES = Object.freeze(["mutual-followBack", "mutual-targetFollow", "mutual-searchFollow"]);
@@ -116,7 +116,10 @@
         waiting: task?.phase === "paused" && waitUntil > now + 10000,
         runFinished: task?.phase === "stopped" || task?.phase === "idle",
         actionDone: ACTION_DONE_MODES.includes(mode) && num(item.sliceActions) > 0,
-        timedOut: !f.unlimited && occupancyAge >= sliceMs,
+        timedOut: !f.unlimited && now - (num(item.turnStartedAt) || startedAt) >= sliceMs,
+        // A recovery has its own boot grace, but cannot renew the original turn indefinitely.
+        recoveryExpired: !f.unlimited && num(item.turnStartedAt) > 0
+          && now - num(item.turnStartedAt) >= Math.max(sliceMs, startingGraceMs),
         manualDue,
         disabledCurrent: !f.ruleEnabled && f.manualFocusMode !== mode,
         haltedCurrent: Boolean(item.blocked || (item.manualStopped && !f.stopIsWait)),
@@ -138,6 +141,7 @@
     // page then keeps settling like any other start.
     function occupancyVerdict(flags, { mode, item, task, manualFocusMode, workTabId, manualTried = false }) {
       if (flags.watchdog) return "watchdog";
+      if (flags.actionDone || flags.recoveryExpired) return "yield";
       if (flags.unresponsive || flags.stalled) return "recover";
       if (!manualTried && flags.startingTask && (num(item?.manualRequestedAt) > 0 || manualFocusMode === mode) && num(workTabId) > 0) {
         return "manual-start";
@@ -155,9 +159,13 @@
 
     // Recovery may probe the tab when there is no boot hold or the retry deadline passed.
     function recoveryGate({ item, now, workTabId }) {
-      const bootHold = num(item?.resumeAt) > now && num(item?.reloadAttempts) > 0;
+      // Older workers stored the boot deadline in resumeAt. Preserve their
+      // grace period on upgrade without interpreting a risk wait as a boot.
+      const legacyBoot = !item?.bootUntil && /^已重启 \d+ 次，已在同一页签重新装载$/u.test(item?.reason || "")
+        && num(item?.resumeAt) > now;
+      const bootHold = (num(item?.bootUntil) > now || legacyBoot) && num(item?.reloadAttempts) > 0;
       const tabUsable = Number.isInteger(Number(workTabId)) && Number(workTabId) > 0;
-      const probeTab = tabUsable && (bootHold || !num(item?.resumeAt) || num(item?.resumeAt) <= now);
+      const probeTab = tabUsable && num(item?.resumeAt) <= now;
       return { bootHold, probeTab };
     }
 
@@ -180,7 +188,7 @@
     function reloadItem(item, { stalled, nextRestart, now }) {
       return {
         ...item,
-        resumeAt: now + 60000,
+        bootUntil: now + 60000,
         reloadAttempts: nextRestart,
         reason: stalled
           ? `长时间没有动作或报错，已刷新（${nextRestart}/3）`
@@ -227,7 +235,9 @@
       const item = { ...(source || {}) };
       const sharedFollow = SHARED_FOLLOW_MODES.includes(mode);
       const computedResumeAt = Math.max(f.waiting ? f.waitUntil : now + sliceYieldMs, minGapMs ? now + minGapMs : 0);
-      const heldResumeAt = mode === "article" || mode === "reply-dm" ? num(item.resumeAt) : 0;
+      delete item.turnStartedAt;
+      delete item.bootUntil;
+      const heldResumeAt = mode === "article" || mode === "reply-dm" || f.recoveryExpired ? num(item.resumeAt) : 0;
       const previousResume = num(item.resumeAt);
       // Do not copy a leftover multi-day weekly resume onto the sibling follow task.
       const carryResume = sharedFollow && previousResume - now < 12 * 60 * 60 * 1000 ? previousResume : 0;
@@ -255,7 +265,8 @@
 
     function dispatchItem(item) {
       // Keep recoveryAttempts / lastStartError until the page confirms the start.
-      return { ...(item || {}), reason: "", retryKind: "", manualRequestedAt: 0, sliceActions: 0 };
+      const { turnStartedAt, bootUntil, ...previous } = item || {};
+      return { ...previous, reason: "", retryKind: "", manualRequestedAt: 0, sliceActions: 0 };
     }
 
     return {

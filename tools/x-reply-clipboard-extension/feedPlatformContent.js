@@ -128,7 +128,7 @@
     const panelId = config.panelId || `${core.PREFIX}-panel`;
     const receipt = root[config.receiptGlobal || core.RECEIPT_GLOBAL] || null;
     const version = (() => {
-      try { return root.chrome?.runtime?.getManifest?.().version || config.versionFallback || "6.3.0"; } catch { return config.versionFallback || "6.3.0"; }
+      try { return root.chrome?.runtime?.getManifest?.().version || config.versionFallback || "6.4.0"; } catch { return config.versionFallback || "6.4.0"; }
     })();
     const labels = Object.fromEntries(core.TASKS.map((task) => [task.id, task.label]));
     const metrics = [["success", "成功"], ["failed", "失败或未确认"], ["limited", "额度受限"], ["skipped", "已跳过"]];
@@ -161,7 +161,37 @@
     }
 
     function currentAccount() {
-      try { return core.normalizeUsername(config.accountHandle?.() || ""); } catch { return ""; }
+      try {
+        const account = config.executionAccount();
+        return /^[a-z0-9_.-]{1,80}$/i.test(account) && !/^(?:0+|unknown|default|undefined|null)$/i.test(account) ? account : "";
+      } catch { return ""; }
+    }
+
+    // 只读取站点的验证控件与系统提示，避免把文章正文或扩展面板的文字当作风控。
+    function riskMessage() {
+      if (/\/(?:captcha|verify|challenge|account\/unhuman)(?:\/|$)/i.test(location.pathname)) return "请先在平台完成安全验证";
+      const controls = document.querySelectorAll('iframe[src*="captcha"], iframe[src*="/verify"], .Captcha, .SignFlow, [class*="captcha-verify"]');
+      if ([...controls].some(isVisible)) return "请先在平台登录或完成安全验证";
+      const notices = document.querySelectorAll('[role="alert"], [role="dialog"], [class*="Toast"], [class*="toast"], .Modal, .modal');
+      for (const notice of notices) {
+        if (!isVisible(notice) || panel?.contains(notice)) continue;
+        const text = textOf(notice);
+        if (/操作过于频繁|操作频繁|请求过于频繁|今日.*已达上限|稍后再试/.test(text)) return "平台提示操作受限，请稍后再试";
+        if (/安全验证|请完成验证|滑动验证|异常访问|账号异常|请先登录/.test(text)) return "请先在平台登录或完成安全验证";
+      }
+      return "";
+    }
+
+    function assertReady(account) {
+      const risk = riskMessage();
+      if (risk) throw Object.assign(new Error(risk), { code: "limited" });
+      if (!isFeedPage() || !account || currentAccount() !== account) {
+        throw Object.assign(new Error("执行页或登录账号已变化"), { code: "auth" });
+      }
+    }
+
+    function requestTask(task) {
+      return runtimeMessage({ type: messageType("task-run-now"), task, login: currentAccount() });
     }
 
     function currentDisplayName() {
@@ -185,11 +215,12 @@
         const target = new URL(core.FEED_URL);
         const here = new URL(location.href);
         return target.origin === here.origin && here.pathname.replace(/\/$/, "") === target.pathname.replace(/\/$/, "");
-      } catch { return true; }
+      } catch { return false; }
     }
 
     async function loadState() {
-      const stored = await chrome.storage.local.get([core.SETTINGS_KEY, core.STATE_KEY]);
+      const stored = await chrome.storage.local.get([core.SETTINGS_KEY, core.STATE_KEY, core.SCHEDULER_KEY]);
+      scheduler = stored[core.SCHEDULER_KEY] || {};
       settings = core.normalizeSettings(stored[core.SETTINGS_KEY], stored[core.STATE_KEY]);
       taskState = core.normalizeState(stored[core.STATE_KEY]);
     }
@@ -228,7 +259,7 @@
       const limit = core.dailyLimit(task.id);
       const active = Boolean((feedRunning && feedRunning === task.id) || (scheduler?.running && scheduler?.activeTask === task.id));
       if (active) return "执行中";
-      if (!settings.enabled?.[task.id]) return "未加入排班";
+      if (!settings.scheduleEnabled) return "排班已暂停";
       if (used >= limit) return `今日已达上限 ${used}/${limit}`;
       if (item.needsReview) return "待核对上次结果";
       if (Number(item.nextAt) > Date.now()) return `下次 ${timeLeft(item.nextAt)}`;
@@ -246,6 +277,25 @@
         .map((task) => `${task.label} ${formatTime(taskState[task.id].lastRunAt)} ${taskState[task.id].lastResult === "success" ? "成功" : (taskState[task.id].lastError || taskState[task.id].lastResult || "未完成")}`)
         .join("；");
       return [head, tasks, last].filter(Boolean).join(" ");
+    }
+
+    function reviewTask(task) {
+      const login = currentAccount();
+      const reviewKey = core.reviewKey(taskState[task.id]);
+      showView("chat");
+      const confirmation = root.XrcPanelShell?.chatConfirm?.(ui.thread, {
+        title: "核对上次结果",
+        text: `请先在${core.PLATFORM_NAME}核对「${task.label}」上次的提交记录。确认后保留冷却时间和额度，排班开启时可再次执行。`,
+        confirmLabel: "已核对结果",
+        cancelLabel: "先不",
+        onConfirm: async () => {
+          if (!login || currentAccount() !== login) return { message: "登录账号已变化，请重新核对。" };
+          const result = await runtimeMessage({ type: messageType("review-task"), task: task.id, login, reviewKey });
+          await refreshPanel();
+          return { message: result.ok ? "已核对上次结果。" : result.error || "核对失败" };
+        }
+      });
+      if (!confirmation) setStatus("当前无法显示确认卡，请刷新页面后再试。");
     }
 
     function renderTaskCards() {
@@ -271,7 +321,7 @@
           failed: itemState.lastResult === "failed",
           completed: atLimit,
           disabled: active,
-          runDisabled: Boolean(itemState.needsReview) || atLimit,
+          runDisabled: Boolean(itemState.needsReview) || atLimit || nextAt > Date.now(),
           meta: `今日 ${used}/${limit}`,
           note: itemState.lastRunAt
             ? `上次 ${formatTime(itemState.lastRunAt)} · ${itemState.lastResult === "success" ? "成功" : (itemState.lastError || itemState.lastResult || "未完成")}`
@@ -279,20 +329,24 @@
           runLabel: active ? "执行中…" : task.label,
           async onRun() {
             setStatus(`准备执行：${task.label}`);
-            const result = await runtimeMessage({ type: messageType("task-run-now"), task: task.id });
+            const result = await requestTask(task.id);
             if (!result?.ok) {
               setStatus(result?.error || "任务启动失败");
               appendMessage("assistant", result?.error || "任务启动失败");
             }
             await refreshPanel();
           },
-          async onToggle(enabled) {
-            const login = currentAccount();
-            const result = await runtimeMessage({ type: messageType("task-set"), task: task.id, enabled, login });
-            appendMessage("assistant", result.ok ? `${task.label}${enabled ? "已加入排班" : "已移出排班"}。` : (result.error || "任务设置失败"));
-            await refreshPanel();
-          }
+          onReview: itemState.needsReview ? () => reviewTask(task) : undefined,
+          reviewDisabled: Boolean(scheduler.running)
         };
+      }, {
+        scheduleEnabled: settings.scheduleEnabled,
+        async onSchedule(enabled) {
+          const result = await runtimeMessage({ type: messageType("schedule-set"), enabled, login: currentAccount() });
+          if (!result.ok) throw new Error(result.error || "排班设置失败");
+          setStatus(`${core.PLATFORM_NAME}自动排班已${enabled ? "开启" : "暂停"}`);
+          await refreshPanel();
+        }
       });
     }
 
@@ -323,7 +377,7 @@
         ? { ...scheduler, activeTask: feedRunning, running: true, activeAt: Date.now() }
         : scheduler || {};
       const { model, frame } = light.siteFrame(snapshot, {
-        scheduleEnabled: core.TASKS.some((task) => settings.enabled?.[task.id]) || Boolean(feedRunning),
+        scheduleEnabled: settings.scheduleEnabled || Boolean(feedRunning),
         labels
       });
       light.paintFrame(panel, frame, model.reason);
@@ -340,7 +394,7 @@
       else if (review) entry = { key: `review:${review.id}`, state: "waiting", task: review.id, text: `「${review.label}」上次结果待核对，请先确认` };
       else if (!account) entry = { key: "login", state: "paused", text: `请先登录${core.PLATFORM_NAME}` };
       else if (scheduler?.waiting) entry = { key: `waiting:${scheduler.waiting}`, state: "waiting", text: scheduler.waiting };
-      else if (core.TASKS.some((task) => settings.enabled?.[task.id])) entry = { key: "scheduled", state: "waiting", text: "已排班，等待下次检查" };
+      else if (settings.scheduleEnabled) entry = { key: "scheduled", state: "waiting", text: "已排班，等待下次检查" };
       else entry = { key: "idle:off", state: "unknown", text: "没有开启排班的任务" };
       void activity.note(entry);
     }
@@ -363,17 +417,17 @@
       }
       const account = currentAccount();
       const active = Boolean(feedRunning || scheduler?.running);
-      ui.stateLabel.textContent = active ? "执行中" : account ? (core.TASKS.some((task) => settings.enabled?.[task.id]) ? "已排班" : "待命") : "请登录";
-      panel.dataset.running = active || core.TASKS.some((task) => settings.enabled?.[task.id]) ? "true" : "false";
+      ui.stateLabel.textContent = active ? "执行中" : account ? (settings.scheduleEnabled ? "已排班" : "待命") : "请登录";
+      panel.dataset.running = active || settings.scheduleEnabled ? "true" : "false";
       const fallback = summaryText();
       root.XrcPanelShell?.liveMessage?.(ui.thread,
-        feedRunning ? `我正在执行「${core.taskLabel(feedRunning)}」。` : root.XrcPanelShell?.taskSentence?.(scheduler, labels, core.TASKS.some((task) => settings.enabled?.[task.id]), fallback) || fallback);
+        feedRunning ? `我正在执行「${core.taskLabel(feedRunning)}」。` : root.XrcPanelShell?.taskSentence?.(scheduler, labels, settings.scheduleEnabled, fallback) || fallback);
       if (ui.boardHint) ui.boardHint.textContent = `看板：排班与数据。当前账号：${account || "未识别"}。`;
       ui.board?.update?.(mergedHistory(), account, "");
       renderTaskCards();
       if (ui.accountHint) ui.accountHint.textContent = account ? `当前登录：${account}${currentDisplayName() ? " · " + currentDisplayName() : ""}` : `请先登录${core.PLATFORM_NAME}。`;
       if (activeView === "mine") ui.profileCard?.refresh?.().catch?.(() => {});
-      ui.footerNote.textContent = scheduler?.waiting || (core.TASKS.some((task) => settings.enabled?.[task.id]) ? `排班开启后，只在已打开的${core.PLATFORM_NAME}页面执行。` : `任务规则见《大互动理论》。`);
+      ui.footerNote.textContent = scheduler?.waiting || (settings.scheduleEnabled ? `排班开启后，只在已打开的${core.PLATFORM_NAME}页面执行。` : `任务规则见《大互动理论》。`);
       paintFrame();
       noteActivity();
     }
@@ -428,9 +482,9 @@
 
       ui.boardView = el("div", "xrc-feed-view xrc-feed-board-view");
       ui.boardHint = el("p", "xrc-feed-hint", "看板：排班与数据。");
-      ui.board = PlatformBoard.create({ metrics });
+      ui.board = PlatformBoard.create({ platform: core.PLATFORM, metrics });
       ui.taskCards = el("div");
-      ui.boardView.append(ui.board.element, ui.boardHint, el("strong", "ia-task-group", "任务与上限"), ui.taskCards);
+      ui.boardView.append(ui.board.element, ui.boardHint, ui.taskCards);
 
       ui.mineView = el("div", "xrc-feed-view xrc-feed-mine-view");
       const mineTitle = el("div", "xrc-feed-mine-title");
@@ -468,7 +522,7 @@
           else if (action.startsWith("run:")) {
             const task = action.slice(4);
             appendMessage("assistant", `准备执行「${core.taskLabel(task)}」。`);
-            runtimeMessage({ type: messageType("task-run-now"), task }).then((result) => {
+            requestTask(task).then((result) => {
               if (!result?.ok) appendMessage("assistant", result?.error || "任务启动失败");
             }).catch(() => {});
           }
@@ -499,19 +553,19 @@
       }
       if (/点赞/.test(value)) {
         appendMessage("assistant", `准备执行「${labels.like}」。`);
-        const result = await runtimeMessage({ type: messageType("task-run-now"), task: "like" });
+        const result = await requestTask("like");
         if (!result?.ok) appendMessage("assistant", result?.error || "任务启动失败");
         return;
       }
       if (/评论/.test(value)) {
         appendMessage("assistant", `准备执行「${labels.comment}」。`);
-        const result = await runtimeMessage({ type: messageType("task-run-now"), task: "comment" });
+        const result = await requestTask("comment");
         if (!result?.ok) appendMessage("assistant", result?.error || "任务启动失败");
         return;
       }
       if (/关注/.test(value)) {
         appendMessage("assistant", `准备执行「${labels.follow}」。`);
-        const result = await runtimeMessage({ type: messageType("task-run-now"), task: "follow" });
+        const result = await requestTask("follow");
         if (!result?.ok) appendMessage("assistant", result?.error || "任务启动失败");
         return;
       }
@@ -522,20 +576,8 @@
       appendMessage("assistant", `可以问「状态」、打开「看板」，或说「点赞」「评论」「关注」。当前平台：${core.PLATFORM_NAME}。`);
     }
 
-    async function finishCycle(details) {
-      const saved = await runtimeMessage({
-        type: messageType("task-cycle-complete"),
-        occurredAt: Date.now(),
-        ...details
-      });
-      receipt?.report?.({
-        task: core.taskName(details.task),
-        result: details.result,
-        targetId: details.targetId || "",
-        accountHandle: details.username || "",
-        errorCode: details.errorCode || ""
-      });
-      return saved;
+    function finishCycle(details) {
+      return runtimeMessage({ type: messageType("task-cycle-complete"), ...details });
     }
 
     function shuffle(list) {
@@ -565,7 +607,7 @@
           } else if (task === "comment") {
             if (!config.commentButton?.(card)) continue;
           } else if (task === "follow") {
-            if (!author || author.toLowerCase() === account.toLowerCase()) continue;
+            if (!author || seen.has(author.toLowerCase()) || author.toLowerCase() === account.toLowerCase()) continue;
             if (config.followState?.(card) !== "not-following") continue;
             if (!config.followButton?.(card)) continue;
           }
@@ -575,32 +617,22 @@
       return shuffle(result);
     }
 
-    async function runTask(task, { manual = false } = {}) {
+    async function runTask(task) {
       const spec = core.feedTask(task);
       if (!spec) return { ok: false, error: "未知任务" };
       if (feedRunning || feedPreparing) return { ok: false, error: "正在执行任务，请稍候" };
-      let account = currentAccount();
-      if (!account) {
-        setStatus(`请先登录${core.PLATFORM_NAME}。`);
-        appendMessage("assistant", `请先登录${core.PLATFORM_NAME}。`);
-        return { ok: false, error: `请先登录${core.PLATFORM_NAME}` };
-      }
-      if (!isFeedPage()) {
-        location.assign(core.FEED_URL);
-        return { ok: true, navigating: true };
-      }
+      const account = currentAccount();
       feedPreparing = task;
       let claimed = false;
-      let reserved = false;
+      let attempted = false;
       let completed = false;
       let targetId = "";
       let targetTitle = "";
-      const eventId = root.crypto?.randomUUID?.() || String(Date.now()) + Math.random();
+      const eventId = root.crypto?.randomUUID?.() || `evt-${Date.now()}-${Math.random().toString(16).slice(2)}`;
       try {
         await loadState();
-        account = currentAccount();
-        if (!account) throw Object.assign(new Error(`请先登录${core.PLATFORM_NAME}`), { code: "auth" });
-        const claim = await runtimeMessage({ type: messageType("task-activity"), task, running: true });
+        assertReady(account);
+        const claim = await runtimeMessage({ type: messageType("task-activity"), task, account, eventId, running: true });
         if (!claim.ok) throw new Error(claim.error || "无法确认排班状态");
         claimed = true;
         feedRunning = task;
@@ -610,6 +642,7 @@
           const list = config.cards?.() || [];
           return list.length ? list : null;
         }, 8000, 250);
+        assertReady(account);
         if (!cards?.length) throw new Error("没有读到可互动的内容");
         const seen = new Set((taskState?.feedSeen?.[account]?.[task] || []).map((value) => String(value).toLowerCase()));
         const pool = eligibleCards(task, account, seen);
@@ -633,32 +666,43 @@
           comment = String(draft.comment || "").trim();
           if (!comment) throw new Error("评论生成结果为空");
         }
-        const reservation = await runtimeMessage({ type: messageType("feed-reserve"), task, account, targetId });
+        function checkTarget() {
+          assertReady(account);
+          if (!card.isConnected || config.cardTargetId(card) !== cardTarget ||
+              (task === "follow" && config.followTargetId(card) !== targetId)) throw new Error("目标内容已变化");
+        }
+        checkTarget();
+        const reservation = await runtimeMessage({ type: messageType("feed-reserve"), task, account, targetId, eventId });
         if (!reservation.ok) throw new Error(reservation.error || "未能保存提交状态");
-        reserved = true;
-        if (task === "follow") {
-          setStatus(`正在关注 ${targetId}…`);
-          clickNode(config.followButton(card));
-          const done = await waitFor(() => config.followState(card) === "following", 5000, 250);
-          if (!done) throw Object.assign(new Error("关注未生效，请核对页面"), { code: "unconfirmed", attempted: true });
-        } else if (task === "like") {
-          setStatus(`正在页面上点赞《${targetTitle.slice(0, 20)}》…`);
-          clickNode(config.likeButton(card));
-          const done = await waitFor(() => config.likeState(card) === "liked", 5000, 250);
-          if (!done) throw Object.assign(new Error("点赞未生效，请核对页面"), { code: "unconfirmed", attempted: true });
+        checkTarget();
+        if (task === "follow" || task === "like") {
+          const follow = task === "follow";
+          const state = follow ? config.followState : config.likeState;
+          const button = follow ? config.followButton(card) : config.likeButton(card);
+          if (!button || state(card) !== (follow ? "not-following" : "unliked")) throw new Error("按钮状态已变化");
+          setStatus(follow ? `正在关注 ${targetId}…` : `正在页面上点赞《${targetTitle.slice(0, 20)}》…`);
+          attempted = clickNode(button);
+          if (!attempted) throw new Error("未找到可用的操作按钮");
+          const done = await waitFor(() => state(card) === (follow ? "following" : "liked"), 5000, 250);
+          checkTarget();
+          if (!done) throw Object.assign(new Error("操作未确认，请核对页面"), { code: "unconfirmed" });
         } else if (task === "comment") {
           setStatus(`正在页面上评论《${targetTitle.slice(0, 20)}》…`);
-          clickNode(config.commentButton(card));
+          if (!clickNode(config.commentButton(card))) throw new Error("评论按钮已不可用");
           const editor = await waitFor(() => config.findEditor?.(card), 6000, 250);
-          if (!editor) throw Object.assign(new Error("没有找到评论输入框"), { code: "page-error", rejected: true });
-          if (typeof config.fillEditor === "function") config.fillEditor(editor, comment);
-          else fillEditable(editor, comment);
+          checkTarget();
+          if (!editor || textOf(editor) || editor.value) throw new Error("没有找到空白评论输入框");
+          if (!config.fillEditor(editor, comment)) throw new Error("评论未能写入");
           await sleep(200);
+          checkTarget();
           const submit = config.submitEditor?.(editor, card);
-          if (!submit) throw Object.assign(new Error("没有找到评论提交按钮"), { code: "page-error", rejected: true });
-          clickNode(submit);
-          const done = await waitFor(() => config.commentVerified?.(card, comment, editor), 7000, 250);
-          if (!done) throw Object.assign(new Error("评论未确认，请先核对页面"), { code: "unconfirmed", attempted: true });
+          if (!editor.isConnected || (editor.value || textOf(editor)).trim() !== comment || !submit ||
+              config.commentVerified(card, comment, editor)) throw new Error("未找到可确认提交的评论");
+          attempted = clickNode(submit);
+          if (!attempted) throw new Error("评论提交按钮不可用");
+          const done = await waitFor(() => config.commentVerified(card, comment, editor), 7000, 250);
+          checkTarget();
+          if (!done) throw Object.assign(new Error("评论未确认，请先核对页面"), { code: "unconfirmed" });
         }
         const saved = await finishCycle({ task, username: account, targetId, result: "success", eventId });
         if (!saved.ok) {
@@ -674,11 +718,10 @@
       } catch (error) {
         const code = error?.code || "api-error";
         const result = code === "already" ? "skipped" : (code === "quota" || code === "limited" ? "limited" : "failed");
-        const needsReview = reserved && !error?.rejected && code !== "already";
+        const needsReview = attempted;
         const reason = error?.message || "操作失败";
-        let saved = { ok: false };
-        try {
-          saved = await finishCycle({
+        if (claimed) {
+          const saved = await finishCycle({
             task,
             username: account,
             targetId,
@@ -686,11 +729,10 @@
             error: reason,
             errorCode: code,
             needsReview,
-            nextAt: needsReview ? 0 : core.retryAt(Date.now(), code === "unconfirmed" ? "network" : code),
             eventId
           });
           completed = Boolean(saved?.ok);
-        } catch { /* keep page-local failure when background is unavailable */ }
+        }
         const feedback = needsReview
           ? `提交未确认：${reason}。请先核对${core.PLATFORM_NAME}页面，避免重复提交。`
           : result === "skipped" ? `已跳过：${reason}` : `未完成：${reason}`;
@@ -699,7 +741,7 @@
         return { ok: false, error: feedback };
       } finally {
         if (claimed && !completed) {
-          try { await runtimeMessage({ type: messageType("task-activity"), task, running: false }); } catch { /* background unavailable */ }
+          try { await runtimeMessage({ type: messageType("task-activity"), task, eventId, running: false }); } catch { /* background unavailable */ }
         }
         feedPreparing = "";
         feedRunning = "";
@@ -722,11 +764,6 @@
       if (!panel && document.body) {
         try { render(); } catch { /* ignore */ }
       }
-      runtimeMessage({ type: messageType("scheduler-kick") }).catch(() => {});
-      runtimeMessage({ type: messageType("task-resume") }).then((result) => {
-        if (!result?.ok || !result.task) return;
-        if (core.feedTask(result.task) && !feedRunning) runTask(result.task, { manual: false }).catch(() => {});
-      }).catch(() => {});
       if (receipt?.heartbeat) {
         const reportLogin = () => {
           const account = currentAccount();
@@ -748,9 +785,17 @@
 
     if (chrome?.runtime?.onMessage) {
       chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+        if (message?.type === "xrc-pool-probe" && message.platform === core.PLATFORM) {
+          sendResponse({ platform: core.PLATFORM, account: currentAccount(), risk: riskMessage() });
+          return undefined;
+        }
+        if (message?.type === messageType("task-probe")) {
+          sendResponse({ running: Boolean(feedRunning || feedPreparing), task: feedRunning || feedPreparing });
+          return undefined;
+        }
         if (message?.type !== messageType("run-task")) return undefined;
         if (core.feedTask(message.task)) {
-          if (!feedRunning) runTask(message.task, { manual: false }).catch(() => {});
+          if (!feedRunning) runTask(message.task).catch(() => {});
           sendResponse?.({ ok: true });
         }
         return undefined;

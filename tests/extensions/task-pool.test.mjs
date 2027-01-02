@@ -47,8 +47,8 @@ test('忽略旧任务勾选，继续过滤暂停、冷却、额度、账号不�
   assert.equal(poolApi.eligibleReason(limited, { account: 'tuaran003' }, now), '不是当前账号')
 })
 
-test('按分数与等待时长补偿，同分才优先评论回复', () => {
-  assert.equal(poolApi.chooseNext(samplePool(), {}, now).taskId, 'likes-posts')
+test('X 优先评论回复，其余任务按分数与等待时长补偿', () => {
+  assert.equal(poolApi.chooseNext(samplePool(), {}, now).taskId, 'notifications')
   const pool = samplePool({ likes: { priority: 2 } })
   const first = poolApi.chooseNext(pool, {}, now)
   assert.equal(first.taskId, 'notifications')

@@ -35,6 +35,26 @@ test('暂停、冷却、上限未知和占用时均不领取', async () => {
     const s = setup(); change(s); await s.run(); assert.equal(s.requests.length, 0)
   }
 })
+test('工作台只领取登记执行页可用的排期，待核对时不领取，返回后收回授权', async () => {
+  const s = setup()
+  s.plan.workTabId = 2
+  await s.run()
+  assert.equal(s.requests.length, 0)
+  s.context.chrome.tabs.query = async () => [{ id: 1 }, { id: 2 }]
+  s.storage.xrcPosterPublishList = { needsReview: true }
+  await s.run()
+  assert.equal(s.requests.length, 0)
+  delete s.storage.xrcPosterPublishList
+  s.context.chrome.tabs.sendMessage = async (id, message) => {
+    assert.equal(id, 2)
+    if (message.type === 'xrc-workbench-publish') assert.equal(s.context.runWorkbenchSchedule.pending?.tabId, 2)
+    return { ok: true }
+  }
+  await s.run()
+  assert.equal(s.context.runWorkbenchSchedule.pending, undefined)
+  assert.equal(s.requests.length, 2)
+})
+
 test('Worker 重启后只补报未知结果，不重复执行', async () => {
   const s = setup(); s.storage.xrcWorkbenchPendingReport = { id: 's1', ok: false, result: 'unknown' }
   await s.run()

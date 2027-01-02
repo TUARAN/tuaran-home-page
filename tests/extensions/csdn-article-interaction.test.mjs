@@ -143,7 +143,8 @@ test('CSDN 点赞与评论任务预留提交、原子完成和每日上限计数
   assert.equal(f.storage.csdniaState['article-like'].pending.targetId, '123')
   assert.equal(f.storage.csdniaState.feedSeen[account]['article-like'][0], '123')
   const reservedAt = f.storage.csdniaState['article-like'].nextAt
-  assert.ok(reservedAt >= Date.now() + 12 * 60000 && reservedAt <= Date.now() + 18 * 60000)
+  const reservedDelay = reservedAt - f.storage.csdniaState['article-like'].pending.at
+  assert.ok(reservedDelay >= 12 * 60000 && reservedDelay <= 18 * 60000)
   await assert.rejects(f.ctx.reserveCsdnFeed({ task: core.ARTICLE_LIKE_TASK, account, targetId: '124' }), /待核对/)
   const completed = await f.ctx.completeCsdnTaskCycle({
     task: core.ARTICLE_LIKE_TASK, username: account, targetId: '123', result: 'success', eventId: 'like-event-0001', occurredAt: Date.now()
@@ -204,6 +205,29 @@ test('CSDN 关注任务校验博主、30 分钟一次、每日 5 人上限与核
   assert.equal(f.storage.csdniaState.follow.history.days[core.dayKey()].success, 1)
   assert.equal(f.storage.csdniaState.follow.pending, undefined)
   await assert.rejects(f.ctx.runCsdnTaskNow(core.FOLLOW_TASK), /今日已达上限/)
+})
+
+test('CSDN 关注失败保留预占冷却，人工核对不提前放行，平台限流则延长等待', async () => {
+  const task = core.FOLLOW_TASK
+  const account = 'writer'
+  for (const result of ['failed', 'limited']) {
+    const f = backgroundFixture({ settings: { username: account } })
+    await f.ctx.updateCsdnTaskActivity({ task, running: true })
+    const reserved = await f.ctx.reserveCsdnFeed({ task, account, targetId: 'other' })
+    const retryAt = core.retryAt(Date.now(), 'network')
+    assert.ok(retryAt < reserved.nextAt)
+    await f.ctx.completeCsdnTaskCycle({
+      task, username: account, targetId: 'other', result, needsReview: true, nextAt: retryAt,
+      eventId: 'follow-failed-0001', occurredAt: Date.now()
+    })
+    const item = f.storage.csdniaState.follow
+    if (result === 'limited') assert.equal(item.nextAt, core.retryAt(item.lastRunAt, 'limited'))
+    else assert.equal(item.nextAt, reserved.nextAt)
+    assert.equal(item.needsReview, true)
+    assert.equal((await f.ctx.reviewCsdnTask(task, account, { reviewKey: core.reviewKey(item) })).ok, true)
+    assert.equal(f.storage.csdniaState.follow.nextAt, item.nextAt)
+    await assert.rejects(f.ctx.runCsdnTaskNow(task), /冷却/)
+  }
 })
 
 test('CSDN 切换账号暂停全部排班，恢复不会解除待核对，更换账号不能代为解除', async () => {

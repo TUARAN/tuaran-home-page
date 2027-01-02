@@ -201,14 +201,14 @@ async function saveXhsTaskState(task, patch) {
 async function runXhsTaskNow(task, { focus = true, adoptTabId = null } = {}) {
   const core = xhsTaskCore();
   if (!core.taskById(task)) throw new Error("未知小红书任务");
-  const openTabs = await openXhsTabs();
-  if (!openTabs.length) throw new Error("请先打开小红书页面");
+  if (!(await openXhsTabs()).some(tab => tab.id === adoptTabId)) throw new Error("请从小红书页面启动任务");
   const { state, scheduler: stored } = await readXhsSchedulerStorage();
   const scheduler = await xhsScheduler.reconcile(stored);
   const busy = xhsScheduler.busyError(scheduler);
   if (busy) return { ok: false, error: busy };
+  if (state[task].needsReview) return { ok: false, error: "请先核对上次发布结果" };
   if (state[task].nextAt > Date.now()) return { ok: false, error: "任务冷却中，请稍后再试" };
-  const tab = await xhsScheduler.ensureTab(task, { focus, manual: true, adoptTabId: Number.isInteger(adoptTabId) ? adoptTabId : openTabs[0]?.id });
+  const tab = await xhsScheduler.ensureTab(task, { focus, manual: true, adoptTabId });
   return { ok: true, tabId: tab?.id || null, task };
 }
 async function updateXhsTaskActivity(message, sender) {
@@ -216,24 +216,67 @@ async function updateXhsTaskActivity(message, sender) {
   if (!xhsTaskCore().taskById(task)) return;
   const snapshot = await readXhsSchedulerStorage();
   if (message.running) {
+    if (globalThis.XrcProfileCoordinator && (!snapshot.scheduler.poolAccount ||
+        !globalThis.XrcPoolPlatforms.matches("xhs", snapshot.scheduler.poolAccount, message.account))) {
+      throw new Error("请先确认小红书本人账号");
+    }
+    const poster = snapshot.state.poster;
+    if (task === "poster" && poster.needsReview) {
+      // 只允许同一笔提交换页后读取结果，不再经过发布按钮。
+      if (!message.resume || message.publishId !== poster.reviewId || message.account !== poster.reviewAccount) {
+        throw new Error("请先核对上次发布结果");
+      }
+      snapshot.state.poster = { ...poster, needsReview: false };
+    }
     if (!xhsScheduler.canStart(snapshot, message, sender)) throw new Error("任务、账号或排班已变化");
     // 记下执行页签，页面关掉或失联时才能核对并释放。
     const tabId = sender?.tab?.id;
     await writeXhsScheduler({ activeTask: task, running: true, activeAt: Date.now(), ownerDocument: sender?.documentId || "",
+      poolAccount: snapshot.scheduler.poolAccount || message.account || "",
       ...(Number.isInteger(tabId) ? { tabId } : {}) });
-    return { ok: true, account: snapshot.scheduler.poolAccount || "" };
+    return { ok: true, account: snapshot.scheduler.poolAccount || message.account || "" };
   }
   if (!snapshot.scheduler.running || !xhsScheduler.owns(snapshot.scheduler, task, sender)) return;
   await writeXhsScheduler(createPlatformScheduler.IDLE);
   xhsScheduler.kickLater(1500);
 }
+async function reserveXhsPost(message, sender) {
+  const { settings, scheduler, state } = await readXhsSchedulerStorage();
+  if (!scheduler.running || !xhsScheduler.owns(scheduler, "poster", sender)
+    || !globalThis.XrcPoolPlatforms.matches("xhs", scheduler.poolAccount, message.account)
+    || !/^[a-z0-9_-]{8,80}$/i.test(message.publishId || "")
+    || (!scheduler.manual && !settings.scheduleEnabled) || state.poster.needsReview || state.poster.nextAt > Date.now()) {
+    throw new Error("发布任务或账号已变化");
+  }
+  await saveXhsTaskState("poster", { needsReview: true, reviewId: message.publishId, reviewAccount: message.account });
+}
+
+async function reviewXhsPost(message, sender) {
+  const { scheduler, state: { poster } } = await readXhsSchedulerStorage();
+  if (!poster.needsReview || poster.reviewId !== message.publishId || !poster.reviewAccount
+    || !globalThis.XrcPoolPlatforms.matches("xhs", poster.reviewAccount, message.account)
+    || !isXhsTaskTab(sender.tab) || (scheduler.activeTask === "poster" && xhsScheduler.busyError(scheduler))) {
+    throw new Error("发布记录或账号已变化，请重新核对");
+  }
+  await saveXhsTaskState("poster", { needsReview: false, reviewId: "", reviewAccount: "" });
+}
+
 async function completeXhsTaskCycle(message, sender) {
   const task = String(message?.task || "");
   if (!xhsTaskCore().taskById(task)) return;
-  const { scheduler } = await readXhsSchedulerStorage();
+  const { scheduler, state: current } = await readXhsSchedulerStorage();
   if (!scheduler.running || !xhsScheduler.owns(scheduler, task, sender)) throw new Error("执行页已变化");
-  const nextAt = Math.max(0, Number(message?.nextAt) || 0);
-  const state = await saveXhsTaskState(task, { nextAt, lastRunAt: Date.now(), lastResult: String(message?.result || "") });
+  const nextAt = Math.max(current[task].nextAt, Number(message?.nextAt) || 0);
+  const patch = { nextAt, lastRunAt: Date.now(), lastResult: String(message?.result || "") };
+  if (task === "poster" && current.poster.needsReview) {
+    if (current.poster.reviewId !== message.publishId || current.poster.reviewAccount !== scheduler.poolAccount) {
+      throw new Error("发布记录已变化");
+    }
+    if (["published", "publish-failed", "no-submit", "submit-busy", "shadow-unavailable"].includes(patch.lastResult)) {
+      Object.assign(patch, { needsReview: false, reviewId: "", reviewAccount: "" });
+    }
+  }
+  const state = await saveXhsTaskState(task, patch);
   await writeXhsScheduler(createPlatformScheduler.IDLE);
   xhsScheduler.kickLater(1200);
   return state;
@@ -384,6 +427,12 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
       serializeXhsScheduler(() => updateXhsTaskActivity(message, sender))
         .then(result => sendResponse(result || { ok: true }))
         .catch((error) => sendResponse({ ok: false, error: error?.message || "任务状态保存失败" }));
+      return true;
+    }
+    if (message?.type === "xhsia-poster-reserve" || message?.type === "xhsia-poster-review") {
+      const action = message.type === "xhsia-poster-reserve" ? reserveXhsPost : reviewXhsPost;
+      serializeXhsScheduler(() => action(message, sender)).then(() => sendResponse({ ok: true }))
+        .catch(error => sendResponse({ ok: false, error: error.message }));
       return true;
     }
     if (message?.type === "xhsia-task-cycle-complete") {

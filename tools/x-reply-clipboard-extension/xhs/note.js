@@ -241,10 +241,25 @@
     const selector = scope?.location?.hostname === "creator.xiaohongshu.com"
       ? ".user_avatar, .name-box"
       : "li.user, .side-bar .user";
-    const self = scope?.querySelector?.(selector);
-    const link = self?.closest?.("a[href*='/user/profile/']") || self?.querySelector?.("a[href*='/user/profile/']");
-    const href = link?.getAttribute?.("href") || "";
-    return href.match(/^(?:(?:https:)?\/\/(?:www\.)?xiaohongshu\.com)?\/user\/profile\/([a-z0-9]{1,80})\/?(?:[?#]|$)/i)?.[1] || "";
+    const entries = scope?.querySelectorAll?.(selector) || [scope?.querySelector?.(selector)];
+    const ids = new Set();
+    for (const self of entries) {
+      const link = self?.closest?.("a[href*='/user/profile/']") || self?.querySelector?.("a[href*='/user/profile/']");
+      const href = link?.getAttribute?.("href") || "";
+      const id = href.match(/^(?:(?:https:)?\/\/(?:www\.)?xiaohongshu\.com)?\/user\/profile\/([a-z0-9]{1,80})\/?(?:[?#]|$)/i)?.[1];
+      if (id && !/^(?:0+|unknown|default|undefined|null)$/i.test(id)) ids.add(id);
+    }
+    return ids.size === 1 ? [...ids][0] : "";
+  }
+
+  async function waitForCurrentUserId(scope) {
+    // 跨域换页后本人入口通常晚于 document_idle。只等本人入口，不能用原页账号推断新页身份。
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const id = currentUserId(scope);
+      if (id) return id;
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    return currentUserId(scope);
   }
 
   function commentAppeared(previous, next, phrase) {
@@ -290,6 +305,7 @@
     buildCommentSource,
     readDetail,
     currentUserId,
+    waitForCurrentUserId,
     commentAppeared,
     onRecommendChannel
   };

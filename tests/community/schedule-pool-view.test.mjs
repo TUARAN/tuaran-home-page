@@ -21,6 +21,8 @@ const results = [
   ['juejin', '减少对话', 'cooling', -4, -1, ['articleComment', 'pinComment', 'pin', 'checkin']],
   ['xhs', '均衡轮换', 'ready', 0, 5, ['comment', 'private', 'poster']],
   ['csdn', '连接优先', 'paused', 0, 3, ['article-comment', 'follow']],
+  ['zhihu', '表态优先', 'ready', 4, 8, ['like']],
+  ['toutiao', '连接优先', 'waiting', 4, 6, ['follow']],
 ].map(([platform, strategy, state, weight, score, ids]) => ({
   platform, account_handle: 'alice',
   tasks_json: JSON.stringify({ poolPlatform: platform, pool: {
@@ -87,10 +89,10 @@ test('按七类动作排列，合并跨平台任务标题并保留每条回执�
   const html = view.html()
   assert.deepEqual([...html.matchAll(/<h3[^>]*>(.*?)<\/h3>/g)].map(match => match[1]),
     ['感知', '表态', '对话', '传播', '连接', '创作', '收束', '维护'])
-  assert.match(html, /12 项互动候选 · 1 项账号维护/)
+  assert.match(html, /14 项互动候选 · 1 项账号维护/)
   assert.match(html, /读帖、查看主页、选择目标.*不单独计数/)
   assert.doesNotMatch(text(html), /感知\d/)
-  assert.equal(tasks(html).length, 13)
+  assert.equal(tasks(html).length, 15)
   assert.equal(html.match(/<h4>评论<\/h4>/g)?.length, 1)
   assert.equal(html.match(/href="\/theory#agent-comments"/g)?.length, 1)
   assert.match(html, /href="\/theory#juejin-checkin"/)
@@ -106,6 +108,11 @@ test('按七类动作排列，合并跨平台任务标题并保留每条回执�
 test('筛选只改变展示，换平台保留动作，过期账号不会回退到同名账号', async t => {
   const view = mount(t)
   await Promise.resolve()
+  view.select('按平台筛选', 'zhihu')
+  assert.match(tasks(view.html())[0], /知乎 · @alice点赞内容.*可调度/)
+  view.select('按平台筛选', 'toutiao')
+  assert.match(tasks(view.html())[0], /今日头条 · @alice关注作者.*等待中/)
+  view.select('按平台筛选', '')
   view.click('对话')
   assert.equal(tasks(view.html()).length, 6)
   view.select('按账号筛选', 'xhs:alice')
@@ -138,5 +145,5 @@ test('读取失败、无近期回执和恢复更新分开显示，不留下过�
   assert.match(view.html(), /近 5 分钟没有任务池回执/)
   assert.doesNotMatch(view.html(), /role="alert"|互动候选|@alice/)
   await view.update({ ok: true, data: { accounts } })
-  assert.equal(tasks(view.html()).length, 13)
+  assert.equal(tasks(view.html()).length, 15)
 })

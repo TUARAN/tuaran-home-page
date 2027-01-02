@@ -281,7 +281,7 @@
     let processed = 0; let already = 0;
     let failed = false;
     const claim = await runtimeMessage({ type: "xhsia-task-activity", task: "private", running: true,
-      account: globalThis.XhsInteractionNote.currentUserId(document) });
+      account: await globalThis.XhsInteractionNote.waitForCurrentUserId(document) });
     if (!claim.ok) {
       state.running = false;
       updateRunButton();
@@ -317,7 +317,7 @@
             const outcome = await setVisibility(item);
             if (outcome === "changed") {
               changed[item.target]++;
-              globalThis.XhsCommunityReceipt?.recordLocal?.("visibility");
+              globalThis.XhsCommunityReceipt?.recordLocal?.("visibility", undefined, Date.now(), state.poolAccount);
             } else already++;
             processed++;
             state.done.add(item.id);

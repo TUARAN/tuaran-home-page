@@ -1,7 +1,7 @@
 (function initTaskPool(root) {
   "use strict";
 
-  const PLATFORMS = Object.freeze(["x", "juejin", "xhs", "csdn"]);
+  const PLATFORMS = Object.freeze(["x", "juejin", "xhs", "csdn", "zhihu", "toutiao"]);
   const AGING_STEP_MS = 30 * 60 * 1000;
   const AGING_MAX = 8;
 
@@ -88,15 +88,24 @@
       quota: text(raw.quota, 100),
       enabledAt: Math.max(0, number(raw.enabledAt)),
       holdReason: text(raw.holdReason, 160),
-      enabled: true, // compatibility for older panels, membership is no longer a setting
+      enabled: true, // old per-card checkboxes are no longer membership settings
+      scheduleEnabled: raw.scheduleEnabled !== false,
+      pageStatus: text(raw.pageStatus, 24),
+      queueIndex: Math.max(0, number(raw.queueIndex, defaults.queueIndex || 0)),
       paused: Boolean(raw.paused || raw.manualStopped),
       blocked: Boolean(raw.blocked),
       pageReady: raw.pageReady !== false,
       accountMatched: Boolean(account) && raw.accountMatched !== false,
       nextAt: Math.max(0, number(raw.nextAt)),
+      timing: Object.fromEntries(["nextPostAt", "riskCooldownUntil", "mutualNextAt", "windowAt"]
+        .filter(key => Number.isSafeInteger(raw.timing?.[key]) && raw.timing[key] >= 0)
+        .map(key => [key, raw.timing[key]])),
       quotaReached: Boolean(raw.quotaReached),
       priority: Math.max(1, Math.min(10, number(raw.priority, defaults.priority || 5))),
       lastRunAt: Math.max(0, number(raw.lastRunAt)),
+      // A failed start spent its turn too. It earns waiting credit again
+      // from dispatch, without changing cooldowns, run history or receipts.
+      waitSince: Math.max(0, number(raw.lastDispatchAt), number(raw.lastRunAt) || number(raw.enabledAt)),
       lastResult: text(raw.lastResult, 40),
       reason: text(raw.reason, 160),
       active: Boolean(raw.active),
@@ -111,7 +120,7 @@
       const account = text(source?.account, 80);
       const strategy = actionStrategy(source?.persona);
       for (const raw of Array.isArray(source?.tasks) ? source.tasks : []) {
-        const card = normalizeCard({ ...raw, platform, account }, { strategy });
+        const card = normalizeCard({ ...raw, platform, account }, { strategy, queueIndex: cards.length });
         if (card) cards.push(card);
       }
     }
@@ -124,7 +133,7 @@
   }
 
   function cardScore(card, now = Date.now()) {
-    const reference = card.lastRunAt || card.enabledAt || now;
+    const reference = card.waitSince || card.lastRunAt || card.enabledAt || now;
     const aging = Math.min(AGING_MAX, Math.floor(Math.max(0, now - reference) / AGING_STEP_MS));
     return card.priority + aging + (card.strategyWeight || 0);
   }
@@ -137,6 +146,7 @@
     if (!card.pageReady) return "平台页面不可用";
     if (!card.account || !card.accountMatched) return "账号不匹配";
     if (card.holdReason) return card.holdReason;
+    if (card.scheduleEnabled === false) return "平台排班已暂停";
     if (card.quotaReached) return "额度已到";
     if (card.nextAt > now) return "冷却中";
     if (context.activePlatform) return context.activePlatform === card.platform ? "平台执行位已占用" : "其他平台正在执行";
@@ -151,16 +161,24 @@
     return cards.filter((card) => !eligibleReason(card, context, now));
   }
 
+  // Keep the full candidate list visible to the planner. Within X, a due
+  // reply takes precedence. This does not preempt a different platform.
+  function preferReply(card, candidates) {
+    return card?.platform === "x"
+      ? candidates.find(item => item.platform === "x" && item.account === card.account && item.taskId === "notifications") || card
+      : card;
+  }
+
   function chooseNext(pool, context = {}, now = Date.now()) {
     const candidates = eligibleTasks(pool, context, now);
-    return candidates.slice().sort((a, b) => {
+    const ranked = candidates.slice().sort((a, b) => {
       const score = cardScore(b, now) - cardScore(a, now);
       if (score) return score;
-      if ((a.taskId === "notifications") !== (b.taskId === "notifications")) return a.taskId === "notifications" ? -1 : 1;
-      if (a.lastRunAt !== b.lastRunAt) return a.lastRunAt - b.lastRunAt;
-      if (a.platform !== b.platform) return PLATFORMS.indexOf(a.platform) - PLATFORMS.indexOf(b.platform);
-      return a.taskId.localeCompare(b.taskId);
-    })[0] || null;
+      const wait = (a.waitSince || a.lastRunAt || a.enabledAt || 0) - (b.waitSince || b.lastRunAt || b.enabledAt || 0);
+      if (wait) return wait;
+      return a.queueIndex - b.queueIndex;
+    });
+    return preferReply(ranked[0], candidates) || null;
   }
 
   function validateSelection(pool, selection, context = {}, now = Date.now()) {
@@ -228,7 +246,7 @@
     };
   }
 
-  const api = { PLATFORMS, remember, reportFor, heartbeatReport, AGING_STEP_MS, AGING_MAX, frequencyLabel, normalizeCard, buildPool, cardScore, eligibleReason, eligibleTasks, chooseNext, validateSelection };
+  const api = { PLATFORMS, remember, reportFor, heartbeatReport, AGING_STEP_MS, AGING_MAX, frequencyLabel, normalizeCard, buildPool, cardScore, eligibleReason, eligibleTasks, chooseNext, preferReply, validateSelection };
   root.XrcTaskPool = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

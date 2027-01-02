@@ -21,6 +21,7 @@
   async function notifyActivity(running, manual = false) {
     if (!task) return;
     activityGranted = false;
+    activityAccount = "";
     try {
       const account = running ? await globalThis.JuejinFeed.currentUser() : accountHandle();
       if (running) sessionUser = account;
@@ -47,7 +48,7 @@
   }
   async function saveSettings(settings) { await chrome.storage.local.set({ [core.STORAGE_KEY]: settings }); }
   async function updateBackground(message) {
-    const result = await chrome.runtime.sendMessage({ ...message, account: accountHandle() });
+    const result = await chrome.runtime.sendMessage({ ...message, account: activityAccount || accountHandle() });
     if (!result?.ok) throw new Error(result?.error || "本地任务状态保存失败");
     return result;
   }
@@ -93,7 +94,7 @@
     });
   }
   function report(name, result, targetId = "", errorCode = "") {
-    receipt.report({ task: core.TASK_NAMES[name], result, targetId, errorCode, accountHandle: accountHandle() });
+    receipt.report({ task: core.TASK_NAMES[name], result, targetId, errorCode, accountHandle: activityAccount || accountHandle() });
   }
   let sessionUser = "";
   function accountHandle() {
@@ -106,7 +107,7 @@
     element.dispatchEvent(new Event("change", { bubbles: true }));
   }
   async function generate(name) {
-    const result = await chrome.runtime.sendMessage({ type: "jjia-generate", task: name, account: accountHandle(), displayName: globalThis.JuejinFeed?.currentUserProfile?.()?.displayName || "" });
+    const result = await chrome.runtime.sendMessage({ type: "jjia-generate", task: name, account: activityAccount || accountHandle(), displayName: globalThis.JuejinFeed?.currentUserProfile?.()?.displayName || "" });
     if (!result?.ok) throw new Error(result?.error || "内容生成失败");
     return result.draft;
   }
@@ -426,13 +427,19 @@
     return modelReady;
   }
   async function pinPost(claimId, account) {
-    const editor = q(".pin-editor .rich-editor[contenteditable='true']") || q(".rich-editor[contenteditable='true']");
+    const findEditor = () => q(".pin-editor .rich-editor[contenteditable='true']") || q(".rich-editor[contenteditable='true']");
+    let editor = findEditor();
+    for (let attempt = 0; !editor && attempt < 24; attempt++) {
+      await wait(300);
+      editor = findEditor();
+    }
     if (!editor) throw new Error("没有找到沸点编辑器");
     if (editor.textContent.trim()) throw new Error("沸点编辑器已有内容，已暂停避免覆盖");
     const draft = await generate("pin");
     const current = await load();
     if (!core.executionSettings(current.settings, current.scheduler).enabled.pin) return;
     if (!await isSiteActive()) return;
+    if (findEditor() !== editor || editor.textContent.trim()) throw new Error("沸点编辑器已变化，已暂停避免覆盖");
     editor.focus();
     const paragraphs = draft.body.split(/\n\n+/).map((part) => part.trim()).filter(Boolean);
     const nodes = [];
@@ -1059,13 +1066,11 @@
   if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       if (message?.type === "xrc-pool-probe" && message.platform === "juejin") {
-        const account = !message.fresh && accountHandle() && Date.now() - loginCheckedAt < 30000
-          ? accountHandle() : globalThis.JuejinFeed?.currentUser?.();
-        Promise.resolve(account).then(value => {
-          sessionUser = value || "";
-          loginCheckedAt = Date.now();
-          sendResponse({ platform: "juejin", account: sessionUser });
-        }).catch(() => sendResponse({ platform: "juejin", account: "" }));
+        const cached = !message.fresh && accountHandle() && Date.now() - loginCheckedAt < 30000;
+        // 和心跳共用登录检查的版本号，晚到的旧响应不能覆盖新账号或退出状态。
+        const checked = cached ? Promise.resolve(true) : reportLogin({ heartbeat: false, fromCopy: true });
+        checked.then(ok => sendResponse({ platform: "juejin", account: ok ? accountHandle() : "" }))
+          .catch(() => sendResponse({ platform: "juejin", account: "" }));
         return true;
       }
       if (message?.type === "jjia-activity-probe") {

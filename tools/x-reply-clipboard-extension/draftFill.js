@@ -39,8 +39,14 @@
   function replyEditor(scope = "reply") {
     if (scope === "article") return articleEditor();
     if (scope === "post") {
-      return Array.from(document.querySelectorAll(REPLY_EDITOR_SELECTOR))
-        .find((editor) => !editor.closest('[role="dialog"]') && !editor.closest("article") && visibleEditor(editor)) || null;
+      const legacy = Array.from(document.querySelectorAll(REPLY_EDITOR_SELECTOR))
+        .find((editor) => !editor.closest('[role="dialog"]') && !editor.closest("article") && visibleEditor(editor));
+      if (legacy) return legacy;
+      const editors = Array.from(document.querySelectorAll("main textarea")).filter(editor =>
+        !editor.closest('[role="dialog"], [role="article"], article, #x-reply-clipboard-panel')
+        && visibleEditor(editor) && ["placeholder", "aria-label"].some(key =>
+          /^(?:What['’]s happening\?|有什么新鲜事[?？])$/iu.test(editor.getAttribute(key)?.trim())));
+      return editors.length === 1 ? editors[0] : null;
     }
     if (scope === "compose") {
       const dialogs = Array.from(document.querySelectorAll('[role="dialog"]'));

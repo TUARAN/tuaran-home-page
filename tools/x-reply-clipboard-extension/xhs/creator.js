@@ -11,7 +11,7 @@
 
   function reportCommunityAction(event) {
     try {
-      globalThis.XhsCommunityReceipt?.report(event);
+      globalThis.XhsCommunityReceipt?.report({ ...event, accountHandle: state.poolAccount });
     } catch (error) {}
   }
   const CHANNEL = "xhsia-creator";
@@ -228,8 +228,7 @@
 
   function loggedOut() {
     if (/\/login(?:\/|$)/u.test(location.pathname)) return true;
-    if (document.querySelector(".user_avatar, .name-box")) return false;
-    return Boolean(document.querySelector(".login-box, a[href='/login']"));
+    return Array.from(document.querySelectorAll(".login-box, a[href='/login']")).some(visible);
   }
 
   function findExact(label) {
@@ -266,6 +265,7 @@
 
   function noticeText() {
     return Array.from(document.querySelectorAll("[class*='toast'], [class*='Toast'], [class*='message'], [role='alert'], [role='status']"))
+      .filter(node => !node.closest?.("#xhs-interaction-panel") && visible(node))
       .map((node) => textOf(node))
       .filter((text) => text && text.length < 80)
       .join(" ");
@@ -277,7 +277,7 @@
 
   function readPublishSuccess() {
     if (/发布成功|笔记已发布|发布完成/u.test(noticeText())) return true;
-    return /\/publish\/success|note-manager|noteManage|content\/notes/u.test(`${location.pathname}${location.hash}`);
+    return /^\/publish\/success(?:\/|$)/u.test(location.pathname);
   }
 
   function findField(selectors, { minimumWidth = 40, minimumHeight = 16 } = {}) {
@@ -440,8 +440,11 @@
     if (!ready?.ok) return ready?.reason || "no-submit";
     if (state.poolAccount && state.poolAccount !== globalThis.XhsInteractionNote.currentUserId(document)) return "login";
     state.publishId = globalThis.crypto?.randomUUID?.() || "post-" + Date.now();
+    const reserved = await runtimeMessage({ type: "xhsia-poster-reserve", publishId: state.publishId, account: state.poolAccount });
+    if (!reserved.ok) throw new Error(reserved.error || "未能保存提交状态");
     state.phase = "submitting";
     await persist();
+    if (state.stopping || state.poolAccount !== globalThis.XhsInteractionNote.currentUserId(document)) return "login";
     emit("正在发布");
     const invoked = await pageMessage("publish");
     if (!invoked?.ok) return invoked?.reason || "no-submit";
@@ -473,27 +476,21 @@
     state.statusKind = "";
   }
 
-  function resolveSubmitting() {
-    if (state.phase !== "submitting") return;
+  function confirmPublished() {
+    reportCommunityAction({ task: "note-post", result: "success", id: state.publishId, targetId: state.currentNote?.sourceKey || "" });
+    markPublished();
+  }
+
+  async function resolveSubmitting() {
     if (readPublishSuccess()) {
-      globalThis.XhsCommunityReceipt?.recordLocal?.("post", state.publishId);
-      markPublished();
-      return;
+      confirmPublished();
+      return finishPosterCycle(state.nextPostAt, "published");
     }
-    if (readRateLimit()) {
-      state.phase = "";
-      state.stopping = true;
-      state.lastError = posterApi.failureLabel("rate-limit");
-      state.status = state.lastError;
-      state.statusKind = "error";
-      return;
-    }
-    state.phase = "";
-    state.errors += 1;
-    state.lastError = posterApi.failureLabel("send-unconfirmed");
-    state.nextPostAt = Date.now() + posterApi.RETRY_INTERVAL_MS;
-    state.status = `${state.lastError}，1 分钟后重试同一条`;
+    const result = readRateLimit() ? "rate-limit" : "send-unconfirmed";
+    state.lastError = posterApi.failureLabel(result);
+    state.status = state.lastError + "，请在看板核对上次发布结果。";
     state.statusKind = "error";
+    return finishPosterCycle(Date.now() + (result === "rate-limit" ? 3600000 : posterApi.RETRY_INTERVAL_MS), result);
   }
 
   function applySession(saved) {
@@ -519,7 +516,7 @@
     state.poolAccount = claim.account;
     let navigating = false;
     try {
-      resolveSubmitting();
+      if (state.phase === "submitting") return await resolveSubmitting();
       if (resume) await persist();
       else await storageSet({ [posterApi.POSTER_SESSION_KEY]: snapshot() });
       while (state.running && !state.stopping) {
@@ -555,13 +552,7 @@
           const result = await publishNote(state.currentNote);
           if (result === "stopped" || state.stopping) break;
           if (result === "ok") {
-            reportCommunityAction({
-              task: "note-post",
-              result: "success",
-              id: state.publishId,
-              targetId: state.currentNote?.sourceKey || ""
-            });
-            markPublished();
+            confirmPublished();
             await finishPosterCycle(state.nextPostAt, "published");
             return;
           }
@@ -578,6 +569,10 @@
             state.phase = "";
             state.nextPostAt = Date.now() + (result === "rate-limit" ? 60 * 60 * 1000 : 30 * 60 * 1000);
             await finishPosterCycle(state.nextPostAt, result);
+            return;
+          }
+          if (state.phase === "submitting" && ["send-unconfirmed", "timeout", "page-error"].includes(result)) {
+            await resolveSubmitting();
             return;
           }
           state.errors += 1;
@@ -649,15 +644,17 @@
   }
 
   async function notifyTaskActivity(running, resume = false) {
-    return runtimeMessage({ type: "xhsia-task-activity", task: "poster", running, resume,
-      account: globalThis.XhsInteractionNote.currentUserId(document) });
+    const account = running ? await globalThis.XhsInteractionNote.waitForCurrentUserId(document) : state.poolAccount;
+    if (running && (loggedOut() || readRateLimit())) return { ok: false };
+    return runtimeMessage({ type: "xhsia-task-activity", task: "poster", running, resume, account,
+      publishId: state.phase === "submitting" ? state.publishId : "" });
   }
 
   async function finishPosterCycle(nextAt, result) {
     state.running = false;
     state.stopping = false;
     await persist();
-    await runtimeMessage({ type: "xhsia-task-cycle-complete", task: "poster", nextAt: Math.max(0, Number(nextAt) || 0), result: String(result || "") });
+    await runtimeMessage({ type: "xhsia-task-cycle-complete", task: "poster", publishId: state.publishId, nextAt: Math.max(0, Number(nextAt) || 0), result: String(result || "") });
     renderPanel();
   }
 

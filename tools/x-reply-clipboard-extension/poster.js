@@ -154,6 +154,7 @@
     currentPost: "",
     lastPost: "",
     lastSentText: "",
+    needsReview: false,
     lastError: "",
     imageStatus: "",
     currentSourceId: "",
@@ -207,6 +208,19 @@
     const nextSlot = slots.map((time) => premiumSlotAt(date, time))
       .find((slotAt) => slotAt >= at);
     return nextSlot ?? premiumSlotAt(nextShanghaiDateKey(date), slots[0]);
+  }
+
+  // The scheduler can hand off any time in the first 15 minutes. Only
+  // startup may use the open slot. A confirmed post advances to a later one.
+  function premiumStartAt(at = Date.now(), quota = state.cardDailyQuota, notBefore = state.nextPostAt) {
+    const earliest = Math.max(at, Number(notBefore) || 0);
+    const slots = cardSlotTimes(quota);
+    const date = shanghaiDateKey(earliest);
+    if (premiumDailyCount(earliest) < slots.length && slots.some(time => {
+      const slot = premiumSlotAt(date, time);
+      return earliest >= slot && earliest < slot + 15 * 60000;
+    })) return earliest;
+    return nextPremiumPostAt(earliest, quota);
   }
 
   async function loadPremiumDaily() {
@@ -263,7 +277,7 @@
   }
 
   function editorText(node) {
-    return textOf(node)
+    return (node?.tagName === "TEXTAREA" ? String(node.value || "").normalize("NFC") : textOf(node))
       .replace(/\r/gu, "")
       .split(/\n+/u)
       .map((line) => line.trim())
@@ -274,6 +288,7 @@
   function snapshot() {
     return {
       running: state.running,
+      needsReview: state.needsReview,
       stopping: state.stopping,
       postKind: state.postKind,
       status: state.status,
@@ -324,12 +339,16 @@
     return /^\/(?:home)?\/?$/iu.test(window.location.pathname);
   }
 
-  function savePublishList() {
+  function savePublishList({ required = false } = {}) {
     persist();
     const payload = {
       running: Boolean(state.running),
       postKind: state.postKind,
       items: state.publishQueue,
+      needsReview: state.needsReview,
+      ...(state.needsReview && state.submittedAt ? {
+        submissionAccount: state.submissionAccount, submittedAt: state.submittedAt, reviewNextAt: state.reviewNextAt
+      } : {}),
       count: state.count,
       nextPostAt: state.nextPostAt,
       riskCooldownUntil: state.riskCooldownUntil,
@@ -344,9 +363,13 @@
       premiumDaily: state.premiumDaily
     };
     try {
-      if (!globalThis.chrome?.storage?.local?.set) return Promise.resolve();
+      if (!globalThis.chrome?.storage?.local?.set) {
+        if (required) throw new Error("无法保存发帖待核对记录");
+        return Promise.resolve();
+      }
       return chrome.storage.local.set({ [publishListKey(state.postKind)]: payload });
     } catch (error) {
+      if (required) throw error;
       return Promise.resolve();
     }
   }
@@ -363,6 +386,12 @@
       saved = null;
     }
     if (!saved || typeof saved !== "object") return false;
+    state.needsReview ||= Boolean(saved.needsReview);
+    if (saved.needsReview) {
+      state.submissionAccount = saved.submissionAccount;
+      state.submittedAt = saved.submittedAt;
+      state.reviewNextAt = saved.reviewNextAt;
+    }
     state.riskCooldownUntil = Math.max(state.riskCooldownUntil, Number(saved.riskCooldownUntil) || 0);
     state.nextPostAt = Math.max(Number(state.nextPostAt) || 0, Number(saved.nextPostAt) || 0);
     state.riskRetries = Math.max(state.riskRetries, Number(saved.riskRetries) || 0);
@@ -1131,6 +1160,23 @@
     return Boolean(node && (!rect || (rect.width > 0 && rect.height > 0)));
   }
 
+  function findHomeTextarea() {
+    const excluded = '[role="dialog"], [role="article"], article, #x-reply-clipboard-panel';
+    const editors = Array.from(document.querySelectorAll("main textarea")).filter(editor =>
+      visible(editor) && !editor.closest(excluded) && ["placeholder", "aria-label"].some(key =>
+        /^(?:What['’]s happening\?|有什么新鲜事[?？])$/iu.test(editor.getAttribute(key)?.trim())));
+    if (editors.length !== 1) return null;
+    const [editor] = editors;
+    for (let container = editor.parentElement; container && container.tagName !== "MAIN"; container = container.parentElement) {
+      if (container.querySelector("article, [role=article]")) break;
+      const buttons = Array.from(container.querySelectorAll("button")).filter(button =>
+        visible(button) && !button.closest(excluded) && /^(?:Post|发帖|发布|发推)$/iu.test(textOf(button)));
+      if (buttons.length > 1) return null;
+      if (buttons.length === 1) return { editor, submit: buttons[0], container };
+    }
+    return null;
+  }
+
   function findInlineComposer() {
     const editors = Array.from(document.querySelectorAll(POST_EDITOR_SELECTOR));
     const visibleSubmits = Array.from(document.querySelectorAll('[data-testid="tweetButtonInline"]'))
@@ -1150,7 +1196,7 @@
         .sort((left, right) => Math.abs((left.rect?.top || 0) - (editorRect?.bottom || 0)) - Math.abs((right.rect?.top || 0) - (editorRect?.bottom || 0)))[0]?.button;
       if (submit) return { editor, submit, container: submit.parentElement };
     }
-    return null;
+    return findHomeTextarea();
   }
 
   function submitEnabled(button) {
@@ -1158,7 +1204,7 @@
   }
 
   function composerHasMedia(composer = findInlineComposer()) {
-    return Boolean(composer?.container?.querySelector?.('[data-testid="attachments"] img, [data-testid="tweetPhoto"] img, [data-testid="attachments"] video, [data-testid="tweetPhoto"] video'));
+    return Boolean(composer?.container?.querySelector?.('[data-testid="attachments"] img, [data-testid="tweetPhoto"] img, [data-testid="attachments"] video, [data-testid="tweetPhoto"] video, img[src^="blob:"], video, [aria-label="Remove media"], [aria-label="移除媒体"]'));
   }
 
   function composerImageInput(composer = findInlineComposer()) {
@@ -1299,8 +1345,8 @@
   }
 
   function successNoticeNodes() {
-    return Array.from(document.querySelectorAll('[data-testid="toast"], [role="alert"], [role="status"]'))
-      .filter((node) => SUCCESS_NOTICE_RE.test(textOf(node)));
+    return Array.from(document.querySelectorAll('[data-testid="toast"], [role="alert"], [role="status"], [data-slot="toast"]'))
+      .filter((node) => !node.closest?.('article, [role="article"], #x-reply-clipboard-panel') && SUCCESS_NOTICE_RE.test(textOf(node)));
   }
 
   function duplicatePostNoticeNodes() {
@@ -1362,8 +1408,10 @@
     return true;
   }
 
-  async function publishPost(postText, item = null) {
-    if (state.postKind === "x") {
+  async function publishPost(postText, item = null, { workbench = false } = {}) {
+    const kind = workbench ? POST_KIND_NORMAL : state.postKind;
+    if (state.needsReview || (workbench && state.running)) return "preflight-failed";
+    if (kind === "x") {
       const images = [await new Promise(async (resolve, reject) => {
             try { const file = await root.XInteractionPostImage.createPostCard(postText, item?.topic || '', item?.cardVariant || 'paper', {align:'center'}); const reader = new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=reject; reader.readAsDataURL(file); } catch(error) { reject(error); }
           })];
@@ -1382,41 +1430,71 @@
     }
     if (composerHasMedia(composer)) return "existing-media";
     let existing = editorText(composer.editor);
-    if (existing && item?.lengthMode === "compact" && !/\n\s*\n/u.test(textOf(composer.editor))) {
-      const cleared = await requestDraftFill("", { clear: true });
-      if (!cleared.ok || editorText(findInlineComposer()?.editor)) return "compose-failed";
-      existing = "";
-    }
+    const expected = editorText({ textContent: postText });
+    if (!expected || (existing && existing !== expected)) return "compose-mismatch";
     if (!existing) {
       await requestDraftFill(postText);
       composer = findInlineComposer();
       existing = composer ? editorText(composer.editor) : "";
-      if (!existing) return "compose-failed";
+      if (!existing || existing !== expected) return "compose-failed";
     }
-    state.currentPost = existing;
-    state.imageStatus = "";
+    if (!workbench) {
+      state.currentPost = existing;
+      state.imageStatus = "";
+    }
     if (item?.mediaMode === "image" && item?.imageStyle === "text-card") {
       state.imageStatus = await attachPostImage(existing, item);
       if (state.imageStatus === "配图预览未确认") return "image-unconfirmed";
     }
     const ready = await waitUntil(() => submitEnabled(findInlineComposer()?.submit), 8000);
     if (!ready) return "submit-disabled";
-    const noticesBefore = new Set(successNoticeNodes());
+    if (state.stopping || state.needsReview || automationWarningVisible()) return "preflight-failed";
+    let verified;
+    // On a freshly navigated page the editor can be ready before Chrome
+    // reports the tab as complete. Retry only this read, never the click.
+    for (let attempt = 0; attempt < 9; attempt++) {
+      if (state.stopping || automationWarningVisible()) return "preflight-failed";
+      verified = await chrome.runtime.sendMessage({ type: "xrc-post-preflight", kind, workbench }).catch(() => null);
+      if (verified?.reason !== "loading") break;
+      if (attempt < 8) await wait(500);
+    }
+    const current = findInlineComposer();
+    if (!verified?.ok || !verified.accountHandle || !current || state.stopping || !submitEnabled(current.submit)
+        || current.editor !== composer.editor || editorText(current.editor) !== expected
+        || automationWarningVisible() || (composerHasMedia(current) && item?.mediaMode !== "image")) return "preflight-failed";
+    const noticesBefore = new Map(successNoticeNodes().map(node => [node, textOf(node)]));
     const duplicateBefore = new Map(duplicatePostNoticeNodes().map((node) => [node, textOf(node)]));
-    const hasNewNotice = () => successNoticeNodes().some((node) => !noticesBefore.has(node));
+    const hasNewNotice = () => successNoticeNodes().some(node => noticesBefore.get(node) !== textOf(node));
     const hasNewDuplicate = () => duplicatePostNoticeNodes().some((node) => duplicateBefore.get(node) !== textOf(node));
-    realClick(findInlineComposer()?.submit || composer.submit);
-    const confirmed = await waitUntil(() => {
-      if (hasNewDuplicate()) return true;
-      if (hasNewNotice() || !composer.editor.isConnected) return true;
-      const currentEditor = findInlineComposer()?.editor;
-      return !currentEditor || !editorText(currentEditor);
-    }, 12000);
+    // Persist before the side effect. A navigation, a cleared editor or a
+    // worker restart cannot prove publication and must not trigger a resend.
+    // A workbench claim already owns a separate durable pending report.
+    if (!workbench) {
+      state.submissionAccount = verified.accountHandle;
+      state.submittedAt = Date.now();
+      state.reviewNextAt = kind === POST_KIND_MUTUAL ? 0 : kind === POST_KIND_PREMIUM
+        ? nextPremiumPostAt(state.submittedAt + 1)
+        : scheduleNextNormalPostAt(state.submittedAt, Math.random, state.schedulePace);
+      state.needsReview = true;
+      try { await savePublishList({ required: true }); }
+      catch { state.needsReview = false; return "preflight-failed"; }
+    }
+    const live = findInlineComposer();
+    if (state.stopping || live?.submit !== current.submit || !submitEnabled(live.submit)
+      || editorText(live.editor) !== expected || automationWarningVisible()) {
+      if (!workbench) state.needsReview = false;
+      return "preflight-failed";
+    }
+    realClick(live.submit);
+    const confirmed = await waitUntil(() => hasNewDuplicate() || hasNewNotice(), 12000);
+    if (confirmed && !workbench) state.needsReview = false;
     if (hasNewDuplicate()) return "duplicate-post";
     return confirmed ? "ok" : "send-unconfirmed";
   }
 
   function failureLabel(result) {
+    if (result === "compose-mismatch") return "发帖框有其他内容，已保留草稿";
+    if (result === "preflight-failed") return "发帖前排班、账号或页面条件已变化";
     if (result === "no-composer") return "没有找到 X 首页发帖框";
     if (result === "existing-media") return "发帖框仍有旧图片，请先移除图片";
     if (result === "image-unconfirmed") return "图片上传后没有确认预览，请检查发帖框";
@@ -1487,7 +1565,7 @@
       await loadPremiumDaily();
     }
     await loadPublishList();
-    if (state.postKind === POST_KIND_MUTUAL) state.nextPostAt = 0;
+    if (state.needsReview) { emit("上次发帖结果待核对，已暂停自动重发"); return; }
     if (state.postKind === "x") {
       if (state.nextPostAt > Date.now()) { emit("图文草稿等待下次排班"); return; }
       const held = await holdPostDailyCap();
@@ -1506,12 +1584,12 @@
       return;
     }
     if (state.postKind === POST_KIND_PREMIUM) {
-      state.nextPostAt = nextPremiumPostAt();
+      state.nextPostAt = premiumStartAt();
       const waitingForSlot = Number(state.nextPostAt) > Date.now();
       emit(`发布文字图片帖今日 ${premiumDailyCount()}/${premiumDailyLimit()}${waitingForSlot ? "，等待下一档" : "，准备发布"}`);
     }
     filterPromotionalSources();
-    while (state.running && !state.stopping) {
+    while (state.running && !state.stopping && !state.needsReview) {
       // Resolve a confirmed duplicate left in the composer before waiting for the next slot.
       // Cleanup does not send a post and must not consume another publishing interval.
       if (state.currentPost && state.lastError === "没有确认推文发送成功" && duplicatePostNoticeNodes().length) {
@@ -1537,7 +1615,7 @@
           coolDownForRisk();
           continue;
         }
-        if (state.postKind === POST_KIND_PREMIUM) state.nextPostAt = nextPremiumPostAt();
+        if (state.postKind === POST_KIND_PREMIUM) state.nextPostAt = premiumStartAt();
         emit("风控冷却结束，继续发布定时帖");
       }
       if (state.lastError.startsWith("发帖历史保存失败")) {
@@ -1668,6 +1746,15 @@
           state.nextPostAt = scheduleNextNormalPostAt(Date.now(), Math.random, state.schedulePace);
           await savePublishList(); emit("图文已保存到本机草稿库（调试中，未发布）"); break;
         }
+        if (result === "send-unconfirmed") {
+          state.errors += 1;
+          state.lastError = "上次发帖结果待核对，已暂停自动重发。请打开本人 X 主页核对原帖";
+          await savePublishList();
+          // A missing toast is inconclusive. The coordinator checks the
+          // account's public timeline before attributing a result.
+          emit(state.lastError);
+          break;
+        }
         if (result !== "ok" && automationWarningVisible()) {
           coolDownForRisk();
           continue;
@@ -1702,6 +1789,7 @@
           globalThis.XrcCommunityReceipt?.report({
             task: "tweet-post",
             result: "success",
+            accountHandle: state.submissionAccount,
             postKind: state.postKind,
             targetId: state.currentSourceId || ""
           });
@@ -1750,6 +1838,7 @@
   function start(onUpdate, { resume = false, kind, unlimited = false } = {}) {
     if (state.loopPromise) return state.loopPromise;
     if (kind) state.postKind = normalizePostKind(kind);
+    state.needsReview = false;
     state.unlimited = false;
     state.onUpdate = onUpdate;
     const saved = resume ? readSaved(state.postKind) : null;
@@ -1809,7 +1898,6 @@
     state.stopping = true;
     state.running = false;
     state.navigating = false;
-    state.riskCooldownUntil = 0;
     wakePostSchedule?.();
     savePublishList();
     emit(state.publishQueue.length ? `正在停止，待发列表还剩 ${state.publishQueue.length} 条，下次开始会继续发` : "正在停止，当前步骤结束后停下");
@@ -1864,6 +1952,7 @@
 
   const api = {
     snapshot,
+    findInlineComposer,
     publishPost,
     fillPostDraft,
     start,
@@ -1931,6 +2020,7 @@
     normalizePostKind,
     shanghaiDateKey,
     nextPremiumPostAt,
+    premiumStartAt,
     premiumDailyCount,
     loadPremiumDaily
   };

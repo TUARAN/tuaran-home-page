@@ -131,7 +131,8 @@ test('a single confirmed post action ends the post occupancy, a like run does no
 })
 
 test('recovery gate keeps a counted reload booting instead of yielding', () => {
-  assert.deepEqual(engine.recoveryGate({ item: { resumeAt: now + 30 * SEC, reloadAttempts: 1 }, now, workTabId: 7 }), { bootHold: true, probeTab: true })
+  assert.deepEqual(engine.recoveryGate({ item: { bootUntil: now + 30 * SEC, reloadAttempts: 1 }, now, workTabId: 7 }), { bootHold: true, probeTab: true })
+  assert.deepEqual(engine.recoveryGate({ item: { resumeAt: now + 30 * SEC, reloadAttempts: 1 }, now, workTabId: 7 }), { bootHold: false, probeTab: false })
   assert.deepEqual(engine.recoveryGate({ item: { resumeAt: now + 30 * SEC }, now, workTabId: 7 }), { bootHold: false, probeTab: false })
   assert.deepEqual(engine.recoveryGate({ item: {}, now, workTabId: 0 }), { bootHold: false, probeTab: false })
 })
@@ -161,7 +162,8 @@ test('a stalled page reloads in place, then the task is skipped after three relo
   assert.deepEqual(engine.recoveryAfterTab({ ...base, item: { reloadAttempts: 3 } }), { action: 'exhausted', restarts: 3 })
   const reloaded = engine.reloadItem({ lastStartError: '' }, { stalled: true, nextRestart: 2, now })
   assert.equal(reloaded.reason, '长时间没有动作或报错，已刷新（2/3）')
-  assert.equal(reloaded.resumeAt, now + MIN)
+  assert.equal(reloaded.bootUntil, now + MIN)
+  assert.equal(reloaded.resumeAt, undefined)
 })
 
 test('inside the start grace an unconfirmed page is never reloaded', () => {
@@ -281,4 +283,17 @@ test('the scheduler executor is a bounded loop with no self-recursion', async ()
   assert.match(source, /for \(let pass = 0; pass < limit; pass \+= 1\)/)
   const manifest = JSON.parse(await readFile(new URL('../../tools/x-reply-clipboard-extension/manifest.json', import.meta.url), 'utf8'))
   assert.ok(manifest.background)
+})
+
+test('反复页内恢复不能重置整轮占用时间，也不能覆盖风险等待', () => {
+  const item = { turnStartedAt: now - 10 * MIN, resumeAt: now + 60 * MIN }
+  const input = { mode: 'kol', item, startedAt: now - SEC, task: { phase: 'starting', pageIdle: true } }
+  assert.equal(verdictFor(input, { mode: 'kol' }), 'yield')
+  const yielded = engine.yieldItem(flagsFor(input), { ...input, now }).item
+  assert.equal(yielded.resumeAt, item.resumeAt)
+  assert.equal(yielded.turnStartedAt, undefined)
+  assert.equal(verdictFor({ ...input, item: { turnStartedAt: now - 3 * MIN } }, { mode: 'kol' }), 'recover')
+  for (const mode of ['poster-mutual', 'poster-en']) {
+    assert.equal(verdictFor({ mode, item: { sliceActions: 1 } }, { mode }), 'yield')
+  }
 })

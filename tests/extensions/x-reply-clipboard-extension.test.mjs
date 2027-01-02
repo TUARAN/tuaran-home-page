@@ -1368,9 +1368,10 @@ test('flow detail dialog lists all tasks using the overview statuses', async () 
   assert.match(source, /xrc-schedule-orbit-dot/)
   assert.match(source, /Upsert in place/)
   assert.ok(css.lastIndexOf('data-pulse="running"') > css.indexOf('.xrc-schedule-board .xrc-schedule-item {'))
-  assert.match(css, /\[data-desk="task"\]\[data-assistant-mode="poster-xhs"\] \.xrc-post-body/)
+  // |= covers the bare poster mode and every poster-* variant, including mutual and en.
+  assert.match(css, /\[data-desk="task"\]\[data-assistant-mode\|="poster"\] \.xrc-post-body/)
   assert.match(css, /\[data-desk="task"\]\[data-assistant-mode="timeline"\] \.xrc-reply-body/)
-  assert.match(css, /\[data-desk="task"\]\[data-assistant-mode="poster"\] \.xrc-post-body/)
+  assert.match(css, /\[data-theme="dark"\]\[data-desk="task"\]\[data-assistant-mode\|="poster"\] \.xrc-post-body/)
   assert.match(css, /\[data-desk="task"\] \.xrc-reply-tabs/)
   assert.match(css, /\[data-desk="task"\] \.xrc-post-tabs/)
   assert.doesNotMatch(css, /\[data-desk="task"\] \.xrc-reply-body,\s*\n#x-reply-clipboard-panel\[data-desk="task"\]\[data-assistant-mode="likes-posts"\]/)
@@ -2788,18 +2789,21 @@ test('daily receipts keep per-task counts and split the three posting modes', as
       { task: 'tweet-post', postKind: 'normal', targetId: 'normal-post' },
       { task: 'tweet-post', postKind: 'premium', targetId: 'premium-post' },
       { task: 'tweet-post', postKind: 'x', targetId: 'x-post' },
+      { task: 'tweet-post', postKind: 'mutual', targetId: 'mutual-post' },
+      { task: 'tweet-post', postKind: 'en', targetId: 'english-post' },
       { task: 'article-draft', targetId: 'draft-one' },
       { task: 'reply-prune', targetId: 'deleted-reply' },
     ]
     for (const event of events) await receipt.accept({ ...event, result: 'success', accountHandle: 'account' })
     const [row] = stored.xrcDailyReports
     assert.equal(row.counts.likes, 2)
-    assert.equal(row.counts.posts, 3)
+    assert.equal(row.counts.posts, 5)
     assert.equal(row.counts.articleDrafts, 1)
     assert.equal(row.counts.replyPrunes, 1)
     assert.deepEqual(row.taskCounts, {
       'likes-posts': 1, 'likes-replies': 1,
       poster: 1, 'poster-premium': 1, 'poster-x': 1,
+      'poster-mutual': 1, 'poster-en': 1,
       article: 1, 'prune-replies': 1,
     })
     assert.equal(row.confirmedTimesByTask['likes-posts'].length, 1)
@@ -7927,10 +7931,10 @@ test('content script keeps the randomized reply loop wired to the reply popup', 
   assert.equal(manifest.manifest_version, 3)
   assert.equal(manifest.name, '大互动智能体')
   const { X_EXTENSION_LATEST_VERSION } = await import('../../lib/community/xExtensionVersion.js')
-  assert.equal(X_EXTENSION_LATEST_VERSION, '6.3.0')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '6.4.0')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
   assert.match(content, /\$\{score\}分/)
-  assert.match(backgroundSource, /SCHEDULE_PRIORITY_HINT = "根据账号目标和定位选择任务，按动态分与等待时间轮换，同分优先评论回复。"/)
+  assert.match(backgroundSource, /SCHEDULE_PRIORITY_HINT = "X 自动任务优先评论回复，其余按账号策略、动态分和等待时间轮换。"/)
   assert.match(backgroundSource, /MAX_TASK_PRIORITY = 10/)
   assert.ok(manifest.host_permissions.includes('https://x.com/*'))
   assert.ok(manifest.host_permissions.includes('https://twitter.com/*'))
@@ -8467,7 +8471,7 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(docsPage, /id="agent-frequency"/)
   assert.match(docsPage, /title="排班排序"/)
   assert.match(docsPage, /title="频率与设置"/)
-  assert.match(docsPage, /同一个浏览器配置文件里，X、掘金、小红书和 CSDN 共用一个任务池/)
+  assert.match(docsPage, /同一个浏览器配置文件里，X、掘金、小红书、CSDN、知乎和今日头条共用一个任务池/)
   assert.match(docsPage, /Harness 只从本轮候选中选择一个序号/)
   assert.doesNotMatch(docsPage, /各平台只排自己的任务队列/)
   assert.match(docsPage, /id="platform-frequency"/)
@@ -8515,7 +8519,7 @@ test('documentation center opens the 2aran.com docs route with section hashes', 
   assert.match(docsPage, /不去别人帖子的评论区反复对话/)
   assert.match(docsPage, /换账号后按新账号重新判断/)
   assert.match(docsPage, /短、友好、自然/)
-  assert.match(docsPage, /同分优先「评论回复」/)
+  assert.match(docsPage, /自动任务优先「评论回复」/)
   assert.match(docsPage, /PromptVoteLedger/)
   assert.match(docsPage, /全部任务自动进入候选/)
   assert.match(docsPage, /点「收起」折叠/)
@@ -8860,10 +8864,10 @@ test('single tab scheduler honors time windows, cooldowns and the premium postin
     },
   }
   const rotated = background.dueTaskModes(sameScore, afternoon)
-  assert.ok(rotated.indexOf('kol') < rotated.indexOf('notifications'))
+  assert.ok(rotated.indexOf('kol') > rotated.indexOf('notifications'))
   sameScore.items.kol.lastRunAt = 0
   const kolNeverRan = background.dueTaskModes(sameScore, afternoon)
-  assert.ok(kolNeverRan.indexOf('kol') < kolNeverRan.indexOf('notifications'))
+  assert.ok(kolNeverRan.indexOf('kol') > kolNeverRan.indexOf('notifications'))
   sameScore.items.notifications.lastRunAt = afternoon - 5 * 60 * 60000
   sameScore.items.kol.lastRunAt = afternoon - 5 * 60 * 60000
   const exactTie = background.dueTaskModes(sameScore, afternoon)

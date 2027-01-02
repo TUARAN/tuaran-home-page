@@ -70,7 +70,7 @@ async function runCsdnTaskNow(task, { focus = true, adoptTabId = null } = {}) {
   if (state[task].needsReview) throw new Error("上次结果待核对，请先核对后再执行");
   if (core.feedTask(task) && core.dailyCount(task, state) >= core.dailyLimit(task)) throw new Error("今日已达上限");
   if (state[task].nextAt > Date.now()) throw new Error("任务冷却中，请稍后再试");
-  const tab = await ensureCsdnSchedulerTab(task, { focus, manual: true, adoptTabId: Number.isInteger(adoptTabId) ? adoptTabId : openTabs[0]?.id });
+  const tab = await ensureCsdnSchedulerTab(task, { focus, manual: true, adoptTabId });
   return { ok: true, tabId: tab?.id || null, task };
 }
 
@@ -126,7 +126,7 @@ async function reserveCsdnFeed(message) {
   if (!account || !/^[a-z0-9_-]{1,80}$/i.test(account)) throw new Error("无法识别 CSDN 登录用户名");
   if (!scheduler.running || scheduler.activeTask !== task) throw new Error("排班或任务状态已变化，请先核对");
   if (scheduler.poolAccount && (!globalThis.XrcPoolPlatforms.matches("csdn", scheduler.poolAccount, account)
-      || !core.shouldRun(task, settings, state))) throw new Error("任务、账号或排班已变化");
+      || (!scheduler.manual && !core.shouldRun(task, settings, state)))) throw new Error("任务、账号或排班已变化");
   if (settings.username && settings.username.toLowerCase() !== account.toLowerCase()) {
     throw new Error("当前登录账号与排班账号不一致，请重新排班");
   }
@@ -191,10 +191,9 @@ async function completeCsdnTaskCycle(message, sender) {
     if (success) settings.broadcastNeedsPreparation = true;
   } else {
     const now = Date.now();
-    const fallbackNext = success ? Number(state[task].nextAt) || 0 : core.retryAt(now, message.errorCode);
-    const nextAt = message.nextAt === undefined || message.nextAt === null || message.nextAt === ""
-      ? fallbackNext
-      : Math.max(0, Number(message.nextAt) || 0);
+    // 失败重试和人工核对均不能提前结束预占时开始的冷却。
+    const retryAt = success ? 0 : core.retryAt(now, result === "limited" ? "limited" : message.errorCode);
+    const nextAt = Math.max(state[task].nextAt, retryAt, Number(message.nextAt) || 0);
     const daily = success
       ? { day: core.dayKey(now), count: core.dailyCount(task, state, now) + 1 }
       : state[task].daily;

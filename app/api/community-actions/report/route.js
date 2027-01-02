@@ -77,7 +77,11 @@ export async function POST(req) {
     })
     if (!authorized.ok) return Response.json({ ok: false, error: authorized.error }, { status: authorized.status })
 
-    if (anonymousHeartbeat) return Response.json({ ok: true, skipped: true, accepted: 0 })
+    if (anonymousHeartbeat) {
+      // 登出后仍可报告原设备的登录异常，匿名心跳不绑定新邀请码。
+      const knownDevice = authorized.kind === 'owner' || (authorized.bound && authorized.invite?.deviceId === preview.deviceId)
+      if (!preview.attention || !knownDevice) return Response.json({ ok: true, skipped: true, accepted: 0 })
+    }
     const recorded = await recordCommunityActionReport(db, body)
     if (!recorded.ok) return Response.json(recorded, { status: 400 })
     const normalized = normalizeCommunityActionReport(body)

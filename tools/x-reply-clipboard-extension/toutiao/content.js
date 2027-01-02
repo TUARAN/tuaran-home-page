@@ -74,6 +74,21 @@
     return { handle, displayName: display, avatarUrl: avatar?.src || "", profileUrl };
   }
 
+  // 页面作者、昵称和未核实的 cookie 不能代表当前执行账号。
+  function executionAccount() {
+    const header = document.querySelector("header, [role='banner'], .header, .toutiao-header, .tt-header");
+    if (!header) return "";
+    const accounts = new Set();
+    for (const anchor of header.querySelectorAll('a[href*="/c/user/"], a[href*="/user/token/"]')) {
+      if (insideFeedCard(anchor) || !isVisible(anchor)) continue;
+      const url = new URL(anchor.getAttribute?.("href") || anchor.href, location.href);
+      if (url.protocol !== "https:" || !["www.toutiao.com", "toutiao.com"].includes(url.hostname)) continue;
+      const match = url.pathname.match(/^\/(?:c\/user\/(?:token\/)?|user\/token\/)([^/]+)\/?$/i);
+      if (match && !/^token$/i.test(match[1])) accounts.add(decodeURIComponent(match[1]));
+    }
+    return accounts.size === 1 ? accounts.values().next().value : "";
+  }
+
   function accountHandle() {
     return identity().handle;
   }
@@ -98,8 +113,8 @@
   function isFeedPage() {
     try {
       const url = new URL(location.href);
-      return url.hostname === "www.toutiao.com" && url.pathname.replace(/\/$/, "") === "";
-    } catch { return true; }
+      return url.origin === "https://www.toutiao.com" && url.pathname.replace(/\/$/, "") === "";
+    } catch { return false; }
   }
 
   function targetInfo(card) {
@@ -223,12 +238,12 @@
     return findActionButton(card, ['button[aria-label*="评论"]', '.comment-btn', '[class*="comment"] button', 'button'], /评论/);
   }
 
-  function findEditor(_card) {
+  function findEditor(card) {
     const nodes = [...document.querySelectorAll('textarea, [contenteditable="true"]')]
       .filter((node) => isVisible(node) && !node.disabled && !node.readOnly && !node.closest?.('.search, header'));
     if (!nodes.length) return null;
     const scoped = nodes.filter((node) => node.closest?.('[role="dialog"], .modal, [class*="Modal"], [class*="dialog"], [class*="comment"]'));
-    return scoped.at(-1) || nodes.at(-1);
+    return scoped.find(node => card.contains(node)) || scoped.filter(node => node.closest('[role="dialog"], .modal, [class*="Modal"], [class*="dialog"]')).at(-1);
   }
 
   function fillEditor(editor, text) {
@@ -250,10 +265,9 @@
   }
 
   function commentVerified(card, comment, editor) {
-    if (!editor || !editor.isConnected || !isVisible(editor)) return true;
-    const nodes = [...document.querySelectorAll('[class*="comment-content"], [class*="commentContent"], .comment-item-content')].filter(isVisible);
-    if (nodes.some((node) => textOf(node).includes(comment))) return true;
-    return Boolean(textOf(card).includes(comment));
+    const scope = editor?.closest?.('[role="dialog"], .modal, [class*="Modal"], [class*="dialog"]') || card;
+    const nodes = scope.querySelectorAll('[class*="comment-content"], [class*="commentContent"], .comment-item-content');
+    return [...nodes].some(node => isVisible(node) && !node.contains(editor) && textOf(node).includes(comment));
   }
 
   // 共用面板由 feedPlatformContent.js 挂载：XrcPanelShell.navigation("tia", ...)、PlatformBoard.taskCards(ui.taskCards, ...)、XrcPanelShell.profileCard("toutiao", ...)、XrcPanelShell.modelCard("toutiao")。
@@ -262,8 +276,9 @@
     panelId: "tia-panel",
     brandMark: "头",
     accent: "#f04142",
-    versionFallback: "6.3.0",
+    versionFallback: "6.4.0",
     accountHandle,
+    executionAccount,
     getCopyAccount() {
       const anchor = profileAnchor(true);
       return tokenFrom(anchor?.getAttribute?.("href") || anchor?.href || "");

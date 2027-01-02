@@ -1,6 +1,6 @@
 "use strict";
 
-if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "modelAccess.js", "platformProfile.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "outcomeExperiment.js", "outcomeLookback.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js", "platformBoard.js", "actionTaxonomy.js", "platformReceipt.js", "taskPool.js", "platformScheduler.js", "feedPlatform.js", "juejin/core.js", "juejin/receipt.js", "juejin/background.js", "xhs/tasks.js", "xhs/poster.js", "xhs/receipt.js", "xhs/background.js", "csdn/core.js", "csdn/receipt.js", "csdn/background.js", "zhihu/core.js", "zhihu/receipt.js", "zhihu/background.js", "toutiao/core.js", "toutiao/receipt.js", "toutiao/background.js", "github/ghCli.js", "github/discovery.js", "github/background.js", "directMessages.js", "taskPoolX.js", "taskPoolPlatforms.js", "profileCoordinator.js");
+if (typeof importScripts === "function") importScripts("workbenchBridge.js", "interactionAgentPool.js", "kolMarketSources.js", "marketProfile.js", "leaderboard.js", "kolRoster.js", "modelAccess.js", "platformProfile.js", "receipt.js", "devUpdate.js", "articleDraft.js", "replyHistory.js", "outcomeStore.js", "outcomeExperiment.js", "outcomeLookback.js", "vendor/x-article/format-core.js", "siteForward.js", "agentPlanner.js", "taskEngine.js", "platformBoard.js", "actionTaxonomy.js", "platformReceipt.js", "taskPool.js", "platformScheduler.js", "feedPlatform.js", "juejin/core.js", "juejin/receipt.js", "juejin/background.js", "xhs/tasks.js", "xhs/poster.js", "xhs/receipt.js", "xhs/background.js", "csdn/core.js", "csdn/receipt.js", "csdn/background.js", "zhihu/core.js", "zhihu/receipt.js", "zhihu/background.js", "toutiao/core.js", "toutiao/receipt.js", "toutiao/background.js", "github/ghCli.js", "github/discovery.js", "github/background.js", "directMessages.js", "poster.js", "taskPoolX.js", "taskPoolPlatforms.js", "profileCoordinator.js");
 
 const leaderboard = globalThis.XrcLeaderboard || (typeof require === "function" ? require("./leaderboard.js") : null);
 const taskPoolApi = globalThis.XrcTaskPool || (typeof require === "function" ? require("./taskPool.js") : null);
@@ -2292,8 +2292,15 @@ async function focusScheduledTask(mode, sender, { start = true, accountHandle = 
   }
   if (tab && start && mode === "notifications" && tab.active
     && !onTaskPath(mode, tab.url || "", { accountHandle, currentUrl: tab.url || "" })) {
-    tab = null;
-    tabId = 0;
+    // Being in front does not turn an owned execution tab into a user
+    // workspace. In particular, keep it when returning from the DM runner.
+    const created = (await chrome.storage.local.get(CREATED_EXEC_TABS_KEY))?.[CREATED_EXEC_TABS_KEY];
+    const owned = tabId === Number(plan.workTabId) && created?.includes(tabId)
+      && !plan.detachedReplyTabIds?.includes(tabId);
+    if (!owned) {
+      tab = null;
+      tabId = 0;
+    }
   }
   if (tab) {
     const owner = Object.entries(tabs).find(([, savedId]) => Number(savedId) === tabId)?.[0]
@@ -2518,6 +2525,9 @@ function releaseAccountRuntime(plan) {
       lastStartError: "",
       manualRequestedAt: 0,
       resumeAt: 0,
+      turnStartedAt: 0,
+      lastDispatchAt: 0,
+      autoStartRecoveredAt: 0,
       reason: item.manualStopped ? "已手动停止" : ""
     };
   }
@@ -2533,7 +2543,9 @@ async function countUnconfirmedRestart(plan, mode, accountHandle = "") {
   if (!restartAlreadyCounted(item)) return { ok: true, ignored: true };
   const restarts = Number(item.reloadAttempts) || 0;
   if (restarts >= 3) {
-    if (await recoverExhaustedStart(plan, mode)) return { ok: true, recovered: true };
+    if (await recoverExhaustedStart(plan, mode)) {
+      return globalThis.XrcProfileCoordinator ? { ok: true, recovered: true, skipped: true } : { ok: true, recovered: true };
+    }
     plan.current = "";
     plan.startedAt = 0;
     plan.items[mode] = {
@@ -2556,7 +2568,7 @@ async function countUnconfirmedRestart(plan, mode, accountHandle = "") {
   plan.items[mode] = {
     ...item,
     reloadAttempts: nextRestart,
-    resumeAt: now + 60000,
+    bootUntil: now + 60000,
     reason: `已重启 ${nextRestart} 次，已在同一页签重新装载`,
     lastStartError: item.lastStartError || "执行页没有回报启动结果"
   };
@@ -2590,11 +2602,7 @@ function alertOnExhaustedStart(mode, item, accountHandle = "") {
   }).catch(() => {});
 }
 
-// Rebuild the request on the resident tab once. A second exhaustion returns
-// false so the caller stops the task; selfHealStartFailure then closes that tab
-// and starts the task in a new one, at most twice a day.
-// 启动未确认被挂起后，不再等人手动点「立即开启」：倒计时一会儿，自动做同样的操作。
-// 系统限制类原因不在此列；同一任务 6 小时内最多自动重开 3 次，之后交还手动。
+// 仅对未能确认启动的任务安排复查。旧倒计时不能替代当前的风险和账号核对。
 const AUTO_REVIVE_DELAY_MS = 3 * 60 * 1000;
 const AUTO_REVIVE_MAX = 3;
 const AUTO_REVIVE_WINDOW_MS = 6 * 60 * 60 * 1000;
@@ -2604,7 +2612,7 @@ function autoRevivePending(plan, now) {
   for (const mode of FLOW_TASKS) {
     const item = plan.items?.[mode];
     if (!item) continue;
-    if (!item.blocked || item.manualStopped) {
+    if (!item.blocked || item.manualStopped || (globalThis.XrcProfileCoordinator && !selfHealable(plan, mode))) {
       if (Number(item.autoReviveAt) > 0) { plan.items[mode] = { ...item, autoReviveAt: 0 }; changed = true; }
       continue;
     }
@@ -2619,17 +2627,21 @@ function autoRevivePending(plan, now) {
 }
 
 async function autoReviveDue(plan, now) {
+  if (plan.current || plan.manualFocusMode || !plan.enabled) return false;
   for (const mode of FLOW_TASKS) {
     const item = plan.items?.[mode];
     if (!item?.blocked || !(Number(item.autoReviveAt) > 0) || now < Number(item.autoReviveAt)) continue;
+    if (item.manualStopped || Number(item.limitedStreak) > 0 || Number(item.resumeAt) > now
+      || systemLimitText(item.lastStartError, item.reason) || (globalThis.XrcProfileCoordinator && !selfHealable(plan, mode))) continue;
     const fresh = now - (Number(item.autoReviveLastAt) || 0) < AUTO_REVIVE_WINDOW_MS;
+    if (fresh && Number(item.autoReviveCount) >= AUTO_REVIVE_MAX) continue;
     plan.items[mode] = {
       ...item, autoReviveAt: 0, autoStartRecoveredAt: 0,
       autoReviveCount: (fresh ? Number(item.autoReviveCount) || 0 : 0) + 1,
       autoReviveLastAt: now
     };
     if (await recoverExhaustedStart(plan, mode, now)) {
-      plan.items[mode] = { ...plan.items[mode], reason: "已自动重新开启当前任务" };
+      plan.items[mode] = { ...plan.items[mode], reason: globalThis.XrcProfileCoordinator ? "启动待重试，等待统一排班" : "已自动重新开启当前任务" };
       await saveTaskSchedule(plan);
       return true;
     }
@@ -2642,17 +2654,18 @@ async function recoverExhaustedStart(plan, mode, now = Date.now()) {
   if (item.manualStopped || !plan.enabled || Number(item.autoStartRecoveredAt) > 0) return false;
   plan.current = "";
   plan.startedAt = 0;
+  const unified = Boolean(globalThis.XrcProfileCoordinator);
   plan.items[mode] = {
     ...item, blocked: false, recoveryAttempts: 0, reloadAttempts: 0,
-    manualRequestedAt: now,
+    manualRequestedAt: unified ? 0 : now,
     autoStartRecoveredAt: now,
-    reason: "已自动重新请求启动当前任务",
+    reason: unified ? "启动未确认，已交回统一排班" : "已自动重新请求启动当前任务",
     lastStartError: item.lastStartError || "执行页没有回报启动结果"
   };
-  plan.manualFocusMode = mode;
-  plan.manualStartTabId = Number(plan.workTabId) || 0;
+  plan.manualFocusMode = unified ? "" : mode;
+  plan.manualStartTabId = unified ? 0 : Number(plan.workTabId) || 0;
   await saveTaskSchedule(plan);
-  if (Number(plan.workTabId) > 0 && mode !== "notifications") {
+  if (!unified && Number(plan.workTabId) > 0 && mode !== "notifications") {
     try {
       const tab = await chrome.tabs.get(Number(plan.workTabId));
       await activateTabIfNeeded(tab.id, tab.windowId, true);
@@ -2738,7 +2751,7 @@ async function closeStrayExecTabs(plan, now = Date.now()) {
     if (!/^(?:https:\/\/(?:x\.com|twitter\.com)\/|about:blank)/iu.test(tab?.url || "")) { gone.add(id); continue; }
     // Only the tab in front of the person counts; every window has an active tab.
     const inFront = tab.active && (frontWindow == null || Number(tab.windowId) === frontWindow);
-    if (inFront || panelTypingRecently(id, now)) continue;
+    if (inFront || watchdogAccessPath(tab.url) || panelTypingRecently(id, now)) continue;
     const result = await abandonScheduledTab(id);
     if (result.closed) { gone.add(id); closed += 1; }
   }
@@ -2753,10 +2766,8 @@ async function closeStrayExecTabs(plan, now = Date.now()) {
   return closed;
 }
 
-// A task stopped only because its start was never confirmed is repaired by the
-// plugin: close the old execution tab, clear the stop, and let the schedule start
-// it in a new tab. X limits, page refusals, login pages and manual stops are left
-// alone. Caps, cooldowns, gaps and time windows still apply to the restart.
+// A failed start may rejoin the queue. The coordinator needs the resident
+// tab for its next identity check, even when the failed task is skipped.
 const SELF_HEAL_DAILY_LIMIT = 2;
 const SELF_HEAL_CAUSE = /已重启\s*\d+\s*次|启动未确认|执行未确认|没有回报启动结果|没有确认开始|没有回复|插件脚本没有响应|跳转或刷新了|长时间没有动作|自动恢复仍未确认/u;
 const SELF_HEAL_REFUSED = /拒绝启动|页内启动失败|任务未能启动|启动未获确认|没有可用关注源头|\/i\/flow\/|login|登录|验证/iu;
@@ -2769,23 +2780,25 @@ function selfHealUsed(item, now = Date.now()) {
 
 function selfHealable(plan, mode) {
   const item = plan.items?.[mode] || {};
-  if (!plan.enabled || !item.blocked || item.manualStopped) return false;
+  if (!plan.enabled || !item.blocked || item.manualStopped || Number(item.limitedStreak) > 0) return false;
   if (!sameAccount(item.blockedAccount, plan.accountHandle)) return false;
   const text = `${item.reason || ""} ${item.lastStartError || ""}`;
-  if (/^系统超限|疑似自动化/u.test(text) || systemLimitText(item.reason, item.lastStartError)) return false;
+  if (/^系统超限|疑似自动化|风险|风控|限制冷却|待核对|账号不匹配|账号不一致/u.test(text) || systemLimitText(item.reason, item.lastStartError)) return false;
   return SELF_HEAL_CAUSE.test(text) && !SELF_HEAL_REFUSED.test(text);
 }
 
 async function selfHealStartFailure(plan, now = Date.now()) {
   if (!plan?.enabled || plan.current) return false;
+  const unified = Boolean(globalThis.XrcProfileCoordinator);
+  const spent = unified ? "今天已自动修复" : SELF_HEAL_SPENT;
   const day = shanghaiDateKey(now);
   let changed = false;
   for (const mode of QUEUED_TASKS) {
     const item = plan.items?.[mode];
     if (!selfHealable(plan, mode) || selfHealUsed(item, now) < SELF_HEAL_DAILY_LIMIT) continue;
-    if (String(item.reason || "").includes(SELF_HEAL_SPENT)) continue;
+    if (String(item.reason || "").includes(spent)) continue;
     // Budget spent: say so once, then leave the stop for the person or tomorrow.
-    plan.items[mode] = { ...item, reason: `${SELF_HEAL_SPENT} ${SELF_HEAL_DAILY_LIMIT} 次仍未启动，明天会再自动试；也可以手动启动。${item.reason || ""}`.slice(0, 240) };
+    plan.items[mode] = { ...item, reason: `${spent} ${SELF_HEAL_DAILY_LIMIT} 次仍未启动，明天会再自动试；也可以手动启动。${item.reason || ""}`.slice(0, 240) };
     recordExecutionAlert({ task: mode, kind: "retry-exhausted", message: plan.items[mode].reason, attempts: SELF_HEAL_DAILY_LIMIT, accountHandle: plan.accountHandle }).catch(() => {});
     noteEngine(mode, "self-heal-spent", plan.items[mode].reason);
     changed = true;
@@ -2801,17 +2814,18 @@ async function selfHealStartFailure(plan, now = Date.now()) {
   const count = selfHealUsed(item, now) + 1;
   const cause = String(item.lastStartError || "执行页没有回报启动结果").slice(0, 80);
   if (changed) await saveTaskSchedule(plan);
-  if (oldTabId > 0) await abandonScheduledTab(oldTabId);
+  if (!unified && oldTabId > 0) await abandonScheduledTab(oldTabId);
   const fresh = await readTaskSchedule();
-  if (Number(fresh.workTabId) === oldTabId) fresh.workTabId = 0;
+  if (!unified && Number(fresh.workTabId) === oldTabId) fresh.workTabId = 0;
   fresh.manualStartTabId = 0;
   if (fresh.manualFocusMode === mode) fresh.manualFocusMode = "";
-  const reason = `自动修复：已关掉旧执行页签，轮到时在新页签重新启动（今天第 ${count}/${SELF_HEAL_DAILY_LIMIT} 次）。上次原因：${cause}`.slice(0, 240);
-  // lastStartError is cleared so the new tab's first open is not counted as a restart.
+  const action = unified ? "已保留执行页，等待重新核对账号和排班条件" : "已关掉旧执行页签，轮到时在新页签重新启动";
+  const reason = `自动修复：${action}（今天第 ${count}/${SELF_HEAL_DAILY_LIMIT} 次）。上次原因：${cause}`.slice(0, 240);
   fresh.items[mode] = {
     ...(fresh.items?.[mode] || item),
     blocked: false, blockedAccount: "", reloadAttempts: 0, recoveryAttempts: 0, autoStartRecoveredAt: 0,
-    manualRequestedAt: 0, resumeAt: 0, lastStartError: "",
+    manualRequestedAt: 0, resumeAt: Number(fresh.items?.[mode]?.resumeAt) || 0, lastStartError: "",
+    ...(unified ? { lastDispatchAt: now } : {}),
     selfHeal: { date: day, count, cause, at: now },
     reason
   };
@@ -2862,8 +2876,9 @@ async function noteUnconfirmedReload(mode, tabId, accountHandle = "") {
     plan.startedAt = now;
     plan.items[selected] = {
       ...item,
+      turnStartedAt: Number(item.turnStartedAt) || startedAt || now,
       reloadAttempts: nextRestart,
-      resumeAt: now + 60000,
+      bootUntil: now + 60000,
       reason: `已重启 ${nextRestart} 次，已在同一页签重新装载`,
       lastStartError: item.lastStartError || "执行页没有回报启动结果"
     };
@@ -3005,7 +3020,7 @@ async function seedRuntimeOccupancy(mode, tabId, phase = "starting", detail = ""
     if (phase !== "stopping") runtime.flow = { phase: "running", updatedAt: Date.now() };
     runtime.tasks[selected] = {
       tabId: id,
-      startedAt: Number(previous?.startedAt) || Date.now(),
+      startedAt: phase === "starting" || previous?.tabId !== id ? Date.now() : Number(previous.startedAt) || Date.now(),
       updatedAt: Date.now(),
       phase: ["running", "paused", "stopping", "starting"].includes(phase) ? phase : "starting",
       detail: String(detail || "").slice(0, 160),
@@ -3469,9 +3484,9 @@ function dueTaskModes(plan, now = Date.now()) {
       const manualA = Number(a.item.manualRequestedAt) > 0;
       const manualB = Number(b.item.manualRequestedAt) > 0;
       if (manualA !== manualB) return manualA ? -1 : 1;
+      if ((a.mode === "notifications") !== (b.mode === "notifications")) return a.mode === "notifications" ? -1 : 1;
       const difference = score(b) - score(a);
       if (difference) return difference;
-      if ((a.mode === "notifications") !== (b.mode === "notifications")) return a.mode === "notifications" ? -1 : 1;
       const waitA = Number(a.item.lastRunAt) || 0;
       const waitB = Number(b.item.lastRunAt) || 0;
       if (waitA !== waitB) return waitA - waitB;
@@ -3585,6 +3600,20 @@ async function readTaskSchedule({ readOnly = false } = {}) {
   const legacyParticipation = QUEUED_TASKS.some(mode => plan.rules?.[mode]?.enabled === false);
   plan.rules = normalizedTaskRules(plan.rules);
   let scheduleMigrated = healStaleManualStops(plan) || legacyParticipation || storedLikeGapIsLegacy || storedPruneGapIsLegacy;
+  // Legacy recovery used the manual lane, but the coordinator intentionally
+  // refuses automatic retries there. Keep its one-shot limit and failure facts.
+  if (globalThis.XrcProfileCoordinator && plan.manualFocusMode && !plan.current) {
+    const focusMode = plan.manualFocusMode;
+    const focusItem = plan.items?.[focusMode];
+    if (Number(focusItem?.autoStartRecoveredAt) > 0
+      && Number(focusItem.manualRequestedAt || 0) <= Number(focusItem.autoStartRecoveredAt)
+      && !focusItem.manualStopped && !focusItem.blocked) {
+      plan.manualFocusMode = "";
+      plan.manualStartTabId = 0;
+      plan.items[focusMode] = { ...focusItem, manualRequestedAt: 0 };
+      scheduleMigrated = true;
+    }
+  }
   // The old "day" default was only a label. Keep the 20:00 and 21:30
   // fixed card slots open when upgrading, then respect explicit window edits.
   if (!plan.taskWindowVersion) {
@@ -3958,7 +3987,7 @@ async function armSliceAlarm(plan, now = Date.now()) {
   await chrome.alarms?.clear?.(TASK_SLICE_ALARM);
   if (!plan?.enabled || !plan.current || !Number(plan.startedAt)) return;
   const limitMs = sliceMsForMode(plan.current, plan);
-  const elapsed = Math.max(0, now - Number(plan.startedAt));
+  const elapsed = Math.max(0, now - (Number(plan.items?.[plan.current]?.turnStartedAt) || Number(plan.startedAt)));
   const remainMs = Math.max(3000, limitMs - elapsed);
   await chrome.alarms?.create?.(TASK_SLICE_ALARM, { when: now + remainMs });
 }
@@ -4247,7 +4276,10 @@ async function ensureTodayObservedReport(plan, now = Date.now()) {
 
 async function schedulePass() {
   let plan = await readTaskSchedule();
-  if (!plan.enabled) return plan;
+  if (!plan.enabled) {
+    if (globalThis.XrcProfileCoordinator) await reconcileTaskRuntime(plan, Date.now(), true);
+    return plan;
+  }
   if (abandonedManualFocusMode(plan)) {
     plan.manualFocusMode = "";
     await saveTaskSchedule(plan);
@@ -4259,6 +4291,7 @@ async function schedulePass() {
     if (plan.current && await releaseCurrentTask(plan.current, "X 已退出登录，等待重新登录", Date.now())) {
       return readTaskSchedule();
     }
+    if (globalThis.XrcProfileCoordinator) await reconcileTaskRuntime(plan, Date.now(), true);
     return plan;
   }
   if (plan.accountHandle && observedHandle && !sameAccount(plan.accountHandle, observedHandle)) {
@@ -4284,10 +4317,7 @@ async function schedulePass() {
     plan = hold.plan;
   }
   plan.sharedFollowTodayCount = await readSharedFollowTodayCount(now);
-  const runtime = await verifyTaskRuntime(await readPluginRuntime({ prune: true }), now);
-  // Persist probe outcomes so unknownSince / starting survive across alarm ticks.
-  // Without this, every tick re-reads a stale "running/starting" row, resets grace, and never recovers.
-  if (chrome.storage?.local) await chrome.storage.local.set({ [PLUGIN_RUNTIME_KEY]: runtime });
+  const runtime = await reconcileTaskRuntime(plan, now);
   await closeStrayExecTabs(plan, now);
   if (plan.current) {
     const settled = await settleCurrentTask(plan, runtime, now);
@@ -4424,6 +4454,15 @@ async function settleCurrentTask(plan, runtime, now) {
   const engine = scheduleEngine();
   const current = plan.current;
   let task = runtime.tasks?.[current];
+  if (current.startsWith("poster") && await globalThis.XrcPoolX?.reviewPending?.(current)) {
+    // The poster already stopped. A missing runtime row does not authorize
+    // starting another loop with an unconfirmed draft.
+    if (await releaseCurrentTask(current, "上次发帖结果待核对", now)) {
+      noteEngine(current, "review");
+      return { done: ENGINE_AGAIN };
+    }
+    return { done: plan };
+  }
   // Single shared tab: schedule occupancy must not depend on content having reported yet.
   if (!task && Number(plan.workTabId) > 0) {
     await seedRuntimeOccupancy(current, plan.workTabId, "starting", "排班已占用共享页签");
@@ -4512,7 +4551,8 @@ async function settleCurrentTask(plan, runtime, now) {
   if (verdict === "recovered") {
     // Leave reloadAttempts in place. Clearing them here reset the visible count
     // whenever a page flickered through running and then reloaded back to 启动中.
-    plan.items[current] = { ...item, resumeAt: 0, recoveryAttempts: 0, reason: "", lastStartError: "" };
+    plan.items[current] = { ...item, bootUntil: 0, resumeAt: item.resumeAt > now ? item.resumeAt : 0,
+      recoveryAttempts: 0, reason: item.resumeAt > now ? item.reason : "", lastStartError: "" };
     await saveTaskSchedule(plan);
     noteEngine(current, "recovered");
     return { done: plan };
@@ -4539,6 +4579,9 @@ async function settleCurrentTask(plan, runtime, now) {
 
 async function recoverCurrentTask(plan, current, item, task, flags, now) {
   const engine = scheduleEngine();
+  if (globalThis.XrcProfileCoordinator && !item.turnStartedAt) {
+    item = { ...item, turnStartedAt: Number(plan.startedAt) || now };
+  }
   const liveLimit = systemLimitText(task?.detail);
   if (liveLimit) {
     recordScheduleSegment(plan, current, "系统超限", now);
@@ -4560,7 +4603,7 @@ async function recoverCurrentTask(plan, current, item, task, flags, now) {
     return ENGINE_AGAIN;
   }
   const workTabId = Number(plan.workTabId);
-  // A counted reload sets resumeAt a minute ahead so the page can boot.
+  // The boot grace prevents repeated reloads. It is not an action cooldown.
   // pageIdle during that boot must not wipe the count or yield the slot.
   const gate = engine.recoveryGate({ item, now, workTabId });
   if (gate.probeTab) {
@@ -4608,7 +4651,7 @@ async function recoverCurrentTask(plan, current, item, task, flags, now) {
         plan.startedAt = now;
         // Keep reloadAttempts until the run actually leaves 启动中.
         // Clearing here made a reload that immediately returned to 启动中 look like the first try.
-        plan.items[current] = { ...item, resumeAt: 0, reason: "", lastStartError: "", recoveryAttempts: 0 };
+        plan.items[current] = { ...item, bootUntil: 0, resumeAt: 0, reason: "", lastStartError: "", recoveryAttempts: 0 };
         await saveTaskSchedule(plan);
         await seedRuntimeOccupancy(current, workTabId, step.phase, "页内恢复已确认");
         noteEngine(current, "recovery-start");
@@ -4629,7 +4672,7 @@ async function recoverCurrentTask(plan, current, item, task, flags, now) {
       if (step.action === "keep-follow-list") {
         // An open follow list stays on this tab. Do not refresh the confirmation
         // clock or clear the shared restart count; three real reloads still skip.
-        plan.items[current] = { ...item, resumeAt: 0, reason: "关注名单已经打开，继续点关注，不换去评论" };
+        plan.items[current] = { ...item, bootUntil: 0, reason: "关注名单已经打开，继续点关注，不换去评论" };
         await saveTaskSchedule(plan);
         return plan;
       }
@@ -4721,7 +4764,7 @@ async function dispatchNextTask(plan, now, selected = "") {
     noteEngine(mode, "waiting-site", reason);
     return plan;
   }
-  const item = plan.items[mode] || {};
+  const item = { ...plan.items[mode], lastDispatchAt: now };
   plan.current = mode;
   plan.startedAt = now;
   plan.items[mode] = scheduleEngine().dispatchItem(item);
@@ -4861,6 +4904,9 @@ function taskNextStep(plan, mode, item, now = Date.now()) {
   const healed = used ? { selfHealToday: `${used}/${SELF_HEAL_DAILY_LIMIT}` } : {};
   if (selfHealable(plan, mode)) {
     const left = SELF_HEAL_DAILY_LIMIT - used;
+    if (left > 0 && globalThis.XrcProfileCoordinator) {
+      return { ...healed, whatToDo: `插件会保留执行页，核对账号后再排班，今天还能自动修复 ${left} 次` };
+    }
     return left > 0
       ? { ...healed, whatToDo: `插件会自己处理：关掉旧执行页签，在新页签重新启动这项任务（今天还能自动修 ${left} 次），不用手动刷新` }
       : { ...healed, whatToDo: `今天 ${SELF_HEAL_DAILY_LIMIT} 次自动修复都没成功，明天会再自动试。${taskEngineApi.startFailureHelp(item.lastStartError || item.reason) || "可以手动启动这项任务"}` };
@@ -4916,6 +4962,7 @@ async function cachedOutcomeFacts(handle) {
 
 const PROFILE_POOL_ALARM = "xrc-profile-pool";
 const POOL_DECISION_KEY = "xrcPoolDecision";
+const POOL_WAIT_KEY = "xrcPoolWaitSince";
 
 function schedulePersona(platform, account, stored) {
   if (!account) return {};
@@ -4933,8 +4980,30 @@ async function readUnifiedTaskPool(now = Date.now(), { reconcile = false } = {})
   const [x, others, stored] = await Promise.all([
     globalThis.XrcPoolX.source(now, { reconcile }),
     globalThis.XrcPoolPlatforms.sources(now, { reconcile }),
-    chrome.storage.local.get([POOL_DECISION_KEY, AGENT_PROFILE_KEY, globalThis.XrcPlatformProfile.STORAGE_KEY])
+    chrome.storage.local.get([POOL_DECISION_KEY, POOL_WAIT_KEY, AGENT_PROFILE_KEY, globalThis.XrcPlatformProfile.STORAGE_KEY])
   ]);
+  // Platforms without a run timestamp must age as well. Keep a single
+  // first-seen time per verified login, never shared across account changes.
+  const waits = { ...stored[POOL_WAIT_KEY] };
+  let changed = false;
+  for (const source of others) {
+    const { platform, account, tasks } = source;
+    if (!account || !tasks.some(task => task.accountMatched)) continue;
+    if (!source.scheduleEnabled) {
+      if (waits[platform]) { delete waits[platform]; changed = true; }
+      continue;
+    }
+    const wait = waits[platform];
+    if (wait?.account !== account || !(wait.since > 0 && wait.since <= now)) {
+      waits[platform] = { account, since: now };
+      changed = true;
+    }
+    for (const task of tasks) {
+      task.enabledAt = waits[platform].since;
+      task.lastDispatchAt = waits[platform].dispatched?.[task.taskId] || 0;
+    }
+  }
+  if (changed && reconcile) await chrome.storage.local.set({ [POOL_WAIT_KEY]: waits });
   const sources = [x, ...others].map(source => ({
     ...source, persona: schedulePersona(source.platform, source.account, stored)
   }));
@@ -4966,6 +5035,41 @@ async function pendingManualCard(pool) {
   return null;
 }
 
+// The page may have spent minutes collecting sources or writing. Check the
+// original execution tab, account and current posting limits again before send.
+async function verifyPostSubmission(kind, sender, workbench = false) {
+  const mode = { normal: "poster", en: "poster-en", mutual: "poster-mutual", premium: "poster-premium" }[kind];
+  const reject = reason => ({ ok: false, reason });
+  if (typeof mode !== "string" || !sender?.tab?.id || !/^https:\/\/(?:x|twitter)\.com\/(?:home)?\/?(?:[?#]|$)/iu.test(sender.url || sender.tab.url)) {
+    return reject("sender");
+  }
+  const source = await globalThis.XrcPoolX.source();
+  const card = source.tasks.find(task => task.taskId === mode);
+  if (!card?.enabled || card.blocked || card.paused || !card.scheduleEnabled) return reject("paused");
+  if (!card.pageReady) return reject(card.pageStatus === "loading" ? "loading" : "page");
+  if (!card.accountMatched) return reject("account");
+  if (card.quotaReached) return reject("quota");
+  if (card.holdReason) return reject("hold");
+  if (card.nextAt > Date.now()) return reject("cooldown");
+  const plan = await readTaskSchedule({ readOnly: true });
+  if (!plan.enabled || !accountHandleFrom(plan.accountHandle) || !sameAccount(plan.accountHandle, source.account)
+    || dailyPlanGate(plan, Date.now()) || !dueTaskModes(plan).includes(mode)) return reject("plan");
+  if (workbench) {
+    // Only the in-flight claim can authorize this tab, once. A worker
+    // restart loses the grant but keeps the durable pending report.
+    const claim = runWorkbenchSchedule.pending;
+    if (mode !== "poster" || plan.current || source.tasks.some(task => task.active)
+      || !claim || claim.tabId !== sender.tab.id || !sameAccount(claim.handle, source.account)
+      || (Number(plan.workTabId) > 0 && Number(plan.workTabId) !== claim.tabId)) return reject("claim");
+    const login = await globalThis.XrcCommunityReceipt.sessionHandle(undefined, { tabId: claim.tabId });
+    if (!login || !sameAccount(login, claim.handle) || runWorkbenchSchedule.pending !== claim) return reject("account");
+    delete runWorkbenchSchedule.pending;
+  } else if (!card.active || plan.current !== mode || Number(plan.workTabId) !== sender.tab.id) {
+    return reject("owner");
+  }
+  return { ok: true, accountHandle: source.account };
+}
+
 async function dispatchProfileCard(card, { manual = false } = {}) {
   if (card.platform !== "x") return globalThis.XrcPoolPlatforms.dispatch(card);
   const source = await globalThis.XrcPoolX.source();
@@ -4975,6 +5079,9 @@ async function dispatchProfileCard(card, { manual = false } = {}) {
   if (!manual) {
     const checked = globalThis.XrcTaskPool.validateSelection(pool, card);
     if (!checked.ok) return { ok: false, reason: checked.reason };
+    if (globalThis.XrcTaskPool.preferReply(checked.card, globalThis.XrcTaskPool.eligibleTasks(pool)).key !== card.key) {
+      return { ok: false, reason: "评论回复已就绪" };
+    }
   } else if (pool.cards.some(task => task.active) || (await pendingManualCard(pool))?.key !== card.key) {
     return { ok: false, reason: "手动启动条件已变化" };
   }
@@ -4997,6 +5104,58 @@ function serializeProfileWork(work) {
   return result;
 }
 
+async function ensureProfileAlarm() {
+  const alarms = chrome.alarms;
+  if (alarms?.get && await alarms.get(PROFILE_POOL_ALARM)) return;
+  await alarms?.create?.(PROFILE_POOL_ALARM, { periodInMinutes: 1 });
+}
+
+const POOL_DIAGNOSTICS_KEY = "xrcPoolDiagnostics";
+async function savePoolDiagnostics(trace) {
+  const local = chrome.storage.local;
+  const saved = (await local.get(POOL_DIAGNOSTICS_KEY))?.[POOL_DIAGNOSTICS_KEY];
+  const history = Array.isArray(saved?.history) ? saved.history.slice(-29) : [];
+  const { tasks, ...summary } = trace;
+  history.push(summary);
+  await local.set({ [POOL_DIAGNOSTICS_KEY]: { ...summary, tasks: tasks || [], history } });
+}
+
+async function reconnectExecutionPages() {
+  // An unpacked extension reload detaches content scripts but leaves the tabs.
+  // Reuse only known execution pages. The next tick must still verify the login.
+  const plan = await readTaskSchedule({ readOnly: true });
+  const stored = await chrome.storage.local.get(CREATED_EXEC_TABS_KEY);
+  const id = Number(plan.workTabId);
+  if (plan.enabled && !plan.manualFocusMode && stored?.[CREATED_EXEC_TABS_KEY]?.includes(id)
+      && !plan.detachedReplyTabIds?.includes(id) && !panelTypingRecently(id)) {
+    try {
+      const tab = await chrome.tabs.get(id);
+      const frontWindow = tab?.active ? await focusedWindowId() : null;
+      const inFront = tab?.active && (frontWindow == null || !Number.isInteger(tab.windowId) || frontWindow === tab.windowId);
+      // After a worker restart the KOL task title can be gone. Only reconnect
+      // the last visited target in this account's recent interrupted turn.
+      let ownKol = false;
+      if (plan.accountHandle && (!plan.current || plan.current === "kol") && isSearchFollowProfilePath(pathnameOf(tab?.url))) {
+        const cycle = kolRoster.readCycleRecord(await readKolCycleStore(), plan.accountHandle);
+        const age = Date.now() - Number(cycle?.createdAt);
+        const interrupted = Number(plan.items.kol?.turnStartedAt) > 0 && !plan.items.kol.manualStopped && !plan.items.kol.blocked;
+        ownKol = (plan.current === "kol" && managedTaskTitle(tab.title, plan.accountHandle))
+          || (interrupted && cycle?.active && age >= 0 && age < COMMENT_TURN_MS && Array.isArray(cycle.visited)
+            && accountHandleFrom(cycle.visited.at(-1)).toLowerCase() === pathnameOf(tab.url).slice(1).toLowerCase());
+      }
+      if (tab && !tab.pendingUrl && !inFront && !tab.frozen && !tab.discarded && tab.status === "complete"
+          && /^https:\/\/(?:x|twitter)\.com\//i.test(tab.url) && (ownKol || /^https:\/\/(?:x|twitter)\.com\/(home|notifications(?:\/mentions)?)\/?(?:[?#]|$)/i.test(tab.url))) {
+        await chrome.tabs.reload(id);
+      }
+    } catch { /* The execution tab was closed. Do not create a replacement. */ }
+  }
+  await Promise.allSettled(Array.from(globalThis.createPlatformScheduler.platforms.values(), ({ scheduler }) =>
+    scheduler.serialize(async () => {
+      const data = await scheduler.read();
+      if (data.settings.scheduleEnabled) await scheduler.keepWorkingTab(data.scheduler, { afterUpdate: true });
+    })));
+}
+
 function installProfileCoordinator() {
   const coordinator = globalThis.createProfileCoordinator({
     poolApi: globalThis.XrcTaskPool,
@@ -5005,6 +5164,7 @@ function installProfileCoordinator() {
     maintain: async () => {
       if (manualUpdatePromise) return false;
       await runTaskSchedule();
+      await globalThis.XrcPoolX.reconcilePublished().catch(() => {});
       await tickOutcomeLookback().catch(() => {});
     },
     whenIdle: async () => {
@@ -5012,29 +5172,45 @@ function installProfileCoordinator() {
       // is disabled. Do not await a forced stop inside its own schedule queue.
       if (manualUpdatePromise) return false;
       if (!await localUpdateDue()) return true;
-      noteEngine("", "local-update", "四个平台空闲，加载本地新版本");
+      noteEngine("", "local-update", "各平台空闲，加载本地新版本");
       setTimeout(() => { applyLocalDevUpdate().catch(() => {}); }, 0);
       return false;
     },
-    select: candidates => globalThis.XrcAgentPlanner.choosePoolTask(candidates, callPlannerProvider),
+    select: (candidates, onFailure) => globalThis.XrcAgentPlanner.choosePoolTask(candidates, callPlannerProvider, { onFailure }),
+    diagnose: savePoolDiagnostics,
     dispatch: dispatchProfileCard,
     pendingManual: pendingManualCard,
     record: async decision => {
       noteEngine(decision.key, decision.source, decision.label);
-      await chrome.storage.local.set({ [POOL_DECISION_KEY]: decision });
+      const patch = { [POOL_DECISION_KEY]: decision };
+      if (decision.platform !== "x") {
+        const waits = (await chrome.storage.local.get(POOL_WAIT_KEY))?.[POOL_WAIT_KEY];
+        const wait = waits?.[decision.platform];
+        const prefix = decision.platform + ":" + wait?.account + ":";
+        if (wait && decision.key.startsWith(prefix)) {
+          const task = decision.key.slice(prefix.length);
+          wait.dispatched = { ...wait.dispatched, [task]: decision.at };
+          patch[POOL_WAIT_KEY] = waits;
+        }
+      }
+      await chrome.storage.local.set(patch);
     }
   });
   globalThis.XrcProfileCoordinator = coordinator;
+  chrome.runtime.onInstalled?.addListener?.(details => {
+    if (details.reason !== "update") return;
+    void serializeProfileWork(reconnectExecutionPages).then(coordinator.request, coordinator.request);
+  });
   // X may be switched off while other platforms are still scheduled.
   chrome.alarms?.clear?.(TASK_SCHEDULE_ALARM);
-  chrome.alarms?.create?.(PROFILE_POOL_ALARM, { periodInMinutes: 1 });
+  void ensureProfileAlarm().catch(() => {});
   return coordinator;
 }
 
 function agentHarnessTools() {
   const facts = () => readRunFacts(Date.now());
   return {
-    "taskPool.snapshot": { kind: "read", describe: "读取四平台统一任务池：平台、账号、人设策略、全量任务、状态、动态分和等待原因；选择任务前先读此工具", run: async () => {
+    "taskPool.snapshot": { kind: "read", describe: "读取统一任务池：平台、账号、人设策略、全量任务、状态、动态分和等待原因；选择任务前先读此工具", run: async () => {
       const pool = await readUnifiedTaskPool();
       return { ...pool, eligible: globalThis.XrcTaskPool.eligibleTasks(pool).map(card => card.key) };
     } },
@@ -5126,6 +5302,7 @@ async function tickOutcomeLookback() {
 
 function tickTaskSchedule() {
   if (globalThis.XrcProfileCoordinator) {
+    void ensureProfileAlarm().catch(() => {});
     return globalThis.XrcProfileCoordinator.tick().then(() => readTaskSchedule());
   }
   const work = scheduleWork.then(async () => {
@@ -5159,12 +5336,17 @@ function applySharedFollowWait(plan, until, reason, streak = 0) {
     };
   }
 }
-async function noteScheduledAction(event) {
+async function noteScheduledAction(event, verifiedMode = "") {
   const plan = await readTaskSchedule();
-  const mode = event?.task === "tweet-post" && ["poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "poster-xhs"].includes(plan.current)
-    ? plan.current : event?.task === "mutual-target-follow" ? "mutual-targetFollow" : EVENT_TASK_MODES[event?.task];
+  const mode = verifiedMode || (event?.task === "tweet-post" && ["poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "poster-xhs"].includes(plan.current)
+    ? plan.current : event?.task === "mutual-target-follow" ? "mutual-targetFollow" : EVENT_TASK_MODES[event?.task]);
   if (!mode || !["success", "limited"].includes(event?.result)) return;
   const item = plan.items[mode] || {};
+  if (verifiedMode) {
+    if (!sameAccount(plan.accountHandle, event.accountHandle)) return false;
+    if (item.verifiedStatusId === event.resultId) return true;
+    item.verifiedStatusId = event.resultId;
+  }
   if (event.result === "success") {
     const today = shanghaiDateKey(Date.now());
     plan.dailyDone = { date: today, count: (plan.dailyDone?.date === today ? Math.max(0, Number(plan.dailyDone.count) || 0) : 0) + 1 };
@@ -5177,18 +5359,18 @@ async function noteScheduledAction(event) {
     }
     item.lastActionAt = Date.now();
     const priorReason = String(item.reason || "");
-    item.limitedStreak = 0;
-    if (POST_TASKS.includes(mode) && /疑似自动化|冷却后自动重试/u.test(priorReason)) {
+    if (!verifiedMode) item.limitedStreak = 0;
+    if (!verifiedMode && POST_TASKS.includes(mode) && /疑似自动化|冷却后自动重试/u.test(priorReason)) {
       item.blocked = false;
       item.reason = "";
       if (mode === "article" || mode === "site-forward") item.resumeAt = Number(event.resumeAt) || 0;
       else item.resumeAt = 0;
     }
     if (mode === "poster-mutual") {
-      const at = Date.now();
+      const at = verifiedMode ? event.occurredAt : Date.now();
       const count = item.mutualDaily?.date === today ? Math.max(0, Number(item.mutualDaily.count) || 0) + 1 : 1;
       item.mutualDaily = { date: today, count };
-      item.mutualNextAt = nextMutualPostAt(at, count);
+      item.mutualNextAt = Math.max(Number(item.mutualNextAt) || 0, nextMutualPostAt(at, count));
       item.reason = count >= MUTUAL_POST_DAILY_LIMIT
         ? `今日互关帖 ${count}/${MUTUAL_POST_DAILY_LIMIT} 已发完，明天继续`
         : `今日互关帖 ${count}/${MUTUAL_POST_DAILY_LIMIT}，等待下一时段`;
@@ -5261,6 +5443,7 @@ async function noteScheduledAction(event) {
   }
   const savedItem = plan.items[mode] || item;
   await saveTaskSchedule(plan);
+  if (verifiedMode) return true;
   if (event.result === "limited") recordExecutionAlert({ task: mode, kind: "rate-limit", message: /^(?:risk-blocked|rate-limited)$/iu.test(String(savedItem.reason || ""))
     ? "X 提示操作受限，已按任务规则等待或暂停" : String(savedItem.reason || event.errorCode || "X 操作受限"),
     attempts: Number(savedItem.limitedStreak) || 1, accountHandle: plan.accountHandle }).catch(() => {});
@@ -5347,7 +5530,7 @@ async function noteScheduledAction(event) {
   // Posting releases after a confirmed post. Reply and like loops keep the tab
   // until all planned rounds finish or a real cooldown makes them yield.
   if (event.result === "success" && plan.enabled && plan.current === mode
-    && ["poster", "poster-premium", "poster-x", "poster-mutual", "article", "site-forward", "community-copy"].includes(mode) && Number(item.sliceActions) > 0) {
+    && ["poster", "poster-en", "poster-premium", "poster-x", "poster-mutual", "article", "site-forward", "community-copy"].includes(mode) && Number(item.sliceActions) > 0) {
     await tickTaskSchedule();
   }
 }
@@ -5499,10 +5682,35 @@ async function readPluginRuntime({ prune = false, readOnly = false } = {}) {
   return runtime;
 }
 
-async function verifyTaskRuntime(runtime, now = Date.now()) {
+async function reconcileTaskRuntime(plan, now, orphanOnly = false) {
+  const before = runtimeMutation;
+  const runtime = await readPluginRuntime({ prune: !orphanOnly, readOnly: true });
+  const orphan = (mode, task) => task.phase === "starting" && plan.current !== mode;
+  if (orphanOnly && !Object.entries(runtime.tasks).some(([mode, task]) => orphan(mode, task))) return runtime;
+  const verified = await verifyTaskRuntime(runtime, now, { orphan, orphanOnly });
+  // Never hold the mutation queue while asking a tab to reply. Its heartbeat
+  // may have confirmed the start (or stop) while the probe was in flight.
+  if (runtimeMutation !== before) {
+    await runtimeMutation;
+    return readPluginRuntime();
+  }
+  const save = async () => {
+    await chrome.storage.local.set({ [PLUGIN_RUNTIME_KEY]: verified });
+    for (const [mode, task] of Object.entries(runtime.tasks)) {
+      if (orphan(mode, task) && !verified.tasks[mode]) noteEngine(mode, "release-orphan-start", "排班已让出，执行页未确认启动");
+    }
+    return verified;
+  };
+  runtimeMutation = before.then(save, save);
+  return runtimeMutation;
+}
+
+async function verifyTaskRuntime(runtime, now = Date.now(), { orphan, orphanOnly } = {}) {
   if (!chrome.tabs?.sendMessage) return runtime;
   const tasks = { ...runtime.tasks };
   await Promise.all(Object.entries(tasks).map(async ([mode, task]) => {
+    const unowned = orphan?.(mode, task);
+    if (orphanOnly && !unowned) return;
     let timer;
     let reply = null;
     try {
@@ -5514,6 +5722,16 @@ async function verifyTaskRuntime(runtime, now = Date.now()) {
       // A navigating task tab may not have loaded its content script yet.
     } finally {
       clearTimeout(timer);
+    }
+    // An idle page or a missed probe is not a heartbeat. Use the original
+    // launch time even if old workers have refreshed updatedAt for hours.
+    if (unowned && (!reply?.ok || reply.booting || !reply.phase || reply.phase === "idle")) {
+      const startedAt = Number(task.startedAt) || Number(task.updatedAt) || now;
+      if (now - startedAt >= STARTING_GRACE_MS) {
+        delete tasks[mode];
+        return;
+      }
+      task = { ...task, startedAt };
     }
     if (reply?.ok) {
       if (reply.booting) {
@@ -5628,7 +5846,7 @@ async function verifyTaskRuntime(runtime, now = Date.now()) {
 
 const RUNTIME_REPORT_MODES = Object.freeze([...QUEUED_TASKS]);
 const RUNTIME_REPORT_STALE_MS = 90 * 1000;
-const SCHEDULE_PRIORITY_HINT = "根据账号目标和定位选择任务，按动态分与等待时间轮换，同分优先评论回复。";
+const SCHEDULE_PRIORITY_HINT = "X 自动任务优先评论回复，其余按账号策略、动态分和等待时间轮换。";
 
 globalThis.XrcCommunityReceipt?.setRuntimeProvider(async () => {
   const runtime = await verifyTaskRuntime(await readPluginRuntime({ prune: true }));
@@ -6185,6 +6403,9 @@ function manualTaskRestricted(mode, item) {
 async function markManualTaskStart(mode, sender) {
   if (!FLOW_TASKS.includes(mode)) return { ok: false, error: "无法识别目标任务" };
   const plan = await readTaskSchedule();
+  if (globalThis.XrcProfileCoordinator && (!plan.enabled || Number(plan.items[mode]?.resumeAt) > Date.now())) {
+    return { ok: false, error: plan.enabled ? "任务仍在冷却，请等待下一次检查" : "请先恢复 X 排班" };
+  }
   if (plan.enabled && manualTaskRestricted(mode, plan.items[mode])) {
     return { ok: false, error: "任务受限或等待人工检查，请先核对任务状态" };
   }
@@ -6645,7 +6866,7 @@ async function runWorkbenchSchedule(expectedAccount = "") {
   if (expectedAccount && !sameAccount(handle, expectedAccount)) return;
   if (!dueTaskModes(plan, now).includes("poster") || Number(plan.items?.poster?.manualRequestedAt) > 0) return;
   const savedPoster = (await chrome.storage.local.get("xrcPosterPublishList")).xrcPosterPublishList;
-  if (savedPoster?.running || savedPoster?.items?.length || savedPoster?.currentPost
+  if (savedPoster?.needsReview || savedPoster?.running || savedPoster?.items?.length || savedPoster?.currentPost
     || Number(savedPoster?.nextPostAt) > now || Number(savedPoster?.riskCooldownUntil) > now) return;
   for (const mode of POST_TASKS) {
     const item = plan.items?.[mode] || {};
@@ -6656,7 +6877,8 @@ async function runWorkbenchSchedule(expectedAccount = "") {
   const budget = await globalThis.XrcCommunityReceipt?.postDailyBudget?.(handle);
   if (!budget || budget.uncertain || budget.reached) return;
   const tabs = await chrome.tabs.query({ url: ["https://x.com/home", "https://twitter.com/home"] });
-  const tab = tabs.find(t => Number(t.id) > 0);
+  const tab = tabs.find(t => Number(t.id) > 0 && !t.discarded && !t.frozen && !t.pendingUrl
+    && t.status !== "loading" && (!(Number(plan.workTabId) > 0) || t.id === Number(plan.workTabId)));
   if (!tab) return;
   const ready = await chrome.tabs.sendMessage(tab.id, { type: "xrc-workbench-ready", handle }).catch(() => null);
   if (!ready?.ok) return;
@@ -6676,9 +6898,14 @@ async function runWorkbenchSchedule(expectedAccount = "") {
   if (!fresh.enabled || fresh.current || !dueTaskModes(fresh).includes("poster") || await savedAccountHandle() !== handle) {
     report.result = "本地排班或账号已改变，未执行";
   } else {
-    const result = await chrome.tabs.sendMessage(tab.id, { type: "xrc-workbench-publish", handle, text: schedule.text }).catch(() => null);
-    report.ok = result?.ok === true;
-    report.result = result?.result || report.result;
+    runWorkbenchSchedule.pending = { tabId: tab.id, handle };
+    try {
+      const result = await chrome.tabs.sendMessage(tab.id, { type: "xrc-workbench-publish", handle, text: schedule.text }).catch(() => null);
+      report.ok = result?.ok === true;
+      report.result = result?.result || report.result;
+    } finally {
+      delete runWorkbenchSchedule.pending;
+    }
     // 把成功和失败都写入本地间隔，下一次不能绕过普通发帖轮次。
     const latest = await readTaskSchedule();
     latest.items.poster = { ...latest.items.poster, lastRunAt: Date.now(), resumeAt: Date.now() + SLICE_YIELD_COOLDOWN_MS };
@@ -7159,6 +7386,19 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
         .then((handle) => receipt.commentDailyBudget(handle))
         .then((budget) => sendResponse({ ok: true, budget }))
         .catch((error) => sendResponse({ ok: false, error: error?.message || "评论额度读取失败" }));
+      return true;
+    }
+    if (message?.type === "xrc-post-preflight") {
+      verifyPostSubmission(message.kind, sender, message.workbench === true)
+        .catch(() => ({ ok: false, reason: "unavailable" }))
+        .then(result => {
+          const kind = ["mutual", "normal", "premium", "en"].includes(message.kind) ? message.kind : "unknown";
+          // Separate from the selection snapshot: a successful dispatch can still fail at submit.
+          void chrome.storage.local.set({ xrcPostPreflightV1: {
+            at: Date.now(), kind, workbench: message.workbench === true, result: result.ok ? "allowed" : result.reason
+          } }).catch(() => {});
+          sendResponse(result);
+        });
       return true;
     }
     if (message?.type === "xrc-post-daily-budget") {

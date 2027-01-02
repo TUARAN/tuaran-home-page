@@ -8,22 +8,83 @@
   const RATE_LIMIT_WINDOW_MS = 24 * 60 * 60 * 1000;
   const LIKE_CONFIRM_STABLE_POLLS = 5;
 
-  function tweetId(article) {
-    const link = article?.querySelector('time')?.closest('a[href*="/status/"]')
-      || article?.querySelector('a[href*="/status/"]');
-    const match = String(link?.getAttribute?.('href') || link?.href || '').match(/\/status\/(\d+)/u);
-    return match?.[1] || '';
+  const TWEETS = '[data-testid="tweet"], article[role="article"][data-href], [role="article"][data-href] > article[role="none"]';
+  const POST_BOUNDARY = 'article, [data-testid="tweet"], [role="article"], [data-testid="quoteTweet"], [role="link"]';
+  const EXCLUDED = '[data-testid="placementTracking"], [hidden], [inert], [aria-hidden="true"], aside, [role="complementary"], #x-reply-clipboard-panel';
+  const AD_LABEL = /^(?:Ad|Promoted|Sponsored|广告|廣告|推广|推廣|赞助|贊助)$/iu;
+  const LIKE_LABEL = /^(?:[\d,.]+[KMB万萬亿億]?\s*(?:likes?|(?:次|个|個)?\s*(?:喜欢|喜歡|点赞|讚|赞))\s*[.。,，]\s*)?(Like|Unlike|(?:取消)?(?:喜欢|喜歡|点赞|讚|赞))$/iu;
+
+  // X can put the canonical URL on a wrapper outside the actual post.
+  function postContainer(article) {
+    const parent = article?.parentNode;
+    return article?.getAttribute?.('role') === 'none' && parent?.getAttribute?.('role') === 'article' ? parent : article;
   }
 
-  function tweetLink(article) {
-    const link = article?.querySelector('time')?.closest('a[href*="/status/"]')
-      || article?.querySelector('a[href*="/status/"]');
-    return link?.href ? link : null;
+  function eligiblePost(article) {
+    const container = postContainer(article);
+    if (!article || article.isConnected === false || article.closest?.(EXCLUDED)
+      || container.parentNode?.closest?.(POST_BOUNDARY)) return false;
+    if (AD_LABEL.test(container.getAttribute?.('aria-label') || '')) return false;
+    return ![...(container.querySelectorAll?.('[data-testid="socialContext"], [data-testid="promotedIndicator"], span, [aria-label="Ad"], [aria-label="广告"]') || [])]
+      .some((node) => node.getAttribute('data-testid') === 'promotedIndicator'
+        || AD_LABEL.test(node.getAttribute('aria-label') || node.textContent?.trim()));
+  }
+
+  function ownedBy(article, node) {
+    return !node?.parentNode?.closest || node.parentNode.closest(POST_BOUNDARY) === article;
+  }
+
+  function statusId(href) {
+    return String(href || '').match(/^(?:https:\/\/(?:www\.)?(?:x|twitter)\.com)?\/(?:\w+|i\/web)\/status\/(\d+)\/?(?:[?#].*)?$/iu)?.[1] || '';
+  }
+
+  function linkId(link) {
+    return statusId(link?.getAttribute?.('href') || link?.href);
+  }
+
+  function tweetLink(article, id = '') {
+    const timed = article?.querySelector('time')?.closest('a[href*="/status/"]');
+    const matches = (link) => linkId(link) && (!id || linkId(link) === id) && ownedBy(article, link);
+    if (matches(timed)) return timed;
+    const selector = 'a[href*="/status/"]';
+    const links = article?.querySelectorAll?.(selector) || [article?.querySelector(selector)];
+    return [...links].find(matches) || null;
+  }
+
+  function tweetId(article) {
+    const href = postContainer(article)?.getAttribute?.('data-href');
+    return href == null ? linkId(tweetLink(article)) : statusId(href);
+  }
+
+  function likeState(article) {
+    const selector = '[data-testid="like"], [data-testid="unlike"], button[aria-pressed][aria-label]';
+    const candidates = article.querySelectorAll?.(selector);
+    if (!candidates) {
+      const unlike = article.querySelector('[data-testid="unlike"]');
+      const button = unlike || article.querySelector('[data-testid="like"]');
+      return button ? { button, liked: Boolean(unlike), legacy: true } : null;
+    }
+    let state = null;
+    for (const button of candidates) {
+      if (!button || !ownedBy(article, button) || button.closest?.(EXCLUDED)) continue;
+      const testId = button.getAttribute?.('data-testid');
+      const pressed = button.getAttribute?.('aria-pressed');
+      const action = button.getAttribute?.('aria-label')?.trim().match(LIKE_LABEL)?.[1];
+      const legacy = testId === 'like' || testId === 'unlike';
+      if (!legacy && (!action || testId)) continue;
+      const unlike = /^(?:Unlike|取消)/iu.test(action);
+      const liked = legacy ? testId === 'unlike' : unlike;
+      if (state || button.disabled || button.closest?.('[disabled], [aria-disabled="true"]')
+        || ((!legacy || pressed != null) && pressed !== String(liked))
+        || (action && unlike !== liked)) return null;
+      state = { button, liked, legacy };
+    }
+    return state;
   }
 
   function likeButton(article) {
-    if (article?.querySelector('[data-testid="unlike"]')) return null;
-    return article?.querySelector('[data-testid="like"]') || null;
+    const state = eligiblePost(article) && likeState(article);
+    return state && !state.liked ? state.button : null;
   }
 
   function viewsDialog(doc) {
@@ -134,7 +195,7 @@
       }
     };
     const primary = () => doc.querySelector('[data-testid="primaryColumn"]') || doc.querySelector('main');
-    const tweets = () => [...(primary()?.querySelectorAll('[data-testid="tweet"]') || [])];
+    const tweets = () => [...(primary()?.querySelectorAll(TWEETS) || [])].filter(eligiblePost);
 
     async function clearViewsDialog() {
       if (!viewsDialog(doc)) return;
@@ -220,12 +281,13 @@
     }
 
     async function markSeen(id) {
+      if (seen.has(id)) return;
       seen.add(id);
       if (seen.size > HISTORY_LIMIT) seen.delete(seen.values().next().value);
       try { await storage.set({ [storageKey]: [...seen] }); } catch (error) { /* 页面上的 Like 状态仍可去重。 */ }
     }
 
-    async function like(article) {
+    async function like(article, id) {
       if (!active()) return;
       while (active() && roundWaitUntil > now()) await wait(Math.min(1000, roundWaitUntil - now()));
       if (roundWaitUntil && roundWaitUntil <= now()) roundWaitUntil = 0;
@@ -236,14 +298,24 @@
       await clearViewsDialog();
       const activeRestriction = restrictionKind(doc);
       if (activeRestriction) throw restrictionError(activeRestriction);
-      const button = likeButton(article);
-      if (!button) return;
-      const id = tweetId(article);
+      if (!active() || !id || seen.has(id) || tweetId(article) !== id || !eligiblePost(article)) return;
+      const initial = likeState(article);
+      if (!initial || initial.liked) return;
+      const { button } = initial;
+      const confirmed = () => {
+        const current = initial.legacy ? tweets().find((item) => tweetId(item) === id) : article;
+        if (!current || current.isConnected === false || tweetId(current) !== id || primary()?.contains?.(current) === false) return false;
+        const state = likeState(current);
+        return state?.liked && state.legacy === initial.legacy && (initial.legacy || state.button === button);
+      };
+      const skipUnconfirmed = async (message) => {
+        unconfirmed += 1;
+        await markSeen(id);
+        update(message);
+      };
       const alertsBeforeClick = restrictionSnapshot(doc);
       try { button.click(); } catch (error) {
-        unconfirmed += 1;
-        update('当前点赞按钮暂时不可用，继续下一条');
-        return;
+        return skipUnconfirmed('当前点赞按钮暂时不可用，继续下一条');
       }
       let stableConfirmed = 0;
       let warning = '';
@@ -253,8 +325,7 @@
         await clearViewsDialog();
         warning = restrictionKind(doc, alertsBeforeClick) || restrictionKind(doc);
         if (warning) break;
-        const current = id ? tweets().find((item) => tweetId(item) === id) : null;
-        if (article.querySelector('[data-testid="unlike"]') || current?.querySelector('[data-testid="unlike"]')) {
+        if (confirmed()) {
           stableConfirmed += 1;
           if (stableConfirmed >= LIKE_CONFIRM_STABLE_POLLS) break;
         } else stableConfirmed = 0;
@@ -270,20 +341,13 @@
           lingeringWarningFailures = 0;
           throw restrictionError(lingeringWarning);
         }
-        unconfirmed += 1;
-        update('这条点赞结果暂未显示，继续下一条');
-        return;
+        return skipUnconfirmed('这条点赞结果暂未显示，继续下一条');
       }
       await wait(500);
       if (!active()) return;
       const finalWarning = restrictionKind(doc, alertsBeforeClick) || restrictionKind(doc);
       if (finalWarning) throw restrictionError(finalWarning);
-      const finalArticle = id ? tweets().find((item) => tweetId(item) === id) : null;
-      if (!article.querySelector('[data-testid="unlike"]') && !finalArticle?.querySelector('[data-testid="unlike"]')) {
-        unconfirmed += 1;
-        update('点赞按钮没有保持成功状态，未计入已确认点赞');
-        return;
-      }
+      if (!confirmed()) return skipUnconfirmed('点赞按钮没有保持成功状态，未计入已确认点赞');
       lingeringWarningFailures = 0;
       count += 1;
       runCount += 1;
@@ -330,8 +394,9 @@
       await waitForInteraction();
       if (!active()) return;
       await clearViewsDialog();
+      if (!active() || link.isConnected === false || linkId(link) !== rootId) return;
       link.click();
-      if (!await waitForPath((path) => path.includes(`/status/${rootId}`))) {
+      if (!await waitForPath((path) => statusId(path) === rootId)) {
         throw new Error('帖子评论页加载超时，自动点赞已停止');
       }
       await wait(700);
@@ -352,7 +417,7 @@
           const id = tweetId(article);
           if (!id || threadSeen.has(id)) continue;
           threadSeen.add(id);
-          if (selectedTarget !== 'replies' || id !== rootId) await like(article);
+          if (id !== rootId) await like(article, id);
         }
         if (threadSeen.size === previousSize && !moreReplies.length) stalled += 1;
         else stalled = 0;
@@ -401,15 +466,15 @@
             if (!active()) break;
             const id = tweetId(article);
             if (!id || seen.has(id)) continue;
-            const link = tweetLink(article);
-            if (!link) continue;
+            const link = selectedTarget === 'posts' ? null : tweetLink(article, id);
+            if (selectedTarget === 'replies' && !link) continue;
             found = true;
-            if (selectedTarget !== 'replies') await like(article);
+            if (selectedTarget !== 'replies') await like(article, id);
             if (!active()) {
               if (runComplete) { posts += 1; await markSeen(id); }
               break;
             }
-            if (selectedTarget !== 'posts') {
+            if (link && link.isConnected !== false && linkId(link) === id) {
               update(`正在查看第 ${posts + 1} 个帖子的评论`);
               await processThread(link, id);
             }

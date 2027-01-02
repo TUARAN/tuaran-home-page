@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
+import vm from 'node:vm'
 
-import { readExtensionMonitor } from '../../lib/community/communityActions.js'
+import { readExtensionMonitor, recordCommunityActionReport } from '../../lib/community/communityActions.js'
 import { interactionAgentHandles } from '../../lib/interaction/agentPool.js'
 import { publicMonitorPayload } from '../../lib/x/workbench/monitorPublic.js'
-import { WORKBENCH_PLATFORMS } from '../../lib/x/workbench/platforms.mjs'
+import { handleWorkbench } from '../../lib/x/workbench/workbenchHttp.js'
+import { WORKBENCH_PLATFORMS, isWorkbenchPlatform, workbenchPlatform } from '../../lib/x/workbench/platforms.mjs'
 import { showcaseAccounts } from '../../lib/x/workbench/showcase.js'
 
 const now = Date.parse('2027-01-01T09:00:00+08:00')
@@ -26,6 +28,7 @@ function fixture(t) {
       const bind = (...values) => ({
         all: () => ({ results: statement.all(...values) }),
         first: () => statement.get(...values),
+        run: () => ({ meta: { changes: statement.run(...values).changes } }),
       })
       return { bind, ...bind() }
     },
@@ -56,7 +59,7 @@ test('公开范围来自站长名录，各平台均有显式配置', () => {
     const handles = showcaseAccounts(id)
     assert.ok(handles.length > 0, id)
     assert.equal(handles.length, new Set(handles).size)
-    assert.ok(handles.every(h => h && h.length <= 40 && h === h.toLowerCase()))
+    assert.ok(handles.every(h => h && h.length <= (id === 'x' ? 40 : 80) && h === h.toLowerCase()))
   }
   assert.deepEqual(showcaseAccounts('unregistered'), [])
 })
@@ -118,7 +121,9 @@ test('X 汇总、单账号和旧版日报都限制在公开范围，重复读取
 test('仅站长运维台显式申请管理数据，公开请求使用展示名单', () => {
   const route = readFileSync(new URL('../../lib/x/workbench/routes/monitor.js', import.meta.url), 'utf8')
   const ops = readFileSync(new URL('../../app/(x)/x-workbench/ops/PluginConsole.jsx', import.meta.url), 'utf8')
-  assert.match(ops, /monitor\?scope=ops&account=__all__/)
+  assert.match(ops, /monitor\?scope=ops&account=\$\{encodeURIComponent\(handle \|\| '__all__'\)\}/)
+  assert.match(ops, /选择动作明细账号/)
+  assert.match(ops, /event\.accountHandle/)
   assert.match(route, /const ops = url.searchParams.get\('scope'\) === 'ops'/)
   assert.match(route, /const owner = ops && isOwnerUser\(user\)/)
   assert.match(route, /showcase: owner \? null : showcaseAccounts\(platform\)/)
@@ -148,4 +153,94 @@ test('公开日报汇总当日全部展示设备，后台明细仍按页读取',
   const ops = await readExtensionMonitor(db, { now, accountHandle: '__all__' })
   assert.equal(ops.reportTotal, 22)
   assert.equal(ops.dailyReports.length, 20)
+})
+
+// 保留真实 GET、展示范围、SQL 和公开投影，仅替代 Cloudflare binding、登录态和时钟。
+function monitorRoute(db, owner = false) {
+  const code = readFileSync(new URL('../../lib/x/workbench/routes/monitor.js', import.meta.url), 'utf8')
+    .replace(/^import .*$/gm, '').replaceAll('export function ', 'function ')
+  const context = {
+    URL, RangeError, handleWorkbench, showcaseAccounts, publicMonitorPayload, workbenchPlatform, isWorkbenchPlatform,
+    getD1: () => db, getUserFromRequest: () => owner ? { id: 'owner' } : null, isOwnerUser: user => user?.id === 'owner',
+    readExtensionMonitor: (binding, options) => readExtensionMonitor(binding, { ...options, now }),
+  }
+  vm.runInNewContext(code, context)
+  return query => context.GET(new Request('https://x.2aran.com/api/x-workbench/monitor?' + new URLSearchParams(query)))
+}
+
+test('六平台从上报到监控按账号和北京时间统计，重复回执、私有账号与空心跳不增加公开日报', async t => {
+  const { db, migrate } = fixture(t)
+  for (const migration of [
+    '0119_x_extension_daily_report_posts', '0126_x_extension_daily_report_prunes',
+    '0127_x_extension_daily_report_comment_splits', '0128_x_extension_daily_report_reply_prunes',
+    '0138_x_extension_daily_report_community_shares', '0174_zhihu_toutiao_community_actions', '0175_community_action_device_attention',
+  ]) migrate(migration)
+  const get = monitorRoute(db)
+  const ops = monitorRoute(db, true)
+  assert.equal((await get({ platform: 'unknown' })).status, 400)
+  for (const [platform, task, metric] of [
+    ['x', 'tweet-post', 'posts'], ['juejin', 'feed-article-comment', 'comments'], ['csdn', 'article-like', 'likes'],
+    ['xhs', 'note-post', 'posts'], ['zhihu', 'zhihu-comment', 'comments'], ['toutiao', 'toutiao-follow', 'follows'],
+  ]) {
+    const handle = showcaseAccounts(platform)[0]
+    const report = { platform, accountHandle: handle, deviceId: 'device-' + platform }
+    const query = { platform, account: '@' + handle.toUpperCase() }
+    await recordCommunityActionReport(db, report, now)
+    assert.deepEqual((await (await get(query)).json()).reports, [])
+    const events = ['success', 'failed', 'skipped', 'limited'].map((result, i) => ({
+      task, result, id: platform + '-result-' + i, accountHandle: handle, occurredAt: now - i,
+    }))
+    events.push({ ...events[0], id: platform + '-yesterday', occurredAt: Date.parse('2026-12-31T23:59:59+08:00') })
+    events.push({ ...events[0], id: platform + '-private', accountHandle: 'private-user' })
+    const batch = { ...report, events }
+    if (platform === 'x') batch.dailyReport = {
+      date, accountHandle: handle, counts: { comments: 0, likes: 0, follows: 0, unfollows: 0, followBacks: 0, posts: 1 },
+    }
+    assert.equal((await recordCommunityActionReport(db, batch, now)).accepted, 6)
+    assert.equal((await recordCommunityActionReport(db, batch, now)).accepted, 0)
+    const result = await (await get(query)).json()
+    assert.equal(result.platform, platform)
+    assert.equal(result.accountHandle, handle)
+    assert.equal(result.reports.length, 1)
+    assert.equal(result.reports[0][metric], 1)
+    if (platform !== 'x') {
+      assert.equal(result.reports[0].source, 'receipts')
+      assert.equal(result.reports[0].lastEventAt, now)
+      assert.equal(result.reports[0].uploadedAt, undefined)
+    } else assert.equal(result.reports[0].uploadedAt, now)
+    assert.deepEqual(result.trend.at(-1), { date, success: 1, failed: 1, skipped: 1, limited: 1 })
+    assert.equal(result.trend.at(-2).success, 1)
+    assert.equal(result.tasks.find(item => item.task === task).success, 1)
+    assert.equal((await get({ platform, account: 'private-user', scope: 'ops' })).status, 404)
+    assert.doesNotMatch(JSON.stringify(result), /private-user|device-|"events"|"targetId"/)
+    const own = await (await ops({ ...query, scope: 'ops' })).json()
+    assert.equal(own.events.length, 4)
+    assert.ok(own.events.every(event => event.task === task && event.accountHandle === handle))
+  }
+})
+
+test('长账号前缀相同仍独立统计，跨账号日报合计覆盖全部回执，按账号查看不串页', async t => {
+  const { db, migrate } = fixture(t)
+  migrate('0174_zhihu_toutiao_community_actions')
+  migrate('0175_community_action_device_attention')
+  const platform = 'toutiao'
+  const prefix = showcaseAccounts(platform)[0].slice(0, 40)
+  const showcase = [prefix + 'one', prefix + 'two']
+  for (const accountHandle of showcase) {
+    const send = events => recordCommunityActionReport(db, { platform, accountHandle, deviceId: 'device-' + accountHandle, events }, now)
+    const events = Array.from({ length: 21 }, (_, i) => ({
+      id: accountHandle + '-' + i, accountHandle, task: 'toutiao-like', result: 'success', occurredAt: now - i,
+    }))
+    await send(events.slice(0, 20))
+    await send(events.slice(20))
+  }
+  const read = options => readExtensionMonitor(db, { now, platform, ...options })
+  const result = await read({ showcase })
+  assert.equal(result.tasks.find(task => task.task === 'toutiao-like').success, 42)
+  assert.deepEqual(result.dailyReports.map(r => [r.accountHandle, r.likes]), showcase.map(h => [h, 21]))
+  assert.equal((await read({ showcase, accountHandle: showcase[0] })).eventTotal, 21)
+  const ops = await read({})
+  assert.equal(ops.events.length, 20)
+  assert.equal(ops.dailyReports.length, 2)
+  assert.deepEqual((await read({ showcase: [prefix] })).dailyReports, [])
 })

@@ -58,6 +58,7 @@ const VIEW_HEAD = {
 
 export default function PluginConsole({ view = 'devices', platform = 'x' }) {
   const [date, setDate] = useState(todayInShanghai)
+  const [account, setAccount] = useState('')
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -65,12 +66,18 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
   const [note, setNote] = useState('')
   const requestRef = useRef(0)
   const dateRef = useRef(date)
+  const accountRef = useRef(account)
   dateRef.current = date
+  accountRef.current = account
 
-  const load = useCallback(async ({ nextDate, quiet = false } = {}) => {
+  const load = useCallback(async ({ nextDate, nextAccount, quiet = false } = {}) => {
     const id = ++requestRef.current
-    if (!quiet) setLoading(true)
-    const res = await call(`/monitor?scope=ops&account=__all__&platform=${encodeURIComponent(platform)}&date=${encodeURIComponent(nextDate || dateRef.current)}`)
+    if (!quiet) {
+      setLoading(true)
+      setData(null)
+    }
+    const handle = view === 'events' ? (nextAccount ?? accountRef.current) : ''
+    const res = await call(`/monitor?scope=ops&account=${encodeURIComponent(handle || '__all__')}&platform=${encodeURIComponent(platform)}&date=${encodeURIComponent(nextDate || dateRef.current)}`)
     if (id !== requestRef.current) return
     if (res.ok) {
       setData(res.data)
@@ -79,9 +86,9 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
       setError(res.data?.error === 'MIGRATION_REQUIRED' ? '插件数据表还没就绪' : '监控暂时读不到')
     }
     setLoading(false)
-  }, [platform])
+  }, [platform, view])
 
-  useEffect(() => { setData(null); load() }, [load])
+  useEffect(() => { setAccount(''); load({ nextAccount: '' }) }, [load])
   useEffect(() => {
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') load({ quiet: true })
@@ -120,6 +127,7 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
   const devices = monitorAccountRows(platform, data)
   const owner = Boolean(data?.owner)
   const events = data?.events || []
+  const handles = [...new Set([account, ...(data?.accounts || []), ...events.map(event => event.accountHandle)].filter(Boolean))]
   const today = todayInShanghai()
   const controls = owner && view === 'schedule' && platform === 'x'
   const [title, question] = VIEW_HEAD[view] || VIEW_HEAD.devices
@@ -138,7 +146,9 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
       {view !== 'events' ? (
       <div className={s.consoleGrid}>
         {devices.map((device) => {
-          const [phaseLabel, phaseClass] = DEVICE_PHASE[device.phase] || DEVICE_PHASE.unknown
+          const [phaseLabel, phaseClass] = device.attention
+            ? [device.attention === 'login' ? '需登录' : '需验证账号', u.chipWarn]
+            : DEVICE_PHASE[device.phase] || DEVICE_PHASE.unknown
           const tasks = tasksOf(device)
           const flowBusy = busyKey.startsWith(`${device.id}:`)
           return (
@@ -196,7 +206,9 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
                   </ul>
                 </>
               ) : (
-                <p className={u.hint}>{device.telemetry ? '插件还没上报任务列表。' : '等待插件上报任务状态。'}</p>
+                <p className={u.hint}>{platform !== 'x'
+                  ? (device.lastAction ? `最近动作 · ${device.lastAction.taskLabel} · ${RESULT_LABEL[device.lastAction.result]} · ${ago(device.lastAction.occurredAt)}` : '暂无近期动作回执。')
+                  : (device.telemetry ? '插件还没上报任务列表。' : '等待插件上报任务状态。')}</p>
               )}
 
               {controls && (device.commands || []).length ? (
@@ -222,6 +234,19 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
       <div className={`${u.card} ${s.consoleEvents}`}>
         <div className={u.toolbar}>
           <h3 className={s.consoleSub}>{date === today ? '今天' : date}</h3>
+          <select
+            className={`${u.input} ${u.inputSm}`}
+            value={account}
+            aria-label="选择动作明细账号"
+            onChange={event => {
+              const nextAccount = event.target.value
+              setAccount(nextAccount)
+              load({ nextAccount })
+            }}
+          >
+            <option value="">全部账号</option>
+            {handles.map(handle => <option key={handle} value={handle}>@{handle}</option>)}
+          </select>
           <input
             type="date"
             className={`${u.input} ${u.inputSm}`}
@@ -238,16 +263,22 @@ export default function PluginConsole({ view = 'devices', platform = 'x' }) {
           />
           <button type="button" className={`${u.btn} ${u.sm}`} disabled={date === today} onClick={() => { setDate(today); load({ nextDate: today }) }}>今天</button>
         </div>
+        {data && !data.countsMigrationRequired ? (
+          <p className={u.hint}>当日回执 · {Object.entries(RESULT_LABEL).map(([key, label]) =>
+            `${label} ${data.tasks.reduce((sum, task) => sum + task[key], 0)}`
+          ).join(' · ')}</p>
+        ) : null}
         {events.length ? (
             <div className={u.tableWrap}>
               <table className={u.table}>
                 <thead>
-                  <tr><th scope="col">时间</th><th scope="col">任务</th><th scope="col">结果</th><th scope="col">错误码</th></tr>
+                  <tr><th scope="col">时间</th><th scope="col">账号</th><th scope="col">任务</th><th scope="col">结果</th><th scope="col">错误码</th></tr>
                 </thead>
                 <tbody>
                   {events.map((event) => (
                     <tr key={event.id}>
                       <th scope="row">{clock(event.occurredAt)}</th>
+                      <td>{event.accountHandle ? '@' + event.accountHandle : '未识别'}</td>
                       <td>{event.taskLabel || event.task}</td>
                       <td><span className={`${u.chip} ${u.chipSm} ${RESULT_CLASS[event.result] || ''}`}>{RESULT_LABEL[event.result] || event.result}</span></td>
                       <td>{event.errorCode || '—'}</td>

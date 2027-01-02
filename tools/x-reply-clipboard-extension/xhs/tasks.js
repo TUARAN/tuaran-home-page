@@ -59,7 +59,10 @@
     const readTask = (id) => ({
       nextAt: Math.max(0, Number(value[id]?.nextAt) || 0),
       lastRunAt: Math.max(0, Number(value[id]?.lastRunAt) || 0),
-      lastResult: String(value[id]?.lastResult || "")
+      lastResult: String(value[id]?.lastResult || ""),
+      ...(id === "poster" && value[id]?.needsReview ? {
+        needsReview: true, reviewId: String(value[id].reviewId || ""), reviewAccount: String(value[id].reviewAccount || "")
+      } : {})
     });
     return {
       comment: readTask("comment"),
@@ -76,7 +79,7 @@
     const normalized = normalizeSettings(settings);
     const taskState = normalizeState(state);
     const ids = TASKS.map((task) => task.id);
-    const isDue = (id) => normalized.enabled[id] && now >= taskState[id].nextAt;
+    const isDue = (id) => normalized.enabled[id] && !taskState[id].needsReview && now >= taskState[id].nextAt;
     if (prefer && ids.includes(prefer) && isDue(prefer)) return prefer;
     return ids.find(isDue) || "";
   }

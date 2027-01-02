@@ -11,7 +11,7 @@
   }
 
   function cleanHandle(value) {
-    const handle = String(value || "").replace(/[\u0000-\u001f]/g, "").trim().replace(/^@+/u, "").replace(/\s+/g, "").slice(0, 40);
+    const handle = String(value || "").replace(/[\u0000-\u001f]/g, "").trim().replace(/^@+/u, "").replace(/\s+/g, "").slice(0, 80);
     return /^(default|unknown|null|undefined|0)$/i.test(handle) ? "" : handle;
   }
 
@@ -129,7 +129,7 @@
             pool: await root.XrcTaskPool?.heartbeatReport?.(PLATFORM, accountHandle) || undefined,
             accountProfile,
             attention: String(attention || ""),
-            events: config.queue
+            events: config.queue.slice(0, 20)
           })
         });
       } catch (error) {
@@ -141,7 +141,9 @@
         config.profileHandle = profileKey;
         config.profileSignature = profileSignature;
       }
-      config.queue = [];
+      // The report endpoint accepts at most 20 events. Preserve the unsent
+      // tail for the next heartbeat, including its original account and IDs.
+      config.queue = config.queue.slice(20);
       await storageSet(config);
       return { ok: true };
     }

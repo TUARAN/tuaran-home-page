@@ -22,6 +22,9 @@ function backgroundFixture(core, { tabs = [], settings = {}, state = {}, schedul
   const updates = []
   const sent = []
   const listeners = []
+  const alarms = [], cleared = [], requests = []
+  const identities = new Map(tabs.map(tab => [tab.id, { platform: core.PLATFORM, account: settings.username || 'writer' }]))
+  const fixture = { identities, alarms, cleared, requests, occupied: false }
   let onUpdated = () => {}
   const ctxChrome = {
     storage: { local: {
@@ -40,11 +43,15 @@ function backgroundFixture(core, { tabs = [], settings = {}, state = {}, schedul
         if (patch.url) tab.url = patch.url
         return { ...tab }
       },
-      async sendMessage(id, message) { sent.push([id, message]); return { ok: true } },
+      async sendMessage(id, message) {
+        if (message.type === 'xrc-pool-probe') return identities.get(id)
+        sent.push([id, message])
+        return { ok: true }
+      },
       onRemoved: { addListener() {} },
       onUpdated: { addListener(fn) { onUpdated = fn } }
     },
-    alarms: { create() {}, onAlarm: { addListener() {} } },
+    alarms: { create(name) { alarms.push(name) }, clear(name) { cleared.push(name) }, onAlarm: { addListener() {} } },
     runtime: { onMessage: { addListener(fn) { listeners.push(fn) } }, getManifest: () => ({ version: '5.53.3' }) }
   }
   const ctx = vm.createContext({
@@ -52,13 +59,35 @@ function backgroundFixture(core, { tabs = [], settings = {}, state = {}, schedul
     xrcChatCompletion: chat || undefined,
     crypto: globalThis.crypto
   })
-  vm.runInContext(read('platformBoard.js'), ctx)
+  vm.runInContext(read('platformBoard.js') + read('taskPool.js'), ctx)
   vm.runInContext(read('actionTaxonomy.js') + read('platformReceipt.js') + read('feedPlatform.js'), ctx)
   const platform = core.PLATFORM
   vm.runInContext(read(`${platform}/core.js`), ctx)
   vm.runInContext(read(`${platform}/receipt.js`), ctx)
   vm.runInContext(read('platformScheduler.js') + read(`${platform}/background.js`), ctx)
-  return { ctx, storage, tabs, updates, sent, listeners, onUpdated }
+  vm.runInContext(read('taskPoolPlatforms.js') + read('profileCoordinator.js'), ctx)
+  const api = ctx.XrcPoolPlatforms
+  const pool = async () => {
+    const sources = await api.sources()
+    if (fixture.occupied) sources.push({ platform: 'x', account: 'bob', tasks: [{ id: 'timeline', active: true }] })
+    return ctx.XrcTaskPool.buildPool(sources)
+  }
+  const coordinator = ctx.createProfileCoordinator({
+    poolApi: ctx.XrcTaskPool, snapshot: pool, dispatch: api.dispatch,
+    maintain: async () => {}, select: async () => null, record: async () => {}
+  })
+  ctx.XrcProfileCoordinator = { ...coordinator, request() { requests.push('profile') } }
+  const message = (name, fields = {}, tabId = tabs[0]?.id, documentId = 'doc') => new Promise((resolve, reject) => {
+    const tab = tabs.find(tab => tab.id === tabId)
+    const data = { type: prefix + '-' + name, ...fields }
+    for (const listener of listeners) {
+      if (listener(data, { tab, url: tab?.url, documentId }, resolve) === true) return
+    }
+    reject(new Error('Missing listener ' + name))
+  })
+  const card = async task => (await pool()).cards.find(item => item.platform === platform && item.taskId === task)
+  const dispatch = async task => api.dispatch(await card(task))
+  return Object.assign(fixture, { ctx, storage, tabs, updates, sent, listeners, onUpdated, pool, card, dispatch, message })
 }
 
 test('知乎与今日头条默认三项任务、频率和上限对齐掘金基础档', () => {
@@ -73,7 +102,10 @@ test('知乎与今日头条默认三项任务、频率和上限对齐掘金基�
     assert.equal(core.TASKS[2].category, '连接')
     const defaults = core.defaultSettings()
     for (const task of core.TASKS) assert.equal(defaults.enabled[task.id], true)
-    assert.equal(core.normalizeSettings({ enabled: { like: false } }).enabled.like, false)
+    assert.equal(defaults.scheduleEnabled, true)
+    assert.equal(core.normalizeSettings({ enabled: { like: false } }).enabled.like, true)
+    assert.equal(core.normalizeSettings({ enabled: { like: false, comment: false, follow: false } }).scheduleEnabled, false)
+    assert.equal(core.normalizeSettings({ scheduleEnabled: false }).enabled.like, false)
     assert.equal(core.normalizeSettings({ enabled: { like: false } }).enabled.comment, true)
     assert.equal(core.dailyLimit('like'), 10)
     assert.equal(core.dailyLimit('comment'), 10)
@@ -141,89 +173,146 @@ test('知乎与今日头条回执、社区任务与平台白名单接通', async
   assert.equal(report.events[0].task, 'zhihu-like')
 })
 
-test('知乎背景任务复用页签、切到信息流、预留并完成收到计数', async () => {
-  const f = backgroundFixture(zhihuCore, {
-    tabs: [{ id: 3, url: 'https://www.zhihu.com/people/someone' }],
-    settings: { username: 'writer', enabled: { like: true, comment: true, follow: true } }
-  })
-  const kicked = await f.ctx.kickZhihuScheduler({ prefer: 'like', adoptTabId: 3 })
-  assert.equal(kicked.ok, true)
-  assert.equal(kicked.task, 'like')
-  assert.equal(JSON.stringify(f.updates), JSON.stringify([[3, { url: 'https://www.zhihu.com/', active: false }]]))
-  assert.equal(f.storage.zhiaScheduler.activeTask, 'like')
-  assert.match(read('platformScheduler.js'), /chrome\.tabs\.update\(tabId, \{ url/)
-  assert.doesNotMatch(read('zhihu/background.js'), /chrome\.tabs\.create/)
-  const noTabs = backgroundFixture(zhihuCore, { tabs: [], settings: { username: 'writer' } })
-  const waiting = await noTabs.ctx.kickZhihuScheduler({ prefer: 'comment' })
-  assert.equal(waiting.waiting, 'site-closed')
-  await assert.rejects(noTabs.ctx.runZhihuTaskNow('comment'), /请先打开知乎页面/)
+for (const core of [zhihuCore, toutiaoCore]) {
+  const { PLATFORM: platform, PREFIX: prefix, SCHEDULER_KEY: schedulerKey, STATE_KEY: stateKey, SETTINGS_KEY: settingsKey } = core
+  const account = 'writer'
+  const feed = { id: 3, url: core.FEED_URL }
+  const home = { id: 7, url: core.FEED_URL + 'people/example' }
+  const targetId = platform === 'zhihu' ? 'question:1' : 'article:123'
+  const eventId = platform + '-like-0001'
+  const claim = { task: 'like', running: true, account, eventId }
+  const reserve = { task: 'like', account, eventId, targetId }
+  const completion = { task: 'like', username: account, targetId, result: 'success', eventId }
+  const fixture = (overrides = {}) => backgroundFixture(core, { tabs: [{ ...feed }], settings: { username: account }, ...overrides })
 
-  await f.ctx.updateZhihuTaskActivity({ task: 'like', running: true })
-  await assert.rejects(f.ctx.reserveZhihuFeed({ task: 'like', account: 'other', targetId: 'question:1' }), /账号不一致/)
-  await assert.rejects(f.ctx.reserveZhihuFeed({ task: 'like', account: 'writer', targetId: '  ' }), /目标内容无效/)
-  const reserved = await f.ctx.reserveZhihuFeed({ task: 'like', account: 'writer', targetId: 'question:1' })
-  assert.equal(reserved.ok, true)
-  assert.equal(f.storage.zhiaState.like.needsReview, true)
-  assert.equal(f.storage.zhiaState.like.pending.targetId, 'question:1')
-  assert.equal(f.storage.zhiaState.feedSeen.writer.like[0], 'question:1')
-  // 冷却时间从预留时刻开始，异步写入完成时可能已跨过毫秒边界。
-  const { pending, nextAt } = f.storage.zhiaState.like
-  assert.ok(Number.isFinite(pending.at) && pending.at > 0)
-  assert.ok(nextAt >= pending.at + 10 * 60000)
-  await assert.rejects(f.ctx.reserveZhihuFeed({ task: 'like', account: 'writer', targetId: 'question:2' }), /待核对/)
-  const completed = await f.ctx.completeZhihuTaskCycle({
-    task: 'like', username: 'writer', targetId: 'question:1', result: 'success', eventId: 'zhihu-like-0001', occurredAt: Date.now()
+  test(platform + ' 只接受统一池派发，复用执行页并检查当前账号和文档', async () => {
+    const f = fixture({ tabs: [{ ...feed }, { ...home }], scheduler: { tabId: home.id } })
+    assert.deepEqual(f.alarms, [])
+    assert.ok(f.cleared.includes(prefix + '-schedule'))
+    assert.deepEqual(f.sent, [])
+    assert.equal((await f.message('task-activity', claim)).ok, false)
+    assert.equal((await f.dispatch('like')).ok, true)
+    assert.equal(f.storage[schedulerKey].tabId, home.id)
+    assert.equal(f.storage[schedulerKey].poolAccount, account)
+    assert.deepEqual(structuredClone(f.updates), [[home.id, { url: core.FEED_URL, active: false }]])
+    assert.deepEqual(f.sent, [])
+    f.onUpdated(home.id, { status: 'complete' })
+    await f.pool()
+    assert.deepEqual(structuredClone(f.sent), [[home.id, { type: prefix + '-run-task', task: 'like' }]])
+    assert.equal((await f.message('task-activity', claim, feed.id)).ok, false)
+    assert.equal((await f.message('task-activity', { ...claim, account: 'other' }, home.id)).ok, false)
+    assert.equal((await f.message('task-activity', claim, home.id)).ok, true)
+    assert.equal((await f.message('task-activity', claim, home.id)).ok, false)
+    assert.equal((await f.message('feed-reserve', reserve, home.id, 'stale')).ok, false)
+    assert.equal((await f.message('feed-reserve', { ...reserve, account: 'other' }, home.id)).ok, false)
+    assert.equal((await f.message('feed-reserve', { ...reserve, targetId: '  ' }, home.id)).ok, false)
+    assert.equal((await f.message('task-cycle-complete', completion, home.id)).ok, false)
+    assert.equal((await f.message('feed-reserve', reserve, home.id)).ok, true)
+    const item = f.storage[stateKey].like
+    assert.equal(item.needsReview, true)
+    assert.equal(item.pending.targetId, targetId)
+    assert.equal(item.nextAt, item.pending.at + 10 * 60000)
+    assert.equal(f.storage[stateKey].feedSeen.writer.like[0], targetId)
+    assert.match((await f.message('feed-reserve', reserve, home.id)).error, /待核对/)
+    assert.equal((await f.message('task-cycle-complete', { ...completion, targetId: 'wrong' }, home.id)).ok, false)
+    assert.equal((await f.message('task-activity', { ...claim, running: false, eventId: 'stale' }, home.id)).ok, false)
+    assert.equal((await f.message('task-cycle-complete', completion, home.id, 'stale')).ok, false)
+    assert.equal(f.storage[schedulerKey].running, true)
+    assert.equal((await f.message('task-cycle-complete', completion, home.id)).ok, true)
+    assert.equal((await f.message('task-cycle-complete', completion, home.id)).duplicate, true)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(f.storage[prefix + 'CommunityReport'].queue.length, 1)
+    const saved = f.storage[stateKey].like
+    assert.equal(saved.needsReview, false)
+    assert.equal(saved.pending, undefined)
+    assert.equal(saved.total, 1)
+    assert.equal(saved.daily.count, 1)
+    assert.equal(saved.history.days[core.dayKey()].success, 1)
+    assert.equal(f.storage[schedulerKey].tabId, home.id)
+    assert.equal(f.storage[schedulerKey].poolAccount, '')
+    assert.equal(f.storage[schedulerKey].activeTask, '')
+    assert.deepEqual(f.requests, ['profile'])
+    assert.match((await f.message('task-run-now', { task: 'like', login: account })).error, /冷却/)
   })
-  assert.equal(completed.ok, true)
-  assert.equal(f.storage.zhiaState.like.needsReview, false)
-  assert.equal(f.storage.zhiaState.like.daily.count, 1)
-  assert.equal(f.storage.zhiaState.like.total, 1)
-  assert.equal(f.storage.zhiaState.like.pending, undefined)
-  assert.equal(f.storage.zhiaState.like.history.days[zhihuCore.dayKey()].success, 1)
-  const duplicate = await f.ctx.completeZhihuTaskCycle({
-    task: 'like', username: 'writer', targetId: 'question:1', result: 'success', eventId: 'zhihu-like-0001', occurredAt: Date.now()
-  })
-  assert.equal(duplicate.ok, true)
-  assert.equal(f.storage.zhiaState.like.daily.count, 1)
-  assert.equal(f.storage.zhiaSettings.username, 'writer')
-})
 
-test('今日头条预留、失败重试与每日上限生效', async () => {
-  const core = toutiaoCore
-  const account = 'tt-writer'
-  const f = backgroundFixture(core, {
-    tabs: [{ id: 5, url: 'https://www.toutiao.com/' }],
-    settings: { username: account, enabled: { like: true, comment: true, follow: true } },
-    state: { like: { daily: { day: core.dayKey(), count: 9 } } }
+  test(platform + ' 旧内容脚本、切号、风险、冷却、暂停和每日上限均不能自动派发', async () => {
+    for (const identity of [undefined, { account: '' }, { account: 'other' }, { account: 'unknown' }, { account, risk: '安全验证' }]) {
+      const f = fixture()
+      const card = await f.card('like')
+      f.identities.set(feed.id, identity && { ...identity, platform })
+      assert.equal((await f.ctx.XrcPoolPlatforms.dispatch(card)).ok, false)
+      assert.equal((await f.message('task-run-now', { task: 'like', login: account })).ok, false)
+      assert.deepEqual(f.sent, [])
+    }
+    const f = fixture({ state: { like: { daily: { day: core.dayKey(), count: 10 } }, comment: { nextAt: Date.now() + 99999 },
+      follow: { needsReview: true } } })
+    assert.match((await f.card('like')).eligibleReason, /额度/)
+    assert.match((await f.card('comment')).eligibleReason, /冷却/)
+    assert.match((await f.card('follow')).eligibleReason, /核对/)
+    assert.match((await f.message('task-run-now', { task: 'like', login: account })).error, /上限/)
+    const g = fixture()
+    assert.equal((await g.dispatch('like')).ok, true)
+    g.storage[stateKey] = { like: { nextAt: Date.now() + 30000 } }
+    assert.equal((await g.message('task-activity', claim)).ok, false)
+    g.storage[stateKey] = {}
+    assert.equal((await g.message('task-activity', claim)).ok, true)
+    await g.message('schedule-set', { enabled: false })
+    assert.match((await g.message('feed-reserve', reserve)).error, /暂停/)
+    assert.equal((await g.message('task-cycle-complete', { ...completion, result: 'failed' })).ok, true)
+    assert.equal(g.storage[stateKey].like.daily.count, 0)
+    assert.equal(g.storage[settingsKey].scheduleEnabled, false)
   })
-  await f.ctx.updateToutiaoTaskActivity({ task: 'like', running: true })
-  await f.ctx.reserveToutiaoFeed({ task: 'like', account, targetId: 'article:123' })
-  const completed = await f.ctx.completeToutiaoTaskCycle({
-    task: 'like', username: account, targetId: 'article:123', result: 'success', eventId: 'toutiao-like-0001', occurredAt: Date.now()
-  })
-  assert.equal(completed.ok, true)
-  assert.equal(f.storage.tiaState.like.daily.count, 10)
-  await assert.rejects(f.ctx.runToutiaoTaskNow('like'), /今日已达上限/)
 
-  await f.ctx.updateToutiaoTaskActivity({ task: 'comment', running: true })
-  await f.ctx.reserveToutiaoFeed({ task: 'comment', account, targetId: 'article:456' })
-  const failed = await f.ctx.completeToutiaoTaskCycle({
-    task: 'comment', username: account, targetId: 'article:456', result: 'failed', error: '未提交：测试',
-    errorCode: 'auth', nextAt: Date.now() + 1000, eventId: 'toutiao-comment-0001'
+  test(platform + ' 已加载的旧脚本不能独立启动、伪造事件或以错误账号报告在线', async () => {
+    const f = fixture()
+    for (const command of ['scheduler-kick', 'task-resume', 'community-event', 'task-set']) {
+      await assert.rejects(f.message(command), /Missing listener/)
+    }
+    const heartbeat = () => f.message('community-heartbeat', { accountHandle: account })
+    f.identities.set(feed.id, undefined)
+    assert.equal((await heartbeat()).ok, false)
+    f.identities.set(feed.id, { platform, account: 'someone-else' })
+    assert.equal((await heartbeat()).ok, false)
+    assert.equal(f.storage[prefix + 'CommunityReport'], undefined)
+    f.identities.set(feed.id, { platform, account })
+    assert.equal((await heartbeat()).ok, true)
+    assert.deepEqual(f.sent, [])
+    const long = fixture({ settings: { username: 'a'.repeat(81) } })
+    long.identities.set(feed.id, { platform, account: 'a'.repeat(80) })
+    assert.equal((await long.card('follow')).accountMatched, false)
   })
-  assert.equal(failed.ok, true)
-  assert.equal(f.storage.tiaState.comment.daily.count, 0)
-  assert.equal(f.storage.tiaState.comment.needsReview, false)
-  assert.ok(f.storage.tiaState.comment.nextAt > Date.now())
 
-  await f.ctx.updateToutiaoTaskActivity({ task: 'follow', running: true })
-  await assert.rejects(f.ctx.reserveToutiaoFeed({ task: 'follow', account, targetId: account }), /不能关注自己/)
-  const follow = await f.ctx.reserveToutiaoFeed({ task: 'follow', account, targetId: 'author-1' })
-  assert.equal(follow.ok, true)
-  await f.ctx.completeToutiaoTaskCycle({ task: 'follow', username: account, targetId: 'author-1', result: 'success', eventId: 'toutiao-follow-0001' })
-  assert.equal(f.storage.tiaState.follow.daily.count, 1)
-  assert.equal(f.storage.tiaState.follow.total, 1)
-})
+  test(platform + ' 手动执行共用协调器，暂停时可单次操作，核对结果保留冷却', async () => {
+    const f = fixture({ settings: { username: account, scheduleEnabled: false } })
+    const run = () => f.message('task-run-now', { task: 'follow', login: account })
+    assert.equal((await f.dispatch('follow')).ok, false)
+    f.occupied = true
+    assert.match((await run()).error, /其他平台/)
+    f.occupied = false
+    assert.equal((await run()).ok, true)
+    assert.equal(f.storage[schedulerKey].manual, true)
+    assert.equal((await run()).ok, false)
+    assert.equal((await f.message('task-activity', { ...claim, task: 'follow' })).ok, true)
+    const newTarget = { ...reserve, task: 'follow', targetId: 'author' }
+    assert.match((await f.message('feed-reserve', { ...newTarget, targetId: account })).error, /不能关注自己/)
+    assert.equal((await f.message('feed-reserve', newTarget)).ok, true)
+    assert.equal((await f.message('task-cycle-complete', { ...newTarget, username: account, result: 'limited', needsReview: true })).ok, true)
+    const item = f.storage[stateKey].follow
+    assert.equal(item.daily.count, 0)
+    assert.equal(item.needsReview, true)
+    assert.ok(item.nextAt >= item.lastRunAt + core.LIMIT_RETRY_MS)
+    assert.equal(f.storage[settingsKey].scheduleEnabled, false)
+    assert.equal((await f.message('schedule-set', { enabled: true, login: account })).ok, true)
+    assert.equal(f.storage[stateKey].follow.needsReview, true)
+    const review = { task: 'follow', login: account, reviewKey: core.reviewKey(item) }
+    assert.equal((await f.message('review-task', { ...review, login: 'other' })).ok, false)
+    assert.equal((await f.message('review-task', { ...review, reviewKey: 'stale' })).ok, false)
+    assert.equal((await f.message('review-task', review)).ok, true)
+    assert.equal(f.storage[stateKey].follow.needsReview, false)
+    assert.equal(f.storage[stateKey].follow.nextAt, item.nextAt)
+    assert.match((await run()).error, /冷却/)
+  })
+}
 
 test('评论生成走当前平台模型并拒绝空泛或原文复述', async () => {
   let calls = 0
@@ -233,7 +322,7 @@ test('评论生成走当前平台模型并拒绝空泛或原文复述', async ()
       return { content: JSON.stringify(calls === 1 ? { comment: '这个排查顺序很实用，先看日志再改配置能少走弯路。' } : { approve: true }) }
     }
   })
-  const result = await f.ctx.generateToutiaoComment({
+  const result = await f.message('generate-comment', {
     title: '一次线上故障排查记录', text: '先看网关日志，再逐步缩小到配置变更，最后回滚。', account: 'writer', displayName: '测试'
   })
   assert.equal(result.ok, true)
@@ -242,7 +331,7 @@ test('评论生成走当前平台模型并拒绝空泛或原文复述', async ()
   const bad = backgroundFixture(toutiaoCore, {
     chat: async () => ({ content: JSON.stringify({ comment: '写得太好了，支持一下！' }) })
   })
-  await assert.rejects(bad.ctx.generateToutiaoComment({ title: '标题', text: '一段足够长的正文内容用于测试' }), /没有合适的评论|空泛|具体回应/)
+  assert.match((await bad.message('generate-comment', { title: '标题', text: '一段足够长的正文内容用于测试' })).error, /没有合适的评论|空泛|具体回应/)
 })
 
 test('知乎与今日头条页面脚本接入统一面板和任务动作', () => {
@@ -273,3 +362,167 @@ test('知乎与今日头条页面脚本接入统一面板和任务动作', () =>
   assert.match(read('feedPlatform.css'), /#zhia-panel/)
   assert.match(read('feedPlatform.css'), /#tia-panel/)
 })
+
+// 在两个隔离的 VM 中运行真实 worker 与内容脚本。模拟的只有 Chrome 消息、网页 DOM 和模型响应。
+function pageFixture(core, task, mode = '') {
+  const account = 'MS4wLjABAAAA_' + 'a'.repeat(35)
+  const prefix = core.PREFIX
+  let drafts = 0
+  const f = backgroundFixture(core, {
+    tabs: [{ id: 11, url: core.FEED_URL }], settings: { username: account },
+    chat: async () => ({ content: JSON.stringify(++drafts === 1
+      ? { comment: '排查中保留前后两份配置，恢复后还能做一次差异分析。' }
+      : { approve: true }) })
+  })
+  const state = { account, clicks: [], risk: false, messages: [], posted: '' }
+  const zhihu = core.PLATFORM === 'zhihu'
+  const location = new URL(core.FEED_URL)
+  const authorLink = name => ({ href: core.FEED_URL + (zhihu ? 'people/' : 'c/user/token/') + name + '/' })
+  const author = authorLink('author')
+  const article = { href: core.FEED_URL + (zhihu ? 'question/' : 'article/') + '123' }
+  const header = {
+    querySelectorAll(selector) {
+      if (selector.includes('a[href')) return state.account ? [authorLink(state.account), ...(state.ambiguous ? [author] : [])] : []
+      return []
+    }
+  }
+  const like = {
+    textContent: '赞', getAttribute: key => key === 'aria-pressed' && state.liked ? 'true' : '',
+    click() { state.clicks.push('like'); state.liked = true }
+  }
+  const follow = { textContent: '关注', click() { state.clicks.push('follow'); this.textContent = '已关注' } }
+  const comment = { textContent: '评论', click() { state.editing = true } }
+  const editor = {
+    tagName: 'textarea', value: '', isConnected: true,
+    closest: selector => selector.includes('dialog') ? card : null
+  }
+  const submit = { textContent: '发布', click() {
+    state.clicks.push('comment')
+    editor.isConnected = false
+    if (mode !== 'unconfirmed') state.posted = editor.value
+  } }
+  const card = {
+    isConnected: true, contains: node => node === editor,
+    querySelector(selector) {
+      if (selector.includes('VoteButton') || selector.includes('like-btn')) return like
+      if (selector.includes('AuthorInfo button') || selector.includes('follow-btn')) return follow
+      if (selector.includes('title')) return { textContent: '一次线上网关故障的排查顺序与回滚记录' }
+      return null
+    },
+    querySelectorAll(selector) {
+      if (selector.includes('/people/') || selector.includes('/c/user/')) return [author]
+      if (selector.includes('/question/') || selector.includes('/article/')) return [article]
+      if (selector.includes('CommentContent') || selector.includes('comment-content')) {
+        return state.posted ? [{ isConnected: true, contains: () => false, textContent: state.posted }] : []
+      }
+      if (selector.includes('submit')) return [submit]
+      return selector.includes('button') ? [comment] : []
+    }
+  }
+  let start, receive
+  const document = {
+    readyState: 'loading', cookie: 'uid_tt=untrusted-cookie', addEventListener(_, handler) { start = handler },
+    querySelector(selector) {
+      if (selector === '#js-initialData' && state.account) {
+        return { textContent: JSON.stringify({ initialState: { currentUser: { urlToken: state.account } } }) }
+      }
+      if (selector.includes('[role=\'banner\']')) return header
+      if (selector.includes('profileEntry img')) return { alt: '点击打开displayName的主页' }
+      return null
+    },
+    querySelectorAll(selector) {
+      if (selector.includes('role="alert"')) return state.risk ? [{ textContent: '操作过于频繁' }] : []
+      if (selector.includes('textarea')) return state.editing ? [editor] : []
+      if (selector.startsWith('.FeedItem') || selector.startsWith('.feed-card')) return [card]
+      return selector.includes('/c/user/') ? [author] : []
+    }
+  }
+  const chrome = {
+    storage: f.ctx.chrome.storage,
+    runtime: {
+      onMessage: { addListener(handler) { receive = handler } },
+      sendMessage(message, callback) {
+        state.messages.push(message)
+        f.message(message.type.slice(prefix.length + 1), message).then(result => {
+          if (message.type.endsWith('-feed-reserve') && mode === 'switch') state.account = 'new-owner'
+          if (message.type.endsWith('-feed-reserve') && mode === 'risk') state.risk = true
+          callback(result)
+        })
+      }
+    }
+  }
+  let time = Date.now()
+  const ctx = vm.createContext({
+    chrome, document, Event, location, URL, console, crypto: globalThis.crypto,
+    now: () => time, setInterval() {}, setTimeout(fn, ms) { time += ms; queueMicrotask(fn) }
+  })
+  vm.runInContext('Date.now = now', ctx)
+  for (const file of ['actionTaxonomy.js', 'platformReceipt.js', 'feedPlatform.js', 'feedPlatformContent.js',
+    core.PLATFORM + '/core.js', core.PLATFORM + '/receipt.js', core.PLATFORM + '/content.js']) {
+    vm.runInContext(read(file), ctx, { filename: file })
+  }
+  const probe = () => {
+    let result
+    receive({ type: 'xrc-pool-probe', platform: core.PLATFORM }, {}, answer => { result = answer })
+    return result
+  }
+  const run = async () => {
+    f.identities.set(11, probe())
+    assert.equal((await f.dispatch(task)).ok, true)
+    receive(f.sent.at(-1)[1], {}, () => {})
+    await new Promise(resolve => setImmediate(resolve))
+    return f.storage[prefix + 'CommunityReport']?.queue || []
+  }
+  return { ...f, state, probe, start, run, account }
+}
+
+for (const core of [zhihuCore, toutiaoCore]) {
+  test(core.PLATFORM + ' 探测和心跳不把昵称、作者或未确认的 cookie 当作执行账号', async () => {
+    const f = pageFixture(core, 'like')
+    assert.equal(f.probe().account, f.account)
+    if (core.PLATFORM === 'toutiao') {
+      f.state.ambiguous = true
+      assert.equal(f.probe().account, '')
+      f.state.ambiguous = false
+    }
+    f.state.account = 'b'.repeat(81)
+    assert.equal(f.probe().account, '')
+    f.state.account = ''
+    assert.equal(f.probe().account, '')
+    await f.start()
+    assert.deepEqual(f.state.messages, [])
+    f.state.risk = true
+    assert.match(f.probe().risk, /受限/)
+  })
+
+  test(core.PLATFORM + ' 点赞、评论和关注核对成功后才按实际目标和完整账号上报一次', async () => {
+    for (const task of ['like', 'comment', 'follow']) {
+      const f = pageFixture(core, task)
+      const events = await f.run()
+      assert.deepEqual(f.state.clicks, [task])
+      assert.equal(events.length, 1)
+      const event = events[0]
+      assert.equal(event.task, core.PLATFORM + '-' + task)
+      assert.equal(event.accountHandle, f.account)
+      assert.equal(event.result, 'success')
+      assert.equal(event.targetId, task === 'follow' ? 'author' : core.PLATFORM === 'zhihu' ? 'question:123' : 'article:123')
+      assert.equal(event.id, f.storage[core.STATE_KEY][task].history.recent[0])
+      assert.equal(f.storage[core.STATE_KEY][task].daily.count, 1)
+      assert.equal(f.storage[core.SCHEDULER_KEY].running, false)
+    }
+  })
+
+  test(core.PLATFORM + ' 预占后切号或出现风险会中止，编辑器消失不能作成功回执', async () => {
+    for (const mode of ['switch', 'risk', 'unconfirmed']) {
+      const f = pageFixture(core, 'comment', mode)
+      const events = await f.run()
+      assert.deepEqual(f.state.clicks, mode === 'unconfirmed' ? ['comment'] : [])
+      assert.equal(events.length, 1)
+      assert.equal(events[0].accountHandle, f.account)
+      assert.equal(events[0].result, mode === 'risk' ? 'limited' : 'failed')
+      const item = f.storage[core.STATE_KEY].comment
+      assert.equal(item.daily.count, 0)
+      assert.equal(item.needsReview, mode === 'unconfirmed')
+    }
+  })
+}

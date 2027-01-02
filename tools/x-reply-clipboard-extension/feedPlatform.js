@@ -17,7 +17,7 @@
   }
 
   function normalizeUsername(value) {
-    return cleanText(value, 80).replace(/^@+/u, "").trim();
+    return String(value || "").trim().replace(/^@+/u, "").trim();
   }
 
   function dayKey(now = Date.now()) {
@@ -93,7 +93,7 @@
 
     function defaultSettings() {
       return {
-        enabled: Object.fromEntries(TASKS.map((task) => [task.id, true])),
+        ...taxonomy.scheduleDefaults(TASKS),
         username: "",
         panelCollapsed: false,
         panelExpanded: false
@@ -104,7 +104,7 @@
       const value = raw && typeof raw === "object" ? raw : {};
       return {
         ...value,
-        enabled: Object.fromEntries(TASKS.map((task) => [task.id, value.enabled?.[task.id] !== false])),
+        ...taxonomy.scheduleDefaults(TASKS, value),
         username: normalizeUsername(value.username),
         panelCollapsed: Boolean(value.panelCollapsed),
         panelExpanded: Boolean(value.panelExpanded)
@@ -164,6 +164,10 @@
       return now + intervalFor(task);
     }
 
+    function reviewKey(item) {
+      return JSON.stringify([item.pending?.at, item.pending?.targetId, item.lastRunAt, item.lastTarget]);
+    }
+
     function shouldRun(task, settings, state, now = Date.now()) {
       const definition = taskById(task);
       if (!definition || !settings?.enabled?.[task]) return false;
@@ -216,6 +220,7 @@
       nextFeedAt,
       retryAt,
       shouldRun,
+      reviewKey,
       nextDueTask,
       dayKey,
       normalizeUsername
@@ -227,8 +232,11 @@
     const prefix = options.prefix || core.PREFIX;
     const createScheduler = root.createPlatformScheduler || (typeof require === "function" ? require("./platformScheduler.js") : null);
     if (typeof createScheduler !== "function") throw new Error("platformScheduler.js 没有加载");
-    const firstWindow = () => root.chrome;
+    const receipt = root[options.receiptGlobal || core.RECEIPT_GLOBAL];
     const scheduler = createScheduler({
+      poolPlatform: core.PLATFORM,
+      poolCore: () => core,
+      probeType: `${prefix}-task-probe`,
       keys: () => ({ settings: core.SETTINGS_KEY, state: core.STATE_KEY, scheduler: core.SCHEDULER_KEY }),
       normalizeSettings: (raw, state) => core.normalizeSettings(raw, state),
       normalizeState: (raw) => core.normalizeState(raw),
@@ -250,49 +258,70 @@
     const read = () => scheduler.read();
     const write = (patch) => scheduler.write(patch);
     const serialize = (work) => scheduler.serialize(work);
-    const openTabs = () => scheduler.openTabs();
+    const idle = { ...createScheduler.IDLE, feedEventId: "" };
 
-    async function runTaskNow(task, { focus = true, adoptTabId = null } = {}) {
-      if (!core.feedTask(task)) throw new Error(`未知${core.PLATFORM_NAME}任务`);
-      const open = await openTabs();
-      if (!open.length) throw new Error(`请先打开${core.PLATFORM_NAME}页面`);
-      const { state, scheduler: stored } = await read();
-      const current = await scheduler.reconcile(stored);
-      if (current.running) throw new Error(scheduler.busyError(current));
+    function checkedAccount(settings, account, expected = "") {
+      if (!root.XrcPoolPlatforms?.matches(core.PLATFORM, expected, account) ||
+          (settings.username && settings.username !== account)) {
+        throw new Error("登录账号未识别或与排班账号不一致，请在「我的」核对");
+      }
+      return account;
+    }
+
+    function checkLimits(task, state) {
       if (state[task].needsReview) throw new Error("上次结果待核对，请先核对后再执行");
       if (core.dailyCount(task, state) >= core.dailyLimit(task)) throw new Error("今日已达上限");
-      state[task].nextAt = 0;
-      await firstWindow().storage.local.set({ [core.STATE_KEY]: state });
-      const tab = await scheduler.ensureTab(task, { focus, adoptTabId: Number.isInteger(adoptTabId) ? adoptTabId : open[0]?.id });
-      return { ok: true, tabId: tab?.id || null, task };
+      if (state[task].nextAt > Date.now()) throw new Error("任务冷却中，请稍后再试");
+    }
+
+    async function runTaskNow(task, login) {
+      if (!core.feedTask(task)) throw new Error(`未知${core.PLATFORM_NAME}任务`);
+      const { settings, state, scheduler: stored } = await read();
+      const current = await scheduler.reconcile(stored);
+      const busy = scheduler.busyError(current);
+      if (busy) throw new Error(busy);
+      checkLimits(task, state);
+      const account = checkedAccount(settings, login);
+      const page = await root.XrcPoolPlatforms.verifyPage(core.PLATFORM, current, settings, { taskId: task, account });
+      if (!page.pageReady) throw new Error(`请先打开或刷新${core.PLATFORM_NAME}页面`);
+      if (!page.tab || !page.accountMatched || page.account !== account) throw new Error("执行页登录账号不一致");
+      if (page.risk) throw new Error(page.risk);
+      const tab = await scheduler.ensureTab(task, { focus: true, verifiedTab: page.tab, poolAccount: account, manual: true });
+      return { ok: true, tabId: tab.id, task };
+    }
+
+    // 认领、预占、提交和释放必须来自同一页文档、同一轮次。旧页面的迟到消息不能结束新任务。
+    function ownsCycle(current, message, sender) {
+      return current.running && current.feedEventId && current.feedEventId === message.eventId &&
+        scheduler.owns(current, message.task, sender);
     }
 
     async function updateActivity(message, sender) {
       const task = String(message?.task || "");
-      if (!core.feedTask(task)) return;
+      if (!core.feedTask(task)) throw new Error("未知任务");
+      const snapshot = await read();
+      const { scheduler: current, settings } = snapshot;
       if (message.running) {
-        const { scheduler: stored } = await read();
-        if (stored.running) throw new Error("已有任务正在执行，请勿重复提交");
-        const tabId = sender?.tab?.id;
-        await write({ activeTask: task, running: true, activeAt: Date.now(), ...(Number.isInteger(tabId) ? { tabId } : {}) });
+        if (!root.XrcProfileCoordinator || !current.poolAccount || current.running ||
+            !/^[a-z0-9_-]{8,80}$/i.test(message.eventId || "") ||
+            !scheduler.canStart(snapshot, message, sender)) throw new Error("排班、账号或执行页已变化，请重新核对");
+        checkedAccount(settings, message.account, current.poolAccount);
+        await write({ running: true, activeAt: Date.now(), ownerDocument: sender.documentId || "", feedEventId: message.eventId });
         return;
       }
-      await write({ running: false, activeTask: "", activeAt: 0 });
-      scheduler.kickLater(1500);
+      if (!ownsCycle(current, message, sender)) throw new Error("任务归属已变化");
+      await write(idle);
+      root.XrcProfileCoordinator?.request();
     }
 
-    async function reserveFeed(message) {
+    async function reserveFeed(message, sender) {
       const task = String(message?.task || "");
       if (!core.feedTask(task)) throw new Error(`未知${core.PLATFORM_NAME}任务`);
       const { settings, state, scheduler: current } = await read();
-      const account = core.normalizeUsername(message.account);
-      if (!account) throw new Error(`无法识别${core.PLATFORM_NAME}登录账号`);
-      if (!current.running || current.activeTask !== task) throw new Error("排班或任务状态已变化，请先核对");
-      if (settings.username && settings.username.toLowerCase() !== account.toLowerCase()) {
-        throw new Error("当前登录账号与排班账号不一致，请重新排班");
-      }
-      if (state[task].needsReview) throw new Error("上次结果待核对，不能重复提交");
-      if (core.dailyCount(task, state) >= core.dailyLimit(task)) throw new Error("今日已达上限");
+      if (!ownsCycle(current, message, sender)) throw new Error("排班或任务状态已变化，请先核对");
+      const account = checkedAccount(settings, message.account, current.poolAccount);
+      if (!current.manual && !settings.scheduleEnabled) throw new Error("平台排班已暂停");
+      checkLimits(task, state);
       const checked = taxonomy?.validateActionTarget
         ? taxonomy.validateActionTarget(core.PLATFORM, task, account, message.targetId)
         : { ok: true, target: cleanText(message.targetId, 120) };
@@ -305,80 +334,79 @@
       state[task].needsReview = true;
       state[task].pending = { targetId: target, account, at: now };
       state[task].nextAt = core.nextFeedAt(settings, task, now);
-      const seen = (state.feedSeen ||= {});
-      const accountSeen = (seen[account] ||= {});
+      const accountSeen = { ...state.feedSeen?.[account] };
+      state.feedSeen = { ...state.feedSeen, [account]: accountSeen };
       const list = (accountSeen[task] ||= []);
-      if (!list.includes(target)) list.push(target);
+      if (list.includes(target)) throw new Error("已处理过该目标");
+      list.push(target);
       if (list.length > 200) list.splice(0, list.length - 200);
-      await firstWindow().storage.local.set({ [core.SETTINGS_KEY]: settings, [core.STATE_KEY]: state });
+      await root.chrome.storage.local.set({ [core.SETTINGS_KEY]: settings, [core.STATE_KEY]: state });
       return { ok: true, targetId: target, nextAt: state[task].nextAt };
     }
 
-    async function completeCycle(message) {
-      const board = root.PlatformBoard || (typeof require === "function" ? require("./platformBoard.js") : null);
+    async function completeCycle(message, sender) {
       const task = String(message?.task || "");
-      if (!core.feedTask(task)) return { ok: false, error: "未知任务" };
-      const stored = await firstWindow().storage.local.get([core.SETTINGS_KEY, core.STATE_KEY]);
-      const settings = core.normalizeSettings(stored[core.SETTINGS_KEY], stored[core.STATE_KEY]);
-      const state = core.normalizeState(stored[core.STATE_KEY]);
-      const result = String(message?.result || "");
+      if (!core.feedTask(task)) throw new Error("未知任务");
+      const { state, scheduler: current } = await read();
+      const item = state[task];
+      if (item.history?.recent?.includes(message.eventId)) return { ok: true, duplicate: true };
+      if (!ownsCycle(current, message, sender) || current.poolAccount !== message.username) throw new Error("任务归属已变化");
+      const result = message.result;
       const success = result === "success";
-      if (message.eventId && state[task].history?.recent?.includes(message.eventId)) return { ok: true, state };
-      if (["success", "failed", "limited", "skipped"].includes(result)) {
-        state[task].history = board.record(state[task].history, {
-          metric: result,
-          id: message.eventId,
-          at: message.occurredAt,
-          account: message.username || settings.username
-        });
+      const targetId = cleanText(message.targetId, 120);
+      if (!["success", "failed", "limited", "skipped"].includes(result) ||
+          (success && !item.pending) || (item.pending && (item.pending.account !== message.username || item.pending.targetId !== targetId))) {
+        throw new Error("结果与本轮预占记录不符");
       }
       const now = Date.now();
-      const fallbackNext = success ? Number(state[task].nextAt) || 0 : core.retryAt(now, message.errorCode);
-      const nextAt = message.nextAt === undefined || message.nextAt === null || message.nextAt === ""
-        ? fallbackNext
-        : Math.max(0, Number(message.nextAt) || 0);
-      const daily = success
-        ? { day: core.dayKey(now), count: core.dailyCount(task, state, now) + 1 }
-        : state[task].daily;
-      state[task] = {
-        ...state[task],
-        needsReview: Boolean(message.needsReview),
-        nextAt,
-        lastRunAt: now,
-        lastResult: result,
-        lastError: String(message?.error || "").slice(0, 240),
-        lastTarget: cleanText(message?.targetId, 120) || state[task].lastTarget,
-        daily,
-        total: state[task].total + (success ? 1 : 0)
-      };
-      delete state[task].pending;
-      await firstWindow().storage.local.set({ [core.SETTINGS_KEY]: settings, [core.STATE_KEY]: state });
-      await write({ running: false, activeTask: "", activeAt: 0, dispatchedAt: 0 });
-      scheduler.kickLater(1200);
-      return { ok: true, state, enabled: settings.enabled[task] };
+      const needsReview = !success && Boolean(item.pending && message.needsReview);
+      item.history = root.PlatformBoard.record(item.history, {
+        metric: result, id: message.eventId, at: now, account: message.username
+      });
+      if (success) {
+        item.daily = { day: core.dayKey(now), count: core.dailyCount(task, state, now) + 1 };
+        item.total++;
+      } else {
+        item.nextAt = Math.max(item.nextAt, core.retryAt(now, result === "limited" ? "limited" : message.errorCode));
+      }
+      item.needsReview = needsReview;
+      item.lastRunAt = now;
+      item.lastResult = result;
+      item.lastError = String(message.error || "").slice(0, 240);
+      item.lastTarget = targetId || item.lastTarget;
+      if (!needsReview) delete item.pending;
+      await root.chrome.storage.local.set({ [core.STATE_KEY]: state, [core.SCHEDULER_KEY]: { ...current, ...idle } });
+      // 只有后台核对过归属、目标和本地计数的结果才能进入回执队列。上传不占用执行位。
+      if (receipt?.accept) void receipt.accept({
+        id: message.eventId, task: core.taskName(task), accountHandle: current.poolAccount,
+        result, targetId, errorCode: message.errorCode
+      }).catch(error => console.warn("保存互动回执失败", error?.message));
+      root.XrcProfileCoordinator?.request();
+      return { ok: true };
     }
 
-    async function saveTaskSetting(task, enabled, login) {
-      if (!core.feedTask(task)) throw new Error(`未知${core.PLATFORM_NAME}任务`);
-      const stored = await firstWindow().storage.local.get([core.SETTINGS_KEY, core.STATE_KEY]);
-      const settings = core.normalizeSettings(stored[core.SETTINGS_KEY], stored[core.STATE_KEY]);
-      if (enabled) {
-        const username = core.normalizeUsername(login);
-        if (!username || (settings.username && settings.username.toLowerCase() !== username.toLowerCase())) {
-          throw new Error("请在「我的」核对当前登录账号后再排班");
-        }
-        settings.username = username;
-      }
-      settings.enabled[task] = Boolean(enabled);
-      const patch = { [core.SETTINGS_KEY]: settings };
-      if (enabled) {
-        const state = core.normalizeState(stored[core.STATE_KEY]);
-        state[task].nextAt = 0;
-        state[task].needsReview = false;
-        patch[core.STATE_KEY] = state;
-      }
-      await firstWindow().storage.local.set(patch);
-      return settings;
+    async function setSchedule(enabled, login) {
+      const { settings } = await read();
+      const username = enabled ? checkedAccount(settings, login) : settings.username;
+      const next = await scheduler.setSchedule(enabled, { username });
+      root.XrcProfileCoordinator?.request();
+      return { ok: true, settings: next };
+    }
+
+    async function reviewTask({ task, login, reviewKey }) {
+      const { settings, state, scheduler: current } = await read();
+      const busy = scheduler.busyError(await scheduler.reconcile(current));
+      if (busy) throw new Error(busy);
+      const item = state[task];
+      if (!core.feedTask(task) || !item.needsReview || core.reviewKey(item) !== reviewKey) throw new Error("记录已变化，请重新核对");
+      const owner = item.pending?.account || settings.username;
+      if (!owner) throw new Error("无法识别上次提交账号");
+      checkedAccount(settings, login, owner);
+      item.needsReview = false;
+      delete item.pending;
+      await root.chrome.storage.local.set({ [core.STATE_KEY]: state });
+      root.XrcProfileCoordinator?.request();
+      return { ok: true };
     }
 
     function compact(value) {
@@ -450,8 +478,7 @@
       return { ok: true, comment };
     }
 
-    scheduler.install(`${prefix}-schedule`);
-
+    if (root.XrcTaskPool) scheduler.install(`${prefix}-schedule`);
 
     const command = (type) => `${prefix}-${type}`;
     const chromeApi = root.chrome;
@@ -463,27 +490,24 @@
             .catch((error) => sendResponse({ ok: false, error: error?.message || "任务状态读取失败" }));
           return true;
         }
-        if (message?.type === command("task-set")) {
-          serialize(async () => {
-            const task = String(message.task || "");
-            const settings = await saveTaskSetting(task, Boolean(message.enabled), message.login);
-            if (message.enabled) await scheduler.kick({ prefer: task, adoptTabId: sender?.tab?.id });
-            else {
-              const { scheduler: current } = await read();
-              if (current.activeTask === task && !current.running) await write({ activeTask: "", dispatchedAt: 0 });
-            }
-            return { ok: true, settings };
-          }).then(sendResponse).catch((error) => sendResponse({ ok: false, error: error?.message || "任务设置保存失败" }));
+        if (message?.type === command("schedule-set") || message?.type === command("review-task")) {
+          serialize(() => message.type === command("schedule-set")
+            ? setSchedule(message.enabled, message.login) : reviewTask(message))
+            .then(sendResponse).catch((error) => sendResponse({ ok: false, error: error?.message || "任务设置保存失败" }));
           return true;
         }
         if (message?.type === command("task-run-now")) {
-          serialize(() => runTaskNow(String(message.task || "like"), { focus: true, adoptTabId: sender?.tab?.id }))
+          if (!root.XrcProfileCoordinator) {
+            sendResponse({ ok: false, error: "统一排班未就绪，请刷新页面" });
+            return true;
+          }
+          scheduler.manual(() => runTaskNow(message.task, message.login))
             .then(sendResponse)
             .catch((error) => sendResponse({ ok: false, error: error?.message || "任务启动失败" }));
           return true;
         }
         if (message?.type === command("feed-reserve")) {
-          serialize(() => reserveFeed(message))
+          serialize(() => reserveFeed(message, sender))
             .then((result) => sendResponse(result))
             .catch((error) => sendResponse({ ok: false, error: error?.message || "未能保存提交状态" }));
           return true;
@@ -501,59 +525,30 @@
           return true;
         }
         if (message?.type === command("task-cycle-complete")) {
-          serialize(() => completeCycle(message))
+          serialize(() => completeCycle(message, sender))
             .then((result) => sendResponse(result))
             .catch((error) => sendResponse({ ok: false, error: error?.message || "任务完成状态保存失败" }));
           return true;
         }
-        if (message?.type === command("scheduler-kick")) {
-          serialize(() => scheduler.kick({ prefer: String(message.prefer || ""), adoptTabId: sender?.tab?.id }))
-            .then(sendResponse)
-            .catch((error) => sendResponse({ ok: false, error: error?.message || "排班失败" }));
-          return true;
-        }
-        if (message?.type === command("task-resume")) {
-          (async () => {
-            const { scheduler: current } = await read();
-            const tabId = sender?.tab?.id;
-            if (Number.isInteger(tabId) && current.tabId === tabId && !current.running && current.activeTask && core.feedTask(current.activeTask)) {
-              return { ok: true, task: current.activeTask };
-            }
-            return { ok: true, task: "" };
-          })().then(sendResponse).catch((error) => sendResponse({ ok: false, error: error?.message || "任务恢复失败" }));
-          return true;
-        }
-        if (message?.type === command("community-event") || message?.type === command("community-heartbeat")) {
-          const receipt = root[options.receiptGlobal || core.RECEIPT_GLOBAL];
+        if (message?.type === command("community-heartbeat")) {
           if (!receipt) {
             sendResponse({ ok: false, error: "回执模块没有加载" });
             return true;
           }
-          const pending = message.type === command("community-heartbeat")
-            ? receipt.heartbeatFromBackground(message.accountHandle, message.profile, message.attention)
-            : receipt.accept(message.event);
-          pending.then(sendResponse).catch((error) => sendResponse({ ok: false, error: error?.message || "回执上传失败" }));
+          // 升级前的页面可能仍在发送昵称或文章作者。重新确认发送页身份后才记录在线。
+          scheduler.probe(sender.tab?.id, { type: "xrc-pool-probe", platform: core.PLATFORM }).then(page => {
+            if (page?.platform !== core.PLATFORM || !message.accountHandle ||
+                !root.XrcPoolPlatforms?.matches(core.PLATFORM, message.accountHandle, page.account)) return { ok: false };
+            return receipt.heartbeatFromBackground(page.account, message.profile, message.attention);
+          }).then(sendResponse).catch((error) => sendResponse({ ok: false, error: error?.message || "心跳上传失败" }));
           return true;
         }
         return undefined;
       });
-      root[options.receiptGlobal || core.RECEIPT_GLOBAL]?.install?.();
+      receipt?.install?.();
     }
 
-    return {
-      scheduler,
-      openTabs,
-      ensureTab: (task, options) => scheduler.ensureTab(task, options),
-      kick: (options) => scheduler.kick(options),
-      read,
-      write,
-      runTaskNow,
-      updateActivity,
-      reserveFeed,
-      completeCycle,
-      saveTaskSetting,
-      generateComment
-    };
+    return { scheduler, generateComment };
   }
 
   const api = { createCore, installBackground, FEED_INTERVAL, FEED_LIMIT, FOLLOW_INTERVAL, FOLLOW_LIMIT, RETRY_MS, LIMIT_RETRY_MS, COMMENT_MAX_LENGTH, dayKey, retryAt, normalizeUsername };

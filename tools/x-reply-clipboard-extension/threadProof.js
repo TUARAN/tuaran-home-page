@@ -5,13 +5,50 @@
     return String(href || "").match(/\/status\/(\d+)/u)?.[1] || "";
   }
 
+  // This reader runs in separate extension and page worlds. Keep the DOM
+  // identity checks in context.js and threadProof.js in sync.
+  const DETAIL_ARTICLE = 'main [data-navigation-stop][tabindex] > article:not([role]):not([data-testid])';
+  const SEMANTIC_ARTICLES = `article[role="none"], article[role="article"], ${DETAIL_ARTICLE}`;
+  const ARTICLE_SELECTOR = `[data-testid="tweet"], ${SEMANTIC_ARTICLES}`;
+  const POST_WRAPPER = '[role="article"][data-href]';
+
   function ownedByArticle(node, article) {
-    const owner = node?.closest?.('[data-testid="tweet"]');
+    const owner = node?.parentElement?.closest?.(`article, ${ARTICLE_SELECTOR}, ${POST_WRAPPER}, [role="link"][data-href*="/status/"]`);
     return !owner || owner === article;
   }
 
-  // Keep this in step with context.js. A quoted preview's timestamp is not this post.
+  function isConversationArticle(article) {
+    return !article.parentElement?.closest?.('[data-testid="tweet"]')
+      && !article.parentElement?.closest?.(`article, ${SEMANTIC_ARTICLES}`)
+      && !article.closest?.('[role="dialog"], [data-testid="placementTracking"], [data-promoted="true"]')
+      && !Array.from(article.querySelectorAll?.('[aria-label="Ad"], [aria-label="Promoted"], [aria-label="广告"], [aria-label="推广"]') || [])
+        .some((label) => ownedByArticle(label, article));
+  }
+
+  function semanticStatusHref(article) {
+    const wrapper = article.closest?.(POST_WRAPPER);
+    const canonical = (href) => String(href || "").match(/^(?:https:\/\/(?:x|twitter)\.com)?(\/[a-z0-9_]{1,15}\/status\/\d+)\/?(?:[?#].*)?$/iu)?.[1]?.toLowerCase() || "";
+    const href = canonical(wrapper?.getAttribute?.("data-href"));
+    if (wrapper && !href) return "";
+    const links = Array.from(article.querySelectorAll?.('a[href*="/status/"]') || [])
+      .filter((link) => ownedByArticle(link, article) && !link.closest?.('div[lang], [data-testid="tweetText"]'))
+      .map((link) => canonical(link.getAttribute?.("href"))).filter(Boolean);
+    const paths = new Set([href, ...links].filter(Boolean));
+    if (paths.size !== 1) return "";
+    const [path] = paths;
+    if (article.matches?.(DETAIL_ARTICLE)) {
+      // The focused status has no wrapper. Its own permalink must match the
+      // current author and status, independent of analytics and media links.
+      const pathname = article.ownerDocument?.location?.pathname || root.location?.pathname || "";
+      if (wrapper || !/^\/[a-z0-9_]{1,15}\/status\/\d+$/iu.test(pathname) || path !== pathname.toLowerCase()) return "";
+    }
+    return path;
+  }
+
   function statusHrefFromArticle(article) {
+    if (article?.matches?.(SEMANTIC_ARTICLES) && article.getAttribute("data-testid") !== "tweet") {
+      return semanticStatusHref(article);
+    }
     const times = typeof article?.querySelectorAll === "function"
       ? Array.from(article.querySelectorAll('a[href*="/status/"] time')).filter((time) => ownedByArticle(time, article))
       : [];
@@ -32,8 +69,8 @@
       }
       return times[times.length - 1].closest?.("a")?.getAttribute?.("href") || "";
     }
-    const link = article?.querySelector?.('a[href*="/status/"] time')?.closest?.("a");
-    return link?.getAttribute?.("href") || "";
+    const time = article?.querySelector?.('a[href*="/status/"] time');
+    return time && ownedByArticle(time, article) ? time.closest?.("a")?.getAttribute?.("href") || "" : "";
   }
 
   function asId(value) {
@@ -52,7 +89,10 @@
       || Object.prototype.hasOwnProperty.call(host, "in_reply_to_status_id"));
     const inReplyTo = asId(legacy?.in_reply_to_status_id_str) || asId(legacy?.in_reply_to_status_id)
       || asId(value.in_reply_to_status_id_str) || asId(value.in_reply_to_status_id);
-    return { id, conversationId, inReplyTo, inReplyKnown };
+    const timestamp = Date.parse(legacy?.created_at || value.created_at || "");
+    const author = value.core?.user_results?.result;
+    const handle = String(author?.core?.screen_name || author?.legacy?.screen_name || "").toLowerCase();
+    return { id, conversationId, inReplyTo, inReplyKnown, timestamp: Number.isFinite(timestamp) ? timestamp : 0, handle };
   }
 
   function isReactElement(value) {
@@ -97,19 +137,36 @@
 
   function annotateArticle(article) {
     if (!article || typeof article.setAttribute !== "function") return false;
-    const id = statusId(statusHrefFromArticle(article));
+    // Virtualized rows can be reused for a different post between reads.
+    for (const name of ["status-id", "conversation-id", "in-reply-to", "created-at"]) {
+      article.removeAttribute?.(`data-xrc-${name}`);
+    }
+    if (!isConversationArticle(article)) return false;
+    const href = statusHrefFromArticle(article);
+    const id = statusId(href);
     if (!id) return false;
-    const identity = identitiesForArticle(article).find((item) => item.id === id);
+    const wrapper = article.matches?.(DETAIL_ARTICLE) ? article.parentElement : article.closest?.(POST_WRAPPER);
+    const matches = identitiesForArticle(article).filter((item) => item.id === id);
+    if (wrapper && wrapper !== article) {
+      matches.push(...identitiesForArticle(wrapper).filter((item) => item.id === id));
+    }
+    const identity = matches.find((item) => item.inReplyKnown) || matches[0];
     if (!identity) return false;
+    const handle = href.match(/\/([A-Za-z0-9_]{1,15})\/status\/\d+/u)?.[1]?.toLowerCase();
+    if (matches.some((item) => item.conversationId !== identity.conversationId
+      || (item.inReplyKnown && item.inReplyTo !== identity.inReplyTo)
+      || (item.handle && item.handle !== handle))) return false;
+    article.setAttribute("data-xrc-status-id", id);
     article.setAttribute("data-xrc-conversation-id", identity.conversationId);
     if (identity.inReplyKnown) article.setAttribute("data-xrc-in-reply-to", identity.inReplyTo || "");
-    else article.removeAttribute?.("data-xrc-in-reply-to");
+    const createdAt = matches.find((item) => item.timestamp)?.timestamp;
+    if (createdAt) article.setAttribute("data-xrc-created-at", String(createdAt));
     return true;
   }
 
   function annotateDocument(doc) {
     const nodes = typeof doc?.querySelectorAll === "function"
-      ? Array.from(doc.querySelectorAll('[data-testid="tweet"]'))
+      ? Array.from(doc.querySelectorAll(ARTICLE_SELECTOR)).filter(isConversationArticle)
       : [];
     let annotated = 0;
     for (const article of nodes) {

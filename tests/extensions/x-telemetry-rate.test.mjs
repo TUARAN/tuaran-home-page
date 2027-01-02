@@ -184,3 +184,44 @@ test('掘金只信登录接口，较早的响应不能覆盖切号或退出', as
   assert.equal(ctx.accountHandle(), '')
   assert.deepEqual(heartbeats, ['222'])
 })
+
+test('只有无响应时改用第二个 X 页，登出、验证或另一个登录账号不会被覆盖', async () => {
+  const source = await readFile(new URL('../../tools/x-reply-clipboard-extension/receipt.js', import.meta.url), 'utf8')
+  const tabs = [{ id: 1, active: true, url: 'https://x.com/home' }, { id: 2, url: 'https://x.com/home' }]
+  let reply, calls = []
+  const ctx = vm.createContext({ setTimeout, clearTimeout, chrome: { tabs: {
+    query: async () => tabs,
+    sendMessage: async id => { calls.push(id); return id === 1 ? reply : { accountHandle: 'alice' } }
+  } } })
+  vm.runInContext(source, ctx)
+  assert.equal(await ctx.XrcCommunityReceipt.sessionHandle(), 'alice')
+  for (const accountHandle of ['', 'bob']) {
+    reply = { accountHandle }
+    calls = []
+    assert.equal(await ctx.XrcCommunityReceipt.sessionHandle(), accountHandle)
+    assert.deepEqual(calls, [1])
+  }
+  tabs[0].url = 'https://x.com/account/access'
+  calls = []
+  assert.equal(await ctx.XrcCommunityReceipt.sessionHandle(), '')
+  assert.deepEqual(calls, [])
+})
+
+test('非 X 补传每次最多 20 条，保留批次边界、失败批次和动作时账号', async () => {
+  const source = await readFile(new URL('../../tools/x-reply-clipboard-extension/platformReceipt.js', import.meta.url), 'utf8')
+  const events = Array.from({ length: 36 }, (_, n) => ({ id: 'receipt-' + n, accountHandle: 'original' }))
+  const data = { zhiaCommunityReport: { secret: 'local', deviceId: 'device-123456', queue: events } }
+  const bodies = []
+  const ctx = vm.createContext({
+    chrome: { storage: { local: { get: async () => structuredClone(data), set: async patch => Object.assign(data, patch) } } },
+    fetch: async (_, options) => { bodies.push(JSON.parse(options.body)); return { ok: bodies.length !== 2 } }
+  })
+  vm.runInContext(source, ctx)
+  const api = ctx.createPlatformReceipt('zhihu', 'zhia', ['zhihu-like'])
+  for (const left of [16, 16, 0]) {
+    await api.heartbeatFromBackground('newaccount')
+    assert.equal(data.zhiaCommunityReport.queue.length, left)
+  }
+  assert.deepEqual([...bodies[0].events, ...bodies[2].events], events)
+  assert.deepEqual(bodies[1].events, bodies[2].events)
+})

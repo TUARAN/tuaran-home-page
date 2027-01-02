@@ -250,8 +250,8 @@
     }
   }
 
-  const poolPlatforms = { x: "X", juejin: "掘金", xhs: "小红书", csdn: "CSDN" };
-  const poolSources = { harness: "Harness", fallback: "规则回退", manual: "手动" };
+  const poolPlatforms = { x: "X", juejin: "掘金", xhs: "小红书", csdn: "CSDN", zhihu: "知乎", toutiao: "今日头条" };
+  const poolSources = { harness: "Harness", fallback: "规则回退", priority: "评论回复优先", manual: "手动" };
   const poolResults = {
     published: "已发布", success: "成功", ok: "已完成", failed: "失败", skipped: "已跳过", stopped: "已停止",
     empty: "暂无内容", waiting: "等待中", limited: "额度受限", "rate-limit": "频率受限", "ai-error": "生成失败"

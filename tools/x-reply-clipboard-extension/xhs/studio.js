@@ -32,6 +32,7 @@
 
   function taskStatus(task, settings, state, scheduler) {
     if (scheduler?.activeTask === task.id && scheduler?.running) return "执行中";
+    if (state[task.id]?.needsReview) return "待核对发布结果";
     if (!settings.scheduleEnabled) return "自动排班已暂停";
     const nextAt = Number(state?.[task.id]?.nextAt) || 0;
     if (nextAt > Date.now()) return `下次 ${timeLeft(nextAt)}`;
@@ -51,7 +52,8 @@
     return {
       scheduler, nextAt,
       running: local,
-      runDisabled: nextAt > Date.now(),
+      review: Boolean(state[task.id].needsReview),
+      runDisabled: state[task.id].needsReview || nextAt > Date.now(),
       failed: posterFailure || lastResult === "failed",
       status: taskStatus(task, settings, state, scheduler),
       note: (local && facts.status) || last
@@ -173,6 +175,21 @@
           appendMessage("assistant", `${task.label}频率已改为${label}。`);
           await refresh();
         },
+        onReview: data.state[task.id].needsReview ? () => {
+          const publishId = data.state[task.id].reviewId;
+          setView("chat");
+          XrcPanelShell.chatConfirm(thread, {
+            title: "核对笔记发布结果",
+            text: "请先在创作服务平台核对上一次发布记录。解除拦截后，排班可能再次发布笔记。",
+            confirmLabel: "已核对，解除拦截", cancelLabel: "先不",
+            onConfirm: async () => {
+              const account = globalThis.XhsInteractionNote.currentUserId(document);
+              const result = await runtimeMessage({ type: "xhsia-poster-review", account, publishId });
+              await refresh();
+              return { message: result.ok ? "已核对，原有冷却保留。" : result.error || "核对失败" };
+            }
+          });
+        } : null,
         onRun: () => runTask(task.id)
       }), {
         scheduleEnabled: data.settings.scheduleEnabled,

@@ -71,6 +71,7 @@ async function completeTask(task, claimId, account) {
   const state = stored[JuejinInteractionCore.STATE_KEY] || {};
   const pending = state[task + "Pending"];
   if (!pending?.sourceId || pending.claimId !== claimId) return { ok: false, error: "pending-not-found" };
+  if (pending.account && pending.account !== account) return { ok: false, error: "请使用原登录账号核对结果" };
   const next = JuejinInteractionCore.completedState(task, state, settings.pace?.[task], Date.now(), Math.random, account);
   next[task + "LastRunAt"] = Date.now();
   next[task + "Failed"] = false;
@@ -458,6 +459,13 @@ const juejinScheduler = (globalThis.createPlatformScheduler || require("../platf
   taskLabel: (id) => JuejinInteractionCore.TASKS.find((item) => item.id === id)?.label,
   nextDue: ({ settings, state, now, prefer }) => JuejinInteractionCore.nextDueTask(settings, state, { now, prefer }),
   pageFor: (id) => JuejinInteractionCore.PATHS[id],
+  samePage(tabUrl, page) {
+    const actual = new URL(tabUrl), target = new URL(page);
+    if (actual.origin !== target.origin) return false;
+    if (target.pathname === "/" && /^\/recommended\/?$/.test(actual.pathname)) return true;
+    return actual.pathname.replace(/\/$/, "") === target.pathname.replace(/\/$/, "")
+      && Array.from(target.searchParams).every(([key, value]) => actual.searchParams.get(key) === value);
+  },
   message: (task) => ({ type: JuejinInteractionCore.feedTask(task) ? "jjia-feed-run" : "jjia-run-now", task }),
   probeType: "jjia-activity-probe",
   text: { unknown: "未知掘金任务", openFirst: "请先打开掘金页面", closed: "未打开掘金页面，打开后自动运行" }

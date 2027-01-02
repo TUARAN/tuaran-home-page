@@ -4,17 +4,17 @@
   const createReceipt = root.createPlatformReceipt || require("../platformReceipt.js");
   const receipt = createReceipt("xhs", "xhsia", ["recommend-comment", "note-post"], {
     beforeReport(payload) {
-      payload.accountHandle = createReceipt.cleanHandle(root.XhsInteractionNote?.currentUserId(root.document));
+      // 提交后的跳转或切号可能让 DOM 中的本人入口消失或改变。回执与日报沿用认领账号。
+      payload.accountHandle ||= createReceipt.cleanHandle(root.XhsInteractionNote?.currentUserId(root.document));
       const metric = payload.result === "success"
         ? (payload.task === "note-post" ? "post" : "comment") : payload.result;
-      recordLocal(metric, payload.id, payload.occurredAt);
+      recordLocal(metric, payload.id, payload.occurredAt, payload.accountHandle);
     }
   });
 
   // Separate local counts from the upload queue, which is cleared after delivery.
-  function recordLocal(metric, id = createReceipt.createId(), at = Date.now()) {
+  function recordLocal(metric, id = createReceipt.createId(), at = Date.now(), account = root.XhsInteractionNote?.currentUserId(root.document) || "") {
     try {
-      const account = root.XhsInteractionNote?.currentUserId(root.document) || "";
       root.chrome.runtime.sendMessage({ type: "xhsia-board-record", metric, account, id, at }, () => {
         void root.chrome.runtime.lastError;
       });
@@ -58,7 +58,9 @@
         receipt.heartbeat("", null, "login");
         return false;
       }
-      void readProfile(account).then((profile) => { if (profile) receipt.heartbeat(account, profile); });
+      void readProfile(account).then(profile => {
+        if (profile && root.XhsInteractionNote?.currentUserId?.(root.document) === account) receipt.heartbeat(account, profile);
+      });
       receipt.heartbeat(account);
       return true;
     };

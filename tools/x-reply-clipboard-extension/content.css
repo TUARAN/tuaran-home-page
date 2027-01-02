@@ -765,9 +765,7 @@
   --xrc-workspace-soft: rgba(11, 110, 138, 0.12);
 }
 
-#x-reply-clipboard-panel[data-assistant-mode="poster"],
-#x-reply-clipboard-panel[data-assistant-mode="poster-premium"],
-#x-reply-clipboard-panel[data-assistant-mode="poster-x"] {
+#x-reply-clipboard-panel[data-assistant-mode|="poster"] {
   --xrc-workspace: #d97706;
   --xrc-workspace-soft: rgba(217, 119, 6, 0.1);
 }
@@ -1800,10 +1798,7 @@
 #x-reply-clipboard-panel[data-desk="task"][data-assistant-mode="likes-posts"] .xrc-like-body,
 #x-reply-clipboard-panel[data-desk="task"][data-assistant-mode="likes-replies"] .xrc-like-body,
 #x-reply-clipboard-panel[data-desk="task"][data-assistant-mode="mutual"] .xrc-mutual-body,
-#x-reply-clipboard-panel[data-desk="task"][data-assistant-mode="poster"] .xrc-post-body,
-#x-reply-clipboard-panel[data-desk="task"][data-assistant-mode="poster-premium"] .xrc-post-body,
-#x-reply-clipboard-panel[data-desk="task"][data-assistant-mode="poster-x"] .xrc-post-body,
-#x-reply-clipboard-panel[data-desk="task"][data-assistant-mode="poster-xhs"] .xrc-post-body,
+#x-reply-clipboard-panel[data-desk="task"][data-assistant-mode|="poster"] .xrc-post-body,
 #x-reply-clipboard-panel[data-desk="task"][data-assistant-mode="article"] .xrc-article-body,
 #x-reply-clipboard-panel[data-desk="task"][data-assistant-mode="site-forward"] .xrc-forward-body,
 #x-reply-clipboard-panel[data-desk="task"][data-assistant-mode="community-share"] .xrc-community-body,
@@ -2580,16 +2575,12 @@
 #x-reply-clipboard-panel[data-assistant-mode="likes-replies"] .xrc-reply-body { display: none; }
 #x-reply-clipboard-panel[data-assistant-mode="mutual"] .xrc-mutual-body { display: grid; }
 #x-reply-clipboard-panel[data-assistant-mode="mutual"] .xrc-reply-body { display: none; }
-#x-reply-clipboard-panel[data-assistant-mode="poster"] .xrc-post-body,
-#x-reply-clipboard-panel[data-assistant-mode="poster-premium"] .xrc-post-body,
-#x-reply-clipboard-panel[data-assistant-mode="poster-x"] .xrc-post-body { display: grid; }
+#x-reply-clipboard-panel[data-assistant-mode|="poster"] .xrc-post-body { display: grid; }
 #x-reply-clipboard-panel[data-assistant-mode="article"] .xrc-article-body { display: grid; }
 #x-reply-clipboard-panel[data-assistant-mode="site-forward"] .xrc-forward-body { display: grid; }
 #x-reply-clipboard-panel[data-assistant-mode="prune-posts"] .xrc-prune-body,
 #x-reply-clipboard-panel[data-assistant-mode="prune-replies"] .xrc-prune-body { display: grid; }
-#x-reply-clipboard-panel[data-assistant-mode="poster"] .xrc-reply-body,
-#x-reply-clipboard-panel[data-assistant-mode="poster-premium"] .xrc-reply-body,
-#x-reply-clipboard-panel[data-assistant-mode="poster-x"] .xrc-reply-body,
+#x-reply-clipboard-panel[data-assistant-mode|="poster"] .xrc-reply-body,
 #x-reply-clipboard-panel[data-assistant-mode="article"] .xrc-reply-body,
 #x-reply-clipboard-panel[data-assistant-mode="site-forward"] .xrc-reply-body,
 #x-reply-clipboard-panel[data-assistant-mode="prune-posts"] .xrc-reply-body,
@@ -5315,10 +5306,7 @@
   #x-reply-clipboard-panel[data-theme="dark"][data-desk="task"][data-assistant-mode="likes-posts"] .xrc-like-body,
   #x-reply-clipboard-panel[data-theme="dark"][data-desk="task"][data-assistant-mode="likes-replies"] .xrc-like-body,
   #x-reply-clipboard-panel[data-theme="dark"][data-desk="task"][data-assistant-mode="mutual"] .xrc-mutual-body,
-  #x-reply-clipboard-panel[data-theme="dark"][data-desk="task"][data-assistant-mode="poster"] .xrc-post-body,
-  #x-reply-clipboard-panel[data-theme="dark"][data-desk="task"][data-assistant-mode="poster-premium"] .xrc-post-body,
-  #x-reply-clipboard-panel[data-theme="dark"][data-desk="task"][data-assistant-mode="poster-x"] .xrc-post-body,
-  #x-reply-clipboard-panel[data-theme="dark"][data-desk="task"][data-assistant-mode="poster-xhs"] .xrc-post-body,
+  #x-reply-clipboard-panel[data-theme="dark"][data-desk="task"][data-assistant-mode|="poster"] .xrc-post-body,
   #x-reply-clipboard-panel[data-theme="dark"][data-desk="task"][data-assistant-mode="article"] .xrc-article-body,
   #x-reply-clipboard-panel[data-theme="dark"][data-desk="task"][data-assistant-mode="site-forward"] .xrc-forward-body,
   #x-reply-clipboard-panel[data-theme="dark"][data-desk="task"][data-assistant-mode="community-share"] .xrc-community-body,

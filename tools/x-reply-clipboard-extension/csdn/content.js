@@ -8,7 +8,7 @@
   const PANEL_ID = "csdnia-panel";
   const TASK_ID = core.TASK_ID;
   const VERSION = (() => {
-    try { return chrome.runtime?.getManifest?.().version || "6.3.0"; } catch { return "6.3.0"; }
+    try { return chrome.runtime?.getManifest?.().version || "6.4.0"; } catch { return "6.4.0"; }
   })();
 
   let panel;
@@ -52,7 +52,14 @@
   }
 
   function loginName() {
-    return core.normalizeUsername(readCookie("UserName"));
+    // 多个不同作用域的 UserName 不一致时不能凭 Cookie 顺序选账号。
+    const values = String(document.cookie || "").split(/;\s*/u).filter(value => value.startsWith("UserName="));
+    const names = values.map(value => {
+      try { return decodeURIComponent(value.slice("UserName=".length)); } catch { return ""; }
+    });
+    const name = names[0] || "";
+    return /^[a-z0-9_-]{1,80}$/i.test(name) && !/^(?:0+|unknown|default|undefined|null)$/i.test(name)
+      && names.every(value => value.toLowerCase() === name.toLowerCase()) ? name : "";
   }
 
   function profileCount(label, root) {
@@ -63,7 +70,9 @@
 
   function accountProfile() {
     const handle = loginName();
-    if (!handle) return null;
+    // 首页列表、他人的博客和文章侧栏展示的是作者资料，不一定是当前登录人。
+    if (!handle || location.origin !== "https://blog.csdn.net"
+      || location.pathname.replace(/\/$/, "").toLowerCase() !== "/" + handle.toLowerCase()) return null;
     const nameNode = document.querySelector(".user-profile-head-name");
     const displayName = (nameNode?.querySelector("div")?.textContent || nameNode?.textContent || "").split(/\s+/)[0].trim();
     const followers = profileCount("粉丝", ".user-profile-head-info-r-c li");
@@ -220,8 +229,11 @@
         throw Object.assign(new Error(`${label}失败${error.apiCode ? "（" + error.apiCode + "）" : ""}：${error.message}${hint}`), { code: error.code });
       }
     };
-    const reminds = await get("/mp/notify-business/v1/task/reminds", "读取群发额度");
-    const counts = await get("/mp/notify-business/v1/task/fans/counts", "读取粉丝数");
+    const [reminds, counts] = await Promise.all([
+      get("/mp/notify-business/v1/task/reminds", "读取群发额度"),
+      get("/mp/notify-business/v1/task/fans/counts", "读取粉丝数")
+    ]);
+    checkAccount(username);
     return { counts, reminds };
   }
 
@@ -229,11 +241,12 @@
     const login = loginName();
     const key = login;
     if (!key) { quota = { at: 0 }; return; }
-    if (quota.key === key && (quota.loading || (!force && Date.now() - quota.at < 60000))) return;
-    const request = { key, loading: true, error: "" };
+    if (quota.key === key && quota.loading && !force) return quota.loading;
+    if (quota.key === key && !force && Date.now() - quota.at < 60000) return;
+    const request = { key, loading: readAudience(login), error: "" };
     quota = request;
     try {
-      const data = await readAudience(login);
+      const data = await request.loading;
       if (quota !== request || loginName() !== key) return;
       quota = { key, ...data, at: Date.now(), loading: false, error: "" };
     } catch (error) {
@@ -870,7 +883,7 @@
       submitting = true;
       await csdnApi("/mp/notify-business/v1/task/create", { method: "POST", body: payload });
       remainAfter = Math.max(0, remain - 1);
-      receipt?.report?.({ task: core.TASK_NAME, result: "success", targetId: audience, accountHandle: username });
+      receipt?.report?.({ id: eventId, task: core.TASK_NAME, result: "success", targetId: audience, accountHandle: username });
       const saved = await runtimeMessage({
         type: "csdnia-task-cycle-complete", eventId, username, occurredAt: Date.now(),
         task: TASK_ID,
@@ -898,7 +911,7 @@
       const message = needsReview
         ? `提交未确认：${reason}。请先核对 CSDN 群发记录，避免重复发送`
         : `未提交：${reason}`;
-      receipt?.report?.({ task: core.TASK_NAME, result, targetId: audience, accountHandle: username, errorCode: code });
+      receipt?.report?.({ id: eventId, task: core.TASK_NAME, result, targetId: audience, accountHandle: username, errorCode: code });
       const saved = await runtimeMessage({
         type: "csdnia-task-cycle-complete", eventId, username, occurredAt: Date.now(),
         task: TASK_ID,
@@ -993,7 +1006,7 @@
   }
 
   // On article page use real DOM clicks (same-origin hidden frame), not direct API POST.
-  async function performArticlePageAction(spec, target, comment) {
+  async function performArticlePageAction(spec, target, comment, username) {
     if (!/^https:\/\/blog\.csdn\.net\/[^/]+\/article\/details\/\d+/.test(target.url)) {
       throw Object.assign(new Error("文章地址无效"), { code: "page-error", rejected: true });
     }
@@ -1010,6 +1023,7 @@
       await loaded;
       const doc = frame.contentDocument;
       const win = frame.contentWindow;
+      checkAccount(username);
       if (!doc || !win) throw Object.assign(new Error("无法读取文章页面"), { code: "page-error", rejected: true });
 
       if (spec.action === "comment") {
@@ -1054,16 +1068,20 @@
   function articleCandidates() {
     const account = loginName();
     const rows = [];
-    for (const node of document.querySelectorAll(".article-item-box")) {
+    const cards = [...document.querySelectorAll(".article-item-box"), ...document.querySelectorAll("article.blog-list-box")];
+    const seen = new Set();
+    for (const node of cards) {
       if (!node || node.closest?.(".advertisement, .ad-entry, [data-ad-id]")) continue;
-      const link = node.querySelector("a.article-title, .article-item-cont a[href*='/article/details/'], h4 a[href*='/article/details/']");
+      const link = node.querySelector("a.article-title, .article-item-cont a[href*='/article/details/'], h4 a[href*='/article/details/']")
+        || node.querySelector("a[href*='/article/details/']");
       const href = link?.href || "";
-      const match = href.match(/^https?:\/\/blog\.csdn\.net\/([^/]+)\/article\/details\/(\d+)/i);
-      if (!match) continue;
+      const match = href.match(/^https?:\/\/blog\.csdn\.net\/([a-z0-9_-]{1,80})\/article\/details\/(\d+)\/?(?:[?#]|$)/i);
+      if (!match || seen.has(match[2])) continue;
       const author = match[1];
       if (account && author.toLowerCase() === account.toLowerCase()) continue;
       const title = String(link?.textContent || node.querySelector(".article-title")?.textContent || "").replace(/\s+/g, " ").trim();
       if (!title) continue;
+      seen.add(match[2]);
       const summary = String(node.querySelector(".article-desc")?.textContent || "").replace(/\s+/g, " ").trim();
       rows.push({
         id: match[2],
@@ -1093,7 +1111,7 @@
       ...details
     });
     receipt?.report?.({
-      task: core.taskName(details.task),
+      id: details.eventId, task: core.taskName(details.task),
       result: details.result,
       targetId: details.targetId || "",
       accountHandle: details.username || "",
@@ -1192,6 +1210,7 @@
         const reservation = await runtimeMessage({ type: "csdnia-feed-reserve", task, account: username, targetId: author });
         if (!reservation.ok) throw new Error(reservation.error || "未能保存提交状态");
         reserved = true;
+        checkAccount(username);
         await postCsdnFollow(username, author);
         const updated = await readFollowing(username);
         if (!updated.has(author.toLowerCase())) throw new Error("关注未生效，请核对博主主页");
@@ -1229,7 +1248,7 @@
       reserved = true;
       setStatus(spec.action === "comment" ? `正在页面上评论《${target.title.slice(0, 20)}》…` : `正在页面上点赞《${target.title.slice(0, 20)}》…`);
       if (typeof document.createElement === "function" && document.body && typeof document.body.append === "function") {
-        await performArticlePageAction(spec, target, comment);
+        await performArticlePageAction(spec, target, comment, username);
       } else {
         await postCsdnAction(path, fields);
       }
@@ -1297,7 +1316,9 @@
     }).catch(() => {});
     if (receipt?.heartbeat) {
       const reportLogin = () => {
-        if (loginName()) receipt.heartbeat(loginName(), accountProfile());
+        const login = loginName();
+        if (login && !sessionChanged()) receipt.heartbeat(login, accountProfile());
+        else if (settings.username) receipt.heartbeat("", null, "login");
       };
       reportLogin();
       setInterval(reportLogin, 120000);

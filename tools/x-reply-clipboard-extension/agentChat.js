@@ -222,13 +222,6 @@
     return error || "规划模型没有给出结论";
   }
 
-  const ALERT_AUTO_MS = 3 * 60 * 1000;
-
-  function countdownText(ms) {
-    const total = Math.max(0, Math.ceil(ms / 1000));
-    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-  }
-
   // A schedule failure the plugin could not clear on its own, written as a chat turn.
   // Options appear only when a person has to choose; a limit that lifts by itself gets none.
   function alertTurn(alert, labels = {}) {
@@ -252,12 +245,11 @@
       if (/模型|密钥|API|接口/u.test(message)) confirm.push("模型设置");
       if (mode && labels[mode]) confirm.unshift(`重新启动${label}`);
     }
-    // 需要选择的卡片带倒计时；人不处理，到点自动按第一个「重新启动」处理。
-    const autoAt = /^重新启动/u.test(confirm[0] || "") ? Date.now() + ALERT_AUTO_MS : 0;
+    // Recovery runs in the profile coordinator. A chat transcript can be
+    // restored on several tabs, long after this task has already recovered.
     return {
       ...assistantTurn(route, { text, why, confirm, tool: { name: "alert", kind } }),
-      alertId: String(alert.id),
-      ...(autoAt ? { autoAt } : {})
+      alertId: String(alert.id)
     };
   }
 
@@ -956,12 +948,10 @@
       card.append(el("p", "xrc-agent-confirm-state", turn.resolved === "dismissed" ? "已取消，没有执行。" : `已选择：${turn.resolved}`));
     } else {
       const actions = el("div", "xrc-agent-run-actions");
-      let first = null;
       for (const command of turn.confirm) {
         const label = command.startsWith("记住") ? "确认记住"
           : /^(?:重新启动|模型设置)/u.test(command) ? command : `确认${command}`;
         const confirmButton = commandButton(label, command, "xrc-agent-command is-confirm");
-        if (!first) first = confirmButton;
         actions.append(confirmButton);
       }
       const dismiss = el("button", "xrc-agent-command is-dismiss", "先不");
@@ -970,24 +960,6 @@
       dismiss.dataset.xrcAgentTurn = String(index);
       actions.append(dismiss);
       card.append(actions);
-      const left = Number(turn.autoAt) - Date.now();
-      if (first && left > 0 && typeof root.setInterval === "function") {
-        const note = el("p", "xrc-agent-confirm-timer", "");
-        const label = first.textContent;
-        const paint = () => { note.textContent = `不处理的话，${countdownText(Number(turn.autoAt) - Date.now())} 后自动${label}。`; };
-        paint();
-        card.append(note);
-        const tick = root.setInterval(() => {
-          if (!card.isConnected || turn.resolved) { root.clearInterval(tick); return; }
-          if (Date.now() >= Number(turn.autoAt)) {
-            root.clearInterval(tick);
-            note.textContent = `已自动${label}。`;
-            first.click();
-            return;
-          }
-          paint();
-        }, 1000);
-      }
     }
     parent.append(card);
   }

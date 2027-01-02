@@ -209,7 +209,7 @@ test('filling a recap draft never auto-sends', async () => {
   assert.doesNotMatch(fillBody, /realClick/)
   assert.doesNotMatch(fillBody, /publishPost/)
   assert.equal(fillBody.match(/\.click\(/g).length, 1)
-  assert.match(posterSource, /realClick\(findInlineComposer\(\)\?\.submit/)
+  assert.match(posterSource, /realClick\(live\.submit\)/)
   assert.match(recapSource, /互动数据盘点/)
   assert.match(recapSource, /填入发帖框，不发送/)
   assert.match(recapSource, /不会自动发出/)
@@ -419,7 +419,7 @@ test('manifest declares 2aran.com and loads the recap outside the daily task lis
   const readme = await readFile(new URL('README.md', extensionDir), 'utf8')
   const scripts = manifest.content_scripts[3].js
   const { X_EXTENSION_LATEST_VERSION } = await import('../../lib/community/xExtensionVersion.js')
-  assert.equal(X_EXTENSION_LATEST_VERSION, '6.3.0')
+  assert.equal(X_EXTENSION_LATEST_VERSION, '6.4.0')
   assert.equal(manifest.version, X_EXTENSION_LATEST_VERSION)
 
   assert.ok(manifest.host_permissions.includes('https://2aran.com/*'))

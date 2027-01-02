@@ -23,31 +23,6 @@ const toutiaoBackground = toutiaoFeed.installBackground(toutiaoCore, {
   receiptGlobal: "ToutiaoCommunityReceipt"
 });
 
-function serializeToutiaoScheduler(work) { return toutiaoBackground.scheduler.serialize(work); }
-function readToutiaoSchedulerStorage() { return toutiaoBackground.read(); }
-function openToutiaoTabs() { return toutiaoBackground.openTabs(); }
-function ensureToutiaoSchedulerTab(task, options) { return toutiaoBackground.ensureTab(task, options); }
-function kickToutiaoScheduler(options) { return toutiaoBackground.kick(options); }
-function runToutiaoTaskNow(task, options) { return toutiaoBackground.runTaskNow(task, options); }
-function updateToutiaoTaskActivity(message, sender) { return toutiaoBackground.updateActivity(message, sender); }
-function reserveToutiaoFeed(message) { return toutiaoBackground.reserveFeed(message); }
-function completeToutiaoTaskCycle(message) { return toutiaoBackground.completeCycle(message); }
-function saveToutiaoTaskSetting(task, enabled, login) { return toutiaoBackground.saveTaskSetting(task, enabled, login); }
-function generateToutiaoComment(message) { return toutiaoBackground.generateComment(message); }
-
 if (typeof module === "object" && module.exports) {
-  module.exports = {
-    TOUTIAO_TAB_URLS,
-    isToutiaoTab,
-    openToutiaoTabs,
-    ensureToutiaoSchedulerTab,
-    kickToutiaoScheduler,
-    reserveToutiaoFeed,
-    generateToutiaoComment,
-    runToutiaoTaskNow,
-    updateToutiaoTaskActivity,
-    completeToutiaoTaskCycle,
-    saveToutiaoTaskSetting,
-    readToutiaoSchedulerStorage
-  };
+  module.exports = toutiaoBackground;
 }

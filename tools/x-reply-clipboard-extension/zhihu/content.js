@@ -57,11 +57,13 @@
 
   function ownProfileLink() {
     const anchor = document.querySelector('a.AppHeader-profileEntry[href*="/people/"], a.AppHeader-profileAvatar[href*="/people/"]');
-    const raw = anchor?.getAttribute?.("href") || anchor?.href || "";
+    if (!anchor || insideFeedCard(anchor)) return null;
     try {
-      const url = new URL(raw, location.origin);
-      const match = url.pathname.match(/\/people\/([^/?#]+)/i);
-      if (match && /^https?:\/\//i.test(url.href)) return { handle: cleanHandle(decodeURIComponent(match[1])), url: url.href.split(/[?#]/)[0] };
+      const url = new URL(anchor.getAttribute?.("href") || anchor.href, location.href);
+      const match = url.pathname.match(/^\/people\/([^/]+)\/?$/i);
+      if (match && url.protocol === "https:" && ["www.zhihu.com", "zhihu.com"].includes(url.hostname)) {
+        return { handle: decodeURIComponent(match[1]), url: url.href.split(/[?#]/)[0] };
+      }
     } catch { /* fall back below */ }
     return null;
   }
@@ -86,9 +88,18 @@
       }
       if (!display) display = textOf(anchor).replace(/^个人中心\s*/, "").slice(0, 40);
     }
-    // 有登录态和名字但拿不到 urlToken 时，用名字兜底，至少让心跳能识别当前账号，避免工作台空着。
+    // 昵称只供显示，不作为排班或心跳凭据。
     if (!handle && display) handle = cleanHandle(display);
     return { handle, displayName: display, avatarUrl, profileUrl };
+  }
+
+  // 排班和心跳只认本人资料。昵称、页面作者和任意页头链接仅供界面展示。
+  function executionAccount() {
+    const user = initialUser() || {};
+    const token = String(user.urlToken || user.url_token || "");
+    const own = ownProfileLink()?.handle || "";
+    if (token && own && token !== own) return "";
+    return String(token || user.id || user.uid || own);
   }
 
   function accountHandle() {
@@ -126,7 +137,7 @@
     try {
       const url = new URL(location.href);
       return url.origin === "https://www.zhihu.com" && url.pathname.replace(/\/$/, "") === "";
-    } catch { return true; }
+    } catch { return false; }
   }
 
   function targetInfo(card) {
@@ -241,12 +252,12 @@
     return findActionButton(card, ['.ContentItem-actions button[aria-label*="评论"]', '.ContentItem-actions button.CommentButton', '.ContentItem-actions button'], /评论/);
   }
 
-  function findEditor(_card) {
+  function findEditor(card) {
     const nodes = [...document.querySelectorAll('textarea, [contenteditable="true"], .public-DraftEditor-content')]
       .filter((node) => isVisible(node) && !node.disabled && !node.readOnly && !node.closest?.('.AppHeader'));
     if (!nodes.length) return null;
     const scoped = nodes.filter((node) => node.closest?.('[role="dialog"], .Modal, .CommentEditor, .Comments-container, .CommentList, .CommentEditorV2'));
-    return scoped.at(-1) || nodes.at(-1);
+    return scoped.find(node => card.contains(node)) || scoped.filter(node => node.closest('[role="dialog"], .Modal')).at(-1);
   }
 
   function fillEditor(editor, text) {
@@ -277,10 +288,9 @@
   }
 
   function commentVerified(card, comment, editor) {
-    if (!editor || !editor.isConnected || !isVisible(editor)) return true;
-    const nodes = [...document.querySelectorAll('.CommentContent, .CommentItem-content, .CommentItemV2-content, .RichText, .comment-content')].filter(isVisible);
-    if (nodes.some((node) => textOf(node).includes(comment))) return true;
-    return Boolean(textOf(card).includes(comment));
+    const scope = editor?.closest?.('[role="dialog"], .Modal, .Comments-container') || card;
+    const nodes = scope.querySelectorAll('.CommentContent, .CommentItem-content, .CommentItemV2-content, .comment-content');
+    return [...nodes].some(node => isVisible(node) && !node.contains(editor) && textOf(node).includes(comment));
   }
 
   // 共用面板由 feedPlatformContent.js 挂载：XrcPanelShell.navigation("zhia", ...)、PlatformBoard.taskCards(ui.taskCards, ...)、XrcPanelShell.profileCard("zhihu", ...)、XrcPanelShell.modelCard("zhihu")。
@@ -289,8 +299,9 @@
     panelId: "zhia-panel",
     brandMark: "知",
     accent: "#1772f6",
-    versionFallback: "6.3.0",
+    versionFallback: "6.4.0",
     accountHandle,
+    executionAccount,
     getCopyAccount,
     displayName,
     accountProfile,

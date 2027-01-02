@@ -166,6 +166,81 @@ test('三站暂停后立即执行仅授权单次，不隐式恢复自动排班�
   }
 })
 
+test('手动操作必须由发起页和原执行页分别确认同一账号，不能借其他标签页的登录态', async () => {
+  for (const site of sites) {
+    const { storage, tabs, identities, message, sent } = manualFixture()
+    const { tab, scheduler, task, run, platform } = site
+    const original = identities[tab]
+    const other = { platform, account: platform === 'juejin' ? '883344' : 'otherid' }
+    const working = { ...tabs.find(item => item.id === tab), id: 4 }
+    tabs.push(working, { ...working, id: 5 })
+    storage[scheduler] = { tabId: 4, workingTask: task }
+    identities[5] = original
+    const request = () => message(tab, { type: run, task })
+    for (const [sender, target] of [[original, other], [other, original], [undefined, original], [original, undefined],
+      [original, { ...original, risk: '操作受限' }]]) {
+      identities[tab] = sender
+      identities[4] = target
+      assert.equal((await request()).ok, false)
+    }
+    identities[4] = original
+    working.discarded = true
+    assert.equal((await request()).ok, false)
+    assert.deepEqual(sent, [])
+    working.discarded = false
+    tabs.splice(tabs.indexOf(working), 1)
+    assert.equal((await request()).ok, false)
+    tabs.push(working)
+    assert.equal((await request()).ok, true)
+    assert.equal(sent.at(-1).id, 4)
+    assert.equal(storage[scheduler].poolAccount, original.account)
+    assert.equal(storage[scheduler].workingTask, task)
+    if (platform === 'xhs') {
+      const start = { type: 'xhsia-task-activity', task, running: true }
+      assert.equal((await message(4, { ...start, account: other.account })).ok, false)
+      assert.equal((await message(4, { ...start, account: original.account })).ok, true)
+    }
+  }
+})
+
+test('三站手动派发后保留长期执行页，仅开启排班时恢复原页，其他同站页面不接替', async () => {
+  for (const { tab, scheduler, task, run, settings, toggle, platform } of sites) {
+    const { ctx, api, storage, clock, tabs, identities, message, sent } = manualFixture()
+    const reloads = []
+    ctx.chrome.tabs.reload = async id => reloads.push(id)
+    const working = tabs.find(item => item.id === tab)
+    tabs.push({ ...working, id: 4 })
+    identities[4] = identities[tab]
+    await message(tab, { type: toggle, enabled: false })
+    assert.equal((await message(tab, { type: run, task })).ok, true)
+    assert.equal(storage[scheduler].workingTask, task)
+    assert.equal(storage[settings].scheduleEnabled, false)
+    if (platform === 'csdn') {
+      const account = identities[tab].account
+      assert.equal((await message(tab, { type: 'csdnia-task-activity', task, account, running: true })).ok, true)
+      assert.equal((await message(tab, { type: 'csdnia-feed-reserve', task, account, targetId: '123' })).ok, true)
+      assert.equal(storage[settings].scheduleEnabled, false)
+      await message(tab, { type: 'csdnia-task-activity', task, running: false })
+    } else if (platform === 'xhs') {
+      const start = { type: 'xhsia-task-activity', task, account: identities[tab].account, running: true }
+      assert.equal((await message(tab, start)).ok, true)
+      assert.equal((await message(tab, { type: 'xhsia-task-cycle-complete', task, result: 'done' })).ok, true)
+    } else {
+      // 未认领的手动派发超时后，也保留已核验的原页。
+      clock.now += 120001
+    }
+    working.discarded = true
+    const inspect = async () => (await api.sources(clock.now, { reconcile: true })).find(item => item.platform === platform)
+    assert.equal((await inspect()).pageStatus, 'discarded')
+    assert.deepEqual(reloads, [])
+    await message(tab, { type: toggle, enabled: true, login: 'writer_3' })
+    assert.equal((await inspect()).pageStatus, 'discarded')
+    assert.deepEqual(reloads, [tab])
+    assert.equal(sent.length, 1)
+    assert.equal(storage[scheduler].tabId, tab)
+  }
+})
+
 test('掘金确认只解除同账号同一笔记录，保留其他任务、每日额度和冷却，不释放写作占位', async () => {
   const { ctx, message, storage, clock } = fixture()
   const core = ctx.JuejinInteractionCore

@@ -85,7 +85,7 @@ test('平台详情按页签增量渲染，MonitorSection 不再重复各现场�
   assert.doesNotMatch(monitor, /sectionNote|插件现场|互动现场|账号现场/)
 })
 
-test('视频按制作日期倒序排列，保留原片地址、作者和可部署的素材', async () => {
+test('视频按制作日期倒序排列，保留原片地址、视频版本、制作模型和可部署的素材', async () => {
   const featured = PROMO_FILMS.filter(item => item.featured)
   assert.deepEqual(featured, [PROMO_FILMS[0]])
   assert.equal(FEATURED_FILM_INDEX, 0)
@@ -95,8 +95,11 @@ test('视频按制作日期倒序排列，保留原片地址、作者和可部�
   assert.match(featured[0].description, /获客.*作品推广.*创作者收益.*情景演示/)
   const dates = PROMO_FILMS.map(item => item.date)
   assert.deepEqual(dates, [...dates].sort().reverse())
-  assert.equal(PROMO_FILMS.find(item => item.file === 'big-interaction-agent-1080p.mp4')?.author, 'Opus 5.6')
-  assert.equal(PROMO_FILMS.find(item => item.file === 'codex-20270101.mp4')?.author, 'Codex')
+  const versions = new Map(PROMO_FILMS.map(item => [item.file, [item.filmVersion, item.model]]))
+  assert.deepEqual(versions.get('creator-20270102.mp4'), [3, 'GPT-6.3 Astra'])
+  assert.deepEqual(versions.get('codex-20270101.mp4'), [2, 'GPT-6.3 Astra'])
+  assert.deepEqual(versions.get('big-interaction-agent-1080p.mp4'), [1, 'Opus 5.6'])
+  assert.equal(new Set(PROMO_FILMS.map(item => item.filmVersion)).size, PROMO_FILMS.length)
   for (const { file, poster } of PROMO_FILMS) {
     for (const name of [file, poster]) {
       const info = await stat(new URL('public/resources/big-interaction-promo/' + name, root))

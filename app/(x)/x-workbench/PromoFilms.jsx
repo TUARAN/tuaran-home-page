@@ -47,7 +47,7 @@ export default function PromoFilms() {
           <select value={index} onChange={(event) => selectFilm(event.target.value)} aria-label="切换视频版本">
             {PROMO_FILMS.map((item, i) => (
               <option key={item.file} value={i}>
-                {item.featured ? '获客故事' : '历史演示'} · {item.author} · {item.duration}
+                V{item.filmVersion} · {item.model} · {item.duration}
               </option>
             ))}
           </select>

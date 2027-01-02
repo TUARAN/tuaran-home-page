@@ -46,6 +46,15 @@ test('把人的独立判断写进方法论，排班实践和每周回看都能�
   assert.doesNotMatch(theory + manual, /从真实交流到内容生产线|哪些问题适合公开写/)
 })
 
+test('获客示例与收益复盘相互链接，区分客户实付与各平台结算', () => {
+  const method = BOOK_GROUPS.find(group => group.id === 'method')
+  assert.ok(method.items.some(item => item.id === 'creator-outcomes'))
+  assert.match(theory, /href="#creator-outcomes"/)
+  assert.match(theory, /href="#outcome-loop"/)
+  assert.match(manual, /href="#creator-outcomes"/)
+  assert.match(manual, /客户实际付款[\s\S]+平台账单为准/)
+})
+
 test('legacy docs fragments preserve context including the colliding frequency name', () => {
   assert.equal(legacyDocsTarget(), `${BOOK_URL}#quick-start`)
   assert.equal(legacyDocsTarget('#comments'), `${BOOK_URL}#agent-comments`)

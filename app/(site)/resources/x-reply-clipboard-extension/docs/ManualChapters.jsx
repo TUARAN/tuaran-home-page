@@ -960,7 +960,12 @@ export function ReviewChapters() {
 <div id="outcome-loop" className="scroll-mt-24 space-y-4">
               <h3 className={whitepaperStyles.chapterSubheading}><span>21.1</span>每周效果回看</h3>
               <p>先挑两段对话重读。一段后来还有来往，一段说到一半断了。谁是这周刚认识的？谁隔了几天又来找你？有没有哪句话让你改了主意？记下值得亲自跟进的人，再看看下周该把时间往哪里挪。</p>
-              <p>这几件事需要自己读过原话才能判断。看板能告诉你任务执行了几次，圆桌能帮你找回公开往来。私下谈成的合作、实际拿到的收入要另行核实。</p>
+              <p>看板能告诉你任务执行了几次，圆桌能帮你找回公开往来。拿<a href="#creator-outcomes">摄影师的例子</a>来说，复盘时还得亲自核对三件事。</p>
+              <ul>
+                <li><strong>获客。</strong>谁说了具体需求、预算或档期？同一位店主追问三次，算一次询价。谈成以后，按客户实际付款记收入。</li>
+                <li><strong>推广自己。</strong>哪些人能指着某张样片说“我也想拍这样的”？问问他们从哪条回复找到你，来源不明就留空。</li>
+                <li><strong>平台创作者收益。</strong>分平台对照参与的计划、作品明细和结算周期。预估金额单列，已结算金额以平台账单为准，和客户付款分开记。看不到明细就记“待核对”。</li>
+              </ul>
               <p>效果采集从 v5.23 开始；低频回看、基线门槛、评论实验与规划器读取需要 v5.24.0 及配套站点接口。各机器先在 chrome://extensions 重新加载扩展，再刷新 X 页面。仅刷新网页不会升级扩展。</p>
               <h4 className="font-semibold">两个入口：先看结果，再问原因</h4>
               <ul className="list-disc space-y-2 pl-5">

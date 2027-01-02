@@ -214,8 +214,8 @@ export default function WorkbenchClient() {
     <XPage
       active="/x-workbench"
       kicker="大互动智能体 · Chrome 插件"
-      title={<>一个人，能跟<br /><span>多少人打交道？</span></>}
-      intro="我想认识的人，散在好几个平台。要和谁聊，什么事值得我开口，聊到哪儿该打住，这些判断最值钱。我把它们变成不同账号的策略，让大互动智能体跨平台排班、参与交流，给自己多留点时间，跟聊得来的人深谈。"
+      title={<>下一位客户，<br /><span>可能就在评论区。</span></>}
+      intro="你最拿手的事，正好有人在问。你判断哪些问题值得答，大互动智能体按你的账号策略跨平台排班，跟进评论和回复。我是阿燃，想带你试试怎样用作品推广自己、靠互动获客，再看看各个平台有哪些适合你的创作者收益计划。"
       actions={(
         <>
           <CreatorJoin />
@@ -280,8 +280,8 @@ export default function WorkbenchClient() {
         </details>
         <div className={s.invite}>
           <div>
-            <h3>在 {platformMeta.label} 上，你最想认识谁？</h3>
-            <p>挑一次你愿意继续的交流，来和我聊聊。我会带你用自己的账号试一轮，看看哪些往来有机会发展成合作、带来收益。你的账号不会自动出现在公开看板上。</p>
+            <h3>你想在 {platformMeta.label} 上接什么活儿？</h3>
+            <p>带一件作品来，聊聊谁可能用得上、在哪儿能遇见他们。想靠创作拿收益，也可以一起核对平台的参与条件。上面是站长的互动记录，你的账号不会自动公开。</p>
           </div>
           <CreatorJoin platform={platformMeta.label} />
         </div>

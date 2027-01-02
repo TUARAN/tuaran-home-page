@@ -27,7 +27,7 @@ const url = 'https://x.2aran.com/theory'
 const shareUrl = 'https://x.2aran.com/theory'
 const title = '大互动理论'
 const bookTitle = '大互动理论'
-const description = '大互动的核心是不断逼近互动的边界，同时持续优化互动的质量。人做独立的价值判断，把它变成账号策略，智能体在多个平台上执行，再根据真实往来修正策略。'
+const description = '把自己的判断变成跨平台互动策略。怎样从一条提问里发现客户需求，用作品推广自己，再把客户付费和平台创作者收益分开核算？'
 const published = '2026-10-20'
 const updated = '2027-01-02'
 const archiveImageCount = archive.posts.reduce((count, post) => count + (Array.isArray(post.images) ? post.images.length : 0), 0)
@@ -51,7 +51,7 @@ export const metadata = {
   icons: { icon: '/x-brand.svg' },
   title: { absolute: `${bookTitle}｜大互动` },
   description,
-  keywords: ['大互动理论', '真实互动', '反馈', '互动质量', '独立判断', '跨平台互动', '东尼分发', 'Grokbot', '自我成长', '社交关系'],
+  keywords: ['大互动理论', '互动获客', '推广自己', '创作者收益', '真实互动', '反馈', '互动质量', '独立判断', '跨平台互动', '东尼分发', 'Grokbot', '自我成长', '社交关系'],
   alternates: { canonical: url },
   openGraph: { type: 'article', title: bookTitle, description, url, locale: 'zh_CN', images: ['/resources/big-interaction-whitepaper/03.jpg'] },
   twitter: { card: 'summary_large_image', title: bookTitle, description },
@@ -142,7 +142,7 @@ export default function BigInteractionWhitepaperPage() {
     <XPage
       active="/theory"
       title={title}
-      intro="不断逼近互动的边界，同时持续优化互动的质量。"
+      intro="把你的判断变成互动策略，找到需要你的人。用作品推广自己，分清接单收入和平台创作者收益。"
       meta={(
         <>
           <time dateTime={published}>{published}</time>
@@ -168,7 +168,8 @@ export default function BigInteractionWhitepaperPage() {
               <blockquote>大互动理论的核心，就是不断逼近互动的边界，同时持续优化互动的质量。<br /><a href="https://x.com/tarsixseveneig1/status/2112395844578410695">矿工阿三，2026 年 10 月 20 日</a></blockquote>
               <p>可我在 X 上聊一个钟头，这一个钟头就没法拿去认识掘金的同行。再加上小红书、CSDN、知乎……我想把大互动做得更大，一天却还是只有这么长。</p>
               <p>在 AI 时代，我最看重的是<a href="https://x.com/tarsixseveneig1/status/2118189514292441406">个人独立的价值判断</a>。什么样的人让我愿意主动认识？碰到分歧，哪句话值得追问？什么时候该闭嘴？我把这些判断写成各个账号的互动策略，让大互动智能体在不同平台上替我执行。等人家回了话，我还得回来看看，先前的判断对不对。</p>
-              <p>有时聊完就散了。有时多了个能说真话的朋友。有时两个人干脆合伙做了件事。哪怕我一个月没发一篇文章，这些往来也值得我花时间。</p>
+              <p>聊得投机，有时能交个朋友。有一类话我格外留意，比如“你上回给我看的那个，能帮我们店也做一份吗？”一个人愿意把自家的活儿交给你，往往是因为他亲眼见过你怎么解决问题。</p>
+              <p>想靠手艺吃饭，先看<Link href="#creator-outcomes">一位摄影师怎样在互动里获客、推广自己</Link>。想知道平台给创作者结了多少钱，翻到<Link href="#outcome-loop">每周效果回看</Link>，把平台账单和客户付款分开算。</p>
             </section>
 
             <PlateExhibition plates={plates} />
@@ -237,6 +238,11 @@ export default function BigInteractionWhitepaperPage() {
               <p>于是我给 X 账号定了个先后顺序，优先回已有的对话，再参加新讨论。到了掘金，我会留意写过修复过程的同行，能复现就把环境和结果告诉他。在小红书，我想找一个用过这款产品的人，问问他一个月过去了，手机里还留着它吗？</p>
               <p>这里有两件事要分清。<Link href="#multi-platform-strategy">账号目标</Link>能影响任务排序，智能体按平台规则和可用额度执行。至于谁值得信任、哪件事可以一起做，我得自己看过前因后果，自己拿主意。</p>
               <p>过一周再看。假如新认识了十个人，可谁也没跟我说上第二回话，我会先翻一翻自己的回复。是我只顾着打招呼，还是有人认真回答了我，我却再也没回去？下一周改哪条策略，就从这里找。</p>
+              <h3 id="creator-outcomes">2.5 从一条评论到一次询价</h3>
+              <p>假如你拍美食，想接本地餐饮店的单。有人问“新相机买哪款”，也有人问“菜单下周要印，店里的咖啡怎么拍都黑乎乎的”。你会先回哪条？第二位把用途、期限和难处都说了。你手头恰好有一组照片，能帮他判断问题出在哪儿。</p>
+              <p>让他试试把杯子挪到窗边，在背光那侧立一张白纸。他想看差别，你再把自己拍的两张对比图发给他。就算他最后决定自己拍，旁边有同样麻烦的店主也看得见你的手艺。主页上留一组菜单样片，写清在哪座城市接活儿。这就是在互动中推广自己。</p>
+              <p>真到了谈生意的时候，你得自己上场。对方问“整套怎么收费”，你得问清菜品数量、照片用途和交付时间，才能报价。对方只想学拍照，答了问题就好。别把每个点过赞的人都当成潜在客户去发私信。</p>
+              <p>还有一笔钱可能来自平台。先看该平台有没有向你的账号开放创作者收益计划，核对参与资格、原创要求和统计周期。符合条件，再按规则参加，用自己的素材演示布光过程。作品有没有计入，去创作者后台看明细。别公开店主的私信，也别把客户委托拍摄的照片当成可以随意发布的素材。</p>
             </ChapterSection>
 
             <ChapterSection id="quality" number={3} title="判断互动的质量">

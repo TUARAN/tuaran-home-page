@@ -1,5 +1,11 @@
 # 大互动智能体
 
+想让需要你的人看见你的本事，可以从一条具体提问开始。你决定做哪类客户的生意，插件按账号策略跨平台安排互动。先给一个有用的办法，再用自己的作品推广自己。收到询价，由你谈交付和报价。
+
+[看摄影师怎样靠互动获客](https://x.2aran.com/theory#creator-outcomes) · [核对客户付款和平台创作者收益](https://x.2aran.com/theory#outcome-loop) · [了解插件并联系阿燃](https://x.2aran.com/extension)
+
+平台激励需按各自的参与条件申请，金额以平台账单为准。插件不代开收益、不承诺订单或收入。
+
 v5.9.30（2026-11-27，本地测试）账号池增加市场画像：`lib/interaction/agentPool.js` 五个现有账号标记 `market: zh`；英文号写入 `X_INTERACTION_AGENT_POOL_EN` 后运行 `npm run interaction:sync-agent-pool` 同步扩展。`en` 市场：关注要求英文资料、评论首页跳过 CJK 帖文、AI 回复默认英文 prompt。顶栏显示「市场 · 池内」。规范见 `docs/specs/interaction-market-profile.md`。重新加载扩展后刷新已打开的 X 页面。未打包、未发布。
 
 ## 大互动归档（测试版）

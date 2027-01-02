@@ -38,7 +38,7 @@ test('公开首页展示账号池全部智能体，登录后台只留账号与�
   ])
 
   const { X_SITE_TAGLINE } = await import('../../lib/x/workbench/siteBrand.mjs')
-  assert.equal(X_SITE_TAGLINE, '独立判断，跨平台互动')
+  assert.equal(X_SITE_TAGLINE, '互动获客，创作增收')
   assert.match(frame, /X_SITE_TAGLINE_PARTS\[0\]/)
   assert.match(frame, /brandSloganEm/)
   assert.match(await readFile(new URL('../../app/(x)/x-workbench/frame.module.css', import.meta.url), 'utf8'), /\.brandSloganEm \{[^}]*background: linear-gradient/s)

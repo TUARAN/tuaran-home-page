@@ -15,6 +15,7 @@ import DistributeContentButton from '../../components/DistributeContentButton'
 import { getResourceDelivery } from '../../../../lib/content/resourceCatalog'
 import SharePageButton from '../../components/SharePageButton'
 import CreatorJoin from '../../../(x)/x-workbench/CreatorJoin'
+import { PROMO_COVER } from '../../../(x)/x-workbench/promoFilms.mjs'
 
 export const dynamic = 'force-static'
 
@@ -24,9 +25,9 @@ const RESOURCE_URL = 'https://x.2aran.com/extension'
 const SOURCE_VERSION = JSON.parse(readFileSync(join(process.cwd(), 'tools/x-reply-clipboard-extension/manifest.json'), 'utf8')).version
 const DOWNLOAD_VERSION = getResourceDelivery('resource:x-reply-clipboard-extension', 'extension-zip')?.fileName?.match(/-v([\d.]+)\.zip$/)?.[1] || ''
 
-const title = '大互动智能体插件｜让你的互动策略跑在多个平台上'
-const description = '用自己的账号，在 Chrome 里为不同平台安排互动。你决定想认识谁、什么事值得花时间，智能体按账号策略排班，跟进回复、评论和关注。'
-const shareText = '同样半小时，你会去认识十个新朋友，还是把昨天没聊完的事聊透？看看大互动智能体怎样按你的判断安排不同平台的互动。'
+const title = '大互动智能体插件｜用跨平台互动获客、推广自己'
+const description = '你定账号策略，Chrome 插件帮你跨平台跟进评论和回复。看摄影师怎样用作品推广自己，从真实需求中获客，再按各平台规则争取创作者收益。'
+const shareText = '店主问咖啡怎么拍才好看，摄影师回了一张补光前后的对比图。看一条评论怎样带来一次询价，再聊聊平台创作者收益怎么算。'
 
 const VERSION_HISTORY = [
   {
@@ -496,7 +497,7 @@ export const metadata = {
   icons: { icon: '/x-brand.svg' },
   title: { absolute: '大互动智能体插件｜大互动' },
   description,
-  keywords: ['大互动智能体', 'Chrome 插件', '创作者', '多平台互动', '评论回复', '智能排班'],
+  keywords: ['大互动智能体', 'Chrome 插件', '创作者', '互动获客', '自我推广', '创作者收益', '多平台互动', '评论回复', '智能排班'],
   alternates: {
     canonical: RESOURCE_URL,
   },
@@ -505,9 +506,11 @@ export const metadata = {
     description,
     url: RESOURCE_URL,
     type: 'article',
+    images: [PROMO_COVER],
   },
   twitter: {
     card: 'summary_large_image',
+    images: [PROMO_COVER],
     title,
     description,
   },
@@ -516,10 +519,10 @@ export const metadata = {
 function StrategyExample() {
   return (
     <figure className={s.example}>
-      <figcaption>同一个人，两个账号，两种安排</figcaption>
-      <blockquote>在 X 上，我还欠人家好几条回复。掘金刚起步，想多认识些做插件的同行。</blockquote>
-      <p><strong>X</strong>优先回复，先把昨天的讨论聊完。</p>
-      <p><strong>掘金</strong>多评论，少发帖。去同行的文章和沸点下参与讨论。</p>
+      <figcaption>情景演示 · 摄影师和咖啡店主</figcaption>
+      <blockquote>店主问：“店里明明挺亮，怎么咖啡拍出来黑乎乎的？”</blockquote>
+      <p><strong>摄影师</strong>试试把杯子挪到窗边，背光那侧立一张白纸。给你看两张我拍的，左边没补光，右边加了张纸。</p>
+      <p><strong>店主</strong>右边这张正是我想要的。给我们店拍一套菜单，怎么收费？</p>
     </figure>
   )
 }
@@ -529,8 +532,8 @@ export default function XReplyClipboardResourcePage() {
     <XPage
       active="/extension"
       kicker="大互动智能体插件 · Chrome"
-      title={<>不同平台，<br /><span>按你的判断去互动</span></>}
-      intro="你知道哪类人值得认识，哪场讨论还想继续。把这些判断落实到每个账号的目标上，大互动智能体就能替你安排评论、回复和关注。用自己的 Chrome 和登录账号，就能开始。"
+      title={<>别人问的，<br /><span>正是你擅长的。</span></>}
+      intro="在自己的 Chrome 里登录平台，打开插件的「我的」，写下你能帮谁、擅长什么。大互动智能体按账号目标安排评论和回复。遇到合适的需求，你再拿出作品、谈范围和报价。"
       actions={(
         <>
           <CreatorJoin />
@@ -542,19 +545,19 @@ export default function XReplyClipboardResourcePage() {
       <ContentPvBeacon category="resource" slug={RESOURCE_SLUG} />
       <div className={s.content}>
         <section aria-labelledby="start-heading">
-          <h2 id="start-heading">先挑一个你想认识的圈子</h2>
+          <h2 id="start-heading">获客、推广自己和创作者收益，怎么做？</h2>
           <ol className={s.steps}>
             <li>
-              <h3>说说你想认识谁</h3>
-              <p>最好带一段你舍不得划走的讨论来。哪句话让你停了下来？你有什么经验能补上一句？这就是咱们定策略的起点。</p>
+              <h3>在评论区找到潜在客户</h3>
+              <p>想接餐饮摄影的单，就留意店主拍菜单时碰到的难题。给账号定下“优先回复”的策略，回到原对话看对方有没有追问档期和价格。</p>
             </li>
             <li>
-              <h3>用自己的账号试</h3>
-              <p>确认安装方式后，在自己的 Chrome 里加载插件，打开已登录的平台。在「我的」核对账号，写下当前目标和账号定位。</p>
+              <h3>用作品推广自己</h3>
+              <p>先给一个店主当场能试的办法。对方想看效果，再分享自己拍的对比图。把同类案例、服务城市和联系方式放在主页，方便有需要的人找到你。</p>
             </li>
             <li>
-              <h3>看看谁又回来了</h3>
-              <p>回到原对话，看看谁又来找过你，谁提出了一件可以一起做的事。我会带你一起复盘，试着从技术咨询、产品评测等合作中获得收益。</p>
+              <h3>争取平台创作者收益</h3>
+              <p>到各平台的创作者中心查开放范围和资格。符合条件再按规则参加，把自己拍的布光过程做成原创示范。哪些作品计入收益、何时结算，以该平台的规则和账单为准。</p>
             </li>
           </ol>
           <a className={u.link} href="https://x.2aran.com/theory#quick-start">查看安装和首次排班步骤 ↗</a>

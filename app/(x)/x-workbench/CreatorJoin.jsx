@@ -16,8 +16,9 @@ export default function CreatorJoin({ platform = '' }) {
   const body = [
     '阿燃你好，我想试试大互动智能体。',
     '使用平台：' + platform,
-    '我想认识的人：',
-    '我想优先做的互动：',
+    '我的作品或服务：',
+    '我想认识的客户或读者：',
+    '想聊的问题（获客、推广自己或平台创作者收益）：',
   ].join('\r\n')
   const email = EMAIL_CONTACT.href + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body)
 
@@ -35,12 +36,12 @@ export default function CreatorJoin({ platform = '' }) {
       </a>
       <dialog ref={dialog} className={s.dialog} aria-labelledby={titleId}>
         <div className={s.heading}>
-          <h2 id={titleId}>一起试试大互动智能体</h2>
+          <h2 id={titleId}>聊聊你的作品和客户</h2>
           <button type="button" className={s.close} onClick={() => dialog.current.close()} aria-label="关闭联系方式">
             <IconX size={20} aria-hidden="true" />
           </button>
         </div>
-        <p>我是阿燃。扫码加我微信，或发一封邮件。{platform ? `你在 ${platform} 上最想认识谁？` : '你想在哪个平台认识什么样的人？'} 我们一起把这个想法变成账号的互动策略。</p>
+        <p>我是阿燃。{platform ? `你在 ${platform} 上做什么？` : '你在哪个平台做什么？'} 发一件作品，告诉我你想接哪类单子，或想了解哪个平台的创作者收益。咱们一起挑一条值得回的评论，试试怎么介绍你的本事。</p>
         <div className={s.contact}>
           <Image unoptimized src={WECHAT_CONTACT.qr} alt={WECHAT_CONTACT.qrAlt} width={166} height={166} />
           <WeChatContact className={s.copy} />

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile, stat } from 'node:fs/promises'
 import test from 'node:test'
 
-import { PROMO_FILMS } from '../../app/(x)/x-workbench/promoFilms.mjs'
+import { FEATURED_FILM_INDEX, PROMO_COVER, PROMO_FILMS } from '../../app/(x)/x-workbench/promoFilms.mjs'
 import { HOME_SECTIONS, homeSections } from '../../app/(x)/x-workbench/homeSections.mjs'
 import { WORKBENCH_PLATFORMS } from '../../lib/x/workbench/platforms.mjs'
 
@@ -87,7 +87,12 @@ test('平台详情按页签增量渲染，MonitorSection 不再重复各现场�
 
 test('视频按制作日期倒序排列，保留原片地址、作者和可部署的素材', async () => {
   const featured = PROMO_FILMS.filter(item => item.featured)
-  assert.deepEqual(featured.map(item => item.file), ['big-interaction-agent-1080p.mp4'])
+  assert.deepEqual(featured, [PROMO_FILMS[0]])
+  assert.equal(FEATURED_FILM_INDEX, 0)
+  assert.ok(PROMO_COVER.url.endsWith('/' + featured[0].poster))
+  assert.equal(PROMO_COVER.alt, featured[0].title)
+  assert.equal(featured[0].file, 'creator-20270102.mp4')
+  assert.match(featured[0].description, /获客.*作品推广.*创作者收益.*情景演示/)
   const dates = PROMO_FILMS.map(item => item.date)
   assert.deepEqual(dates, [...dates].sort().reverse())
   assert.equal(PROMO_FILMS.find(item => item.file === 'big-interaction-agent-1080p.mp4')?.author, 'Opus 5.6')

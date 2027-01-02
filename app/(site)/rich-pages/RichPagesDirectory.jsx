@@ -90,7 +90,7 @@ export default function RichPagesDirectory({ works, categories }) {
           <div className="flex flex-col justify-center p-5 sm:p-7">
             <span className="font-mono text-[11px] font-bold tracking-[0.18em] text-[#b9f3a3]">精选阅读 · 实践读本</span>
             <h2 className="mb-0 mt-3 text-[23px] font-black leading-tight tracking-tight sm:text-[28px]">大互动理论</h2>
-            <p className="mb-0 mt-3 max-w-xl text-[13px] leading-6 text-[#d2e6d8] sm:text-[14px]">一个人能跟多少人打交道？从独立判断到跨平台互动，看哪些交流有了下文。</p>
+            <p className="mb-0 mt-3 max-w-xl text-[13px] leading-6 text-[#d2e6d8] sm:text-[14px]">从店主问拍照到请你报个价，哪句话起了作用？看怎么用作品推广自己，再把接单和平台创作者收益分开算。</p>
             <span className="mt-5 inline-flex items-center gap-2 text-[13px] font-bold text-[#c7f7ab]">开始阅读 <span aria-hidden="true" className="transition group-hover:translate-x-1">→</span></span>
           </div>
           <div className="relative hidden min-h-[190px] overflow-hidden sm:block">

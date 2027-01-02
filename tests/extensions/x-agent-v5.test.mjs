@@ -339,6 +339,7 @@ test('v5 home is wired without publishing or changing the writing provider order
   const scripts = manifest.content_scripts[3].js
   assert.equal(manifest.version, '6.2.0')
   assert.equal(manifest.name, '大互动智能体')
+  assert.match(manifest.description, /按你的策略.*推广自己.*获客.*平台创作者收益/)
   assert.ok(manifest.host_permissions.some((item) => item.includes('juejin.cn')))
   assert.ok(manifest.host_permissions.some((item) => item.includes('xiaohongshu.com')))
   assert.ok(manifest.content_scripts.some((block) => (block.matches || []).some((m) => m.includes('juejin.cn'))))

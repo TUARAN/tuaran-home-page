@@ -7,7 +7,7 @@
     "registeredStatic": 135,
     "indexable": 153,
     "canonical": 180,
-    "openGraph": 108,
+    "openGraph": 109,
     "jsonLd": 78,
     "errors": 8,
     "warnings": 139
@@ -4896,7 +4896,7 @@
           "/"
         ],
         "noindex": "explicit",
-        "openGraph": false,
+        "openGraph": true,
         "jsonLd": false,
         "ogUrls": []
       }

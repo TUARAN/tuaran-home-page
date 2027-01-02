@@ -24,7 +24,8 @@ test('书架目录的每本书都有唯一且可打开的站内页面', () => {
 
 test('馆藏把站长作品和外部作者作品明确分开', () => {
   assert.equal(LIBRARY_COUNTS.self + LIBRARY_COUNTS.external, LIBRARY_BOOKS.length)
-  assert.deepEqual(LIBRARY_COUNTS, { self: 5, external: 5 })
+  assert.deepEqual(LIBRARY_COUNTS, { self: 5, external: 6 })
+  assert.equal(LIBRARY_BOOKS.find(book => book.href === '/resources/the-crowd')?.ownership, 'external')
   const selfCategories = new Set(LIBRARY_BOOKS.filter((book) => book.ownership === 'self').map((book) => book.category))
   assert.deepEqual(selfCategories, new Set(['出版社图书', '电子小册', '其他原创资源']))
 
@@ -64,14 +65,15 @@ test('黄皮书和绿皮书正文页使用对应纸色', () => {
   assert.match(read('app/(site)/resources/x-reply-clipboard-extension/docs/page.jsx'), /LegacyDocsRedirect/)
   assert.match(read('app/(site)/tools/syncblog-publisher/docs/page.jsx'), /ManualPaper tone="yellow"/)
   assert.match(read('app/(x)/x-workbench/XPage.jsx'), /tone = 'green'[\s\S]*<ManualPaper tone=\{tone\}>/)
-  for (const path of ['app/(site)/resources/big-interaction-whitepaper/page.jsx', 'app/(site)/resources/big-interaction-whitepaper/calendar/page.jsx']) {
+  const legacyCalendar = read('app/(site)/resources/big-interaction-whitepaper/calendar/page.jsx')
+  assert.ok(legacyCalendar.includes('redirect(`/roundtable'))
+  for (const path of ['app/(site)/resources/big-interaction-whitepaper/page.jsx', 'app/(site)/resources/big-interaction-whitepaper/roundtable/page.jsx']) {
     assert.match(read(path), /<XPage/)
     assert.doesNotMatch(read(path), /tone="yellow"/)
   }
-  assert.match(read('app/(site)/components/book-reader/manualPaper.module.css'), /--manual-sheet: #faf6ee/)
-  assert.match(read('app/(site)/components/book-reader/manualPaper.module.css'), /--manual-cloth: #a67c2d/)
-  assert.match(read('app/(site)/components/book-reader/manualPaper.module.css'), /--manual-sheet: #f4f7f2/)
-  assert.match(read('app/(site)/components/book-reader/manualPaper.module.css'), /--manual-cloth: #1e5c3a/)
+  const paper = read('app/(site)/components/book-reader/manualPaper.module.css')
+  assert.match(paper, /\.yellow \{[^}]*--manual-sheet: #faf6ee;[^}]*--manual-cloth: #a67c2d;/)
+  assert.match(paper, /\.green \{[^}]*--manual-sheet: #ffffff;[^}]*--manual-cloth: #2563eb;/)
   assert.match(read('app/(site)/resources/books/bookShelf.module.css'), /coverSeries/)
   const shelf = read('app/(site)/resources/books/BookShelf.jsx')
   assert.match(shelf, /tone \? null : <span className=\{styles\.collectionBadge\}>东尼典藏<\/span>/)

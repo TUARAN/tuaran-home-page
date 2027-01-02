@@ -24,17 +24,17 @@ const PROFILE_SCREENSHOT_SRC = '/images/diary/x-blue-v-mutual-profile-2026-07-09
 const title = 'X互动圈：真实互动，一起把 X 流量玩明白'
 
 const shareText =
-  '推文总破不了 1000 曝光？多半是早期互动没启动。X互动圈在 X 上，用真实点赞和评论互相带，还配了互关清理插件、发帖时段热力图、Tweepcred 评分和账号状态自查工具，自取。'
+  '在 X 上怎么找到需要你的人？来互动圈聊聊怎么用作品推广自己，看看大互动智能体、发帖时段热力图和账号状态自查工具。'
 
 export const metadata = createRichPageMetadata('x-mutual-aid-circle')
 
 const TOOLKIT = [
   {
-    step: '01 · 清理关系',
-    name: 'X 大互动智能体',
-    desc: '本地运行的 Chrome 插件。互关浇友可在 Following 列表取消没有回关的人，也可在粉丝列表按节奏回关；时间线回复、通知回复和定时发推在同一个扩展里。不要账号密码，不上传数据。',
+    step: '01 · 互动获客',
+    name: '大互动智能体',
+    desc: '用自己的账号参与讨论，跟进对方的追问。看看怎么在回复里用作品推广自己、找到潜在客户，再了解平台创作者收益。',
     href: '/resources/x-reply-clipboard-extension',
-    action: '打开说明与下载',
+    action: '了解插件并联系加入',
     sub: { href: '/resources/x-reply-clipboard-extension', label: '功能与安全性说明 →' },
   },
   {
@@ -174,7 +174,7 @@ export default function XMutualAidCirclePage() {
           </p>
 
           <div className="mt-5 flex flex-wrap gap-2">
-            {['X互动圈', '真实互动', '互关清理插件', '发帖时段热力图', 'Tweepcred 评分'].map((tag) => (
+            {['X互动圈', '真实互动', '大互动智能体', '发帖时段热力图', 'Tweepcred 评分'].map((tag) => (
               <span
                 key={tag}
                 className="rounded-full border border-[#2f3336] bg-[#080808] px-3 py-1 text-xs font-medium text-[#e7e9ea]"

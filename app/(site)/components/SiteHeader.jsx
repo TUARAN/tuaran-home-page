@@ -1199,7 +1199,7 @@ export default function SiteHeader() {
         inert={!mobileMenuOpen}
         tabIndex={-1}
         className={[
-          'site-mobile-drawer fixed right-0 top-[calc(var(--site-header-height)+env(safe-area-inset-top,0px))] z-[120] max-h-[calc(100dvh-var(--site-header-height)-var(--site-tabbar-height)-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] w-[min(88vw,340px)] overflow-y-auto border-l px-3.5 py-4 transition-transform duration-200 xl:hidden',
+          'site-mobile-drawer fixed right-0 top-[calc(var(--site-header-height)+env(safe-area-inset-top,0px))] z-[120] bottom-0 w-[min(88vw,340px)] overflow-y-auto overscroll-contain border-l px-3.5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] transition-transform duration-200 xl:hidden',
           mobileMenuOpen ? 'translate-x-0' : 'translate-x-full',
         ].join(' ')}
       >
